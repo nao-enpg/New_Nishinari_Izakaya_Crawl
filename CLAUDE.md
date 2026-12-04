@@ -1,9 +1,9 @@
 # 西成泥酔旅行 TS版（nishinari-next）
 
 現行の Rails 版（nao-enpg/Nishinari_Izakaya_Crawl）を、React Router v8 + Cloudflare Workers + D1 + Prisma で作り直すリポジトリ。
-工程計画は `docs/plan.md`、現行仕様は `docs/legacy/`、現行との違いは `docs/deviations.md` を正とする。
+工程計画は `docs/plan.md`、現行仕様は `docs/legacy/`、現行との違いは `docs/deviations.md`、機能の分け方は `ROADMAP.md`、機能の設計と実装の原則は `.specify/memory/constitution.md`（憲法）を正とする。
 
-## 技術スタック（版は package.json で完全固定。`^` を付けない）
+## 技術スタック（版は package.json で完全固定。`^` を付けない。版の正は package.json で、ここの版は目安）
 
 - React Router 8.5（フレームワークモード、SSR）/ React 19.3 / Vite 8 / `@cloudflare/vite-plugin`
 - Tailwind CSS v4 + shadcn/ui
@@ -19,28 +19,31 @@
 
 ## 必ず守ること
 
+規則の正は憲法（`.specify/memory/constitution.md`）。ここは、spec-kit を使わない作業でも守るための要約。食い違ったら憲法に合わせて直す。
+
 - **Prisma でトランザクションを使わない**。D1 アダプターでは次のとおり原子性が無い。
   - 対話型 `$transaction(async tx => …)` は、実行前に例外になる。
   - 配列形式 `$transaction([...])` は、警告だけ出して1文ずつ実行する。途中で失敗しても前の更新は残る。
   - **ネストした書き込み**（親と子を一度に `create` するなど）も同じ。子の作成に失敗しても親の行が残る。
   - 原子性が必要な処理（並べ替え、削除、取り込み、親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。
 - **連鎖削除（`onDelete: Cascade`）を使わない**。子から親の順に `batch()` で削除する。D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため。
-- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script` で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直す。
+- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直す。
 - **データの取り込みは upsert のみ**。全削除して入れ直さない。
 - **店名検索は LIKE のワイルドカード（`%` と `_`）をエスケープし、前後の空白を除く**（現行の ransack と同じ）。Prisma の `contains` はエスケープしない。
 - `prisma` CLI の版は 7.10.1。npm の latest タグは 8.0 RC を指すので、`npx prisma` ではなく `pnpm exec prisma` を使う。
 - Google Maps Platform の規約: 無期限に保存してよいのは place_id と自前データだけ。座標は30日以内に更新し、写真・住所・営業時間は保存もキャッシュもしない。
 - 秘密情報を `VITE_` で始まる変数に入れない（ブラウザ向けバンドルに埋め込まれる）。
-- 書き込みを伴う操作では、必ず所有者を確認する（現行のバグを再現しない）。
+- 利用者の要求でユーザーのデータを変える・消す操作では、必ず持ち主を確認する。新しく作る行の持ち主はログイン中のユーザーにする（現行のバグを再現しない）。
 - 検索などのパラメータは、許可したものだけを読む（現行の ransack の全列検索のバグを再現しない）。
 - 現行との違いを作るときは、`docs/deviations.md` に記録する。
-- 旧 DB から書き出したファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、コミットしない。ログにも行の値を出さない（リポジトリは public）。
+- 旧 DB から書き出したファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、使い終わったら消す。コミットしない。ログにも行の値を出さない（リポジトリは public）。アプリのログにも、メールアドレス・Google アカウントの ID・利用者の緯度経度を出さない。
 
 ## spec-kit（1.4.7）
 
-- 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。ロードマップは `ROADMAP.md`。
+- 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。機能の一覧と順番は `ROADMAP.md`、関門は憲法の「Development Workflow & Quality Gates」。
+- spec.md の `Input` に `Parent roadmap: ROADMAP.md → entry F3` のように書く。成果物の本文は日本語、テンプレートの見出しと記号は英語のまま。
 - 今どの機能を扱っているかは `.specify/feature.json`（git 管理外）で決まる。セッションをまたいだら、作業前に `export SPECIFY_FEATURE_DIRECTORY=specs/<機能のディレクトリ>` を設定する。
-- チェックリストの `[x]` はレビュアー（Nao）が付ける。実装側で付けない。
+- `/speckit-checklist` で作ったチェックリストの `[x]` はレビュアー（Nao）が付ける。実装側で付けない。`checklists/requirements.md`（spec の自己点検）は specify と clarify が更新してよい。
 
 ## よく使うコマンド
 
