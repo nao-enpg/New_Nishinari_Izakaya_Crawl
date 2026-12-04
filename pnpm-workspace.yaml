@@ -1,0 +1,8 @@
+# pnpm の設定（pnpm 11 以降は package.json の "pnpm" 欄と .npmrc の設定を読まない）
+# - allowBuilds: インストール時にビルドスクリプトを動かしてよい依存（ここに無いものがビルドを求めるとエラーになる）
+# - 公開から1日経っていない版は入れない（minimumReleaseAge。pnpm 11 以降の既定値 1440 分のまま）
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true
+  workerd: true

@@ -20,39 +20,31 @@
   "dependencies": {
     "@prisma/adapter-d1": "7.10.1",
     "@prisma/client": "7.10.1",
-    "isbot": "5.2.3",
-    "jose": "6.2.17",
+    "isbot": "5.2.5",
+    "jose": "6.2.19",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.1",
+    "react-router": "8.5.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.69.1",
-    "@cloudflare/vitest-plugin": "1.8.2",
-    "@playwright/test": "1.65.0",
-    "@react-router/dev": "8.5.1",
+    "@cloudflare/vite-plugin": "1.72.0",
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@playwright/test": "1.65.2",
+    "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "22.20.5",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "prisma": "7.10.1",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3",
-    "vite": "8.3.8",
-    "vitest": "5.1.0",
-    "wrangler": "4.162.0"
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.170.0"
   },
   "engines": {
-    "node": ">=22.22.0"
+    "node": ">=26.14.0"
   },
-  "packageManager": "pnpm@10.28.0",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/engines",
-      "esbuild",
-      "prisma",
-      "workerd"
-    ]
-  }
+  "packageManager": "pnpm@12.26.0"
 }

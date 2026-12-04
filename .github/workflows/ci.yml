@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
@@ -25,7 +25,7 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-prisma-versions.mjs
@@ -39,7 +39,7 @@ jobs:
   # 旧 DB の調査（survey.sql）と書き出し（export.sql）を、合成データ（fixture.sql）に流して期待値と比べる。
   # 書き出しの期待値は、移行データへの変換のテスト（scripts/migrate）でも使う。旧 DB には接続しない。
   legacy-sql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     concurrency:
       group: legacy-sql-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
