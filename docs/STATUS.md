@@ -47,6 +47,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-11-16 | デプロイは staging も本番も手動 | CLAUDE.md「デプロイ」 |
 | 2026-12-04 | 見た目の配色は「藍」。ライト／ダークは OS の設定に合わせる（現行と同じ） | 差分台帳 C-008、技術検証 h |
 | 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
+| 2026-12-04 | spec-kit の作業（憲法・ROADMAP・機能ごとのサイクル）は、Nao が指示するまで始めない | ― |
 | 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
 
 ## 終わっていないこと
@@ -93,7 +94,7 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 **P2 以降**
 
 - P2: 残りは、実データでの書き出しと突き合わせ（Nao の確認）、place_id の付与（技術検証 e の後）、D1 への取り込み（F2 でスキーマが決まってから）
-- P3: constitution（`.specify/memory/constitution.md` はまだひな形）、ROADMAP、F1 の plan
+- P3: constitution（`.specify/memory/constitution.md` はまだひな形）、ROADMAP、F1 の plan。**spec-kit の作業（P3・P4）は、Nao が指示するまで始めない**（2026-12-04）
 - P4: F1〜F6 を spec-kit のサイクルで1つずつ
 - P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用
 
