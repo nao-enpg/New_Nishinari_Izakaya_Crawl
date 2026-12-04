@@ -7,10 +7,10 @@
 | 工程 | 状態 |
 | --- | --- |
 | P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り** |
-| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算は済み。**アカウントや実機が要る検証と、旧 DB の調査の実行が残り** |
+| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**アカウントや実機が要る検証が残り** |
 | P2〜P8 | 未着手 |
 
-Actions の履歴（2026-12-04）: デプロイと旧 DB の調査は、まだ一度も実行していない。main の CI（検査）は成功している。
+Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。main の CI（検査）は成功している。
 
 ## 終わったこと
 
@@ -21,9 +21,9 @@ Actions の履歴（2026-12-04）: デプロイと旧 DB の調査は、まだ�
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド。PR と main への push で自動。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
 - **P1（一部）**
-  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.2）
+  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.3）
   - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
-  - 旧 DB の調査の準備: 読み取り専用・集計値だけの SQL と、手動実行の Actions（`legacy-db-survey.yml`）。合成データで確認済み。手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
+  - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
 
 ## 決まったこと
@@ -51,7 +51,7 @@ Actions の履歴（2026-12-04）: デプロイと旧 DB の調査は、まだ�
 2. **D1 の `database_id` を2つ Claude に伝える**（秘密情報ではない）。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
 3. **GitHub**: environment `staging` と `production` を作り、それぞれに secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
-5. **旧 DB の調査**: environment `legacy-db`（Deployment branches は main、required reviewers は任意）に secret `LEGACY_DATABASE_URL`（Koyeb の接続文字列）を登録し、「Legacy DB survey (read-only)」を実行する。結果の Summary を Claude に貼る。
+5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
 7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
@@ -64,7 +64,6 @@ Actions の履歴（2026-12-04）: デプロイと旧 DB の調査は、まだ�
 | 項目 | 待っているもの | 内容 |
 | --- | --- | --- |
 | P0: `wrangler.jsonc` に D1 の ID を書く、初回デプロイの確認 | 上の 2・4 | staging に Hello World が出れば P0 完了 |
-| 旧 DB の調査結果の整理 | 5 | 移行するユーザーの範囲（パスワードだけのユーザーなど）、並び順の振り直し、全角英字の検索（Q-009）の材料にする |
 | 技術検証 d の実機確認 | 4・6 | `/poc/auth`（`poc/local`）で、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる |
 | 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合 |
 | staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
@@ -86,6 +85,7 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 - 多言語化とドラッグ＆ドロップのライブラリ
 - 見た目の方向性（h の後）
 - 保存済みリストから外れた店のページの扱い（P2）
+- 旧 DB から移行データを取り出す場所（P2）。メールアドレスを含むので、Nao の PC か、ログと成果物に行の値を残さず D1 へ直接入れる Actions か
 - メールアドレスをいつまで持つか、セッションの期間（F3）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 

@@ -9,6 +9,7 @@
 | [screens.md](screens.md) | 画面ごとの構成要素・文言・状態による表示の違い |
 | [behaviors.md](behaviors.md) | 画面上の動き（開閉、地図、現在地、お気に入り、並べ替え、名前のその場編集など） |
 | [data.md](data.md) | テーブルと列、移行での扱い |
+| [db-survey.md](db-survey.md) | 旧 DB の実データの調査結果（件数・重複・uid の形式・ロケールなど。2026-12-04） |
 | [i18n.md](i18n.md) | 言語の切り替えと文言（訳の抜け、直書きの文言） |
 | [external.md](external.md) | 外部サービス・SEO・静的ファイル |
 | [source/](source/) | 文言の元ファイル（ロケール YAML）、静的ページ（規約・プライバシー・問い合わせ・トップ）、移植する画像 |
