@@ -22,6 +22,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
 - **P1（一部）**
   - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.3）
+  - 技術検証 h の画面試作（ブランチ `poc/ui`。配色は Nao の選択待ち）
   - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
   - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
@@ -68,7 +69,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合 |
 | staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
 | 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
-| **技術検証 h（shadcn/ui の画面試作）** | **なし（すぐできる）** | 居酒屋一覧を1枚作り、見た目の方向性を合わせる。UI Kit の部品の本物の見た目は、Google の Maps Demo Key（支払い情報なしで発行できる）があれば確かめられる |
+| 技術検証 h（shadcn/ui の画面試作） | Nao の選択 | **試作済み（2026-12-04、ブランチ `poc/ui`）**。配色3案×ライト／ダークから選んでもらう（[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md) の「h. 画面試作」）。UI Kit の部品の本物の見た目は、Maps Demo Key があれば確かめられる |
 
 P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了。
 
@@ -91,7 +92,7 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 
 ## 再開のしかた
 
-- **ブランチ**: `main`（本線）と `poc/local`（技術検証の試作。本線には入れない）。`p1/remaining` は main に取り込み済みで、消してよい。
+- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）。試作のブランチは本線には入れない。`p1/remaining` は main に取り込み済みで、消してよい。
 - **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
 - **この作業環境での注意**（CLAUDE.md に無いもの）
   - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。
