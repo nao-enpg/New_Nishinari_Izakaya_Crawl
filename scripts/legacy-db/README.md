@@ -48,7 +48,7 @@ scripts/legacy-db/survey.sh > survey.txt
 unset LEGACY_DATABASE_URL
 ```
 
-`psql`（PostgreSQL のクライアント）が必要。
+`psql`（PostgreSQL のクライアント）と bash が必要（Mac・Linux 向け。Windows の PowerShell では動かないので、A を使う）。
 
 ### 調査 SQL を変えたとき
 

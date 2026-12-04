@@ -14,6 +14,8 @@ React Router v8（SSR）/ Cloudflare Workers + D1 / Prisma 7.10 / Tailwind v4 + 
 
 ## 開発
 
+必要なもの: Node.js 26 と pnpm 12（`package.json` の `packageManager` の版）。Node 25 以降は Corepack が同梱されないので、pnpm は別に入れてください（例: `npm install -g pnpm@12`）。
+
 ```sh
 pnpm install
 pnpm exec prisma generate

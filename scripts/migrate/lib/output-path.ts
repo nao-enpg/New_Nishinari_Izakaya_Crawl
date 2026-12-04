@@ -5,7 +5,7 @@ import nodePath, { resolve } from "node:path";
  * path が dir の中（dir そのものを含む）にあるか。Windows では大文字・小文字と / \ の違いを無視する。
  * p はテストで path.win32 を渡すためのもの。
  */
-export function isInside(dir: string, path: string, p: nodePath.PlatformPath = nodePath): boolean {
+export function isInside(dir: string, path: string, p: typeof nodePath = nodePath): boolean {
   const rel = p.relative(p.resolve(dir), p.resolve(path));
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
 }

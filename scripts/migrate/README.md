@@ -1,7 +1,7 @@
 # 移行の下準備（工程計画 P2）
 
 旧 DB（Rails 版、Koyeb の PostgreSQL）のデータを、新しい DB（D1）に移すための道具。
-スクリプトは Node 22 でそのまま動く TypeScript（型の注釈を取り除いて実行する機能を使う。ビルドは要らない）。
+スクリプトは Node でそのまま動く TypeScript（型の注釈を取り除いて実行する機能を使う。ビルドは要らない）。このリポジトリは Node 26.14 以降を指定している（スクリプト自体は 22.18 以降で動く）。
 
 ## 流れ
 
@@ -16,7 +16,7 @@
 `.migration/` は git が無視する。個人データを含むファイルは、ここ（またはリポジトリの外）にだけ置き、使い終わったら削除する。
 `export.ts` と `build-dataset.ts` は、git で管理される場所には書き出さない（止まる）。
 
-**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。要るのは Git と Node（22.22 以降）と pnpm だけで、Windows の PowerShell・Mac・Linux のどれでも同じコマンドで動く（psql は要らない）。このリポジトリは public なので、GitHub Actions では書き出さない。
+**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。要るのは Git と Node（26.14 以降。このリポジトリの指定）と pnpm だけで、Windows の PowerShell・Mac・Linux のどれでも同じコマンドで動く（psql は要らない）。このリポジトリは public なので、GitHub Actions では書き出さない。
 
 ## まとめて実行する（Nao の PC）
 
@@ -30,7 +30,7 @@
    winget install -e --id OpenJS.NodeJS.LTS
    ```
 
-2. PowerShell を閉じて開き直し、`node -v` で v22.22 以降が出ることを確かめる。
+2. PowerShell を閉じて開き直し、`node -v` で v26.14 以降が出ることを確かめる。
 3. `npm` と `pnpm` を PowerShell から使えるようにする。Windows の初期設定（Restricted）では、どちらも「スクリプトの実行が無効」で止まる。
    自分のユーザーだけ、PC の中で作られたスクリプトの実行を許す設定にする（ダウンロードしたスクリプトは、署名が無ければ止まったまま）。
 
@@ -41,7 +41,7 @@
 4. pnpm を入れる（版は `package.json` の `packageManager` と同じ）。
 
    ```powershell
-   npm install -g pnpm@10.28.0
+   npm install -g pnpm@12.26.0
    ```
 
 5. リポジトリを clone して、依存関係を入れる。
@@ -53,7 +53,7 @@
    pnpm install
    ```
 
-**Mac・Linux**: Node 22.22 以降と pnpm 10.28.0 を入れ、clone して `pnpm install` を実行する。
+**Mac・Linux**: Node 26.14 以降と pnpm 12.26.0 を入れ、clone して `pnpm install` を実行する。
 
 ### 実行
 

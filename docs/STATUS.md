@@ -17,7 +17,8 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 - **計画**: 工程計画 v0.5、独立レビュー2回（[review/](review/)）とその反映。
 - **P0（一部）**
-  - React Router v8 の雛形、版の固定、spec-kit 1.4.0、CLAUDE.md。
+  - React Router v8 の雛形、版の固定、spec-kit、CLAUDE.md。
+  - 道具を最新の安定版に更新（2026-12-04）: Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7 ほか。
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
@@ -51,6 +52,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
 | 2026-12-04 | spec-kit の作業（憲法・ROADMAP・機能ごとのサイクル）は、Nao が指示するまで始めない | ― |
 | 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
+| 2026-12-04 | 道具を最新の安定版に上げる（Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7）。TypeScript 7 は typescript-eslint が対応するまで見送る | CLAUDE.md「技術スタック」、plan.md「固定する主な版」 |
 | 2026-12-04 | 開発はクラウドのセッションで続ける（PC への引っ越しはしない）。Nao の PC は Windows 10（x64）で、PC で動かす移行の道具は Node だけで動かす（psql・bash・python3 を使わない） | scripts/migrate/README.md |
 
 ## 終わっていないこと
@@ -76,7 +78,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. 旧 DB の書き出しと移行データの作成は**済み（2026-12-04、Nao の Windows PC）**。残りは保存済みリストとの突き合わせ: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。テイクアウトで CSV が作れなかったので、原因を確かめるところから。PC の準備は済んでいる（Node 26・pnpm 10.28.0、リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）
+7. 旧 DB の書き出しと移行データの作成は**済み（2026-12-04、Nao の Windows PC）**。残りは保存済みリストとの突き合わせ: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。テイクアウトで CSV が作れなかったので、原因を確かめるところから。PC の準備は済んでいる（Node 26.14・pnpm 10.28.0。pnpm は `packageManager` を読んで 12.26.0 に自動で切り替わる。リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
 9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 

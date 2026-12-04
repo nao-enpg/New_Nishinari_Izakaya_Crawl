@@ -10,8 +10,12 @@
 - Cloudflare Workers（有料プラン）+ D1（`--location apac`）
 - Prisma 7.10.1（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）
 - 認証: Firebase Authentication（Google ログインのみ）+ `jose` によるサーバー側検証 + 自前セッション（D1）
-- テスト: Vitest 5.1（`@cloudflare/vitest-plugin` 1.8。旧名 `vitest-pool-workers` は非推奨）+ Playwright
-- パッケージマネージャ: pnpm（`packageManager` で固定）
+- テスト: Vitest 5.1（`@cloudflare/vitest-plugin` 1.10。旧名 `vitest-pool-workers` は非推奨）+ Playwright
+- 実行環境と道具: Node.js 26（`engines` と CI）/ TypeScript 6.0 / pnpm 12（`packageManager` で固定）
+  - pnpm の設定は `pnpm-workspace.yaml` に書く。pnpm 11 以降は `package.json` の `"pnpm"` 欄と、`.npmrc` の認証以外の設定を読まない。インストール時にビルドスクリプトを動かしてよい依存は `allowBuilds` に足す。
+  - 公開から1日経っていない版は入らない（pnpm の `minimumReleaseAge` の既定値）。版を上げるときは、1日以上前に出た版を選ぶ。
+  - TypeScript は 6.0 系にとどめる。7.0 には JS の API が無く、typescript-eslint が対応していない（2026-12-04）。lint を入れるときに、TS 7 で動く Oxlint と比べて決め直す。
+  - Node 25 以降は Corepack が同梱されない。手元の PC では pnpm を別に入れる。
 
 ## 必ず守ること
 
@@ -32,7 +36,7 @@
 - 現行との違いを作るときは、`docs/deviations.md` に記録する。
 - 旧 DB から書き出したファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、コミットしない。ログにも行の値を出さない（リポジトリは public）。
 
-## spec-kit（1.4.0）
+## spec-kit（1.4.7）
 
 - 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。ロードマップは `ROADMAP.md`。
 - 今どの機能を扱っているかは `.specify/feature.json`（git 管理外）で決まる。セッションをまたいだら、作業前に `export SPECIFY_FEATURE_DIRECTORY=specs/<機能のディレクトリ>` を設定する。
@@ -64,3 +68,5 @@ pnpm exec prisma generate
 - `binaries.prisma.sh` に届かないため、`prisma generate` は `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true pnpm exec prisma generate` と、その場で付けて実行する。**この変数を export しない**。付けたまま `prisma migrate diff` を実行すると、何も出力せずに正常終了し、空のマイグレーションをコミットしてしまう。migrate diff は CI か手元の PC で実行する。
 - クラウドの environment「new_nishinari_izakaya_crawl」では、`ui.shadcn.com`・`developers.google.com`・`developers.cloudflare.com`・`qiita.com`・`zenn.dev` に届く（2026-11-14 に追加）。Default の environment では届かないので、shadcn/ui の部品追加は CI か手元の PC で行う。
 - 旧 DB（Koyeb の Postgres）にはここから接続できない。
+- このコンテナの Node は 22、pnpm は 10.28（2026-12-04 時点）。pnpm は `packageManager` を読んで 12 に自動で切り替わる。Node 22 では `engines` の警告が出るが、型チェック・テスト・ビルドは通る（Node 26 で確かめるのは CI と手元の PC）。
+  - nodejs.org には届くので、Node 26 で確かめたいときは、公式の tar.xz を SHASUMS256.txt で確かめてから scratchpad に展開し、PATH の先頭に足して使う（2026-12-04 に PR #1 の確認で使った）。
