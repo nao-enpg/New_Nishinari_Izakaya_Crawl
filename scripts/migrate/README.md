@@ -18,6 +18,18 @@
 
 **実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。`psql`（PostgreSQL のクライアント）と Node 22 が要る。このリポジトリは public なので、GitHub Actions では書き出さない。
 
+## まとめて実行する（Nao の PC）
+
+1〜3 は、次の1つのコマンドでまとめて実行できる。旧 DB の接続文字列は実行中に聞かれる（画面にも履歴にも残らない）。
+
+```sh
+pnpm install
+scripts/migrate/run-local.sh "<テイクアウトの 保存済み/リスト名.csv>"
+```
+
+終わったら、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す（どちらも個人データを含まない）。
+`.migration/legacy-export/` と `.migration/dataset.json` はメールアドレスを含むので、人に渡さない。
+
 ## 1. 旧 DB から書き出す
 
 ```sh

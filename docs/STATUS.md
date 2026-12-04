@@ -51,7 +51,16 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 ## 終わっていないこと
 
-### Nao さんの作業（上から順に。1〜4 で P0 が終わる）
+### Nao さんの作業
+
+**すぐできるもの**
+- **P1 のレビュー**: [review/p1-review.md](review/p1-review.md) に、判断が要るところだけをおすすめ付きで集めた。「全部おすすめどおり」か、違うものだけを返事する。これで P1 が完了する。
+- **保存済みリストの書き出しと突き合わせ**: 下の 7。`scripts/migrate/run-local.sh` の1コマンドで済む。
+- **GitHub のブランチの削除**: 下の 9。
+- Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れないので、カードの見た目の確認に使えない（Google の「Get a Maps Demo Key」のページ）。
+
+**Cloudflare などの準備（後回し。1〜4 で P0 が終わる）**
+
 
 1. **Cloudflare**
    - Workers の有料プランに入る。
@@ -63,9 +72,9 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。書き出しと突き合わせは Nao の PC で行う（`scripts/migrate/README.md`。`psql` と Node 22 が要る）。
+7. Google テイクアウトで保存済みリストを書き出し、Nao の PC で `scripts/migrate/run-local.sh "<リストの CSV>"` を実行する（旧 DB の書き出し → 突き合わせ → 移行データの作成。`psql` と Node 22.18 以降が要る）。画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
-9. GitHub に残っているブランチ `p1/remaining` と `docs/legacy-db-survey` を消す（どちらも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
+9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
 ### Claude の作業
 
@@ -79,7 +88,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
 | 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
 
-P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了。
+P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了（[review/p1-review.md](review/p1-review.md) への返事）。
 
 **P2 以降**
 
