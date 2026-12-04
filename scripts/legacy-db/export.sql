@@ -1,7 +1,8 @@
 -- 旧 DB から、移行に使う列だけを CSV に書き出す（工程計画 P2-1）。読み取り専用。
 --
 -- - 出力には**メールアドレスなどの個人データが入る**。リポジトリにも Actions のログにも残さないこと。
--- - export.sh から、出力先のディレクトリを作業ディレクトリにして実行する（ファイル名は相対パス）。
+-- - export.ts（Node）が実行する。psql のコマンドは `\o <ファイル名>` だけを使い、ファイル名は出力先のディレクトリの直下（export.ts が確かめる）。
+--   読み取り専用の形（BEGIN … READ ONLY・SET LOCAL・COPY … TO STDOUT・ROLLBACK）以外の文を足すと、export.ts が実行の前に止める。
 -- - Google 由来の列（formatted_address・lat・lng・photo_reference・image・opening_hours）と、
 --   パスワードの列（crypted_password・salt）は書き出さない（差分台帳 D-X05）。
 -- - 日時は UTC（Rails の既定）として、ISO 8601 の文字列にする。NULL は \N、空文字は空のセル。
