@@ -69,3 +69,4 @@ pnpm exec prisma generate
 - クラウドの environment「new_nishinari_izakaya_crawl」では、`ui.shadcn.com`・`developers.google.com`・`developers.cloudflare.com`・`qiita.com`・`zenn.dev` に届く（2026-11-14 に追加）。Default の environment では届かないので、shadcn/ui の部品追加は CI か手元の PC で行う。
 - 旧 DB（Koyeb の Postgres）にはここから接続できない。
 - このコンテナの Node は 22、pnpm は 10.28（2026-12-04 時点）。pnpm は `packageManager` を読んで 12 に自動で切り替わる。Node 22 では `engines` の警告が出るが、型チェック・テスト・ビルドは通る（Node 26 で確かめるのは CI と手元の PC）。
+  - nodejs.org には届くので、Node 26 で確かめたいときは、公式の tar.xz を SHASUMS256.txt で確かめてから scratchpad に展開し、PATH の先頭に足して使う（2026-12-04 に PR #1 の確認で使った）。
