@@ -1,4 +1,4 @@
-// scripts/legacy-db/export.sh が書き出した CSV を読み、型を確かめる。
+// scripts/legacy-db/export.ts が書き出した CSV を読み、型を確かめる。
 // 検証に失敗したときのメッセージには、行の値（メールアドレスなど）を入れない。
 
 import { readFile } from "node:fs/promises";

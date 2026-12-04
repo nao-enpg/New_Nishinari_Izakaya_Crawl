@@ -28,7 +28,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
 - **P2（一部）**: 移行の下準備の道具（[../scripts/migrate/README.md](../scripts/migrate/README.md)）
-  - 旧 DB からの書き出し（`scripts/legacy-db/export.sh`。読み取り専用、必要な列だけ）
+  - 旧 DB からの書き出し（`scripts/legacy-db/export.ts`。読み取り専用、必要な列だけ）
   - テイクアウトの保存済みリストとの突き合わせ（CID、なければ店名）。Nao が確認する表を作る
   - 移行データの作成（番号の引き継ぎ、並び順の振り直し、重複の除去、Google アカウントの ID の付与）
   - 合成データでのテスト。CI に旧 DB 用の SQL の検査（PostgreSQL 16 のコンテナ）を足した
@@ -49,6 +49,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
 | 2026-12-04 | spec-kit の作業（憲法・ROADMAP・機能ごとのサイクル）は、Nao が指示するまで始めない | ― |
 | 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
+| 2026-12-04 | 開発はクラウドのセッションで続ける（PC への引っ越しはしない）。Nao の PC は Windows 10（x64）で、PC で動かす移行の道具は Node だけで動かす（psql・bash・python3 を使わない） | scripts/migrate/README.md |
 
 ## 終わっていないこと
 
@@ -56,7 +57,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 **すぐできるもの**
 - **P1 のレビュー**: [review/p1-review.md](review/p1-review.md) に、判断が要るところだけをおすすめ付きで集めた。「全部おすすめどおり」か、違うものだけを返事する。これで P1 が完了する。
-- **保存済みリストの書き出しと突き合わせ**: 下の 7。`scripts/migrate/run-local.sh` の1コマンドで済む。
+- **保存済みリストの書き出しと突き合わせ**: 下の 7。PC の準備（Node と pnpm を入れて clone）のあと、`pnpm migrate:local` の1コマンドで済む。
 - **GitHub のブランチの削除**: 下の 9。
 - Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れないので、カードの見た目の確認に使えない（Google の「Get a Maps Demo Key」のページ）。
 
@@ -73,7 +74,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. Google テイクアウトで保存済みリストを書き出し、Nao の PC で `scripts/migrate/run-local.sh "<リストの CSV>"` を実行する（旧 DB の書き出し → 突き合わせ → 移行データの作成。`psql` と Node 22.18 以降が要る）。画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。
+7. Google テイクアウトで保存済みリストを書き出し、Nao の PC（Windows）で `pnpm migrate:local "<リストの CSV>"` を実行する（旧 DB の書き出し → 突き合わせ → 移行データの作成）。PC の準備は [../scripts/migrate/README.md](../scripts/migrate/README.md) の「準備（最初の1回だけ）」（winget で Node、npm で pnpm、clone して `pnpm install`。psql は要らない）。画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
 9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
@@ -115,4 +116,7 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
   - GitHub のブランチの削除は、作業環境の通信の制限で拒否される（403）。GitHub の画面で消す。
   - GitHub の environment と secret は、`gh` から読めない（拒否される）。登録の確認は Nao が画面で行う。
   - 公式ドキュメントを読むときは、WebFetch ではなく curl を使う（WebFetch は許可したホストに届かないことがある）。
+  - PostgreSQL 16 が入っている（旧 DB 用の SQL のテストに使える。起動のしかたは [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md) の最後）。
+  - Node は `--use-openssl-ca` 付きで動き、OS の証明書を信頼する。TLS の証明書の確認を試すときは `NODE_OPTIONS=` を付けて外す（Nao の PC の Node と同じ条件になる）。
+  - Remote Control で Nao の PC のフォルダは使えない（2026-12-04 時点で、使えるフォルダは 0 件）。PC での作業は、Nao が実行して画面を貼る形で進める。
 - 手元では `nishinari-next.bundle`（Nao さんに送付済み）からも復元できるが、2026-11-14 以降の作業は GitHub にだけある。

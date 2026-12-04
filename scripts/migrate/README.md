@@ -7,35 +7,88 @@
 
 | 段階 | 道具 | 出力 | 状態 |
 | --- | --- | --- | --- |
-| 1. 旧 DB から書き出す | `scripts/legacy-db/export.sh` | `.migration/legacy-export/*.csv`（**個人データを含む**） | できた |
+| 1. 旧 DB から書き出す | `scripts/legacy-db/export.ts` | `.migration/legacy-export/*.csv`（**個人データを含む**） | できた |
 | 2. 保存済みリストと突き合わせる | `match-takeout.ts` | `.migration/izakaya-match.csv`（Nao が確認する表） | できた |
 | 3. 移行データを作る | `build-dataset.ts` | `.migration/dataset.json`（**個人データを含む**）と、件数のレポート | できた |
 | 4. 店に place_id を付ける | （これから） | 突き合わせ表に place_id を足す | 技術検証 e（Places API）の後 |
 | 5. D1 に取り込む | （これから） | `batch()` による upsert | F2 でスキーマが決まってから |
 
 `.migration/` は git が無視する。個人データを含むファイルは、ここ（またはリポジトリの外）にだけ置き、使い終わったら削除する。
-`export.sh` と `build-dataset.ts` は、git で管理される場所には書き出さない（止まる）。
+`export.ts` と `build-dataset.ts` は、git で管理される場所には書き出さない（止まる）。
 
-**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。`psql`（PostgreSQL のクライアント）と Node 22 が要る。このリポジトリは public なので、GitHub Actions では書き出さない。
+**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。要るのは Git と Node（22.22 以降）と pnpm だけで、Windows の PowerShell・Mac・Linux のどれでも同じコマンドで動く（psql は要らない）。このリポジトリは public なので、GitHub Actions では書き出さない。
 
 ## まとめて実行する（Nao の PC）
 
-1〜3 は、次の1つのコマンドでまとめて実行できる。旧 DB の接続文字列は実行中に聞かれる（画面にも履歴にも残らない）。
+### 準備（最初の1回だけ）
 
-```sh
-pnpm install
-scripts/migrate/run-local.sh "<テイクアウトの 保存済み/リスト名.csv>"
+**Windows**（PowerShell。スタートメニューから「Windows PowerShell」を開く。「管理者として実行」ではなく普通に開く）
+
+1. Node を入れる。途中で「このアプリがデバイスに変更を加えることを許可しますか」と出たら「はい」。
+
+   ```powershell
+   winget install -e --id OpenJS.NodeJS.LTS
+   ```
+
+2. PowerShell を閉じて開き直し、`node -v` で v22.22 以降が出ることを確かめる。
+3. `npm` と `pnpm` を PowerShell から使えるようにする。Windows の初期設定（Restricted）では、どちらも「スクリプトの実行が無効」で止まる。
+   自分のユーザーだけ、PC の中で作られたスクリプトの実行を許す設定にする（ダウンロードしたスクリプトは、署名が無ければ止まったまま）。
+
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
+
+4. pnpm を入れる（版は `package.json` の `packageManager` と同じ）。
+
+   ```powershell
+   npm install -g pnpm@10.28.0
+   ```
+
+5. リポジトリを clone して、依存関係を入れる。
+
+   ```powershell
+   cd ~
+   git clone https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl.git
+   cd New_Nishinari_Izakaya_Crawl
+   pnpm install
+   ```
+
+**Mac・Linux**: Node 22.22 以降と pnpm 10.28.0 を入れ、clone して `pnpm install` を実行する。
+
+### 実行
+
+1〜3 は、次の1つのコマンドでまとめて実行できる。
+
+```powershell
+cd ~\New_Nishinari_Izakaya_Crawl
+git pull
+pnpm migrate:local "<テイクアウトの 保存済み\リスト名.csv>"
 ```
+
+- CSV の場所は、`pnpm migrate:local ` まで打ったあと、エクスプローラーから CSV を PowerShell の画面へドラッグ＆ドロップすると入る。
+- 旧 DB の接続文字列（Koyeb の画面にある `postgres://…`）は、実行中に聞かれる。貼り付けて（Ctrl+V か右クリック）Enter。何も表示されないが、受け付けている。画面にも履歴にも残らない。
+- 旧 DB には、読み取り専用のトランザクションで接続する（`export.sql`。書き込みの文が入っていれば、接続する前に止まる）。TLS の証明書も確かめる。
 
 終わったら、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す（どちらも個人データを含まない）。
 `.migration/legacy-export/` と `.migration/dataset.json` はメールアドレスを含むので、人に渡さない。
 
+### うまくいかないとき
+
+| 画面のメッセージ | すること |
+| --- | --- |
+| 「このシステムではスクリプトの実行が無効になっている」 | 準備の 3 |
+| `node` や `pnpm` が「認識されません」 | PowerShell を開き直す。だめなら準備の 1・4 をやり直す |
+| 「先に pnpm install を実行してください」 | リポジトリのフォルダで `pnpm install` |
+| `password authentication failed` | 接続文字列のコピー間違い。Koyeb の画面からコピーし直す |
+| `self-signed certificate`、`unable to verify` などの証明書のエラー | 接続文字列の末尾に `&sslmode=no-verify`（`?` が無ければ `?sslmode=no-verify`）を付けて貼り直す。暗号化はしたまま、証明書の確認だけを省く（旧 DB の調査で使った psql と同じ） |
+| `timeout`、`ECONNREFUSED` など | Koyeb の画面で、DB が動いているか確かめる |
+
+どれにも当たらなければ、画面の内容をそのまま Claude に貼る（接続文字列は画面に出ないので、貼ってよい）。
+
 ## 1. 旧 DB から書き出す
 
 ```sh
-read -rs LEGACY_DATABASE_URL && export LEGACY_DATABASE_URL   # 接続文字列を貼り付けて Enter（画面と履歴に残らない）
-scripts/legacy-db/export.sh .migration/legacy-export
-unset LEGACY_DATABASE_URL
+node scripts/legacy-db/export.ts .migration/legacy-export   # 接続文字列は実行中に聞かれる（環境変数 LEGACY_DATABASE_URL があればそれを使う）
 ```
 
 - 読み取り専用のトランザクションで、全テーブルを同じ時点のデータとして書き出す（`export.sql`）。
@@ -99,7 +152,7 @@ node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .m
 
 ```sh
 pnpm test:scripts                                  # 突き合わせと変換（合成データ。CI でも動く）
-TEST_DATABASE_URL='postgres://…/postgres' scripts/legacy-db/test-export.sh   # export.sql（手元の PostgreSQL。CI でも動く）
+TEST_DATABASE_URL='postgres://…/postgres' scripts/legacy-db/test-export.sh   # export.sql と export.ts（手元の PostgreSQL。CI でも動く）
 ```
 
 - `test/fixtures/legacy-export/` は、合成データ（`scripts/legacy-db/fixture.sql`。実データではない）を `export.sql` で書き出したもの。`export.sql` か `fixture.sql` を変えたら、`UPDATE=1` を付けて `test-export.sh` を実行し、作り直す。
