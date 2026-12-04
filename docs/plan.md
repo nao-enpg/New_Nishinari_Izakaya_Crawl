@@ -30,23 +30,25 @@
 | Google Maps の規約 | 無期限に保存するのは place_id と自前のデータだけ。座標は30日以内に自動で更新する。写真は表示のたびに API から取得する。営業時間と閉業の表示は**追加改修**として入れる |
 | 公開 | nishinari-izakaya.net で新サイトを公開する。**現行サイトは停止中**（旧 DB は Koyeb で稼働中）なので、切り替えではなく新規公開として扱う |
 | 体制 | GitHub を Claude と連携し、Claude が push と PR 作成を担当する。デプロイは GitHub Actions から行う |
-| 設計手法 | spec-kit 1.4.0（リリース版に固定）を Claude Code 統合で使う |
+| 設計手法 | spec-kit 1.4.7（リリース版に固定）を Claude Code 統合で使う |
 
-### 固定する主な版（P0 で package.json に `^` なしで書く）
+### 固定する主な版（P0 で package.json に `^` なしで書く。2026-12-04 に最新の安定版へ更新）
 
 | 対象 | 版 | 注意点 |
 | --- | --- | --- |
+| Node.js | 26.x | 2026-10-28 から Active LTS（サポート終了は 2029-04）。22 は 2027-04-30 で終わる。Node 25 以降は Corepack が同梱されない |
+| TypeScript | 6.0.x | 7.0 は JS の API が無く、typescript-eslint が対応していない（2026-12-04） |
 | react-router / @react-router/dev | 8.5.x | v8 では context の渡し方が変わった。Cloudflare のガイドの古い書き方は使わない |
 | react | 19.2.7 以上 | v8 の最低要件 |
 | vite | 8.x | |
-| @cloudflare/vite-plugin / wrangler | 1.69.x / 4.16x | |
+| @cloudflare/vite-plugin / wrangler | 1.72.x / 4.170.x | vite-plugin 1.72 は wrangler 4.170 以上が要る。両方を一緒に上げる |
 | prisma / @prisma/client / @prisma/adapter-d1 | 7.10.1 | `prisma` の latest タグは 8.0 RC を指している。`@prisma/client` 側は版のずれを警告しないので、CI で一致を確認する |
 | firebase（ブラウザ側） | 13.x | |
 | jose | 6.x | |
-| vitest / @cloudflare/vitest-plugin | 5.1.0 / 1.8.2 | 旧名の `@cloudflare/vitest-pool-workers` は非推奨。後継の `vitest-plugin` は Vitest 5 に対応（P1 の技術検証で確認） |
-| パッケージマネージャ | pnpm 10.28 | npm 10.9 はこの依存関係でインストール中にクラッシュした |
+| vitest / @cloudflare/vitest-plugin | 5.1.2 / 1.10.2 | 旧名の `@cloudflare/vitest-pool-workers` は非推奨。後継の `vitest-plugin` は Vitest 5 に対応（P1 の技術検証で確認） |
+| パッケージマネージャ | pnpm 12.26 | 設定は `pnpm-workspace.yaml`（`allowBuilds` など）。公開から1日経っていない版は入らない。npm 10.9 はこの依存関係でインストール中にクラッシュした |
 | @playwright/test | 1.65.x | |
-| specify-cli | 1.4.0 | |
+| specify-cli | 1.4.7 | |
 
 ---
 

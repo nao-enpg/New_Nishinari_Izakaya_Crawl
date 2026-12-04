@@ -17,7 +17,8 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 - **計画**: 工程計画 v0.5、独立レビュー2回（[review/](review/)）とその反映。
 - **P0（一部）**
-  - React Router v8 の雛形、版の固定、spec-kit 1.4.0、CLAUDE.md。
+  - React Router v8 の雛形、版の固定、spec-kit、CLAUDE.md。
+  - 道具を最新の安定版に更新（2026-12-04）: Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7 ほか。
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
@@ -49,6 +50,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
 | 2026-12-04 | spec-kit の作業（憲法・ROADMAP・機能ごとのサイクル）は、Nao が指示するまで始めない | ― |
 | 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
+| 2026-12-04 | 道具を最新の安定版に上げる（Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7）。TypeScript 7 は typescript-eslint が対応するまで見送る | CLAUDE.md「技術スタック」、plan.md「固定する主な版」 |
 
 ## 終わっていないこと
 
@@ -73,7 +75,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. Google テイクアウトで保存済みリストを書き出し、Nao の PC で `scripts/migrate/run-local.sh "<リストの CSV>"` を実行する（旧 DB の書き出し → 突き合わせ → 移行データの作成。`psql` と Node 22.18 以降が要る）。画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。
+7. Google テイクアウトで保存済みリストを書き出し、Nao の PC で `scripts/migrate/run-local.sh "<リストの CSV>"` を実行する（旧 DB の書き出し → 突き合わせ → 移行データの作成。`psql` と Node 26 が要る。移行のスクリプトだけなら Node 22.18 以降でも動く）。画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
 9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
