@@ -68,7 +68,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | --- | --- | --- | --- |
 | T1 | Nao | P1 のレビューに返事する（[review/p1-review.md](review/p1-review.md)。判断が要るところだけを、おすすめ付きで集めてある。「全部おすすめどおり」か、違う項目だけを返事する） | **P1 が完了** |
 | T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
-| T3 | Nao | GitHub のブランチを5本消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`・`claude/busy-turing-qetrqu`（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される） | ― |
+| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）と、P3 の PR のマージの後に `claude/busy-turing-qetrqu`。Claude の作業環境からは削除が拒否される | ― |
 | T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
 
 ### 日付や外部を待つ
