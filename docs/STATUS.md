@@ -22,7 +22,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
 - **P1（一部）**
   - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.3）
-  - 技術検証 h の画面試作（ブランチ `poc/ui`。配色は Nao の選択待ち）
+  - 技術検証 h の画面試作（ブランチ `poc/ui`）。配色は「藍」、ライト／ダークは OS の設定に合わせると決まった
   - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
   - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
@@ -39,6 +39,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-11-16 | staging は当面 workers.dev（Cloudflare Access で閉じる）。P6 で `staging.nishinari-izakaya.net` を付ける | plan.md P6 |
 | 2026-11-16 | Worker はダッシュボードで作らず、初回の「Deploy staging」で作る。Cloudflare の「Connect GitHub」は使わない | ― |
 | 2026-11-16 | デプロイは staging も本番も手動 | CLAUDE.md「デプロイ」 |
+| 2026-12-04 | 見た目の配色は「藍」。ライト／ダークは OS の設定に合わせる（現行と同じ） | 差分台帳 C-008、技術検証 h |
 
 ## 終わっていないこと
 
@@ -66,10 +67,9 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | --- | --- | --- |
 | P0: `wrangler.jsonc` に D1 の ID を書く、初回デプロイの確認 | 上の 2・4 | staging に Hello World が出れば P0 完了 |
 | 技術検証 d の実機確認 | 4・6 | `/poc/auth`（`poc/local`）で、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる |
-| 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合 |
+| 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合。UI Kit の部品を藍の配色に合わせた本物の見た目も確かめる（Maps Demo Key でもよい） |
 | staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
 | 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
-| 技術検証 h（shadcn/ui の画面試作） | Nao の選択 | **試作済み（2026-12-04、ブランチ `poc/ui`）**。配色3案×ライト／ダークから選んでもらう（[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md) の「h. 画面試作」）。UI Kit の部品の本物の見た目は、Maps Demo Key があれば確かめられる |
 
 P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了。
 
@@ -84,7 +84,6 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 
 - ログインをリダイレクト方式とポップアップ方式のどちらにするか（d の実機確認の後）
 - 多言語化とドラッグ＆ドロップのライブラリ
-- 見た目の方向性（h の後）
 - 保存済みリストから外れた店のページの扱い（P2）
 - 旧 DB から移行データを取り出す場所（P2）。メールアドレスを含むので、Nao の PC か、ログと成果物に行の値を残さず D1 へ直接入れる Actions か
 - メールアドレスをいつまで持つか、セッションの期間（F3）
