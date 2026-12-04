@@ -1,4 +1,4 @@
-// 旧 DB の書き出し（scripts/legacy-db/export.sh）から、移行データ（JSON）を作る（工程計画 P2-3）。
+// 旧 DB の書き出し（scripts/legacy-db/export.ts）から、移行データ（JSON）を作る（工程計画 P2-3）。
 //
 //   node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .migration/dataset.json
 //

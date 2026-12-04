@@ -15,7 +15,8 @@
     "deploy:staging": "scripts/deploy.sh staging",
     "deploy:production": "scripts/deploy.sh production",
     "check:forbidden": "scripts/check-forbidden.sh",
-    "test:scripts": "vitest run --config vitest.scripts.config.ts"
+    "test:scripts": "vitest run --config vitest.scripts.config.ts",
+    "migrate:local": "node scripts/migrate/run-local.ts"
   },
   "dependencies": {
     "@prisma/adapter-d1": "7.10.1",
@@ -34,8 +35,12 @@
     "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/pg-copy-streams": "1.2.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "pg": "8.23.1",
+    "pg-copy-streams": "7.0.0",
     "prisma": "7.10.1",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",

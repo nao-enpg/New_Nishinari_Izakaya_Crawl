@@ -11,8 +11,8 @@
 | `survey.expected.txt` | 合成データに対する期待値（1節以降） |
 | `test-survey.sh` | 合成データで `survey.sql` を確かめる（手元の PostgreSQL が必要） |
 | `../../.github/workflows/legacy-db-survey.yml` | GitHub Actions で実行するワークフロー（手動実行のみ） |
-| `export.sql` / `export.sh` | 移行用に、必要な列だけを CSV に書き出す（**個人データを含む**。使い方は [../migrate/README.md](../migrate/README.md)） |
-| `test-export.sh` | 合成データで `export.sql` を確かめる（期待値は `../migrate/test/fixtures/legacy-export/`） |
+| `export.sql` / `export.ts` | 移行用に、必要な列だけを CSV に書き出す（**個人データを含む**。使い方は [../migrate/README.md](../migrate/README.md)）。`export.ts` は Node だけで動き（psql は要らない）、`export.sql` の `\o` だけを解釈する。読み取り専用の形の文（`BEGIN … READ ONLY`・`SET LOCAL`・`COPY … TO STDOUT`・`ROLLBACK`）以外があれば、接続する前に止まる |
+| `test-export.sh` | 合成データで `export.sql` と `export.ts` を確かめる（期待値は `../migrate/test/fixtures/legacy-export/`） |
 
 ## 調べること
 
@@ -65,3 +65,4 @@ TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres' scripts/legacy-
 - さらに安全にするなら、旧 DB に読み取り専用のロール（`SELECT` 権限だけ）を作り、その接続文字列を登録する。ロールを作る操作だけは書き込みになるので、Nao が Koyeb の画面か手元で行う。
 
 `test-survey.sh` と `test-export.sh` は、CI（`ci.yml` の `legacy-sql`）でも PostgreSQL 16 のコンテナで動く。
+Claude のクラウドの作業環境にも PostgreSQL 16 が入っている。`pg_ctlcluster 16 main start` で起動し、`su postgres -c "psql -c \"ALTER USER postgres PASSWORD 'postgres'\""` のあと、`TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` で流せる。
