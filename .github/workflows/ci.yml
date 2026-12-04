@@ -1,13 +1,11 @@
 name: CI
 
 # 検査だけを行う（型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL）。デプロイはしない。
-# - PR と main への push で自動で動く
-# - デプロイのワークフロー（deploy-staging.yml / deploy-production.yml）からも、デプロイの前に呼ばれる（workflow_call）
+# - 自動では動かない。必要なときに Actions の画面から手動で実行する（2026-12-04 Nao。毎回の実行は不要）
+# - デプロイのワークフロー（deploy-staging.yml / deploy-production.yml）からは、デプロイの前に呼ばれる（workflow_call）
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
   workflow_call:
 
 permissions:
@@ -19,8 +17,7 @@ jobs:
     timeout-minutes: 20
     concurrency:
       group: check-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-      # PR の古い実行だけを取り消す。main とデプロイ前の検査は取り消さない
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,7 +43,7 @@ jobs:
     timeout-minutes: 10
     concurrency:
       group: legacy-sql-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      cancel-in-progress: false
     services:
       postgres:
         image: postgres:16

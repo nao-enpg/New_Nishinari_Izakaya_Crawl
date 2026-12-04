@@ -53,7 +53,7 @@ pnpm exec prisma generate
 
 ## デプロイ
 
-- **staging も本番も、GitHub Actions の画面から手動で実行する**（ワークフロー「Deploy staging」「Deploy production」）。push では自動でデプロイしない。CI（検査）は PR と main への push で自動で動く。
+- **staging も本番も、GitHub Actions の画面から手動で実行する**（ワークフロー「Deploy staging」「Deploy production」）。push では自動でデプロイしない。CI（検査）も自動では動かない。必要なときに Actions の画面から「CI」を手動で実行する（デプロイの前には自動で呼ばれる）。Claude は push の前に、同じ検査を手元で流す。
 - 本番は main からだけ。staging は選んだブランチを出せるが、D1 のマイグレーションを含むブランチは main に入れてから出す（staging の DB に当たると戻せない）。
 - 手順の中身は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。手元から出すときも `pnpm deploy:staging` / `pnpm deploy:production` でこれを使う。
 - **環境はビルド時に `CLOUDFLARE_ENV` で決まる**。`wrangler deploy --env` だけでは切り替わらない（`scripts/deploy.sh` が両方を付ける）。

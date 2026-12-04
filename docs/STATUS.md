@@ -11,7 +11,7 @@
 | P2 データ移行の準備 | 書き出し・突き合わせ・移行データの作成の道具はできた（合成データで確認）。**テイクアウトの CSV と、place_id の付与（Places API）が残り** |
 | P3〜P8 | 未着手 |
 
-Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。main の CI（検査）は成功している。
+Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は `7da3e6b` で成功（このあと自動の実行を止めた）。
 
 ## 終わったこと
 
@@ -19,7 +19,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 - **P0（一部）**
   - React Router v8 の雛形、版の固定、spec-kit 1.4.0、CLAUDE.md。
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
-  - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド。PR と main への push で自動。
+  - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
 - **P1（一部）**
   - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.3）
@@ -47,6 +47,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-11-16 | デプロイは staging も本番も手動 | CLAUDE.md「デプロイ」 |
 | 2026-12-04 | 見た目の配色は「藍」。ライト／ダークは OS の設定に合わせる（現行と同じ） | 差分台帳 C-008、技術検証 h |
 | 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
+| 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
 
 ## 終わっていないこと
 
