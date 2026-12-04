@@ -1,51 +1,101 @@
-# 進捗（2026-11-14 時点）
+# 進捗（2026-12-04 時点）
 
 詳細な工程は [plan.md](plan.md)（v0.5）。このファイルは、作業を再開するときの入口。
 
+## 今どこにいるか
+
+| 工程 | 状態 |
+| --- | --- |
+| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り** |
+| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算は済み。**アカウントや実機が要る検証と、旧 DB の調査の実行が残り** |
+| P2〜P8 | 未着手 |
+
+Actions の履歴（2026-12-04）: デプロイと旧 DB の調査は、まだ一度も実行していない。main の CI（検査）は成功している。
+
 ## 終わったこと
 
-- **計画**: 工程計画 v0.5、独立レビュー2回（[review/](review/)）とその反映。ホワイトボード「西成泥酔旅行 リビルド工程計画」（claude.ai の artifact）。
-- **P0（一部）**: React Router v8 の雛形、版の固定、spec-kit 1.4.0、CLAUDE.md、CI。新リポジトリ（nao-enpg/New_Nishinari_Izakaya_Crawl、public）に `main` と `poc/local` を push 済み。CI の検査（型チェック・禁止パターン・テスト・ビルド）は通る。**staging へのデプロイは、Cloudflare のトークンが未登録のため失敗している**。
+- **計画**: 工程計画 v0.5、独立レビュー2回（[review/](review/)）とその反映。
+- **P0（一部）**
+  - React Router v8 の雛形、版の固定、spec-kit 1.4.0、CLAUDE.md。
+  - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
+  - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド。PR と main への push で自動。
+  - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
 - **P1（一部）**
-  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳 v0.1（[deviations.md](deviations.md)）
-  - ローカルの技術検証 a・b・c・f・g と、**d のサーバー側**（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
-  - **旧 DB の調査の準備**: 読み取り専用・集計値だけの SQL と、手動実行の Actions。合成データで確認済み。実行はまだ（[../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)）
-  - **費用の試算 v0.2**（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 単価は公式で確認。**写真は Places UI Kit で表示することに決定**（Nao、2026-11-14）。月 500 PV 程度（ほぼ日本から）の見込みで、写真は無料枠に収まり、月額はほぼ Workers の $5。日次クォータは1日 320件
+  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.2）
+  - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
+  - 旧 DB の調査の準備: 読み取り専用・集計値だけの SQL と、手動実行の Actions（`legacy-db-survey.yml`）。合成データで確認済み。手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
+  - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
+
+## 決まったこと
+
+| 日付 | 内容 | 記録 |
+| --- | --- | --- |
+| 2026-11-14 | 写真は Places UI Kit の Place Details Compact 要素を、そのままカードに入れる（店名は Google の表記、評価・営業中なども出る） | 費用の試算 v0.2、差分台帳 C-003 |
+| 2026-11-14 | 写真の日次上限（Google のクォータ）は設けない | 費用の試算 v0.2 |
+| 2026-11-14 | アクセスは月 500 PV 程度、ほぼ日本から（Nao の見込み） | 費用の試算 v0.2 |
+| 2026-11-14 | nishinari-izakaya.net の DNS は、旧サイトのときから Cloudflare で管理している | plan.md 第4章 |
+| 2026-11-16 | 日本以外からのアクセスを止める。WAF のカスタムルール `(ip.src.country ne "JP")` で Block を設定済み。**確認済みのボット（検索エンジン、SNS のプレビュー）の例外は当面付けない**ので、検索への掲載と X などのカード表示も止まる。公開（P7）の前に見直す | 差分台帳 C-017 |
+| 2026-11-16 | staging は当面 workers.dev（Cloudflare Access で閉じる）。P6 で `staging.nishinari-izakaya.net` を付ける | plan.md P6 |
+| 2026-11-16 | Worker はダッシュボードで作らず、初回の「Deploy staging」で作る。Cloudflare の「Connect GitHub」は使わない | ― |
+| 2026-11-16 | デプロイは staging も本番も手動 | CLAUDE.md「デプロイ」 |
 
 ## 終わっていないこと
 
-### Nao さんの準備（これが済まないと先に進めない。上から順に）
+### Nao さんの作業（上から順に。1〜4 で P0 が終わる）
 
-1. **Cloudflare**: Workers の有料プランに入る。D1 を2つ作る（名前は `nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。API トークンを作る（ひな形「Edit Cloudflare Workers」に D1 の編集権限を足し、対象をこのアカウントと nishinari-izakaya.net に絞る）。アカウント ID を控える
-2. **Claude に D1 の database_id を2つ伝える**（秘密情報ではない）。Claude が `wrangler.jsonc` に書く
-3. **GitHub**: environment `staging` と `production` を作り、それぞれに secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする。`p1/remaining` を main に入れたあと、Actions の画面で「Deploy staging」を実行する（**デプロイは staging も本番も手動**。push では自動でデプロイしない）
-4. **GitHub**: environment `legacy-db` を作り、secret `LEGACY_DATABASE_URL` を登録する（手順は `scripts/legacy-db/README.md`）。`p1/remaining` を main に入れたあと、Actions で旧 DB の調査を実行する
-5. **Firebase**（Spark、Google ログイン、承認済みドメイン）、**Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）
-6. Google テイクアウトで保存済みリストを書き出す
-7. （任意）GA4 の数字。月 500 PV の見込みの確認用
+1. **Cloudflare**
+   - Workers の有料プランに入る。
+   - D1 を2つ作る（`nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。
+   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
+   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
+2. **D1 の `database_id` を2つ Claude に伝える**（秘密情報ではない）。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
+3. **GitHub**: environment `staging` と `production` を作り、それぞれに secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
+4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
+5. **旧 DB の調査**: environment `legacy-db`（Deployment branches は main、required reviewers は任意）に secret `LEGACY_DATABASE_URL`（Koyeb の接続文字列）を登録し、「Legacy DB survey (read-only)」を実行する。結果の Summary を Claude に貼る。
+6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
+7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。
+8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
+9. GitHub に残っているブランチ `p1/remaining` を消す（中身は main と同じ。Claude の作業環境からは削除が拒否される）。
 
-決まったこと（2026-11-14）: 写真は Places UI Kit の部品をそのまま使う、日次上限は設けない、日本以外からのアクセスは止める（確認済みのボットは通す。C-017）、DNS は旧サイトのときから Cloudflare で管理している。
+### Claude の作業
 
-済んだこと（2026-11-16）: nishinari-izakaya.net に WAF のカスタムルール（日本以外を Block）を設定した。確認済みのボットの例外は**当面付けない**（Nao の判断）。検索エンジンと SNS のプレビュー（X での共有のカードなど）も止まるので、公開（P7）の前に見直す。staging は当面 workers.dev（Cloudflare Access で閉じる）、P6 で `staging.nishinari-izakaya.net` を付ける。Worker はダッシュボードで作らず、初回の Actions のデプロイで作る。
+**P0・P1 の残り**
 
-### Claude の作業（準備の後）
+| 項目 | 待っているもの | 内容 |
+| --- | --- | --- |
+| P0: `wrangler.jsonc` に D1 の ID を書く、初回デプロイの確認 | 上の 2・4 | staging に Hello World が出れば P0 完了 |
+| 旧 DB の調査結果の整理 | 5 | 移行するユーザーの範囲（パスワードだけのユーザーなど）、並び順の振り直し、全角英字の検索（Q-009）の材料にする |
+| 技術検証 d の実機確認 | 4・6 | `/poc/auth`（`poc/local`）で、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる |
+| 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合 |
+| staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
+| 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
+| **技術検証 h（shadcn/ui の画面試作）** | **なし（すぐできる）** | 居酒屋一覧を1枚作り、見た目の方向性を合わせる。UI Kit の部品の本物の見た目は、Google の Maps Demo Key（支払い情報なしで発行できる）があれば確かめられる |
 
-- P0: staging への空デプロイ（Cloudflare の secrets の登録後。Nao が「Deploy staging」を実行し、Claude が結果を確認する）
-- P1
-  - 旧 DB の調査の実行（`p1/remaining` を main に入れ、Nao が Actions で実行・承認する）と、結果の整理
-  - 技術検証 d の実機確認（Firebase プロジェクトと staging が要る。`/poc/auth` でリダイレクト方式とポップアップ方式を比べる）
-  - 技術検証 e（Places API。キーが要る）、staging での CPU 時間、実機でのドラッグ＆ドロップ（f）
-  - 技術検証 h（shadcn/ui の画面試作。写真の方式が決まってから）
-  - 現行アプリの起動は任意（台帳で判断できないときだけ）
-- P2: データ移行（旧 DB と保存済みリストの突き合わせ、place_id の付与、upsert での取り込み）
-- P3〜P5: constitution とロードマップ、F1〜F6 の機能ごとのサイクル、統合検証
-- P6〜P8: staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用
+P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了。
+
+**P2 以降**
+
+- P2: データ移行（旧 DB と保存済みリストの突き合わせ、place_id の付与、upsert での取り込み）。テイクアウトの CSV を読む部分は、データが無くても先に作れる
+- P3: constitution（`.specify/memory/constitution.md` はまだひな形）、ROADMAP、F1 の plan
+- P4: F1〜F6 を spec-kit のサイクルで1つずつ
+- P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用
+
+### まだ決まっていないこと（plan.md 第4章）
+
+- ログインをリダイレクト方式とポップアップ方式のどちらにするか（d の実機確認の後）
+- 多言語化とドラッグ＆ドロップのライブラリ
+- 見た目の方向性（h の後）
+- 保存済みリストから外れた店のページの扱い（P2）
+- メールアドレスをいつまで持つか、セッションの期間（F3）
+- 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
 ## 再開のしかた
 
-- ブランチ
-  - `main`: 計画と台帳、雛形
-  - `p1/remaining`: 旧 DB の調査の準備、費用の試算、この STATUS.md（**main へ未マージ**）
-  - `poc/local`: 技術検証の試作（本線には入れない）
-- クラウドセッションは environment「new_nishinari_izakaya_crawl」で始める（公式ドキュメントと shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む（`prisma generate` の付け方など）。
-- 手元では `nishinari-next.bundle`（Nao さんに送付済み）からも復元できる: `git clone nishinari-next.bundle nishinari-next`。ただし 2026-11-14 以降の作業は GitHub にだけある。
+- **ブランチ**: `main`（本線）と `poc/local`（技術検証の試作。本線には入れない）。`p1/remaining` は main に取り込み済みで、消してよい。
+- **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
+- **この作業環境での注意**（CLAUDE.md に無いもの）
+  - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。
+  - GitHub のブランチの削除は、作業環境の通信の制限で拒否される（403）。GitHub の画面で消す。
+  - GitHub の environment と secret は、`gh` から読めない（拒否される）。登録の確認は Nao が画面で行う。
+  - 公式ドキュメントを読むときは、WebFetch ではなく curl を使う（WebFetch は許可したホストに届かないことがある）。
+- 手元では `nishinari-next.bundle`（Nao さんに送付済み）からも復元できるが、2026-11-14 以降の作業は GitHub にだけある。
