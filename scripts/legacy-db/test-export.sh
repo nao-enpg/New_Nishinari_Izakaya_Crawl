@@ -6,6 +6,7 @@
 #   TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres' scripts/legacy-db/test-export.sh
 #   UPDATE=1 TEST_DATABASE_URL=… scripts/legacy-db/test-export.sh   # 期待値を作り直す
 #
+# テスト用の DB は、旧 DB と同じ C ロケールで作る（文字列の並び順が接続先の既定のロケールに左右されないように）。
 # 指定した接続先に legacy_export_test というデータベースを作り、終わったら削除する。
 set -euo pipefail
 
@@ -17,7 +18,7 @@ test_url="${TEST_DATABASE_URL%/*}/$db"
 export PGSSLMODE="${PGSSLMODE:-disable}"
 work="$(mktemp -d)"
 
-psql "$TEST_DATABASE_URL" --no-psqlrc -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $db" -c "CREATE DATABASE $db"
+psql "$TEST_DATABASE_URL" --no-psqlrc -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $db" -c "CREATE DATABASE $db TEMPLATE template0 ENCODING 'UTF8' LOCALE 'C'"
 trap 'psql "$TEST_DATABASE_URL" --no-psqlrc -q -c "DROP DATABASE IF EXISTS $db"; rm -rf "$work"' EXIT
 
 psql "$test_url" --no-psqlrc -q -v ON_ERROR_STOP=1 -f "$dir/fixture.sql" >/dev/null
