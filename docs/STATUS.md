@@ -6,10 +6,10 @@
 
 | 工程 | 状態 |
 | --- | --- |
-| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り** |
-| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**アカウントや実機が要る検証が残り** |
-| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）と、place_id の付与（Places API）が残り** |
-| P3〜P8 | 未着手 |
+| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
+| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**Nao のレビュー（T1）と、アカウントや実機が要る検証（T12〜T14）が残り** |
+| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）** |
+| P3〜P8 | 未着手（P3・P4 の spec-kit の作業は、Nao が指示するまで始めない） |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
@@ -58,69 +58,86 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 ## 終わっていないこと
 
-### Nao さんの作業
+番号（T1〜）は相談のときに使う通し番号（2026-12-04 に整理）。「Nao → Claude」は、Nao が渡したものを Claude が引き取るもの。前提が書いてないものは、何も待っていない。
 
-**すぐできるもの**
-- **P1 のレビュー**: [review/p1-review.md](review/p1-review.md) に、判断が要るところだけをおすすめ付きで集めた。「全部おすすめどおり」か、違うものだけを返事する。これで P1 が完了する。
-- **保存済みリストの突き合わせ**: 下の 7。テイクアウトで CSV が作れなかった（2026-12-04）。何が起きたかを Claude に伝える。
-- **PC を main の最新にする**: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも 12.26.0 に自動で切り替わる）。
-- **GitHub のブランチの削除**: 下の 9。
-- Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れないので、カードの見た目の確認に使えない（Google の「Get a Maps Demo Key」のページ）。
+### 今すぐできる
 
-**Cloudflare などの準備（後回し。1〜4 で P0 が終わる）**
+| 番号 | 誰 | タスク | 終わると |
+| --- | --- | --- | --- |
+| T1 | Nao | P1 のレビューに返事する（[review/p1-review.md](review/p1-review.md)。判断が要るところだけを、おすすめ付きで集めてある。「全部おすすめどおり」か、違う項目だけを返事する） | **P1 が完了** |
+| T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
+| T3 | Nao | GitHub のブランチを5本消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`・`claude/busy-turing-qetrqu`（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される） | ― |
+| T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
 
+### 日付や外部を待つ
 
-1. **Cloudflare**
-   - Workers の有料プランに入る。
-   - D1 を2つ作る（`nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。
-   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
-   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
-2. **D1 の `database_id` を2つ Claude に伝える**（秘密情報ではない）。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
-3. **GitHub**: environment `staging` と `production` を作り、それぞれに secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
-4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
-5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
-6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. 旧 DB の書き出しと移行データの作成は**済み（2026-12-04、Nao の Windows PC）**。残りは保存済みリストとの突き合わせ: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。テイクアウトで CSV が作れなかったので、原因を確かめるところから。PC の準備は済んでいる（Node 26.14・pnpm 10.28.0。pnpm は `packageManager` を読んで 12.26.0 に自動で切り替わる。リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）
-8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
-9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`・`claude/busy-turing-qetrqu` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
+| 番号 | 誰 | タスク | 待っているもの |
+| --- | --- | --- | --- |
+| T5 | Claude | @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 に上げ、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる | **2026-12-06 3:01（日本時間）を過ぎること**（公開から1日。pnpm の `minimumReleaseAge`） |
+| T6 | Claude | effect の `overrides` を消す | Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げること |
 
-### Claude の作業
+### 外部サービスの準備（T7〜T10 で P0 が終わる）
 
-**P0・P1 の残り**
+| 番号 | 誰 | タスク | 前提 |
+| --- | --- | --- | --- |
+| T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― |
+| T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 |
+| T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
+| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
+| T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限） | ― |
+| T12 | Claude | 実機での技術検証 d（ログイン） | T10・T11 |
+| T13 | Claude | 技術検証 e（Places API） | T11 |
+| T14 | Claude | 技術検証 f（ドラッグ＆ドロップ）と、staging での CPU 時間 | T10 |
 
-| 項目 | 待っているもの | 内容 |
+手順の詳しいところ:
+
+- **T7 Cloudflare**
+  - Workers の有料プランに入る。
+  - D1 を2つ作る（`nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。
+  - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
+  - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
+- **T8**: `database_id` は秘密情報ではない。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
+- **T9**: environment `staging` と `production` に、secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
+- **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意。
+- **T12**: `/poc/auth`（ブランチ `poc/local`）で、iPhone の Safari と Android の Chrome を使い、リダイレクト方式とポップアップ方式を比べる。
+- **T13**: Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
+- **T14**: f は、実機のタッチ操作でライブラリを選ぶ。CPU 時間は、SSR＋Prisma で測る。
+- environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
+
+### P2 の残り
+
+| 番号 | 誰 | タスク | 前提 |
+| --- | --- | --- | --- |
+| T15 | Nao → Claude | 保存済みリストとの突き合わせ（旧サイトの停止後に増えた店・外した店を拾う） | T4 |
+| T16 | Claude | 店に place_id を付ける（旧 DB の店は全件 URL に CID があるので、テイクアウトが無くても進められる見込み） | T13 |
+| T17 | Claude | D1 に取り込む | F2 でテーブルの形が決まること |
+
+T15 の手順: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。PC の準備は済んでいる（Node 26.14、リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）。
+
+### Nao さんの指示待ち・将来
+
+| 番号 | タスク | メモ |
 | --- | --- | --- |
-| P0: `wrangler.jsonc` に D1 の ID を書く、初回デプロイの確認 | 上の 2・4 | staging に Hello World が出れば P0 完了 |
-| 技術検証 d の実機確認 | 4・6 | `/poc/auth`（`poc/local`）で、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる |
-| 技術検証 e（Places API） | 6 | Text Search と、テイクアウトの URL の CID での照合。UI Kit の部品を藍の配色に合わせた本物の見た目も確かめる（Maps Demo Key でもよい） |
-| staging での CPU 時間 | 4 | SSR＋Prisma の CPU 時間を測る |
-| 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
-
-P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了（[review/p1-review.md](review/p1-review.md) への返事）。
-
-**依存の更新（日付待ち）**
-
-- **2026-12-06 3:01（日本時間）以降**: @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 が公開から1日を過ぎる（pnpm の `minimumReleaseAge`）。上げて、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる。
-- effect の `overrides` は、Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げたら消す。
-
-**P2 以降**
-
-- P2: 残りは、テイクアウトとの突き合わせ（CSV 待ち。旧サイトの停止後に増えた店・外した店を拾うため）、place_id の付与（技術検証 e の後。旧 DB の店は全件 URL に CID があるので、テイクアウトが無くても進められる見込み）、D1 への取り込み（F2 でスキーマが決まってから）
-- P3: constitution（`.specify/memory/constitution.md` はまだひな形）、ROADMAP、F1 の plan。**spec-kit の作業（P3・P4）は、Nao が指示するまで始めない**（2026-12-04）
-- P4: F1〜F6 を spec-kit のサイクルで1つずつ
-- P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用
+| T18 | P3・P4: spec-kit の作業（憲法・ROADMAP・F1〜F6 を1つずつ） | **Nao が指示するまで始めない**（2026-12-04）。`.specify/memory/constitution.md` はまだひな形。始めるときに [#3](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/3)（日本語化）も一緒に決める |
+| T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定 |
+| T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。前提は PC での動作確認とセキュリティの検査 |
+| T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
+| T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
-- ログインをリダイレクト方式とポップアップ方式のどちらにするか（d の実機確認の後）
-- 多言語化とドラッグ＆ドロップのライブラリ
-- 保存済みリストから外れた店のページの扱い（P2）
+- ログインをリダイレクト方式とポップアップ方式のどちらにするか（T12 のあと）
+- 多言語化のライブラリと、ドラッグ＆ドロップのライブラリ（後者は T14 で）
+- 保存済みリストから外れた店のページの扱い（T15 のあと）
 - メールアドレスをいつまで持つか、セッションの期間（F3）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
+- spec-kit の日本語化のやり方（#3。T18 を始めるときに）
+
+**流れ**: Nao がすぐできるのは T1〜T4。T1 で P1 が、T7〜T10 で P0 が終わる。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
-- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）。試作のブランチは本線には入れない。`p1/remaining` は main に取り込み済みで、消してよい。
+- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（T3）。
 - **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
 - **この作業環境での注意**（CLAUDE.md に無いもの）
   - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。
