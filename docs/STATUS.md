@@ -11,14 +11,15 @@
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）と、place_id の付与（Places API）が残り** |
 | P3〜P8 | 未着手 |
 
-Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は `7da3e6b` で成功（このあと自動の実行を止めた）。
+Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
 ## 終わったこと
 
 - **計画**: 工程計画 v0.5、独立レビュー2回（[review/](review/)）とその反映。
 - **P0（一部）**
   - React Router v8 の雛形、版の固定、spec-kit、CLAUDE.md。
-  - 道具を最新の安定版に更新（2026-12-04）: Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7 ほか。
+  - 道具を最新の安定版に更新（2026-12-04、PR #1）: Node 26.14.0 / pnpm 12.26.0 / TypeScript 6.0 / spec-kit 1.4.7 ほか。CI の Node も 26.14.0 に固定した。
+  - 依存の依存にある既知の脆弱性 4件（cross-spawn・ws・effect。開発の道具の中だけ）を直した。ws と effect は `pnpm-workspace.yaml` の `overrides` による一時的な置き換え。`pnpm audit` は 0件
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
@@ -62,6 +63,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 **すぐできるもの**
 - **P1 のレビュー**: [review/p1-review.md](review/p1-review.md) に、判断が要るところだけをおすすめ付きで集めた。「全部おすすめどおり」か、違うものだけを返事する。これで P1 が完了する。
 - **保存済みリストの突き合わせ**: 下の 7。テイクアウトで CSV が作れなかった（2026-12-04）。何が起きたかを Claude に伝える。
+- **PC を main の最新にする**: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも 12.26.0 に自動で切り替わる）。
 - **GitHub のブランチの削除**: 下の 9。
 - Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れないので、カードの見た目の確認に使えない（Google の「Get a Maps Demo Key」のページ）。
 
@@ -80,7 +82,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
 7. 旧 DB の書き出しと移行データの作成は**済み（2026-12-04、Nao の Windows PC）**。残りは保存済みリストとの突き合わせ: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。テイクアウトで CSV が作れなかったので、原因を確かめるところから。PC の準備は済んでいる（Node 26.14・pnpm 10.28.0。pnpm は `packageManager` を読んで 12.26.0 に自動で切り替わる。リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
-9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
+9. GitHub に残っているブランチ `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`・`claude/busy-turing-qetrqu` を消す（どれも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
 ### Claude の作業
 
@@ -95,6 +97,11 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 技術検証 f（ドラッグ＆ドロップ） | 4 | 実機のタッチ操作でライブラリを選ぶ |
 
 P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビューして完了（[review/p1-review.md](review/p1-review.md) への返事）。
+
+**依存の更新（日付待ち）**
+
+- **2026-12-06 3:01（日本時間）以降**: @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 が公開から1日を過ぎる（pnpm の `minimumReleaseAge`）。上げて、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる。
+- effect の `overrides` は、Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げたら消す。
 
 **P2 以降**
 
