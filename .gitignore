@@ -16,3 +16,6 @@ worker-configuration.d.ts
 !.dev.vars.example
 !.env.example
 app/generated/
+
+# 移行の作業ファイル（旧 DB の書き出しなど。個人データを含む）
+/.migration/

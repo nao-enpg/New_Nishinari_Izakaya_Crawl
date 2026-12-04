@@ -1,6 +1,6 @@
 name: CI
 
-# 検査だけを行う（型チェック・禁止パターン・テスト・ビルド）。デプロイはしない。
+# 検査だけを行う（型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL）。デプロイはしない。
 # - PR と main への push で自動で動く
 # - デプロイのワークフロー（deploy-staging.yml / deploy-production.yml）からも、デプロイの前に呼ばれる（workflow_call）
 
@@ -38,3 +38,35 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # 旧 DB の調査（survey.sql）と書き出し（export.sql）を、合成データ（fixture.sql）に流して期待値と比べる。
+  # 書き出しの期待値は、移行データへの変換のテスト（scripts/migrate）でも使う。旧 DB には接続しない。
+  legacy-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: legacy-sql-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Run survey.sql and export.sql against the synthetic fixture
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          psql --version
+          scripts/legacy-db/test-survey.sh
+          scripts/legacy-db/test-export.sh

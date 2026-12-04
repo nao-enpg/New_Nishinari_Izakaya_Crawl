@@ -8,7 +8,8 @@
 | --- | --- |
 | P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り** |
 | P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**アカウントや実機が要る検証が残り** |
-| P2〜P8 | 未着手 |
+| P2 データ移行の準備 | 書き出し・突き合わせ・移行データの作成の道具はできた（合成データで確認）。**テイクアウトの CSV と、place_id の付与（Places API）が残り** |
+| P3〜P8 | 未着手 |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。main の CI（検査）は成功している。
 
@@ -26,6 +27,11 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
   - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
+- **P2（一部）**: 移行の下準備の道具（[../scripts/migrate/README.md](../scripts/migrate/README.md)）
+  - 旧 DB からの書き出し（`scripts/legacy-db/export.sh`。読み取り専用、必要な列だけ）
+  - テイクアウトの保存済みリストとの突き合わせ（CID、なければ店名）。Nao が確認する表を作る
+  - 移行データの作成（番号の引き継ぎ、並び順の振り直し、重複の除去、Google アカウントの ID の付与）
+  - 合成データでのテスト。CI に旧 DB 用の SQL の検査（PostgreSQL 16 のコンテナ）を足した
 
 ## 決まったこと
 
@@ -55,9 +61,9 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。
+7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。西成のリストの CSV があれば、Claude が突き合わせの表を作る（実行場所は下の「まだ決まっていないこと」）。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
-9. GitHub に残っているブランチ `p1/remaining` を消す（中身は main と同じ。Claude の作業環境からは削除が拒否される）。
+9. GitHub に残っているブランチ `p1/remaining` と `docs/legacy-db-survey` を消す（どちらも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
 ### Claude の作業
 
@@ -75,7 +81,7 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 
 **P2 以降**
 
-- P2: データ移行（旧 DB と保存済みリストの突き合わせ、place_id の付与、upsert での取り込み）。テイクアウトの CSV を読む部分は、データが無くても先に作れる
+- P2: 残りは、実データでの書き出しと突き合わせ（Nao の確認）、place_id の付与（技術検証 e の後）、D1 への取り込み（F2 でスキーマが決まってから）
 - P3: constitution（`.specify/memory/constitution.md` はまだひな形）、ROADMAP、F1 の plan
 - P4: F1〜F6 を spec-kit のサイクルで1つずつ
 - P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用

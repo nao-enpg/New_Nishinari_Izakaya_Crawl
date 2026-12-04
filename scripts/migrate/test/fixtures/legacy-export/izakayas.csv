@@ -1,0 +1,5 @@
+id,name,description,url,created_at,updated_at
+1,大衆酒場 A,紹介文,https://maps.app.goo.gl/abc,2024-06-10T10:00:00.000000Z,2024-06-10T10:00:00.000000Z
+2, 立ち飲み B ,紹介文,https://www.google.com/maps/place/B/data=!4m2!3m1!1s0x6000e0b2:0x1234abcd,2024-06-11T10:00:00.000000Z,2024-06-11T10:00:00.000000Z
+3,大衆酒場 a ,,\N,2024-06-12T10:00:00.000000Z,2024-06-12T10:00:00.000000Z
+4,Bar C,\N,https://www.google.com/maps?cid=1234567890,2024-06-13T10:00:00.000000Z,2024-09-01T10:00:00.000000Z

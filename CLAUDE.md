@@ -30,6 +30,7 @@
 - 書き込みを伴う操作では、必ず所有者を確認する（現行のバグを再現しない）。
 - 検索などのパラメータは、許可したものだけを読む（現行の ransack の全列検索のバグを再現しない）。
 - 現行との違いを作るときは、`docs/deviations.md` に記録する。
+- 旧 DB から書き出したファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、コミットしない。ログにも行の値を出さない（リポジトリは public）。
 
 ## spec-kit（1.4.0）
 
@@ -43,7 +44,8 @@
 pnpm install
 pnpm dev                                  # ローカル開発（workerd 上で動く）
 pnpm typecheck                            # app / workers / test / 設定ファイルを型チェック
-pnpm test                                 # Vitest（Workers 上）
+pnpm test                                 # Vitest（アプリは Workers 上、scripts/ は Node 上。両方を実行）
+pnpm test:scripts                         # scripts/ の下（移行の下準備など）のテストだけ
 pnpm check:forbidden                      # $transaction と onDelete: Cascade の検出（ESLint を入れるまでの暫定）
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm exec prisma generate

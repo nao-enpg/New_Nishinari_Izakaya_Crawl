@@ -1,4 +1,4 @@
-# 旧 DB の調査（工程計画 P1-4）
+# 旧 DB の調査（工程計画 P1-4）と、移行用の書き出し（P2-1）
 
 旧 DB（Rails 版、Koyeb の PostgreSQL）を**読み取り専用**で調べ、移行の設計に要る数字を集める。
 出力は件数・最大値・長さなどの集計だけで、メールアドレス・名前・uid などの値そのものは出さない。
@@ -11,6 +11,8 @@
 | `survey.expected.txt` | 合成データに対する期待値（1節以降） |
 | `test-survey.sh` | 合成データで `survey.sql` を確かめる（手元の PostgreSQL が必要） |
 | `../../.github/workflows/legacy-db-survey.yml` | GitHub Actions で実行するワークフロー（手動実行のみ） |
+| `export.sql` / `export.sh` | 移行用に、必要な列だけを CSV に書き出す（**個人データを含む**。使い方は [../migrate/README.md](../migrate/README.md)） |
+| `test-export.sh` | 合成データで `export.sql` を確かめる（期待値は `../migrate/test/fixtures/legacy-export/`） |
 
 ## 調べること
 
@@ -61,3 +63,5 @@ TEST_DATABASE_URL='postgres://user:pass@localhost:5432/postgres' scripts/legacy-
 - SQL 全体を `BEGIN TRANSACTION READ ONLY` で囲み、最後に `ROLLBACK` する。途中で失敗したときは接続が切れ、何も確定しない。
 - 1文あたり30秒で打ち切る（`statement_timeout`）。ロックは5秒で諦める（`lock_timeout`）。
 - さらに安全にするなら、旧 DB に読み取り専用のロール（`SELECT` 権限だけ）を作り、その接続文字列を登録する。ロールを作る操作だけは書き込みになるので、Nao が Koyeb の画面か手元で行う。
+
+`test-survey.sh` と `test-export.sh` は、CI（`ci.yml` の `legacy-sql`）でも PostgreSQL 16 のコンテナで動く。
