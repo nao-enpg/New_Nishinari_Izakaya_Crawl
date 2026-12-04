@@ -16,7 +16,7 @@
 `.migration/` は git が無視する。個人データを含むファイルは、ここ（またはリポジトリの外）にだけ置き、使い終わったら削除する。
 `export.sh` と `build-dataset.ts` は、git で管理される場所には書き出さない（止まる）。
 
-**どこで実行するか**（Nao の PC か、GitHub Actions か）はまだ決まっていない（plan.md 第4章）。このリポジトリは public なので、Actions で動かすなら、ログにも成果物（artifact）にも行の値を残さず、D1 に直接入れる形にする。
+**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。`psql`（PostgreSQL のクライアント）と Node 22 が要る。このリポジトリは public なので、GitHub Actions では書き出さない。
 
 ## 1. 旧 DB から書き出す
 

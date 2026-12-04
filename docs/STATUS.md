@@ -46,6 +46,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-11-16 | Worker はダッシュボードで作らず、初回の「Deploy staging」で作る。Cloudflare の「Connect GitHub」は使わない | ― |
 | 2026-11-16 | デプロイは staging も本番も手動 | CLAUDE.md「デプロイ」 |
 | 2026-12-04 | 見た目の配色は「藍」。ライト／ダークは OS の設定に合わせる（現行と同じ） | 差分台帳 C-008、技術検証 h |
+| 2026-12-04 | 旧 DB からの書き出しと突き合わせは Nao の PC で行う（個人データを手元から出さない） | plan.md 第4章、scripts/migrate/README.md |
 
 ## 終わっていないこと
 
@@ -61,7 +62,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 4. **Actions で「Deploy staging」を実行する**（Claude が結果を確認する）。そのあと staging の workers.dev を Cloudflare Access で自分だけに絞る。
 5. ~~旧 DB の調査~~ **済み（2026-12-04）**。environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 6. **Firebase**（Spark、Google ログイン、承認済みドメインに staging のホスト名）と **Google Cloud**（Places API (New)、Maps JS、Places UI Kit。ブラウザ用キーは HTTP リファラーと API で制限する。予算アラートは任意）。
-7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。西成のリストの CSV があれば、Claude が突き合わせの表を作る（実行場所は下の「まだ決まっていないこと」）。
+7. Google テイクアウトで保存済みリストを書き出す（P2 の店の突き合わせ用）。書き出しと突き合わせは Nao の PC で行う（`scripts/migrate/README.md`。`psql` と Node 22 が要る）。
 8. （任意）GA4 の数字。月 500 PV の見込みの確認用。
 9. GitHub に残っているブランチ `p1/remaining` と `docs/legacy-db-survey` を消す（どちらも main に取り込み済み。Claude の作業環境からは削除が拒否される）。
 
@@ -91,7 +92,6 @@ P1 は、Nao が台帳・差分台帳・技術検証・費用の試算をレビ�
 - ログインをリダイレクト方式とポップアップ方式のどちらにするか（d の実機確認の後）
 - 多言語化とドラッグ＆ドロップのライブラリ
 - 保存済みリストから外れた店のページの扱い（P2）
-- 旧 DB から移行データを取り出す場所（P2）。メールアドレスを含むので、Nao の PC か、ログと成果物に行の値を残さず D1 へ直接入れる Actions か
 - メールアドレスをいつまで持つか、セッションの期間（F3）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
