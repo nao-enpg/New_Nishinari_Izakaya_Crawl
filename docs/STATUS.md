@@ -21,7 +21,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 - **P0（一部）**
   - React Router v8 の雛形、版の固定、spec-kit、CLAUDE.md。
   - 道具を最新の安定版に更新（2026-12-04、PR #1）: Node 26.14.0 / pnpm 12.26.0 / TypeScript 6.0 / spec-kit 1.4.7 ほか。CI の Node も 26.14.0 に固定した。
-  - 依存の依存にある既知の脆弱性 4件（cross-spawn・ws・effect。開発の道具の中だけ）を直した。ws と effect は `pnpm-workspace.yaml` の `overrides` による一時的な置き換え。`pnpm audit` は 0件
+  - 依存の依存にある既知の脆弱性 4件（cross-spawn・ws・effect。開発の道具の中だけ）を直した。effect は `pnpm-workspace.yaml` の `overrides` による一時的な置き換え（ws の置き換えは、2026-12-06 に T5 で消した）。`pnpm audit` は 0件
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
@@ -97,7 +97,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク | 待っているもの |
 | --- | --- | --- | --- |
-| T5 | Claude | @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 に上げ、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる | **2026-12-06 3:01（日本時間）を過ぎること**（公開から1日。pnpm の `minimumReleaseAge`） |
+| T5 | Claude | @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 に上げ、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる | **2026-12-06 済み**。ws の置き換え無しで ws 8.23.1 になり、`pnpm audit` は 0件。型チェック・テスト・E2E も通った |
 | T6 | Claude | effect の `overrides` を消す | Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げること |
 
 ### 外部サービスの準備（T7〜T10 で P0 が終わる。2026-12-05 に P0 完了）
@@ -176,7 +176,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（T27 は 2026-12-06 に済み）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（T27 と T5 は 2026-12-06 に済み）。F2 の specify は、Nao の指示で始める。
 
 ## 再開のしかた
 
