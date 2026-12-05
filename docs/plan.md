@@ -173,7 +173,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
   - environment を staging と production の2つ作る。Cloudflare のトークンは、リポジトリではなく各 environment の secrets に置く。production の「Deployment branches」は main に限定する。
   - 本番デプロイの承認（required reviewers）は、private リポジトリでは GitHub の有料プランが必要。使えない場合は、本番デプロイを Nao が手で実行するだけにする。リポジトリの公開範囲とプランを決める。
 - **Cloudflare（Nao）**
-  - Workers の有料プランに入る。
+  - Workers の有料プランに入る（2026-12-05: 無料で始め、遅くとも F2 を staging に出す前に有料にする。STATUS.md の T7）。
   - API トークンを発行する。権限は Workers と D1 だけにする。
   - D1 を staging 用と本番用の2つ、`--location apac` で作る。
   - nishinari-izakaya.net の DNS の管理先、DNSSEC、MX・TXT レコードを確認する。Cloudflare 以外なら、全レコードを複製したうえでネームサーバーの移管を早めに始める。
