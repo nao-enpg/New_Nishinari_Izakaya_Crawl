@@ -89,8 +89,8 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
-| T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― |
-| T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 |
+| T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― **（2026-12-05 時点: D1 2つとトークンは作成済み。有料プランの加入と workers.dev のサブドメインの確認が残り）** |
+| T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR のマージを待つ）** |
 | T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
 | T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
 | T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） |
@@ -107,7 +107,9 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - D1 を2つ作る（`nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。
   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
-- **T8**: `database_id` は秘密情報ではない。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
+  - **トークンの権限は最小にする**（2026-12-05）: Account → Workers Scripts（Editor）・D1 Write・Account Settings Read だけ。KV・R2・Pages・Workers CI・Containers などと、ゾーンの Workers Routes Write は付けない（Routes Write はカスタムドメインを付ける P7 で足す）。
+  - **新しい Worker を `wrangler deploy` で作るには、Workers プロダクトの Admin が要る**（公式の Workers「Roles and permissions」。Editor は既存の Worker の更新だけ）。初回の「Deploy staging」の間だけトークンを Workers Admin にして、Worker ができたら Editor に戻す。production の Worker を作る P7 の初回デプロイの前にも、同じことをする。
+- **T8**: `database_id` は秘密情報ではない。2026-12-05 に Nao が伝えた値で、Claude が `wrangler.jsonc` の仮の値を置き換えた（main への小さな PR）。マージしてから T10 を実行する（仮の値のままだと D1 のマイグレーションで失敗する）。
 - **T9**: environment `staging` と `production` に、secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
 - **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Identity Platform にアップグレードされていないことを確かめる。Firebase 側の OAuth クライアント（Google Cloud の「認証情報」）の承認済みリダイレクト URI に `https://<staging のホスト名>/__/auth/handler` を足し、同意画面のアプリ名を入れる（公開ステータスを「本番」にするのは T26）。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは任意。
 - **T12**: `poc/local` はマイグレーションを含むので staging に出さない。Claude が main から試作用のブランチ（`poc/staging`。マイグレーションを含めない）を切り、`/poc/auth`（D1 を使わず、ID トークンの検証の結果を画面に出すだけ）と、T14 のドラッグ＆ドロップの試作のページを移す。Nao が Actions の「Deploy staging」でこのブランチを出し、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる。確かめる点は Claude が書き、Nao が結果を伝える。F2 を作っている間に進める。
