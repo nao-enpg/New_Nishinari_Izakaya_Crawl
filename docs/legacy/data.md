@@ -31,7 +31,7 @@
 | --- | --- |
 | users.id | 引き継ぐ |
 | users.name | 引き継ぐ |
-| users.email | 一意制約あり。旧ユーザーとの紐付けの予備として一時的に持つか、要確認（F3） |
+| users.email | 一意制約あり。旧ユーザーとの紐付けの予備として一時的に持つか、要確認（F2 の clarify。ROADMAP.md の F2） |
 | users.crypted_password / salt | 移さない（使われていない） |
 | authentications.provider / uid | uid を `users.google_sub` として引き継ぐ。全 18 件が `google` で、数字だけの 21 桁（Google アカウントの ID）と確認した。`(provider, uid)` に一意制約は無く、`user_id` は integer で外部キーも無いが、重複と孤立は無い |
 
