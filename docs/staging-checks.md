@@ -3,7 +3,7 @@
 各機能をマージした後に、staging で行った確認の結果を書く（憲法「Development Workflow & Quality Gates」）。実機と本物の API での確認（技術検証 d・e・f など）と、Workers の制約の実測（CPU 時間など）が対象。P5 の統合検証で、ここに記録がそろっているかを見る。
 
 - **書かないもの**: 移行データと staging の実データの値（名前、メールアドレス、旅程表名など）。実データでの確認は、件数と合否だけを書く（憲法 III）。画面の撮影は合成データで行う。
-- **進め方**: Nao が Actions で「Deploy staging」を main で実行する。Claude が確かめる点を出し、Nao が実機で確かめて結果を伝える。Claude がここに書く。
+- **進め方**: Nao が Actions で「Deploy staging」を main で実行する（実機の試作をまとめて確かめるときは、main を取り込んだ試作のブランチ `poc/staging` で実行する。2026-12-05 の F1 がそう）。Claude が確かめる点を出し、Nao が実機で確かめて結果を伝える。Claude がここに書く。
 - **不具合が見つかったら**: spec を作らない小さな修正の PR で直し、PR に元の機能の ID を書く。新しい振る舞いや範囲の変更は、ROADMAP.md に新しい行（F7 以降）を足す。
 - このファイルは flow-forward の対象外で、書き足していく。
 

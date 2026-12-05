@@ -1,19 +1,19 @@
 # 進捗（2026-12-05 時点）
 
-詳細な工程は [plan.md](plan.md)（v0.6.1）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
+詳細な工程は [plan.md](plan.md)（v0.6.2）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
 ## 今どこにいるか
 
 | 工程 | 状態 |
 | --- | --- |
-| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
+| P0 環境準備 | **完了（2026-12-05）**。雛形・CI・デプロイの仕組み、Cloudflare の準備（T7〜T9）、staging への初回デプロイと Cloudflare Access（T10）まで済んだ。Firebase と Google Cloud の準備（T11）も済んだ |
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2。**次**: Nao が staging に出す（Actions の「Deploy staging」を main で）→ Claude が quickstart の5を確かめて [staging-checks.md](staging-checks.md) に書く。そのあと F2 |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。**次**: Nao が staging に出す（Actions の「Deploy staging」を `poc/staging` で。F1 と試作 T12・T13 をまとめて出す）→ Nao が F1 の確認点（quickstart の5）と T12・T13 を確かめて伝え、Claude が [staging-checks.md](staging-checks.md) に書く。そのあと F2 |
 | P5〜P8 | 未着手 |
 
-Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
+Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
 ## 終わったこと
 
@@ -46,7 +46,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 日付 | 内容 | 記録 |
 | --- | --- | --- |
 | 2026-11-14 | 写真は Places UI Kit の Place Details Compact 要素を、そのままカードに入れる（店名は Google の表記、評価・営業中なども出る） | 費用の試算 v0.2、差分台帳 C-003 |
-| 2026-11-14 | 写真の日次上限（Google のクォータ）は設けない | 費用の試算 v0.2 |
+| 2026-11-14 | 写真の日次上限（Google のクォータ）は設けない（**2026-12-05 に改めた**。下の「日次クォータ」の行） | 費用の試算 v0.2 |
 | 2026-11-14 | アクセスは月 500 PV 程度、ほぼ日本から（Nao の見込み） | 費用の試算 v0.2 |
 | 2026-11-14 | nishinari-izakaya.net の DNS は、旧サイトのときから Cloudflare で管理している | plan.md 第4章 |
 | 2026-11-16 | 日本以外からのアクセスを止める。WAF のカスタムルール `(ip.src.country ne "JP")` で Block を設定済み。**確認済みのボット（検索エンジン、SNS のプレビュー）の例外は当面付けない**ので、検索への掲載と X などのカード表示も止まる。公開（P7）の前に見直す | 差分台帳 C-017 |
@@ -71,6 +71,13 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-05 | workers.dev のサブドメインは `nishinari-izakaya-stg`。staging の URL は `nishinari-next-staging.nishinari-izakaya-stg.workers.dev`（初回のデプロイのあとで確かめる）。本番は `workers_dev: false` で workers.dev に出さない | wrangler.jsonc、plan.md P6 |
 | 2026-12-05 | Workers の有料プランへの加入は、Nao が時期を決めるまで先送りし、それまでは無料で使う（期限を設けない。上の「無料プランで始める」の行と、関門1で承認した憲法 v1.0.1 の「F2 の staging の前まで」を置き換え、憲法 v1.0.2 とした）。無料の上限（1回の要求の CPU 時間 10ms など）に当たりそうなときは、Claude がその機能の plan で知らせる | 下の T7、PR #9、PR #6 |
 | 2026-12-05 | F1 の関門2: 規約とプライバシーポリシーの追記（C-010）と新しい文言を承認。D-027（問い合わせの見出しと自動入力）、D-028（Google のロゴを飾りに）、D-029（React Router の仕組みによる 400 と画面のデータの URL。F3 で決め直す）を承認。PR #6 をマージ | PR #6、[docs/deviations.md](deviations.md) v0.8 |
+| 2026-12-05 | Firebase のプロジェクトは staging と本番で分ける。staging 用は作成済み（Spark）。本番用は P7 の前に作る（T26） | 下の T11・T26、plan.md 第1章 |
+| 2026-12-05 | Maps は旧サイトの Google Cloud のプロジェクトを使い回す。ブラウザ用キーの API の制限は Maps JavaScript API と Places UI Kit の2つ、リファラーは staging のホスト。サーバー用キーは別に作る | 下の T11 |
+| 2026-12-05 | Maps のブラウザ用キーは、リポジトリに書かず Worker の secret（`MAPS_BROWSER_KEY`）に置き、サーバーが HTML に入れる。`VITE_` で始まる変数は使わない（Cloudflare の準備のセッションでの、別のエージェントのセキュリティレビューの勧め） | [architecture.md](architecture.md) 7 節 |
+| 2026-12-05 | 日次クォータを付ける: Maps JavaScript API の地図の読み込みと Places UI Kit にだけ（値は Nao が決めて設定する）。サーバー用の Places API (New) には付けない。2026-11-14 の「日次上限は設けない」を改めた | plan.md 第1章・第4章 |
+| 2026-12-05 | Google Cloud の予算アラートは必須にする（金額は Nao が決める）。予算アラートは通知するだけで課金を止めないので、日次クォータと組み合わせる | plan.md P0・第5章 |
+| 2026-12-05 | 本番用のキー（Maps のブラウザ用・サーバー用）と、キーが漏れたときの手順は、P7 の前に用意する（T26） | 下の T26 |
+| 2026-12-05 | staging への出し方: 試作のブランチ `poc/staging`（T12・T13）に main（F1）を取り込み、staging にまとめて出す。試作は main に入れない。T14（ドラッグ＆ドロップ）の試作は今回は作らず、F5 の plan の前に別に作る。PR #10（P0 の完了の記録）は、決定事項の記録と一緒に docs の PR に引き取った | 下の T12〜T14 |
 
 ## 終わっていないこと
 
@@ -91,18 +98,18 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | T5 | Claude | @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 に上げ、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる | **2026-12-06 3:01（日本時間）を過ぎること**（公開から1日。pnpm の `minimumReleaseAge`） |
 | T6 | Claude | effect の `overrides` を消す | Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げること |
 
-### 外部サービスの準備（T7〜T10 で P0 が終わる）
+### 外部サービスの準備（T7〜T10 で P0 が終わる。2026-12-05 に P0 完了）
 
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
-| T7 | Nao | Cloudflare: D1 を2つ、API トークン、アカウント ID（有料プランへの加入は、Nao が時期を決めるまで先送り） | ― **（2026-12-05 時点: D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg` は済み。有料プランの加入は先送り）** |
+| T7 | Nao | Cloudflare: D1 を2つ、API トークン、アカウント ID（有料プランへの加入は、Nao が時期を決めるまで先送り） | ― **（2026-12-05 済み。D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg`。有料プランの加入は先送り）** |
 | T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR #8 でマージ）** |
-| T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
-| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
-| T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） |
-| T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 |
-| T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） |
-| T14 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 f（ドラッグ＆ドロップ）。**F5 の plan までに要る** | T10 |
+| T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 **（2026-12-05 済み）** |
+| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了（2026-12-05 済み。デプロイは成功し、画面を Nao が確認した。Access も設定し、シークレットモードで確認した。Access は Workers & Pages → `nishinari-next-staging` → Access タブで設定。Zero Trust は Free プラン）** |
+| T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） **（2026-12-05 済み。日次クォータの値と予算アラートは Nao が設定中。地図の Map ID は F4 の前でよい）** |
+| T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 **（済み。`poc/staging` を staging に出して、Nao が実機で確かめる）** |
+| T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） **（部品の見た目は `poc/staging` で Nao が確かめる。Text Search と CID の照合は、サーバー用キーの登録を待つ）** |
+| T14 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 f（ドラッグ＆ドロップ）。**F5 の plan までに要る** | T10 **（試作は F5 の plan の前に `poc/staging` に足す。2026-12-05 決定）** |
 | T23 | Nao | Nao の PC から staging の D1 に書き込めるようにする（移行データはメールアドレスを含み、Nao の PC にだけあるため。T17 で使う） | T7・T8、F2 の plan（やり方が決まること） |
 | T24 | Nao | サーバー用の Places API キーを、staging の Workers の secret に入れる（座標の定期更新と place_id の付与で使う） | T10・T11 |
 
@@ -114,14 +121,21 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
   - **トークンの権限は最小にする**（2026-12-05）: Account → Workers Scripts（Editor）・D1 Write・Account Settings Read だけ。KV・R2・Pages・Workers CI・Containers などと、ゾーンの Workers Routes Write は付けない（Routes Write はカスタムドメインを付ける P7 で足す）。
-  - **新しい Worker を `wrangler deploy` で作るには、Workers プロダクトの Admin が要る**（公式の Workers「Roles and permissions」。Editor は既存の Worker の更新だけ）。初回の「Deploy staging」の間だけトークンを Workers Admin にして、Worker ができたら Editor に戻す。production の Worker を作る P7 の初回デプロイの前にも、同じことをする。
-- **T8**: `database_id` は秘密情報ではない。2026-12-05 に Nao が伝えた値で、Claude が `wrangler.jsonc` の仮の値を置き換えた（main への小さな PR）。マージしてから T10 を実行する（仮の値のままだと D1 のマイグレーションで失敗する）。
+  - **新しい Worker を `wrangler deploy` で作るには、Workers プロダクトの Admin が要る**（公式の Workers「Roles and permissions」。Editor は既存の Worker の更新だけ）。初回の「Deploy staging」の間だけトークンを Workers Admin にして、Worker ができたら Editor に戻す（staging の Worker は 2026-12-05 に作成し、トークンは Editor に戻した。いまの権限は Workers Editor・D1 Write・Account Settings Read）。production の Worker を作る P7 の初回デプロイの前にも、同じことをする。
+- **T8**: `database_id` は秘密情報ではない。2026-12-05 に Nao が伝えた値で、Claude が `wrangler.jsonc` の仮の値を置き換えた（main への小さな PR、PR #8）。マージしてから T10 を実行する（仮の値のままだと D1 のマイグレーションで失敗する）。
 - **T9**: environment `staging` と `production` に、secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
-- **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Identity Platform にアップグレードされていないことを確かめる。Firebase 側の OAuth クライアント（Google Cloud の「認証情報」）の承認済みリダイレクト URI に `https://<staging のホスト名>/__/auth/handler` を足し、同意画面のアプリ名を入れる（公開ステータスを「本番」にするのは T26）。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは任意。
-- **T12**: `poc/local` はマイグレーションを含むので staging に出さない。Claude が main から試作用のブランチ（`poc/staging`。マイグレーションを含めない）を切り、`/poc/auth`（D1 を使わず、ID トークンの検証の結果を画面に出すだけ）と、T14 のドラッグ＆ドロップの試作のページを移す。Nao が Actions の「Deploy staging」でこのブランチを出し、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる。確かめる点は Claude が書き、Nao が結果を伝える。F2 を作っている間に進める。
+- **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Identity Platform にアップグレードされていないことを確かめる。Firebase 側の OAuth クライアント（Google Cloud の「認証情報」）の承認済みリダイレクト URI に `https://<staging のホスト名>/__/auth/handler` を足し、同意画面のアプリ名を入れる（公開ステータスを「本番」にするのは T26）。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは**必須**（2026-12-05。金額は Nao が決める）。
+  - **2026-12-05 に済んだこと**（Cloudflare の準備のセッションと Nao）
+    - Firebase: staging 用のプロジェクト `nishinari-stg`（Spark）。Google ログインを有効にし、承認済みドメインとリダイレクト URI（`https://nishinari-next-staging.nishinari-izakaya-stg.workers.dev/__/auth/handler`）を登録した。同意画面は External、公開ステータスは「テスト」で、テストユーザーは Nao だけ。本番用は P7 の前に別のプロジェクトを作る（T26）。
+    - Google Cloud（Maps）: 旧サイトのプロジェクトを使い回す。Places API (New)・Maps JavaScript API・Places UI Kit を有効にした。ブラウザ用キー（API の制限は Maps JavaScript API と Places UI Kit の2つ、リファラーは staging のホスト）とサーバー用キーを作った。
+    - 日次クォータは、Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける。値は Nao が設定する。サーバー用の Places API (New) には付けない。
+    - ブラウザ用キーを、staging の Worker の secret `MAPS_BROWSER_KEY` に Nao が入れた（値はリポジトリとチャットに書かない）。
+    - Identity Platform にアップグレードされていないことは、Nao が Firebase の画面で確かめる（アップグレードすると Spark では1日 3,000 人までになる。plan.md 第1章）。
+- **T12**: `poc/local` はマイグレーションを含むので staging に出さない。試作用のブランチ `poc/staging`（マイグレーションを含めない）は、2026-12-05 に Cloudflare の準備のセッションが main から切って作った（`/poc/auth` と `/poc/auth/verify`。D1 もセッションも使わず、ID トークンの検証の結果の形だけを画面に出す。メール・uid・Google の ID・トークンは返さず、ログにも出さない。`/__/auth/*` を `nishinari-stg.firebaseapp.com` へ中継する）。同じ日に、メインのセッションが main（F1）を取り込んだ（`2644879`。`/__/auth/*` の中継は F1 の入口のヘッダーとログより前で返し、Firebase の設定が無い環境では F1 と同じ 404 にする）。Nao が Actions の「Deploy staging」でこのブランチを出し、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる。確かめる点は Claude が書き、Nao が結果を伝える。結果は `docs/staging-checks.md` と plan.md の該当箇所に書き、F3 の plan（どちらの方式にするか）の材料にする。
 - **T13**: Text Search と CID の照合は、Claude の作業環境から呼ぶ。キーは、Claude が登録のフォームを出し、Nao がそこに入れる（チャットに貼らない）。届く先に Places API のホストを足すことも、Nao が承認する。UI Kit の部品の見た目は、T12 の試作用のブランチに試作のページを載せて staging に出し、Nao がスマホで見る。
-  - Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
-- **T14**: f は、T12 と同じ試作用のブランチで、実機のタッチ操作でライブラリを選ぶ。F4 を作っている間に進める。staging での CPU 時間の実測は T25 に分けた。
+  - Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。
+  - 部品の試作は `poc/staging` の `/poc/maps`（Place Details Compact。キーは Worker の secret から読み、サーバーが HTML に入れる）。公式の例の place_id と、実際の店の place_id で試す。ブラウザ用キーの API の制限が2つ（Maps JavaScript API・Places UI Kit）で動くか（`ApiTargetBlockedMapError` などが出ないか）も確かめる。足りなければ、Places API (New) を足すかを Nao と決める。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
+- **T14**: f は、T12 と同じ試作用のブランチで、実機のタッチ操作でライブラリを選ぶ。試作のページはまだ無い。F5 の plan の前に `poc/staging` に足す（2026-12-05 決定。F4 を作っている間に進める）。staging での CPU 時間の実測は T25 に分けた。
 - **T8・T5 のような機能でない変更**: Claude は機能のブランチに混ぜず、main への小さな PR にする。Nao がマージしてから、T10 で main を出す。
 - **T23**: やり方（PC で `wrangler login` するか、D1 だけを書けるトークンを PC に置くか）は、F2 の plan で決める。Claude が手順を書く。
 - **T24**: キーの値はチャットに貼らない。Cloudflare のダッシュボードか、PC の `wrangler secret put` で入れる。
@@ -146,7 +160,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 | T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
 | T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
 | T25 | （Nao → Claude）staging での CPU 時間の実測（SSR＋Prisma） | F4 のマージの後。結果は `docs/staging-checks.md` |
-| T26 | （Nao、P7 の前）本番の準備 | PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
+| T26 | （Nao、P7 の前）本番の準備 | 本番用の Firebase のプロジェクトを作る（staging と分ける。2026-12-05）、本番用の Maps のキー（ブラウザ用・サーバー用。制限と日次クォータを付ける）を作る、キーが漏れたときの手順（Claude が書き、Nao が確かめる。キーの作り直しと入れ替え、古いキーの削除、使用量と課金の確認）、PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ。ブラウザ用の Maps キーも secret）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
 | T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **F2 の specify までに要る**。P3 で決定: この作業環境の通信先に `binaries.prisma.sh` を足し（Nao が承認の画面で許可）、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら、CI に SQL を作る手動のジョブを足す |
 
 ### まだ決まっていないこと（plan.md 第4章）
@@ -160,11 +174,11 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。次は staging での確認と F2。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。次は staging での確認（F1 と T12・T13 を `poc/staging` でまとめて出す）と F2。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
-- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（T3）。
+- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）、`poc/staging`（T12・T13 の試作。main を取り込んで staging にだけ出す。T14 もここに足す）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（T3）。
 - **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
 - **この作業環境での注意**（CLAUDE.md に無いもの）
   - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。

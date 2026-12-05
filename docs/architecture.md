@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.2（F1 の実装、2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
+**版**: 0.2.1（2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -157,7 +157,8 @@ Cloudflare（nishinari-izakaya.net）
 ### 秘密情報
 
 - サーバーだけが使う秘密は、Workers の secret（手元は git が無視する `.dev.vars`）か GitHub の environment の secret に置く。`VITE_` で始まる変数とリポジトリに入れない。
-- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。ブラウザ用の Maps API キーと Firebase の Web 設定は秘密ではなく、リファラーと API の種類の制限で守る。
+- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。Firebase の Web 設定は秘密ではなく、`vars` に置く。
+- ブラウザ用の Maps API キーは、ブラウザに渡るので秘密ではないが、リポジトリに書かず Workers の secret（`MAPS_BROWSER_KEY`）に置き、サーバーが HTML に入れる（2026-12-05 の決定。セキュリティレビューの勧め。`VITE_` で始まる変数は使わない）。リファラーと API の種類の制限、日次クォータ（Maps JavaScript API の地図の読み込みと Places UI Kit）で守る。
 
 ## 8. ログ（Workers Logs）
 
@@ -179,7 +180,7 @@ Cloudflare（nishinari-izakaya.net）
 
 - 環境はビルド時に `CLOUDFLARE_ENV` で決まる（`scripts/deploy.sh`）。wrangler の `env` は `vars` と `d1_databases` を引き継がないので、環境ごとに書く（`env.e2e` の D1 は最上位と同じ手元のもの）。`observability` は引き継ぐが、約束をテストで確かめやすいよう、すべての環境に明示する。
 - E2E の環境でだけ効くもの（偽の測定 ID、`/__e2e/server-error`）は、staging と本番で効かないことをテストで確かめる（憲法 VI）。
-- F3 以降で足す見込み: Firebase の設定（`vars`）、セッションの設定、Maps のキー（F4）。足したらこの表を直す。
+- F3 以降で足す見込み: Firebase の設定（`vars`。Firebase のプロジェクトは staging と本番で分ける）、セッションの設定、Maps のブラウザ用キー（F4。Workers の secret `MAPS_BROWSER_KEY`。7 節）。足したらこの表を直す。
 
 ## 10. 計測
 
@@ -236,3 +237,4 @@ Cloudflare（nishinari-izakaya.net）
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
 | 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した。独立したコードのレビューを受けて、他のオリジンからの要求の 400（D-029）、失敗のログに 4xx を出さないこと、言語の切り替えの `#`、計測の F4 への注意を足した |
+| 0.2.1 | 2026-12-05 | P0 の外部の準備で決まったことを写した: Maps のブラウザ用キーは secret からサーバーが HTML に入れる、Firebase のプロジェクトは staging と本番で分ける（7 節・9 節）|
