@@ -14,14 +14,14 @@
 | 3. DB を読めるか | `--from-config-datasource --to-empty` の出力に `DROP TABLE` が無い | 「一時の DB を読めていない」 |
 | 4. 食い違い | `--from-config-datasource --to-schema --exit-code` が 0 でない、または出力に `-- This is an empty migration.` が無い | 2 なら足りない SQL と「マイグレーションを足す」、それ以外は道具の失敗 |
 | 5. 参照の動作 | `REFERENCES` の後が `ON DELETE NO ACTION ON UPDATE NO ACTION` でない | ファイルと行 |
-| 6. 作り直しの検査 | `DROP TABLE` の後に参照の検査（`_fk_guard` の3文）が無い | ファイルと行、research.md R-04 の手順 |
+| 6. 作り直しの決まった文 | `DROP TABLE` を含むファイルに、R-04 の決まった文（先頭の `_seq_keep` の1文、後ろの番号の記録を戻す3文と `_fk_guard` の3文）がそろっていない | ファイルと行、research.md R-04 の手順 |
 
 - 一時の DB は OS の一時のディレクトリに作り、終わったら消す。Prisma の設定の `datasource.url` は、環境変数 `PRISMA_DIFF_DATABASE_URL` でその一時の DB を指す（無ければ `file:./prisma/dev.db`）。
 - `scripts/check-forbidden.sh` に、`migrations/*.sql` の `ON DELETE CASCADE`・`ON DELETE SET NULL` と、スキーマの `onDelete:`・`onUpdate:` が `NoAction` 以外のものを足す。
 
 ### テスト（FR-047）
 
-Node の Vitest（`scripts/test/check-migrations.test.ts`）で、一時のディレクトリのスキーマとマイグレーションを使い: 正しいもので通る、スキーマだけを変えると 4 で失敗、`PRISMA_SCHEMA_ENGINE_BINARY=/bin/true` で 1（と 4）で失敗、`DROP TABLE` だけで検査が無いと 6 で失敗、検査があれば通る、`ON DELETE CASCADE` で 5 で失敗。
+Node の Vitest（`scripts/test/check-migrations.test.ts`）で、一時のディレクトリのスキーマとマイグレーションを使い: 正しいもので通る、スキーマだけを変えると 4 で失敗、`PRISMA_SCHEMA_ENGINE_BINARY=/bin/true` で 1（と 4）で失敗、`DROP TABLE` だけで決まった文が無いと 6 で失敗（参照の検査だけ・番号の記録の文だけでも失敗）、決まった文がそろえば通る、`ON DELETE CASCADE` で 5 で失敗。決まった文そのものが働くこと（番号の記録が戻らない、参照の壊れで失敗する）は、workerd のテスト（`test/db/migrations.test.ts`）で確かめる。
 
 ## デプロイの後の参照の確かめ（`scripts/deploy.sh`）
 
@@ -32,12 +32,14 @@ Node の Vitest（`scripts/test/check-migrations.test.ts`）で、一時のデ�
 ```sh
 pnpm db:migrate:local   # 先にマイグレーションを当てる
 pnpm db:seed            # 手元の D1 に合成データを入れる
+pnpm db:reset           # 手元の D1 を消して、マイグレーションと合成データを入れ直す（Node で書く。PowerShell でも動く）
 ```
 
-- 書く先は手元の D1 だけ（wrangler に `--local` だけを付ける。遠隔を指す引数を受け付けない。`CLOUDFLARE_ENV` が `staging`・`production` なら止まる）。
+- 書く先は手元の D1 だけ（wrangler に `--local` だけを付ける。遠隔を指す引数を受け付けない。`CLOUDFLARE_ENV` が `staging`・`production` なら止まる）。`db:reset` が消すのは、`.wrangler/state` の下の最上位（`nishinari-next-local`）の D1 だけ。
 - 中身は `scripts/seed/synthetic.ts` の固定のデータ（移行データと同じ形）と、place_id・座標・非表示（合成データ専用）。取り込みと同じ関数で SQL を作り、`.wrangler/tmp/seed.sql` に書いて `wrangler d1 execute DB --local --file` で当てる。
 - 座標の取得日時は、入れる時刻から決める（新しい・20 日を過ぎた・30 日を過ぎた）。
 - `db_meta` が `migration` の DB、印が無く行がある DB では、何も書かずに止まる（S-07）。2回入れても同じ結果（座標の日時は2回目で変えない）。
+- 合成データでは、消した行の生き返りと番号のぶつかりの検査を外す（E2E や手での試しで合成の行を消したり変えたりしても、`db:seed` で元に戻せる。S-07）。新しいサイトで作った行（合成データに無い番号）は残る。まっさらに戻すときは `db:reset`。
 
 ### 合成データが含むもの（FR-040）
 
@@ -60,4 +62,11 @@ pnpm db:seed            # 手元の D1 に合成データを入れる
 
 ### テスト
 
-workerd の Vitest で、空の D1 に合成データを入れて特徴がそろうこと、2回で同じこと、`migration` の印の DB で止まること、すべてのマイグレーションを当てた後の件数と `foreign_key_check`（FR-046）。Node の Vitest で、`--remote` を作らないことと `CLOUDFLARE_ENV` で止まること。
+workerd の Vitest で、空の D1 に合成データを入れて特徴がそろうこと、2回で同じこと、合成の行を消したり変えたりしても戻ること、`migration` の印の DB と印が無く行がある DB で止まること、すべてのマイグレーションを当てた後の件数と `foreign_key_check`（FR-046）。Node の Vitest で、`--remote` を作らないこと、`CLOUDFLARE_ENV` で止まること、`db:reset` が最上位の D1 だけを消すこと。
+
+## マイグレーションを途中の版まで当てる道具（`test/helpers/migrate-to.ts`。research.md R-04）
+
+- テストの設定にだけ、マイグレーションを前もって当てない2つ目の D1（`MIGRATION_TEST_DB`）を置く。
+- `migrateTo(db, n)` で `migrations/` の n 番目までを当て、`migrateRest(db)` で残りを当てる。
+- 作り直しのマイグレーションを足す機能は、直前の版まで当てる → その版の生の SQL で合成の行を入れる（番号を消した行も作る）→ 残りを当てる → 行の数・子の行が指す親・`foreign_key_check`・番号の記録（消した番号を使わない）を確かめる。
+- F2 では、決まった文を付けた試しの作り直し（テストの中だけの SQL）で、この流れと決まった文が働くことを確かめる。

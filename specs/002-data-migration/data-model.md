@@ -7,8 +7,9 @@ D1（SQLite）の表と、移行の道具が扱うファイルの形。正は `p
 ## 共通の決まり
 
 - 表と列の名前は snake_case（旧 DB と同じ）。Prisma のモデルと項目の名前は PascalCase・camelCase で、`@@map`・`@map` で結ぶ（R-01）。
-- 番号（`id`）は `INTEGER PRIMARY KEY AUTOINCREMENT`。旧 DB の行は旧番号のまま入れ、新しい行は番号の記録（`sqlite_sequence`）の続き。消した番号は使わない（FR-002、S-04）。
-- 日時は `+00:00` 付きの ISO 8601 の文字列（例 `2025-06-07T12:34:56.789+00:00`。Prisma の D1 アダプターと同じ形）。取り込み・合成データ・定期の処理も同じ形で書く（R-01）。旧 DB の作成日時・更新日時はそのまま引き継ぐ（FR-013）。
+- 番号（`id`）は `INTEGER PRIMARY KEY AUTOINCREMENT`。旧 DB の行は旧番号のまま入れ、新しい行は番号の記録（`sqlite_sequence`）の続き。消した番号は使わない（FR-002、S-04）。表の作り直しは番号の記録を戻すので、作り直しのマイグレーションには決まった文を付ける（R-04）。
+- 日時は `+00:00` 付きの ISO 8601 の文字列（例 `2025-06-07T12:34:56.789+00:00`。Prisma の D1 アダプターと同じ形）。取り込み・合成データ・定期の処理も同じ形で書く（R-01）。旧 DB の作成日時・更新日時はそのまま引き継ぐ（FR-013。旧 DB のマイクロ秒はミリ秒に切り捨てる）。
+- 行を変える処理は、更新日時を今の時刻にする（取り込みが、新しいサイトで変えた行を上書きしないため。S-04、R-01）。例外: 取り込みが店の確認の表から書く place_id・`sheet_place_id`・非表示（旧 DB の店）と、定期の処理が書く座標・日時・確認の結果。
 - 真偽は 0 と 1（Prisma の `Boolean`）。
 - 表どうしの参照は、全部 `ON DELETE NO ACTION ON UPDATE NO ACTION`（S-01）。親に子が残っていれば、親を消す文は失敗する。消すときは子から親の順に1つの `batch()` で消す（FR-012）。`CASCADE` は使わない。
 - `CHECK` の制約は使わない（Prisma のスキーマに書けず、表の作り直しで消えるため。R-01）。項目どうしの決まりは、書く処理とテストで守る。
@@ -24,7 +25,9 @@ D1（SQLite）の表と、移行の道具が扱うファイルの形。正は `p
 | description | TEXT | 可 | | 紹介文。空は NULL（Edge Cases） |
 | sort_order | INTEGER | 不可 | | 表示順。最初の取り込みで旧番号と同じ値、新しい店は今の最大値の続き。取り込み直しでは変えない（FR-004） |
 | hidden | BOOLEAN | 不可 | false | 非表示の印。店の確認の表の「非表示」（FR-004、FR-025、C-012） |
-| place_id | TEXT | 可 | | Google の店の ID。一意（FR-003）。無い店は一覧などに出さない（C-019） |
+| place_id | TEXT | 可 | | Google の店の ID（今使うもの）。一意（FR-003）。無い店は一覧などに出さない（C-019）。定期の処理が新しい ID に置き換える（FR-031） |
+| sheet_place_id | TEXT | 可 | | 店の確認の表で Nao が選んだ place_id。一意。取り込みだけが書き、定期の処理は変えない。表の値がこれと違うときだけ、取り込みが `place_id` を書き直す。新しい店は、これをキーに同じ店と見なす（S-05。FR-050） |
+| place_id_status | TEXT | 可 | | place_id の確認の結果。`not_found`（Google に無い）か `conflict`（新しい ID がほかの店と同じ）。問題が無ければ NULL。定期の処理が書き、表で選び直すと NULL（FR-031。S-06） |
 | lat | REAL | 可 | | 緯度。取得から 30 日まで（FR-005、C-007） |
 | lng | REAL | 可 | | 経度。同上 |
 | location_fetched_at | DATETIME | 可 | | 座標を取得した日時。`lat`・`lng` と、3つとも有るか3つとも無いか（FR-005。書くのは定期の処理と合成データだけで、1つの文で3つを書く） |
@@ -32,7 +35,7 @@ D1（SQLite）の表と、移行の道具が扱うファイルの形。正は `p
 | created_at | DATETIME | 不可 | | 旧 DB の値（新しい店は取り込みの時刻） |
 | updated_at | DATETIME | 不可 | | 同上。新しい店は、表の中身が変わったときだけ取り込みの時刻にする（2回目で値を変えない。SC-002） |
 
-- 索引: `place_id` に一意の索引（NULL は何件でもよい）。
+- 索引: `place_id` と `sheet_place_id` に一意の索引（NULL は何件でもよい）。
 - 持たないもの: 住所・営業時間・写真の参照・Google が返す店名・手入力の「Google Mapで見る」の URL・CID（FR-005、FR-006、D-X05、C-004）。
 
 ### tags（タグ）
@@ -44,7 +47,7 @@ D1（SQLite）の表と、移行の道具が扱うファイルの形。正は `p
 | sort_order | INTEGER | 不可 | 表示順。旧番号の順（移行データの `sortOrder`。FR-007） |
 | created_at / updated_at | DATETIME | 不可 | 旧 DB の値（FR-013） |
 
-- 名前に一意の制約は付けない（旧 DB に無く、FR も求めない）。店の確認の表でタグを名前で探すとき、同じ名前が2つあれば取り込みが止まる（R-06）。
+- 名前に一意の制約は付けない（旧 DB に無く、FR も求めない）。店の確認の表でタグを名前で探すとき、同じ名前が2つあれば取り込みが止まる（取り込みの SQL の中の検査。R-05）。
 
 ### izakaya_tags（店とタグの組）
 
@@ -128,7 +131,7 @@ tags ─< izakaya_tags >────────── izakayas
 | plan_items → plans・izakayas | 旅程表の店を先に消す |
 | favorites → users・izakayas | お気に入りを先に消す |
 
-F2 で作る削除の処理は、旅程表の削除の文（旅程表の店 → 旅程表。持ち主の確認は F5 が足す）だけ。原子性のテストを F2 で書く（FR-044）。
+F2 で作る削除の処理は、旅程表の削除（`app/lib/plan-deletion.server.ts` の `deletePlan(db, { planId, userId })`）だけ。旅程表の店 → 旅程表の2文を1つの `batch()` で消し、**両方の文に持ち主の条件を付ける**（旅程表の店の文は `plan_id IN (SELECT id FROM plans WHERE id = ? AND user_id = ?)`）。D1 の `batch()` は、0 行しか消さない文があっても巻き戻さないので、親の文だけに条件を付けると、他人の旅程表の店が消えるため（憲法 III）。原子性と、持ち主でないときに1件も消えないことのテストを F2 で書く（FR-044）。F5 はこの関数を使う。
 
 ## 決まり（関数として置くもの。R-10）
 
@@ -153,16 +156,20 @@ F2 で作る削除の処理は、旅程表の削除の文（旅程表の店 → 
                                                [place_id あり・座標なし]
 ```
 
-- 定期の処理で Google が別の place_id を返したら置き換える（ほかの店が同じ ID を持たないときだけ）。`NOT_FOUND` なら place_id を変えず、店の番号をログに出す（FR-031）。
+- 表の取り込みで place_id を選び直す（表の値が `sheet_place_id` と違う）と、座標・取得日時・問い合わせ日時・確認の結果も消え、「place_id あり・座標なし」に戻る（前の店の座標を残さない）。
+- 定期の処理で Google が別の place_id を返したら `place_id` だけを置き換える（ほかの店の `place_id`・`sheet_place_id` に同じ ID が無いときだけ。あれば `place_id_status = conflict`）。`NOT_FOUND` なら place_id を変えず `place_id_status = not_found`。どちらも店の番号をログに出す（FR-031）。
+- 表に無くなった店（新しい店の place_id を直した前の店など）は、表の取り込みで非表示になる（消さない）。
 
 ## 移行の道具が扱うファイル（`.migration/` の下。git が無視する）
 
 | ファイル | 作るもの | 中身 | 個人データ |
 | --- | --- | --- | --- |
 | `legacy-export/*.csv` | `pnpm migrate:local`（今の道具） | 旧 DB の書き出し | 含む |
-| `dataset.json` | 同上 | 移行データ（`scripts/migrate/lib/dataset.ts` の `Dataset`）とレポート | 含む（メールアドレス。取り込みは読まない） |
-| `izakaya-places.csv`（と `.bak`） | `pnpm migrate:places`（F2）と Nao | 店の確認の表（[contracts/izakaya-places-table.md](contracts/izakaya-places-table.md)） | 含まない |
+| `dataset.json` | 同上 | 移行データ（`scripts/migrate/lib/dataset.ts` の `Dataset`） | 含む（メールアドレス。取り込みは読まない） |
+| `dataset-report.json` | 同上（F2 で足す） | 移行データのレポート（旧 DB の件数・移さなかった行・新しい番号の振り始め。件数と番号だけ） | 含まない |
+| `izakaya-places.csv`（と `.bak`） | `pnpm migrate:places`（F2）と Nao | 店の確認の表（[contracts/izakaya-places-table.md](contracts/izakaya-places-table.md)） | 含まない（公開の後に店を足すときも使うので残してよい） |
 | `import-<対象>.sql` | `pnpm migrate:import`（F2） | 取り込みの SQL（R-05） | 含む（ユーザーの名前と Google アカウントの ID） |
-| `logs/*.log` | 同上 | wrangler の出力（R-07） | 含みうる |
+| `logs/` | 同上 | wrangler の出力と、wrangler 自身のデバッグのログ（`WRANGLER_LOG_PATH`。R-07） | 含みうる |
+| `local-d1/` | `pnpm migrate:import local` | 取り込みを手元で試す D1（`--persist-to`。R-07） | 含みうる（実データで試したとき） |
 
-使い終わったら消す（CLAUDE.md）。`import-*.sql` と `logs/` は、取り込みが成功したら道具が消すかを聞く。
+使い終わったら消す（CLAUDE.md）。`import-*.sql` と `logs/` は、取り込みが成功したら道具が消すかを聞く。`local-d1/` は、手元で試し終わったら消す（quickstart）。
