@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 の実装が済み、関門2の待ち**（2026-12-05。spec は [specs/001-foundation](../specs/001-foundation/spec.md)、ブランチは `claude/busy-turing-qetrqu`、PR は [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6)）。specify〜analyze と関門1（S-01〜S-08 などを Nao が全部承認）、実装（tasks の T001〜T070。Nao の承認が要る T044・T058 を除く）、CI の手動の実行（check・e2e・legacy-sql が成功）、画面の撮影まで済んだ。全体の設計は [architecture.md](architecture.md) v0.2。文案と D-027・D-028 は Nao が承認し、converge は Converged、独立したコードのレビューは HIGH 0（指摘は対応済み）。**残り**: 関門2（Nao が D-029 の承認と、マージを決める）→ マージ。ROADMAP の F1 の「完了」は、この PR のマージで main に入る |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2。**次**: Nao が staging に出す（Actions の「Deploy staging」を main で）→ Claude が quickstart の5を確かめて [staging-checks.md](staging-checks.md) に書く。そのあと F2 |
 | P5〜P8 | 未着手 |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -70,6 +70,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-05 | F1 の関門1: plan の選択 S-01〜S-08（フォントは BIZ UDPGothic を続ける、アイコンは lucide、GA は本番だけで page_view を自前で送る、staging は noindex のヘッダー、言語の指定は小文字の ja・en だけ、apple-touch-icon は OGP 画像から、ログは許可した項目だけ、背景は AVIF と JPEG）と憲法 v1.0.1（staging は F2 の staging の前まで Free でよい）を承認。チェックリスト21項目に印。P7 の前に Nao が GA の「ブラウザの履歴イベントに基づくページの変更」をオフにする | PR #6、[specs/001-foundation/research.md](../specs/001-foundation/research.md) |
 | 2026-12-05 | workers.dev のサブドメインは `nishinari-izakaya-stg`。staging の URL は `nishinari-next-staging.nishinari-izakaya-stg.workers.dev`（初回のデプロイのあとで確かめる）。本番は `workers_dev: false` で workers.dev に出さない | wrangler.jsonc、plan.md P6 |
 | 2026-12-05 | Workers の有料プランへの加入は、Nao が時期を決めるまで先送りし、それまでは無料で使う（期限を設けない。上の「無料プランで始める」の行と、関門1で承認した憲法 v1.0.1 の「F2 の staging の前まで」を置き換え、憲法 v1.0.2 とした）。無料の上限（1回の要求の CPU 時間 10ms など）に当たりそうなときは、Claude がその機能の plan で知らせる | 下の T7、PR #9、PR #6 |
+| 2026-12-05 | F1 の関門2: 規約とプライバシーポリシーの追記（C-010）と新しい文言を承認。D-027（問い合わせの見出しと自動入力）、D-028（Google のロゴを飾りに）、D-029（React Router の仕組みによる 400 と画面のデータの URL。F3 で決め直す）を承認。PR #6 をマージ | PR #6、[docs/deviations.md](deviations.md) v0.8 |
 
 ## 終わっていないこと
 
@@ -80,7 +81,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 番号 | 誰 | タスク | 終わると |
 | --- | --- | --- | --- |
 | T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
-| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）。`claude/busy-turing-qetrqu` は F1 のブランチなので、F1 のマージまで消さない。Claude の作業環境からは削除が拒否される | ― |
+| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）。`claude/busy-turing-qetrqu`（F1 のブランチ）も、F1 のマージの後は消してよい（このセッションで続きをするときは、同じ名前で main から作り直す）。Claude の作業環境からは削除が拒否される | ― |
 | T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
 
 ### 日付や外部を待つ
@@ -159,7 +160,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。次は関門2（PR #6 の D-029 とマージの判断）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。次は staging での確認と F2。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 

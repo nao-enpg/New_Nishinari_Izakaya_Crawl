@@ -291,5 +291,5 @@ T036 app/routes/home.tsx（T035 の SiteFooter を使うので、T035 の後に�
 - [X] T076 React Router の仕組みによる違い（他のオリジンからの要求の 400、画面のデータの URL。LOW-4・LOW-6）を、`contracts/http.md` と差分台帳 D-029（承認待ち）に書き、400 にもセキュリティヘッダーが付くことを `e2e/headers.spec.ts` で確かめる。直すのは F3（入口の CSRF の確認と action を作るとき）
 - [X] T077 雛形と途中の残りを片づける（LOW-7）: `test/i18n.test.ts` の早く抜ける行、`react-router.config.ts` の雛形のコメント。`app/components/ui/card.tsx`・`alert.tsx` は、F3 以降で使うので残す
 - [X] T078 `docs/architecture.md` に、計測の `page_location` がクエリ全体を送ること（F4 以降で絞る）と、サイト内の移動ごとに Worker への要求が1回あることを書く（レビューの注記）
-- [ ] T079 （Nao）D-029 を承認するか、直してほしいところを PR に書く
+- [X] T079 （Nao）D-029 を承認するか、直してほしいところを PR に書く（結果: 2026-12-05、Nao がチャットで承認し、マージも承認した（関門2））
 - [X] T080 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く（結果: 2026-12-05、`35ce51d` で run 47546401900 が3つとも成功。PR の本文の6に書いた）
