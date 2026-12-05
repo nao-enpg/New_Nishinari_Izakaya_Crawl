@@ -38,8 +38,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vite-plugin": "1.72.0",
-    "@cloudflare/vitest-plugin": "1.10.2",
+    "@cloudflare/vite-plugin": "1.72.1",
+    "@cloudflare/vitest-plugin": "1.10.3",
     "@playwright/test": "1.65.2",
     "@react-router/dev": "8.5.3",
     "@tailwindcss/vite": "4.3.5",
@@ -57,7 +57,7 @@
     "typescript": "6.0.3",
     "vite": "8.4.1",
     "vitest": "5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.0"
   },
   "engines": {
     "node": ">=26.14.0"

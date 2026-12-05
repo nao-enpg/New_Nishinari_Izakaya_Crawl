@@ -28,6 +28,7 @@
   - 原子性が必要な処理（並べ替え、削除、取り込み、親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。
 - **連鎖削除（`onDelete: Cascade`）を使わない**。子から親の順に `batch()` で削除する。D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため。
 - **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直し、子の行と参照が変わらないことをローカルの D1 のテストで確かめる。
+  - **migrate diff は、schema engine が失敗しても、エラーを出さずに空の出力で正常終了することがある**（`prisma.config.ts` に `datasource` が無いとき、`PRISMA_SCHEMA_ENGINE_BINARY` を付けたとき。2026-12-06 に確かめた）。出力が空でないこと（`CREATE`・`ALTER` などがあること）を必ず確かめる。接続はしないので、`datasource` の URL はローカルの SQLite のファイル（例: `file:./prisma/dev.db`）でよい。
 - **データの取り込みは upsert のみ**。同じ入力で何度流しても同じ結果にする（行のキーは旧番号か place_id）。全削除して入れ直さない。
 - **店名検索は LIKE のワイルドカード（`%` と `_`）をエスケープし、前後の空白を除く**（現行の ransack と同じ）。Prisma の `contains` はエスケープしない。
 - `prisma` CLI の版は 7.10.1。npm の latest タグは 8.0 RC を指すので、`npx prisma` ではなく `pnpm exec prisma` を使う。
@@ -74,7 +75,7 @@ pnpm exec prisma generate
 
 ## この作業環境（Claude のクラウドセッション）での注意
 
-- `binaries.prisma.sh` に届かないため、`prisma generate` は `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true pnpm exec prisma generate` と、その場で付けて実行する。**この変数を export しない**。付けたまま `prisma migrate diff` を実行すると、何も出力せずに正常終了し、空のマイグレーションをコミットしてしまう。migrate diff は CI か手元の PC で実行する。
+- `binaries.prisma.sh` に届く（2026-12-06 に確かめた。STATUS.md の T27）。`prisma generate` も `prisma migrate diff` も、変数を付けずにこの作業環境で動く。`PRISMA_SCHEMA_ENGINE_BINARY` は付けない（付けると migrate diff が何も出力せずに正常終了する）。
 - クラウドの environment「new_nishinari_izakaya_crawl」では、`ui.shadcn.com`・`developers.google.com`・`developers.cloudflare.com`・`qiita.com`・`zenn.dev` に届く（2026-11-14 に追加）。Default の environment では届かないので、shadcn/ui の部品追加は CI か手元の PC で行う。
 - 旧 DB（Koyeb の Postgres）にはここから接続できない。
 - **E2E**（`pnpm test:e2e`・`pnpm screenshots`）は、入っている Chromium を使うため、その場で `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium` を付けて流す（このコンテナの Chromium は Playwright 1.63 のもので、package.json の版と違う。`playwright install` はしない）。CI と手元の PC では付けない（`pnpm exec playwright install chromium` で入れる）。
