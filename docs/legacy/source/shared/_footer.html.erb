@@ -1,0 +1,20 @@
+<footer class="fixed bottom-0 left-0 right-0 text-white">
+  <div class="flex items-center justify-between">
+    <nav class="lg:flex items-center mb-4">
+      <% footer_links = [
+        { path: contact_path, text: t('footer.contact') },
+        { path: terms_path, text: t('footer.terms_of_use') },
+        { path: privacy_policy_path, text: t('footer.privacy_policy') }
+      ] %>
+      <% footer_links.each do |link| %>
+        <a href="<%= link[:path] %>" class="text-xs font-bold ml-2"><%= link[:text] %></a>
+      <% end %>
+    </nav>
+    <div class="flex items-center">
+      <a href="https://x.com/intent/tweet?text=<%= CGI.escape("#{t('footer.tag')} https://nishinari-izakaya.net") %>" class="mr-2 mb-4" target="_blank" rel="noopener noreferrer">
+        <img src="<%= asset_path('x-logo.svg') %>" alt="X Logo" />
+      </a>
+      <span class="text-xs font-bold mr-2 mb-4"><%= t('footer.title') %></span>
+    </div>
+  </div>
+</footer>

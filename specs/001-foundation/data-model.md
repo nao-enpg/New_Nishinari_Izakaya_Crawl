@@ -33,16 +33,17 @@ F1 は D1（データベース）を使わない。ここでは、画面の間�
 | `static_pages.contact` | `contact_form`、`e_mail`、`msg`、`submit`、`email_placeholder` | 現行のキー（`e-mail` → `e_mail`）と、直書き（D-007） |
 | `meta` | `description` | 新しい（D-022。文案は Nao が承認） |
 | `errors` | `not_found.title`・`not_found.body`、`server_error.title`・`server_error.body`、`back_to_top` | 新しい（C-013・Q-006） |
-| `flash` | `success`・`danger`・`notice`・`alert`（種類の読み上げの名前）。操作ごとの文言は、使う機能（F3 以降）が足す | 新しい（D-020） |
+| `flash` | `types`（`success`・`danger`・`notice`・`alert`。種類の読み上げの名前）と `messages`（操作ごとの文言。F1 では空。使う機能（F3 以降）が足す） | 新しい（D-020）。種類の名前と文言を分け、種類の名前を文言として送れないようにする |
 
 - `header.mypage`・`header.logout` など、ログイン後の文言は F3 で足す（使わないキーは置かない。FR-013）。
+- 画面のコードでは、訳語を `t.<道筋>`（`useT()`）か `messages[locale].<道筋>`（`meta` など、フックを使えない所）で、道筋を省略せずに書く（途中の階層を変数に入れない）。未使用の訳語のテストは、この書き方を探す。種類で引く `flash.types` だけは例外で、テストの許可の一覧に理由と一緒に書く。エラーページの文言は、状態コードで `t.errors.not_found.title` と `t.errors.server_error.title` を書き分ける（種類で引かない）。
 
 ## Flash（操作の結果の知らせ）
 
 | 項目 | 型 | 規則 |
 | --- | --- | --- |
 | `type` | `"success" \| "danger" \| "notice" \| "alert"` | 現行の4種類 |
-| `key` | 辞書の `flash` の下のキー（文字列のリテラルの型） | 文言そのものは持たない |
+| `key` | 辞書の `flash.messages` の下のキー（文字列のリテラルの型） | 文言そのものは持たない。Cookie を読む関数は、許すキーの一覧を受け取る |
 
 - 生まれ方と消え方:
 
@@ -63,10 +64,23 @@ F1 は D1（データベース）を使わない。ここでは、画面の間�
 | `path` | 文字列 | クエリと `#` を除く |
 | `locale` | `Locale` | |
 | `status` | 数 | |
-| `ms` | 数 | |
+| `ms` | 数 | 壁時計のミリ秒（CPU 時間ではない） |
 | `colo`・`country` | 文字列か無し | `request.cf` から |
 
 - 項目は許可したものだけ（[contracts/http.md](contracts/http.md)）。ここに無い項目を足すときは、憲法 III の禁止に当たらないことを plan で確かめる。
+
+## ErrorLog（失敗のログの1行）
+
+| 項目 | 型 | 規則 |
+| --- | --- | --- |
+| `type` | `"error"` | |
+| `path` | 文字列 | クエリと `#` を除く |
+| `status` | 数 | 500、または React Router の内部のエラーの状態コード |
+| `name` | 文字列か無し | React Router の内部のエラーでは出さない |
+| `message` | 文字列か無し | 同上。`?` から後ろ（空白・引用符・改行の前まで）を `?…` に伏せる |
+| `stack` | 文字列か無し | 同上。`message` と同じく伏せる |
+
+- 出す場所は、`app/entry.server.tsx` の `handleError` と描画の `onError`、Worker の入口（[contracts/http.md](contracts/http.md)）。
 
 ## RootLoaderData（root の loader が返すもの）
 

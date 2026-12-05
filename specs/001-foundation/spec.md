@@ -130,7 +130,7 @@
 - **FR-014**: トップ（`/`）は、画面いっぱいの背景画像、見出し、説明（`static_pages.top.description`）、カード2枚（`izakaya`＋`izakaya_description` で `/izakayas` へ、`plan`＋`plan_description` で `/plans` へ。それぞれ背景画像つき）を **MUST** 出す。根拠: screens.md S01、routes.md R01。
 - **FR-015**: 問い合わせ（`/contact`）は、背景画像、見出し（`static_pages.contact.contact_form`）、メールアドレス（必須）と本文（必須）の欄、送信のボタンを **MUST** 出し、送信は現行と同じ Google フォームの送信先と項目に、このサイトを通さずに **MUST** 送る（2026-12-05 の clarify で維持を確認）。項目名は、それぞれの入力欄に **MUST** 結び付ける（見た目は変えない）。根拠: screens.md S08、routes.md R02、external.md「Google フォーム」、D-026。
 - **FR-016**: 利用規約（`/terms`）とプライバシーポリシー（`/privacy_policy`）は、現行の本文に、Google Maps の条項・Firebase・Cloudflare の記載を足して **MUST** 出す。足す文案は実装の中で出し、Nao が承認する。英語の画面でも、本文は現行どおり日本語だけを出す（英語版は作らない）。根拠: screens.md S09・S10、routes.md R03・R04、C-010、Q-006（2026-12-05 の clarify で現行どおりと決定）。
-- **FR-017**: 存在しない URL は状態コード 404、サーバーの失敗は 500 で、サイトの枠とデザインのエラーページを、トップへの戻るリンクつきで **MUST** 出す。失敗の詳細を画面に出しては **MUST NOT**。エラーページの文言は、表示中の言語で **MUST** 出す。根拠: screens.md S11、C-013、Q-006（2026-12-05 の clarify で決定）。
+- **FR-017**: 存在しない URL は状態コード 404、サーバーの失敗は 500 で、サイトの枠とデザインのエラーページを、トップへの戻るリンクつきで **MUST** 出す。現行どおり、大文字と小文字が違う URL と、画面が受け付けない方法の要求（GET・HEAD 以外）も 404 にする。現行の 422（書き込みの拒否）に当たるものは、書き込みを作る F3 で足す。失敗の詳細を画面に出しては **MUST NOT**。エラーページの文言は、表示中の言語で **MUST** 出す。根拠: screens.md S11、C-013、Q-006（2026-12-05 の clarify で決定）。
 - **FR-018**: 現行の `/up`（ヘルスチェック）、jQuery、README 用の `eyecatch.gif`、未使用の `top.jpg` を作っては **MUST NOT**（移さない）。根拠: routes.md R37、D-X07、D-X03、D-X06。
 
 **`<head>`・共有・計測**
@@ -145,7 +145,7 @@
 
 **配信とセキュリティ**
 
-- **FR-026**: HTTP の要求は HTTPS に **MUST** 転送する。アプリが返す応答には、HSTS（2年・サブドメイン込み）、X-Frame-Options: SAMEORIGIN、X-Content-Type-Options: nosniff、Referrer-Policy: strict-origin-when-cross-origin を **MUST** 付ける（`/__/auth/*` の中継の例外は F3）。根拠: external.md「ホスティングとセキュリティヘッダー」、憲法 III。
+- **FR-026**: HTTP の要求は HTTPS に **MUST** 転送する（GET・HEAD は 301、それ以外は 308。現行どおり）。アプリが返す応答には、HSTS（2年・サブドメイン込み）、X-Frame-Options: SAMEORIGIN、X-Content-Type-Options: nosniff、Referrer-Policy: strict-origin-when-cross-origin を **MUST** 付ける（`/__/auth/*` の中継の例外は F3）。根拠: external.md「ホスティングとセキュリティヘッダー」、憲法 III。
 - **FR-027**: アプリのログと Workers Logs に、Cookie・認証のヘッダー・メールアドレスなど、憲法 III が禁じる値を記録しては **MUST NOT**。記録する項目は F1 の plan で決める。根拠: 憲法 III、ROADMAP F1。
 - **FR-028**: 外部のもの（計測、Web フォントなど）が読み込めなくても、ページの表示と操作を止めては **MUST NOT**。根拠: 憲法 IV。
 - **FR-029**: 日本以外からのアクセスは、Cloudflare の WAF で止める（設定済み。この機能で作るものは無い）。根拠: C-017。
@@ -176,8 +176,8 @@
 | --- | --- | --- |
 | screens.md「S00」『`<title>`』 | FR-020、D-022 | |
 | screens.md「S00」『OGP と Twitter カード』 | FR-021、D-007 | 旅程表の詳細の og:title は F5 |
-| screens.md「S00」『読み込むもの』 | FR-023（GA4）、FR-018・D-X03（jQuery。作らない）、C-008 | Font Awesome と Google Fonts を続けるかは plan で比べる |
-| screens.md「S00」『本文のフォント』 | C-008 | 続けるかは plan で比べる |
+| screens.md「S00」『読み込むもの』 | FR-023（GA4）、FR-018・D-X03（jQuery。作らない）、C-008 | Google Fonts は続け、Font Awesome は lucide に替える（plan で決定。research.md S-01・S-02） |
+| screens.md「S00」『本文のフォント』 | C-008 | BIZ UDPGothic を続ける（plan で決定。research.md S-01） |
 | screens.md「S00」『`<html>` に `lang` が無く』 | FR-012・C-016、FR-019・D-021（文字コード） | |
 | screens.md「S00」『テーマ』 | FR-005、C-008、D-019 | |
 | screens.md「S00」『`<head>` の中に Turbo Frame』 | FR-019、D-021 | |
@@ -208,8 +208,8 @@
 | i18n.md「日本語だけのもの」『404 / 422 / 500 のエラーページ』 | FR-017、Q-006 | |
 | i18n.md「使われていない訳語」 | 作らない（D-X03、FR-013） | |
 | external.md「外部サービス」『Google Analytics 4』 | FR-023 | |
-| external.md「外部サービス」『Font Awesome Kit』 | C-008 | 置き換えるかは plan で比べる |
-| external.md「外部サービス」『Google Fonts』 | C-008 | 続けるかは plan で比べる |
+| external.md「外部サービス」『Font Awesome Kit』 | C-008 | lucide に替える（plan で決定。research.md S-02） |
+| external.md「外部サービス」『Google Fonts』 | C-008 | 続ける（plan で決定。research.md S-01） |
 | external.md「外部サービス」『jQuery 3.7.1』 | 作らない（D-X03、FR-018） | |
 | external.md「外部サービス」『Google フォーム』 | FR-015 | |
 | external.md「外部サービス」『X（Twitter）』 | FR-004 | フッターのリンク。旅程表の共有は F5 |

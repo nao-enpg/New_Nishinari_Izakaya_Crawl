@@ -6,14 +6,17 @@
 
 ```text
 要求
- ├─ 1. http:// なら → 301 https://（同じパスとクエリ）。localhost・127.0.0.1 は除く
- ├─ 2. /__/auth/* なら → Google ログインの中継（F3）。応答はそのまま返す（3・4 を通さない）
+ ├─ 1. http:// なら → https://（同じパスとクエリ）へ。GET・HEAD は 301、それ以外は 308。localhost・127.0.0.1 は除く
+ ├─ 2. /__/auth/* なら → Google ログインの中継（F3 で作る。F1 にはこの分岐が無く、3 で 404 になる）
  ├─ 3. React Router（root の middleware → loader → 描画）
- └─ 4. 応答にセキュリティヘッダーを付け、要求のログを1行出す
+ └─ 4. 応答（1 の転送、3 の応答、F3 の 403 を含む）にセキュリティヘッダーを付け、要求のログを1行出す
 ```
 
 - 静的ファイル（`public/` とビルドが作る `/assets/*`）は、Cloudflare が Worker より先に返す（Worker は動かない）。
-- CSRF の確認（R-17）は、2 と 3 の間に入る（F3 で作る。F1 には状態を変える要求が無い）。
+- 転送の状態コードは、現行の Rails 7.1 の `force_ssl` と同じ（GET・HEAD 以外は方法と本文を保つ 308）。
+- CSRF の確認（R-17）は、2 と 3 の間に入る（F3 で作る。F1 には状態を変える要求が無い）。その 403 の応答も 4 を通す。
+- 入口の関数は `APP_ENV` を引数で受ける（テストで local・e2e・staging・production の値を渡すため）。
+- React Router の中の失敗（loader・描画）は、`app/entry.server.tsx` の `handleError` が失敗のログを出す。入口で捕まえた失敗も同じ形で出し、500 を返す（下の「要求のログ」）。
 
 ## 応答のヘッダー
 
@@ -27,7 +30,8 @@
 
 - 4 つのヘッダーは、Worker の応答では `workers/` のコードで、静的ファイルでは `public/_headers`（`/*`）で付ける。
 - React Router などが同じ名前のヘッダーを付けていたら、上の値で上書きする。
-- `/__/auth/*` の中継の応答には付けない（中継先のヘッダーを変えない。憲法 III）。
+- 301・308 の転送にも付ける（SC-005 の「すべての応答」）。
+- `/__/auth/*` の中継の応答（F3）では、中継先のセキュリティヘッダーを上書きしない（憲法 III）。中継先に無いヘッダーを足すかは、F3 で技術検証 d を見て決める。F1 には中継が無く、`/__/auth/*` も 404 のエラーページ（ヘッダーつき）になる。
 - 手元（`http://localhost`）でも付ける（HSTS は HTTP では無視されるので害が無い）。
 
 ## 状態コード
@@ -35,8 +39,12 @@
 | 場面 | 状態コード | 本文 |
 | --- | --- | --- |
 | F1 の画面 | 200 | 画面 |
-| HTTP で開いた | 301 | なし（`Location` が https） |
-| 存在しない URL（`/up`、F4・F5 の前の `/izakayas`・`/plans` を含む） | 404 | サイトの枠のエラーページ（表示言語） |
+| HTTP で開いた（GET・HEAD） | 301 | なし（`Location` が https） |
+| HTTP で開いた（それ以外） | 308 | 同上 |
+| 存在しない URL（`/up`、`/__/auth/*`、F4・F5 の前の `/izakayas`・`/plans` を含む） | 404 | サイトの枠のエラーページ（表示言語） |
+| 大文字と小文字が違う URL（`/Contact` など） | 404 | 同上（現行の Rails は区別する。経路は `caseSensitive`） |
+| F1 の画面への GET・HEAD 以外の要求（`POST /contact` など） | 404 | 同上（現行の Rails はルートが無く 404。React Router の 405 を `app/entry.server.tsx` で 404 にする。R-11） |
+| 書き込みの拒否（CSRF。現行の 422 に当たる） | 403 | F3 で決める（サイトの枠、表示言語） |
 | サーバーの失敗 | 500 | サイトの枠のエラーページ（表示言語、詳細なし） |
 | `/__e2e/server-error`（e2e） | 500 | 同上 |
 | `/__e2e/server-error`（e2e 以外） | 404 | 404 のエラーページ |
@@ -47,9 +55,9 @@
 
 | 名前 | 中身 | 属性 | 作る | 読む・消す |
 | --- | --- | --- | --- | --- |
-| `flash` | `<種類>:<文言のキー>`（例 `success:flash.logout`） | `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60` | 操作の後の応答（F3 以降） | 次の要求の root の middleware。同じ応答で `Max-Age=0` にして消す |
+| `flash` | `<種類>:<文言のキー>`（例 `success:logout`） | `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60` | 操作の後の応答（F3 以降） | 次の要求の root の middleware。同じ応答で `Max-Age=0` にして消す |
 
-- 種類は `success`・`danger`・`notice`・`alert` だけ。キーは辞書の `flash` の下にあるものだけ。それ以外の値は無視する（表示しない、失敗にしない）。
+- 種類は `success`・`danger`・`notice`・`alert` だけ。キーは辞書の `flash.messages` の下にあるものだけ（F1 では空なので、どの値も無視される）。それ以外の値は無視する（表示しない、失敗にしない）。
 - 手元（`http://localhost`）でも `Secure` を付ける（ブラウザは localhost を安全なものとして扱う）。
 - F3 で足す Cookie: `__Host-session`（R-17）。計測の Cookie（`_ga` など）は GA が作る（本番だけ）。
 
@@ -65,13 +73,15 @@
 | `path` | `"/contact"` | クエリと `#` を除く |
 | `locale` | `"en"` | 表示言語 |
 | `status` | `200` | |
-| `ms` | `3` | 処理時間（壁時計） |
+| `ms` | `3` | 壁時計のミリ秒（入出力の待ちを含む。CPU 時間ではない。Workers は計算の間は時計が進まないので、入出力の無い F1 の画面ではほぼ 0） |
 | `colo` | `"KIX"` | Cloudflare の拠点 |
 | `country` | `"JP"` | |
 
-- サーバーの失敗のときは、別の行で `type: "error"`、エラーの名前・メッセージ・スタック、`path` を出す。
+- サーバーの失敗のときは、別の行（data-model.md の `ErrorLog`）を出す: `type: "error"`、`path`（クエリを除く）、`status`。React Router の内部のエラー（404・405 など。`isRouteErrorResponse`）は、メッセージに URL のクエリが入るので、`status` だけを出す。それ以外の失敗は、エラーの名前・メッセージ・スタックも出し、メッセージとスタックの中の `?` から後ろ（空白・引用符・改行の前まで）を `?…` に伏せる。
+- React Router の既定の失敗のログ（`console.error(error)`）は使わない。`app/entry.server.tsx` の `handleError` と、描画の `onError` で置き換える。
 - 出しては **いけない** もの（憲法 III）: クエリ、要求と応答のヘッダー（Cookie・Authorization を含む）、本文、IP アドレス、利用者の緯度経度、メールアドレス、Google アカウントの ID、セッション ID、ID トークン。
-- ログを作る関数はテストで確かめる（クエリと Cookie を含む要求を渡しても、出力に出ないこと）。
+- ログを作る関数はテストで確かめる（クエリと Cookie を含む要求、クエリを含む 405 のエラー、メッセージに URL を含むエラーを渡しても、出力にクエリと Cookie が出ないこと）。
+- invocation logs を切っても、`console.log` の行の付加情報に要求の URL が付かないかは、マージの後に staging で確かめる（quickstart.md の5）。付くなら、F4 の前に C-015 の方式を決め直す。
 
 ## robots.txt
 

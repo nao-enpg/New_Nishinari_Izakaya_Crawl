@@ -35,6 +35,7 @@ Cloudflare（nishinari-izakaya.net）
 | 場所 | 中身 |
 | --- | --- |
 | `app/root.tsx` | 共通の枠（`<html lang>`・`<head>`・ヘッダー・フラッシュ）、root の loader と middleware、エラーページ |
+| `app/entry.server.tsx` | サーバーの描画の入口。失敗のログ（`handleError`・`onError`）と、405 を 404 にする（3節・8節） |
 | `app/routes.ts`、`app/routes/` | 経路の表と各画面（React Router のフレームワークモード） |
 | `app/components/` | 画面の部品。`ui/` は shadcn/ui（style `radix-nova`、アイコンは lucide） |
 | `app/i18n/` | 型付き辞書（`ja.ts` が正、`en.ts` は同じ形）と言語の関数 |
@@ -52,11 +53,14 @@ Cloudflare（nishinari-izakaya.net）
 
 `workers/app.ts` は、次の順に処理する。
 
-1. HTTP なら HTTPS へ 301（`localhost`・`127.0.0.1` は除く）。ドメインの「Always Use HTTPS」でも転送する（P7 で確かめる）。
-2. `/__/auth/*` は中継へ渡し、その応答をそのまま返す（以下を通さない。F3）。
+1. HTTP なら HTTPS へ。GET・HEAD は 301、それ以外は 308（現行の Rails 7.1 と同じ。`localhost`・`127.0.0.1` は除く）。ドメインの「Always Use HTTPS」でも転送する（P7 で確かめる。画像などの静的ファイルはこちらだけ）。
+2. `/__/auth/*` は中継へ渡す（F3 で作る。F1 には無く、`/__/auth/*` も 404）。
 3. 状態を変える要求（GET・HEAD 以外）は CSRF を確かめる（7 節。F3 で作る）。
 4. React Router に渡す（root の middleware → loader・action → 描画）。
-5. 応答にセキュリティヘッダーを付け（7 節）、要求のログを1行出す（8 節）。
+5. 応答（1 の転送、F3 の 403 を含む）にセキュリティヘッダーを付け（7 節）、要求のログを1行出す（8 節）。
+
+- 入口の関数は `APP_ENV` を引数で受ける（テストで環境ごとの値を渡すため）。
+- 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。
 
 - アプリの設定と束縛（D1 など）は `import { env } from "cloudflare:workers"` で読む。読むのはサーバーだけのコード（`*.server.ts` と `workers/`）。
 - F1 の画面は D1 にも外部にも問い合わせない。loader は root の1つ（オリジン・測定 ID・フラッシュ）だけ。
@@ -86,9 +90,9 @@ Cloudflare（nishinari-izakaya.net）
 | R17 | POST | `/izakaya_plans` | 旅程表に店を追加（本人の旅程表だけ） | F5 |
 | R18 | DELETE | `/izakaya_plans/:id` | 旅程表から外す（本人だけ） | F5 |
 | R19 | PATCH | `/izakaya_plans/:id/reorder` | 並べ替え（本人だけ） | F5 |
-| R20 | GET | `/profile` | マイページ | F6 |
-| R21 | GET | `/profile/edit` | 名前の編集 | F6 |
-| R22 | PATCH/PUT | `/profile` | 名前の更新 | F6 |
+| R20 | GET | `/profile` | マイページ | F3 |
+| R21 | GET | `/profile/edit` | 名前の編集 | F3 |
+| R22 | PATCH/PUT | `/profile` | 名前の更新 | F3 |
 | R30 | GET | `/oauth/:provider` | Firebase の Google ログインに置き換え（C-001）。現行の URL を残すかは F3 で決める | F3 |
 | R31 | GET/POST | `/oauth/callback` | 同上 | F3 |
 | R32 | DELETE | `/logout` | ログアウト。303 で `/`、成功のフラッシュ「ログアウトしました」 | F3 |
@@ -107,7 +111,7 @@ Cloudflare（nishinari-izakaya.net）
 - 共通の枠: 上に固定のヘッダー（背景つき。サイト名・JP/EN・ログイン）、その下にフラッシュ、本文。フッターはトップだけ（Q-003）。
 - 配色は「藍」（C-008）。shadcn/ui の CSS 変数（`--background`・`--primary` など）に値を入れ、ライト／ダークは OS の設定だけで切り替える（`prefers-color-scheme`。サイトの切り替えボタンは無い）。
 - どちらのモードでも、文字のコントラスト比は 4.5:1 以上（大きな文字は 3:1 以上）。写真の上の文字は半透明の地に載せ、写真が白でも黒でも足りる濃さにする。配色の計算（Node の Vitest）と axe（E2E）で確かめる。
-- フォントは BIZ UDPGothic（Google Fonts、`display=swap`。読めなければ端末の日本語フォント）。アイコンは lucide。X と Google のロゴは公式の画像。
+- フォントは BIZ UDPGothic（Google Fonts、`display=swap`。読めなければ端末の日本語フォント）。Google Fonts の CSS は描画を止めない読み方にする（小さなスクリプトで `<link>` を足し、`<noscript>` にも置く）。アイコンは lucide。X と Google のロゴは公式の画像。
 - フラッシュは4種類（success・danger・notice・alert）を、色・印・読み上げの役割で見分けられるようにする。
 
 ## 6. 多言語化（i18n）
@@ -131,7 +135,8 @@ Cloudflare（nishinari-izakaya.net）
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | 同上 |
 | `X-Robots-Tag` | `noindex, nofollow` | staging の Worker の応答だけ |
 
-- `/__/auth/*` の中継の応答には付けない（中継先のヘッダーを変えない）。
+- 301・308 の転送と、F3 の 403 にも付ける。
+- `/__/auth/*` の中継の応答（F3）では、中継先のセキュリティヘッダーを上書きしない（憲法 III）。中継先に無いものを足すかは、F3 で技術検証 d を見て決める。F1 には中継が無く、`/__/auth/*` も 404（ヘッダーつき）。
 - CSP は付けない（現行に無い。付けるなら差分台帳に足して決める）。
 
 ### Cookie
@@ -155,9 +160,9 @@ Cloudflare（nishinari-izakaya.net）
 
 ## 8. ログ（Workers Logs）
 
-- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む。
-- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`、`colo`、`country` だけ。
-- サーバーの失敗は `type: "error"` の行で、エラーの名前・メッセージ・スタックと `path` を出す。
+- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む見込み（`console.log` の行の付加情報に要求の URL が付かないことを、F1 のマージの後に staging で確かめる。付くなら F4 の前に方式を決め直す）。
+- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない）、`colo`、`country` だけ。
+- サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の内部のエラー（404・405 など）は、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
 - 定期の処理（F2）のログも同じ決まりに従う（件数と合否だけ。店名などの値は出さない）。
@@ -171,13 +176,13 @@ Cloudflare（nishinari-izakaya.net）
 | `staging` | 確認用 | `nishinari-next-staging` | `staging` | 無し | staging |
 | `production` | 本番 | `nishinari-next` | `production` | `G-9MPR30BKGN` | 本番 |
 
-- 環境はビルド時に `CLOUDFLARE_ENV` で決まる（`scripts/deploy.sh`）。wrangler の `env` は `vars` と `observability` を引き継がないので、環境ごとに書く。
+- 環境はビルド時に `CLOUDFLARE_ENV` で決まる（`scripts/deploy.sh`）。wrangler の `env` は `vars` と `d1_databases` を引き継がないので、環境ごとに書く（`env.e2e` の D1 は最上位と同じ手元のもの）。`observability` は引き継ぐが、約束をテストで確かめやすいよう、すべての環境に明示する。
 - E2E の環境でだけ効くもの（偽の測定 ID、`/__e2e/server-error`）は、staging と本番で効かないことをテストで確かめる（憲法 VI）。
 - F3 以降で足す見込み: Firebase の設定（`vars`）、セッションの設定、Maps のキー（F4）。足したらこの表を直す。
 
 ## 10. 計測
 
-- 本番だけで Google アナリティクス 4 を読み込む。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。エラーページでは送らない（現行どおり）。
+- 本番だけで Google アナリティクス 4 を読み込む（E2E の環境では、偽の測定 ID で読み込み、Google への通信を止めて回数を数える）。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。エラーページでは読み込まず、送らない（現行どおり）。
 - GA の管理画面の「ブラウザの履歴イベントに基づくページの変更」はオフにする（Nao。P7 の前）。
 - 読み込めなくても画面は止まらない。
 

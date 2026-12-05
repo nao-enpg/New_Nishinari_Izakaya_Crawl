@@ -35,9 +35,9 @@
 | R17 | POST | `/izakaya_plans` | 旅程表に店を追加（本人の旅程表だけ） | F5 | D-002、D-014 |
 | R18 | DELETE | `/izakaya_plans/:id` | 旅程表から店を外す（本人だけ） | F5 | D-002 |
 | R19 | PATCH | `/izakaya_plans/:id/reorder` | 並べ替え（本人だけ。`batch()`） | F5 | D-002、D-018 |
-| R20 | GET | `/profile` | マイページ（要ログイン） | F6 | |
-| R21 | GET | `/profile/edit` | 名前の編集 | F6 | D-012 |
-| R22 | PATCH/PUT | `/profile` | 名前の更新 | F6 | D-003、D-011 |
+| R20 | GET | `/profile` | マイページ（要ログイン） | F3 | |
+| R21 | GET | `/profile/edit` | 名前の編集 | F3 | D-012 |
+| R22 | PATCH/PUT | `/profile` | 名前の更新 | F3 | D-003、D-011 |
 | R30 | GET | `/oauth/:provider` | Firebase の Google ログインに置き換え。現行の URL は残すか F3 で決める | F3 | C-001 |
 | R31 | GET/POST | `/oauth/callback` | 同上 | F3 | C-001 |
 | R32 | DELETE | `/logout` | ログアウト。303 で `/`、成功のフラッシュ「ログアウトしました」（フラッシュの仕組みは F1） | F3 | routes.md R32 |
@@ -73,3 +73,7 @@ R23〜R29 は routes.md に無い番号（欠番）。
 | `/privacy_policy` | `app/routes/privacy-policy.tsx` | なし | 本文は `app/content/privacy-policy.tsx` |
 | `/__e2e/server-error` | `app/routes/e2e-server-error.tsx` | あり（e2e なら投げる、ほかは 404） | |
 | `*` | `app/routes/not-found.tsx` | あり（404 を投げる） | 最後に置く |
+
+- パスのある経路は、すべて `caseSensitive: true`（現行の Rails と同じ。`/Contact` は 404）。
+- どの画面も action を持たない。GET・HEAD 以外の要求には React Router が 405 を返し、`app/entry.server.tsx` が 404 にする（現行の Rails はルートが無く 404。research.md R-11）。
+- `/__/auth/*` は、F1 では `*` に当たって 404（中継は F3 で Worker の入口に作る）。

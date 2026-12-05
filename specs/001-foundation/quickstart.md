@@ -22,7 +22,7 @@ pnpm build
 
 期待: すべて成功。
 
-- `test/` の Vitest: 言語の規則（[contracts/locale.md](contracts/locale.md) の表のすべての行）、言語を保つリンク、辞書の未使用キーが無いこと、セキュリティヘッダーと HTTPS の転送と staging の noindex、ログの項目（クエリと Cookie が出ないこと）、フラッシュ（4種類が見分けられること、知らない値を無視すること）、E2E 用の経路が e2e 以外で 404 になること。
+- `test/` の Vitest: 言語の規則（[contracts/locale.md](contracts/locale.md) の表のすべての行）、言語を保つリンク、辞書の未使用キーが無いこと、セキュリティヘッダーと HTTPS の転送（301・308）と staging の noindex、ログの項目（クエリと Cookie が出ないこと。クエリを含む 405 のエラーでも）、フラッシュ（4種類が見分けられること、知らない値を無視すること）、E2E 用の経路が e2e 以外で 404 になること。
 - `test/node/` の Vitest: `wrangler.jsonc` の約束（測定 ID は production と e2e だけ、`APP_ENV` が環境ごとに正しい、invocation logs がすべての環境で切れている）、藍の配色のコントラスト（ライト／ダーク、写真の上の地は白と黒の両方を仮定）。
 
 ## 2. E2E（Playwright）
@@ -37,7 +37,7 @@ E2E 用のビルド（`CLOUDFLARE_ENV=e2e`）を作り、`vite preview`（worker
 | --- | --- |
 | US1 | トップの見出し・説明・カード2枚・フッターの文言とリンク先（日本語と英語）。JP / EN で言語が変わり、ほかのクエリが残る。サイト内のリンクをたどっても言語が変わらない。トップ以外にフッターが無い。JavaScript を切っても表示と移動ができる |
 | US2 | 問い合わせの項目名と入力欄が結び付いている（項目名を押すと入力欄に移る）。送信先と項目名が Google フォームと同じ（送信は止めて、送ろうとした要求を確かめる）。規約・プライバシーポリシーは英語の画面でも日本語の本文 |
-| US3 | 存在しない URL（`/up`、`/izakayas` を含む）が 404 で、表示言語のエラーページとトップへの戻るリンク。`/__e2e/server-error` が 500 で、詳細を出さない |
+| US3 | 存在しない URL（`/up`、`/izakayas`、`/__/auth/x` を含む）、大文字の違う URL（`/Contact`）、`POST /contact` が 404 で、表示言語のエラーページとトップへの戻るリンク。`/__e2e/server-error` が 500 で、詳細を出さない |
 | US4 | `<head>` の中身が1つずつ（[contracts/head.md](contracts/head.md)）。page_view が、最初の表示とサイト内の移動ごとに1回。エラーページでは送らない |
 | 共通 | ライトとダークの両方で、axe の color-contrast の違反が0件。すべての応答（画面・静的ファイル）に4つのセキュリティヘッダー。favicon・apple-touch-icon・画像が中身つきで返る。遅い 4G 相当でトップの見出しとカードが3秒以内に見える（research.md R-18） |
 
@@ -66,7 +66,7 @@ staging（T10 の後）で:
 1. F1 の画面が手元と同じに出る（日本語と英語、ライトとダーク）。
 2. 応答に4つのセキュリティヘッダーと `X-Robots-Tag: noindex, nofollow` が付く。画面を HTTP で開くと HTTPS に移る。画像（静的ファイル）を HTTP で開いても HTTPS に移る（Worker を通らないので、Cloudflare の設定で移る。research.md R-02）。
 3. 計測のスクリプトを読み込んでいない。
-4. Workers Logs に、要求ごとの1行（許可した項目だけ）があり、クエリ・Cookie が無い。Cloudflare の自動の要求のログ（invocation logs）が無い。
+4. Workers Logs に、要求ごとの1行（許可した項目だけ）があり、クエリ・Cookie が無い。Cloudflare の自動の要求のログ（invocation logs）が無い。**その1行の付加情報（Cloudflare が足す項目）に、要求の URL（クエリ）が無い**（`?locale=en&x=1` のように開いて確かめる。結果は F4 の C-015 が頼るので、`docs/staging-checks.md` に必ず残す）。
 5. Workers の metrics で、CPU 時間が 10ms に収まっている（Free プラン。超えたら T7 のとおり有料プランへ）。
 
 P7 の前に Nao が行うこと: GA の管理画面で「ブラウザの履歴イベントに基づくページの変更」をオフにする（research.md S-03）。公開の後、GA のリアルタイムの画面で page_view が届くことを見る。

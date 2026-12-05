@@ -29,7 +29,7 @@
 
 **Storage**: なし（F1 は D1 を使わない。`DB` のバインディングは雛形のまま残す）。フラッシュは Cookie（research.md R-08）
 
-**Testing**: Vitest 5.1 と `@cloudflare/vitest-plugin`（Workers 上）、Vitest（Node 上。設定と配色の計算）、Playwright 1.65（Chromium。E2E と画面の撮影）、`@axe-core/playwright`（コントラスト）
+**Testing**: Vitest 5.1 と `@cloudflare/vitest-plugin`（Workers 上）、Vitest（Node 上。設定と配色の計算。`jsonc-parser` で `wrangler.jsonc` を読む）、Playwright 1.65（Chromium。E2E と画面の撮影）、`@axe-core/playwright`（コントラスト）
 
 **Target Platform**: Cloudflare Workers。当面は Free プラン（CPU 10ms／要求。STATUS.md T7）。本番の公開と F2 の staging の前に有料プランへ上げる。ブラウザは今の主なもの（AVIF と `image-set()` を読めるもの。読めないときは JPEG）
 
@@ -64,7 +64,7 @@
 
 | ID | 選択 | おすすめ |
 | --- | --- | --- |
-| S-01 | フォント | BIZ UDPGothic を続ける（Google Fonts、`display=swap`） |
+| S-01 | フォント | BIZ UDPGothic を続ける（Google Fonts、`display=swap`。CSS は描画を止めない読み方。独立レビューの R8 で追記） |
 | S-02 | アイコン | Font Awesome をやめ、lucide にする（X と Google のロゴは現行の画像） |
 | S-03 | 計測 | 本番だけで送る。page_view は自前で送り、P7 の前に GA の「ブラウザの履歴イベントに基づくページの変更」を Nao がオフにする |
 | S-04 | staging の noindex | staging の応答に `X-Robots-Tag: noindex, nofollow`。`robots.txt` は全環境で全許可 |
@@ -101,6 +101,7 @@ specs/001-foundation/
 ```text
 app/
 ├── root.tsx                    # Layout（<html lang>・<head>・ヘッダー・フラッシュ）、loader、middleware（フラッシュ）、ErrorBoundary、meta・links
+├── entry.server.tsx            # 失敗のログ（handleError・onError）、405 を 404 に（R-11）
 ├── routes.ts                   # 経路の表（contracts/routes.md）
 ├── app.css                     # Tailwind と藍の配色（ライト／ダーク）
 ├── routes/
@@ -170,7 +171,8 @@ e2e/                            # Playwright
 
 playwright.config.ts
 components.json                 # shadcn/ui の設定（poc/ui と同じ）
-wrangler.jsonc                  # env.e2e を足す。vars と invocation_logs を環境ごとに書く
+wrangler.jsonc                  # env.e2e を足す（手元の D1 も）。vars と invocation_logs を環境ごとに書く
+tsconfig.test.json              # test/node/ を外す（Node の型で別に検査する）
 vitest.config.ts                # include に *.test.tsx
 vitest.scripts.config.ts        # include に test/node/
 .github/workflows/ci.yml        # e2e のジョブを足す
