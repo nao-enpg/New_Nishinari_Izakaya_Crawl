@@ -1,15 +1,140 @@
+/*
+ * 配色とフォント（specs/001-foundation/research.md R-06・S-01、技術検証 h の藍）。
+ * - ダークは OS の設定（prefers-color-scheme）だけで切り替える。サイトでの切り替えのボタンは無い（現行に無い）
+ * - 文字と地の組のコントラストは test/node/contrast.test.ts が確かめる（FR-005・FR-035）。色を変えたら、そのテストを流す
+ */
 @import "tailwindcss" source(".");
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  /* BIZ UDPGothic は Google Fonts から描画を止めずに読む（app/root.tsx）。届くまでと、届かないときは端末の日本語フォント */
+  --font-sans: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo",
+    ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-header: var(--header-background);
+  --color-photo-scrim: var(--photo-scrim);
+  --color-photo-foreground: var(--photo-foreground);
+  --color-flash-success: var(--flash-success);
+  --color-flash-success-foreground: var(--flash-success-foreground);
+  --color-flash-danger: var(--flash-danger);
+  --color-flash-danger-foreground: var(--flash-danger-foreground);
+  --color-flash-notice: var(--flash-notice);
+  --color-flash-notice-foreground: var(--flash-notice-foreground);
+  --color-flash-alert: var(--flash-alert);
+  --color-flash-alert-foreground: var(--flash-alert-foreground);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-html,
-body {
-  @apply bg-white dark:bg-gray-950;
+/* ライト: のれんの藍。白地に藍 */
+:root {
+  color-scheme: light dark;
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.004 250);
+  --foreground: oklch(0.23 0.04 262);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.04 262);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.04 262);
+  --primary: oklch(0.4 0.12 262);
+  --primary-foreground: oklch(0.98 0.01 250);
+  --secondary: oklch(0.94 0.02 255);
+  --secondary-foreground: oklch(0.3 0.08 262);
+  --muted: oklch(0.95 0.012 255);
+  --muted-foreground: oklch(0.48 0.04 260);
+  --accent: oklch(0.94 0.02 255);
+  --accent-foreground: oklch(0.3 0.08 262);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.89 0.02 255);
+  --input: oklch(0.89 0.02 255);
+  --ring: oklch(0.4 0.12 262);
+  /* ヘッダーの地（背景の 90%。トップでは写真の上に重なる） */
+  --header-background: oklch(0.985 0.004 250 / 0.9);
+  /* 写真の上の文字（トップの見出し・説明・カード、問い合わせの枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
+  --photo-scrim: oklch(0.19 0.035 262 / 0.72);
+  --photo-foreground: oklch(0.98 0.01 250);
+  /* フラッシュ（種類ごとの地と文字） */
+  --flash-success: oklch(0.95 0.05 155);
+  --flash-success-foreground: oklch(0.38 0.1 155);
+  --flash-danger: oklch(0.95 0.035 25);
+  --flash-danger-foreground: oklch(0.45 0.17 27);
+  --flash-notice: oklch(0.95 0.025 250);
+  --flash-notice-foreground: oklch(0.4 0.12 262);
+  --flash-alert: oklch(0.96 0.06 90);
+  --flash-alert-foreground: oklch(0.42 0.09 70);
+}
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
+/* ダーク: 深い藍の地。ここに無い変数はライトの値を使う */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.19 0.035 262);
+    --foreground: oklch(0.93 0.015 250);
+    --card: oklch(0.23 0.04 262);
+    --card-foreground: oklch(0.93 0.015 250);
+    --popover: oklch(0.23 0.04 262);
+    --popover-foreground: oklch(0.93 0.015 250);
+    --primary: oklch(0.76 0.11 240);
+    --primary-foreground: oklch(0.2 0.05 262);
+    --secondary: oklch(0.29 0.045 262);
+    --secondary-foreground: oklch(0.92 0.02 250);
+    --muted: oklch(0.27 0.04 262);
+    --muted-foreground: oklch(0.74 0.03 250);
+    --accent: oklch(0.29 0.045 262);
+    --accent-foreground: oklch(0.92 0.02 250);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(0.9 0.03 250 / 12%);
+    --input: oklch(0.9 0.03 250 / 16%);
+    --ring: oklch(0.76 0.11 240);
+    --header-background: oklch(0.19 0.035 262 / 0.9);
+    --flash-success: oklch(0.3 0.06 155);
+    --flash-success-foreground: oklch(0.9 0.08 155);
+    --flash-danger: oklch(0.3 0.08 25);
+    --flash-danger-foreground: oklch(0.88 0.07 25);
+    --flash-notice: oklch(0.3 0.06 262);
+    --flash-notice-foreground: oklch(0.9 0.04 250);
+    --flash-alert: oklch(0.32 0.06 80);
+    --flash-alert-foreground: oklch(0.92 0.08 90);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }

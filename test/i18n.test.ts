@@ -1,0 +1,111 @@
+// 表示言語の決め方・言語の切り替え・訳語の辞書（specs/001-foundation/contracts/locale.md、data-model.md の Locale・Messages）。
+import { describe, expect, it } from "vitest";
+
+import { getLocale, LOCALES, messages, withLocale } from "../app/i18n";
+
+describe("getLocale（contracts/locale.md「表示言語の決め方」）", () => {
+  it.each([
+    ["/", "ja"],
+    ["/?locale=ja", "ja"],
+    ["/?locale=en", "en"],
+    ["/?locale=", "ja"],
+    ["/?locale=EN", "ja"],
+    ["/?locale=Ja", "ja"],
+    ["/?locale=fr", "ja"],
+    ["/?locale=%3Cscript%3E", "ja"],
+    ["/?locale=en&locale=ja", "ja"],
+    ["/?locale=ja&locale=en", "en"],
+    ["/?locale=en&locale=fr", "ja"],
+    ["/?locale[]=en", "ja"],
+    ["/contact?foo=1&locale=en", "en"],
+  ] as const)("%s → %s", (path, expected) => {
+    expect(getLocale(new URL(path, "https://example.com"))).toBe(expected);
+  });
+
+  it("値は ja と en だけ（data-model.md の Locale.値）", () => {
+    expect(LOCALES).toEqual(["ja", "en"]);
+  });
+});
+
+describe("withLocale（contracts/locale.md「言語の切り替え」と「サイト内のリンク」）", () => {
+  it.each([
+    ["/", "en", "/?locale=en"],
+    ["/", "ja", "/?locale=ja"],
+    ["/contact?locale=ja", "en", "/contact?locale=en"],
+    ["/contact", "en", "/contact?locale=en"],
+    ["/izakayas?tag=1", "en", "/izakayas?tag=1&locale=en"],
+    ["/izakayas?tag=1&tag=2&locale=ja", "en", "/izakayas?tag=1&tag=2&locale=en"],
+    ["/izakayas?locale=en&locale=fr", "ja", "/izakayas?locale=ja"],
+    ["/terms?locale=en#top", "ja", "/terms?locale=ja#top"],
+  ] as const)("%s を %s に → %s", (href, locale, expected) => {
+    expect(withLocale(href, locale)).toBe(expected);
+  });
+});
+
+/** 辞書の葉（文字列）までの道筋を、すべて並べる */
+function leafPaths(value: unknown, prefix: string[] = []): string[] {
+  if (typeof value === "string") return [prefix.join(".")];
+  if (value === null || typeof value !== "object") throw new Error(`辞書に文字列でない値: ${prefix.join(".")}`);
+  return Object.entries(value).flatMap(([key, child]) => leafPaths(child, [...prefix, key]));
+}
+
+/** 辞書のオブジェクト（葉でない節）の道筋を、すべて並べる（空のオブジェクトの比べ合わせに使う） */
+function nodePaths(value: unknown, prefix: string[] = []): string[] {
+  if (value === null || typeof value !== "object") return [];
+  return [
+    prefix.join("."),
+    ...Object.entries(value).flatMap(([key, child]) => nodePaths(child, [...prefix, key])),
+  ];
+}
+
+describe("訳語の辞書（data-model.md の Messages）", () => {
+  it("ja と en のキーの形が同じ（data-model.md の Messages.en）", () => {
+    expect(leafPaths(messages.en).sort()).toEqual(leafPaths(messages.ja).sort());
+    expect(nodePaths(messages.en).sort()).toEqual(nodePaths(messages.ja).sort());
+  });
+
+  it("空の文言が無い", () => {
+    for (const locale of LOCALES) {
+      for (const path of leafPaths(messages[locale])) {
+        const text = path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], messages[locale]);
+        expect(text, `${locale}.${path}`).not.toBe("");
+      }
+    }
+  });
+
+  it("「Welcome to DEEP OSAKA」は日本語の辞書でも英語（Q-007）", () => {
+    // 辞書にトップの訳語が入るのは US1（T034）。それまでは確かめない
+    const ja = messages.ja as unknown as { static_pages?: { top?: { welcome?: string } } };
+    const en = messages.en as unknown as { static_pages?: { top?: { welcome?: string } } };
+    if (ja.static_pages?.top?.welcome === undefined) return;
+    expect(ja.static_pages.top.welcome).toBe("Welcome to DEEP OSAKA");
+    expect(en.static_pages?.top?.welcome).toBe("Welcome to DEEP OSAKA");
+  });
+});
+
+// 画面のコード（辞書そのものと、生成したコード（Prisma。git に入れない）以外の app/ の下）を文字列として読む
+const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**", "!/app/generated/**"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/**
+ * 画面のコードで道筋を省略せずに書かなくてよいキー（理由つき）。
+ * - flash.types: フラッシュの種類（success など）で引く（t.flash.types[type]）。種類は4つに決まっている（data-model.md の Flash.type）
+ */
+const LOOKED_UP_BY_KEY = [/^flash\.types\./];
+
+describe("使われていない訳語が無い（FR-013）", () => {
+  it("画面のコードが読み込めている", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(0);
+  });
+
+  const code = Object.values(sources).join("\n");
+  const paths = leafPaths(messages.ja).filter((path) => !LOOKED_UP_BY_KEY.some((rule) => rule.test(path)));
+
+  it.each(paths)("%s が t.<道筋> か messages[locale].<道筋> で使われている", (path) => {
+    const pattern = new RegExp(`\\.${path.replaceAll(".", "\\.")}(?![A-Za-z0-9_$])`);
+    expect(pattern.test(code), `${pattern} が app/ の下に無い`).toBe(true);
+  });
+});

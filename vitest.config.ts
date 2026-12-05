@@ -12,6 +12,8 @@ export default defineConfig(async () => {
         },
       }),
     ],
+    // app/ の中の `~/` を解く（tsconfig.json の paths）
+    resolve: { tsconfigPaths: true },
     test: {
       setupFiles: ["./test/apply-migrations.ts"],
       // test/node/ は Node 上で動かす（vitest.scripts.config.ts）
