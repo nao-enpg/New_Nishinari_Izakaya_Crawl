@@ -9,8 +9,9 @@
 | P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
-| P3 憲法と ROADMAP | **Nao が承認した（2026-12-05、PR #5 の16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。PR #5 のマージで完了 |
-| P4〜P8 | 未着手。P4（F1〜F6）は P3 の PR のマージの後、Nao の指示（T18）で始める |
+| P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
+| P4 機能ごとの開発 | **F1 を作業中**（2026-12-05 に specify。spec は [specs/001-foundation](../specs/001-foundation/spec.md)、ブランチは `claude/busy-turing-qetrqu`）。次は clarify（Nao への質問） |
+| P5〜P8 | 未着手 |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
@@ -75,7 +76,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 番号 | 誰 | タスク | 終わると |
 | --- | --- | --- | --- |
 | T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
-| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）と、P3 の PR のマージの後に `claude/busy-turing-qetrqu`。Claude の作業環境からは削除が拒否される | ― |
+| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）。`claude/busy-turing-qetrqu` は F1 のブランチなので、F1 のマージまで消さない。Claude の作業環境からは削除が拒否される | ― |
 | T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
 
 ### 日付や外部を待つ
@@ -133,7 +134,6 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 
 | 番号 | タスク | メモ |
 | --- | --- | --- |
-| T18 | P4（F1〜F6 を [ROADMAP.md](../ROADMAP.md) の順に1つずつ）を指示する | P3 は 2026-12-05 に承認した（PR #5）。F1 の specify は、PR #5 のマージの後に Nao の指示で始める |
 | T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定。CI で E2E を動かすのは F1、schema と migrations の食い違いの検査は F2、テスト用ログインのビルドの検査は F3 で足す（T19 を待たない） |
 | T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。時期は Nao が決める（案: P5 の後、P6 の前）。引っ越すと T9 と environment `legacy-db` をやり直す。前提は動作確認とセキュリティの検査 |
 | T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
@@ -153,7 +153,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 の specify は、P3 の PR のマージの後に Nao の指示（T18）で始める。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始めた（specify 済み。次は clarify）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
