@@ -208,7 +208,7 @@ F1 の plan で決めることを、比べた案と理由つきで並べる。
 
 ### R-14 静的ファイル
 
-- **決定**: `public/` に置き、Cloudflare の静的ファイルの配信に任せる（Worker を通らない。CPU を使わない）。`public/images/`（背景・カード・OGP・X のロゴ・Google のボタン）、`public/favicon.ico`、`public/apple-touch-icon.png`、`public/robots.txt`（全許可）、`public/_headers`（R-03）。現行の `eyecatch.gif`・`top.jpg`・`/up` は作らない（FR-018）。
+- **決定**: `public/` に置き、Cloudflare の静的ファイルの配信に任せる（Worker を通らない。CPU を使わない）。`public/images/`（背景・カード・OGP・X のロゴ・Google のボタン）、`public/favicon.ico`、`public/apple-touch-icon.png`、`public/robots.txt`（全許可）、`public/_headers`（R-03）。現行の `eyecatch.gif`・`top.jpg`・`/up` は作らない（FR-018）。画像の作り方の手順書 `public/images/README.md` は、`public/.assetsignore` で配らない。
 - **理由**: FR-024、FR-025。
 
 ### R-15 Workers Free（CPU 10ms）への収め方
@@ -220,9 +220,9 @@ F1 の plan で決めることを、比べた案と理由つきで並べる。
 ### R-16 依存を足す
 
 - **決定**: F1 で足すのは次のとおり。版は実装のときに、公開から1日以上たった版を `^` なしで固定する（CLAUDE.md）。2026-12-05 時点の候補を括弧に書く。
-  - `radix-ui`（1.8.1）、`class-variance-authority`（0.7.1）、`cn`（0.5.2）、`lucide-react`（1.87.0）、`tw-animate-css`（1.4.0）、`shadcn`（4.24.0。CSS の読み込みと部品の追加に使う）: shadcn/ui の部品（試作 poc/ui と同じ組み合わせ）。
+  - `radix-ui`（1.8.1）、`class-variance-authority`（0.7.1）、`cn`（0.5.2）、`lucide-react`（1.87.0）、`tw-animate-css`（1.4.0）、`shadcn`（4.24.1。CSS の読み込みと部品の追加に使う。ビルドのときだけなので devDependencies）: shadcn/ui の部品（試作 poc/ui と同じ組み合わせ）。
   - `@axe-core/playwright`（4.14.1）: R-13。
-  - `jsonc-parser`（開発時だけ。版は実装のときに決める）: `wrangler.jsonc`（コメントと末尾のカンマがある）を設定のテスト（R-07）で読むため。
+  - `jsonc-parser`（3.3.1。開発時だけ）: `wrangler.jsonc`（コメントと末尾のカンマがある）を設定のテスト（R-07）で読むため。
 - shadcn/ui の部品の追加（`pnpm dlx shadcn add`）は `ui.shadcn.com` に届く環境で行う。届かなければ、試作（poc/ui）の部品を写し、足りない部品は CI か Nao の PC で足す（CLAUDE.md）。
 
 ### R-17 スキーマ・認証・CSRF の方針（F2・F3 で確かめる）

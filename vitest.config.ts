@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 
 export default defineConfig(async () => {
@@ -12,6 +12,11 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { setupFiles: ["./test/apply-migrations.ts"], include: ["test/**/*.test.ts"] },
+    test: {
+      setupFiles: ["./test/apply-migrations.ts"],
+      // test/node/ は Node 上で動かす（vitest.scripts.config.ts）
+      include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
+      exclude: [...configDefaults.exclude, "test/node/**"],
+    },
   };
 });

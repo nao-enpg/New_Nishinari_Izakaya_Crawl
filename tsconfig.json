@@ -12,6 +12,9 @@
     },
     {
       "path": "./tsconfig.scripts.json"
+    },
+    {
+      "path": "./tsconfig.e2e.json"
     }
   ],
   "compilerOptions": {
@@ -19,6 +22,11 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "~/*": [
+        "./app/*"
+      ]
+    }
   }
 }
