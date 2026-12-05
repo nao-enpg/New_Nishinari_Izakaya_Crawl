@@ -1,7 +1,7 @@
 # 西成泥酔旅行 TS版（nishinari-next）
 
 現行の Rails 版（nao-enpg/Nishinari_Izakaya_Crawl）を、React Router v8 + Cloudflare Workers + D1 + Prisma で作り直すリポジトリ。
-工程計画は `docs/plan.md`、現行仕様は `docs/legacy/`、現行との違いは `docs/deviations.md`、機能の分け方は `ROADMAP.md`、機能の設計と実装の原則は `.specify/memory/constitution.md`（憲法）を正とする。
+工程計画は `docs/plan.md`、現行仕様は `docs/legacy/`、現行との違いは `docs/deviations.md`、機能の分け方は `ROADMAP.md`、機能の設計と実装の原則は `.specify/memory/constitution.md`（憲法）、システム全体の設計は `docs/architecture.md`（F1 で作る）、マージの後の確認の記録は `docs/staging-checks.md` を正とする。今の進み具合と次の一手は `docs/STATUS.md`。
 
 ## 技術スタック（版は package.json で完全固定。`^` を付けない。版の正は package.json で、ここの版は目安）
 
@@ -27,23 +27,27 @@
   - **ネストした書き込み**（親と子を一度に `create` するなど）も同じ。子の作成に失敗しても親の行が残る。
   - 原子性が必要な処理（並べ替え、削除、取り込み、親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。
 - **連鎖削除（`onDelete: Cascade`）を使わない**。子から親の順に `batch()` で削除する。D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため。
-- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直す。
-- **データの取り込みは upsert のみ**。全削除して入れ直さない。
+- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直し、子の行と参照が変わらないことをローカルの D1 のテストで確かめる。
+- **データの取り込みは upsert のみ**。同じ入力で何度流しても同じ結果にする（行のキーは旧番号か place_id）。全削除して入れ直さない。
 - **店名検索は LIKE のワイルドカード（`%` と `_`）をエスケープし、前後の空白を除く**（現行の ransack と同じ）。Prisma の `contains` はエスケープしない。
 - `prisma` CLI の版は 7.10.1。npm の latest タグは 8.0 RC を指すので、`npx prisma` ではなく `pnpm exec prisma` を使う。
-- Google Maps Platform の規約: 無期限に保存してよいのは place_id と自前データだけ。座標は30日以内に更新し、写真・住所・営業時間は保存もキャッシュもしない。
+- Google Maps Platform の規約: 無期限に保存してよいのは place_id と自前データだけ。座標は取得から30日を過ぎる前に取り直し、過ぎたら消す。写真・住所・営業時間は保存もキャッシュもしない。
 - 秘密情報を `VITE_` で始まる変数に入れない（ブラウザ向けバンドルに埋め込まれる）。
 - 利用者の要求でユーザーのデータを変える・消す操作では、必ず持ち主を確認する。新しく作る行の持ち主はログイン中のユーザーにする（現行のバグを再現しない）。
 - 検索などのパラメータは、許可したものだけを読む（現行の ransack の全列検索のバグを再現しない）。
 - 現行との違いを作るときは、`docs/deviations.md` に記録する。
-- 旧 DB から書き出したファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、使い終わったら消す。コミットしない。ログにも行の値を出さない（リポジトリは public）。アプリのログにも、メールアドレス・Google アカウントの ID・利用者の緯度経度を出さない。
+- 旧 DB と staging・本番の D1 から書き出したファイルと、それから作ったファイル（メールアドレスを含む）は `.migration/` の下（git が無視する）にだけ置き、使い終わったら消す。コミットしない。ログにも行の値を出さない（リポジトリは public）。
+- アプリのログと Workers Logs（要求の URL も記録される）に、メールアドレス・Google アカウントの ID・利用者の緯度経度・セッション ID・Cookie・ID トークンを出さない。
+- PR・Issue・リポジトリの記録（画面の撮影を含む）に、移行データと staging・本番の実データの値を載せない。画面の撮影は合成データで行う。
 
 ## spec-kit（1.4.7）
 
 - 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。機能の一覧と順番は `ROADMAP.md`、関門は憲法の「Development Workflow & Quality Gates」。
 - spec.md の `Input` に `Parent roadmap: ROADMAP.md → entry F3` のように書く。成果物の本文は日本語、テンプレートの見出しと記号は英語のまま。
-- 今どの機能を扱っているかは `.specify/feature.json`（git 管理外）で決まる。セッションをまたいだら、作業前に `export SPECIFY_FEATURE_DIRECTORY=specs/<機能のディレクトリ>` を設定する。
-- `/speckit-checklist` で作ったチェックリストの `[x]` はレビュアー（Nao）が付ける。実装側で付けない。`checklists/requirements.md`（spec の自己点検）は specify と clarify が更新してよい。
+- 今どの機能を扱っているかは `.specify/feature.json`（git 管理外。新しいセッションには無い）で決まる。セッションをまたいだら、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/<機能のディレクトリ>"}` の1行で作る。`export SPECIFY_FEATURE_DIRECTORY=…` は、Bash の呼び出しをまたいで残らないので使わない。
+- 機能のブランチは、その機能の specify を始めたセッションのブランチに決め、ROADMAP の「spec」列にディレクトリと並べて書く。続きのセッションは、Nao がそのブランチを選んで始める。別のブランチで始まったら、作業の前に Nao に知らせる。
+- `/speckit-checklist` で作ったチェックリストの項目は Nao が判定する。Nao は下書きの PR の本文で印を付け、Claude はその印だけをファイルの `[x]` に写す（自分の判断で付けない）。`checklists/requirements.md`（spec の自己点検）は specify と clarify が更新してよい。憲法が spec に求めるもの（技術上の要件とその根拠、テストを求める文、台帳との対応表）は、requirements.md の「実装の詳細を含まない」などに反するものとしない。
+- 手順の詳細は `docs/plan.md` 第2章（下書きの PR、analyze に渡す引数、画面の撮影、マージの後の確認）。
 
 ## よく使うコマンド
 
@@ -60,7 +64,7 @@ pnpm exec prisma generate
 
 ## デプロイ
 
-- **staging も本番も、GitHub Actions の画面から手動で実行する**（ワークフロー「Deploy staging」「Deploy production」）。push では自動でデプロイしない。CI（検査）も自動では動かない。必要なときに Actions の画面から「CI」を手動で実行する（デプロイの前には自動で呼ばれる）。Claude は push の前に、同じ検査を手元で流す。
+- **staging も本番も、GitHub Actions の画面から手動で実行する**（ワークフロー「Deploy staging」「Deploy production」）。push では自動でデプロイしない。CI（検査）も自動では動かない。必要なときに Actions の画面から「CI」を手動で実行する（デプロイの前には自動で呼ばれる）。Claude は push の前に、同じ検査を手元で流す。機能の PR では、Claude が gh で CI の手動の実行を起こし、結果を PR に書く（起こせなければ Nao に頼む）。
 - 本番は main からだけ。staging は選んだブランチを出せるが、D1 のマイグレーションを含むブランチは main に入れてから出す（staging の DB に当たると戻せない）。
 - 手順の中身は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。手元から出すときも `pnpm deploy:staging` / `pnpm deploy:production` でこれを使う。
 - **環境はビルド時に `CLOUDFLARE_ENV` で決まる**。`wrangler deploy --env` だけでは切り替わらない（`scripts/deploy.sh` が両方を付ける）。

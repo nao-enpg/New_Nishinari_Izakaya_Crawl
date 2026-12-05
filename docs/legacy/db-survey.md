@@ -49,7 +49,7 @@ SQL は `scripts/legacy-db/survey.sql`（読み取り専用のトランザクシ
 
 - 全員を移し、uid を `users.google_sub` に入れる。紐付けられないユーザーはいないので、移行の範囲で決めることは無くなった。
 - `crypted_password` と `salt` はすべて NULL。どのみち移さない（D-X05）。
-- メールアドレスをいつまで持つかは、引き続き F3 の clarify で決める。
+- メールアドレスを D1 に入れるか、いつまで持つかは、F2 の clarify で決める（P3 で F3 から前倒しする案。ROADMAP.md の F2）。
 
 ### 居酒屋とタグ（P2）
 

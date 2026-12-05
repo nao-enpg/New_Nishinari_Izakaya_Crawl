@@ -4,7 +4,7 @@
 #  - onDelete: Cascade（D1 ではテーブルの作り直しで子の行が消える）
 set -euo pipefail
 status=0
-if grep -rn --include='*.ts' --include='*.tsx' -E '\$transaction\s*\(' app workers 2>/dev/null | grep -v '^app/generated/'; then
+if grep -rn --include='*.ts' --include='*.tsx' --include='*.mjs' -E '\$transaction\s*[<(]' app workers scripts test 2>/dev/null | grep -v '^app/generated/'; then
   echo "::error::\$transaction は使わない。原子性が必要なら env.DB.batch() か1本の SQL で書く（CLAUDE.md）"; status=1
 fi
 if grep -n -E 'onDelete:\s*Cascade' prisma/schema.prisma 2>/dev/null; then

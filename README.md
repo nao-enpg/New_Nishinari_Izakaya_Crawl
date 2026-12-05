@@ -3,7 +3,11 @@
 大阪・西成の居酒屋巡りサービス「西成泥酔旅行」を、TypeScript で作り直すリポジトリです。
 現行の Rails 版は [nao-enpg/Nishinari_Izakaya_Crawl](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl)。
 
+- 進み具合と次の一手: [docs/STATUS.md](docs/STATUS.md)
 - 工程計画: [docs/plan.md](docs/plan.md)
+- 機能の分け方と順番: [ROADMAP.md](ROADMAP.md)
+- 設計と実装の原則（憲法）: [.specify/memory/constitution.md](.specify/memory/constitution.md)
+- マージの後の確認の記録: [docs/staging-checks.md](docs/staging-checks.md)
 - 現行仕様台帳: [docs/legacy/](docs/legacy/README.md)
 - 差分台帳（現行との違い）: [docs/deviations.md](docs/deviations.md)
 - 開発のルール: [CLAUDE.md](CLAUDE.md)

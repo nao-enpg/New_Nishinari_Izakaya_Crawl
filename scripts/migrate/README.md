@@ -83,7 +83,7 @@ pnpm migrate:local "<テイクアウトの 保存済み\リスト名.csv>"
 | `self-signed certificate`、`unable to verify` などの証明書のエラー | 接続文字列の末尾に `&sslmode=no-verify`（`?` が無ければ `?sslmode=no-verify`）を付けて貼り直す。暗号化はしたまま、証明書の確認だけを省く（旧 DB の調査で使った psql と同じ） |
 | `timeout`、`ECONNREFUSED` など | Koyeb の画面で、DB が動いているか確かめる |
 
-どれにも当たらなければ、画面の内容をそのまま Claude に貼る（接続文字列は画面に出ないので、貼ってよい）。
+どれにも当たらなければ、画面の内容を Claude に貼る。接続文字列そのものは画面に出ないが、エラーの文にホスト名や DB のユーザー名が入ることがあるので、貼る前にその部分を `***` に置き換える。
 
 ## 1. 旧 DB から書き出す
 
@@ -123,7 +123,7 @@ node scripts/migrate/match-takeout.ts \
 | `cid` | CID が一致した | `name_differs` が `yes` の店だけ、店名の表記を決める |
 | `name` | CID では見つからず、店名が一致した | 同じ店か確かめる |
 | `ambiguous` | 店名が一致する候補が複数ある | どれか選ぶ（候補は `remarks` と、`saved_only` の行の `remarks` にある） |
-| `legacy_only` | 旧 DB にだけある（リストから外れた店） | 非表示にするか決める（ページの扱いは P2 の未決事項） |
+| `legacy_only` | 旧 DB にだけある（リストから外れた店） | 非表示にするか決める（ページの扱いは F4 の clarify） |
 | `saved_only` | リストにだけある | 新しい店として載せるか決める（番号は旧番号の続きから振る） |
 
 ## 3. 移行データを作る

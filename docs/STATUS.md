@@ -8,8 +8,8 @@
 | --- | --- |
 | P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
 | P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**Nao のレビュー（T1）と、アカウントや実機が要る検証（T12〜T14）が残り** |
-| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）** |
-| P3 憲法と ROADMAP | 案ができた（2026-12-04）: 憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー2回とその反映も済み。**Nao の PR での承認待ち** |
+| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 の PR の案） |
+| P3 憲法と ROADMAP | 案ができた（2026-12-04）: 憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。**Nao の PR での承認待ち** |
 | P4〜P8 | 未着手。P4（F1〜F6）は P3 の PR のマージと T1 の後 |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -86,11 +86,11 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 |
 | T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
 | T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
-| T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | ― |
-| T12 | Claude | 実機での技術検証 d（ログイン） | T10・T11 |
-| T13 | Claude | 技術検証 e（Places API） | T11 |
-| T14 | Claude | 技術検証 f（ドラッグ＆ドロップ）と、staging での CPU 時間 | T10 |
-| T23 | Nao | Nao の PC から staging の D1 に書き込めるようにする（移行データはメールアドレスを含み、Nao の PC にだけあるため。T17 で使う） | T7・T8 |
+| T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） |
+| T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 |
+| T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） |
+| T14 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 f（ドラッグ＆ドロップ）。**F5 の plan までに要る** | T10 |
+| T23 | Nao | Nao の PC から staging の D1 に書き込めるようにする（移行データはメールアドレスを含み、Nao の PC にだけあるため。T17 で使う） | T7・T8、F2 の plan（やり方が決まること） |
 | T24 | Nao | サーバー用の Places API キーを、staging の Workers の secret に入れる（座標の定期更新と place_id の付与で使う） | T10・T11 |
 
 手順の詳しいところ:
@@ -102,10 +102,12 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
 - **T8**: `database_id` は秘密情報ではない。Claude が `wrangler.jsonc` の `TBD-staging` / `TBD-production` を置き換える。
 - **T9**: environment `staging` と `production` に、secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
-- **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは任意。
-- **T12**: `/poc/auth`（ブランチ `poc/local`）で、iPhone の Safari と Android の Chrome を使い、リダイレクト方式とポップアップ方式を比べる。
-- **T13**: Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
-- **T14**: f は、実機のタッチ操作でライブラリを選ぶ。CPU 時間は、SSR＋Prisma で測る。
+- **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Identity Platform にアップグレードされていないことを確かめる。Firebase 側の OAuth クライアント（Google Cloud の「認証情報」）の承認済みリダイレクト URI に `https://<staging のホスト名>/__/auth/handler` を足し、同意画面のアプリ名を入れる（公開ステータスを「本番」にするのは T26）。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは任意。
+- **T12**: `poc/local` はマイグレーションを含むので staging に出さない。Claude が main から試作用のブランチ（`poc/staging`。マイグレーションを含めない）を切り、`/poc/auth`（D1 を使わず、ID トークンの検証の結果を画面に出すだけ）と、T14 のドラッグ＆ドロップの試作のページを移す。Nao が Actions の「Deploy staging」でこのブランチを出し、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる。確かめる点は Claude が書き、Nao が結果を伝える。F2 を作っている間に進める。
+- **T13**: Text Search と CID の照合は、Claude の作業環境から呼ぶ。キーは、Claude が登録のフォームを出し、Nao がそこに入れる（チャットに貼らない）。届く先に Places API のホストを足すことも、Nao が承認する。UI Kit の部品の見た目は、T12 の試作用のブランチに試作のページを載せて staging に出し、Nao がスマホで見る。
+  - Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
+- **T14**: f は、T12 と同じ試作用のブランチで、実機のタッチ操作でライブラリを選ぶ。F4 を作っている間に進める。staging での CPU 時間の実測は T25 に分けた。
+- **T8・T5 のような機能でない変更**: Claude は機能のブランチに混ぜず、main への小さな PR にする。Nao がマージしてから、T10 で main を出す。
 - **T23**: やり方（PC で `wrangler login` するか、D1 だけを書けるトークンを PC に置くか）は、F2 の plan で決める。Claude が手順を書く。
 - **T24**: キーの値はチャットに貼らない。Cloudflare のダッシュボードか、PC の `wrangler secret put` で入れる。
 - environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
@@ -115,8 +117,8 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
 | T15 | Nao → Claude | 保存済みリストとの突き合わせ（旧サイトの停止後に増えた店・外した店を拾う） | T4 |
-| T16 | Claude | 店に place_id を付ける（旧 DB の店は全件 URL に CID があるので、テイクアウトが無くても進められる見込み） | T13 |
-| T17 | Claude | D1 に取り込む | F2 でテーブルの形が決まること |
+| T16 | Claude（道具）→ Nao（PC での実行が要るとき） | 店に place_id を付ける（旧 DB の店は全件 URL に CID があるので、テイクアウトが無くても進められる見込み）。付ける場所と使うキーは F2 の plan で決める | T13、F2 の plan |
+| T17 | Nao（PC で実行）→ Claude（件数を確かめる） | staging の D1 に取り込む（道具は F2 で作る）。T15・T16 が済んでいなくても取り込んでよい。済んだ結果は、あとから upsert で反映する | F2 のマージ、main で Deploy staging、T23 |
 
 T15 の手順: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。PC の準備は済んでいる（Node 26.14、リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）。
 
@@ -125,19 +127,23 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 | 番号 | タスク | メモ |
 | --- | --- | --- |
 | T18 | P3 の PR を見て、承認する。そのあと P4（F1〜F6 を [ROADMAP.md](../ROADMAP.md) の順に1つずつ）を指示する | P3 は 2026-12-04 に案ができた。PR に、Nao が決めることをおすすめ付きでまとめてある（[#3](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/3) の日本語化を含む）。F1 の specify は T1 の後 |
-| T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定 |
-| T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。前提は PC での動作確認とセキュリティの検査 |
+| T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定。CI で E2E を動かすのは F1、schema と migrations の食い違いの検査は F2、テスト用ログインのビルドの検査は F3 で足す（T19 を待たない） |
+| T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。時期は Nao が決める（案: P5 の後、P6 の前）。引っ越すと T9 と environment `legacy-db` をやり直す。前提は動作確認とセキュリティの検査 |
 | T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
 | T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
+| T25 | （Nao → Claude）staging での CPU 時間の実測（SSR＋Prisma） | F4 のマージの後。結果は `docs/staging-checks.md` |
+| T26 | （Nao、P7 の前）本番の準備 | PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ）、Firebase の同意画面の公開ステータスを「本番」にする |
+| T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **F2 の specify までに要る**。P3 の PR の案: この作業環境の通信先に `binaries.prisma.sh` を足し（Nao が承認の画面で許可）、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら、CI に SQL を作る手動のジョブを足す |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
-機能ごとに、どこで決めるかは [ROADMAP.md](../ROADMAP.md) の各機能の「clarify で聞く」「plan で比べて、Nao が PR で承認」に書いてある。
+機能ごとに、どこで決めるかは [ROADMAP.md](../ROADMAP.md) の各機能の「clarify で聞く」「plan で比べて、関門1で Nao が承認」に書いてある。
 
 - ログインをリダイレクト方式とポップアップ方式のどちらにするか（F3 の plan。T12 のあと）
 - 多言語化のライブラリ（F1 の plan。T1 で決まっていなければ）と、ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
 - 保存済みリストから外れた店のページの扱い（F4 の clarify。旅程表に入っているときの表示は F5）
 - メールアドレスを D1 に入れるか、いつまで持つか（F2 の clarify に前倒しする案。P3 の PR で Nao が決める）。セッションの期間（F3 の clarify）
+- マイグレーションの SQL を作る場所（T27）、CID を D1 に入れるか（案: 入れない）、D-015 を DB の制約にするか（案: アプリの入力の検証で持つ）。どれも P3 の PR で Nao が決める
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 - spec-kit の日本語化のやり方（#3。P3 の PR の案は「テンプレートは訳さず、本文を日本語で書く」）
 
