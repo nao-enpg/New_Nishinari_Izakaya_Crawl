@@ -1,4 +1,4 @@
-# 進捗（2026-12-05 時点）
+# 進捗（2026-12-06 時点）
 
 詳細な工程は [plan.md](plan.md)（v0.6.2）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**次**: F2（specify の前に T27） |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**次**: F2（前提の T27 は 2026-12-06 に済み） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -77,6 +77,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-05 | 日次クォータを付ける: Maps JavaScript API の地図の読み込みと Places UI Kit にだけ（値は Nao が決めて設定する）。サーバー用の Places API (New) には付けない。2026-11-14 の「日次上限は設けない」を改めた | plan.md 第1章・第4章 |
 | 2026-12-05 | Google Cloud の予算アラートは必須にする（金額は Nao が決める）。予算アラートは通知するだけで課金を止めないので、日次クォータと組み合わせる | plan.md P0・第5章 |
 | 2026-12-05 | 本番用のキー（Maps のブラウザ用・サーバー用）と、キーが漏れたときの手順は、P7 の前に用意する（T26） | 下の T26 |
+| 2026-12-06 | T27: マイグレーションの SQL は、この作業環境で作る（通信先の追加は不要だった）。`prisma.config.ts` に `datasource` が要る。migrate diff は失敗しても空の出力で正常終了することがあるので、出力が空でないことを確かめる | 下の T27、CLAUDE.md |
 | 2026-12-05 | F1 の staging での確認と、T12（両方の端末で両方式とも成功）・T13（UI Kit の部品。キーの API の制限は2つで足りた）が済んだ。Workers Logs には `console.log` の行にも要求の URL（クエリを含む）が付くので、ログに残してはいけない値を URL に載せない。C-015 は「座標を URL に載せない」方式にする | [staging-checks.md](staging-checks.md)、[architecture.md](architecture.md) 8 節、差分台帳 v0.8.1 |
 | 2026-12-05 | staging への出し方: 試作のブランチ `poc/staging`（T12・T13）に main（F1）を取り込み、staging にまとめて出す。試作は main に入れない。T14（ドラッグ＆ドロップ）の試作は今回は作らず、F5 の plan の前に別に作る。PR #10（P0 の完了の記録）は、決定事項の記録と一緒に docs の PR に引き取った | 下の T12〜T14 |
 
@@ -162,7 +163,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 | T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
 | T25 | （Nao → Claude）staging での CPU 時間の実測（SSR＋Prisma） | F4 のマージの後。結果は `docs/staging-checks.md` |
 | T26 | （Nao、P7 の前）本番の準備 | 本番用の Firebase のプロジェクトを作る（staging と分ける。2026-12-05）、本番用の Maps のキー（ブラウザ用・サーバー用。制限と日次クォータを付ける）を作る、キーが漏れたときの手順（Claude が書き、Nao が確かめる。キーの作り直しと入れ替え、古いキーの削除、使用量と課金の確認）、PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ。ブラウザ用の Maps キーも secret）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
-| T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **F2 の specify までに要る**。P3 で決定: この作業環境の通信先に `binaries.prisma.sh` を足し（Nao が承認の画面で許可）、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら、CI に SQL を作る手動のジョブを足す |
+| T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **2026-12-06 済み**: `binaries.prisma.sh` には、通信先を足さなくても届いていた（作業環境の設定は変えていない）。`prisma generate` と `prisma migrate diff` は、変数を付けずにこの作業環境で動き、SQL が出た。SQL が出なかった原因は、`prisma.config.ts` に `datasource` が無いことだった（Prisma 7 では、接続しない migrate diff でも要る。無いと schema engine が失敗し、CLI はエラーを出さずに空の出力で正常終了する）。F2 で `prisma.config.ts` に `datasource`（ローカルの SQLite のファイルでよい）を足す。F2 の CI の食い違いの検査（ROADMAP.md の F2）は、この空の出力で素通りしないように作る |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
@@ -175,7 +176,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（specify の前に T27）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（T27 は 2026-12-06 に済み）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 

@@ -1,9 +1,10 @@
-# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.2
+# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.3
 
-作成: 2026-11-13 / 更新: 2026-12-05
+作成: 2026-11-13 / 更新: 2026-12-06
 対象: [nao-enpg/Nishinari_Izakaya_Crawl](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl)（Rails 7.1）を TypeScript で作り直し、Cloudflare で公開する
 
 改訂履歴
+- v0.6.3（2026-12-06）: T27 の結果（マイグレーションの SQL は作業環境で作れる。`prisma.config.ts` に `datasource` が要る）を第4章に書いた。
 - v0.6.2（2026-12-05）: P0 の外部の準備（T7〜T11）で決まったことを反映した。Firebase は staging と本番で分ける、Maps のブラウザ用キーは Worker の secret からサーバーが HTML に入れる、日次クォータを Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける（2026-11-14 の「設けない」を改めた）、予算アラートは必須、本番用のキーと漏えい時の手順は P7 の前。Firebase の利用者数の上限（Identity Platform にアップグレードしたときの1日 3,000 人）を書き足した。T12（ログイン）と T13（Places UI Kit の部品）の staging での結果を書いた。
 - v0.6.1（2026-12-05）: P3 の PR の決定（16項目、全部おすすめどおり）と、P1 のレビュー（T1）の返事を第4章に反映した。
 - v0.6（2026-12-04）: ROADMAP.md のレビューを反映し、第4章の決める時期を直した（ライブラリは plan、外れた店のページは F4、メールアドレスは F2）。P3 で憲法（`.specify/memory/constitution.md`）と `ROADMAP.md` を作り、整合性レビュー（5つの観点）を反映した。F1〜F6 の表は ROADMAP.md に移した。その際に v0.5 の表から4点を変えた（マイページの一覧を F4・F5 へ、F5 の依存に F4、F2 の写真の取得口を外す、P2 の残りを F2 で行う。理由は ROADMAP.md「plan.md v0.5 の表からの変更」。P3 の PR で Nao が承認した）。F1 の plan（システム全体の設計）は P4 の F1 で作る。P4 のサイクルを憲法の関門に合わせた（analyze の止め方、チェックリストの印、E2E の範囲、staging での確認はマージの後）
@@ -335,7 +336,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 | 同じ店を1つの旅程表に重ねて追加できるか、旅程表名の必須チェック、一覧の並び順 | F5 の clarify（旅程表名を必須にするなら、DB の制約ではなくアプリの入力の検証で持つ。2026-12-05 に P3 で決定。ROADMAP.md の F2） |
 | X などのアプリ内ブラウザでは Google ログインが拒否されるため、その案内を出すか | **決定（2026-12-05、T1）**: 出す（A-002）。文言は F3 の実装の中で出し、Nao が承認する |
 | spec-kit の日本語化（Issue #3） | **決定（2026-12-05、P3）**: speckit-ja は入れない（ライセンスの記載が無く、古い版がもと）。テンプレートは訳さず、spec などの本文を日本語で書く（見出しと記号は英語のまま） |
-| マイグレーションの SQL を作る場所 | **決定（2026-12-05、P3）**: この作業環境の通信先に `binaries.prisma.sh` を足し、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら `ci.yml` に手動のジョブを足す（STATUS.md の T27） |
+| マイグレーションの SQL を作る場所 | **決定（2026-12-05、P3）**: この作業環境の通信先に `binaries.prisma.sh` を足し、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら `ci.yml` に手動のジョブを足す（STATUS.md の T27）。**2026-12-06 済み**: `binaries.prisma.sh` には、通信先を足さなくても届いていた（作業環境の設定は変えていない）。`prisma generate` と `prisma migrate diff` は、変数を付けずにこの作業環境で動き、SQL が出た。SQL が出なかった原因は、`prisma.config.ts` に `datasource` が無いことだった（Prisma 7 では、接続しない migrate diff でも要る。無いと schema engine が失敗し、CLI はエラーを出さずに空の出力で正常終了する）。F2 で `prisma.config.ts` に `datasource`（ローカルの SQLite のファイルでよい）を足す |
 | 外部キーの参照の動作と、親の表の作り直しの手順 | F2 の plan（ローカルの D1 で試してから決める。憲法 II） |
 
 ---
