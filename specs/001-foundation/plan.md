@@ -31,7 +31,7 @@
 
 **Testing**: Vitest 5.1 と `@cloudflare/vitest-plugin`（Workers 上）、Vitest（Node 上。設定と配色の計算。`jsonc-parser` で `wrangler.jsonc` を読む）、Playwright 1.65（Chromium。E2E と画面の撮影）、`@axe-core/playwright`（コントラスト）
 
-**Target Platform**: Cloudflare Workers。当面は Free プラン（CPU 10ms／要求。STATUS.md T7）。本番の公開と F2 の staging の前に有料プランへ上げる。ブラウザは今の主なもの（AVIF と `image-set()` を読めるもの。読めないときは JPEG）
+**Target Platform**: Cloudflare Workers。Free プラン（CPU 10ms／要求）。有料プランへの加入の時期は Nao が決める（STATUS.md T7）。ブラウザは今の主なもの（AVIF と `image-set()` を読めるもの。読めないときは JPEG）
 
 **Project Type**: Web アプリ（SSR の1つのプロジェクト。フロントとサーバーを分けない）
 
@@ -53,7 +53,7 @@
 | IV. Google Terms & External APIs | 合格 | F1 は Maps を使わない。外部（GA・Google Fonts・Google フォーム）が失敗しても画面は止まらない（FR-028、R-10、S-01） |
 | V. Bilingual ja/en | 合格 | 型付き辞書（R-04）、要求ごとの言語と言語を保つリンク（S-05・R-05、[contracts/locale.md](contracts/locale.md)）、`<html lang>`、規約・プライバシーは Q-006 のとおり日本語だけ |
 | VI. Test Coverage | 合格 | 受け入れシナリオごとの E2E（FR-032）、HTTP の応答のテスト（FR-033）、フラッシュの部品のテスト（FR-034）、コントラストの自動の検査（FR-035、R-13）。テストの差し替え（偽の測定 ID、`/__e2e/server-error`）は e2e の環境だけで効き、staging と本番で効かないことをテストする（R-07・R-11） |
-| Technology & Platform | 合格（注記あり） | 構成は憲法の表のまま。ライブラリを足す理由は R-16。自前の層は型付き辞書（T1 で決定）と `LocaleLink`（D-008 を防ぐ最小の部品。R-05）だけ。Workers の制約の見積もりは R-15。staging を当面 Free で動かすこと（T7。2026-12-05 決定）は、憲法 v1.0.1（この PR で改定。関門1で Nao が承認）の「本番は有料プラン。staging は F2 の staging の前まで Free でよい」に合う。F1 は Free の CPU 10ms に収まる作りにした |
+| Technology & Platform | 合格（注記あり） | 構成は憲法の表のまま。ライブラリを足す理由は R-16。自前の層は型付き辞書（T1 で決定）と `LocaleLink`（D-008 を防ぐ最小の部品。R-05）だけ。Workers の制約の見積もりは R-15。Free で動かすこと（T7。2026-12-05 決定）は、憲法 v1.0.2（この PR で改定。Nao が承認）の「有料プランへの加入の時期は Nao が決め、それまでは Free」に合う。F1 は Free の CPU 10ms に収まる作りにした（R-15） |
 | Workflow & Gates | 合格 | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-08）を Nao の承認に回す。チェックリストの印は Nao が付ける |
 
 **Post-design re-check（Phase 1 の後）**: 合格。contracts・data-model で新しく決めたこと（Cookie `flash`、要求のログの項目、E2E 用の経路と環境）は、上の III と VI の根拠に含めた。違反は無い。

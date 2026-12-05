@@ -67,6 +67,6 @@ staging（T10 の後）で:
 2. 応答に4つのセキュリティヘッダーと `X-Robots-Tag: noindex, nofollow` が付く。画面を HTTP で開くと HTTPS に移る。画像（静的ファイル）を HTTP で開いても HTTPS に移る（Worker を通らないので、Cloudflare の設定で移る。research.md R-02）。
 3. 計測のスクリプトを読み込んでいない。
 4. Workers Logs に、要求ごとの1行（許可した項目だけ）があり、クエリ・Cookie が無い。Cloudflare の自動の要求のログ（invocation logs）が無い。**その1行の付加情報（Cloudflare が足す項目）に、要求の URL（クエリ）が無い**（`?locale=en&x=1` のように開いて確かめる。結果は F4 の C-015 が頼るので、`docs/staging-checks.md` に必ず残す）。
-5. Workers の metrics で、CPU 時間が 10ms に収まっている（Free プラン。超えたら T7 のとおり有料プランへ）。
+5. Workers の metrics で、CPU 時間が 10ms に収まっている（Free プラン。超えたら Nao に知らせ、有料プランへ上げるかを決めてもらう。T7）。
 
 P7 の前に Nao が行うこと: GA の管理画面で「ブラウザの履歴イベントに基づくページの変更」をオフにする（research.md S-03）。公開の後、GA のリアルタイムの画面で page_view が届くことを見る。

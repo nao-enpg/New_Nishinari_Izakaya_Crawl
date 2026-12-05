@@ -25,7 +25,7 @@
 | 忠実度 | 機能・画面の構成・文言・URL（番号を含む）は現行どおりにする。見た目は多少変わってよい。権限漏れなどのバグは直し、使われていないコードは移植しない。現行との違いはすべて「差分台帳」に記録し、Nao が承認する |
 | フレームワーク | React Router v8（フレームワークモード、サーバー描画）＋React 19。Vite 8 でビルドし、`@cloudflare/vite-plugin` で Cloudflare Workers にデプロイする。雛形は `npm create cloudflare@latest -- --framework=react-router` から作る |
 | UI | Tailwind CSS v4＋shadcn/ui |
-| 実行環境 | Cloudflare Workers の**有料プラン（月 $5〜）**。無料プランは CPU 10ms・外部呼び出し50件までで、足りないため |
+| 実行環境 | Cloudflare Workers。無料プランは CPU 10ms・外部呼び出し50件までで、F2 以降は足りなくなる見込みのため、**有料プラン（月 $5〜）**を想定する。加入の時期は Nao が決め、それまでは無料で使う（2026-12-05。STATUS.md の T7） |
 | DB | Cloudflare D1。作成時に `--location apac` を指定する。ORM は Prisma 7.10 系に固定し、Prisma 8（RC）は使わない。原子性が必要な処理は Prisma ではなく D1 の `batch()` で書く（第1章を参照） |
 | データ | 現行の本番 DB（Koyeb の PostgreSQL、米国東部）を移行元にして D1 へ移す。移すのは自前のデータだけ（店の番号・名前・紹介文・タグ、ユーザー、旅程表、お気に入り）。Google 由来のデータ（座標・住所・写真 URL・営業時間）は移さない。店の一覧は Nao の最新の保存済みリストに合わせ、旧 DB と突き合わせる。**店・旅程表の番号は現行のまま引き継ぐ** |
 | 認証（**追加改修**） | Firebase Authentication の Google ログインだけを使う。匿名ユーザーは使わない。Firebase は Maps 用とは別のプロジェクトにし、課金なしの Spark プランで運用する。Identity Platform にはアップグレードしない。サーバー側では ID トークンを `jose` で検証し、自前の httpOnly セッション Cookie を発行する（セッションは D1 に保存）。旧ユーザーは、初めてログインしたときに Google アカウントの ID で旧データと紐付ける |
@@ -173,7 +173,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
   - environment を staging と production の2つ作る。Cloudflare のトークンは、リポジトリではなく各 environment の secrets に置く。production の「Deployment branches」は main に限定する。
   - 本番デプロイの承認（required reviewers）は、private リポジトリでは GitHub の有料プランが必要。使えない場合は、本番デプロイを Nao が手で実行するだけにする。リポジトリの公開範囲とプランを決める。
 - **Cloudflare（Nao）**
-  - Workers の有料プランに入る（2026-12-05: 無料で始め、遅くとも F2 を staging に出す前に有料にする。STATUS.md の T7）。
+  - Workers の有料プランに入る（2026-12-05: 加入の時期は Nao が決め、それまでは無料で使う。STATUS.md の T7）。
   - API トークンを発行する。権限は Workers と D1 だけにする。
   - D1 を staging 用と本番用の2つ、`--location apac` で作る。
   - nishinari-izakaya.net の DNS の管理先、DNSSEC、MX・TXT レコードを確認する。Cloudflare 以外なら、全レコードを複製したうえでネームサーバーの移管を早めに始める。

@@ -28,7 +28,7 @@ Cloudflare（nishinari-izakaya.net）
 ```
 
 - 構成の部品と版の正は、憲法と `package.json`。
-- Cloudflare のプラン: 当面は Workers Free（CPU 10ms／要求）。本番の公開と F2 の staging の前に有料プランへ上げる（STATUS.md T7）。
+- Cloudflare のプラン: Workers Free（CPU 10ms／要求）。有料プランへの加入の時期は Nao が決める（STATUS.md T7）。Free の上限に当たりそうな機能は、その plan で Nao に知らせる。
 
 ## 2. ディレクトリ構成
 

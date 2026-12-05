@@ -65,9 +65,11 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-05 | 進め方: マージした機能の spec は書き換えない（flow-forward。全体の設計は `docs/architecture.md` を正とする）。analyze は CRITICAL・HIGH を 0 にし、MEDIUM は直すか理由を書く（LOW は任意）。converge は Converged か、残りが LOW だけで理由を書く。チェックリストは1機能1ファイル・20項目前後で、Nao が下書きの PR で印を付け、Claude が写す。機能のブランチは specify を始めたセッションのもの。マージの後の確認は `docs/staging-checks.md` に書く | 憲法の手順の節、plan.md 第2章、CLAUDE.md |
 | 2026-12-05 | spec-kit の日本語化（#3）: speckit-ja は入れない。テンプレートは訳さず、本文を日本語で書く | 憲法、Issue #3 |
 | 2026-12-05 | データ: メールアドレスの扱いは F2 の clarify で決める。自前のデータは Nao が入力した値で、Places API の応答の値はそのまま保存しない。CID は D1 に入れない。D-015 はアプリの入力の検証で持つ。参照の動作と表の作り直しの手順は F2 の plan で試してから決める。マイグレーションの SQL は作業環境で作れるようにする（T27） | 憲法 II・IV、ROADMAP.md の F2 |
-| 2026-12-05 | Cloudflare は無料プランで始める。staging で CPU 時間の超過が出たとき、遅くとも F2 を staging に出す前に有料プランにする（無料は1回の要求の CPU 時間が 10ms、DB への問い合わせが 50回まで。D1 の巻き戻しは7日） | 下の T7、Cloudflare の公式の制限の表（2026-12-05 に確認） |
+| 2026-12-05 | Cloudflare は無料プランで始める。staging で CPU 時間の超過が出たとき、遅くとも F2 を staging に出す前に有料プランにする（無料は1回の要求の CPU 時間が 10ms、DB への問い合わせが 50回まで。D1 の巻き戻しは7日）。**期限は同じ日に外した（下の「有料プランへの加入」の行）** | 下の T7、Cloudflare の公式の制限の表（2026-12-05 に確認） |
 | 2026-12-05 | 実機の確認（T12・T14）は、main から切った試作用のブランチ（`poc/staging`。マイグレーションを含めない）を staging に出して行う。F6 の費用の上限は F6 の clarify で聞く | 下の T12・T14、ROADMAP.md |
 | 2026-12-05 | F1 の関門1: plan の選択 S-01〜S-08（フォントは BIZ UDPGothic を続ける、アイコンは lucide、GA は本番だけで page_view を自前で送る、staging は noindex のヘッダー、言語の指定は小文字の ja・en だけ、apple-touch-icon は OGP 画像から、ログは許可した項目だけ、背景は AVIF と JPEG）と憲法 v1.0.1（staging は F2 の staging の前まで Free でよい）を承認。チェックリスト21項目に印。P7 の前に Nao が GA の「ブラウザの履歴イベントに基づくページの変更」をオフにする | PR #6、[specs/001-foundation/research.md](../specs/001-foundation/research.md) |
+| 2026-12-05 | workers.dev のサブドメインは `nishinari-izakaya-stg`。staging の URL は `nishinari-next-staging.nishinari-izakaya-stg.workers.dev`（初回のデプロイのあとで確かめる）。本番は `workers_dev: false` で workers.dev に出さない | wrangler.jsonc、plan.md P6 |
+| 2026-12-05 | Workers の有料プランへの加入は、Nao が時期を決めるまで先送りし、それまでは無料で使う（期限を設けない。上の「無料プランで始める」の行と、関門1で承認した憲法 v1.0.1 の「F2 の staging の前まで」を置き換え、憲法 v1.0.2 とした）。無料の上限（1回の要求の CPU 時間 10ms など）に当たりそうなときは、Claude がその機能の plan で知らせる | 下の T7、PR #9、PR #6 |
 
 ## 終わっていないこと
 
@@ -92,7 +94,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
-| T7 | Nao | Cloudflare: D1 を2つ、API トークン、アカウント ID（プランは無料で始めてよい。有料に切り替える時期は下の手順） | ― **（2026-12-05 時点: D1 2つとトークンは作成済み。workers.dev のサブドメインの確認が残り。有料プランは、遅くとも F2 を staging に出す前）** |
+| T7 | Nao | Cloudflare: D1 を2つ、API トークン、アカウント ID（有料プランへの加入は、Nao が時期を決めるまで先送り） | ― **（2026-12-05 時点: D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg` は済み。有料プランの加入は先送り）** |
 | T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR #8 でマージ）** |
 | T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
 | T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
@@ -106,7 +108,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 手順の詳しいところ:
 
 - **T7 Cloudflare**
-  - プランは、無料（Workers Free）で始めてよい（2026-12-05 Nao）。有料（Workers Paid、月 $5）には、staging で CPU 時間の超過（エラー 1102）が出たとき、遅くとも F2 を staging に出す前（DB への問い合わせと定期ジョブが動き始めるため）に切り替える。切り替えはダッシュボードからで、Worker と D1 はそのまま使える。
+  - プランは、無料（Workers Free）のまま使う（2026-12-05 Nao）。有料（Workers Paid、月 $5）に入る時期は Nao が決める（期限は設けない）。無料の上限（1回の要求の CPU 時間 10ms、外部への呼び出し 50件。CPU 時間を超えるとエラー 1102）に当たりそうなときは、Claude がその機能の plan で知らせる。staging で 1102 が出たときも知らせる。切り替えはダッシュボードからで、Worker と D1 はそのまま使える。
   - D1 を2つ作る（`nishinari-staging` と `nishinari-production`、場所は Asia-Pacific）。
   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
