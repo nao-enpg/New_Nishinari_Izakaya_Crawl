@@ -1,6 +1,7 @@
 // プライバシーポリシーの本文（日本語だけ。FR-016、Q-006）。
 // 現行（docs/legacy/source/static_pages/privacy_policy.html.erb）の本文をそのまま写し、
-// 「外部サービスの利用」を C-010 の追記として足した（新しい構成: Firebase、Google マップ、Cloudflare）。文案。T044 で Nao が承認するまで下書き。
+// 「外部サービスの利用」を C-010 の追記として足した（新しい構成: Firebase、Google マップ、Cloudflare）。2026-12-05 に Nao が承認（T044）。
+// Google フォーム（問い合わせの送り先）は C-010 の範囲の外だが、現行のポリシーに無いので足した（同じく承認）。
 // 「お問い合わせ」の節の「お問い合わせページ」は、現行と同じく文字だけ（リンクにしない）。
 export function PrivacyPolicyContent() {
   return (
@@ -55,7 +56,7 @@ export function PrivacyPolicyContent() {
         <a href="https://marketingplatform.google.com/about/analytics/terms/jp/">Googleアナリティクス利用規約</a>
       </p>
 
-      {/* C-010 の追記（文案） */}
+      {/* C-010 の追記 */}
       <h2>外部サービスの利用</h2>
       <p>
         当社は、本サービスの提供のために、以下の外部サービスを利用しています。これらのサービスの提供者は日本国外（米国）の事業者です。各社によるお客様の情報の取扱いは、各社のプライバシーポリシーをご確認ください。

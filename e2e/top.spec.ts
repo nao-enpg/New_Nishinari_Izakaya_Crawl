@@ -1,6 +1,7 @@
 // トップ（specs/001-foundation/spec.md の US1 シナリオ1・2・6、FR-002・FR-004・FR-014、contracts/locale.md）。
 // 文言は台帳（docs/legacy/source/locales/views.*.yml、docs/legacy/screens.md S00・S01）から起こした。
-// 新しい文言（ロゴの alt。T057 で Nao が確かめる）は、辞書と同じ値を期待する。
+// 新しい文言（X のロゴの alt。2026-12-05 に Nao が承認）は、辞書と同じ値を期待する。
+// Google のロゴは飾り（alt が空）で、ボタンの名前は「Googleログイン」だけ（D-028）。
 import type { Page } from "@playwright/test";
 
 import { expect, open, test, type Locale } from "./fixtures";
@@ -66,7 +67,9 @@ async function expectTop(page: Page, locale: Locale) {
   await expect(header.getByRole("link", { name: t.siteName, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);
   await expect(header.getByRole("link", { name: "JP", exact: true })).toBeVisible();
   await expect(header.getByRole("link", { name: "EN", exact: true })).toBeVisible();
-  await expect(header.getByRole("button", { name: new RegExp(`${t.login}$`) })).toBeVisible();
+  const login = header.getByRole("button", { name: t.login, exact: true });
+  await expect(login).toBeVisible();
+  await expect(login.locator("img")).toHaveAttribute("alt", "");
 
   // 見出し（Q-007: どちらの言語でも英語。日本語の画面では、その部分の言語を英語と示す）
   const heading = page.getByRole("heading", { level: 1 });

@@ -1,6 +1,6 @@
 // 利用規約の本文（日本語だけ。FR-016、Q-006）。
 // 第1条〜第10条は現行（docs/legacy/source/static_pages/terms.html.erb）の本文をそのまま写した。
-// 第11条は C-010 の追記（新しい構成: Google マップ、Firebase、Cloudflare）。文案。T044 で Nao が承認するまで下書き。
+// 第11条は C-010 の追記（新しい構成: Google マップ、Firebase、Cloudflare）。2026-12-05 に Nao が承認（T044）。
 export function TermsContent() {
   return (
     <>
@@ -100,7 +100,7 @@ export function TermsContent() {
         <li>本規約に関して紛争が生じた場合、当社の本店所在地を管轄する裁判所を専属的合意管轄とします。</li>
       </ol>
 
-      {/* C-010 の追記（文案）。Google マップの条項は、Google Maps Platform の利用規約が求める記載（利用者が Google の規約に拘束されること） */}
+      {/* C-010 の追記。Google マップの条項は、Google Maps Platform の利用規約が求める記載（利用者が Google の規約に拘束されること） */}
       <h2>第11条（外部サービス）</h2>
       <ol>
         <li>

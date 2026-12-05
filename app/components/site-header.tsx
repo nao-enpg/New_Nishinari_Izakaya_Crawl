@@ -1,5 +1,6 @@
 // ヘッダー（FR-002、docs/legacy/screens.md S00、research.md R-06）。
 // サイト名（トップへ。言語を保つ）、JP / EN の切り替え、Google のロゴつきのログインのボタン。
+// ロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 // 現行の透明の地をやめ、背景つきにする（D-019。ライトでも読める）。
 // ログインのボタンは F1 では表示だけ（type="button" で、押しても何も起きない）。F3 で Google ログインにつなぐ。
 import { LocaleLink, LocaleSwitcher } from "~/components/locale-link";
@@ -20,7 +21,7 @@ export function SiteHeader() {
             linkClassName="rounded-md px-1.5 py-1 font-medium underline-offset-4 hover:underline sm:px-2"
           />
           <Button type="button" variant="outline" size="lg" className="gap-1.5 pl-1">
-            <img src="/images/web_dark_rd_na.svg" alt={t.header.google_logo_alt} width={24} height={24} className="size-6" />
+            <img src="/images/web_dark_rd_na.svg" alt="" width={24} height={24} className="size-6" />
             {t.header.login}
           </Button>
         </div>

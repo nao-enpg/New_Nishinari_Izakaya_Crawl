@@ -129,7 +129,7 @@ description: "Task list for F1 基盤と静的ページ"
 - [X] T041 [US2] 問い合わせを作る `app/routes/contact.tsx`（FR-015: 背景、枠、見出し、`Label` と `Input`・`Textarea` を `id` で結び付ける、ふつうの `<form method="post">`（送信先は外のオリジンなので、React Router の `Form` は使わない）、送信先と項目の名前（`entry.1932653243`・`entry.1841024108`）は現行と同じ、メールの欄は `type="text"`（現行どおり）、`required`、送信のボタン。言語の指定は送信先に付けない）と、経路を足す `app/routes.ts`（`route("contact", …, { caseSensitive: true })`）
 - [X] T042 [US2] 規約とプライバシーポリシーの本文を写す `app/content/terms.tsx`・`app/content/privacy-policy.tsx`（`docs/legacy/source/static_pages/*.html.erb` の本文をそのまま。見た目は藍の配色に合わせる）
 - [X] T043 [US2] C-010 の追記（Google Maps の条項、Firebase、Cloudflare）の文案を作り、PR の本文に載せる（`app/content/terms.tsx`・`app/content/privacy-policy.tsx` に下書きとして入れる）
-- [ ] T044 [US2] （Nao）T043 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する
+- [X] T044 [US2] （Nao）T043 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する（結果: 2026-12-05、Nao がチャットで承認（全部おすすめどおり）。範囲の外で足した Google フォームの記載も残す。コードの「文案」の注記を外した）
 - [X] T045 [US2] 規約とプライバシーポリシーの画面を作る `app/routes/terms.tsx`・`app/routes/privacy-policy.tsx`（FR-016: 本文を `lang="ja"` の要素で囲む。英語の画面でも本文は日本語）と、経路を足す `app/routes.ts`（`caseSensitive: true`）
 - [X] T046 [US2] US2 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
 
@@ -175,7 +175,7 @@ description: "Task list for F1 基盤と静的ページ"
 
 - [X] T056 [US4] `<head>` を作る関数を作る `app/lib/meta.ts`（`buildMeta`。オリジンは root の loader の `RootLoaderData.origin`（data-model.md）から、パスとクエリは `location` から）と、各画面（`app/root.tsx`・`app/routes/*.tsx`）の `meta` で使う。`meta.description` の訳語を足す（`app/i18n/ja.ts`・`app/i18n/en.ts`）
 - [X] T057 [US4] 新しく作る文言の文案（日本語と英語）を PR の本文に載せる: D-022 の description、エラーページの文言（T050）、フラッシュの種類の読み上げの名前（`flash.types`）、X と Google のロゴの alt（`footer.x_logo_alt`・`header.google_logo_alt`）
-- [ ] T058 [US4] （Nao）T057 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する
+- [X] T058 [US4] （Nao）T057 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する（結果: 2026-12-05、Nao がチャットで承認（全部おすすめどおり）。おすすめどおり Google のロゴを飾りにして alt を空にし、`header.google_logo_alt` を消した（D-028）。同じ返事で D-027 も承認）
 - [X] T059 [US4] 計測を作る `app/components/analytics.tsx` と `app/root.tsx`（`Layout` は、`RootLoaderData.gaMeasurementId`（data-model.md）があり、エラーページでない（`useRouteError()` が無い）ときだけ `gtag.js` を `async` で読み、`send_page_view: false` の config を出す。`Analytics` は `App`（root の既定の書き出し。エラーページでは描かれない）に置き、場所が変わるたびに page_view を1回。research.md R-10、contracts/head.md）
 - [X] T060 [US4] US4 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
 

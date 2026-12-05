@@ -7,7 +7,7 @@ export const ja = {
       title: "西成泥酔旅行",
     },
   },
-  // ページの説明（<meta name="description"> と og:description。D-022。新しい文言。文案は T057 で Nao が確かめる）
+  // ページの説明（<meta name="description"> と og:description。D-022。新しい文言。2026-12-05 に Nao が承認）
   meta: {
     description: "大阪・西成で飲み歩きを楽しむための居酒屋情報サイト。行きたい居酒屋を探して、はしご酒の計画を立てられます。",
   },
@@ -33,7 +33,6 @@ export const ja = {
     login: "Googleログイン",
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
-    google_logo_alt: "Googleのロゴ", // 新しい文言（文案。T057 で Nao が確かめる）
   },
   footer: {
     title: "©西成泥酔旅行",
@@ -42,10 +41,10 @@ export const ja = {
     privacy_policy: "プライバシーポリシー",
     tag: "#西成泥酔旅行",
     // X の共有のリンクの中身はロゴの画像だけなので、alt がリンクの名前になる（現行は「X Logo」の直書き。D-007）。
-    // 新しい文言（文案。T057 で Nao が確かめる）
+    // 新しい文言（2026-12-05 に Nao が承認）
     x_logo_alt: "Xで共有",
   },
-  // エラーページ（C-013・Q-006。新しい文言。文案は T057 で Nao が確かめる）。404 と 405 は not_found、それ以外は server_error
+  // エラーページ（C-013・Q-006。新しい文言。2026-12-05 に Nao が承認）。404 と 405 は not_found、それ以外は server_error
   errors: {
     not_found: {
       title: "ページが見つかりません",
@@ -58,7 +57,7 @@ export const ja = {
     back_to_top: "トップへ戻る",
   },
   flash: {
-    // フラッシュの種類の読み上げの名前（D-020。新しい文言。文案は T057 で Nao が確かめる）
+    // フラッシュの種類の読み上げの名前（D-020。新しい文言。2026-12-05 に Nao が承認）
     types: {
       success: "成功",
       danger: "エラー",

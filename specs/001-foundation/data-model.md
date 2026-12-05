@@ -27,11 +27,11 @@ F1 は D1（データベース）を使わない。ここでは、画面の間�
 | 上の階層 | 中身 | 出どころ |
 | --- | --- | --- |
 | `layouts.application` | `title`（サイト名） | 現行のキー |
-| `header` | `title`、`login`、`locale_ja`（JP）、`locale_en`（EN）、`google_logo_alt` | 現行のキーと、直書き（D-007） |
+| `header` | `title`、`login`、`locale_ja`（JP）、`locale_en`（EN） | 現行のキーと、直書き（D-007）。Google のロゴの alt は持たない（飾りにして空に。D-028） |
 | `footer` | `contact`、`terms_of_use`、`privacy_policy`、`tag`、`title`、`x_logo_alt` | 現行のキーと、直書き（D-007） |
 | `static_pages.top` | `welcome`（両方とも英語。Q-007）、`description`、`izakaya`、`izakaya_description`、`plan`、`plan_description` | 現行のキーと、直書き（D-007）。カードの aria-label（直書きの「呑みに行く」「呑み計画を立てる」）は、同じ文言の `izakaya`・`plan` を使う |
 | `static_pages.contact` | `contact_form`、`e_mail`、`msg`、`submit`、`email_placeholder` | 現行のキー（`e-mail` → `e_mail`）と、直書き（D-007） |
-| `meta` | `description` | 新しい（D-022。文案は Nao が承認） |
+| `meta` | `description` | 新しい（D-022。2026-12-05 に Nao が承認） |
 | `errors` | `not_found.title`・`not_found.body`、`server_error.title`・`server_error.body`、`back_to_top` | 新しい（C-013・Q-006） |
 | `flash` | `types`（`success`・`danger`・`notice`・`alert`。種類の読み上げの名前）と `messages`（操作ごとの文言。F1 では空。使う機能（F3 以降）が足す） | 新しい（D-020）。種類の名前と文言を分け、種類の名前を文言として送れないようにする |
 

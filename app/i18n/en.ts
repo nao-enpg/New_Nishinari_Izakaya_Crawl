@@ -34,7 +34,6 @@ export const en = {
     login: "Google Login",
     locale_ja: "JP",
     locale_en: "EN",
-    google_logo_alt: "Google logo",
   },
   footer: {
     title: "©Nishinari Izakaya Crawl",
