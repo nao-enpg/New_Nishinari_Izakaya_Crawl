@@ -275,3 +275,7 @@ T036 app/routes/home.tsx（T035 の SiteFooter を使うので、T035 の後に�
 - 各タスクかまとまりごとにコミットする
 - （Nao）（CI）のタスクで止まり、頼むことを Nao に伝える
 - マージの後の確認（staging）は quickstart.md の5
+
+## Phase 8: Convergence
+
+- [X] T071 `e2e/static-pages.spec.ts` の問い合わせの確認に、メールアドレスの欄の `autocomplete="email"` を確かめる行を足す（D-027。2026-12-05 に承認） per FR-015 (partial)（結果: 2026-12-05、足した。属性を外すと失敗することを確かめた）

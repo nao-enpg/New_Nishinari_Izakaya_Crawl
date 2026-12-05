@@ -43,6 +43,7 @@ test.describe("問い合わせ（/contact）", () => {
       await expect(email).toHaveAttribute("name", EMAIL_FIELD);
       await expect(email).toHaveAttribute("type", "text"); // 現行の text_field_tag と同じ
       await expect(email).toHaveAttribute("placeholder", "example@mail.co.jp");
+      await expect(email).toHaveAttribute("autocomplete", "email"); // ブラウザの自動入力（D-027）
       await expect(email).toHaveAttribute("required", "");
       await expect(message).toHaveAttribute("name", MESSAGE_FIELD);
       await expect(message).toHaveAttribute("required", "");
