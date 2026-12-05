@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.2（F1 の実装、2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
+**版**: 0.2.1（2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -157,12 +157,14 @@ Cloudflare（nishinari-izakaya.net）
 ### 秘密情報
 
 - サーバーだけが使う秘密は、Workers の secret（手元は git が無視する `.dev.vars`）か GitHub の environment の secret に置く。`VITE_` で始まる変数とリポジトリに入れない。
-- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。ブラウザ用の Maps API キーと Firebase の Web 設定は秘密ではなく、リファラーと API の種類の制限で守る。
+- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。Firebase の Web 設定は秘密ではなく、`vars` に置く。
+- ブラウザ用の Maps API キーは、ブラウザに渡るので秘密ではないが、リポジトリに書かず Workers の secret（`MAPS_BROWSER_KEY`）に置き、サーバーが HTML に入れる（2026-12-05 の決定。セキュリティレビューの勧め。`VITE_` で始まる変数は使わない）。リファラーと API の種類の制限、日次クォータ（Maps JavaScript API の地図の読み込みと Places UI Kit）で守る。
 
 ## 8. ログ（Workers Logs）
 
-- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む見込み（`console.log` の行の付加情報に要求の URL が付かないことを、F1 のマージの後に staging で確かめる。付くなら F4 の前に方式を決め直す）。
-- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない）、`colo`、`country` だけ。
+- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。
+- **ただし、`console.log` で出した行にも、Cloudflare が付加情報（`$workers.event.request` の `url`・`search`）として要求の URL をクエリごと付ける**（2026-12-05 に staging で確かめた。`docs/staging-checks.md` の F1）。そのため、ログに残してはいけない値（下の「出さないもの」）は、URL（パスとクエリ）に載せない。差分台帳 C-015（F4）は「座標を URL に載せない」方式にする。行を出さない要求（`/__/auth/*` の中継など）は、URL も残らない見込み（F3 で確かめる）。
+- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない。Workers の時計は I/O の間しか進まないので、I/O の無い要求では 0 になる）、`colo`、`country` だけ。
 - サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の 4xx（405 など）と他のオリジンからの要求の拒否（400）は、サーバーの失敗ではないので出さない（状態コードは要求のログに残る）。React Router の内部のエラーで 5xx のものは、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
@@ -179,7 +181,7 @@ Cloudflare（nishinari-izakaya.net）
 
 - 環境はビルド時に `CLOUDFLARE_ENV` で決まる（`scripts/deploy.sh`）。wrangler の `env` は `vars` と `d1_databases` を引き継がないので、環境ごとに書く（`env.e2e` の D1 は最上位と同じ手元のもの）。`observability` は引き継ぐが、約束をテストで確かめやすいよう、すべての環境に明示する。
 - E2E の環境でだけ効くもの（偽の測定 ID、`/__e2e/server-error`）は、staging と本番で効かないことをテストで確かめる（憲法 VI）。
-- F3 以降で足す見込み: Firebase の設定（`vars`）、セッションの設定、Maps のキー（F4）。足したらこの表を直す。
+- F3 以降で足す見込み: Firebase の設定（`vars`。Firebase のプロジェクトは staging と本番で分ける）、セッションの設定、Maps のブラウザ用キー（F4。Workers の secret `MAPS_BROWSER_KEY`。7 節）。足したらこの表を直す。
 
 ## 10. 計測
 
@@ -236,3 +238,4 @@ Cloudflare（nishinari-izakaya.net）
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
 | 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した。独立したコードのレビューを受けて、他のオリジンからの要求の 400（D-029）、失敗のログに 4xx を出さないこと、言語の切り替えの `#`、計測の F4 への注意を足した |
+| 0.2.1 | 2026-12-05 | P0 の外部の準備で決まったことを写した: Maps のブラウザ用キーは secret からサーバーが HTML に入れる、Firebase のプロジェクトは staging と本番で分ける（7 節・9 節）。F1 の staging での確認の結果: `console.log` の行に要求の URL が付くので、ログに残してはいけない値を URL に載せない（8 節）|
