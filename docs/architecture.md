@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.1（F1 の plan、2026-12-05） | **状態**: F1 の plan で決めた設計。F1 の実装で確かめたら、この行を「F1 で確かめ済み」に直す
+**版**: 0.2（F1 の実装、2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -17,7 +17,7 @@
 Cloudflare（nishinari-izakaya.net）
   ├─ WAF: 日本以外を止める（C-017。設定済み）
   ├─ 静的ファイル（public/ とビルドの /assets/*）: Worker を通らずに返す
-  └─ Worker（workers/app.ts）
+  └─ Worker（workers/app.ts → workers/handler.ts）
        ├─ /__/auth/* → Firebase Authentication の authDomain へ中継（F3）
        └─ React Router（SSR）
             ├─ D1（F2 以降。Prisma と env.DB.batch()）
@@ -41,7 +41,7 @@ Cloudflare（nishinari-izakaya.net）
 | `app/i18n/` | 型付き辞書（`ja.ts` が正、`en.ts` は同じ形）と言語の関数 |
 | `app/content/` | 日本語だけの本文（利用規約・プライバシーポリシー） |
 | `app/lib/` | 共通の関数。サーバーだけのものは `*.server.ts` |
-| `workers/` | Worker の入口（`app.ts`）と、その周り（ヘッダー、ログ、中継） |
+| `workers/` | Worker の入口（`app.ts`。順序は `handler.ts` の `handleRequest`）と、その周り（ヘッダー、ログ、中継） |
 | `public/` | 静的ファイル（`_headers`・`robots.txt`・favicon・画像） |
 | `prisma/`、`migrations/` | スキーマと D1 のマイグレーション（F2） |
 | `test/` | Vitest（Workers 上）。`test/node/` は Node 上（設定・配色） |
@@ -51,7 +51,7 @@ Cloudflare（nishinari-izakaya.net）
 
 ## 3. 要求の流れ（Worker の入口）
 
-`workers/app.ts` は、次の順に処理する。
+`workers/handler.ts` の `handleRequest` が、次の順に処理する（`workers/app.ts` は、`APP_ENV` と React Router をそれに渡すだけ）。
 
 1. HTTP なら HTTPS へ。GET・HEAD は 301、それ以外は 308（現行の Rails 7.1 と同じ。`localhost`・`127.0.0.1` は除く）。ドメインの「Always Use HTTPS」でも転送する（P7 で確かめる。画像などの静的ファイルはこちらだけ）。
 2. `/__/auth/*` は中継へ渡す（F3 で作る。F1 には無く、`/__/auth/*` も 404）。
@@ -63,7 +63,7 @@ Cloudflare（nishinari-izakaya.net）
 - 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。
 
 - アプリの設定と束縛（D1 など）は `import { env } from "cloudflare:workers"` で読む。読むのはサーバーだけのコード（`*.server.ts` と `workers/`）。
-- F1 の画面は D1 にも外部にも問い合わせない。loader は root の1つ（オリジン・測定 ID・フラッシュ）だけ。
+- F1 の画面は D1 にも外部にも問い合わせない。loader は root の1つ（オリジン・測定 ID・フラッシュ）と、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。
 
 ## 4. URL の互換表
 
@@ -109,6 +109,7 @@ Cloudflare（nishinari-izakaya.net）
 ## 5. レイアウトとテーマ
 
 - 共通の枠: 上に固定のヘッダー（背景つき。サイト名・JP/EN・ログイン）、その下にフラッシュ、本文。フッターはトップだけ（Q-003）。
+- トップと問い合わせの写真は、画面に固定した層（`app/components/photo-background.tsx`）に敷き、ヘッダーの下にも続く。写真は AVIF と JPEG、トップは幅 1280 と 2560 を CSS の `image-set()` と画面の幅で選ぶ（`app/app.css`）。
 - 配色は「藍」（C-008）。shadcn/ui の CSS 変数（`--background`・`--primary` など）に値を入れ、ライト／ダークは OS の設定だけで切り替える（`prefers-color-scheme`。サイトの切り替えボタンは無い）。
 - どちらのモードでも、文字のコントラスト比は 4.5:1 以上（大きな文字は 3:1 以上）。写真の上の文字は半透明の地に載せ、写真が白でも黒でも足りる濃さにする。配色の計算（Node の Vitest）と axe（E2E）で確かめる。
 - フォントは BIZ UDPGothic（Google Fonts、`display=swap`。読めなければ端末の日本語フォント）。Google Fonts の CSS は描画を止めない読み方にする（小さなスクリプトで `<link>` を足し、`<noscript>` にも置く）。アイコンは lucide。X と Google のロゴは公式の画像。
@@ -185,6 +186,7 @@ Cloudflare（nishinari-izakaya.net）
 - 本番だけで Google アナリティクス 4 を読み込む（E2E の環境では、偽の測定 ID で読み込み、Google への通信を止めて回数を数える）。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。エラーページでは読み込まず、送らない（現行どおり）。
 - GA の管理画面の「ブラウザの履歴イベントに基づくページの変更」はオフにする（Nao。P7 の前）。
 - 読み込めなくても画面は止まらない。
+- 作り: `<head>` の `gtag.js` と設定は root の `Layout` が出し（エラーページでは出さない）、page_view は root の `App` の `Analytics`（`app/components/analytics.tsx`）が送る。最初に開いたのがエラーページでも、サイト内のリンクで移った先から送る（そのときは `Analytics` が gtag を用意する）。
 
 ## 11. テストの基盤
 
@@ -193,11 +195,12 @@ Cloudflare（nishinari-izakaya.net）
 | Vitest | `test/` | workerd（`@cloudflare/vitest-plugin`）。D1 はローカル | 関数・部品・Worker の入口・D1 に触る処理（D1 はモックにしない） |
 | Vitest | `test/node/`、`scripts/**/test/` | Node | 設定ファイルの約束、配色の計算、移行の道具 |
 | Playwright | `e2e/` | E2E 用のビルドを `vite preview`（workerd）で動かし、Chromium | 受け入れシナリオ、HTTP の応答、コントラスト（axe） |
-| 画面の撮影 | `e2e/screenshots.spec.ts` | 同上（`pnpm screenshots`） | `specs/<機能>/screenshots/` に、ライト／ダーク × 日本語／英語 |
+| 画面の撮影 | `e2e/screenshots.spec.ts` | 同上（`pnpm screenshots`） | `specs/<機能>/screenshots/`（`SCREENSHOTS_DIR` で変える）に、ライト／ダーク × 日本語／英語 |
 
 - E2E では Google と Firebase への通信を止めるか差し替える。差し替えは e2e の環境だけで効かせる。
 - 撮影は合成データで行う（実データを使わない）。
-- CI: `check`（型・禁止パターン・Vitest・ビルド）、`legacy-sql`（移行の SQL の確認）、`e2e`（Playwright。F1 で足す）のジョブ。どれも手動で動かす（デプロイの前には自動で呼ばれる）。
+- CI: `check`（型・禁止パターン・Vitest・ビルド）、`legacy-sql`（移行の SQL の確認）、`e2e`（Playwright。F1 で足した。失敗したら報告を artifact に残す）のジョブ。どれも手動で動かす（デプロイの前には自動で呼ばれる）。
+- 撮影では、見た目を正しく撮るため Google Fonts だけを本物に届ける（E2E では止める）。
 - テストを書く順: ドメインのロジックのテストを、その実装より前に書く（憲法 VI）。
 
 ## 12. デプロイ
@@ -230,3 +233,4 @@ Cloudflare（nishinari-izakaya.net）
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
+| 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した |

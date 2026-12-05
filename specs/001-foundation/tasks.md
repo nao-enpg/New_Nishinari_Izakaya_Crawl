@@ -187,13 +187,13 @@ description: "Task list for F1 基盤と静的ページ"
 
 **Purpose**: CI・撮影・文書・確認
 
-- [ ] T061 [P] 画面の撮影を作る `e2e/screenshots.spec.ts`（project `screenshots`。research.md R-12 の画面・幅・配色・言語。保存先は環境変数で変えられ、既定は `specs/001-foundation/screenshots/`、JPEG）
-- [ ] T062 CI に E2E を足す `.github/workflows/ci.yml`（`e2e` のジョブ: 依存のインストール、`pnpm exec playwright install --with-deps chromium`、`pnpm test:e2e`、失敗したら `playwright-report/` を artifact に。動かす時（手動）は変えない。plan.md「CI に足すもの」）
-- [ ] T063 [P] CLAUDE.md に E2E の動かし方を書く（この作業環境での `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` の値と、T012 で確かめた結果。`pnpm test:e2e`・`pnpm screenshots`。FR-031）
-- [ ] T064 [P] `docs/architecture.md` を実装と突き合わせて直し、版を 0.2 に上げ、状態を「F1 で確かめ済み」にする（違いがあれば、research.md と同じ PR で直す）
-- [ ] T065 [P] Worker の大きさと CPU の見積もりを確かめる: `pnpm exec wrangler deploy --dry-run --outdir <作業用のディレクトリ>`（`CLOUDFLARE_ENV=staging` でビルドしたもの）でバンドルの大きさを見て、PR に書く（research.md R-15。CPU の実測はマージの後に quickstart.md の5）
-- [ ] T066 雛形の残りを片づける（`app/routes/home.tsx` の仮の文言、Inter のフォントの読み込み、雛形の `ErrorBoundary` の英語の文言が残っていないこと）。`docs/deviations.md` に無い現行との違いを作っていないかを見直し、見つかったら台帳に足して Nao に聞く
-- [ ] T067 quickstart.md の1〜3を流す（`pnpm typecheck`・`pnpm check:forbidden`・`pnpm test`・`pnpm build`・`pnpm test:e2e`・`pnpm screenshots`）
+- [X] T061 [P] 画面の撮影を作る `e2e/screenshots.spec.ts`（project `screenshots`。research.md R-12 の画面・幅・配色・言語。保存先は環境変数で変えられ、既定は `specs/001-foundation/screenshots/`、JPEG）
+- [X] T062 CI に E2E を足す `.github/workflows/ci.yml`（`e2e` のジョブ: 依存のインストール、`pnpm exec playwright install --with-deps chromium`、`pnpm test:e2e`、失敗したら `playwright-report/` を artifact に。動かす時（手動）は変えない。plan.md「CI に足すもの」）
+- [X] T063 [P] CLAUDE.md に E2E の動かし方を書く（この作業環境での `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` の値と、T012 で確かめた結果。`pnpm test:e2e`・`pnpm screenshots`。FR-031）
+- [X] T064 [P] `docs/architecture.md` を実装と突き合わせて直し、版を 0.2 に上げ、状態を「F1 で確かめ済み」にする（違いがあれば、research.md と同じ PR で直す）
+- [X] T065 [P] Worker の大きさと CPU の見積もりを確かめる: `pnpm exec wrangler deploy --dry-run --outdir <作業用のディレクトリ>`（`CLOUDFLARE_ENV=staging` でビルドしたもの）でバンドルの大きさを見て、PR に書く（research.md R-15。CPU の実測はマージの後に quickstart.md の5）（結果: 2026-12-05、アップロードの合計 886.52 KiB、gzip 197.08 KiB。Free の上限 3 MB の内）
+- [X] T066 雛形の残りを片づける（`app/routes/home.tsx` の仮の文言、Inter のフォントの読み込み、雛形の `ErrorBoundary` の英語の文言が残っていないこと）。`docs/deviations.md` に無い現行との違いを作っていないかを見直し、見つかったら台帳に足して Nao に聞く（結果: 雛形の残りは無し。問い合わせの見出しを h1 に、メールの欄に autocomplete を付けたことを D-027 として承認待ちで足し、PR で聞く）
+- [X] T067 quickstart.md の1〜3を流す（`pnpm typecheck`・`pnpm check:forbidden`・`pnpm test`・`pnpm build`・`pnpm test:e2e`・`pnpm screenshots`）
 - [ ] T068 撮影を PR に貼る: `specs/001-foundation/screenshots/` をコミットし、PR の説明に画面ごとの表で貼る（SC-008）
 - [ ] T069 （CI）gh で CI の手動の実行（ワークフロー「CI」、このブランチ）を起こし、流したコミットと結果（check・e2e・legacy-sql）を PR の説明に書く。起こせなければ Nao に Actions の画面での実行を頼む
 - [ ] T070 ROADMAP.md の F1 の行と、docs/STATUS.md の P4 の行を更新する（マージの PR で F1 の「状態」を完了にする）

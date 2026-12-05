@@ -2,7 +2,7 @@
 
 **Feature**: F1 | **Requirements**: FR-017、FR-022、FR-026、FR-027 | **Decision**: research.md S-04・S-07・R-02・R-03・R-08・R-11・R-17
 
-## Worker の入口の順序（`workers/app.ts`）
+## Worker の入口の順序（`workers/handler.ts`。`workers/app.ts` が呼ぶ）
 
 ```text
 要求

@@ -95,7 +95,7 @@ F1 の plan で決めることを、比べた案と理由つきで並べる。
 
 ### R-02 Worker の入口の順序
 
-- **決定**: `workers/app.ts` で次の順に処理する。
+- **決定**: Worker の入口で次の順に処理する（実装では、順序を `workers/handler.ts` の `handleRequest` に書き、`workers/app.ts` はそれを呼ぶだけにした。テストで React Router の代わりを渡せるように）。
   1. HTTP の要求は HTTPS へ転送する。GET・HEAD は 301、それ以外は 308（方法と本文を保つ。現行の Rails 7.1 の `force_ssl` と同じ）。手元の `localhost`・`127.0.0.1` は除く。
   2. `/__/auth/*` は Google ログインの中継へ渡す（F3 で作る）。F1 ではこの分岐を作らず、`/__/auth/*` もほかの URL と同じく 3 で 404 になる。中継の応答では、中継先のセキュリティヘッダーを上書きしない（憲法 III。中継先に無いものを足すかは F3 で決める）。
   3. React Router に渡す。

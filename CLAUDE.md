@@ -58,6 +58,8 @@ pnpm typecheck                            # app / workers / test / 設定ファ�
 pnpm test                                 # Vitest（アプリは Workers 上、scripts/ は Node 上。両方を実行）
 pnpm test:scripts                         # scripts/ の下（移行の下準備など）のテストだけ
 pnpm check:forbidden                      # $transaction と onDelete: Cascade の検出（ESLint を入れるまでの暫定）
+pnpm test:e2e                             # E2E（Playwright。E2E 用のビルドを vite preview で動かして Chromium で開く）
+pnpm screenshots                          # 画面の撮影（specs/<機能>/screenshots/ に JPEG。保存先は SCREENSHOTS_DIR）
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm exec prisma generate
 ```
@@ -75,5 +77,7 @@ pnpm exec prisma generate
 - `binaries.prisma.sh` に届かないため、`prisma generate` は `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true pnpm exec prisma generate` と、その場で付けて実行する。**この変数を export しない**。付けたまま `prisma migrate diff` を実行すると、何も出力せずに正常終了し、空のマイグレーションをコミットしてしまう。migrate diff は CI か手元の PC で実行する。
 - クラウドの environment「new_nishinari_izakaya_crawl」では、`ui.shadcn.com`・`developers.google.com`・`developers.cloudflare.com`・`qiita.com`・`zenn.dev` に届く（2026-11-14 に追加）。Default の environment では届かないので、shadcn/ui の部品追加は CI か手元の PC で行う。
 - 旧 DB（Koyeb の Postgres）にはここから接続できない。
+- **E2E**（`pnpm test:e2e`・`pnpm screenshots`）は、入っている Chromium を使うため、その場で `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium` を付けて流す（このコンテナの Chromium は Playwright 1.63 のもので、package.json の版と違う。`playwright install` はしない）。CI と手元の PC では付けない（`pnpm exec playwright install chromium` で入れる）。
+  - 2026-12-05 に確かめたこと: `vite preview` でも `public/_headers` と `public/.assetsignore` が効く。miniflare の「Unable to fetch Request.cf」の警告は、workers.cloudflare.com に届かないためで、害は無い。Google Fonts には届くので、撮影は本物のフォントで撮れる（E2E では止めている）。
 - このコンテナの Node は 22、pnpm は 10.28（2026-12-04 時点）。pnpm は `packageManager` を読んで 12 に自動で切り替わる。Node 22 では `engines` の警告が出るが、型チェック・テスト・ビルドは通る（Node 26 で確かめるのは CI と手元の PC）。
   - nodejs.org には届くので、Node 26 で確かめたいときは、公式の tar.xz を SHASUMS256.txt で確かめてから scratchpad に展開し、PATH の先頭に足して使う（2026-12-04 に PR #1 の確認で使った）。

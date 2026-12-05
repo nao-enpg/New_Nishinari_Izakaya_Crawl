@@ -118,7 +118,9 @@ app/
 │   ├── flash-message.tsx
 │   ├── locale-link.tsx         # LocaleLink と言語の切り替え
 │   ├── analytics.tsx           # GA4 の読み込みと page_view
-│   └── error-page.tsx          # 404・500 の本文
+│   ├── error-page.tsx          # 404・500 の本文
+│   ├── photo-background.tsx    # トップと問い合わせの写真の背景（実装で足した）
+│   └── legal-document.tsx      # 規約とプライバシーポリシーの本文の枠（lang="ja"。実装で足した）
 ├── content/
 │   ├── terms.tsx               # 利用規約の本文（日本語だけ。C-010 の追記を含む）
 │   └── privacy-policy.tsx      # プライバシーポリシーの本文（同上）
@@ -130,10 +132,12 @@ app/
     ├── utils.ts                # cn
     ├── meta.ts                 # buildMeta（<head> の中身）
     ├── flash.server.ts         # Cookie の読み書き
+    ├── e2e-route.server.ts     # /__e2e/server-error の判定（APP_ENV を引数で受ける。実装で足した）
     └── env.server.ts           # cloudflare:workers の env を読む（APP_ENV・GA_MEASUREMENT_ID）
 
 workers/
-├── app.ts                      # 入口: HTTPS → (/__/auth/* は F3) → React Router → ヘッダーとログ
+├── app.ts                      # 入口: handler.ts の handleRequest に、APP_ENV と React Router を渡すだけ
+├── handler.ts                  # 入口の順序: HTTPS → (/__/auth/* は F3) → React Router → ヘッダーとログ（実装で app.ts から分けた。テストしやすくするため）
 ├── security-headers.ts         # ヘッダーを付ける・HTTPS への転送
 └── request-log.ts              # 許可した項目だけのログ
 
@@ -164,7 +168,7 @@ e2e/                            # Playwright
 ├── static-pages.spec.ts        # US2
 ├── errors.spec.ts              # US3
 ├── head-and-analytics.spec.ts  # US4
-├── performance.spec.ts     # SC-006（遅い 4G 相当で3秒以内）
+├── performance.spec.ts         # SC-006（遅い 4G 相当で3秒以内）
 ├── headers.spec.ts             # セキュリティヘッダー（静的ファイルを含む）
 ├── contrast.spec.ts            # axe（ライト／ダーク）
 └── screenshots.spec.ts         # pnpm screenshots（ふだんは流さない）

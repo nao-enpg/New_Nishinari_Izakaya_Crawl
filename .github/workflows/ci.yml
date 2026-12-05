@@ -1,6 +1,6 @@
 name: CI
 
-# 検査だけを行う（型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL）。デプロイはしない。
+# 検査だけを行う（型チェック・禁止パターン・テスト・ビルド、E2E、旧 DB 用の SQL）。デプロイはしない。
 # - 自動では動かない。必要なときに Actions の画面から手動で実行する（2026-12-04 Nao。毎回の実行は不要）
 # - デプロイのワークフロー（deploy-staging.yml / deploy-production.yml）からは、デプロイの前に呼ばれる（workflow_call）
 
@@ -35,6 +35,33 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # E2E（specs/001-foundation/research.md R-12）。E2E 用のビルド（CLOUDFLARE_ENV=e2e）を vite preview で動かし、Chromium で開く。
+  # 外部（Google Fonts・GA・Google フォーム）への通信はテストの中で止めるか差し替える。失敗したら報告を artifact に残す。
+  e2e:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    concurrency:
+      group: e2e-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
 
   # 旧 DB の調査（survey.sql）と書き出し（export.sql）を、合成データ（fixture.sql）に流して期待値と比べる。
   # 書き出しの期待値は、移行データへの変換のテスト（scripts/migrate）でも使う。旧 DB には接続しない。
