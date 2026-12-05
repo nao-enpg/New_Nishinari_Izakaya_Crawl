@@ -168,16 +168,16 @@ description: "Task list for F1 基盤と静的ページ"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T054 [P] [US4] `<head>` を作る関数のテストを書く `test/meta.test.ts`: `buildMeta` が contracts/head.md の表のとおりの要素を1つずつ返す（日本語と英語、canonical と og:url は `?locale=` を含む開いた URL、og:image は絶対 URL、og:locale は `ja_JP`）
-- [ ] T055 [P] [US4] `<head>` と計測の E2E を書く `e2e/head-and-analytics.spec.ts`: US4 のシナリオ1〜3（F1 の全画面で、contracts/head.md の要素が `<head>` の中に1つずつあり `<body>` に無い、英語の画面で題名と og のサイト名が英語、e2e の環境で、最初の表示・サイト内の移動・言語の切り替えのたびに `dataLayer` の page_view がちょうど1つ増え、同じ URL への移動では増えない、エラーページ（404・500）では `gtag.js` を読み込まず送らない（現行の静的なエラーページと同じ。research.md R-10）、`gtag.js` を止めても画面が動く、Google Fonts の CSS が返ってこない（応答を保留したまま）ときも見出しが表示される（FR-028、research.md S-01））
+- [X] T054 [P] [US4] `<head>` を作る関数のテストを書く `test/meta.test.ts`: `buildMeta` が contracts/head.md の表のとおりの要素を1つずつ返す（日本語と英語、canonical と og:url は `?locale=` を含む開いた URL、og:image は絶対 URL、og:locale は `ja_JP`）
+- [X] T055 [P] [US4] `<head>` と計測の E2E を書く `e2e/head-and-analytics.spec.ts`: US4 のシナリオ1〜3（F1 の全画面で、contracts/head.md の要素が `<head>` の中に1つずつあり `<body>` に無い、英語の画面で題名と og のサイト名が英語、e2e の環境で、最初の表示・サイト内の移動・言語の切り替えのたびに `dataLayer` の page_view がちょうど1つ増え、同じ URL への移動では増えない、エラーページ（404・500）では `gtag.js` を読み込まず送らない（現行の静的なエラーページと同じ。research.md R-10）、`gtag.js` を止めても画面が動く、Google Fonts の CSS が返ってこない（応答を保留したまま）ときも見出しが表示される（FR-028、research.md S-01））
 
 ### Implementation for User Story 4
 
-- [ ] T056 [US4] `<head>` を作る関数を作る `app/lib/meta.ts`（`buildMeta`。オリジンは root の loader の `RootLoaderData.origin`（data-model.md）から、パスとクエリは `location` から）と、各画面（`app/root.tsx`・`app/routes/*.tsx`）の `meta` で使う。`meta.description` の訳語を足す（`app/i18n/ja.ts`・`app/i18n/en.ts`）
-- [ ] T057 [US4] 新しく作る文言の文案（日本語と英語）を PR の本文に載せる: D-022 の description、エラーページの文言（T050）、フラッシュの種類の読み上げの名前（`flash.types`）、X と Google のロゴの alt（`footer.x_logo_alt`・`header.google_logo_alt`）
+- [X] T056 [US4] `<head>` を作る関数を作る `app/lib/meta.ts`（`buildMeta`。オリジンは root の loader の `RootLoaderData.origin`（data-model.md）から、パスとクエリは `location` から）と、各画面（`app/root.tsx`・`app/routes/*.tsx`）の `meta` で使う。`meta.description` の訳語を足す（`app/i18n/ja.ts`・`app/i18n/en.ts`）
+- [X] T057 [US4] 新しく作る文言の文案（日本語と英語）を PR の本文に載せる: D-022 の description、エラーページの文言（T050）、フラッシュの種類の読み上げの名前（`flash.types`）、X と Google のロゴの alt（`footer.x_logo_alt`・`header.google_logo_alt`）
 - [ ] T058 [US4] （Nao）T057 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する
-- [ ] T059 [US4] 計測を作る `app/components/analytics.tsx` と `app/root.tsx`（`Layout` は、`RootLoaderData.gaMeasurementId`（data-model.md）があり、エラーページでない（`useRouteError()` が無い）ときだけ `gtag.js` を `async` で読み、`send_page_view: false` の config を出す。`Analytics` は `App`（root の既定の書き出し。エラーページでは描かれない）に置き、場所が変わるたびに page_view を1回。research.md R-10、contracts/head.md）
-- [ ] T060 [US4] US4 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
+- [X] T059 [US4] 計測を作る `app/components/analytics.tsx` と `app/root.tsx`（`Layout` は、`RootLoaderData.gaMeasurementId`（data-model.md）があり、エラーページでない（`useRouteError()` が無い）ときだけ `gtag.js` を `async` で読み、`send_page_view: false` の config を出す。`Analytics` は `App`（root の既定の書き出し。エラーページでは描かれない）に置き、場所が変わるたびに page_view を1回。research.md R-10、contracts/head.md）
+- [X] T060 [US4] US4 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
 
 **Checkpoint**: すべてのユーザーストーリーができた
 

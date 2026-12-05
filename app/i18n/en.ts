@@ -8,6 +8,10 @@ export const en = {
       title: "Nishinari Izakaya Crawl",
     },
   },
+  meta: {
+    description:
+      "An izakaya guide for bar-hopping in Nishinari, Osaka. Find the izakayas you want to visit and plan your izakaya crawl.",
+  },
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA",

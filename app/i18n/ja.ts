@@ -7,6 +7,10 @@ export const ja = {
       title: "西成泥酔旅行",
     },
   },
+  // ページの説明（<meta name="description"> と og:description。D-022。新しい文言。文案は T057 で Nao が確かめる）
+  meta: {
+    description: "大阪・西成で飲み歩きを楽しむための居酒屋情報サイト。行きたい居酒屋を探して、はしご酒の計画を立てられます。",
+  },
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）

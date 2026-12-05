@@ -3,6 +3,8 @@
 // - ErrorBoundary: エラーページ（404・500）
 // - middleware: フラッシュの Cookie を読み、同じ応答で消す
 // - loader: オリジン・測定 ID・フラッシュ（data-model.md の RootLoaderData。秘密の値は返さない）
+// - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
+// - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
 import {
   createContext,
   isRouteErrorResponse,
@@ -11,17 +13,21 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
+  useRouteError,
   useRouteLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { Analytics, GaScripts } from "~/components/analytics";
 import { ErrorPage } from "~/components/error-page";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
-import { getLocaleFromSearch, messages, useLocale, useT } from "~/i18n";
+import { useLocale, useT } from "~/i18n";
 import { getGaMeasurementId } from "~/lib/env.server";
 import { consumeFlash, FLASH_MESSAGE_KEYS, type Flash } from "~/lib/flash.server";
+import { buildMeta } from "~/lib/meta";
 
 const flashContext = createContext<Flash | null>(null);
 
@@ -43,10 +49,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-// 題名はどの画面もサイト名だけ（現行どおり。contracts/head.md）
-export const meta: Route.MetaFunction = ({ location }) => [
-  { title: messages[getLocaleFromSearch(location.search)].layouts.application.title },
-];
+// どの画面も同じ形（題名はサイト名だけ。現行どおり。contracts/head.md）。子の経路は meta を持たず、これを使う
+export const meta: Route.MetaFunction = ({ loaderData, location }) =>
+  buildMeta({ origin: loaderData?.origin, pathname: location.pathname, search: location.search });
 
 /** BIZ UDPGothic（太さ 400 と 700）。S-01 */
 const FONTS_CSS = "https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";
@@ -71,6 +76,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // エラーページでは loader のデータが無いことがある
   const data = useRouteLoaderData<typeof loader>("root");
   const flash = data?.flash ?? null;
+  // エラーページ（404・500）では計測を読み込まない（現行の静的なエラーページと同じ。research.md R-10）
+  const error = useRouteError();
+  const gaMeasurementId = error ? null : (data?.gaMeasurementId ?? null);
   return (
     <html lang={locale}>
       <head>
@@ -82,6 +90,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <noscript>
           <link rel="stylesheet" href={FONTS_CSS} />
         </noscript>
+        {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} />}
       </head>
       <body className="min-h-svh">
         <SiteHeader />
@@ -99,7 +108,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />;
+  const { gaMeasurementId } = useLoaderData<typeof loader>();
+  return (
+    <>
+      <Analytics measurementId={gaMeasurementId} />
+      <Outlet />
+    </>
+  );
 }
 
 // エラーページ（FR-017、research.md R-11）。Layout（ヘッダーなど）の中に、表示中の言語で出す。
