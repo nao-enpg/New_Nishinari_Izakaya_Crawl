@@ -6,11 +6,11 @@
 ## S00 共通レイアウト（`layouts/application.html.erb`）
 
 - `<title>`: `layouts.application.title`（西成泥酔旅行 / Nishinari Izakaya Crawl）。meta-tags の title も別に出力される（「西成泥酔旅行 | 西成泥酔旅行」で2つになる → D-022）。
-- OGP と Twitter カード（`application_helper.rb`）
-  - site と title は「西成泥酔旅行」。description は空。
+- OGP と Twitter カード（`application_helper.rb`。[source/helpers/application_helper.rb](source/helpers/application_helper.rb)）
+  - site と title は「西成泥酔旅行」。description と keywords は空。
   - type は website、url と canonical は `request.original_url`（`?locale=` を含む）。
   - image は `ogp.png`。locale は `ja_JP` で固定。
-  - Twitter カードは `summary_large_image`。
+  - Twitter カードは `summary_large_image`、image は `ogp.png`（og:image と同じ）。
 - 読み込むもの: Font Awesome Kit、Google Fonts（BIZ UDPGothic）、jQuery 3.7.1（未使用）、GA4（`G-9MPR30BKGN`）。
 - 本文のフォントは BIZ UDPGothic。
 - `<html>` に `lang` が無く、`<meta charset>` も無い（C-016）。
@@ -30,7 +30,8 @@
 - カード2枚
   - `static_pages.top.izakaya` ＋ `izakaya_description`（背景 `beer.jpg`、`/izakayas` へ）。aria-label は「呑みに行く」の直書き。
   - `static_pages.top.plan` ＋ `plan_description`（背景 `cheers.jpg`、`/plans` へ）。aria-label は「呑み計画を立てる」の直書き。
-- フッター: `footer.contact`、`footer.terms_of_use`、`footer.privacy_policy`、X での共有（本文は `footer.tag` ＋ `https://nishinari-izakaya.net`）、`footer.title`（©）。
+- フッター（[source/shared/_footer.html.erb](source/shared/_footer.html.erb)）: `footer.contact`、`footer.terms_of_use`、`footer.privacy_policy`、X での共有、`footer.title`（©）。
+  - X での共有: `https://x.com/intent/tweet?text=<本文>`。本文は「`footer.tag` ＋半角の空白＋ `https://nishinari-izakaya.net`」を URL エンコードしたもの（空白は `+`）。`target="_blank" rel="noopener noreferrer"`。中身は X のロゴの画像（alt は「X Logo」の直書き）。
 
 ## S02 居酒屋一覧（`/izakayas`）
 

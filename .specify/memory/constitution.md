@@ -156,7 +156,7 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
 ## Technology & Platform Constraints
 
 - 構成: React Router v8（フレームワークモード、SSR）・React 19・Vite と `@cloudflare/vite-plugin`、
-  Cloudflare Workers（有料プラン）、D1（`--location apac`）、Prisma 7.10（`prisma-client` ジェネレータ、
+  Cloudflare Workers（有料プランへの加入の時期は Nao が決め、それまでは Free。Free の上限に当たりそうな機能は、plan でそれを Nao に知らせる。`docs/STATUS.md` の T7）、D1（`--location apac`）、Prisma 7.10（`prisma-client` ジェネレータ、
   `@prisma/adapter-d1`）、Tailwind CSS v4 と shadcn/ui、Firebase Authentication（Google ログインだけ）と
   `jose` によるサーバー側の検証と D1 の自前セッション、Vitest と `@cloudflare/vitest-plugin`、Playwright。
   これらを別のものに替えるときは、この憲法を **MUST** 改める。ライブラリを足すときは、plan に理由を
@@ -236,4 +236,4 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
   plan の Complexity Tracking に理由を書き、関門1で Nao の承認を得る。
 - 守られているかは、plan の Constitution Check、analyze、converge、PR のレビューで確かめる。
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.0.2 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05

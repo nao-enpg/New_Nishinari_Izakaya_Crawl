@@ -1,0 +1,66 @@
+// 英語の訳語。ja と同じ形でないと型チェックで失敗する（FR-011）。
+// 文言は docs/legacy/source/locales/views.en.yml から。
+import type { Messages } from "./index";
+
+export const en = {
+  layouts: {
+    application: {
+      title: "Nishinari Izakaya Crawl",
+    },
+  },
+  meta: {
+    description:
+      "An izakaya guide for bar-hopping in Nishinari, Osaka. Find the izakayas you want to visit and plan your izakaya crawl.",
+  },
+  static_pages: {
+    top: {
+      welcome: "Welcome to DEEP OSAKA",
+      description: "Providing the best izakaya information for you to izakaya crawl in Osaka Nishinari",
+      izakaya: "Go Drinking",
+      izakaya_description: "You can search for the izakaya you want to go to",
+      plan: "Make a Drinking Plan",
+      plan_description: "You can create the best izakaya crawl plan",
+    },
+    contact: {
+      contact_form: "Contact form",
+      e_mail: "E-mail address",
+      msg: "Content of inquiry",
+      submit: "Send",
+      email_placeholder: "example@mail.co.jp",
+    },
+  },
+  header: {
+    title: "Nishinari Izakaya Crawl",
+    login: "Google Login",
+    locale_ja: "JP",
+    locale_en: "EN",
+  },
+  footer: {
+    title: "©Nishinari Izakaya Crawl",
+    contact: "Contact Us",
+    terms_of_use: "Terms of Use",
+    privacy_policy: "Privacy Policy",
+    tag: "#Nishinari_Izakaya_Crawl",
+    x_logo_alt: "Share on X",
+  },
+  errors: {
+    not_found: {
+      title: "Page not found",
+      body: "The page you are looking for may have been moved or deleted, or the URL may be incorrect.",
+    },
+    server_error: {
+      title: "Something went wrong",
+      body: "Sorry, a problem occurred on the server. Please try again later.",
+    },
+    back_to_top: "Back to top",
+  },
+  flash: {
+    types: {
+      success: "Success",
+      danger: "Error",
+      notice: "Notice",
+      alert: "Warning",
+    },
+    messages: {},
+  },
+} satisfies Messages;

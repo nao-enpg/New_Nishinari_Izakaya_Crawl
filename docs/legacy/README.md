@@ -12,7 +12,7 @@
 | [db-survey.md](db-survey.md) | 旧 DB の実データの調査結果（件数・重複・uid の形式・ロケールなど。2026-12-04） |
 | [i18n.md](i18n.md) | 言語の切り替えと文言（訳の抜け、直書きの文言） |
 | [external.md](external.md) | 外部サービス・SEO・静的ファイル |
-| [source/](source/) | 文言の元ファイル（ロケール YAML）、静的ページ（規約・プライバシー・問い合わせ・トップ）、移植する画像 |
+| [source/](source/) | 文言の元ファイル（ロケール YAML）、静的ページ（規約・プライバシー・問い合わせ・トップ）、フッター（`shared/_footer.html.erb`）、メタ情報の既定値（`helpers/application_helper.rb`）、移植する画像 |
 
 ## 書き方の約束
 
