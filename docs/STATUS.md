@@ -1,6 +1,6 @@
 # 進捗（2026-12-06 時点）
 
-詳細な工程は [plan.md](plan.md)（v0.6.2）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
+詳細な工程は [plan.md](plan.md)（v0.6.4）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
 ## 今どこにいるか
 
@@ -8,9 +8,9 @@
 | --- | --- |
 | P0 環境準備 | **完了（2026-12-05）**。雛形・CI・デプロイの仕組み、Cloudflare の準備（T7〜T9）、staging への初回デプロイと Cloudflare Access（T10）まで済んだ。Firebase と Google Cloud の準備（T11）も済んだ |
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
-| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
+| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**place_id の付与（Places API）と D1 への取り込みが残り（T16・T17）**。保存済みリストとの突き合わせ（T15）は、今のテイクアウトに保存済みリストを書き出す機能が無いため、テイクアウトではできない（T4、2026-12-06）。代わりのやり方は F2 の clarify で聞く。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**次**: F2（前提の T27 は 2026-12-06 に済み） |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 作業中**（2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。次は clarify） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -80,6 +80,9 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | T27: マイグレーションの SQL は、この作業環境で作る（通信先の追加は不要だった）。`prisma.config.ts` に `datasource` が要る。migrate diff は失敗しても空の出力で正常終了することがあるので、出力が空でないことを確かめる | 下の T27、CLAUDE.md |
 | 2026-12-05 | F1 の staging での確認と、T12（両方の端末で両方式とも成功）・T13（UI Kit の部品。キーの API の制限は2つで足りた）が済んだ。Workers Logs には `console.log` の行にも要求の URL（クエリを含む）が付くので、ログに残してはいけない値を URL に載せない。C-015 は「座標を URL に載せない」方式にする | [staging-checks.md](staging-checks.md)、[architecture.md](architecture.md) 8 節、差分台帳 v0.8.1 |
 | 2026-12-05 | staging への出し方: 試作のブランチ `poc/staging`（T12・T13）に main（F1）を取り込み、staging にまとめて出す。試作は main に入れない。T14（ドラッグ＆ドロップ）の試作は今回は作らず、F5 の plan の前に別に作る。PR #10（P0 の完了の記録）は、決定事項の記録と一緒に docs の PR に引き取った | 下の T12〜T14 |
+| 2026-12-06 | T4: 今の Google テイクアウトには、保存済みリストを書き出す機能が無い。保存済みリストとの突き合わせ（T15）はテイクアウトではできないので、それで決める予定だったこと（C-012 の非表示の印、停止後に増えた店、店名の表記）は F2 の clarify で聞く | ROADMAP.md の F2、`specs/002-data-migration/spec.md` |
+| 2026-12-06 | T20: 新しいリポジトリへの引っ越しはやめ、不要な文書とスクリプトの掃除と、リポジトリの名前の変更（`Nishinari_Izakaya_Crawl_Forever_With_You`）にする | Issue #2 |
+| 2026-12-06 | PC を main の最新にすること（旧 T2）と、マージ済みのブランチを消すこと（旧 T3）は、Nao が毎回行うので、タスクに挙げない | このファイル |
 
 ## 終わっていないこと
 
@@ -87,11 +90,10 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 ### 今すぐできる
 
-| 番号 | 誰 | タスク | 終わると |
-| --- | --- | --- | --- |
-| T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
-| T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）。`claude/busy-turing-qetrqu`（F1 のブランチ）も、F1 のマージの後は消してよい（このセッションで続きをするときは、同じ名前で main から作り直す）。Claude の作業環境からは削除が拒否される | ― |
-| T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
+今は無い。
+
+- T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
+- T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。
 
 ### 日付や外部を待つ
 
@@ -147,23 +149,24 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
-| T15 | Nao → Claude | 保存済みリストとの突き合わせ（旧サイトの停止後に増えた店・外した店を拾う） | T4 |
+| T15 | Nao → Claude | 保存済みリストとの突き合わせ（旧サイトの停止後に増えた店・外した店を拾う）。**テイクアウトではできない**（T4、2026-12-06）。これで決める予定だった3つ（C-012 の非表示の印をどの店に付けるか、停止後に増えた店の足し方、店名の表記）は、F2 の clarify で聞く | F2 の clarify |
 | T16 | Claude（道具）→ Nao（PC での実行が要るとき） | 店に place_id を付ける（旧 DB の店は全件 URL に CID があるので、テイクアウトが無くても進められる見込み）。付ける場所と使うキーは F2 の plan で決める | T13、F2 の plan |
-| T17 | Nao（PC で実行）→ Claude（件数を確かめる） | staging の D1 に取り込む（道具は F2 で作る）。T15・T16 が済んでいなくても取り込んでよい。済んだ結果は、あとから upsert で反映する | F2 のマージ、main で Deploy staging、T23 |
+| T17 | Nao（PC で実行）→ Claude（件数を確かめる） | staging の D1 に取り込む（道具は F2 で作る）。T16 と、F2 の clarify で決めた店の追加・非表示が済んでいなくても取り込んでよい。済んだ結果は、あとから upsert で反映する | F2 のマージ、main で Deploy staging、T23 |
 
-T15 の手順: Google テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local "<リストの CSV>"` を実行して、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す。PC の準備は済んでいる（Node 26.14、リポジトリは `~\New_Nishinari_Izakaya_Crawl`）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）。
+T15 の手順（テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local` を実行する）は、テイクアウトに保存済みリストを書き出す機能が無いため使えない（2026-12-06）。`pnpm migrate:local`（書き出し・突き合わせ・移行データの作成をまとめて行う）の扱いは、F2 の clarify の後に plan で決める。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）。
 
 ### Nao さんの指示待ち・将来
 
 | 番号 | タスク | メモ |
 | --- | --- | --- |
 | T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定。CI で E2E を動かすのは F1、schema と migrations の食い違いの検査は F2、テスト用ログインのビルドの検査は F3 で足す（T19 を待たない） |
-| T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。時期は Nao が決める（案: P5 の後、P6 の前）。引っ越すと T9 と environment `legacy-db` をやり直す。前提は動作確認とセキュリティの検査 |
+| T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 不要な文書とスクリプトを掃除し、リポジトリの名前を `Nishinari_Izakaya_Crawl_Forever_With_You` に変える | 「準備完了」の段階で。前提は、手元での移植の確認とセキュリティの検査。新しいリポジトリへの引っ越しはやめた（2026-12-06 Nao。Issue #2）。名前を変えた後、文書の中のリポジトリの名前と URL を直す |
 | T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
 | T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
 | T25 | （Nao → Claude）staging での CPU 時間の実測（SSR＋Prisma） | F4 のマージの後。結果は `docs/staging-checks.md` |
 | T26 | （Nao、P7 の前）本番の準備 | 本番用の Firebase のプロジェクトを作る（staging と分ける。2026-12-05）、本番用の Maps のキー（ブラウザ用・サーバー用。制限と日次クォータを付ける）を作る、キーが漏れたときの手順（Claude が書き、Nao が確かめる。キーの作り直しと入れ替え、古いキーの削除、使用量と課金の確認）、PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ。ブラウザ用の Maps キーも secret）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
 | T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **2026-12-06 済み**: `binaries.prisma.sh` には、通信先を足さなくても届いていた（作業環境の設定は変えていない）。`prisma generate` と `prisma migrate diff` は、変数を付けずにこの作業環境で動き、SQL が出た。SQL が出なかった原因は、`prisma.config.ts` に `datasource` が無いことだった（Prisma 7 では、接続しない migrate diff でも要る。無いと schema engine が失敗し、CLI はエラーを出さずに空の出力で正常終了する）。F2 で `prisma.config.ts` に `datasource`（ローカルの SQLite のファイルでよい）を足す。F2 の CI の食い違いの検査（ROADMAP.md の F2）は、この空の出力で素通りしないように作る |
+| T28 | [#7](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/7) PWA の簡単な登録の導線 | 本文なし（2026-12-06 時点）。ROADMAP に機能（F7 など）として足すか、いつ作るかは Nao が決める |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
@@ -173,14 +176,15 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
 - 保存済みリストから外れた店のページの扱い（F4 の clarify。旅程表に入っているときの表示は F5）
 - メールアドレスを D1 に入れるか、いつまで持つか（F2 の clarify）。セッションの期間（F3 の clarify）
+- 保存済みリストとの突き合わせ（T15）に代わるやり方: C-012 の非表示の印をどの店に付けるか、旧サイトの停止後に増えた店の足し方、店名の表記（F2 の clarify）。place_id が付かない店・座標が取れない店の扱い（F2 の clarify）
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（T27 と T5 は 2026-12-06 に済み）。F2 の specify は、Nao の指示で始める。
+**流れ**: 外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。T27 と T5 は 2026-12-06 に済んだ。F2 は 2026-12-06 に specify を終え、次は clarify（5問）。
 
 ## 再開のしかた
 
-- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）、`poc/staging`（T12・T13 の試作。main を取り込んで staging にだけ出す。T14 もここに足す）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（T3）。
+- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）、`poc/staging`（T12・T13 の試作。main を取り込んで staging にだけ出す。T14 もここに足す）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（Nao が GitHub の画面で消す）。
 - **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
 - **この作業環境での注意**（CLAUDE.md に無いもの）
   - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。

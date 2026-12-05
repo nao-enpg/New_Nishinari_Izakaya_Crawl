@@ -1,9 +1,10 @@
-# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.3
+# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.4
 
 作成: 2026-11-13 / 更新: 2026-12-06
 対象: [nao-enpg/Nishinari_Izakaya_Crawl](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl)（Rails 7.1）を TypeScript で作り直し、Cloudflare で公開する
 
 改訂履歴
+- v0.6.4（2026-12-06）: T4 の結果（今のテイクアウトには保存済みリストを書き出す機能が無い）を第3章 P2 に書いた。それで決める予定だったこと（店の非表示の印、停止後に増えた店、店名の表記）は F2 の clarify で聞く。T20 を、新しいリポジトリへの引っ越しから、掃除と名前の変更に改めた（Issue #2）。
 - v0.6.3（2026-12-06）: T27 の結果（マイグレーションの SQL は作業環境で作れる。`prisma.config.ts` に `datasource` が要る）を第4章に書いた。T5 で上げた版（wrangler 4.171・vitest-plugin 1.10.3）を第0章の表に書いた。
 - v0.6.2（2026-12-05）: P0 の外部の準備（T7〜T11）で決まったことを反映した。Firebase は staging と本番で分ける、Maps のブラウザ用キーは Worker の secret からサーバーが HTML に入れる、日次クォータを Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける（2026-11-14 の「設けない」を改めた）、予算アラートは必須、本番用のキーと漏えい時の手順は P7 の前。Firebase の利用者数の上限（Identity Platform にアップグレードしたときの1日 3,000 人）を書き足した。T12（ログイン）と T13（Places UI Kit の部品）の staging での結果を書いた。
 - v0.6.1（2026-12-05）: P3 の PR の決定（16項目、全部おすすめどおり）と、P1 のレビュー（T1）の返事を第4章に反映した。
@@ -241,6 +242,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 
 ### P2 データ移行の準備（P1 と並行）
 2026-12-04: 1〜3 の道具（書き出し・突き合わせ・移行データの作成）を作った（`scripts/migrate/README.md`）。残りは place_id の付与（技術検証 e の後）と、D1 への取り込み（F2）。
+2026-12-06: 今の Google テイクアウトには、保存済みリストを書き出す機能が無いと分かった（T4）。下の 2 の保存済みリストとの突き合わせ（T15）は、テイクアウトではできない。それで決める予定だったこと（非表示の印、旧サイトの停止後に増えた店、店名の表記）は、F2 の clarify で聞く。place_id の付与は、旧 URL の CID を手がかりに F2 で行う（旧 DB の全店の URL に CID がある）。
 
 1. **旧 DB から取り出す**: Nao の PC か GitHub Actions で実行する。個人データ（メールアドレス）を含むので、出力をリポジトリにコミットしない。使い終わったら削除する。
 2. **店の突き合わせ**
@@ -253,7 +255,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
    - 移さないもの: 座標・住所・写真・営業時間（Google のデータ）、パスワード関連の列。CSV にも git の履歴にも入れない。
    - ユーザー・旅程表・お気に入り: 番号と作成日時を保つ。並べ替えの値は順番を保って振り直す。重複したお気に入りは1件にまとめる。
 4. **取り込み**: `batch()` による upsert で行う。新しい番号は旧番号の最大値の続きから振る。
-5. **検証**: F2 のマージの後に staging でリハーサルし、件数・関連・並び順が、移行データを作ったときのレポート（旧 DB の調査と一致済み）と一致することを確かめる。T15 で足した店・外した店の分だけは差があってよい（ROADMAP.md の F2）。CI では、CSV の形式・重複・禁止列が無いことを検査する。
+5. **検証**: F2 のマージの後に staging でリハーサルし、件数・関連・並び順が、移行データを作ったときのレポート（旧 DB の調査と一致済み）と一致することを確かめる。F2 の clarify で決めたやり方で足した店・非表示にした店の分だけは差があってよい（ROADMAP.md の F2）。CI では、CSV の形式・重複・禁止列が無いことを検査する。
 
 ### P3 全体設計
 2026-12-04 に作った（調査は [research/2026-12-04-spec-kit.md](research/2026-12-04-spec-kit.md)、レビューは [review/constitution-review.md](review/constitution-review.md)・[review/roadmap-review.md](review/roadmap-review.md)・[review/p3-consistency/](review/p3-consistency/README.md)）。
@@ -319,7 +321,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 
 | 項目 | 決める時期 |
 | --- | --- |
-| 新リポジトリの名前 | **決定（P0）**: nao-enpg/New_Nishinari_Izakaya_Crawl（もう一度の引っ越しは T20、Issue #2） |
+| 新リポジトリの名前 | **決定（P0）**: nao-enpg/New_Nishinari_Izakaya_Crawl（もう一度の引っ越しはやめ、T20 で名前を `Nishinari_Izakaya_Crawl_Forever_With_You` に変える。Issue #2、2026-12-06） |
 | nishinari-izakaya.net の DNS の管理先 | **確認済み（2026-11-14）**: 旧サイトのときから Cloudflare で管理している |
 | 旧 DB からデータを取り出す場所（Nao の PC か GitHub Actions か） | **決定（2026-12-04）**: Nao の PC（個人データを手元から出さない）。手順は `scripts/migrate/README.md` |
 | ログインをリダイレクト方式にするか、ポップアップ方式にするか | F3 の plan。T12 は 2026-12-05 に済み（iPhone の Safari と Android の Chrome で、両方式とも成功）。使い勝手と作りの簡単さで比べる |
