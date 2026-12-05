@@ -20,3 +20,8 @@ app/generated/
 
 # 移行の作業ファイル（旧 DB の書き出しなど。個人データを含む）
 /.migration/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

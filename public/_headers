@@ -1,0 +1,7 @@
+# 静的ファイル（public/ とビルドの /assets/）のセキュリティヘッダー。Worker を通らないので、ここで付ける。
+# Worker の応答には workers/security-headers.ts が同じ値を付ける（specs/001-foundation/contracts/http.md）。
+/*
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

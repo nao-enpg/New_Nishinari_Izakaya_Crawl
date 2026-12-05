@@ -1,0 +1,70 @@
+// 日本語の訳語（正）。キーは現行の訳語のキー（docs/legacy/source/locales/views.ja.yml）を引き継ぐ。
+// 識別子に使えない文字は _ にする。現行の直書きを訳語にしたもの（D-007）と、新しい文言は、使う場所のキーの下に足す。
+// 使わないキーは置かない（FR-013。test/i18n.test.ts が確かめる）。
+export const ja = {
+  layouts: {
+    application: {
+      title: "西成泥酔旅行",
+    },
+  },
+  // ページの説明（<meta name="description"> と og:description。D-022。新しい文言。2026-12-05 に Nao が承認）
+  meta: {
+    description: "大阪・西成で飲み歩きを楽しむための居酒屋情報サイト。行きたい居酒屋を探して、はしご酒の計画を立てられます。",
+  },
+  static_pages: {
+    top: {
+      welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）
+      description: "大阪西成で飲み歩きするあなたに最高の居酒屋情報を提供します",
+      izakaya: "呑みに行く", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
+      izakaya_description: "行きたい居酒屋を検索できます",
+      plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
+      plan_description: "最高の飲み歩き計画を作れます",
+    },
+    contact: {
+      contact_form: "お問い合わせ",
+      e_mail: "メールアドレス", // 現行のキーは e-mail
+      msg: "お問い合わせ内容",
+      submit: "送信",
+      email_placeholder: "example@mail.co.jp", // 現行の直書き（D-007）
+    },
+  },
+  header: {
+    title: "西成泥酔旅行",
+    login: "Googleログイン",
+    locale_ja: "JP", // 現行の直書き（D-007）
+    locale_en: "EN", // 現行の直書き（D-007）
+  },
+  footer: {
+    title: "©西成泥酔旅行",
+    contact: "お問い合わせ",
+    terms_of_use: "利用規約",
+    privacy_policy: "プライバシーポリシー",
+    tag: "#西成泥酔旅行",
+    // X の共有のリンクの中身はロゴの画像だけなので、alt がリンクの名前になる（現行は「X Logo」の直書き。D-007）。
+    // 新しい文言（2026-12-05 に Nao が承認）
+    x_logo_alt: "Xで共有",
+  },
+  // エラーページ（C-013・Q-006。新しい文言。2026-12-05 に Nao が承認）。404 と 405 は not_found、それ以外は server_error
+  errors: {
+    not_found: {
+      title: "ページが見つかりません",
+      body: "お探しのページは、移動または削除されたか、URL が間違っている可能性があります。",
+    },
+    server_error: {
+      title: "エラーが発生しました",
+      body: "申し訳ありません。サーバーで問題が起きました。しばらくしてから、もう一度お試しください。",
+    },
+    back_to_top: "トップへ戻る",
+  },
+  flash: {
+    // フラッシュの種類の読み上げの名前（D-020。新しい文言。2026-12-05 に Nao が承認）
+    types: {
+      success: "成功",
+      danger: "エラー",
+      notice: "お知らせ",
+      alert: "注意",
+    },
+    // 操作ごとの文言。使う機能（F3 以降）が足す
+    messages: {},
+  },
+} as const;
