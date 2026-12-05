@@ -2,7 +2,7 @@
  * Wrangler 設定
  * https://developers.cloudflare.com/workers/wrangler/configuration/
  *
- * - D1 の database_id は P0 で Cloudflare に D1 を作成したら差し替える（--location apac で作成）
+ * - D1 の database_id: staging と本番は 2026-12-05 に Cloudflare で作成した値（秘密情報ではない）。最上位（ローカル専用）はダミーのまま
  * - 本番・staging は env で分ける。ルート／カスタムドメインの付け替えは手作業（P7 の手順書）
  * - 環境はビルド時に CLOUDFLARE_ENV で決まる（例: CLOUDFLARE_ENV=staging pnpm build）。wrangler deploy --env だけでは切り替わらない
  * - 最上位はローカル専用。本番と同じ名前にしないこと（誤って本番を上書きしないため）
@@ -34,7 +34,7 @@
 				{
 					"binding": "DB",
 					"database_name": "nishinari-staging",
-					"database_id": "TBD-staging",
+					"database_id": "3bbca25e-c62e-4286-ac30-2ef8c7adf410",
 					"migrations_dir": "migrations"
 				}
 			]
@@ -48,7 +48,7 @@
 				{
 					"binding": "DB",
 					"database_name": "nishinari-production",
-					"database_id": "TBD-production",
+					"database_id": "d2d23779-e552-4663-b727-ae7dd13ceca0",
 					"migrations_dir": "migrations"
 				}
 			]
