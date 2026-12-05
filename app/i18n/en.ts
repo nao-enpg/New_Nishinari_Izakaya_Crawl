@@ -17,6 +17,13 @@ export const en = {
       plan: "Make a Drinking Plan",
       plan_description: "You can create the best izakaya crawl plan",
     },
+    contact: {
+      contact_form: "Contact form",
+      e_mail: "E-mail address",
+      msg: "Content of inquiry",
+      submit: "Send",
+      email_placeholder: "example@mail.co.jp",
+    },
   },
   header: {
     title: "Nishinari Izakaya Crawl",

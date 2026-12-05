@@ -6,6 +6,7 @@
 import { useId } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
+import { PhotoBackground } from "~/components/photo-background";
 import { SiteFooter } from "~/components/site-footer";
 import { cn } from "~/lib/utils";
 import { useLocale, useT } from "~/i18n";
@@ -15,7 +16,7 @@ export default function Home() {
   const locale = useLocale();
   return (
     <div className="flex min-h-[calc(100svh-3.5rem)] flex-col text-photo-foreground">
-      <div aria-hidden="true" className="bg-photo-top fixed inset-0 -z-10 bg-cover bg-center" />
+      <PhotoBackground />
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 md:gap-12">
         <h1
           lang={locale === "ja" ? "en" : undefined}

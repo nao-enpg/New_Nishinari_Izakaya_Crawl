@@ -10,6 +10,9 @@ export type ColorScheme = "light" | "dark";
 /** F1 の画面の一覧。ヘッダーとコントラストの E2E が使う。各ユーザーストーリーで足す。 */
 export const F1_PAGES: readonly { name: string; path: string; status: number }[] = [
   { name: "トップ", path: "/", status: 200 },
+  { name: "問い合わせ", path: "/contact", status: 200 },
+  { name: "利用規約", path: "/terms", status: 200 },
+  { name: "プライバシーポリシー", path: "/privacy_policy", status: 200 },
 ];
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);

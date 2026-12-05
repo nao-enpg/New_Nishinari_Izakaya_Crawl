@@ -16,6 +16,13 @@ export const ja = {
       plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
       plan_description: "最高の飲み歩き計画を作れます",
     },
+    contact: {
+      contact_form: "お問い合わせ",
+      e_mail: "メールアドレス", // 現行のキーは e-mail
+      msg: "お問い合わせ内容",
+      submit: "送信",
+      email_placeholder: "example@mail.co.jp", // 現行の直書き（D-007）
+    },
   },
   header: {
     title: "西成泥酔旅行",

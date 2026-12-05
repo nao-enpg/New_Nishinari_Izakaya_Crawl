@@ -120,18 +120,18 @@ description: "Task list for F1 基盤と静的ページ"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T038 [P] [US2] 問い合わせ・規約・プライバシーの E2E を書く `e2e/static-pages.spec.ts`: US2 のシナリオ1〜5（見出し・項目名・ボタンの文言（日本語と英語）、`form` の送信先と方法と項目の名前が `docs/legacy/source/static_pages/contact.html.erb` と同じ（送信は止め、送ろうとした要求の URL と項目を確かめる）、空の欄では送られない（`required`）、JavaScript を切っても送信の要求が作られる（spec の Edge Cases）、`getByLabel` で項目名から入力欄に移れる（D-026）、メールの欄が `type="text"`（現行の `text_field_tag`）、規約とプライバシーポリシーの本文が英語の画面でも日本語で、本文を囲む要素に `lang="ja"`、C-010 の追記の見出しがある）。3つの画面にフッターが無い（US1 のシナリオ7）
-- [ ] T039 [US2] `e2e/fixtures.ts` の `F1_PAGES` に、問い合わせ・利用規約・プライバシーポリシーを足す（コントラストとヘッダーの E2E が使う）
+- [X] T038 [P] [US2] 問い合わせ・規約・プライバシーの E2E を書く `e2e/static-pages.spec.ts`: US2 のシナリオ1〜5（見出し・項目名・ボタンの文言（日本語と英語）、`form` の送信先と方法と項目の名前が `docs/legacy/source/static_pages/contact.html.erb` と同じ（送信は止め、送ろうとした要求の URL と項目を確かめる）、空の欄では送られない（`required`）、JavaScript を切っても送信の要求が作られる（spec の Edge Cases）、`getByLabel` で項目名から入力欄に移れる（D-026）、メールの欄が `type="text"`（現行の `text_field_tag`）、規約とプライバシーポリシーの本文が英語の画面でも日本語で、本文を囲む要素に `lang="ja"`、C-010 の追記の見出しがある）。3つの画面にフッターが無い（US1 のシナリオ7）
+- [X] T039 [US2] `e2e/fixtures.ts` の `F1_PAGES` に、問い合わせ・利用規約・プライバシーポリシーを足す（コントラストとヘッダーの E2E が使う）
 
 ### Implementation for User Story 2
 
-- [ ] T040 [P] [US2] 問い合わせの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `static_pages.contact`。`e-mail` は `e_mail`、placeholder の直書きは `email_placeholder`）
-- [ ] T041 [US2] 問い合わせを作る `app/routes/contact.tsx`（FR-015: 背景、枠、見出し、`Label` と `Input`・`Textarea` を `id` で結び付ける、ふつうの `<form method="post">`（送信先は外のオリジンなので、React Router の `Form` は使わない）、送信先と項目の名前（`entry.1932653243`・`entry.1841024108`）は現行と同じ、メールの欄は `type="text"`（現行どおり）、`required`、送信のボタン。言語の指定は送信先に付けない）と、経路を足す `app/routes.ts`（`route("contact", …, { caseSensitive: true })`）
-- [ ] T042 [US2] 規約とプライバシーポリシーの本文を写す `app/content/terms.tsx`・`app/content/privacy-policy.tsx`（`docs/legacy/source/static_pages/*.html.erb` の本文をそのまま。見た目は藍の配色に合わせる）
-- [ ] T043 [US2] C-010 の追記（Google Maps の条項、Firebase、Cloudflare）の文案を作り、PR の本文に載せる（`app/content/terms.tsx`・`app/content/privacy-policy.tsx` に下書きとして入れる）
+- [X] T040 [P] [US2] 問い合わせの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `static_pages.contact`。`e-mail` は `e_mail`、placeholder の直書きは `email_placeholder`）
+- [X] T041 [US2] 問い合わせを作る `app/routes/contact.tsx`（FR-015: 背景、枠、見出し、`Label` と `Input`・`Textarea` を `id` で結び付ける、ふつうの `<form method="post">`（送信先は外のオリジンなので、React Router の `Form` は使わない）、送信先と項目の名前（`entry.1932653243`・`entry.1841024108`）は現行と同じ、メールの欄は `type="text"`（現行どおり）、`required`、送信のボタン。言語の指定は送信先に付けない）と、経路を足す `app/routes.ts`（`route("contact", …, { caseSensitive: true })`）
+- [X] T042 [US2] 規約とプライバシーポリシーの本文を写す `app/content/terms.tsx`・`app/content/privacy-policy.tsx`（`docs/legacy/source/static_pages/*.html.erb` の本文をそのまま。見た目は藍の配色に合わせる）
+- [X] T043 [US2] C-010 の追記（Google Maps の条項、Firebase、Cloudflare）の文案を作り、PR の本文に載せる（`app/content/terms.tsx`・`app/content/privacy-policy.tsx` に下書きとして入れる）
 - [ ] T044 [US2] （Nao）T043 の文案を承認するか、直してほしいところを PR に書く。Claude が反映する
-- [ ] T045 [US2] 規約とプライバシーポリシーの画面を作る `app/routes/terms.tsx`・`app/routes/privacy-policy.tsx`（FR-016: 本文を `lang="ja"` の要素で囲む。英語の画面でも本文は日本語）と、経路を足す `app/routes.ts`（`caseSensitive: true`）
-- [ ] T046 [US2] US2 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
+- [X] T045 [US2] 規約とプライバシーポリシーの画面を作る `app/routes/terms.tsx`・`app/routes/privacy-policy.tsx`（FR-016: 本文を `lang="ja"` の要素で囲む。英語の画面でも本文は日本語）と、経路を足す `app/routes.ts`（`caseSensitive: true`）
+- [X] T046 [US2] US2 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
 
 **Checkpoint**: 問い合わせ・規約・プライバシーポリシーが出る
 
