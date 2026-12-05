@@ -35,7 +35,9 @@ export function GaScripts({ measurementId }: { measurementId: string }) {
 
 /**
  * 最初に開いたのがエラーページだと、<head> のスクリプトが無い（GaScripts を出さない）。
- * そこからサイト内のリンクで移ったときは、ここで用意する
+ * そこからサイト内のリンクで移ったときは、ここで用意する。
+ * そのとき React も、描き直した Layout の GaScripts の gtag.js を <head> に足す（設定のインラインのスクリプトは実行しない）。
+ * gtag.js を2回読まないよう、同じ src の <script> が既にあれば足さない
  */
 function ensureGtag(measurementId: string): Gtag {
   if (window.gtag) return window.gtag;
@@ -48,10 +50,14 @@ function ensureGtag(measurementId: string): Gtag {
   window.gtag = gtag;
   gtag("js", new Date());
   gtag("config", measurementId, { send_page_view: false });
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = gtagSrc(measurementId);
-  document.head.appendChild(script);
+  const src = gtagSrc(measurementId);
+  const loaded = [...document.scripts].some((script) => script.getAttribute("src") === src);
+  if (!loaded) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = src;
+    document.head.appendChild(script);
+  }
   return gtag;
 }
 

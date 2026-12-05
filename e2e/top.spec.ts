@@ -125,6 +125,35 @@ test.describe("トップ（/）", () => {
     });
   }
 
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`キーボードでカードに移ると、写真の上でも見える二色の輪が出る（${colorScheme}）`, async ({ page }) => {
+      await open(page, "/", { colorScheme });
+      const card = page.getByRole("main").getByRole("link", { name: TEXTS.ja.izakaya, exact: true });
+      // Tab でカードまで進む（ヘッダーのリンクとボタンの後）
+      for (let i = 0; i < 10 && !(await card.evaluate((el) => el === document.activeElement)); i++) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(card).toBeFocused();
+      const ring = await card.evaluate((el) => {
+        const style = getComputedStyle(el);
+        // 比べる色を、同じ変数を使った要素から読む（ブラウザの色の表し方に合わせるため）
+        const probe = document.createElement("span");
+        document.body.append(probe);
+        probe.style.color = "var(--photo-focus)";
+        const light = getComputedStyle(probe).color;
+        probe.style.color = "var(--photo-focus-shadow)";
+        const dark = getComputedStyle(probe).color;
+        probe.remove();
+        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, shadow: style.boxShadow, light, dark };
+      });
+      expect(ring.style).toBe("solid");
+      expect(ring.width).toBe("2px");
+      expect(ring.color).toBe(ring.light);
+      expect(ring.shadow).toContain(ring.dark);
+      expect(ring.shadow).toContain("6px");
+    });
+  }
+
   test("?locale=ja で日本語", async ({ page }) => {
     await open(page, "/", { locale: "ja" });
     await expectTop(page, "ja");

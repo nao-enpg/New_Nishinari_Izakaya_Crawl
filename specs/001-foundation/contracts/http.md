@@ -44,6 +44,8 @@
 | 存在しない URL（`/up`、`/__/auth/*`、F4・F5 の前の `/izakayas`・`/plans` を含む） | 404 | サイトの枠のエラーページ（表示言語） |
 | 大文字と小文字が違う URL（`/Contact` など） | 404 | 同上（現行の Rails は区別する。経路は `caseSensitive`） |
 | F1 の画面への GET・HEAD 以外の要求（`POST /contact` など） | 404 | 同上（現行の Rails はルートが無く 404。React Router の 405 を `app/entry.server.tsx` で 404 にする。R-11） |
+| 他のオリジンからの GET・HEAD 以外の要求（`Origin` がこのサイトと違う、または URL でない） | 400 | 素の文字「Bad Request」（React Router が画面に渡す前に拒む。セキュリティヘッダーは付く。D-029。F3 で入口に CSRF の確認（403）を置くときに決め直す） |
+| 画面のデータの URL（`/<画面>.data`。React Router がブラウザでの移動に使う） | GET は 200、GET・HEAD 以外は 405 | React Router の仕組み（D-029。F3 で action を作るときに決め直す） |
 | 書き込みの拒否（CSRF。現行の 422 に当たる） | 403 | F3 で決める（サイトの枠、表示言語） |
 | サーバーの失敗 | 500 | サイトの枠のエラーページ（表示言語、詳細なし） |
 | `/__e2e/server-error`（e2e） | 500 | 同上 |
@@ -77,7 +79,7 @@
 | `colo` | `"KIX"` | Cloudflare の拠点 |
 | `country` | `"JP"` | |
 
-- サーバーの失敗のときは、別の行（data-model.md の `ErrorLog`）を出す: `type: "error"`、`path`（クエリを除く）、`status`。React Router の内部のエラー（404・405 など。`isRouteErrorResponse`）は、メッセージに URL のクエリが入るので、`status` だけを出す。それ以外の失敗は、エラーの名前・メッセージ・スタックも出し、メッセージとスタックの中の `?` から後ろ（空白・引用符・改行の前まで）を `?…` に伏せる。
+- サーバーの失敗のときだけ、別の行（data-model.md の `ErrorLog`）を出す: `type: "error"`、`path`（クエリを除く）、`status`。React Router の 4xx（405 など）と、他のオリジンからの要求の拒否（400）は、要求の側の誤りなので出さない（状態コードは要求のログの行に残る）。React Router の内部のエラー（`isRouteErrorResponse`）で 5xx のものは、メッセージに URL のクエリが入るので、`status` だけを出す。それ以外の失敗は、エラーの名前・メッセージ・スタックも出し、メッセージとスタックの中の `?` から後ろ（空白・引用符・改行の前まで）を `?…` に伏せる。
 - React Router の既定の失敗のログ（`console.error(error)`）は使わない。`app/entry.server.tsx` の `handleError` と、描画の `onError` で置き換える。
 - 出しては **いけない** もの（憲法 III）: クエリ、要求と応答のヘッダー（Cookie・Authorization を含む）、本文、IP アドレス、利用者の緯度経度、メールアドレス、Google アカウントの ID、セッション ID、ID トークン。
 - ログを作る関数はテストで確かめる（クエリと Cookie を含む要求、クエリを含む 405 のエラー、メッセージに URL を含むエラーを渡しても、出力にクエリと Cookie が出ないこと）。

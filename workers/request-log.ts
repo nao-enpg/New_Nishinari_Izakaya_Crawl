@@ -57,7 +57,7 @@ export function maskQuery(text: string): string {
 }
 
 /**
- * 失敗のログ。React Router の内部のエラー（404・405 など）はメッセージに URL のクエリが入るので、状態コードだけを出す。
+ * 失敗のログ。React Router の内部のエラー（500 など。isRouteErrorResponse）はメッセージに URL のクエリが入るので、状態コードだけを出す。
  * それ以外は、エラーの名前・メッセージ・スタックも出し、クエリを伏せる。
  */
 export function buildErrorLog(request: Request, error: unknown, status = 500): ErrorLog {
@@ -75,7 +75,24 @@ export function formatErrorLog(log: ErrorLog): string {
   return JSON.stringify(log);
 }
 
-/** 失敗のログを1行出す（app/entry.server.tsx の handleError と、Worker の入口が使う） */
+/**
+ * React Router が、他のオリジンからの POST などを拒むときに投げる失敗の文言の一部（8.5.3 の lib/actions.ts の
+ * throwIfPotentialCSRFAttack。応答は 400 の素の文字）。版を上げて文言が変わると、サーバーの失敗として出るだけで、害は無い
+ */
+const REJECTED_ACTION_MESSAGE = "`origin` header";
+
+/** サーバーの失敗か。React Router の 4xx（405 など）と、他のオリジンからの POST の拒否は、要求の側の誤りなので違う */
+export function isServerFailure(error: unknown): boolean {
+  if (isRouteErrorResponse(error)) return error.status >= 500;
+  if (error instanceof Error && error.message.includes(REJECTED_ACTION_MESSAGE)) return false;
+  return true;
+}
+
+/**
+ * 失敗のログを1行出す（app/entry.server.tsx の handleError と、Worker の入口が使う）。
+ * サーバーの失敗だけを出す（それ以外の状態コードは、要求のログの行に残る）
+ */
 export function logError(request: Request, error: unknown, write: (line: string) => void = console.error): void {
+  if (!isServerFailure(error)) return;
   write(formatErrorLog(buildErrorLog(request, error)));
 }

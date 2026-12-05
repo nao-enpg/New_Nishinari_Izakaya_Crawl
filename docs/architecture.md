@@ -60,7 +60,7 @@ Cloudflare（nishinari-izakaya.net）
 5. 応答（1 の転送、F3 の 403 を含む）にセキュリティヘッダーを付け（7 節）、要求のログを1行出す（8 節）。
 
 - 入口の関数は `APP_ENV` を引数で受ける（テストで環境ごとの値を渡すため）。
-- 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。
+- 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。他のオリジンからの GET・HEAD 以外の要求は、React Router が画面に渡す前に 400（素の文字）で拒む（D-029。F3 で入口の CSRF の確認と合わせて決め直す）。
 
 - アプリの設定と束縛（D1 など）は `import { env } from "cloudflare:workers"` で読む。読むのはサーバーだけのコード（`*.server.ts` と `workers/`）。
 - F1 の画面は D1 にも外部にも問い合わせない。loader は root の1つ（オリジン・測定 ID・フラッシュ）と、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。
@@ -118,7 +118,7 @@ Cloudflare（nishinari-izakaya.net）
 ## 6. 多言語化（i18n）
 
 - 表示言語は、要求の URL の `?locale=` だけで決める。小文字の `ja`・`en` だけが有効で、ほか（無し・空・大文字・未知）は日本語。重複は最後の値。
-- サイト内のリンクは `LocaleLink` で作り、いつも `?locale=<表示言語>` を付ける。言語の切り替えは `locale` だけを置き換え、ほかのクエリを残す。
+- サイト内のリンクは `LocaleLink` で作り、いつも `?locale=<表示言語>` を付ける。言語の切り替えは `locale` だけを置き換え、ほかのクエリと `#` を残す（`#` はサーバーに届かないので、ブラウザで動き出した後に付ける）。
 - 訳語は自前の型付き辞書（`app/i18n/`）。`ja.ts` が正、`en.ts` は `satisfies Messages` で、キーの欠けは型エラー。画面では `useT()` で `t.header.login` のように読む。キーは現行の訳語のキーを引き継ぐ。
 - 文言に値を差し込む必要が出たら、辞書の値に関数を許す（F3 以降で決める）。
 - 日本語だけのもの: 規約・プライバシーポリシーの本文（`app/content/`）。英語の画面では本文を囲む要素に `lang="ja"` を付ける（逆に、日本語の画面の英語だけの文言には `lang="en"`）。店名・タグ・紹介文などのデータの扱いは Q-006 の決定に従う（F4・F5）。
@@ -163,7 +163,7 @@ Cloudflare（nishinari-izakaya.net）
 
 - Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む見込み（`console.log` の行の付加情報に要求の URL が付かないことを、F1 のマージの後に staging で確かめる。付くなら F4 の前に方式を決め直す）。
 - Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない）、`colo`、`country` だけ。
-- サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の内部のエラー（404・405 など）は、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
+- サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の 4xx（405 など）と他のオリジンからの要求の拒否（400）は、サーバーの失敗ではないので出さない（状態コードは要求のログに残る）。React Router の内部のエラーで 5xx のものは、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
 - 定期の処理（F2）のログも同じ決まりに従う（件数と合否だけ。店名などの値は出さない）。
@@ -186,7 +186,9 @@ Cloudflare（nishinari-izakaya.net）
 - 本番だけで Google アナリティクス 4 を読み込む（E2E の環境では、偽の測定 ID で読み込み、Google への通信を止めて回数を数える）。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。エラーページでは読み込まず、送らない（現行どおり）。
 - GA の管理画面の「ブラウザの履歴イベントに基づくページの変更」はオフにする（Nao。P7 の前）。
 - 読み込めなくても画面は止まらない。
-- 作り: `<head>` の `gtag.js` と設定は root の `Layout` が出し（エラーページでは出さない）、page_view は root の `App` の `Analytics`（`app/components/analytics.tsx`）が送る。最初に開いたのがエラーページでも、サイト内のリンクで移った先から送る（そのときは `Analytics` が gtag を用意する）。
+- 作り: `<head>` の `gtag.js` と設定は root の `Layout` が出し（エラーページでは出さない）、page_view は root の `App` の `Analytics`（`app/components/analytics.tsx`）が送る。最初に開いたのがエラーページでも、サイト内のリンクで移った先から送る（そのときは `Analytics` が gtag を用意する。React が足す `gtag.js` と重ならないよう、同じ `<script>` があれば足さない）。
+- **F4 以降への注意**: page_view の `page_location` には、URL のクエリ全体を入れて Google に送る。検索語や利用者の緯度経度を URL に載せる画面では、送る前に、許可したクエリだけに絞る（憲法 III）。
+- サイト内の移動のたびに、root の `loader` のために Worker への要求が1回ある（Free の1日 10 万件の枠に数える）。
 
 ## 11. テストの基盤
 
@@ -233,4 +235,4 @@ Cloudflare（nishinari-izakaya.net）
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
-| 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した |
+| 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した。独立したコードのレビューを受けて、他のオリジンからの要求の 400（D-029）、失敗のログに 4xx を出さないこと、言語の切り替えの `#`、計測の F4 への注意を足した |

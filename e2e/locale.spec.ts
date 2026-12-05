@@ -51,6 +51,13 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+// # はサーバーに届かないので、サーバーで描いたリンクには無い。ブラウザで動き出した後に足す（contracts/locale.md）
+test("ページ全体を読み込んだときも、JP / EN のリンクに # が残る（JavaScript あり）", async ({ page }) => {
+  await open(page, "/terms?locale=ja#sec");
+  await expect(header(page).getByRole("link", { name: "EN", exact: true })).toHaveAttribute("href", "/terms?locale=en#sec");
+  await expect(header(page).getByRole("link", { name: "JP", exact: true })).toHaveAttribute("href", "/terms?locale=ja#sec");
+});
+
 test.describe("未知の言語の指定は日本語で、エラーにしない（D-009、S-05）", () => {
   for (const query of ["?locale=fr", "?locale=EN", "?locale=", "?locale=%3Cscript%3E", "?locale[]=en"]) {
     test(`/${query}`, async ({ page }) => {

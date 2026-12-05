@@ -279,3 +279,17 @@ T036 app/routes/home.tsx（T035 の SiteFooter を使うので、T035 の後に�
 ## Phase 8: Convergence
 
 - [X] T071 `e2e/static-pages.spec.ts` の問い合わせの確認に、メールアドレスの欄の `autocomplete="email"` を確かめる行を足す（D-027。2026-12-05 に承認） per FR-015 (partial)（結果: 2026-12-05、足した。属性を外すと失敗することを確かめた）
+
+## Phase 9: 独立したコードのレビューへの対応（関門2）
+
+2026-12-05 に、作っていないサブエージェントがコードをレビューした（HIGH 0、MEDIUM 1、LOW 6）。結果と対応は PR の本文に書く。テストを先に書き、失敗を確かめてから直した。
+
+- [X] T072 トップのカードのフォーカスの輪を、写真の上でも見える二色にする（MEDIUM-1。WCAG 2.4.7・1.4.11、技法 C40）: テスト `test/node/contrast.test.ts`（2色の間が 9:1 以上）と `e2e/top.spec.ts`（キーボードで移ると二色の輪）→ `app/app.css`（`--photo-focus`・`--photo-focus-shadow`）、`app/routes/home.tsx`
+- [X] T073 最初にエラーページを開いてから移ったとき、gtag.js の `<script>` が2つにならないようにする（LOW-2）: テスト `e2e/head-and-analytics.spec.ts` → `app/components/analytics.tsx`
+- [X] T074 ページ全体を読み込んだときも、JP / EN のリンクに `#` を残す（LOW-3。ブラウザで動き出した後に付ける。JavaScript が無いときは消える）: テスト `e2e/locale.spec.ts` → `app/components/locale-link.tsx`、`contracts/locale.md`
+- [X] T075 失敗のログに、サーバーの失敗でないもの（405 などの 4xx と、他のオリジンからの要求の拒否）を出さない（LOW-5）: テスト `test/request-log.test.ts` → `workers/request-log.ts`、`contracts/http.md`、`data-model.md` の `ErrorLog.status`
+- [X] T076 React Router の仕組みによる違い（他のオリジンからの要求の 400、画面のデータの URL。LOW-4・LOW-6）を、`contracts/http.md` と差分台帳 D-029（承認待ち）に書き、400 にもセキュリティヘッダーが付くことを `e2e/headers.spec.ts` で確かめる。直すのは F3（入口の CSRF の確認と action を作るとき）
+- [X] T077 雛形と途中の残りを片づける（LOW-7）: `test/i18n.test.ts` の早く抜ける行、`react-router.config.ts` の雛形のコメント。`app/components/ui/card.tsx`・`alert.tsx` は、F3 以降で使うので残す
+- [X] T078 `docs/architecture.md` に、計測の `page_location` がクエリ全体を送ること（F4 以降で絞る）と、サイト内の移動ごとに Worker への要求が1回あることを書く（レビューの注記）
+- [ ] T079 （Nao）D-029 を承認するか、直してほしいところを PR に書く
+- [ ] T080 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く

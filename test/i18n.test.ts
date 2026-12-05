@@ -74,12 +74,8 @@ describe("訳語の辞書（data-model.md の Messages）", () => {
   });
 
   it("「Welcome to DEEP OSAKA」は日本語の辞書でも英語（Q-007）", () => {
-    // 辞書にトップの訳語が入るのは US1（T034）。それまでは確かめない
-    const ja = messages.ja as unknown as { static_pages?: { top?: { welcome?: string } } };
-    const en = messages.en as unknown as { static_pages?: { top?: { welcome?: string } } };
-    if (ja.static_pages?.top?.welcome === undefined) return;
-    expect(ja.static_pages.top.welcome).toBe("Welcome to DEEP OSAKA");
-    expect(en.static_pages?.top?.welcome).toBe("Welcome to DEEP OSAKA");
+    expect(messages.ja.static_pages.top.welcome).toBe("Welcome to DEEP OSAKA");
+    expect(messages.en.static_pages.top.welcome).toBe("Welcome to DEEP OSAKA");
   });
 });
 

@@ -50,6 +50,7 @@ export default function Home() {
 /**
  * 写真の背景つきのカード。リンクの名前（aria-label）はカードの見出しと同じ文言（現行の aria-label の直書きを訳語に。D-007）、
  * 説明は aria-describedby で読み上げる。
+ * フォーカスの輪は、明るい輪（outline）を暗い輪（box-shadow）で挟む二色にする（写真の上でも見える。app/app.css の --photo-focus）。
  */
 function TopCard(props: { to: string; photoClassName: string; title: string; description: string }) {
   const descriptionId = useId();
@@ -60,7 +61,7 @@ function TopCard(props: { to: string; photoClassName: string; title: string; des
       aria-describedby={descriptionId}
       className={cn(
         props.photoClassName,
-        "flex min-h-36 flex-col justify-end overflow-hidden rounded-xl bg-cover bg-center p-3 shadow-xl ring-1 ring-white/20 transition-transform hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-2 md:min-h-52 md:p-6",
+        "flex min-h-36 flex-col justify-end overflow-hidden rounded-xl bg-cover bg-center p-3 shadow-xl ring-1 ring-white/20 transition-transform hover:-translate-y-0.5 focus-visible:shadow-[0_0_0_6px_var(--photo-focus-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-photo-focus md:min-h-52 md:p-6",
       )}
     >
       <div className="rounded-md bg-photo-scrim p-2 md:p-3">

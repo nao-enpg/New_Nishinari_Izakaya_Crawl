@@ -148,6 +148,8 @@ test.describe("計測（GA4。e2e の環境）", () => {
     await page.getByRole("main").getByRole("link", { name: "トップへ戻る", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to DEEP OSAKA");
     await expect.poll(() => countPageViews(page)).toBe(1);
+    // gtag.js の <script> は1つだけ（React が足すものと、analytics.tsx が足すものが重ならない）
+    await expect(page.locator('script[src^="https://www.googletagmanager.com/gtag/js"]')).toHaveCount(1);
   });
 
   test("gtag.js が読み込めなくても、画面の表示と移動は止まらない", async ({ page }) => {

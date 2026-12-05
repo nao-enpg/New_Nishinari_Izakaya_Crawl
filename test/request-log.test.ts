@@ -2,7 +2,7 @@
 // 出してよいのは許可した項目だけ。クエリ・Cookie・Authorization・本文などは、どこにも出さない。
 import { describe, expect, it } from "vitest";
 
-import { buildErrorLog, buildRequestLog, formatErrorLog, formatRequestLog } from "../workers/request-log";
+import { buildErrorLog, buildRequestLog, formatErrorLog, formatRequestLog, logError } from "../workers/request-log";
 
 const SECRET_COOKIE = "session=SECRET_SESSION_VALUE; _ga=GA1.1.SECRET_GA";
 const SECRET_AUTH = "Bearer SECRET_ID_TOKEN";
@@ -92,6 +92,25 @@ describe("失敗のログ（data-model.md の ErrorLog）", () => {
     const log = buildErrorLog(new Request("https://example.com/"), "token=SECRET");
     expect(log).toEqual({ type: "error", path: "/", status: 500, name: "string" });
     expect(formatErrorLog(log)).not.toContain("SECRET");
+  });
+
+  it("サーバーの失敗でないもの（405 などの 4xx と、他のオリジンからの POST の拒否）は出さない（状態コードは要求のログに残る）", () => {
+    const lines: string[] = [];
+    const write = (line: string) => lines.push(line);
+    const request = new Request("https://example.com/contact", { method: "POST" });
+    logError(request, { status: 405, statusText: "Method Not Allowed", internal: true, data: "x" }, write);
+    // React Router 8.5.3 の lib/actions.ts（throwIfPotentialCSRFAttack）が投げる2つの文言。応答は 400
+    logError(request, new Error("`origin` header is not a valid URL. Aborting the action."), write);
+    logError(
+      request,
+      new Error("The `request.url` origin does not match `origin` header from a forwarded action request. Aborting the action."),
+      write,
+    );
+    expect(lines).toEqual([]);
+
+    logError(request, { status: 500, statusText: "Internal Server Error", internal: true, data: "x" }, write);
+    logError(request, new Error("loader failed"), write);
+    expect(lines).toHaveLength(2);
   });
 
   it("項目は ErrorLog の6つまで", () => {

@@ -189,4 +189,11 @@ describe.each([
     const ratio = contrast(color(pair.text), ground);
     expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(pair.largeOnly ? 3 : 4.5);
   });
+
+  // 写真の上のフォーカスの輪（トップのカード）: 明るい輪を暗い輪で挟む二色の輪（WCAG 2.1 の 2.4.7・1.4.11、技法 C40）。
+  // 2色の間が 9:1 以上なら、写真がどんな色でも、どちらかの輪が写真に対して 3:1 以上になる
+  it("写真の上のフォーカスの輪: --photo-focus と --photo-focus-shadow の間が 9:1 以上", () => {
+    const ratio = contrast(color("photo-focus"), color("photo-focus-shadow"));
+    expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(9);
+  });
 });

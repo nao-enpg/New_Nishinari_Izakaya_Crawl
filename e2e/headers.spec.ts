@@ -36,6 +36,15 @@ test.describe("画面（Worker の応答）", () => {
       expectSecurityHeaders(response, path);
     });
   }
+
+  // React Router が、他のオリジンからの GET・HEAD 以外の要求を、画面に渡す前に 400 で拒む（D-029）。そこにもヘッダーが付く
+  for (const origin of ["https://evil.example", "x"]) {
+    test(`他のオリジンからの POST（Origin: ${origin}）は 400 で、ヘッダーが付く`, async ({ request }) => {
+      const response = await request.post("/contact", { headers: { Origin: origin }, form: { a: "1" } });
+      expect(response.status()).toBe(400);
+      expectSecurityHeaders(response, `POST /contact（Origin: ${origin}）`);
+    });
+  }
 });
 
 const STATIC_FILES = [

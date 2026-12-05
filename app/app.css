@@ -35,6 +35,8 @@
   --color-header: var(--header-background);
   --color-photo-scrim: var(--photo-scrim);
   --color-photo-foreground: var(--photo-foreground);
+  --color-photo-focus: var(--photo-focus);
+  --color-photo-focus-shadow: var(--photo-focus-shadow);
   --color-flash-success: var(--flash-success);
   --color-flash-success-foreground: var(--flash-success-foreground);
   --color-flash-danger: var(--flash-danger);
@@ -79,6 +81,9 @@
   /* 写真の上の文字（トップの見出し・説明・カード、問い合わせの枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
   --photo-scrim: oklch(0.19 0.035 262 / 0.72);
   --photo-foreground: oklch(0.98 0.01 250);
+  /* 写真の上のフォーカスの輪（トップのカード）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
+  --photo-focus: oklch(0.98 0.01 250);
+  --photo-focus-shadow: oklch(0.19 0.035 262);
   /* フラッシュ（種類ごとの地と文字） */
   --flash-success: oklch(0.95 0.05 155);
   --flash-success-foreground: oklch(0.38 0.1 155);
