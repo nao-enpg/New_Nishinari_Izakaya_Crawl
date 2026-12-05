@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 を作業中**（2026-12-05 に specify。spec は [specs/001-foundation](../specs/001-foundation/spec.md)、ブランチは `claude/busy-turing-qetrqu`）。次は clarify（Nao への質問） |
+| P4 機能ごとの開発 | **F1 を作業中**（2026-12-05 に specify・clarify・plan。spec は [specs/001-foundation](../specs/001-foundation/spec.md)、ブランチは `claude/busy-turing-qetrqu`）。全体の設計の最初の版を [architecture.md](architecture.md) に書いた。次は checklist と tasks、下書きの PR（関門1。Nao が plan の選択 S-01〜S-08 を承認し、チェックリストに印を付ける） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -154,7 +154,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始めた（specify 済み。次は clarify）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 は 2026-12-05 に始めた（specify・clarify・plan 済み。次は checklist と tasks、関門1の下書きの PR）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
