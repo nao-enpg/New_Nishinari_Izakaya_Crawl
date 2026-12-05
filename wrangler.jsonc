@@ -18,6 +18,13 @@
 		"enabled": true
 	},
 	"upload_source_maps": true,
+	// PoC（T12）: Firebase の設定（秘密情報ではない）。空のときはログインを無効にする。vars は env に継承されないので、env ごとに書く
+	"vars": {
+		"FIREBASE_PROJECT_ID": "",
+		"FIREBASE_AUTH_DOMAIN": "",
+		"FIREBASE_API_KEY": "",
+		"SITE_ORIGIN": "http://localhost:5173"
+	},
 	"d1_databases": [
 		{
 			"binding": "DB",
@@ -29,6 +36,12 @@
 	"env": {
 		"staging": {
 			"name": "nishinari-next-staging",
+			"vars": {
+				"FIREBASE_PROJECT_ID": "nishinari-stg",
+				"FIREBASE_AUTH_DOMAIN": "nishinari-stg.firebaseapp.com",
+				"FIREBASE_API_KEY": "AIzaSyArTw7tfqZz3DWi-bth0l1ES453dKBaMRY",
+				"SITE_ORIGIN": "https://nishinari-next-staging.nishinari-izakaya-stg.workers.dev"
+			},
 			// staging は noindex とアクセス制限を付ける（P6）
 			"d1_databases": [
 				{
