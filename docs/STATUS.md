@@ -1,16 +1,16 @@
-# 進捗（2026-12-04 時点）
+# 進捗（2026-12-05 時点）
 
-詳細な工程は [plan.md](plan.md)（v0.6）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
+詳細な工程は [plan.md](plan.md)（v0.6.1）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
 ## 今どこにいるか
 
 | 工程 | 状態 |
 | --- | --- |
 | P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
-| P1 調査 | 台帳・差分台帳・技術検証の一部・費用の試算・旧 DB の調査は済み。**Nao のレビュー（T1）と、アカウントや実機が要る検証（T12〜T14）が残り** |
-| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 の PR の案） |
-| P3 憲法と ROADMAP | 案ができた（2026-12-04）: 憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。**Nao の PR での承認待ち** |
-| P4〜P8 | 未着手。P4（F1〜F6）は P3 の PR のマージと T1 の後 |
+| P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
+| P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
+| P3 憲法と ROADMAP | **Nao が承認した（2026-12-05、PR #5 の16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。PR #5 のマージで完了 |
+| P4〜P8 | 未着手。P4（F1〜F6）は P3 の PR のマージの後、Nao の指示（T18）で始める |
 
 Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
@@ -24,12 +24,14 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - リポジトリは nao-enpg/New_Nishinari_Izakaya_Crawl（public）。
   - CI（`.github/workflows/ci.yml`）: 型チェック・禁止パターン・テスト・ビルド、旧 DB 用の SQL。**自動では動かない**（2026-12-04 から。Actions の画面から手動で実行する。デプロイの前には自動で呼ばれる）。
   - デプロイ: **staging も本番も Actions の画面から手動**（`deploy-staging.yml` / `deploy-production.yml`）。手順は `scripts/deploy.sh`（ビルド → D1 マイグレーション → デプロイ）。本番は main からだけ。
-- **P1（一部）**
-  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.4。v0.4 は P3 で「機能」の列を ROADMAP に合わせたもの）
+- **P1**（2026-12-05 完了。実機や API が要る検証 T12〜T14 は後で行う）
+  - Nao のレビュー（T1、2026-12-05）: 全部おすすめどおり。差分台帳の承認待ち 31 件と A-002 を承認、C-004 は手入力の URL を D1 に移さない、多言語化は自前の型付き辞書、費用の見込み（月 500 PV、月額 $5 程度）で進める。[review/p1-review.md](review/p1-review.md)
+  - 現行仕様台帳（[legacy/](legacy/README.md)）と差分台帳（[deviations.md](deviations.md)、v0.5。v0.4 は P3 で「機能」の列を ROADMAP に合わせたもの。v0.5 は T1 の返事を反映したもの）
   - 技術検証 h の画面試作（ブランチ `poc/ui`）。配色は「藍」、ライト／ダークは OS の設定に合わせると決まった
   - ローカルの技術検証 a・b・c・f・g と、d のサーバー側（ID トークンの検証、公開鍵の取得、旧ユーザーとの紐付け、セッション、CSRF 対策、`/__/auth` の中継）。[poc/2026-11-14-local-poc.md](poc/2026-11-14-local-poc.md)。試作はブランチ `poc/local`
   - 旧 DB の調査（2026-12-04 実行。結果は [legacy/db-survey.md](legacy/db-survey.md)）: データは約 900 行で、重複・孤立・NULL の並び順は無い。ユーザー 18 人は全員 Google と紐付けられる（パスワードのユーザーは 0 人）。全角英字の検索（Q-009）は現行と差が無い。店 185 件すべての URL に CID がある。SQL と手順は [../scripts/legacy-db/README.md](../scripts/legacy-db/README.md)
   - 費用の試算 v0.2（[poc/2026-11-14-cost-estimate.md](poc/2026-11-14-cost-estimate.md)）: 月 500 PV 程度の見込みで、月額はほぼ Workers の $5
+- **P3**（2026-12-05 承認、PR #5）: 憲法 v1.0.0、[ROADMAP.md](../ROADMAP.md)、spec-kit の調査、別のエージェントのレビュー3回（[review/constitution-review.md](review/constitution-review.md)、[review/roadmap-review.md](review/roadmap-review.md)、[review/p3-consistency/](review/p3-consistency/README.md)）、マージの後の確認の記録の置き場（[staging-checks.md](staging-checks.md)）
 - **P2（一部）**: 移行の下準備の道具（[../scripts/migrate/README.md](../scripts/migrate/README.md)）
   - 旧 DB からの書き出し（`scripts/legacy-db/export.ts`。読み取り専用、必要な列だけ）
   - テイクアウトの保存済みリストとの突き合わせ（CID、なければ店名）。Nao が確認する表を作る
@@ -57,6 +59,12 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 | 2026-12-04 | CI は自動で動かさない。必要なときに Actions の画面から手動で実行する（デプロイの前には自動で呼ばれる） | `ci.yml`、CLAUDE.md「デプロイ」 |
 | 2026-12-04 | 道具を最新の安定版に上げる（Node 26 / pnpm 12 / TypeScript 6.0 / spec-kit 1.4.7）。TypeScript 7 は typescript-eslint が対応するまで見送る | CLAUDE.md「技術スタック」、plan.md「固定する主な版」 |
 | 2026-12-04 | 開発はクラウドのセッションで続ける（PC への引っ越しはしない）。Nao の PC は Windows 10（x64）で、PC で動かす移行の道具は Node だけで動かす（psql・bash・python3 を使わない） | scripts/migrate/README.md |
+| 2026-12-05 | P1 のレビュー（T1）は全部おすすめどおり。差分台帳の承認待ち 31 件と A-002（アプリ内ブラウザの案内を出す）を承認。C-004 は手入力の URL を D1 に移さない。多言語化は自前の型付き辞書（技術検証 g）。費用の見込み（月 500 PV、月額 $5 程度）で進める | [review/p1-review.md](review/p1-review.md)、差分台帳 v0.5 |
+| 2026-12-05 | P3 の PR（#5）の16項目をすべておすすめどおりに決めた。憲法 v1.0.0（承認日 2026-12-05）と ROADMAP.md を確定 | PR #5、[review/p3-consistency/](review/p3-consistency/README.md) |
+| 2026-12-05 | 進め方: マージした機能の spec は書き換えない（flow-forward。全体の設計は `docs/architecture.md` を正とする）。analyze は CRITICAL・HIGH を 0 にし、MEDIUM は直すか理由を書く（LOW は任意）。converge は Converged か、残りが LOW だけで理由を書く。チェックリストは1機能1ファイル・20項目前後で、Nao が下書きの PR で印を付け、Claude が写す。機能のブランチは specify を始めたセッションのもの。マージの後の確認は `docs/staging-checks.md` に書く | 憲法の手順の節、plan.md 第2章、CLAUDE.md |
+| 2026-12-05 | spec-kit の日本語化（#3）: speckit-ja は入れない。テンプレートは訳さず、本文を日本語で書く | 憲法、Issue #3 |
+| 2026-12-05 | データ: メールアドレスの扱いは F2 の clarify で決める。自前のデータは Nao が入力した値で、Places API の応答の値はそのまま保存しない。CID は D1 に入れない。D-015 はアプリの入力の検証で持つ。参照の動作と表の作り直しの手順は F2 の plan で試してから決める。マイグレーションの SQL は作業環境で作れるようにする（T27） | 憲法 II・IV、ROADMAP.md の F2 |
+| 2026-12-05 | 実機の確認（T12・T14）は、main から切った試作用のブランチ（`poc/staging`。マイグレーションを含めない）を staging に出して行う。F6 の費用の上限は F6 の clarify で聞く | 下の T12・T14、ROADMAP.md |
 
 ## 終わっていないこと
 
@@ -66,7 +74,6 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 | 番号 | 誰 | タスク | 終わると |
 | --- | --- | --- | --- |
-| T1 | Nao | P1 のレビューに返事する（[review/p1-review.md](review/p1-review.md)。判断が要るところだけを、おすすめ付きで集めてある。「全部おすすめどおり」か、違う項目だけを返事する） | **P1 が完了** |
 | T2 | Nao | PC を main の最新にする: `git pull` のあと `pnpm install`（pnpm は 10.28 のままでも、`packageManager` を読んで 12.26.0 に自動で切り替わる） | ― |
 | T3 | Nao | GitHub のブランチを消す: `p1/remaining`・`docs/legacy-db-survey`・`p2/prep`・`chore/toolchain-upgrade`（どれも main に取り込み済み）と、P3 の PR のマージの後に `claude/busy-turing-qetrqu`。Claude の作業環境からは削除が拒否される | ― |
 | T4 | Nao | テイクアウトで保存済みリストの CSV が作れなかった（2026-12-04）ときの状況を、Claude に伝える | T15 に進める |
@@ -126,28 +133,27 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 
 | 番号 | タスク | メモ |
 | --- | --- | --- |
-| T18 | P3 の PR を見て、承認する。そのあと P4（F1〜F6 を [ROADMAP.md](../ROADMAP.md) の順に1つずつ）を指示する | P3 は 2026-12-04 に案ができた。PR に、Nao が決めることをおすすめ付きでまとめてある（[#3](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/3) の日本語化を含む）。F1 の specify は T1 の後 |
+| T18 | P4（F1〜F6 を [ROADMAP.md](../ROADMAP.md) の順に1つずつ）を指示する | P3 は 2026-12-05 に承認した（PR #5）。F1 の specify は、PR #5 のマージの後に Nao の指示で始める |
 | T19 | [#4](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/4) CI の設計しなおし | 中身は未定。CI で E2E を動かすのは F1、schema と migrations の食い違いの検査は F2、テスト用ログインのビルドの検査は F3 で足す（T19 を待たない） |
 | T20 | [#2](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/2) 掃除して新しいリポジトリに引っ越す | 「準備完了」の段階で。時期は Nao が決める（案: P5 の後、P6 の前）。引っ越すと T9 と environment `legacy-db` をやり直す。前提は動作確認とセキュリティの検査 |
 | T21 | P5〜P8: 統合検証、staging での受け入れと公開リハーサル、本番公開（現行サイトは停止中なので新規公開）、運用 | ― |
 | T22 | （任意、Nao）GA4 の数字 | 月 500 PV の見込みの確認用 |
 | T25 | （Nao → Claude）staging での CPU 時間の実測（SSR＋Prisma） | F4 のマージの後。結果は `docs/staging-checks.md` |
 | T26 | （Nao、P7 の前）本番の準備 | PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ）、Firebase の同意画面の公開ステータスを「本番」にする |
-| T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **F2 の specify までに要る**。P3 の PR の案: この作業環境の通信先に `binaries.prisma.sh` を足し（Nao が承認の画面で許可）、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら、CI に SQL を作る手動のジョブを足す |
+| T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **F2 の specify までに要る**。P3 で決定: この作業環境の通信先に `binaries.prisma.sh` を足し（Nao が承認の画面で許可）、F1 の間に `prisma migrate diff` が SQL を出すかを確かめる。だめなら、CI に SQL を作る手動のジョブを足す |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
 機能ごとに、どこで決めるかは [ROADMAP.md](../ROADMAP.md) の各機能の「clarify で聞く」「plan で比べて、関門1で Nao が承認」に書いてある。
 
 - ログインをリダイレクト方式とポップアップ方式のどちらにするか（F3 の plan。T12 のあと）
-- 多言語化のライブラリ（F1 の plan。T1 で決まっていなければ）と、ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
+- ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
 - 保存済みリストから外れた店のページの扱い（F4 の clarify。旅程表に入っているときの表示は F5）
-- メールアドレスを D1 に入れるか、いつまで持つか（F2 の clarify に前倒しする案。P3 の PR で Nao が決める）。セッションの期間（F3 の clarify）
-- マイグレーションの SQL を作る場所（T27）、CID を D1 に入れるか（案: 入れない）、D-015 を DB の制約にするか（案: アプリの入力の検証で持つ）。どれも P3 の PR で Nao が決める
+- メールアドレスを D1 に入れるか、いつまで持つか（F2 の clarify）。セッションの期間（F3 の clarify）
+- 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
-- spec-kit の日本語化のやり方（#3。P3 の PR の案は「テンプレートは訳さず、本文を日本語で書く」）
 
-**流れ**: Nao がすぐできるのは T1〜T4 と T18（P3 の PR）。T1 で P1 が、T7〜T10 で P0 が終わる。F1 の specify は、P3 の PR のマージと T1 の後。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4 と、T7 からの外部の準備。T7〜T10 で P0 が終わる。F1 の specify は、P3 の PR のマージの後に Nao の指示（T18）で始める。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
