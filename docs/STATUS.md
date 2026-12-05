@@ -6,13 +6,13 @@
 
 | 工程 | 状態 |
 | --- | --- |
-| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。**Cloudflare の準備と staging への初回デプロイが残り（T7〜T10）** |
+| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。Cloudflare の準備（T7〜T9）と staging への初回デプロイ（T10 の前半）は済んだ（2026-12-05）。**残りは、Cloudflare Access で staging を自分だけに絞ること（T10 の最後）。済めば P0 が完了** |
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **Nao が承認した（2026-12-05、PR #5 の16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。PR #5 のマージで完了 |
 | P4〜P8 | 未着手。P4（F1〜F6）は P3 の PR のマージの後、Nao の指示（T18）で始める |
 
-Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロイは、まだ一度も実行していない。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
+Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
 
 ## 終わったこと
 
@@ -91,10 +91,10 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
 
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
-| T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― **（2026-12-05 時点: D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg` は済み。**有料プランの加入は先送り**）** |
-| T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR のマージを待つ）** |
-| T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 |
-| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了** |
+| T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― **（2026-12-05 済み。D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg`。有料プランの加入は先送り）** |
+| T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR #8）** |
+| T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 **（2026-12-05 済み）** |
+| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了**（2026-12-05: デプロイは成功し、画面も Nao が確認した。残りは Access。手順は Workers & Pages → `nishinari-next-staging` → Access タブ → All traffic、ポリシーは Cloudflare account。初めてなら先に Zero Trust の組織を作る（Free プラン。カードの登録は要るが請求はされない）） |
 | T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） |
 | T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 |
 | T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） |
@@ -110,7 +110,7 @@ Actions の履歴（2026-12-04）: 旧 DB の調査は実行済み。デプロ�
   - **Account API Token**（Manage Account → Account API Tokens。My Profile ではない）を作る。ひな形「Edit Cloudflare Workers」に「Account → D1 → Edit」を足し、対象をこのアカウントと nishinari-izakaya.net に絞る。IP の制限は付けない。
   - アカウント ID を控える。workers.dev のサブドメインがあるか確かめる。
   - **トークンの権限は最小にする**（2026-12-05）: Account → Workers Scripts（Editor）・D1 Write・Account Settings Read だけ。KV・R2・Pages・Workers CI・Containers などと、ゾーンの Workers Routes Write は付けない（Routes Write はカスタムドメインを付ける P7 で足す）。
-  - **新しい Worker を `wrangler deploy` で作るには、Workers プロダクトの Admin が要る**（公式の Workers「Roles and permissions」。Editor は既存の Worker の更新だけ）。初回の「Deploy staging」の間だけトークンを Workers Admin にして、Worker ができたら Editor に戻す。production の Worker を作る P7 の初回デプロイの前にも、同じことをする。
+  - **新しい Worker を `wrangler deploy` で作るには、Workers プロダクトの Admin が要る**（公式の Workers「Roles and permissions」。Editor は既存の Worker の更新だけ）。初回の「Deploy staging」の間だけトークンを Workers Admin にして、Worker ができたら Editor に戻す（staging の Worker は 2026-12-05 に作成し、トークンは Editor に戻した。いまの権限は Workers Editor・D1 Write・Account Settings Read）。production の Worker を作る P7 の初回デプロイの前にも、同じことをする。
 - **T8**: `database_id` は秘密情報ではない。2026-12-05 に Nao が伝えた値で、Claude が `wrangler.jsonc` の仮の値を置き換えた（main への小さな PR）。マージしてから T10 を実行する（仮の値のままだと D1 のマイグレーションで失敗する）。
 - **T9**: environment `staging` と `production` に、secret `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。`production` の Deployment branches は main だけにする（required reviewers は任意）。
 - **T11**: Firebase は Spark プランで、Google ログインを有効にし、承認済みドメインに staging のホスト名を足す。Identity Platform にアップグレードされていないことを確かめる。Firebase 側の OAuth クライアント（Google Cloud の「認証情報」）の承認済みリダイレクト URI に `https://<staging のホスト名>/__/auth/handler` を足し、同意画面のアプリ名を入れる（公開ステータスを「本番」にするのは T26）。Google Cloud は Places API (New)、Maps JS、Places UI Kit を有効にする。ブラウザ用キーは HTTP リファラーと API で制限する。サーバー用キーは API で制限する（ブラウザ用と分ける）。地図の Map ID を作る（F4 の地図のピンに要る）。予算アラートは任意。
