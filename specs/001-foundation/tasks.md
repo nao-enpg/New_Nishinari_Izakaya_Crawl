@@ -194,9 +194,9 @@ description: "Task list for F1 基盤と静的ページ"
 - [X] T065 [P] Worker の大きさと CPU の見積もりを確かめる: `pnpm exec wrangler deploy --dry-run --outdir <作業用のディレクトリ>`（`CLOUDFLARE_ENV=staging` でビルドしたもの）でバンドルの大きさを見て、PR に書く（research.md R-15。CPU の実測はマージの後に quickstart.md の5）（結果: 2026-12-05、アップロードの合計 886.52 KiB、gzip 197.08 KiB。Free の上限 3 MB の内）
 - [X] T066 雛形の残りを片づける（`app/routes/home.tsx` の仮の文言、Inter のフォントの読み込み、雛形の `ErrorBoundary` の英語の文言が残っていないこと）。`docs/deviations.md` に無い現行との違いを作っていないかを見直し、見つかったら台帳に足して Nao に聞く（結果: 雛形の残りは無し。問い合わせの見出しを h1 に、メールの欄に autocomplete を付けたことを D-027 として承認待ちで足し、PR で聞く）
 - [X] T067 quickstart.md の1〜3を流す（`pnpm typecheck`・`pnpm check:forbidden`・`pnpm test`・`pnpm build`・`pnpm test:e2e`・`pnpm screenshots`）
-- [ ] T068 撮影を PR に貼る: `specs/001-foundation/screenshots/` をコミットし、PR の説明に画面ごとの表で貼る（SC-008）
-- [ ] T069 （CI）gh で CI の手動の実行（ワークフロー「CI」、このブランチ）を起こし、流したコミットと結果（check・e2e・legacy-sql）を PR の説明に書く。起こせなければ Nao に Actions の画面での実行を頼む
-- [ ] T070 ROADMAP.md の F1 の行と、docs/STATUS.md の P4 の行を更新する（マージの PR で F1 の「状態」を完了にする）
+- [X] T068 撮影を PR に貼る: `specs/001-foundation/screenshots/` をコミットし、PR の説明に画面ごとの表で貼る（SC-008）（結果: 2026-12-05、32枚をコミット `c07b7b6` に入れた。本文に画像を32枚入れると GitHub への書き込みが拒まれたため、表は PR のコメント3つに分けて貼り、本文の10から案内した）
+- [X] T069 （CI）gh で CI の手動の実行（ワークフロー「CI」、このブランチ）を起こし、流したコミットと結果（check・e2e・legacy-sql）を PR の説明に書く。起こせなければ Nao に Actions の画面での実行を頼む（結果: 2026-12-05、`c07b7b6` で run 47523264636 が3つとも成功。PR の本文の6に書いた）
+- [X] T070 ROADMAP.md の F1 の行と、docs/STATUS.md の P4 の行を更新する（マージの PR で F1 の「状態」を完了にする）（結果: 2026-12-05、ROADMAP の F1 を「完了」にした。main に入るのはこの PR のマージのとき。STATUS の P4 は「実装が済み、関門2の待ち」）
 
 ---
 
