@@ -7,7 +7,7 @@
 
 - React Router 8.5（フレームワークモード、SSR）/ React 19.3 / Vite 8 / `@cloudflare/vite-plugin`
 - Tailwind CSS v4 + shadcn/ui
-- Cloudflare Workers（有料プラン）+ D1（`--location apac`）
+- Cloudflare Workers（本番は有料プラン。staging は F2 の staging の前まで Free でよい。`docs/STATUS.md` の T7）+ D1（`--location apac`）
 - Prisma 7.10.1（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）
 - 認証: Firebase Authentication（Google ログインのみ）+ `jose` によるサーバー側検証 + 自前セッション（D1）
 - テスト: Vitest 5.1（`@cloudflare/vitest-plugin` 1.10。旧名 `vitest-pool-workers` は非推奨）+ Playwright
