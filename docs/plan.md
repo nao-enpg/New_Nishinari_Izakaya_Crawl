@@ -4,7 +4,7 @@
 対象: [nao-enpg/Nishinari_Izakaya_Crawl](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl)（Rails 7.1）を TypeScript で作り直し、Cloudflare で公開する
 
 改訂履歴
-- v0.6.2（2026-12-05）: P0 の外部の準備（T7〜T11）で決まったことを反映した。Firebase は staging と本番で分ける、Maps のブラウザ用キーは Worker の secret からサーバーが HTML に入れる、日次クォータを Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける（2026-11-14 の「設けない」を改めた）、予算アラートは必須、本番用のキーと漏えい時の手順は P7 の前。Firebase の利用者数の上限（Identity Platform にアップグレードしたときの1日 3,000 人）を書き足した。
+- v0.6.2（2026-12-05）: P0 の外部の準備（T7〜T11）で決まったことを反映した。Firebase は staging と本番で分ける、Maps のブラウザ用キーは Worker の secret からサーバーが HTML に入れる、日次クォータを Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける（2026-11-14 の「設けない」を改めた）、予算アラートは必須、本番用のキーと漏えい時の手順は P7 の前。Firebase の利用者数の上限（Identity Platform にアップグレードしたときの1日 3,000 人）を書き足した。T12（ログイン）と T13（Places UI Kit の部品）の staging での結果を書いた。
 - v0.6.1（2026-12-05）: P3 の PR の決定（16項目、全部おすすめどおり）と、P1 のレビュー（T1）の返事を第4章に反映した。
 - v0.6（2026-12-04）: ROADMAP.md のレビューを反映し、第4章の決める時期を直した（ライブラリは plan、外れた店のページは F4、メールアドレスは F2）。P3 で憲法（`.specify/memory/constitution.md`）と `ROADMAP.md` を作り、整合性レビュー（5つの観点）を反映した。F1〜F6 の表は ROADMAP.md に移した。その際に v0.5 の表から4点を変えた（マイページの一覧を F4・F5 へ、F5 の依存に F4、F2 の写真の取得口を外す、P2 の残りを F2 で行う。理由は ROADMAP.md「plan.md v0.5 の表からの変更」。P3 の PR で Nao が承認した）。F1 の plan（システム全体の設計）は P4 の F1 で作る。P4 のサイクルを憲法の関門に合わせた（analyze の止め方、チェックリストの印、E2E の範囲、staging での確認はマージの後）
 - v0.2: Hotwire をやめ、React Router v8＋shadcn/ui に変更
@@ -226,10 +226,10 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
    - c. 並べ替えを `env.DB.batch()` で書き、途中で失敗したときに巻き戻ることをテストで再現する。
    - d. Firebase の Google ログインの一連の流れ
      - `/__/auth/*` の中継: 中継先は実際の authDomain にする。リダイレクトは自分でたどらずブラウザへ返す。キャッシュしない。セキュリティヘッダーを上書きしない。自ドメインの Cookie を転送しない。
-     - リダイレクト方式とポップアップ方式を、iPhone の Safari と Android の Chrome で試す。
+     - リダイレクト方式とポップアップ方式を、iPhone の Safari と Android の Chrome で試す（**2026-12-05 済み**: 両方の端末で両方式とも成功。`staging-checks.md` の T12）。
      - ID トークンを検証し、セッションを作る口で CSRF 対策と auth_time の確認をする。
      - 旧ユーザーとの紐付け（Google アカウントの ID）。
-   - e. Places API (New) の Text Search・Place Details・写真の取得を Workers から呼べるか。テイクアウトの URL にある CID と、`googleMapsUri` の cid で照合できるか。
+   - e. Places API (New) の Text Search・Place Details・写真の取得を Workers から呼べるか。テイクアウトの URL にある CID と、`googleMapsUri` の cid で照合できるか。（**2026-12-05**: Places UI Kit の部品は staging の実機で出た。ブラウザ用キーの API の制限は2つで足りた。Text Search と CID の照合は残り。`staging-checks.md` の T13）
    - f. `useFetcher` でお気に入りと並べ替えを作り、楽観的更新が自然に動くか。スマホのタッチ操作でドラッグ＆ドロップが動くか。
    - g. 多言語化の方式（`?locale=` を維持できるか）。ライブラリの版が衝突しないか。
    - h. shadcn/ui で画面を1枚作り、見た目の方向性を Nao と合わせる。
@@ -321,7 +321,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 | 新リポジトリの名前 | **決定（P0）**: nao-enpg/New_Nishinari_Izakaya_Crawl（もう一度の引っ越しは T20、Issue #2） |
 | nishinari-izakaya.net の DNS の管理先 | **確認済み（2026-11-14）**: 旧サイトのときから Cloudflare で管理している |
 | 旧 DB からデータを取り出す場所（Nao の PC か GitHub Actions か） | **決定（2026-12-04）**: Nao の PC（個人データを手元から出さない）。手順は `scripts/migrate/README.md` |
-| ログインをリダイレクト方式にするか、ポップアップ方式にするか | F3 の plan（実機での確認 T12 の後） |
+| ログインをリダイレクト方式にするか、ポップアップ方式にするか | F3 の plan。T12 は 2026-12-05 に済み（iPhone の Safari と Android の Chrome で、両方式とも成功）。使い勝手と作りの簡単さで比べる |
 | 多言語化とドラッグ＆ドロップのライブラリ | 多言語化は**決定（2026-12-05、T1）**: 自前の型付き辞書（技術検証 g）。ドラッグ＆ドロップは F5 の plan（実機での確認 T14 の後）で比べ、関門1で Nao が承認する（技術の選定は clarify では聞かない） |
 | 見た目の方向性（配色、ダーク基調を残すか） | **決定（2026-12-04）**: 配色は「藍」。ライト／ダークは OS の設定に合わせる（現行と同じ）。技術検証 h、C-008 |
 | 写真の表示方式と日次上限の値 | **決定（2026-11-14）**: Places UI Kit の部品をそのままカードに入れる。日次上限は設けない。**2026-12-05 に改めた**: 日次クォータを Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付ける（値は Nao が設定する）。予算アラートは必須 |

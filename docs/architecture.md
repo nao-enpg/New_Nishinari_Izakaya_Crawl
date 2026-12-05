@@ -162,8 +162,9 @@ Cloudflare（nishinari-izakaya.net）
 
 ## 8. ログ（Workers Logs）
 
-- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む見込み（`console.log` の行の付加情報に要求の URL が付かないことを、F1 のマージの後に staging で確かめる。付くなら F4 の前に方式を決め直す）。
-- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない）、`colo`、`country` だけ。
+- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。
+- **ただし、`console.log` で出した行にも、Cloudflare が付加情報（`$workers.event.request` の `url`・`search`）として要求の URL をクエリごと付ける**（2026-12-05 に staging で確かめた。`docs/staging-checks.md` の F1）。そのため、ログに残してはいけない値（下の「出さないもの」）は、URL（パスとクエリ）に載せない。差分台帳 C-015（F4）は「座標を URL に載せない」方式にする。行を出さない要求（`/__/auth/*` の中継など）は、URL も残らない見込み（F3 で確かめる）。
+- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない。Workers の時計は I/O の間しか進まないので、I/O の無い要求では 0 になる）、`colo`、`country` だけ。
 - サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の 4xx（405 など）と他のオリジンからの要求の拒否（400）は、サーバーの失敗ではないので出さない（状態コードは要求のログに残る）。React Router の内部のエラーで 5xx のものは、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
@@ -237,4 +238,4 @@ Cloudflare（nishinari-izakaya.net）
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
 | 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した。独立したコードのレビューを受けて、他のオリジンからの要求の 400（D-029）、失敗のログに 4xx を出さないこと、言語の切り替えの `#`、計測の F4 への注意を足した |
-| 0.2.1 | 2026-12-05 | P0 の外部の準備で決まったことを写した: Maps のブラウザ用キーは secret からサーバーが HTML に入れる、Firebase のプロジェクトは staging と本番で分ける（7 節・9 節）|
+| 0.2.1 | 2026-12-05 | P0 の外部の準備で決まったことを写した: Maps のブラウザ用キーは secret からサーバーが HTML に入れる、Firebase のプロジェクトは staging と本番で分ける（7 節・9 節）。F1 の staging での確認の結果: `console.log` の行に要求の URL が付くので、ログに残してはいけない値を URL に載せない（8 節）|

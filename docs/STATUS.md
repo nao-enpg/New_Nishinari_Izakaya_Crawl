@@ -7,10 +7,10 @@
 | 工程 | 状態 |
 | --- | --- |
 | P0 環境準備 | **完了（2026-12-05）**。雛形・CI・デプロイの仕組み、Cloudflare の準備（T7〜T9）、staging への初回デプロイと Cloudflare Access（T10）まで済んだ。Firebase と Google Cloud の準備（T11）も済んだ |
-| P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
+| P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。**次**: Nao が staging に出す（Actions の「Deploy staging」を `poc/staging` で。F1 と試作 T12・T13 をまとめて出す）→ Nao が F1 の確認点（quickstart の5）と T12・T13 を確かめて伝え、Claude が [staging-checks.md](staging-checks.md) に書く。そのあと F2 |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**次**: F2（specify の前に T27） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -77,6 +77,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-05 | 日次クォータを付ける: Maps JavaScript API の地図の読み込みと Places UI Kit にだけ（値は Nao が決めて設定する）。サーバー用の Places API (New) には付けない。2026-11-14 の「日次上限は設けない」を改めた | plan.md 第1章・第4章 |
 | 2026-12-05 | Google Cloud の予算アラートは必須にする（金額は Nao が決める）。予算アラートは通知するだけで課金を止めないので、日次クォータと組み合わせる | plan.md P0・第5章 |
 | 2026-12-05 | 本番用のキー（Maps のブラウザ用・サーバー用）と、キーが漏れたときの手順は、P7 の前に用意する（T26） | 下の T26 |
+| 2026-12-05 | F1 の staging での確認と、T12（両方の端末で両方式とも成功）・T13（UI Kit の部品。キーの API の制限は2つで足りた）が済んだ。Workers Logs には `console.log` の行にも要求の URL（クエリを含む）が付くので、ログに残してはいけない値を URL に載せない。C-015 は「座標を URL に載せない」方式にする | [staging-checks.md](staging-checks.md)、[architecture.md](architecture.md) 8 節、差分台帳 v0.8.1 |
 | 2026-12-05 | staging への出し方: 試作のブランチ `poc/staging`（T12・T13）に main（F1）を取り込み、staging にまとめて出す。試作は main に入れない。T14（ドラッグ＆ドロップ）の試作は今回は作らず、F5 の plan の前に別に作る。PR #10（P0 の完了の記録）は、決定事項の記録と一緒に docs の PR に引き取った | 下の T12〜T14 |
 
 ## 終わっていないこと
@@ -107,8 +108,8 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 **（2026-12-05 済み）** |
 | T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了（2026-12-05 済み。デプロイは成功し、画面を Nao が確認した。Access も設定し、シークレットモードで確認した。Access は Workers & Pages → `nishinari-next-staging` → Access タブで設定。Zero Trust は Free プラン）** |
 | T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） **（2026-12-05 済み。日次クォータの値と予算アラートは Nao が設定中。地図の Map ID は F4 の前でよい）** |
-| T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 **（済み。`poc/staging` を staging に出して、Nao が実機で確かめる）** |
-| T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） **（部品の見た目は `poc/staging` で Nao が確かめる。Text Search と CID の照合は、サーバー用キーの登録を待つ）** |
+| T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 **（2026-12-05 済み。iPhone の Safari と Android の Chrome で、両方式とも成功。staging-checks.md）** |
+| T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） **（部品の確認は 2026-12-05 済み。キーの API の制限は2つで足りた。Text Search と CID の照合は、サーバー用キーの登録を待つ）** |
 | T14 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 f（ドラッグ＆ドロップ）。**F5 の plan までに要る** | T10 **（試作は F5 の plan の前に `poc/staging` に足す。2026-12-05 決定）** |
 | T23 | Nao | Nao の PC から staging の D1 に書き込めるようにする（移行データはメールアドレスを含み、Nao の PC にだけあるため。T17 で使う） | T7・T8、F2 の plan（やり方が決まること） |
 | T24 | Nao | サーバー用の Places API キーを、staging の Workers の secret に入れる（座標の定期更新と place_id の付与で使う） | T10・T11 |
@@ -174,7 +175,7 @@ T15 の手順: Google テイクアウトで保存済みリストの CSV を作�
 - 外部キーの参照の動作と、親の表の作り直しの手順（F2 の plan。ローカルの D1 で試してから決める）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。次は staging での確認（F1 と T12・T13 を `poc/staging` でまとめて出す）と F2。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
+**流れ**: Nao がすぐできるのは T2〜T4。外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。次は F2（specify の前に T27）。Claude が今動けるのは T5（12/6 以降）だけで、ほかは Nao の作業か指示を待っている。
 
 ## 再開のしかた
 
