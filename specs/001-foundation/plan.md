@@ -35,7 +35,7 @@
 
 **Project Type**: Web アプリ（SSR の1つのプロジェクト。フロントとサーバーを分けない）
 
-**Performance Goals**: 4G の回線でトップの見出しとカードが3秒以内に見える（SC-006）。Worker の CPU 時間が1要求 10ms 以内（Free プラン）
+**Performance Goals**: 4G の回線でトップの見出しとカードが3秒以内に見える（SC-006。遅い 4G 相当の模擬で E2E が測る。research.md R-18）。Worker の CPU 時間が1要求 10ms 以内（Free プラン）
 
 **Constraints**: F1 の画面は D1 にも外部にも問い合わせない（research.md R-15）。静的ファイルは1ファイル 25MiB まで（最大は背景の AVIF で 1MB 未満の見込み）。秘密を `VITE_` に入れない。ログに憲法 III の禁じる値を出さない
 
@@ -81,7 +81,7 @@
 specs/001-foundation/
 ├── spec.md
 ├── plan.md              # この文書
-├── research.md          # 比較と決定（S-01〜S-08、R-01〜R-17）
+├── research.md          # 比較と決定（S-01〜S-08、R-01〜R-18）
 ├── data-model.md        # 表示言語・辞書・フラッシュ・ログの形
 ├── quickstart.md        # 確かめ方
 ├── contracts/
@@ -162,6 +162,7 @@ e2e/                            # Playwright
 ├── static-pages.spec.ts        # US2
 ├── errors.spec.ts              # US3
 ├── head-and-analytics.spec.ts  # US4
+├── performance.spec.ts     # SC-006（遅い 4G 相当で3秒以内）
 ├── headers.spec.ts             # セキュリティヘッダー（静的ファイルを含む）
 ├── contrast.spec.ts            # axe（ライト／ダーク）
 └── screenshots.spec.ts         # pnpm screenshots（ふだんは流さない）
