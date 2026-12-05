@@ -6,7 +6,7 @@
 
 | 工程 | 状態 |
 | --- | --- |
-| P0 環境準備 | 雛形・CI・デプロイの仕組みはできた。Cloudflare の準備（T7〜T9）と staging への初回デプロイ（T10 の前半）は済んだ（2026-12-05）。**残りは、Cloudflare Access で staging を自分だけに絞ること（T10 の最後）。済めば P0 が完了** |
+| P0 環境準備 | **完了（2026-12-05）**。雛形・CI・デプロイの仕組み、Cloudflare の準備（T7〜T9）、staging への初回デプロイと Cloudflare Access（T10）まで済んだ |
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**テイクアウトとの突き合わせ（CSV が作れなかった）、place_id の付与（Places API）、D1 への取り込みが残り（T15〜T17）**。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **Nao が承認した（2026-12-05、PR #5 の16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み。PR #5 のマージで完了 |
@@ -94,7 +94,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | T7 | Nao | Cloudflare: 有料プラン、D1 を2つ、API トークン、アカウント ID | ― **（2026-12-05 済み。D1 2つ・トークン・サブドメイン `nishinari-izakaya-stg`。有料プランの加入は先送り）** |
 | T8 | Nao → Claude | D1 の `database_id` を2つ伝え、Claude が `wrangler.jsonc` に書く | T7 **（2026-12-05 済み。PR #8）** |
 | T9 | Nao | GitHub の environment `staging`・`production` と、それぞれの secret | T7 **（2026-12-05 済み）** |
-| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了**（2026-12-05: デプロイは成功し、画面も Nao が確認した。残りは Access。手順は Workers & Pages → `nishinari-next-staging` → Access タブ → All traffic、ポリシーは Cloudflare account。初めてなら先に Zero Trust の組織を作る（Free プラン。カードの登録は要るが請求はされない）） |
+| T10 | Nao → Claude | 「Deploy staging」を実行し、Claude が結果を確かめる（staging に Hello World が出ればよい）。そのあと Cloudflare Access で staging を自分だけに絞る | T8・T9 → **P0 が完了（2026-12-05 済み。デプロイは成功し、画面を Nao が確認した。Access も設定し、シークレットモードで確認した。Access は Workers & Pages → `nishinari-next-staging` → Access タブで設定。Zero Trust は Free プラン）** |
 | T11 | Nao | Firebase（Google ログイン）と Google Cloud（Places API など、API キーの制限、地図の Map ID） | T7（staging のホスト名が分かること） |
 | T12 | Nao（実機）→ Claude（手順と判定） | 実機での技術検証 d（ログイン）。**F3 の plan までに要る** | T10・T11 |
 | T13 | Claude（Nao はキーの登録と、部品の見た目の確認） | 技術検証 e（Places API） | T11（部品の見た目は T10 も） |
