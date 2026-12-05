@@ -67,6 +67,11 @@ test.describe("静的ファイル（public/_headers）", () => {
     });
   }
 
+  test("画像の作り方の手順書（public/images/README.md）は配らない（public/.assetsignore）", async ({ request }) => {
+    const response = await request.get("/images/README.md");
+    expect(response.status()).toBe(404);
+  });
+
   test("robots.txt はすべてを許可し、ヘッダーが付く", async ({ request }) => {
     const response = await request.get("/robots.txt");
     expect(response.status()).toBe(200);

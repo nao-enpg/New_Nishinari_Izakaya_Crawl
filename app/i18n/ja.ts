@@ -7,12 +7,32 @@ export const ja = {
       title: "西成泥酔旅行",
     },
   },
+  static_pages: {
+    top: {
+      welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）
+      description: "大阪西成で飲み歩きするあなたに最高の居酒屋情報を提供します",
+      izakaya: "呑みに行く", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
+      izakaya_description: "行きたい居酒屋を検索できます",
+      plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
+      plan_description: "最高の飲み歩き計画を作れます",
+    },
+  },
   header: {
     title: "西成泥酔旅行",
     login: "Googleログイン",
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
     google_logo_alt: "Googleのロゴ", // 新しい文言（文案。T057 で Nao が確かめる）
+  },
+  footer: {
+    title: "©西成泥酔旅行",
+    contact: "お問い合わせ",
+    terms_of_use: "利用規約",
+    privacy_policy: "プライバシーポリシー",
+    tag: "#西成泥酔旅行",
+    // X の共有のリンクの中身はロゴの画像だけなので、alt がリンクの名前になる（現行は「X Logo」の直書き。D-007）。
+    // 新しい文言（文案。T057 で Nao が確かめる）
+    x_logo_alt: "Xで共有",
   },
   flash: {
     // フラッシュの種類の読み上げの名前（D-020。新しい文言。文案は T057 で Nao が確かめる）

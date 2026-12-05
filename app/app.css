@@ -123,6 +123,27 @@
   }
 }
 
+/*
+ * 写真の背景（S-08、public/images/README.md）。AVIF を読めないブラウザは JPEG を使う。
+ * トップの背景は、画面が広いか、高精細で中くらい以上の幅なら 2560 幅を使う。
+ */
+@layer components {
+  .bg-photo-top {
+    background-image: image-set(url("/images/top-1280.avif") type("image/avif"), url("/images/top-1280.jpg") type("image/jpeg"));
+  }
+  @media (min-width: 1280px), (min-width: 768px) and (min-resolution: 2dppx) {
+    .bg-photo-top {
+      background-image: image-set(url("/images/top-2560.avif") type("image/avif"), url("/images/top-2560.jpg") type("image/jpeg"));
+    }
+  }
+  .bg-photo-beer {
+    background-image: image-set(url("/images/beer.avif") type("image/avif"), url("/images/beer.jpg") type("image/jpeg"));
+  }
+  .bg-photo-cheers {
+    background-image: image-set(url("/images/cheers.avif") type("image/avif"), url("/images/cheers.jpg") type("image/jpeg"));
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

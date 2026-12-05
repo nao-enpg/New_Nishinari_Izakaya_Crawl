@@ -8,12 +8,30 @@ export const en = {
       title: "Nishinari Izakaya Crawl",
     },
   },
+  static_pages: {
+    top: {
+      welcome: "Welcome to DEEP OSAKA",
+      description: "Providing the best izakaya information for you to izakaya crawl in Osaka Nishinari",
+      izakaya: "Go Drinking",
+      izakaya_description: "You can search for the izakaya you want to go to",
+      plan: "Make a Drinking Plan",
+      plan_description: "You can create the best izakaya crawl plan",
+    },
+  },
   header: {
     title: "Nishinari Izakaya Crawl",
     login: "Google Login",
     locale_ja: "JP",
     locale_en: "EN",
     google_logo_alt: "Google logo",
+  },
+  footer: {
+    title: "©Nishinari Izakaya Crawl",
+    contact: "Contact Us",
+    terms_of_use: "Terms of Use",
+    privacy_policy: "Privacy Policy",
+    tag: "#Nishinari_Izakaya_Crawl",
+    x_logo_alt: "Share on X",
   },
   flash: {
     types: {

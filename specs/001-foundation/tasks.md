@@ -96,17 +96,17 @@ description: "Task list for F1 基盤と静的ページ"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T030 [P] [US1] トップの E2E を書く `e2e/top.spec.ts`: US1 のシナリオ1・2・6（日本語と英語の見出し・説明・カード2枚の文言と `href`（`/izakayas?locale=…`・`/plans?locale=…`）、カードの aria-label、`<html lang>`、日本語の画面の見出しの `lang="en"`、ヘッダーのサイト名・JP / EN・ログインのボタン、フッターの3つのリンク・X の共有の URL（screens.md S01 の形。`https://x.com/intent/tweet?text=` に `footer.tag` と `https://nishinari-izakaya.net`）と `target`・`rel`・©）。文言は台帳（`docs/legacy/source/locales/views.*.yml`、screens.md S01）から起こす
-- [ ] T031 [P] [US1] 言語の E2E を書く `e2e/locale.spec.ts`: US1 のシナリオ2〜5（EN を押すと英語、サイト名・カード・フッターのリンクをたどっても英語のまま、`/?foo=1` で切り替えても `foo=1` が残る、`?locale=fr`・`?locale=EN`・`?locale=` で日本語かつ 200）。JavaScript を切った状態でも、表示・切り替え・リンクの移動ができる（spec の Edge Cases）
-- [ ] T032 [P] [US1] コントラストの E2E を書く `e2e/contrast.spec.ts`: `e2e/fixtures.ts` の `F1_PAGES`（まずトップ）を、ライトとダーク × 日本語と英語で開き、`@axe-core/playwright` の `color-contrast` の違反が0件（US1 のシナリオ6、FR-035）。画面は US2・US3 で `F1_PAGES` に足す
-- [ ] T033 [P] [US1] 速さの E2E を書く `e2e/performance.spec.ts`: スマホ幅、キャッシュなし、遅い 4G 相当（下り 1.6Mbps、遅延 150ms。Chromium の通信の模擬）でトップを開き、見出しとカード2枚が見えるまで3秒以内（GA への通信は止め、Google Fonts の CSS には空の CSS を返してその時間も含める。SC-006、research.md R-18）
+- [X] T030 [P] [US1] トップの E2E を書く `e2e/top.spec.ts`: US1 のシナリオ1・2・6（日本語と英語の見出し・説明・カード2枚の文言と `href`（`/izakayas?locale=…`・`/plans?locale=…`）、カードの aria-label、`<html lang>`、日本語の画面の見出しの `lang="en"`、ヘッダーのサイト名・JP / EN・ログインのボタン、フッターの3つのリンク・X の共有の URL（screens.md S01 の形。`https://x.com/intent/tweet?text=` に `footer.tag` と `https://nishinari-izakaya.net`）と `target`・`rel`・©）。文言は台帳（`docs/legacy/source/locales/views.*.yml`、screens.md S01）から起こす
+- [X] T031 [P] [US1] 言語の E2E を書く `e2e/locale.spec.ts`: US1 のシナリオ2〜5（EN を押すと英語、サイト名・カード・フッターのリンクをたどっても英語のまま、`/?foo=1` で切り替えても `foo=1` が残る、`?locale=fr`・`?locale=EN`・`?locale=` で日本語かつ 200）。JavaScript を切った状態でも、表示・切り替え・リンクの移動ができる（spec の Edge Cases）
+- [X] T032 [P] [US1] コントラストの E2E を書く `e2e/contrast.spec.ts`: `e2e/fixtures.ts` の `F1_PAGES`（まずトップ）を、ライトとダーク × 日本語と英語で開き、`@axe-core/playwright` の `color-contrast` の違反が0件（US1 のシナリオ6、FR-035）。画面は US2・US3 で `F1_PAGES` に足す
+- [X] T033 [P] [US1] 速さの E2E を書く `e2e/performance.spec.ts`: スマホ幅、キャッシュなし、遅い 4G 相当（下り 1.6Mbps、遅延 150ms。Chromium の通信の模擬）でトップを開き、見出しとカード2枚が見えるまで3秒以内（GA への通信は止め、Google Fonts の CSS には空の CSS を返してその時間も含める。SC-006、research.md R-18）
 
 ### Implementation for User Story 1
 
-- [ ] T034 [US1] トップとフッターの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `footer`・`static_pages.top`。`welcome` は両方とも「Welcome to DEEP OSAKA」、`footer.x_logo_alt` などの直書きを訳語に。D-007・Q-007）
-- [ ] T035 [P] [US1] フッターを作る `app/components/site-footer.tsx`（FR-004: お問い合わせ・利用規約・プライバシーポリシーの `LocaleLink`、X の共有のリンク（screens.md S01 と `docs/legacy/source/shared/_footer.html.erb` のとおり。本文は `URLSearchParams` で作る）と X のロゴの画像（alt は `footer.x_logo_alt`）、`footer.title`）
-- [ ] T036 [US1] トップを作る `app/routes/home.tsx`（FR-014: 画面いっぱいの背景（`image-set()` で AVIF と JPEG、幅で 1280 と 2560 を選ぶ）、見出し（日本語の画面では `lang="en"`）、説明の半透明の帯、カード2枚（背景つき、`LocaleLink`、aria-label は `izakaya`・`plan` の訳語）、`SiteFooter`。写真の上の文字は T025 の地の変数に載せる）
-- [ ] T037 [US1] US1 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`（T030〜T033 が通る）
+- [X] T034 [US1] トップとフッターの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `footer`・`static_pages.top`。`welcome` は両方とも「Welcome to DEEP OSAKA」、`footer.x_logo_alt` などの直書きを訳語に。D-007・Q-007）
+- [X] T035 [P] [US1] フッターを作る `app/components/site-footer.tsx`（FR-004: お問い合わせ・利用規約・プライバシーポリシーの `LocaleLink`、X の共有のリンク（screens.md S01 と `docs/legacy/source/shared/_footer.html.erb` のとおり。本文は `URLSearchParams` で作る）と X のロゴの画像（alt は `footer.x_logo_alt`）、`footer.title`）
+- [X] T036 [US1] トップを作る `app/routes/home.tsx`（FR-014: 画面いっぱいの背景（`image-set()` で AVIF と JPEG、幅で 1280 と 2560 を選ぶ）、見出し（日本語の画面では `lang="en"`）、説明の半透明の帯、カード2枚（背景つき、`LocaleLink`、aria-label は `izakaya`・`plan` の訳語）、`SiteFooter`。写真の上の文字は T025 の地の変数に載せる）（実装メモ: 写真は `app/app.css` の `bg-photo-top`・`bg-photo-beer`・`bg-photo-cheers`。トップの写真は画面に固定した層に敷き、ヘッダーの下にも続く。遅い 4G の模擬で見出しとカードが出るまで約 1.6 秒）
+- [X] T037 [US1] US1 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`（T030〜T033 が通る）
 
 **Checkpoint**: トップが日本語と英語、ライト／ダークで出る（MVP）
 
