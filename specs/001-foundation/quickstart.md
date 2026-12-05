@@ -38,8 +38,8 @@ E2E 用のビルド（`CLOUDFLARE_ENV=e2e`）を作り、`vite preview`（worker
 | US1 | トップの見出し・説明・カード2枚・フッターの文言とリンク先（日本語と英語）。JP / EN で言語が変わり、ほかのクエリが残る。サイト内のリンクをたどっても言語が変わらない。トップ以外にフッターが無い。JavaScript を切っても表示と移動ができる |
 | US2 | 問い合わせの項目名と入力欄が結び付いている（項目名を押すと入力欄に移る）。送信先と項目名が Google フォームと同じ（送信は止めて、送ろうとした要求を確かめる）。規約・プライバシーポリシーは英語の画面でも日本語の本文 |
 | US3 | 存在しない URL（`/up`、`/izakayas` を含む）が 404 で、表示言語のエラーページとトップへの戻るリンク。`/__e2e/server-error` が 500 で、詳細を出さない |
-| US4 | `<head>` の中身が1つずつ（[contracts/head.md](contracts/head.md)）。page_view が、最初の表示とサイト内の移動ごとに1回 |
-| 共通 | ライトとダークの両方で、axe の color-contrast の違反が0件。すべての応答に4つのセキュリティヘッダー。遅い 4G 相当でトップの見出しとカードが3秒以内に見える（research.md R-18） |
+| US4 | `<head>` の中身が1つずつ（[contracts/head.md](contracts/head.md)）。page_view が、最初の表示とサイト内の移動ごとに1回。エラーページでは送らない |
+| 共通 | ライトとダークの両方で、axe の color-contrast の違反が0件。すべての応答（画面・静的ファイル）に4つのセキュリティヘッダー。favicon・apple-touch-icon・画像が中身つきで返る。遅い 4G 相当でトップの見出しとカードが3秒以内に見える（research.md R-18） |
 
 ## 3. 画面の撮影（PR に貼る）
 
@@ -64,7 +64,7 @@ pnpm dev
 staging（T10 の後）で:
 
 1. F1 の画面が手元と同じに出る（日本語と英語、ライトとダーク）。
-2. 応答に4つのセキュリティヘッダーと `X-Robots-Tag: noindex, nofollow` が付く。HTTP で開くと HTTPS に移る。
+2. 応答に4つのセキュリティヘッダーと `X-Robots-Tag: noindex, nofollow` が付く。画面を HTTP で開くと HTTPS に移る。画像（静的ファイル）を HTTP で開いても HTTPS に移る（Worker を通らないので、Cloudflare の設定で移る。research.md R-02）。
 3. 計測のスクリプトを読み込んでいない。
 4. Workers Logs に、要求ごとの1行（許可した項目だけ）があり、クエリ・Cookie が無い。Cloudflare の自動の要求のログ（invocation logs）が無い。
 5. Workers の metrics で、CPU 時間が 10ms に収まっている（Free プラン。超えたら T7 のとおり有料プランへ）。

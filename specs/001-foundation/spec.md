@@ -139,7 +139,7 @@
 - **FR-020**: 題名（`<title>`）は1つにし、表示言語のサイト名（`layouts.application.title`）に **MUST** する。meta description を **MUST** 設定する。説明の文案は実装の中で出し、Nao が承認する。根拠: D-022。
 - **FR-021**: OGP と X のカードは、現行の値（site と title はサイト名、type は website、url と canonical は開いた URL（言語の指定を含む）、image は OGP 画像、og:locale は `ja_JP`、カードは `summary_large_image`）を **MUST** 保つ。site と title は表示言語のサイト名にする。根拠: screens.md S00、external.md「SEO」、D-007。
 - **FR-022**: 本番の `robots.txt` は、現行どおりすべてを **MUST** 許可する。サイトマップは作らない（現行に無い）。根拠: external.md「SEO」。
-- **FR-023**: 計測（Google アナリティクス 4）は、現行と同じ測定 ID で、ページを開いたときと、サイト内の移動（ページ全体を読み込み直さない移動を含む）ごとに、page_view を1回だけ **MUST** 送る。根拠: external.md「Google Analytics 4」、D-021。
+- **FR-023**: 計測（Google アナリティクス 4）は、現行と同じ測定 ID で、ページを開いたときと、サイト内の移動（ページ全体を読み込み直さない移動を含む）ごとに、page_view を1回だけ **MUST** 送る。エラーページ（404・500）では送らない（現行のエラーページは計測を読み込まない静的なページ。現行どおり）。根拠: external.md「Google Analytics 4」、D-021。
 - **FR-024**: favicon と apple-touch-icon を、正しい画像で **MUST** 配信する。根拠: C-014。
 - **FR-025**: 静的ファイル（トップと問い合わせの背景、カードの背景、OGP 画像、X のロゴ、Google ログインのボタンの画像）を **MUST** 配信する。トップと問い合わせの背景（現行 2.9MB）は、見た目を保って軽くする。根拠: external.md「静的ファイル」。
 

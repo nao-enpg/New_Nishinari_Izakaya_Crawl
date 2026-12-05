@@ -89,7 +89,7 @@ Cloudflare（nishinari-izakaya.net）
 | R20 | GET | `/profile` | マイページ | F6 |
 | R21 | GET | `/profile/edit` | 名前の編集 | F6 |
 | R22 | PATCH/PUT | `/profile` | 名前の更新 | F6 |
-| R30 | GET | `/oauth/:provider` | Firebase の Google ログインに置き換え（C-001） | F3 |
+| R30 | GET | `/oauth/:provider` | Firebase の Google ログインに置き換え（C-001）。現行の URL を残すかは F3 で決める | F3 |
 | R31 | GET/POST | `/oauth/callback` | 同上 | F3 |
 | R32 | DELETE | `/logout` | ログアウト。303 で `/`、成功のフラッシュ「ログアウトしました」 | F3 |
 | R33 | GET | `/login` | ログインの画面か Google ログインの開始（C-002） | F3 |
@@ -155,7 +155,7 @@ Cloudflare（nishinari-izakaya.net）
 
 ## 8. ログ（Workers Logs）
 
-- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。
+- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む。
 - Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`、`colo`、`country` だけ。
 - サーバーの失敗は `type: "error"` の行で、エラーの名前・メッセージ・スタックと `path` を出す。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
@@ -177,7 +177,7 @@ Cloudflare（nishinari-izakaya.net）
 
 ## 10. 計測
 
-- 本番だけで Google アナリティクス 4 を読み込む。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。
+- 本番だけで Google アナリティクス 4 を読み込む。`send_page_view: false` にして、ページを開いたときとサイト内で移動したときに、自前で page_view を1回ずつ送る。エラーページでは送らない（現行どおり）。
 - GA の管理画面の「ブラウザの履歴イベントに基づくページの変更」はオフにする（Nao。P7 の前）。
 - 読み込めなくても画面は止まらない。
 
@@ -192,7 +192,7 @@ Cloudflare（nishinari-izakaya.net）
 
 - E2E では Google と Firebase への通信を止めるか差し替える。差し替えは e2e の環境だけで効かせる。
 - 撮影は合成データで行う（実データを使わない）。
-- CI: `check`（型・禁止パターン・Vitest・ビルド）と `e2e`（Playwright）のジョブ。どちらも手動で動かす（デプロイの前には自動で呼ばれる）。
+- CI: `check`（型・禁止パターン・Vitest・ビルド）、`legacy-sql`（移行の SQL の確認）、`e2e`（Playwright。F1 で足す）のジョブ。どれも手動で動かす（デプロイの前には自動で呼ばれる）。
 - テストを書く順: ドメインのロジックのテストを、その実装より前に書く（憲法 VI）。
 
 ## 12. デプロイ
