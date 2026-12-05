@@ -40,6 +40,17 @@ export const en = {
     tag: "#Nishinari_Izakaya_Crawl",
     x_logo_alt: "Share on X",
   },
+  errors: {
+    not_found: {
+      title: "Page not found",
+      body: "The page you are looking for may have been moved or deleted, or the URL may be incorrect.",
+    },
+    server_error: {
+      title: "Something went wrong",
+      body: "Sorry, a problem occurred on the server. Please try again later.",
+    },
+    back_to_top: "Back to top",
+  },
   flash: {
     types: {
       success: "Success",

@@ -145,16 +145,16 @@ description: "Task list for F1 基盤と静的ページ"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T047 [P] [US3] エラーページの E2E を書く `e2e/errors.spec.ts`: US3 のシナリオ1〜3（`/no-such-page`・`/up`・`/izakayas`・`/plans`・`/__/auth/x`・`/Contact` が 404、`POST /contact` が 405 ではなく 404、`/__e2e/server-error` が 500、どちらもヘッダーと、言語を保つトップへの戻るリンクがあり、英語の画面では英語の文言、500 の画面に失敗のメッセージとスタックが出ない）。フッターが無い（US1 のシナリオ7）
-- [ ] T048 [P] [US3] E2E 用の経路が閉じていることのテストを書く `test/e2e-route-guard.test.ts`: `/__e2e/server-error` の判定の関数（`APP_ENV` を引数で受ける）が、`e2e` のときだけ失敗を投げ、`local`・`staging`・`production` では 404 を投げる（research.md R-11、憲法 VI）
-- [ ] T049 [US3] `e2e/fixtures.ts` の `F1_PAGES` に、404 と 500 を足す（コントラストとヘッダーの E2E が使う）
+- [X] T047 [P] [US3] エラーページの E2E を書く `e2e/errors.spec.ts`: US3 のシナリオ1〜3（`/no-such-page`・`/up`・`/izakayas`・`/plans`・`/__/auth/x`・`/Contact` が 404、`POST /contact` が 405 ではなく 404、`/__e2e/server-error` が 500、どちらもヘッダーと、言語を保つトップへの戻るリンクがあり、英語の画面では英語の文言、500 の画面に失敗のメッセージとスタックが出ない）。フッターが無い（US1 のシナリオ7）
+- [X] T048 [P] [US3] E2E 用の経路が閉じていることのテストを書く `test/e2e-route-guard.test.ts`: `/__e2e/server-error` の判定の関数（`APP_ENV` を引数で受ける）が、`e2e` のときだけ失敗を投げ、`local`・`staging`・`production` では 404 を投げる（research.md R-11、憲法 VI）
+- [X] T049 [US3] `e2e/fixtures.ts` の `F1_PAGES` に、404 と 500 を足す（コントラストとヘッダーの E2E が使う）
 
 ### Implementation for User Story 3
 
-- [ ] T050 [P] [US3] エラーページの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `errors`。文言は Claude が案を出し、PR の撮影で Nao が見る）
-- [ ] T051 [US3] エラーページを作る `app/components/error-page.tsx` と、`app/root.tsx` の `ErrorBoundary` を仕上げる（404 と 405 は `t.errors.not_found.*`、それ以外は `t.errors.server_error.*` で書き分け、表示言語で出し、`LocaleLink` でトップへ。本番のビルドでは詳細を出さない。research.md R-11）。`pnpm exec react-router reveal entry.server` で `app/entry.server.tsx` を作り、`handleError` と描画の `onError` から `logError`（T023。data-model.md の `ErrorLog`）で失敗のログを出し、`handleRequest` で 405 を 404 にする
-- [ ] T052 [US3] 経路を足す `app/routes/not-found.tsx`（`*`。404 を投げる）・`app/routes/e2e-server-error.tsx`（T048 のとおり）と `app/routes.ts`（`*` は最後。パスのある経路はすべて `caseSensitive: true`）
-- [ ] T053 [US3] US3 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
+- [X] T050 [P] [US3] エラーページの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の `Messages` の `errors`。文言は Claude が案を出し、PR の撮影で Nao が見る）
+- [X] T051 [US3] エラーページを作る `app/components/error-page.tsx` と、`app/root.tsx` の `ErrorBoundary` を仕上げる（404 と 405 は `t.errors.not_found.*`、それ以外は `t.errors.server_error.*` で書き分け、表示言語で出し、`LocaleLink` でトップへ。本番のビルドでは詳細を出さない。research.md R-11）。`pnpm exec react-router reveal entry.server` で `app/entry.server.tsx` を作り、`handleError` と描画の `onError` から `logError`（T023。data-model.md の `ErrorLog`）で失敗のログを出し、`handleRequest` で 405 を 404 にする
+- [X] T052 [US3] 経路を足す `app/routes/not-found.tsx`（`*`。404 を投げる）・`app/routes/e2e-server-error.tsx`（T048 のとおり）と `app/routes.ts`（`*` は最後。パスのある経路はすべて `caseSensitive: true`）
+- [X] T053 [US3] US3 の検査を流す: `pnpm typecheck`・`pnpm test`・`pnpm test:e2e`
 
 **Checkpoint**: エラーページが出る。F1 のすべての画面がそろった
 

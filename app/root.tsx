@@ -1,5 +1,6 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
 // - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）
+// - ErrorBoundary: エラーページ（404・500）
 // - middleware: フラッシュの Cookie を読み、同じ応答で消す
 // - loader: オリジン・測定 ID・フラッシュ（data-model.md の RootLoaderData。秘密の値は返さない）
 import {
@@ -15,6 +16,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { ErrorPage } from "~/components/error-page";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
 import { getLocaleFromSearch, messages, useLocale, useT } from "~/i18n";
@@ -100,12 +102,8 @@ export default function App() {
   return <Outlet />;
 }
 
-// 仮のエラーの表示。US3（T051）でサイトの枠のエラーページに仕上げる
+// エラーページ（FR-017、research.md R-11）。Layout（ヘッダーなど）の中に、表示中の言語で出す。
+// 状態コードだけを使い、失敗の詳細は出さない（本番のビルドでは、React Router もブラウザに詳細を送らない）
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const status = isRouteErrorResponse(error) ? error.status : 500;
-  return (
-    <main className="mx-auto max-w-6xl p-4">
-      <h1 className="text-2xl font-bold">{status}</h1>
-    </main>
-  );
+  return <ErrorPage status={isRouteErrorResponse(error) ? error.status : 500} />;
 }

@@ -13,6 +13,8 @@ export const F1_PAGES: readonly { name: string; path: string; status: number }[]
   { name: "問い合わせ", path: "/contact", status: 200 },
   { name: "利用規約", path: "/terms", status: 200 },
   { name: "プライバシーポリシー", path: "/privacy_policy", status: 200 },
+  { name: "404", path: "/no-such-page", status: 404 },
+  { name: "500", path: "/__e2e/server-error", status: 500 },
 ];
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);

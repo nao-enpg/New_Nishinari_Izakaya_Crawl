@@ -1,0 +1,81 @@
+// エラーページ（specs/001-foundation/spec.md の US3 シナリオ1〜3・US1 シナリオ7、FR-017、research.md R-11、
+// contracts/http.md「状態コード」、C-013・Q-006）。
+// 404 と 500 を、サイトの枠（ヘッダー）と表示中の言語で出し、言語を保ってトップへ戻れる。500 では失敗の詳細を出さない。
+import type { Page } from "@playwright/test";
+
+import { expect, open, test, type Locale } from "./fixtures";
+
+const NOT_FOUND: Record<Locale, { title: string; back: string; siteName: string }> = {
+  ja: { title: "ページが見つかりません", back: "トップへ戻る", siteName: "西成泥酔旅行" },
+  en: { title: "Page not found", back: "Back to top", siteName: "Nishinari Izakaya Crawl" },
+};
+const SERVER_ERROR: Record<Locale, string> = {
+  ja: "エラーが発生しました",
+  en: "Something went wrong",
+};
+
+/** E2E の環境でだけ失敗する経路（app/lib/e2e-route.server.ts）が投げる失敗のメッセージ。画面に出てはいけない */
+const THROWN_MESSAGE = "e2e: intentional server error";
+
+async function expectErrorFrame(page: Page, locale: Locale, title: string) {
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  // サイトの枠（ヘッダー）があり、フッターは無い（Q-003）
+  await expect(page.getByRole("banner").getByRole("link", { name: NOT_FOUND[locale].siteName, exact: true })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  // 言語を保ってトップへ戻る
+  const back = page.getByRole("main").getByRole("link", { name: NOT_FOUND[locale].back, exact: true });
+  await expect(back).toHaveAttribute("href", `/?locale=${locale}`);
+}
+
+test.describe("404（存在しない URL）", () => {
+  // /up は現行の Rails の死活の確認（作らない。FR-018）。/izakayas と /plans は F4・F5 で作る。/__/auth/* の中継は F3。
+  // /Contact は大文字と小文字を区別するので 404（現行の Rails と同じ）
+  for (const path of ["/no-such-page", "/up", "/izakayas", "/plans", "/plans/1", "/__/auth/x", "/Contact", "/TERMS"]) {
+    test(`${path} は 404`, async ({ page }) => {
+      const response = await open(page, path);
+      expect(response?.status()).toBe(404);
+      await expectErrorFrame(page, "ja", NOT_FOUND.ja.title);
+    });
+  }
+
+  test("英語で表示中なら、英語のエラーページ", async ({ page }) => {
+    const response = await open(page, "/no-such-page", { locale: "en" });
+    expect(response?.status()).toBe(404);
+    await expectErrorFrame(page, "en", NOT_FOUND.en.title);
+  });
+
+  test("戻るリンクで、言語を保ってトップへ戻れる", async ({ page }) => {
+    await open(page, "/no-such-page", { locale: "en" });
+    await page.getByRole("main").getByRole("link", { name: NOT_FOUND.en.back, exact: true }).click();
+    await expect(page).toHaveURL(/\/\?locale=en$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to DEEP OSAKA");
+  });
+
+  for (const [method, path] of [
+    ["POST", "/contact"],
+    ["POST", "/"],
+    ["PUT", "/terms"],
+    ["DELETE", "/privacy_policy"],
+    ["POST", "/no-such-page"],
+  ] as const) {
+    test(`${method} ${path} は 405 ではなく 404（現行の Rails と同じ）`, async ({ request }) => {
+      const response = await request.fetch(path, { method, form: { a: "1" } });
+      expect(response.status()).toBe(404);
+      expect(await response.text()).toContain(NOT_FOUND.ja.title);
+    });
+  }
+});
+
+test.describe("500（サーバーの失敗）", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`同じ枠で出て、失敗の詳細は出ない（${locale}）`, async ({ page }) => {
+      const response = await open(page, "/__e2e/server-error", { locale });
+      expect(response?.status()).toBe(500);
+      await expectErrorFrame(page, locale, SERVER_ERROR[locale]);
+      const html = await page.content();
+      expect(html).not.toContain(THROWN_MESSAGE);
+      expect(html).not.toMatch(/\bat [\w.<>]+ \(/); // スタックの行
+    });
+  }
+});
