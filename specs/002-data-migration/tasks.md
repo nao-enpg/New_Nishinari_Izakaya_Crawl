@@ -567,9 +567,10 @@ description: "Task list for F2 データ層と移行"
   - STATUS.md: P4 の行、T13・T16・T17・T23・T24 の手順。マージの後は quickstart.md の 6 を指す。
   - ROADMAP の「状態」は、マージの PR で完了にする。
   - 実装: STATUS.md の P4 の行・「今すぐできる」・T23・T24 を直した（T16・T17 は既に quickstart.md の 6 を指していた）。ROADMAP の F2 の「終わったときに見せられるもの」に、マージの前の分を quickstart の 1〜4 で確かめたことを書いた（「状態」は作業中のまま）。quickstart.md の 6 の 3 の期待を、`--check` の実際の画面の形に合わせた。
-- [ ] T071 （CI）gh で CI の手動の実行を起こす（ワークフロー「CI」、このブランチ）。
+- [X] T071 （CI）gh で CI の手動の実行を起こす（ワークフロー「CI」、このブランチ）。
   - 流したコミットと結果（check・e2e・legacy-sql）を PR の説明に書く。
   - 起こせなければ、Nao に Actions の画面での実行を頼む。
+  - 実施: 2026-12-06 に gh で起こした（実行 47628963780、コミット e44ac9a）。check・e2e・legacy-sql の3つとも成功。結果は PR #13 の本文の9。
 
 ---
 
