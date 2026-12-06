@@ -104,7 +104,7 @@ F3 で足すデータと、使う既存のデータ。テーブルと列の正�
 | 名前 | 置き場 | 形 | 使う所 |
 | --- | --- | --- | --- |
 | `userContext` | React Router の context（root の middleware が入れる。R-04） | `{ id: number; name: string } \| null` | `requireUser`、マイページの loader、名前の更新の action、root の loader |
-| root の loader のデータ（足すもの） | `app/root.tsx` | `isLoggedIn: boolean`、`firebase: { projectId: string; apiKey: string } \| null`（ログインしていなくて、設定がある環境だけ） | ヘッダー、ログインのボタン |
+| root の loader のデータ（足すもの） | `app/root.tsx` | `isLoggedIn: boolean`、`firebase: { projectId: string; apiKey: string } \| null`（ログインしていなくて、設定がある環境だけ）、`flash` の `id`（Cookie から読んだ回ごとに変わる値。知らせを出し直す `key` に使う。R-16） | ヘッダー、ログインのボタン、フラッシュ |
 | `GoogleIdentity` | 確かめの関数の結果（R-06） | `{ googleSub: string; name: string \| null; authTime: number }` | 紐付け（R-01）。テスト用ログインも同じ形を作る |
 | ログインの結果 | 紐付けとセッションの作成の関数 | `{ ok: true; sessionId: string; newUser: boolean } \| { ok: false; reason: "no_name" }` | `/auth/session`、`/__e2e/login` |
 

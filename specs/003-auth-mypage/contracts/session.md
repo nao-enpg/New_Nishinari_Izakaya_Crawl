@@ -109,7 +109,7 @@
        ├─ 結果が無い（none。取り消して戻った）→ 何もしない
        ├─ 取り消しのエラー（cancelled。auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
        └─ ほかのエラー（error）→ 失敗の知らせ（ブラウザ側）
-      どの場合も最後に signOut し、login.pending を消す
+      どの場合も最後に signOut し、login.pending を消す（成功のときも、location.replace の前に済ませる）
 [bfcache で戻る]（Google の画面から「戻る」。pageshow の persisted が真）
  └─ ボタンを押せる状態に戻し、メモリの印を消す → login.pending があれば [戻る] の処理（結果が無いので、消して終わる）
 ```
