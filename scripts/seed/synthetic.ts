@@ -8,7 +8,7 @@
 // - 旧 URL と CID は持たない（DB に入れない値。C-004・FR-006）
 
 import { LOCATION_REFRESH_DAYS, LOCATION_VALID_DAYS } from "../../app/lib/izakaya-rules.ts";
-import type { Dataset } from "../migrate/lib/dataset.ts";
+import type { Dataset, DatasetReport } from "../migrate/lib/dataset-types.ts";
 
 /** 座標の古さ。取得日時は、入れる時刻から決める（locationFetchedAt） */
 export type LocationAge = "fresh" | "over20" | "over30";
@@ -141,3 +141,44 @@ export const SYNTHETIC_IZAKAYA_EXTRAS: readonly SyntheticIzakayaExtra[] = [
   { izakayaId: 7, placeId: null, hidden: false, location: null },
   { izakayaId: 8, placeId: placeId(8), hidden: true, location: { lat: 34.6503, lng: 135.5038, age: "fresh" } },
 ];
+
+/**
+ * 合成データを移行データとして書き出すときのレポート（dataset-report.json の形）。取り込みの道具を手元で試すのに使う
+ * （scripts/seed/write-synthetic-dataset.ts）。旧 DB は無いので、旧 DB の件数は合成データの件数と同じ、移さなかった行は無し、
+ * 新しい番号の振り始めは旧番号の最大値の次にする。
+ */
+export function syntheticDatasetReport(dataset: Dataset = SYNTHETIC_DATASET): DatasetReport {
+  const next = (rows: readonly { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1;
+  return {
+    source: {
+      izakayas: dataset.izakayas.length,
+      tags: dataset.tags.length,
+      izakaya_tags: dataset.izakayaTags.length,
+      users: dataset.users.length,
+      authentications: dataset.users.filter((u) => u.googleSub !== null).length,
+      plans: dataset.plans.length,
+      izakaya_plans: dataset.planItems.length,
+      favorites: dataset.favorites.length,
+    },
+    output: {
+      users: dataset.users.length,
+      tags: dataset.tags.length,
+      izakayas: dataset.izakayas.length,
+      izakayaTags: dataset.izakayaTags.length,
+      plans: dataset.plans.length,
+      planItems: dataset.planItems.length,
+      favorites: dataset.favorites.length,
+    },
+    dropped: {},
+    adjusted: {},
+    nextIds: {
+      users: next(dataset.users),
+      izakayas: next(dataset.izakayas),
+      tags: next(dataset.tags),
+      plans: next(dataset.plans),
+      planItems: next(dataset.planItems),
+      favorites: next(dataset.favorites),
+    },
+    warnings: [],
+  };
+}

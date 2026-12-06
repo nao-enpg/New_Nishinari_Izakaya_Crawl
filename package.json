@@ -19,7 +19,8 @@
     "deploy:production": "scripts/deploy.sh production",
     "check:forbidden": "scripts/check-forbidden.sh",
     "test:scripts": "vitest run --config vitest.scripts.config.ts",
-    "migrate:local": "node scripts/migrate/run-local.ts"
+    "migrate:local": "node scripts/migrate/run-local.ts",
+    "migrate:import": "node scripts/migrate/import.ts"
   },
   "dependencies": {
     "@prisma/adapter-d1": "7.10.1",

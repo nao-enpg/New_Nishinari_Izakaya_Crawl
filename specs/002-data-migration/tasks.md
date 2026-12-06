@@ -208,10 +208,10 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T027 [P] [US1] 移行データのレポートのテストを足す `scripts/migrate/test/dataset.test.ts`（research.md S-04）。
+- [X] T027 [P] [US1] 移行データのレポートのテストを足す `scripts/migrate/test/dataset.test.ts`（research.md S-04）。
   - レポートの中身: 旧 DB の件数、移さなかった行（理由ごとの数）、テーブルごとの新しい番号の振り始め。
   - 件数と番号だけで、名前などの値を含まない。
-- [ ] T028 [P] [US1] 取り込みの SQL のテストを書く `scripts/migrate/test/import-sql.test.ts`（Node。research.md R-05、contracts/migrate-import.md の「テスト」）。
+- [X] T028 [P] [US1] 取り込みの SQL のテストを書く `scripts/migrate/test/import-sql.test.ts`（Node。research.md R-05、contracts/migrate-import.md の「テスト」）。
   - 文の順（R-05 の 1〜7）と、1行1文。
   - 文字列のエスケープ（`'`・改行・`;`・`--`・絵文字）。NUL の文字で止まる。数は整数だけ。
   - メールアドレスが、どの文にも無い。
@@ -220,20 +220,20 @@ description: "Task list for F2 データ層と移行"
   - 旧番号の行の更新が、`updated_at` の条件つきになる。
   - 店の `SET` に、座標・place_id・`sheet_place_id`・非表示・既にある表示順が無い。
   - `--rehearse-failure` で、最後に2つの文（番号の記録を同じ値で書き直す文と、わざと失敗する文）が足される。
-- [ ] T029 [P] [US1] 書く前の確かめのテストを書く `scripts/migrate/test/import-validate.test.ts`（Node。research.md R-06。US1 の 6）。
+- [X] T029 [P] [US1] 書く前の確かめのテストを書く `scripts/migrate/test/import-validate.test.ts`（Node。research.md R-06。US1 の 6）。
   - 確かめるもの: 移行データとレポートの形、必須の値、親の無い行、組の重複、旧番号の重複。
   - 外れたら、テーブルの名前・行の番号・理由だけを出して止まる。値は出さない。
-- [ ] T030 [P] [US1] wrangler を起こす部分のテストを書く `scripts/migrate/test/wrangler.test.ts`（Node。research.md R-07）。
+- [X] T030 [P] [US1] wrangler を起こす部分のテストを書く `scripts/migrate/test/wrangler.test.ts`（Node。research.md R-07）。
   - 起こし方: 起こすコマンドが `process.execPath`（Node 自身）で、最初の引数が wrangler の JS の入口（`wrangler/package.json` の `bin.wrangler`）であること。shell を使わないこと（Windows の PowerShell でも同じに動くため）。
   - 引数: `local` は `--local --persist-to .migration/local-d1`、staging と production は `--env <対象> --remote`。
   - 子のプロセスにだけ渡す環境変数: `WRANGLER_LOG_PATH=.migration/logs`、`WRANGLER_SEND_METRICS=false`、トークンとアカウント ID。
   - 出力は `.migration/logs/` に残し、画面に出さない。
   - 出力から理由を取り出す: `CHECK` の列の名前、`UNIQUE`、`FOREIGN KEY`、権限が無い、届かない。
-- [ ] T031 [P] [US1] 突き合わせのテストを書く `scripts/migrate/test/import-verify.test.ts`（Node。research.md R-06、FR-021）。
+- [X] T031 [P] [US1] 突き合わせのテストを書く `scripts/migrate/test/import-verify.test.ts`（Node。research.md R-06、FR-021）。
   - 読むだけの問い合わせの結果（番号と数）とレポートを比べ、テーブルごとに「一致・不一致」を出す。
   - 旧 DB の件数との差が、移さなかった行の数だけであることを示す。
   - 問い合わせが名前や紹介文を `SELECT` しない。
-- [ ] T032 [P] [US1] 道具の入口のテストを書く `scripts/migrate/test/import.test.ts`（Node。wrangler を差し替える。contracts/migrate-import.md）。
+- [X] T032 [P] [US1] 道具の入口のテストを書く `scripts/migrate/test/import.test.ts`（Node。wrangler を差し替える。contracts/migrate-import.md）。
   - `--data`・`--places` の指定（無い・片方・両方）と、使い方の誤り（終了コード 2）。
   - staging と production では、対象の名前を打ち直させる。
   - `--check` の項目（contracts/migrate-import.md の「呼び方」）。
@@ -242,7 +242,7 @@ description: "Task list for F2 データ層と移行"
   - 突き合わせの出力の形と、終了コード 0・1。
   - 成功の後に、`import-<対象>.sql` と `logs/` を消すか聞く（既定は消す）。
   - 画面に値が出ない（FR-022・FR-048）。
-- [ ] T033 [P] [US1] 取り込みの結合テストを書く `test/db/import.test.ts`（workerd。T024 の合成データから作った移行データの文を `batch()` で当てる。research.md R-13 の「取り込み」）。
+- [X] T033 [P] [US1] 取り込みの結合テストを書く `test/db/import.test.ts`（workerd。T024 の合成データから作った移行データの文を `batch()` で当てる。research.md R-13 の「取り込み」）。
   - US1 の受け入れシナリオ 1〜8。
   - SC-001〜SC-003・SC-009、FR-045。
   - 止まる条件: 同じ番号で作成日時が違う行、生き返り、印の無い DB に行がある。
@@ -253,13 +253,14 @@ description: "Task list for F2 データ層と移行"
   - 取り込みの文に、旧の店のリンク（旧 URL）と CID が無い（FR-006）。
   - 旧 DB のマイクロ秒がミリ秒になる。
   - T031 の問い合わせを同じ D1 に流すと「一致」になる。
+  - （実装メモ 2026-12-06）移行データの型を、何も読み込まない `scripts/migrate/lib/dataset-types.ts` に分けた（`dataset.ts` は再公開する）。`legacy-export.ts` が Node の部品を使うため、workerd のテストの型チェックに入れられないから。`tsconfig.test.json` に `allowImportingTsExtensions` と、workerd から読む scripts/ のファイルを足した。
 
 ### Implementation for User Story 1
 
-- [ ] T034 [US1] 移行データのレポートを `.migration/dataset-report.json` にも書き出す（T027 が通ること。research.md S-04）。
+- [X] T034 [US1] 移行データのレポートを `.migration/dataset-report.json` にも書き出す（T027 が通ること。research.md S-04）。
   - 直すファイル: `scripts/migrate/build-dataset.ts` と `scripts/migrate/lib/dataset.ts`。
   - 「新しい番号の振り始め」は、旧番号の最大値と旧 DB のシーケンスの値の大きい方の次。
-- [ ] T035 [US1] 取り込みの SQL を作る関数の `--data` の部分と共通の部分を書く `scripts/migrate/lib/import-sql.ts`（research.md R-05 の 2・3・4・6・7。T028 が通ること）。
+- [X] T035 [US1] 取り込みの SQL を作る関数の `--data` の部分と共通の部分を書く `scripts/migrate/lib/import-sql.ts`（research.md R-05 の 2・3・4・6・7。T028 が通ること）。
   - 書く列（data-model.md）:
     - `tags.name`・`tags.sort_order`・`tags.created_at`・`tags.updated_at`
     - `izakayas.name`・`izakayas.description`・`izakayas.created_at`・`izakayas.updated_at`。`izakayas.sort_order` は最初だけ旧番号。
@@ -271,18 +272,23 @@ description: "Task list for F2 データ層と移行"
     - `db_meta.value`（`migration`）
   - 日時は `app/lib/db-datetime.ts` で書く。
   - 外の部品を読み込まない（workerd のテストからも読む）。
-- [ ] T036 [P] [US1] 書く前の確かめの移行データの部分を書く `scripts/migrate/lib/import-validate.ts`（zod。T029 が通ること）。
-- [ ] T037 [P] [US1] wrangler を起こす部分を書く `scripts/migrate/lib/wrangler.ts`（T030 が通ること）。
+  - （実装メモ 2026-12-06）ぶつかりと生き返りの検査は、DB の印が `migration` のときだけ数える（印の無い DB に行があるとき・合成データの DB のときに、理由が1つに決まるように）。
+  - （実装メモ 2026-12-06、T040 で分かったこと）wrangler は `--local` の `--file` で、ファイル全体から最初の `BEGIN TRANSACTION;` と `COMMIT;` を、文字列の中かどうかを見ずに消す（4.171 の `trimSqlQuery`）。値の中のこの並びは、最後の1文字の前で文字列を分けて `||` でつなぐ（テストを足した）。
+- [X] T036 [P] [US1] 書く前の確かめの移行データの部分を書く `scripts/migrate/lib/import-validate.ts`（zod。T029 が通ること）。
+- [X] T037 [P] [US1] wrangler を起こす部分を書く `scripts/migrate/lib/wrangler.ts`（T030 が通ること）。
   - wrangler の JS の入口は `createRequire(import.meta.url).resolve("wrangler/package.json")` から求め、`spawn(process.execPath, [入口, …引数], { shell: false })` で起こす（research.md R-07）。
-- [ ] T038 [US1] 突き合わせを書く `scripts/migrate/lib/import-verify.ts`（T031 が通ること）。
-- [ ] T039 [US1] 道具の入口を書く `scripts/migrate/import.ts`（contracts/migrate-import.md。T032 と T033 が通ること）。
+- [X] T038 [US1] 突き合わせを書く `scripts/migrate/lib/import-verify.ts`（T031 が通ること）。
+- [X] T039 [US1] 道具の入口を書く `scripts/migrate/import.ts`（contracts/migrate-import.md。T032 と T033 が通ること）。
   - `package.json` に `migrate:import` を足す。
   - トークンとアカウント ID の入力は、`scripts/legacy-db/lib/secret-prompt.ts` を使う。
   - `local` では、`.migration/local-d1` にマイグレーションも当てる。
-- [ ] T040 [US1] 合成の移行データを書き出す道具を書き、取り込みを手元で試す（quickstart.md の 3）。
+  - （実装メモ 2026-12-06）中身は `scripts/migrate/lib/import-main.ts`（`runImport(argv, deps)`。画面・問い・秘密の入力・wrangler を差し替えられる）に置き、`scripts/migrate/import.ts` は渡すだけにした。`--places` は US2 まで「まだ使えない」で終了コード 2。
+- [X] T040 [US1] 合成の移行データを書き出す道具を書き、取り込みを手元で試す（quickstart.md の 3）。
   - 道具: `scripts/seed/write-synthetic-dataset.ts`（T024 の合成データを、`dataset.json` と `dataset-report.json` の形で書き出す）。
   - 試すこと: `pnpm migrate:import local --data` を2回流し、2回とも「一致」になる。
   - 試した後に、`.migration/` の `dataset.json`・`dataset-report.json`・`local-d1/`・`logs/` を消す。
+  - （結果 2026-12-06）合成の移行データで `pnpm migrate:import local --data` を2回流し、2回とも「すべて一致」。2回目の前後で全テーブルの中身が同じ。扱いの難しい文字列（`'`・`;`・`--`・改行・CRLF・絵文字・`/* */`・`\`・`BEGIN TRANSACTION; COMMIT;`・`?1`・`$1`）が元の値のまま入る（`BEGIN TRANSACTION` は上の T035 の直しの後）。空の D1 で `--rehearse-failure` がわざと入れた検査で止まり、件数が当てる前と同じ。`--check` で `pragma_foreign_key_check` を読める。複数の文の `--command --json` が文ごとの結果を返す（手元。遠隔は T23 の `--check` で確かめる）。試した後に `.migration/` のファイルを消した。
+  - 合成データのレポートを作る `syntheticDatasetReport()` を `scripts/seed/synthetic.ts` に足した（テストつき）。
 
 **Checkpoint**: 合成の移行データで、取り込み・2回目・失敗・突き合わせが確かめられた（US1 だけで MVP）
 

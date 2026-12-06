@@ -3,7 +3,8 @@
   "include": [
     "scripts/**/*.ts",
     "test/node/**/*.ts",
-    "app/lib/izakaya-rules.ts"
+    "app/lib/izakaya-rules.ts",
+    "app/lib/db-datetime.ts"
   ],
   "compilerOptions": {
     "composite": true,

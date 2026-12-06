@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 
 import { isListed, isLocationValid, needsLocationRefresh } from "../../../app/lib/izakaya-rules.ts";
-import { SYNTHETIC_DATASET, SYNTHETIC_IZAKAYA_EXTRAS, locationFetchedAt } from "../synthetic.ts";
+import { validateDataInput } from "../../migrate/lib/import-validate.ts";
+import { SYNTHETIC_DATASET, SYNTHETIC_IZAKAYA_EXTRAS, locationFetchedAt, syntheticDatasetReport } from "../synthetic.ts";
 
 const d = SYNTHETIC_DATASET;
 const LEGACY_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
@@ -179,5 +180,29 @@ describe("実在の人や店の値を含まない（FR-041、憲法 III）", () 
       expect(r.legacyUrl).toBeNull();
       expect(r.cid).toBeNull();
     }
+  });
+});
+
+// 合成の移行データのレポート（取り込みの道具を手元で試すため。scripts/seed/write-synthetic-dataset.ts、T040）
+describe("合成データのレポート（dataset-report.json の形）", () => {
+  it("件数は合成データのとおりで、移さなかった行は無く、新しい番号の振り始めは旧番号の最大値の次", () => {
+    const r = syntheticDatasetReport();
+    expect(r.output).toEqual({
+      users: d.users.length,
+      tags: d.tags.length,
+      izakayas: d.izakayas.length,
+      izakayaTags: d.izakayaTags.length,
+      plans: d.plans.length,
+      planItems: d.planItems.length,
+      favorites: d.favorites.length,
+    });
+    expect(r.source.izakaya_plans).toBe(d.planItems.length);
+    expect(r.source.authentications).toBe(d.users.length);
+    expect(r.dropped).toEqual({});
+    expect(r.nextIds).toEqual({ users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 });
+  });
+
+  it("取り込みの書く前の確かめを通る", () => {
+    expect(validateDataInput(SYNTHETIC_DATASET, syntheticDatasetReport()).ok).toBe(true);
   });
 });
