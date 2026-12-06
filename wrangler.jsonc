@@ -6,7 +6,8 @@
  * - 本番・staging は env で分ける。ルート／カスタムドメインの付け替えは手作業（P7 の手順書）
  * - 環境はビルド時に CLOUDFLARE_ENV で決まる（例: CLOUDFLARE_ENV=staging pnpm build）。wrangler deploy --env だけでは切り替わらない
  * - 最上位はローカル専用。本番と同じ名前にしないこと（誤って本番を上書きしないため）
- * - Cron（triggers.crons）は F2 で座標の定期更新を作るときに追加する
+ * - Cron（triggers.crons）は staging と本番だけ: 毎時 23 分（UTC）に座標の定期の更新（workers/location-refresh.ts）を動かす。
+ *   手元と e2e には置かない（テストと pnpm dev の /cdn-cgi/local/scheduled から呼ぶ）。triggers は env に引き継がれない（specs/002-data-migration の research.md S-06・R-09）
  * - e2e は Playwright の E2E 用（CLOUDFLARE_ENV=e2e でビルドし、vite preview で動かす）。デプロイしない（scripts/deploy.sh は受け付けない）
  * - vars と d1_databases は env に引き継がれないので、環境ごとに書く。observability は引き継がれるが、約束（test/node/wrangler-config.test.ts）を確かめやすいよう環境ごとに書く
  * - observability.logs.invocation_logs: false = Cloudflare の自動の要求のログ（URL とヘッダーを記録する）を切る。Worker が許可した項目だけを1行出す（憲法 III、specs/001-foundation/research.md S-07）
@@ -72,7 +73,8 @@
 					"database_id": "3bbca25e-c62e-4286-ac30-2ef8c7adf410",
 					"migrations_dir": "migrations"
 				}
-			]
+			],
+			"triggers": { "crons": ["23 * * * *"] }
 		},
 		"production": {
 			"name": "nishinari-next",
@@ -94,7 +96,8 @@
 					"database_id": "d2d23779-e552-4663-b727-ae7dd13ceca0",
 					"migrations_dir": "migrations"
 				}
-			]
+			],
+			"triggers": { "crons": ["23 * * * *"] }
 		}
 	}
 }

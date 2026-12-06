@@ -396,7 +396,7 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T053 [P] [US3] 定期の処理の結合テストを書く `test/location-refresh.test.ts`（workerd。research.md R-13 の「定期の処理」、contracts/location-refresh.md の「テスト」）。
+- [X] T053 [P] [US3] 定期の処理の結合テストを書く `test/location-refresh.test.ts`（workerd。research.md R-13 の「定期の処理」、contracts/location-refresh.md の「テスト」）。
   - US3 の受け入れシナリオ 1〜8。SC-005。
   - 上限（11 店の対象で 10 店だけ）と並び順。1日に2回問い合わせない。
   - `not_found`・`quota`・`denied`・時間切れ。
@@ -408,21 +408,26 @@ description: "Task list for F2 データ層と移行"
   - キーが無いとき（30 日を過ぎた座標だけを消し、`keyMissing` のログ）。
   - ログの項目（contracts/location-refresh.md の「ログ」）と、座標・店名・place_id・キーが無いこと（FR-035・FR-048）。
   - D1 への問い合わせが 12 以内（R-11）。
-- [ ] T054 [P] [US3] 設定の約束のテストを足す `test/node/wrangler-config.test.ts`（research.md R-09）。
+  - （実装の記録）書き込みの失敗は、テストの中だけで作るトリガー（店 2 の問い合わせ日時の更新を止める）で起こす。D1 に当てる文の数は、`prepare` を包んだものに数えさせる（`batch()` を使うと止まる）。
+- [X] T054 [P] [US3] 設定の約束のテストを足す `test/node/wrangler-config.test.ts`（research.md R-09）。
   - `triggers.crons` が、`env.staging` と `env.production` だけに `23 * * * *` である。
   - 最上位と `env.e2e` には無い。
 
 ### Implementation for User Story 3
 
-- [ ] T055 [US3] 定期の処理を書く `workers/location-refresh.ts`（`refreshLocations({ db, apiKey, now, fetch })`。contracts/location-refresh.md の「1回の処理」。T053 が通ること）。
+- [X] T055 [US3] 定期の処理を書く `workers/location-refresh.ts`（`refreshLocations({ db, apiKey, now, fetch })`。contracts/location-refresh.md の「1回の処理」。T053 が通ること）。
   - 書く列（data-model.md）: `izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at`・`izakayas.location_checked_at`・`izakayas.place_id_status`、条件つきで `izakayas.place_id`。
   - `izakayas.sheet_place_id` は変えない。
   - D1 は `env.DB` を直接使う（Prisma を使わない）。
   - 定数と対象の決まりは `app/lib/izakaya-rules.ts`、日時は `app/lib/db-datetime.ts`、Google は `app/lib/google-places.ts` を使う。
-- [ ] T056 [US3] Worker の入口に `scheduled` を足す `workers/app.ts`（research.md R-09）。
+  - （実装の記録）Google の答えに座標が無いときは、時間切れと同じく問い合わせ日時だけを書く（座標と取得日時を片方だけ書かない）。どの文も `WHERE "id" = ? AND "place_id" = ?` で、選んだときの place_id のままの店だけに当たる（その間に取り込みが選び直した店に、前の店の座標を書かない）。置き換えたか `conflict` かは、同じ文の `RETURNING "place_id_status"` で知る（D1 に当てる文を増やさない）。ログの番号は小さい順。
+  - （実装の記録）取り直しと問い合わせの間隔の境目の日時は、`app/lib/izakaya-rules.ts` の `locationRefreshCutoff`・`locationRecheckCutoff` として出した（`needsLocationRefresh` と `locationRefreshWhere` も同じ関数を使う）。
+- [X] T056 [US3] Worker の入口に `scheduled` を足す `workers/app.ts`（research.md R-09）。
   - `env.PLACES_SERVER_KEY` と今の時刻を渡す。
-- [ ] T057 [US3] `wrangler.jsonc` の `env.staging` と `env.production` に、`triggers.crons`（`"23 * * * *"`）を足す（T054 が通ること）。
+  - （実装の記録）キーは `placesServerKey(env)`（`workers/location-refresh.ts`）で、空でない文字列のときだけ使う。2026-12-06 に `pnpm dev` で `/cdn-cgi/local/scheduled`（と `/cdn-cgi/handler/scheduled`）を呼び、キーが無いときの1行のログが出ることを確かめた。
+- [X] T057 [US3] `wrangler.jsonc` の `env.staging` と `env.production` に、`triggers.crons`（`"23 * * * *"`）を足す（T054 が通ること）。
   - `pnpm cf-typegen` で型を作り直す。
+  - （実装の記録）`pnpm cf-typegen` を流した。生成される型は変わらない（Cron は型に現れない）。
 
 **Checkpoint**: 定期の処理が、テストの上で取り直し・消去・確認・ログを満たす
 

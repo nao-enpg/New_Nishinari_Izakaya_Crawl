@@ -26,6 +26,7 @@ interface EnvConfig {
   vars?: Record<string, string>;
   observability?: { enabled?: boolean; logs?: { invocation_logs?: boolean } };
   d1_databases?: D1Binding[];
+  triggers?: { crons?: string[] };
 }
 
 interface WranglerConfig extends EnvConfig {
@@ -161,5 +162,15 @@ describe("scripts/deploy.sh", () => {
       expect(r.status).not.toBe(0);
       expect(r.calls.some((c) => c.startsWith("exec wrangler deploy"))).toBe(false);
     });
+  });
+});
+
+describe("座標の定期の更新の Cron（specs/002-data-migration の research.md R-09・S-06、FR-034）", () => {
+  it.each(["staging", "production"])("%s だけに、毎時 23 分の Cron を置く", (name) => {
+    expect(envConfig(name).triggers?.crons).toEqual(["23 * * * *"]);
+  });
+
+  it.each(["local", "e2e"])("%s には Cron を置かない（テストと /cdn-cgi/local/scheduled から呼ぶ）", (name) => {
+    expect(envConfig(name).triggers?.crons ?? []).toEqual([]);
   });
 });

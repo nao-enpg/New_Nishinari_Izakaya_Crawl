@@ -27,11 +27,12 @@
 | 成功・同じ ID | `lat`・`lng`・`location_fetched_at = now`・`location_checked_at = now`・`place_id_status = NULL` |
 | 成功・別の ID | 上に加えて `place_id = 新しい ID`。ただし、ほかの店の `place_id` か `sheet_place_id` が同じ ID のときは place_id を変えず `place_id_status = 'conflict'`（同じ文の `CASE` で判定。FR-031） |
 | `not_found` | `location_checked_at = now`・`place_id_status = 'not_found'`。座標は変えない（30 日で消える） |
-| `timeout`・`other`・`invalid` | `location_checked_at = now` だけ（1日後にやり直す） |
+| `timeout`・`other`・`invalid`、成功でも座標の無い答え | `location_checked_at = now` だけ（1日後にやり直す。座標と取得日時を片方だけ書かない。FR-005） |
 | `quota` | その店とその後の店は書かずに、この回を終える（次の回にやり直す） |
 | `denied` | 同上。ログに「キーが拒まれた」 |
 
 - `sheet_place_id` は変えない（テーブルで Nao が選んだ ID。research.md S-05）。
+- どの文も「選んだときの place_id のままの店」だけに当たる（`WHERE id = ? AND place_id = ?`）。選んだ後に店の確認のテーブルの取り込みが place_id を選び直していたら、何も書かない（前の店の座標を残さない）。
 
 ## ログ（1回に1行。FR-035、architecture.md 8 節）
 

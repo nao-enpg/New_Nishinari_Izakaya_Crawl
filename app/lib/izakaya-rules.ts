@@ -26,6 +26,16 @@ export function locationExpiryCutoff(now: Date): Date {
   return daysBefore(now, LOCATION_VALID_DAYS);
 }
 
+/** この日時より前（同じ時刻を含む）に取得した座標は、取り直す */
+export function locationRefreshCutoff(now: Date): Date {
+  return daysBefore(now, LOCATION_REFRESH_DAYS);
+}
+
+/** この日時より前（同じ時刻を含む）に問い合わせた店には、もう一度問い合わせてよい */
+export function locationRecheckCutoff(now: Date): Date {
+  return daysBefore(now, LOCATION_RECHECK_DAYS);
+}
+
 // ---- 一覧などに出す店: 非表示でなく、place_id がある（FR-004、C-019） ----
 
 export function isListed(row: { hidden: boolean; placeId: string | null }): boolean {
@@ -52,8 +62,8 @@ export function needsLocationRefresh(
   row: { placeId: string | null; locationFetchedAt: Date | null; locationCheckedAt: Date | null },
   now: Date,
 ): boolean {
-  const refreshCutoff = daysBefore(now, LOCATION_REFRESH_DAYS).getTime();
-  const recheckCutoff = daysBefore(now, LOCATION_RECHECK_DAYS).getTime();
+  const refreshCutoff = locationRefreshCutoff(now).getTime();
+  const recheckCutoff = locationRecheckCutoff(now).getTime();
   return (
     row.placeId !== null &&
     (row.locationFetchedAt === null || row.locationFetchedAt.getTime() <= refreshCutoff) &&
@@ -65,8 +75,8 @@ export function locationRefreshWhere(now: Date) {
   return {
     placeId: { not: null },
     AND: [
-      { OR: [{ locationFetchedAt: null }, { locationFetchedAt: { lte: daysBefore(now, LOCATION_REFRESH_DAYS) } }] },
-      { OR: [{ locationCheckedAt: null }, { locationCheckedAt: { lte: daysBefore(now, LOCATION_RECHECK_DAYS) } }] },
+      { OR: [{ locationFetchedAt: null }, { locationFetchedAt: { lte: locationRefreshCutoff(now) } }] },
+      { OR: [{ locationCheckedAt: null }, { locationCheckedAt: { lte: locationRecheckCutoff(now) } }] },
     ],
   };
 }
