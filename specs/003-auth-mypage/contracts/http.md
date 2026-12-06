@@ -136,12 +136,12 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 
 | 項目 | 約束 |
 | --- | --- |
-| 中継先 | `https://<FIREBASE_AUTH_DOMAIN>` の同じパス（`/__/auth/` の下に限る。`..` で外に出られない）とクエリ |
-| 方法 | GET・HEAD だけ。ほかは中継先に送らず 405 |
+| 中継先 | `https://<FIREBASE_AUTH_DOMAIN>` の同じパス（`/__/auth/` の下に限る。`..` で外に出られない。パスに `%2e`・`%2f`・`%5c`〈大文字小文字を問わない〉か `\` があれば中継せず、React Router に渡す）とクエリ |
+| 方法 | GET・HEAD だけ。ほかは中継先に送らず 405（`Allow: GET, HEAD`。自サイトが作る応答なので、自サイトのセキュリティヘッダーを付ける） |
 | 要求のヘッダー | `accept`・`accept-language`・`user-agent`・`if-none-match`・`if-modified-since` だけ（Cookie・`authorization` は送らない） |
 | リダイレクト | たどらない。`Location` が `https://<FIREBASE_AUTH_DOMAIN>` を指すときだけ、自サイトのオリジンに書き換える |
-| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す（憲法 v1.0.3。research.md R-18） |
+| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す（憲法 v1.0.3。research.md R-18）。staging では、中継先に無いときだけ `X-Robots-Tag: noindex, nofollow` も足す（F1 の S-04） |
 | 本文 | そのまま流す |
-| 時間切れ・届かない | 10 秒。502（素の文字） |
+| 時間切れ・届かない | 10 秒。502（素の文字。405 と同じく自サイトのセキュリティヘッダーを付ける） |
 | ログ | 出さない（要求のログも、失敗のログも） |
 | 設定が無い環境（3つがそろわない。手元〈`vars` が無い〉、secret を入れる前の staging） | 中継せず、React Router の 404 のエラーページ（F1 と同じ。Vitest で確かめる）。e2e は合成の3つがそろうので中継の口が開き、中継先の `.invalid` に届かず 502 になる。E2E は中継に要求しない（F1 の E2E の 404 の一覧から `/__/auth/*` を外す。tasks.md T036） |

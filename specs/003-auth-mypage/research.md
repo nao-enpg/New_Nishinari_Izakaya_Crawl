@@ -523,6 +523,7 @@ Firebase の設定は3つある。
 
 - **中継先**: `https://<FIREBASE_AUTH_DOMAIN>/__/auth/<残りのパス>?<クエリ>`。
   - パスを正規化した後も `/__/auth/` の下であることを確かめる（`..` で外に出させない）。
+  - パスに `%2e`・`%2f`・`%5c`（大文字小文字を問わない）か `\` があるものは中継しない（React Router に渡す。Firebase の口はこれらを使わない。2026-12-06、実装の前に決めた）。
 - **方法**
   - GET と HEAD だけを中継する。
   - ほかは 405（`Allow: GET, HEAD`。素の文字）を返し、中継先に送らない。
@@ -538,9 +539,10 @@ Firebase の設定は3つある。
   - **`Referrer-Policy` は、中継先に無ければ `no-referrer` を足す**（自サイトのふだんの値 `strict-origin-when-cross-origin` にしない）。
     - 憲法 III（v1.0.2）は、すべての応答に `Referrer-Policy: strict-origin-when-cross-origin` を MUST で求め、中継の例外は「中継先のセキュリティヘッダーを上書きしない」だけ。`no-referrer` を足すのはこの文言から外れるので、憲法を v1.0.3 に改めた（中継の応答では、中継先に無いとき `no-referrer` を足してよい。tasks の独立したレビューの指摘を受けて F3 の PR で出し、2026-12-06 に Nao が承認）。
     - ハンドラのページ（`/__/auth/handler?…`）は自サイトのオリジンになる。ふだんの値だと、そこから戻った画面の `document.referrer` に、Google の認可の値を含む URL がそのまま入りうる（レビューの指摘）。本番の GA は `document.referrer` を送る。
+  - staging では、中継先に無いときだけ `X-Robots-Tag: noindex, nofollow` も足す（F1 の S-04「staging の Worker の応答」に合わせる。上書きはしない。2026-12-06、実装の前に決めた）。
   - あわせて、計測（`app/components/analytics.tsx`）は、`document.referrer` が自サイトの `/__/auth/` の URL なら、送る referrer をオリジンだけにする（中継先が自前の `Referrer-Policy` を付けても漏らさない）。
   - マージの後に、staging で戻った画面の `document.referrer` を見る（quickstart の 6）。
-- **時間切れ**: 10 秒。中継先に届かなければ 502（素の文字）。
+- **時間切れ**: 10 秒。中継先に届かなければ 502（素の文字。405 と同じく、自サイトが作る応答なので自サイトのセキュリティヘッダーを付ける）。
 - **ログを出さない**: 要求のログの行も、失敗のログの行も出さない。
   - Cloudflare は、`console.log` の行に、要求の URL をクエリごと付ける（architecture.md 8 節）。
   - 中継の URL のクエリには、Google の認可の値（`code` など）が入る。

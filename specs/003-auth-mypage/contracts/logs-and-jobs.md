@@ -22,6 +22,7 @@ architecture.md 8 節（Workers Logs）に足すもの。F1 の要求のログ�
 | `logout` | `hadSession`（真偽。有効なセッションを消したか） | `{"type":"auth","event":"logout","hadSession":true}` |
 
 - 入口の CSRF の 403、本文の形の誤り（400・413・415）は、要求のログの状態コードだけで足りるので、`auth` の行を出さない。
+- `/auth/session` の D1 の失敗（500 `server_error`）は、`type: "error"` の行（D1 のエラーの文を出さない）だけを出し、`auth` の行を出さない（`reason` は確かめの理由のコード・`keys_unavailable`・`no_name` に限る）。
 - 番号（ユーザー・セッション）も出さない。件数を数えるのは Workers Logs の検索で行う。
 
 ### `job: "session-cleanup"`（`workers/session-cleanup.ts`）
