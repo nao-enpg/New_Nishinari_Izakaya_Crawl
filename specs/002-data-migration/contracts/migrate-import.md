@@ -125,7 +125,7 @@ pnpm migrate:import <対象> [--data] [--places] [--check | --rehearse-failure]
   - 書く前の確かめの各理由。
   - `--data`・`--places` の指定（無い・片方・両方）。
   - SQL の文字列のエスケープ（`'`・改行・`;`・`--`・絵文字）と、1行1文。
-  - wrangler を起こすときの引数と環境変数（`--persist-to`・`WRANGLER_LOG_PATH`・`WRANGLER_SEND_METRICS`・トークン）。
+  - wrangler を起こすときのコマンド（Node 自身と wrangler の JS の入口。shell を使わない。research.md R-07）と、引数と環境変数（`--persist-to`・`WRANGLER_LOG_PATH`・`WRANGLER_SEND_METRICS`・トークン）。
   - wrangler の出力から理由を取り出すこと。
   - 画面の出力に値が出ないこと。
 - workerd: 作った文を `batch()` で当てた結果。

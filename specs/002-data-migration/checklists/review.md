@@ -71,8 +71,8 @@
 - [ ] CHK017 Cloudflare のトークン（D1 の編集だけ・期限つき）と Google のサーバー用キーについて、次のことが書かれているか？ [Clarity, Spec §FR-023・FR-037]
   - PC にもリポジトリにも保存しないこと。
   - どこで入力するか。
-  - 道具の中では wrangler にだけ渡すこと。
-  - 根拠: research.md S-03・S-05・R-09、contracts/migrate-import.md の「呼び方」、quickstart.md の 6 の2（staging のキーは Cloudflare のダッシュボードで入れる）。
+  - 道具の中での渡し先が限られていること（トークンとアカウント ID は wrangler の子のプロセスにだけ、キーは Google への問い合わせのヘッダー〈`X-Goog-Api-Key`〉にだけ。どちらもファイルとログに書かない）。
+  - 根拠: research.md S-03・S-05・R-08・R-09、contracts/migrate-import.md の「呼び方」、contracts/location-refresh.md の「呼び出し口」、quickstart.md の 6 の2（staging のキーは Cloudflare のダッシュボードで入れる）。
 
 ## Google Terms & Cost（Google の規約と費用）
 

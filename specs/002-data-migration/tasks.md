@@ -15,10 +15,11 @@ description: "Task list for F2 データ層と移行"
 
 > **⚠️ 始める条件（憲法の関門1）**
 >
-> - **済み**: 2026-12-06 に Nao が plan の選択 **S-01〜S-08** を全部おすすめどおり承認した。spec の FR-019・FR-050・Key Entities の変更も一緒に承認した。plan は、設計に関わっていないサブエージェントのレビューを受けて反映済み。
-> - **残り**:
->   - `/speckit-analyze` で CRITICAL と HIGH が無くなること。
->   - Nao が下書きの PR の本文で、`checklists/review.md` の項目に印を付けること。
+> - **済み**:
+>   - 2026-12-06 に Nao が plan の選択 **S-01〜S-08** を全部おすすめどおり承認した。spec の FR-019・FR-050・Key Entities の変更も一緒に承認した。
+>   - plan は、設計に関わっていないサブエージェントのレビューを受けて反映済み。
+>   - `/speckit-analyze`（2026-12-06）: CRITICAL 0・HIGH 0。MEDIUM 5 件と LOW 4 件は直した（残りの LOW 4 件は、直さない理由を下書きの PR の本文に書いた）。
+> - **残り**: Nao が下書きの PR の本文で、`checklists/review.md` の項目に印を付けること。
 > - 残りがそろうまで、T004 以降を始めない。
 > - T001〜T003（T13 の残り）は、コードを書かず、S-05 の前提を確かめるだけなので、関門1の前に行ってよい。結果によっては plan を直してから進める。
 >
@@ -70,7 +71,7 @@ description: "Task list for F2 データ層と移行"
   - 記録するのは、URL の形（`cid=` の有無と、パラメータの名前）だけ。応答の値（place_id・URL）は、リポジトリにも PR にも書かない。
 - [ ] T003 T002 の結果を書く。
   - research.md の S-05 と、docs/STATUS.md の T13 に書く。
-  - `scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている行）を、結果に合わせて直す。
+  - コードのファイルは直さない（関門1の前なので。`scripts/migrate/lib/google-maps-url.ts` のコメントは T048 で直す）。
   - `cid=` が入らなかったら、ここで止まる。S-05 の代わり（全部の店を「要確認」にして候補とリンクを並べる）で進めてよいかを Nao に聞き、plan と contracts/izakaya-places-table.md を直してから Phase 4（US2）に進む。
 - [ ] T004 [P] テイクアウトの突き合わせの道具を消す（research.md S-08）。
   - 消すもの: `scripts/migrate/match-takeout.ts`・`scripts/migrate/lib/takeout.ts`・`scripts/migrate/lib/match.ts`・`scripts/migrate/test/takeout-and-match.test.ts`。
@@ -218,6 +219,7 @@ description: "Task list for F2 データ層と移行"
   - 確かめるもの: 移行データとレポートの形、必須の値、親の無い行、組の重複、旧番号の重複。
   - 外れたら、テーブルの名前・行の番号・理由だけを出して止まる。値は出さない。
 - [ ] T030 [P] [US1] wrangler を起こす部分のテストを書く `scripts/migrate/test/wrangler.test.ts`（Node。research.md R-07）。
+  - 起こし方: 起こすコマンドが `process.execPath`（Node 自身）で、最初の引数が wrangler の JS の入口（`wrangler/package.json` の `bin.wrangler`）であること。shell を使わないこと（Windows の PowerShell でも同じに動くため）。
   - 引数: `local` は `--local --persist-to .migration/local-d1`、staging と production は `--env <対象> --remote`。
   - 子のプロセスにだけ渡す環境変数: `WRANGLER_LOG_PATH=.migration/logs`、`WRANGLER_SEND_METRICS=false`、トークンとアカウント ID。
   - 出力は `.migration/logs/` に残し、画面に出さない。
@@ -243,6 +245,7 @@ description: "Task list for F2 データ層と移行"
   - 途中の失敗で何も残らない（最後に失敗する文を足す）。
   - 番号の記録を上げる文が、記録の行の無いテーブルでも働く。
   - メールアドレスが入らない。
+  - 取り込みの文に、旧の店のリンク（旧 URL）と CID が無い（FR-006）。
   - 旧 DB のマイクロ秒がミリ秒になる。
   - T031 の問い合わせを同じ D1 に流すと「一致」になる。
 
@@ -265,6 +268,7 @@ description: "Task list for F2 データ層と移行"
   - 外の部品を読み込まない（workerd のテストからも読む）。
 - [ ] T036 [P] [US1] 書く前の確かめの移行データの部分を書く `scripts/migrate/lib/import-validate.ts`（zod。T029 が通ること）。
 - [ ] T037 [P] [US1] wrangler を起こす部分を書く `scripts/migrate/lib/wrangler.ts`（T030 が通ること）。
+  - wrangler の JS の入口は `createRequire(import.meta.url).resolve("wrangler/package.json")` から求め、`spawn(process.execPath, [入口, …引数], { shell: false })` で起こす（research.md R-07）。
 - [ ] T038 [US1] 突き合わせを書く `scripts/migrate/lib/import-verify.ts`（T031 が通ること）。
 - [ ] T039 [US1] 道具の入口を書く `scripts/migrate/import.ts`（contracts/migrate-import.md。T032 と T033 が通ること）。
   - `package.json` に `migrate:import` を足す。
@@ -327,6 +331,7 @@ description: "Task list for F2 データ層と移行"
   - 選び直した店の座標・取得日時・問い合わせ日時・確認の結果が消える。
   - 2つの店の place_id の入れ替えが通る。
   - 新しい店が、2回の取り込みで1件だけ。
+  - 同じテーブルで2回続けて取り込むと、2回目で値が変わる行が 0 件（SC-002。新しい店の `updated_at` も変わらない）。
   - 定期の処理が place_id を置き換えた後に同じテーブルを取り込んでも、古い ID に戻らず、新しい店も増えない。
   - 新しい店の place_id を直すと、前の店が非表示になる。
   - place_id の重複で止まる。旧番号の店が無いと止まる。
@@ -340,6 +345,7 @@ description: "Task list for F2 データ層と移行"
   - 使うもの: `app/lib/google-places.ts` の `searchText`、`scripts/migrate/lib/google-maps-url.ts` の CID の取り出し。
   - 西成区とそのまわりの矩形は、このファイルに定数として置く。
   - 短縮リンクの転送先は、CID を取り出した後に捨てる。
+  - `scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている行）を、T003 で書いた結果に合わせて直す。
 - [ ] T049 [US2] place_id の付与の道具の入口を書く `scripts/migrate/places.ts`（T043 が通ること）。
   - `package.json` に `migrate:places` を足す。
   - キーの入力は `scripts/legacy-db/lib/secret-prompt.ts` を使う。
@@ -352,6 +358,7 @@ description: "Task list for F2 データ層と移行"
   - 新しい店:
     - `izakayas.sheet_place_id` をキーにして、`izakayas.name`・`izakayas.description`・`izakayas.hidden` を書く。
     - 足すときは、`izakayas.place_id`・`izakayas.sort_order`（今の最大値の続き）・`izakayas.created_at` も書く。
+    - `izakayas.updated_at` は、足すときと、`izakayas.name`・`izakayas.description`・`izakayas.hidden` のどれかが変わったときだけ取り込みの時刻にする（data-model.md。2回目で値を変えない。SC-002）。
     - `izakaya_tags` の組を、テーブルのとおりにそろえる。
   - テーブルに無くなった店: `izakayas.hidden` を 1 にする。
 - [ ] T052 [US2] 突き合わせに、テーブルの部分を足す `scripts/migrate/lib/import-verify.ts`（research.md R-06）。
@@ -378,6 +385,7 @@ description: "Task list for F2 データ層と移行"
   - place_id の置き換えと、ぶつかり（ほかの店の `place_id` とも `sheet_place_id` とも）。
   - `place_id_status` の値。`sheet_place_id` を変えない。
   - 1つの店の書き込みが失敗しても、ほかの店の結果が残る。
+  - 処理の後、どの店も `izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at` が「3つとも有る」か「3つとも無い」（FR-005。research.md R-01）。
   - キーが無いとき（30 日を過ぎた座標だけを消し、`keyMissing` のログ）。
   - ログの項目（contracts/location-refresh.md の「ログ」）と、座標・店名・place_id・キーが無いこと（FR-035・FR-048）。
   - D1 への問い合わせが 12 以内（R-11）。
@@ -416,6 +424,7 @@ description: "Task list for F2 データ層と移行"
   - 2回で同じ。座標の日時は2回目で変えない。
   - 合成の行を消したり変えたりしても戻る。
   - `migration` の印の DB と、印が無く行がある DB で止まる。
+  - 合成データのどの店も、`izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at` が「3つとも有る」か「3つとも無い」（FR-005。research.md R-01）。
 - [ ] T059 [P] [US4] 合成データのコマンドのテストを書く `scripts/seed/test/seed.test.ts`（Node。US4 の 4）。
   - `--remote` を作らない。
   - `CLOUDFLARE_ENV` が `staging`・`production` なら止まる。
@@ -454,6 +463,7 @@ description: "Task list for F2 データ層と移行"
   - 旅程表の店から旅程表の順に、1つのまとまりで消える。
   - 途中の失敗で何も残らない。
   - 持ち主でないユーザーの番号では、旅程表の店も旅程表も1件も消えない。
+  - 注: 関数はユーザーの番号を必ず受け取るので、未ログインの場合はこの関数では起きない。未ログインで消せないことは、F5 の画面のテストで確かめる（憲法 VI）。
 
 ### Implementation for User Story 5
 
@@ -483,7 +493,7 @@ description: "Task list for F2 データ層と移行"
     - `place_id` と `sheet_place_id` の役割
     - 定期の処理
     - 取り込みの道具の場所
-  - ほかの節も直す: 2 節（ディレクトリ構成）、8 節（定期の処理のログは件数・合否・店の番号）、9 節（Cron と secret）、11 節（CI のジョブ）。
+  - ほかの節も直す: 2 節（ディレクトリ構成）、8 節（定期の処理のログは件数・合否・店の番号）、9 節（Cron と secret）、11 節（CI のジョブ）、12 節（デプロイ: マイグレーションの後に参照の確かめ〈`PRAGMA foreign_key_check`〉で止まること。T020）。
   - 版を 0.3 にする。
 - [ ] T066 [P] `scripts/migrate/README.md` を書き直す（research.md S-02・S-03・S-08）。
   - 流れ: 書き出し → 移行データ → place_id → 取り込み。
