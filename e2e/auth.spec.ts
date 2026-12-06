@@ -1,0 +1,312 @@
+// ログイン（specs/003-auth-mypage の spec.md の US1、quickstart.md の 4、contracts/test-login.md、FR-001〜FR-005・FR-028・FR-032、SC-001・SC-005、tasks.md T043）。
+// テスト用ログイン（E2E のビルドだけ）で、ヘッダーのボタンから、本物と同じ共有の流れを通ってログインする。Google にも Firebase にも届かない。
+// 旧ユーザーは合成データの synthetic-user-0001（読むだけ。名前を変えない）。新しい人は、テストごとに一意の googleSub を使う（並べて動くため）。
+// ボタンを押す前に、画面が動き出した印（<html data-hydrated>）を待つ。
+// ログアウトの E2E（T051）と、マイページの E2E（T061）は、この後の Phase で足す。
+import type { Browser, Page } from "@playwright/test";
+
+import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
+import {
+  captureResponse,
+  headerValues,
+  LEGACY_GOOGLE_SUB,
+  reloadedBy,
+  setE2eLogin,
+  uniqueGoogleSub,
+  waitForHydration,
+  type LoginInstruction,
+} from "./helpers/login";
+
+interface Texts {
+  login: string;
+  mypage: string;
+  logout: string;
+  siteName: string;
+  success: string;
+  failure: string;
+}
+
+const TEXTS: Record<Locale, Texts> = {
+  ja: {
+    login: "Googleログイン",
+    mypage: "マイページ",
+    logout: "ログアウト",
+    siteName: "西成泥酔旅行",
+    success: "Googleアカウントでログインしました",
+    failure: "Googleアカウントでのログインに失敗しました",
+  },
+  en: {
+    login: "Google Login",
+    mypage: "My Page",
+    logout: "Logout",
+    siteName: "Nishinari Izakaya Crawl",
+    success: "Logged in with Google account",
+    failure: "Failed to log in with Google account",
+  },
+};
+
+const LOCALES: Locale[] = ["ja", "en"];
+const SESSION_COOKIE = "__Host-session";
+const SESSION_COOKIE_LINE = /^__Host-session=([A-Za-z0-9_-]{43}); Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/;
+
+/** 指示を入れて画面を開き、動き出すのを待つ。ヘッダーの「Googleログイン」を返す */
+async function openForLogin(page: Page, path: string, locale: Locale, instruction: LoginInstruction) {
+  await setE2eLogin(page, instruction);
+  await open(page, path, { locale });
+  await waitForHydration(page);
+  return page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login });
+}
+
+/** 今の画面のパスとクエリ */
+function placeOf(page: Page): string {
+  const url = new URL(page.url());
+  return url.pathname + url.search;
+}
+
+/** ログイン中のヘッダーと、ログインの知らせが出ていること */
+async function expectLoggedIn(page: Page, locale: Locale): Promise<void> {
+  const texts = TEXTS[locale];
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("link", { name: texts.mypage })).toBeVisible();
+  await expect(header.getByRole("button", { name: texts.logout })).toBeVisible();
+  await expect(header.getByRole("link", { name: texts.login })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: texts.success })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+}
+
+test.describe("ヘッダーからのログイン（旧ユーザー）", () => {
+  for (const locale of LOCALES) {
+    for (const path of ["/", "/contact"]) {
+      test(`${locale}: ${path} から。押した画面に戻り、知らせが出て、ヘッダーが「${TEXTS[locale].mypage}」「${TEXTS[locale].logout}」になる`, async ({ page }) => {
+        const login = await openForLogin(page, path, locale, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+        const before = placeOf(page);
+        await login.click();
+        await expectLoggedIn(page, locale);
+        expect(placeOf(page)).toBe(before);
+        expect(before).toBe(withLocaleParam(path, locale));
+      });
+    }
+  }
+});
+
+test.describe("新しい人", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 一意の googleSub と名前でログインできる`, async ({ page }, testInfo) => {
+      const googleSub = uniqueGoogleSub(testInfo);
+      const login = await openForLogin(page, "/contact", locale, { result: "success", googleSub, name: "合成の新しい人" });
+      const captured = await captureResponse(page, "/__e2e/login");
+      await login.click();
+      const response = await captured();
+      expect(response.status).toBe(200);
+      expect(response.json).toEqual({ redirectTo: withLocaleParam("/contact", locale) });
+      await expectLoggedIn(page, locale);
+    });
+  }
+
+  test("名前が無い新しい人は、401 で失敗の知らせが出て、ログインしない", async ({ page }, testInfo) => {
+    const login = await openForLogin(page, "/", "ja", { result: "success", googleSub: uniqueGoogleSub(testInfo) });
+    const captured = await captureResponse(page, "/__e2e/login");
+    await login.click();
+    const response = await captured();
+    expect(response.status).toBe(401);
+    expect(response.json).toEqual({ error: "no_name" });
+    expect(headerValues(response, "set-cookie")).toEqual([]);
+    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
+  });
+});
+
+test.describe("取り消し・失敗", () => {
+  test("取り消し（cancel）は何も出さず、もう一度押せる", async ({ page }) => {
+    const login = await openForLogin(page, "/contact", "ja", { result: "cancel" });
+    await reloadedBy(page, () => login.click());
+
+    // 戻った画面: 知らせは出ず、ボタンは押せる状態。エラーページにもならない
+    await expect(page.locator("[role=status], [role=alert]")).toHaveCount(0);
+    await expect(login).toBeVisible();
+    await expect(login).not.toHaveAttribute("aria-disabled", "true");
+    await expect(login).not.toHaveAttribute("aria-busy", "true");
+    expect(placeOf(page)).toBe("/contact?locale=ja");
+
+    // もう一度押せる（また画面が読み直され、また何も出ない）
+    await reloadedBy(page, () => login.click());
+    await expect(page.locator("[role=status], [role=alert]")).toHaveCount(0);
+    await expect(login).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  for (const locale of LOCALES) {
+    test(`${locale}: SDK の失敗（sdk_error）は失敗の知らせ。エラーページにならない`, async ({ page }) => {
+      const login = await openForLogin(page, "/contact", locale, { result: "sdk_error" });
+      await login.click();
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].failure })).toBeVisible();
+      await expect(login).toBeVisible();
+      await expect(login).not.toHaveAttribute("aria-disabled", "true");
+      expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
+    });
+  }
+
+  test("不正なトークン（bad_token）は 401 と失敗の知らせ。エラーページにならない", async ({ page }) => {
+    const login = await openForLogin(page, "/", "ja", { result: "bad_token" });
+    const captured = await captureResponse(page, "/auth/session");
+    await login.click();
+    const response = await captured();
+    expect(response.status).toBe(401);
+    expect(response.json).toEqual({ error: "malformed" });
+    expect(headerValues(response, "set-cookie")).toEqual([]);
+    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(login).toBeVisible();
+    expect(placeOf(page)).toBe("/?locale=ja");
+  });
+
+  test("失敗の知らせは、サイトの中の別の画面へ移ると消える（R-16）", async ({ page }) => {
+    const login = await openForLogin(page, "/contact", "ja", { result: "sdk_error" });
+    await login.click();
+    const failure = page.getByRole("alert").filter({ hasText: TEXTS.ja.failure });
+    await expect(failure).toBeVisible();
+
+    await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.siteName }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(failure).toHaveCount(0);
+  });
+});
+
+test.describe("セッションの Cookie", () => {
+  test("__Host-session の属性（Path=/・HttpOnly・Secure・SameSite=Lax・Max-Age=2592000）", async ({ page, context }) => {
+    const login = await openForLogin(page, "/", "ja", { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    const captured = await captureResponse(page, "/__e2e/login");
+    await login.click();
+    const response = await captured();
+
+    const setCookies = headerValues(response, "set-cookie");
+    const sessionLines = setCookies.filter((v) => v.startsWith(`${SESSION_COOKIE}=`));
+    expect(sessionLines).toHaveLength(1);
+    expect(sessionLines[0]).toMatch(SESSION_COOKIE_LINE);
+
+    // ブラウザに保存された Cookie も同じ属性
+    await expectLoggedIn(page, "ja");
+    const stored = (await context.cookies()).find((c) => c.name === SESSION_COOKIE);
+    expect(stored).toBeDefined();
+    expect(stored).toMatchObject({ path: "/", httpOnly: true, secure: true, sameSite: "Lax" });
+    const lifetime = stored!.expires - Date.now() / 1000;
+    expect(lifetime).toBeGreaterThan(2_592_000 - 120);
+    expect(lifetime).toBeLessThanOrEqual(2_592_000 + 5);
+  });
+});
+
+test.describe("画面に出ない（SC-005）", () => {
+  for (const [label, pickSub] of [
+    ["旧ユーザー", () => LEGACY_GOOGLE_SUB],
+    ["新しい人", (sub: string) => sub],
+  ] as const) {
+    test(`${label}: ログイン中の画面の HTML と画面のデータに、googleSub と __Host-session の値が入っていない`, async ({ page, context }, testInfo) => {
+      const googleSub = pickSub(uniqueGoogleSub(testInfo));
+      const login = await openForLogin(page, "/", "ja", { result: "success", googleSub, name: "合成の新しい人" });
+      await login.click();
+      await expectLoggedIn(page, "ja");
+
+      const session = (await context.cookies()).find((c) => c.name === SESSION_COOKIE)!.value;
+      expect(session).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      // 画面の HTML（今の DOM と、サーバーが返す HTML）と、トップの画面のデータ（React Router の単一取得の URL）
+      const dom = await page.content();
+      const html = await (await context.request.get("/?locale=ja")).text();
+      const dataResponse = await context.request.get("/_.data?locale=ja");
+      expect(dataResponse.status()).toBe(200);
+      const data = await dataResponse.text();
+      // データには、ログイン中であることが入っている（取れていることの確かめ）
+      expect(data).toContain("isLoggedIn");
+      expect(html).toContain(TEXTS.ja.mypage);
+
+      for (const [what, text] of [["DOM", dom], ["HTML", html], ["データ", data]] as const) {
+        expect(text, `${what} に googleSub`).not.toContain(googleSub);
+        expect(text, `${what} に __Host-session の値`).not.toContain(session);
+      }
+      expect(await page.evaluate(() => document.cookie)).not.toContain(SESSION_COOKIE);
+    });
+  }
+});
+
+test.describe("ログインの前のセッションの置き換え", () => {
+  test("もう一度ログインすると、Set-Cookie の __Host-session は1つだけで、前のセッションでは画面がログインの状態にならない", async ({ page, context, browser, baseURL }, testInfo) => {
+    const origin = new URL(baseURL!).origin;
+    const subA = uniqueGoogleSub(testInfo);
+    const subB = uniqueGoogleSub(testInfo);
+    expect(subB).not.toBe(subA);
+
+    // 1回目: ブラウザから。目印の値は、成功の応答のヘッダーから得る
+    const login = await openForLogin(page, "/", "ja", { result: "success", googleSub: subA, name: "合成の人A" });
+    const firstPromise = await captureResponse(page, "/__e2e/login");
+    await login.click();
+    const first = await firstPromise();
+    const marker = headerValues(first, "x-e2e-marker")[0];
+    expect(marker).toMatch(/^e2e-test-login-marker-[0-9a-f]{16}$/);
+    await expectLoggedIn(page, "ja");
+    const cookieA = (await context.cookies()).find((c) => c.name === SESSION_COOKIE)!.value;
+
+    // 2回目: 同じ context（前の Cookie を送る）から、別の googleSub で
+    const second = await context.request.post("/__e2e/login?locale=ja", {
+      headers: { Origin: origin },
+      data: { googleSub: subB, name: "合成の人B", marker: marker! },
+    });
+    expect(second.status()).toBe(200);
+    const sessionLines = (await second.headersArray())
+      .filter((h) => h.name.toLowerCase() === "set-cookie" && h.value.startsWith(`${SESSION_COOKIE}=`))
+      .map((h) => h.value);
+    expect(sessionLines).toHaveLength(1);
+    const cookieB = SESSION_COOKIE_LINE.exec(sessionLines[0]!)![1]!;
+    expect(cookieB).not.toBe(cookieA);
+
+    // 新しいセッションの Cookie では、ログインの状態。前のセッションの Cookie では、ログインの状態にならない
+    const asB = await openIn(browser, origin, cookieB);
+    await asB.page.goto("/?locale=ja");
+    await expect(asB.page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+    await asB.context.close();
+
+    const asA = await openIn(browser, origin, cookieA);
+    await asA.page.goto("/?locale=ja");
+    await expect(asA.page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
+    await expect(asA.page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toHaveCount(0);
+    await asA.context.close();
+  });
+});
+
+/** 別の context を作り、セッションの Cookie を入れて、ページを開く（外部への通信は止める） */
+async function openIn(browser: Browser, origin: string, session: string) {
+  const context = await browser.newContext({ baseURL: origin });
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort("blockedbyclient"),
+  );
+  await context.addCookies([{ name: SESSION_COOKIE, value: session, domain: new URL(origin).hostname, path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
+  return { context, page: await context.newPage() };
+}
+
+test.describe("テスト用ログインの口そのもの（E2E のビルド）", () => {
+  test("GET は 404 のエラーページ", async ({ request }) => {
+    const response = await request.get("/__e2e/login");
+    expect(response.status()).toBe(404);
+  });
+
+  test("POST 以外（PUT）は 404", async ({ request, baseURL }) => {
+    const response = await request.put("/__e2e/login", {
+      headers: { Origin: new URL(baseURL!).origin },
+      data: { googleSub: LEGACY_GOOGLE_SUB, marker: "x" },
+    });
+    expect(response.status()).toBe(404);
+  });
+
+  test("目印の値が違えば 400 で、Cookie を出さない", async ({ request, baseURL }) => {
+    const response = await request.post("/__e2e/login", {
+      headers: { Origin: new URL(baseURL!).origin },
+      data: { googleSub: LEGACY_GOOGLE_SUB, marker: "e2e-test-login-marker-0000000000000000" },
+    });
+    expect(response.status()).toBe(400);
+    expect(await response.json()).toEqual({ error: "bad_request" });
+    expect(response.headers()["set-cookie"]).toBeUndefined();
+  });
+
+  test("Origin が無い POST は、入口の CSRF の確かめで 403", async ({ request }) => {
+    const response = await request.post("/__e2e/login", { data: { googleSub: LEGACY_GOOGLE_SUB, marker: "x" } });
+    expect(response.status()).toBe(403);
+  });
+});

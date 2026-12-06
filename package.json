@@ -20,6 +20,7 @@
     "deploy:staging": "scripts/deploy.sh staging",
     "deploy:production": "scripts/deploy.sh production",
     "check:forbidden": "scripts/check-forbidden.sh",
+    "check:build": "node scripts/check-build-artifacts.ts",
     "test:scripts": "vitest run --config vitest.scripts.config.ts",
     "migrate:local": "node scripts/migrate/run-local.ts",
     "migrate:import": "node scripts/migrate/import.ts",

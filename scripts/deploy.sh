@@ -5,7 +5,8 @@
 #   scripts/deploy.sh production
 #
 # 手順（順番に意味がある）
-#   1. CLOUDFLARE_ENV を付けてビルドする。環境はビルド時に決まり、wrangler deploy --env だけでは切り替わらない
+#   1. CLOUDFLARE_ENV を付けてビルドし、ビルドの出力を検査する（pnpm check:build。テスト用ログインが入っていたら止まる）。
+#      環境はビルド時に決まり、wrangler deploy --env だけでは切り替わらない
 #   2. D1 のマイグレーションを適用する（後方互換のものだけを置く約束。コードより先に当てる）
 #   3. D1 の参照の壊れ（PRAGMA foreign_key_check）を確かめる。1行でもあれば、コードを出さずに止まる
 #      （specs/002-data-migration の research.md S-01、contracts/checks-and-seed.md。出すのはテーブルの名前と行の番号だけ）
@@ -44,6 +45,8 @@ echo "== ${target} に ${sha}（${branch}）をデプロイする"
 
 echo "== 1/4 ビルド（CLOUDFLARE_ENV=${target}）"
 CLOUDFLARE_ENV="$target" pnpm build
+# テスト用ログイン（E2E のビルドだけ）が入っていないことを確かめる。失敗したら set -e で止まる（specs/003-auth-mypage の contracts/test-login.md）
+pnpm check:build
 
 echo "== 2/4 D1 のマイグレーション"
 pnpm exec wrangler d1 migrations apply DB --env "$target" --remote

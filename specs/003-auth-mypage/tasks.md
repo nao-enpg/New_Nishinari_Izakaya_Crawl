@@ -39,7 +39,7 @@ description: "Task list for F3 認証とマイページ"
 > - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文で読み書きする（research.md R-05）。`$transaction` と `onDelete: Cascade` を使わない。
 > - ログと応答に、メールアドレス・Google アカウントの ID・セッション ID・Cookie・ID トークン・`/__/auth/*` の URL を出さない（contracts/logs-and-jobs.md）。
 > - テストとスクリーンショットは合成データだけを使う（`synthetic-user-000N`、合成の名前）。`poc/staging` の `wrangler.jsonc` の API キーの値は、どこにも写さない。
-> - ビルドに入るコード（`app/`・`workers/`）のうち、E2E のビルドだけのファイル（`app/routes/e2e-login.ts`・`app/lib/auth/firebase-client.e2e.ts`）と `app/routes.ts`（ビルドの時に読むだけで、出力に入らない）の外には、`__e2e/login` の文字をコメントにも書かない（contracts/test-login.md）。
+> - ビルドに入るコード（`app/`・`workers/`）のうち、E2E のビルドだけのファイル（`app/routes/e2e-login.ts`・`app/lib/auth/test-login.server.ts`〈経路だけが読み込む処理。Phase 5 で分けた〉・`app/lib/auth/firebase-client.e2e.ts`）と `app/routes.ts`（ビルドの時に読むだけで、出力に入らない）の外には、`__e2e/login` の文字をコメントにも書かない（contracts/test-login.md）。
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -264,20 +264,20 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 6（先に書き、失敗することを確かめる）
 
-- [ ] T040 [P] [US6] ビルドの出力の検査のテストを書く `scripts/test/check-build-artifacts.test.ts`（Node。contracts/test-login.md の「ビルドの出力の検査」と「テスト」）。一時のディレクトリで確かめる。
+- [X] T040 [P] [US6] ビルドの出力の検査のテストを書く `scripts/test/check-build-artifacts.test.ts`（Node。contracts/test-login.md の「ビルドの出力の検査」と「テスト」）。一時のディレクトリで確かめる。
   - 既定: 目印の値があれば（`.map` を含む）1。`__e2e/login` が `.map` 以外にあれば 1。`.map` にだけあれば 0。どちらも無ければ 0。
   - `--expect-present`: 両方があれば 0、無ければ 1。
   - ディレクトリが無い・空なら 2。
   - 出力にファイルの名前とどの文字列かだけが出て、中身が出ない。
   - 目印の値が、`scripts/check-build-artifacts.ts` と E2E のビルドだけのファイル（T045・T046）で同じであること。
-- [ ] T041 [P] [US6] 経路の一覧のテストを書く `test/node/routes-config.test.ts`（Node）。`app/routes.ts` が、`CLOUDFLARE_ENV` が `e2e` のときだけ `__e2e/login` の経路を含み、`staging`・`production`・無しでは含まない。`test/node/wrangler-config.test.ts` に、`scripts/deploy.sh` が 1/4 のビルドの直後、2/4 の前に `pnpm check:build` を流すことを足す（偽の pnpm で deploy.sh を流す今のテストが、本物の `build/` を見ないように、`node` で直に呼ばない）。
-- [ ] T042 [P] [US6] テスト用ログインの口のテストを書く `test/e2e-login.test.ts`（ローカルの D1。contracts/test-login.md の「テスト用ログインの口」）。
+- [X] T041 [P] [US6] 経路の一覧のテストを書く `test/node/routes-config.test.ts`（Node）。`app/routes.ts` が、`CLOUDFLARE_ENV` が `e2e` のときだけ `__e2e/login` の経路を含み、`staging`・`production`・無しでは含まない。`test/node/wrangler-config.test.ts` に、`scripts/deploy.sh` が 1/4 のビルドの直後、2/4 の前に `pnpm check:build` を流すことを足す（偽の pnpm で deploy.sh を流す今のテストが、本物の `build/` を見ないように、`node` で直に呼ばない）。
+- [X] T042 [P] [US6] テスト用ログインの口のテストを書く `test/e2e-login.test.ts`（ローカルの D1。contracts/test-login.md の「テスト用ログインの口」）。
   - `APP_ENV` の4つの値（`local`・`e2e`・`staging`・`production`）のうち `e2e` でだけ動き、ほかは 404。
   - POST 以外は 404。本文の形（`googleSub` の `^[0-9a-z-]{1,64}$`）が違えば 400。
   - 応答は `/auth/session` と同じ（200 `{ redirectTo }` と2つの Cookie、名前の無い新しい人は 401 `no_name`）。`auth` のログの `via` は `e2e`。
   - 本文の `marker` が目印の値と違えば 400。成功の応答にヘッダー `x-e2e-marker`（目印の値）が付く。
   - 戻り先が無効なら、要求の `?locale=` の言語のトップ（`/?locale=en` など）。
-- [ ] T043 [P] [US6] US1 の E2E を書く `e2e/auth.spec.ts` と `e2e/helpers/login.ts`（quickstart の 4 のテーブル、contracts/test-login.md の「ブラウザ側の差し替え」）。
+- [X] T043 [P] [US6] US1 の E2E を書く `e2e/auth.spec.ts` と `e2e/helpers/login.ts`（quickstart の 4 のテーブル、contracts/test-login.md の「ブラウザ側の差し替え」）。
   - `e2e/helpers/login.ts`: `localStorage` の `e2e.login` の指示を入れる関数（`page.addInitScript`）、テストごとに一意の `googleSub` を作る関数、画面が動き出すのを待つ関数（`<html data-hydrated>`。T039）。ボタンを押す前に、いつも待つ。
   - 旧ユーザー（`synthetic-user-0001`。読むだけ）で、トップと `/contact` からログイン（日本語・英語）: 押した画面に戻り、知らせが出て、ヘッダーが「マイページ」「ログアウト」になる。英語は英語のまま。
   - 新しい人（一意の `googleSub`）でログインできる。
@@ -288,21 +288,21 @@ description: "Task list for F3 認証とマイページ"
 
 ### Implementation for User Story 6
 
-- [ ] T044 [US6] ビルドの出力の検査の道具を作る `scripts/check-build-artifacts.ts`（T040 を通す。`node scripts/check-build-artifacts.ts [--expect-present] [ディレクトリ]`）。`package.json` に `"check:build": "node scripts/check-build-artifacts.ts"` を足す（依存は足さない）。
-- [ ] T045 [US6] テスト用ログインの口を作る `app/routes/e2e-login.ts` と `app/routes.ts`（T041・T042 を通す）。
+- [X] T044 [US6] ビルドの出力の検査の道具を作る `scripts/check-build-artifacts.ts`（T040 を通す。`node scripts/check-build-artifacts.ts [--expect-present] [ディレクトリ]`）。`package.json` に `"check:build": "node scripts/check-build-artifacts.ts"` を足す（依存は足さない）。
+- [X] T045 [US6] テスト用ログインの口を作る `app/routes/e2e-login.ts` と `app/routes.ts`（T041・T042 を通す）。
   - `app/routes.ts`: ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ `route("__e2e/login", …)` を足す。
   - `app/routes/e2e-login.ts`: 画面の部品の無い経路。型は手で書く（`+types` を読み込まない）。目印の値を置き、実行時に使う（成功の応答のヘッダー `x-e2e-marker` に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
     - loader は、いつも 404 を投げる（loader が無いと GET が 400 になるため。research.md R-08 の実験）。
     - action は、`APP_ENV` が `e2e` でないか、方法が POST でなければ 404（action は PUT なども受けるため。R-08）。本文の形が違うか、`marker` が目印の値と違えば 400。T024 の同じ関数で紐付けとセッションの作成を行う。戻り先は T012 で確かめ、無効なら要求の `?locale=` の言語のトップ。
-- [ ] T046 [US6] ブラウザ側の差し替えを作る `app/lib/auth/firebase-client.e2e.ts` と `vite.config.ts`（contracts/test-login.md の指示のテーブル）。
+- [X] T046 [US6] ブラウザ側の差し替えを作る `app/lib/auth/firebase-client.e2e.ts` と `vite.config.ts`（contracts/test-login.md の指示のテーブル）。
   - `vite.config.ts`: `CLOUDFLARE_ENV === "e2e"` のときだけ、`resolve.alias` で `~/lib/auth/firebase-client` を `firebase-client.e2e.ts` に替える。
   - `firebase-client.e2e.ts`: T038 の `firebase-client.ts` と同じ形（contracts/test-login.md の指示のテーブル）。「始める」は、どの指示でも画面を読み直すだけ（`login.pending` は共有の流れが書く）。「結果を得る」は、`success` なら `credential`（`endpoint: "/__e2e/login"`、本文 `{ googleSub, name?, marker }`）、`bad_token` なら `credential`（`endpoint: "/auth/session"`、本文 `{ idToken: <JWT の形をしない値> }`。`malformed` の 401 になる）、`cancel` なら `none`、`sdk_error` なら `error` を返す。POST は共有の流れ（T038 の `login-flow.client.ts`）が行う。目印の値を置き、本文の `marker` で実行時に使う。
-- [ ] T047 [US6] 検査を CI とデプロイに置く（contracts/test-login.md の「検査の置き場」）。
+- [X] T047 [US6] 検査を CI とデプロイに置く（contracts/test-login.md の「検査の置き場」）。
   - `.github/workflows/ci.yml` の `check`: `pnpm build` を `CLOUDFLARE_ENV=production pnpm build` に替え、`node scripts/check-build-artifacts.ts` を足す。
   - `.github/workflows/ci.yml` の `e2e`: `pnpm test:e2e` の前に `pnpm db:reset`、後に `node scripts/check-build-artifacts.ts --expect-present`（webServer が作ったビルドを確かめる）。
   - `scripts/deploy.sh`: 1/4 のビルドの直後に `pnpm check:build`。失敗したら止まる（`node` で直に呼ばない。T041 の偽の pnpm のテストのため）。
   - 手元で `CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`（0）と、`pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present`（0）を確かめる。
-- [ ] T048 [US6] `pnpm db:reset` の後に `e2e/auth.spec.ts` を流し、T043 が通ることを確かめる（Chromium のパスを付ける）。
+- [X] T048 [US6] `pnpm db:reset` の後に `e2e/auth.spec.ts` を流し、T043 が通ることを確かめる（Chromium のパスを付ける）。
 
 **Checkpoint**: テスト用ログインで US1 の E2E が通り、staging・本番のビルドに口が無いことを毎回確かめられる
 
@@ -382,6 +382,7 @@ description: "Task list for F3 認証とマイページ"
   - JavaScript を切った `/profile/edit` から名前を変えると、`/profile` に移り、名前が変わり、知らせが出る。
   - JavaScript が動く `/profile/edit` で空の名前を送ると、422 で入力した値のフォームと失敗の知らせが出る（フォームは `reloadDocument`。T064）。
   - 日本語と英語の文言（`profiles.*`）。
+  - マイページの `.data`（`/profile.data?locale=ja`）と HTML に、使った `googleSub` と `__Host-session` の値が入っていない（SC-005。T043 は、マイページができる前なのでトップの HTML と `/_.data` で確かめた）。
 - [ ] T062 [US4] 誘導の E2E を足す `e2e/profile.spec.ts`（US3 の受け入れシナリオ）。未ログインで `/profile?locale=en`・`/profile/edit?locale=en` を開くと英語の `/login` に移り、ログインすると開こうとした画面に戻る。
 
 ### Implementation for User Story 4

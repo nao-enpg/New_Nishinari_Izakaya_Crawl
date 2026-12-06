@@ -13,6 +13,7 @@
   - `googleSub` は `^[0-9a-z-]{1,64}$`（合成データの `synthetic-user-000N`、数字だけの値、テストごとの一意の値を受ける）。
   - 入口の CSRF の確かめを通る（ブラウザの中から `fetch` で送る）。
 - **処理**: ふつうのログインと同じ関数（contracts/session.md の「紐付けとセッションの作成」）に `{ googleSub, name }` を渡す。ID トークンの確かめだけを飛ばす。
+  - 処理の関数は `app/lib/auth/test-login.server.ts`（`handleE2eLogin`）に置き、経路のファイルは `loader`・`action` と目印の値だけを持つ（経路のファイルが `.server` のモジュールに依る export を持つと、React Router がビルドを止めるため。Phase 5 で分けた）。このファイルは経路からだけ読み込まれ、E2E のビルドの外には入らない。
 - **応答**: `POST /auth/session` と同じ（200 `{ redirectTo }` とセッション・フラッシュの Cookie。名前が無い新しい人は 401 `{"error":"no_name"}`。D1 の失敗は 500）。成功の応答に、ヘッダー `x-e2e-marker: <目印の値>` を付ける。`auth` のログの `via` は `e2e`。
 - **staging・本番・手元のビルド**: 経路が無いので 404 のエラーページ（GET・HEAD 以外は、入口の CSRF の確かめを通れば F1 の 405 → 404、通らなければ 403）。
 
