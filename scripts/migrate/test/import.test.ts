@@ -10,7 +10,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
 import { runImport, type ImportDeps, type WranglerResult } from "../lib/import-main.ts";
-import { CHECK_QUERIES, COUNT_QUERIES, DIAGNOSE_QUERIES, VERIFY_QUERIES } from "../lib/import-verify.ts";
+import {
+  CHECK_QUERIES,
+  COUNT_QUERIES,
+  DIAGNOSE_QUERIES,
+  PLACES_DIAGNOSE_QUERIES,
+  PLACES_VERIFY_QUERIES,
+  VERIFY_QUERIES,
+} from "../lib/import-verify.ts";
+import { PLACES_COLUMNS } from "../lib/places-sheet.ts";
+import { formatPlacesTable } from "../lib/places-table.ts";
 
 // ---- 合成の移行データとレポート ----
 
@@ -122,7 +131,7 @@ function fake(options: FakeOptions = {}): Fake {
     if (count) return [{ n: (options.counts?.(countRound) ?? {})[count.key] ?? 0 }];
     const check = CHECK_QUERIES.find((q) => q.sql === sql);
     if (check) return check.key === "marker" ? [{ value: "migration" }] : check.key === "place_id_problems" ? [] : [{ n: 0 }];
-    if (DIAGNOSE_QUERIES.some((q) => q.sql === sql)) return [];
+    if (DIAGNOSE_QUERIES.some((q) => q.sql === sql) || PLACES_DIAGNOSE_QUERIES.some((q) => q.sql === sql)) return [];
     throw new Error(`知らない問い合わせ: ${sql}`);
   };
 
@@ -179,20 +188,12 @@ describe("使い方の誤り（終了コード 2）", () => {
     [["staging", "--check", "--data"]],
     [["staging", "--check", "--rehearse-failure"]],
     [["staging", "--rehearse-failure"]],
+    [["staging", "--check", "--places"]],
   ])("%j", async (argv) => {
     const f = fake();
     expect(await runImport(argv, f.deps)).toBe(2);
     expect(f.text()).toContain("使い方: pnpm migrate:import <local|staging|production> [--data] [--places] [--check | --rehearse-failure]");
     expect(f.calls).toEqual([]);
-  });
-
-  it("--places は、店の確認のテーブルの取り込み（US2）を作るまで使えない", async () => {
-    for (const argv of [["local", "--places"], ["local", "--data", "--places"]]) {
-      const f = fake();
-      expect(await runImport(argv, f.deps)).toBe(2);
-      expect(f.text()).toContain("--places はまだ使えない");
-      expect(f.calls).toEqual([]);
-    }
   });
 });
 
@@ -275,6 +276,202 @@ describe("local に --data で取り込む", () => {
     const f = fake({ answers: ["n"] });
     expect(await runImport(["local", "--data"], f.deps)).toBe(0);
     expect(existsSync(join(cwd, ".migration", "import-local.sql"))).toBe(true);
+  });
+});
+
+// ---- 店の確認のテーブル（--places。US2） ----
+
+const pid = (n: number) => `synthetic-place-${String(n).padStart(4, "0")}`;
+
+type SheetRow = Partial<Record<(typeof PLACES_COLUMNS)[number], string>>;
+
+/** 合成のテーブル: 店 1・5〜8 は place_id、店 2 は「なし」、店 4 は未定、店 5 は非表示、9 行目は新しい店 */
+function sheetRows(): SheetRow[] {
+  return [
+    { 番号: "1", 店名: "架空酒場 一", place_id: pid(1) },
+    { 番号: "2", 店名: "架空酒場 二", place_id: "なし" },
+    { 番号: "4", 店名: "架空酒場 四" },
+    { 番号: "5", 店名: "架空酒場 五", place_id: pid(5), 非表示: "1" },
+    { 番号: "6", 店名: "架空酒場 六", place_id: pid(6) },
+    { 番号: "7", 店名: "架空酒場 七", place_id: pid(7) },
+    { 番号: "8", 店名: "架空酒場 八", place_id: pid(8) },
+    { 店名: "架空酒場 新店", place_id: pid(100), 紹介文: "合成の紹介文です。", タグ: "立ち飲み、安い" },
+  ];
+}
+
+function writeTable(rows: SheetRow[] = sheetRows()): void {
+  const table = {
+    header: [...PLACES_COLUMNS],
+    rows: rows.map((cells, i) => ({ line: i + 2, cells: Object.fromEntries(Object.entries(cells)) as Record<string, string> })),
+  };
+  writeFileSync(join(cwd, ".migration", "izakaya-places.csv"), formatPlacesTable(table));
+}
+
+type PlacesDbRow = { id: number; hidden: number; sheet_place_id: string | null; no_place_id: number; problem: number };
+
+/** テーブルのとおりに取り込まれた DB が返す行（PLACES_VERIFY_QUERIES） */
+function placesDbRows(): PlacesDbRow[] {
+  const row = (id: number, placeId: string | null, hidden = 0): PlacesDbRow => ({
+    id,
+    hidden,
+    sheet_place_id: placeId,
+    no_place_id: placeId === null ? 1 : 0,
+    problem: 0,
+  });
+  return [row(1, pid(1)), row(2, null), row(4, null), row(5, pid(5), 1), row(6, pid(6)), row(7, pid(7)), row(8, pid(8)), row(9, pid(100))];
+}
+
+function placesRows(dbRows: PlacesDbRow[] = placesDbRows(), base = verifyRows(dataset())): Map<string, unknown[]> {
+  const rows = new Map(base);
+  rows.set(PLACES_VERIFY_QUERIES[0]!.sql, dbRows);
+  return rows;
+}
+
+describe("local に --places で取り込む（US2）", () => {
+  beforeEach(() => writeTable());
+
+  it("--places だけなら移行データを読まない。テーブルの件数を出し、取り込んで突き合わせ、すべて一致なら 0", async () => {
+    rmSync(join(cwd, ".migration", "dataset.json"));
+    rmSync(join(cwd, ".migration", "dataset-report.json"));
+    const f = fake({ rows: placesRows() });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(0);
+    const text = f.text();
+    expect(text).toContain("== 入力: --places .migration/izakaya-places.csv（place_id 5・なし 1・未定 1・非表示 1・新しい店 1）");
+    expect(text).not.toContain("--data");
+    expect(text).toContain("== 書く前の確かめ: 問題なし");
+    expect(text).toContain("== local に取り込む: 成功（1 つのまとまり）");
+    expect(text).toMatch(/店の数 +期待 8（旧番号 7 \+ 新しい店 1） +DB 8/);
+    expect(text).toContain("テーブルに無くなって非表示にした店: なし");
+    expect(text).toContain("place_id の確認で問題のある店: なし");
+    expect(text).toContain("== 突き合わせの結果: すべて一致");
+    expectNoSecrets(text);
+
+    const sql = fileCalls(f)[0]!.sqlFile!;
+    expect(sql).toContain('CREATE TABLE "_sheet" ');
+    expect(sql).not.toContain('INSERT INTO "db_meta"');
+    expect(sql).not.toContain('"_data_keys"');
+    const verify = f.calls.at(-1)!;
+    expect(verify.args.join(" ")).toContain(PLACES_VERIFY_QUERIES[0]!.sql);
+    expect(verify.args.join(" ")).not.toContain(VERIFY_QUERIES[0]!.sql);
+  });
+
+  it("--data --places は、2つを1つのまとまり（1つのファイル）で当て、両方を突き合わせる", async () => {
+    const f = fake({ rows: placesRows() });
+    expect(await runImport(["local", "--data", "--places"], f.deps)).toBe(0);
+    const text = f.text();
+    expect(text).toContain("== 入力: --data  .migration/dataset.json（店 7・タグ 5・ユーザー 3・旅程表 3・旅程表の店 5・お気に入り 2）");
+    expect(text).toContain("         --places .migration/izakaya-places.csv（place_id 5・なし 1・未定 1・非表示 1・新しい店 1）");
+    expect(fileCalls(f)).toHaveLength(1);
+    const sql = fileCalls(f)[0]!.sqlFile!;
+    expect(sql).toContain('"_data_keys"');
+    expect(sql).toContain('CREATE TABLE "_sheet" ');
+    expect(sql).toContain('INSERT INTO "db_meta"');
+    expect(text).toMatch(/タグ +移行データ 5 +DB 5 +一致/);
+    expect(text).toMatch(/店の数 +期待 8/);
+    expect(text).toContain("== 突き合わせの結果: すべて一致");
+    expectNoSecrets(text);
+  });
+
+  it("テーブルが無い・UTF-8 でないときは、DB に触らずに止まる", async () => {
+    rmSync(join(cwd, ".migration", "izakaya-places.csv"));
+    let f = fake();
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("店の確認のテーブル（.migration/izakaya-places.csv）が無い");
+    expect(f.calls).toEqual([]);
+
+    writeFileSync(join(cwd, ".migration", "izakaya-places.csv"), Buffer.from([0x94, 0xd4, 0x8d, 0x86, 0x0d, 0x0a]));
+    f = fake();
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("CSV UTF-8 で保存し直す");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("テーブルの問題を、行の番号と理由だけで出す。--data と一緒なら、移行データに無い番号も止める", async () => {
+    const rows = sheetRows();
+    rows[1] = { ...rows[1], 非表示: "はい" };
+    rows.push({ 番号: "3", 店名: "架空酒場 三", place_id: pid(3) });
+    writeTable(rows);
+    const f = fake();
+    expect(await runImport(["local", "--data", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("== 書く前の確かめ: 問題あり（何も書いていない）");
+    expect(text).toContain("店の確認のテーブルの 3 行目（番号 2）: 非表示は 1 か空");
+    expect(text).toContain("店の確認のテーブルの 10 行目（番号 3）: 番号が移行データに無い");
+    expect(f.calls).toEqual([]);
+    expectNoSecrets(text);
+  });
+
+  it("選び直した place_id がほかの店と同じで止まったら、理由・当たった行・することを出す（place_id の値は出さない）", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], place_id: pid(201) };
+    writeTable(rows);
+    const db = new Map(placesRows());
+    // DB では、店 6 の place_id を定期の処理が pid(201) に置き換えている
+    db.set(PLACES_DIAGNOSE_QUERIES.find((q) => q.key === "izakaya_place_ids")!.sql, [
+      { id: 1, place_id: pid(1), sheet_place_id: pid(1) },
+      { id: 6, place_id: pid(201), sheet_place_id: pid(6) },
+    ]);
+    const f = fake({
+      rows: db,
+      onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: place_id_taken_by_other_shop: SQLITE_CONSTRAINT" }),
+    });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("理由: 選び直した place_id がほかの店と同じ（place_id_taken_by_other_shop）");
+    expect(text).toContain("当たった行: 店の確認のテーブルの 2 行目（番号 1）");
+    expect(text).toMatch(/すること: テーブルを直す/);
+    expectNoSecrets(text);
+  });
+
+  it("知らないタグの名前で止まったら、新しい店の行の番号を出す（タグの名前は出さない）", async () => {
+    const rows = sheetRows();
+    rows[7] = { ...rows[7], タグ: "立ち飲み、存在しないタグ" };
+    writeTable(rows);
+    const db = new Map(placesRows());
+    db.set(PLACES_DIAGNOSE_QUERIES.find((q) => q.key === "tag_names")!.sql, [
+      { name: "立ち飲み", n: 1 },
+      { name: "安い", n: 1 },
+    ]);
+    const f = fake({
+      rows: db,
+      onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: unknown_tag_names: SQLITE_CONSTRAINT" }),
+    });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("理由: 知らないタグの名前（unknown_tag_names）");
+    expect(text).toContain("当たった行: 店の確認のテーブルの 9 行目");
+    expect(text).not.toContain("存在しないタグ");
+  });
+
+  it("移行データの前にテーブルだけを取り込もうとしたら、先に --data で取り込むように出す", async () => {
+    const f = fake({ onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: db_not_migrated: SQLITE_CONSTRAINT" }) });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("理由: 移行データの前にテーブルだけを取り込もうとした");
+    expect(f.text()).toContain("すること: 先に --data で移行データを取り込む（--data --places で一緒でもよい）");
+  });
+
+  it("テーブルに無くなった店が表示されたままなら不一致（終了コード 1）。確認で問題のある店の番号を出す", async () => {
+    writeTable(sheetRows().filter((r) => r.番号 !== "8"));
+    const dbRows = placesDbRows();
+    dbRows[2]!.problem = 1;
+    const f = fake({ rows: placesRows(dbRows) });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("テーブルに無くなって非表示にした店: 番号 8（表示されたまま: 番号 8。不一致）");
+    expect(text).toContain("place_id の確認で問題のある店: 番号 4");
+    expect(text).toContain("== 突き合わせの結果: 不一致あり");
+    expect(f.questions.some((q) => q.includes("消しますか"))).toBe(false);
+  });
+
+  it("--places --rehearse-failure も、わざと入れた検査で止まり、件数が同じなら 0", async () => {
+    const f = fake({
+      answers: ["staging", ""],
+      secrets: ["TOKEN-VALUE", "ACCOUNT-VALUE"],
+      onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: rehearse_failure" }),
+    });
+    expect(await runImport(["staging", "--places", "--rehearse-failure"], f.deps)).toBe(0);
+    expect(fileCalls(f)[0]!.sqlFile!.trimEnd().split("\n").at(-1)).toBe(`INSERT INTO "_import_guard" ("rehearse_failure") VALUES (1);`);
+    expect(f.text()).toContain("わざと入れた検査で止まった（rehearse_failure）");
   });
 });
 

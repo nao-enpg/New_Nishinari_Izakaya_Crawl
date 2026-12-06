@@ -211,6 +211,8 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 - ユーザーのメールアドレスは文に入れない（FR-011）。移行データの `email` は読まない。
 - 失敗の理由は、制約の名前（`CHECK constraint failed: <列>`・`UNIQUE constraint failed: <テーブル>.<列>`・`FOREIGN KEY constraint failed`）から取り出して出す。その後、読むだけの問い合わせで、当たった番号を出す（値は出さない）。
 - （実装で決めたこと 2026-12-06、T035）`ids_collide_with_new_rows` と `deleted_rows_would_revive` は、DB の印が `migration` のときだけ数える。印の無い DB に行があるときは `db_has_rows_without_marker` だけ、合成データの DB では `db_is_synthetic` だけが理由になる。
+- （実装で決めたこと 2026-12-06、T051）`--places` の検査は、`_import_guard` の行を入れた後（`--data` と一緒なら移行データの行を入れた後）に、`UPDATE "_import_guard" SET <列> = <数>` で数える（`CHECK` は `UPDATE` でも効く）。こうすると、空の DB に `--data --places` を1つのまとまりで当てるときに、テーブルの旧番号の店がまだ DB に無いことで止まらない。`--data` と一緒のときは `db_not_migrated` を作らない（印は最後に書くため）。タグの名前は、移行データのタグを入れた後の DB のタグと比べる（DB と移行データの両方と比べるのと同じ）。
+- （実装で決めたこと 2026-12-06、T051）新しい店の行に当たる DB の店は、「番号が `_sheet` に無く、`sheet_place_id` がその行の place_id の店」とする。`new_shop_place_id_taken` は、その店と選び直す店を除いたどの店（旧番号の店・ほかの新しい店・テーブルに無くなった店）でも、`place_id` か `sheet_place_id` が同じなら数え、選び直す店がその ID を書くときも数える。
 - （T040 で分かったこと 2026-12-06）wrangler 4.171 は `--local` の `--file` で、ファイル全体から最初の `BEGIN TRANSACTION;` と `COMMIT;` を、文字列の中かどうかを見ずに消す（`trimSqlQuery`。2つ目の `BEGIN TRANSACTION` があればエラーにする）。遠隔の `--file` は、wrangler は消さずにファイルをそのまま D1 の取り込みの API に送る（D1 の側の扱いは確かめていない）。取り込みの SQL は、値の中のこの並びを、最後の1文字の前で文字列を分けて `||` でつなぐ（`sqlString`）。
 
 ### R-06 書く前の確かめと、取り込みの後の突き合わせ
@@ -226,7 +228,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 - wrangler の出力そのものは `.migration/logs/` の下（git が無視する）に残す（エラーの文に SQL の一部が入ることがあり、店名やユーザーの名前を含みうるため）。人に渡すときは画面の内容だけにする。
 - wrangler は自分のデバッグのログを、既定ではホームの下の全体の設定の場所（`~/.config/.wrangler/logs` など）に書く（独立レビューで wrangler 4.171 のソースと実行で確かめた）。道具は子のプロセスに `WRANGLER_LOG_PATH=.migration/logs` を渡し、`.migration/` の外に残さない。使用状況の送信も `WRANGLER_SEND_METRICS=false` で止める。
 - `local` は `--persist-to .migration/local-d1` を付ける（Nao の PC の実データが `.wrangler/state` に残らないように）。道具がその場所にマイグレーションも当てる。手元の開発（`pnpm dev`・`pnpm db:seed`）の D1 とは別になる。
-- 読むだけの問い合わせは `--json` で受け、道具の中で数える。返すのは番号・数・place_id だけ（名前や紹介文を `SELECT` しない）。
+- 読むだけの問い合わせは `--json` で受け、道具の中で数える。返すのは番号・数・place_id だけ（名前や紹介文を `SELECT` しない）。（T052 で決めたこと 2026-12-06）例外として、`--places` の検査（`unknown_tag_names`・`tag_name_not_unique`）で止まったときの調べでだけ、タグの名前を読む（タグはサイトに出す分類で、個人データではない）。画面には、当たったテーブルの行の番号だけを出す。
 - （T040 で確かめたこと 2026-12-06）wrangler 4.171 の `--local` は、`--file` も `--command` も、文に分けてから miniflare の D1 の `batch()` で当てる（1つのまとまり。途中の失敗で何も残らないことを、`--rehearse-failure` で確かめた）。複数の文の `--command --json` は、文ごとの結果の配列を返す。遠隔の `--command` は D1 の `query` の API に SQL をそのまま送る（文ごとの結果が返ることは、T23 の `--check` で確かめる）。
 
 ### R-08 Google の店の情報の呼び出し口（FR-036）

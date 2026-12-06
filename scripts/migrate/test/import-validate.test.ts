@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
-import { formatProblems, validateDataInput } from "../lib/import-validate.ts";
+import { formatProblems, validateDataInput, validatePlacesTable } from "../lib/import-validate.ts";
+import { PLACES_COLUMNS } from "../lib/places-sheet.ts";
+import type { PlacesTable } from "../lib/places-table.ts";
 
 function dataset(): Dataset {
   return structuredClone(SYNTHETIC_DATASET);
@@ -155,5 +157,165 @@ describe("値を出さない（FR-022・FR-048）", () => {
     for (const secret of ["架空酒場", "合成ユーザー", "example.invalid", "synthetic-user-", "合成の紹介文", "不正な日時"]) {
       expect(text).not.toContain(secret);
     }
+  });
+});
+
+// ---- 店の確認のテーブル（research.md R-06、contracts/izakaya-places-table.md の「取り込み」、spec の US2 の 3・4・7・8） ----
+
+const EMPTY_CELLS = Object.fromEntries(PLACES_COLUMNS.map((c) => [c, ""]));
+
+function placesTable(rows: Record<string, string>[], header: string[] = [...PLACES_COLUMNS]): PlacesTable {
+  return { header, rows: rows.map((cells, i) => ({ line: i + 2, cells: { ...EMPTY_CELLS, ...cells } })) };
+}
+
+const SHOP_IDS = new Set([1, 2, 4, 5, 6, 7, 8]);
+
+describe("店の確認のテーブル: 問題が無いとき", () => {
+  it("place_id（決めた・なし・未定）・非表示・新しい店（店名・紹介文・タグ）を、取り込みに渡す形にする", () => {
+    const r = validatePlacesTable(
+      placesTable([
+        { 番号: "1", 店名: "架空酒場 いろは", place_id: "synthetic-place-0001" },
+        { 番号: "2", place_id: "なし", 非表示: "1" },
+        { 番号: "4", 照合: "要確認: 候補なし" },
+        { 番号: " 5 ", place_id: " synthetic-place-0005 " },
+        { 店名: " 架空酒場 新店 ", place_id: "synthetic-place-0100", 紹介文: "合成の紹介文", タグ: "立ち飲み、 安い 、、立ち飲み", 非表示: "" },
+        { 店名: "架空酒場 新店2", place_id: "synthetic-place-0101", 紹介文: "  ", 非表示: "1" },
+        { メモ: "" },
+      ]),
+      SHOP_IDS,
+    );
+    expect(r).toEqual({
+      ok: true,
+      sheet: {
+        shops: [
+          { id: 1, line: 2, decided: true, placeId: "synthetic-place-0001", hidden: false },
+          { id: 2, line: 3, decided: true, placeId: null, hidden: true },
+          { id: 4, line: 4, decided: false, placeId: null, hidden: false },
+          { id: 5, line: 5, decided: true, placeId: "synthetic-place-0005", hidden: false },
+        ],
+        newShops: [
+          { line: 6, placeId: "synthetic-place-0100", name: "架空酒場 新店", description: "合成の紹介文", hidden: false, tags: ["立ち飲み", "安い"] },
+          { line: 7, placeId: "synthetic-place-0101", name: "架空酒場 新店2", description: null, hidden: true, tags: [] },
+        ],
+      },
+    });
+  });
+
+  it("移行データが無いとき（--places だけ）は、番号が移行データにあるかを確かめない", () => {
+    expect(validatePlacesTable(placesTable([{ 番号: "99", place_id: "synthetic-place-0099" }]), null).ok).toBe(true);
+  });
+
+  it("列の順が違っても、知らない列があってもよい。取り込みに使わない列（照合・候補・リンク）は無くてもよい", () => {
+    const r = validatePlacesTable(
+      placesTable([{ 番号: "1", place_id: "synthetic-place-0001" }], ["メモ", "タグ", "紹介文", "非表示", "place_id", "店名", "番号"]),
+      SHOP_IDS,
+    );
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe("店の確認のテーブル: 止まるとき", () => {
+  const problemsOf = (table: PlacesTable, ids: ReadonlySet<number> | null = SHOP_IDS) => {
+    const r = validatePlacesTable(table, ids);
+    expect(r.ok).toBe(false);
+    return r.ok ? [] : formatProblems(r.problems);
+  };
+
+  it("見出しに、取り込みが読む列が無い", () => {
+    expect(problemsOf(placesTable([{ 番号: "1" }], ["番号", "店名", "place_id"]))).toEqual([
+      "店の確認のテーブル: 見出しに「非表示」が無い",
+      "店の確認のテーブル: 見出しに「紹介文」が無い",
+      "店の確認のテーブル: 見出しに「タグ」が無い",
+    ]);
+  });
+
+  it("行が1つも無い（全部の店を非表示にしてしまわないように）", () => {
+    expect(problemsOf(placesTable([]))).toEqual(["店の確認のテーブル: 行が無い"]);
+  });
+
+  it("番号の形・番号の重複・移行データに無い番号", () => {
+    expect(
+      problemsOf(
+        placesTable([
+          { 番号: "1.5" },
+          { 番号: "1" },
+          { 番号: "1" },
+          { 番号: "3" },
+          { 番号: "1.23457E+19" },
+        ]),
+      ),
+    ).toEqual([
+      "店の確認のテーブルの 2 行目: 番号の形が違う",
+      "店の確認のテーブルの 4 行目（番号 1）: 番号の重複（3 行目と同じ）",
+      "店の確認のテーブルの 5 行目（番号 3）: 番号が移行データに無い",
+      "店の確認のテーブルの 6 行目: 番号の形が違う",
+    ]);
+  });
+
+  it("非表示は 1 か空だけ", () => {
+    expect(problemsOf(placesTable([{ 番号: "1", 非表示: "0" }, { 番号: "2", 非表示: "はい" }]))).toEqual([
+      "店の確認のテーブルの 2 行目（番号 1）: 非表示は 1 か空",
+      "店の確認のテーブルの 3 行目（番号 2）: 非表示は 1 か空",
+    ]);
+  });
+
+  it("place_id の形（空・なし・Google の ID の文字だけ）", () => {
+    expect(
+      problemsOf(placesTable([{ 番号: "1", place_id: "https://maps.app.goo.gl/x" }, { 番号: "2", place_id: "ID あり" }, { 番号: "4", place_id: "無し" }])),
+    ).toEqual([
+      "店の確認のテーブルの 2 行目（番号 1）: place_id の形が違う",
+      "店の確認のテーブルの 3 行目（番号 2）: place_id の形が違う",
+      "店の確認のテーブルの 4 行目（番号 4）: place_id の形が違う",
+    ]);
+  });
+
+  it("同じ place_id が2つの店に書かれている（旧番号の店どうし・新しい店とも。US2 の 4）。2つの行を出す", () => {
+    expect(
+      problemsOf(
+        placesTable([
+          { 番号: "1", place_id: "synthetic-place-0001" },
+          { 番号: "2", place_id: "synthetic-place-0001" },
+          { 番号: "4", place_id: "なし" },
+          { 番号: "5", place_id: "なし" },
+          { 店名: "架空酒場 新店", place_id: "synthetic-place-0001" },
+        ]),
+      ),
+    ).toEqual([
+      "店の確認のテーブルの 3 行目（番号 2）: place_id の重複（2 行目（番号 1）と同じ）",
+      "店の確認のテーブルの 6 行目: place_id の重複（2 行目（番号 1）と同じ）",
+    ]);
+  });
+
+  it("新しい店の店名と place_id（リンクだけでは取り込めない。「なし」も書けない）", () => {
+    expect(
+      problemsOf(
+        placesTable([
+          { place_id: "synthetic-place-0100" },
+          { 店名: "架空酒場 リンク待ち", 店のリンク: "https://maps.app.goo.gl/x" },
+          { 店名: "架空酒場 なし", place_id: "なし" },
+        ]),
+      ),
+    ).toEqual([
+      "店の確認のテーブルの 2 行目: 新しい店の店名が無い",
+      "店の確認のテーブルの 3 行目: 新しい店の place_id が無い（pnpm migrate:places で探すか、place_id を書く）",
+      "店の確認のテーブルの 4 行目: 新しい店の place_id に「なし」は書けない（載せないなら行を消す）",
+    ]);
+  });
+
+  it("使えない文字（NUL）を含む欄", () => {
+    expect(problemsOf(placesTable([{ 店名: "架空\u0000酒場", place_id: "synthetic-place-0100" }]))).toEqual([
+      "店の確認のテーブルの 2 行目: 店名に使えない文字がある",
+    ]);
+  });
+
+  it("外れたときの出力に、店名・紹介文・タグの名前・place_id の値が無い", () => {
+    const lines = problemsOf(
+      placesTable([
+        { 番号: "1", place_id: "synthetic-place-0001", 非表示: "x" },
+        { 番号: "2", place_id: "synthetic-place-0001" },
+        { 店名: "架空酒場 新店", 紹介文: "合成の紹介文", タグ: "立ち飲み" },
+      ]),
+    ).join("\n");
+    for (const v of ["synthetic-place", "架空酒場", "合成の紹介文", "立ち飲み"]) expect(lines).not.toContain(v);
   });
 });

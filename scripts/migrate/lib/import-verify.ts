@@ -2,7 +2,10 @@
 // contracts/migrate-import.md の「流れ」の 4・5 と「--check」）。
 //
 // - 問い合わせは読むだけで、番号・数・DB の印（と、当たった行を調べるときの作成日時）だけを返す。
-//   名前・紹介文・メールアドレス・Google アカウントの ID・place_id の値は SELECT しない。
+//   名前・紹介文・メールアドレス・Google アカウントの ID は SELECT しない。
+//   place_id は、店の確認のテーブル（--places）の突き合わせと、検査で止まったときの調べでだけ SELECT して手元で比べる
+//   （research.md R-07。突き合わせでは sheet_place_id だけを読み、place_id の列は「空かどうか」だけを読む）。
+//   タグの名前も、検査で止まったときの調べでだけ読む。どの値も画面・ログ・ファイルに出さない。
 // - 突き合わせは、移行データの行が DB に同じ形（番号と関連と並び順）であるかを、テーブルごとに「一致・不一致」で出す。
 //   移行データに無い DB の行（取り込みの後に新しいサイトで作った行）は、数だけを出し、不一致にしない。
 // - 旧 DB の件数との差が、移さなかった行（理由ごと）の数と同じであることも示す（spec の Edge Cases）。
@@ -11,6 +14,7 @@
 
 import { fromLegacyTimestamp } from "../../../app/lib/db-datetime.ts";
 import type { Dataset, DatasetReport, LegacySourceTable } from "./dataset-types.ts";
+import type { PlacesSheet } from "./places-sheet.ts";
 
 type Query<K extends string> = { readonly key: K; readonly sql: string };
 
@@ -226,6 +230,144 @@ export function formatVerify(result: VerifyResult): string[] {
   return lines;
 }
 
+// ---- 店の確認のテーブルとの突き合わせ（--places） ----
+
+export const PLACES_VERIFY_QUERIES: readonly Query<"izakaya_places">[] = [
+  {
+    key: "izakaya_places",
+    sql: 'SELECT "id", "hidden", "sheet_place_id", ("place_id" IS NULL) AS "no_place_id", ("place_id_status" IS NOT NULL) AS "problem" FROM "izakayas" ORDER BY "id"',
+  },
+];
+
+export type PlacesSnapshot = {
+  shops: { id: number; hidden: boolean; sheetPlaceId: string | null; hasPlaceId: boolean; problem: boolean }[];
+};
+
+function flag(row: unknown, column: string): boolean {
+  const n = int(row, column);
+  if (n !== 0 && n !== 1) throw new ShapeError();
+  return n === 1;
+}
+
+/** PLACES_VERIFY_QUERIES の順の結果の行を読む（形が違えば、値を出さずに止める） */
+export function parsePlacesRows(results: readonly unknown[][]): PlacesSnapshot {
+  if (results.length !== PLACES_VERIFY_QUERIES.length) throw new ShapeError();
+  return {
+    shops: results[0]!.map((r) => {
+      const sheetPlaceId = (r as Record<string, unknown> | null)?.["sheet_place_id"];
+      if (sheetPlaceId !== null && typeof sheetPlaceId !== "string") throw new ShapeError();
+      return { id: int(r, "id"), hidden: flag(r, "hidden"), sheetPlaceId, hasPlaceId: !flag(r, "no_place_id"), problem: flag(r, "problem") };
+    }),
+  };
+}
+
+export type PlacesVerifyResult = {
+  ok: boolean;
+  /** 店の数（テーブルの行の数と、テーブルに無くなった店を除いた DB の店の数） */
+  shops: { old: number; added: number; actual: number; ok: boolean };
+  /** テーブルの行ごとの確かめ（旧番号の店の place_id と非表示、新しい店があって非表示が合うか） */
+  items: VerifyItem[];
+  /** テーブルの数（place_id を決めた・なし・未定・非表示） */
+  counts: { placeId: number; none: number; undecided: number; hidden: number };
+  /** テーブルに無くなった店の番号（非表示にしたはずの店） */
+  disappeared: number[];
+  /** テーブルに無くなったのに、表示されたままの店の番号 */
+  disappearedVisible: number[];
+  /** place_id の確認で問題のある店の番号 */
+  problemShops: number[];
+};
+
+/**
+ * 店の確認のテーブルと DB を比べる（FR-021・FR-025・FR-050）。
+ * - 旧番号の行: DB に店があり、非表示がテーブルのとおり。place_id を決めた行は sheet_place_id がテーブルの値（「なし」なら
+ *   sheet_place_id も place_id も空）。place_id は定期の処理が置き換えることがあるので比べない。未定の行は place_id を見ない。
+ * - 新しい店の行: テーブルの旧番号の店でない DB の店に、sheet_place_id がその値の店があり、非表示がテーブルのとおり。
+ * - テーブルに無くなった店（番号がテーブルに無く、sheet_place_id が新しい店の行に無い店）は、非表示であること。
+ */
+export function verifyPlaces(input: { sheet: PlacesSheet; snapshot: PlacesSnapshot }): PlacesVerifyResult {
+  const { sheet, snapshot } = input;
+  const byId = new Map(snapshot.shops.map((s) => [s.id, s] as const));
+  const sheetIds = new Set(sheet.shops.map((s) => s.id));
+  const newPlaceIds = new Set(sheet.newShops.map((n) => n.placeId));
+  const others = snapshot.shops.filter((s) => !sheetIds.has(s.id));
+  const byNewPlaceId = new Map(others.filter((s) => s.sheetPlaceId !== null).map((s) => [s.sheetPlaceId!, s] as const));
+
+  const oldMisses = sheet.shops.filter((row) => {
+    const db = byId.get(row.id);
+    if (!db || db.hidden !== row.hidden) return true;
+    if (!row.decided) return false;
+    return row.placeId === null ? db.sheetPlaceId !== null || db.hasPlaceId : db.sheetPlaceId !== row.placeId;
+  });
+  const newMisses = sheet.newShops.filter((row) => byNewPlaceId.get(row.placeId)?.hidden !== row.hidden);
+  const item = (label: string, expected: number, misses: { line: number; id?: number }[]): VerifyItem => ({
+    label,
+    expected,
+    found: expected - misses.length,
+    extra: 0,
+    mismatch: misses.slice(0, MISMATCH_LIMIT).map((m) => `${m.line} 行目${m.id === undefined ? "" : `（番号 ${m.id}）`}`),
+    mismatchCount: misses.length,
+    ok: misses.length === 0,
+  });
+  const items = [
+    item("旧番号の店（place_id・非表示）", sheet.shops.length, oldMisses),
+    item("新しい店（非表示）", sheet.newShops.length, newMisses.map((m) => ({ line: m.line }))),
+  ];
+
+  const disappearedShops = others.filter((s) => s.sheetPlaceId === null || !newPlaceIds.has(s.sheetPlaceId));
+  const disappeared = disappearedShops.map((s) => s.id);
+  const disappearedVisible = disappearedShops.filter((s) => !s.hidden).map((s) => s.id);
+  const actual = snapshot.shops.length - disappeared.length;
+  const shops = { old: sheet.shops.length, added: sheet.newShops.length, actual, ok: actual === sheet.shops.length + sheet.newShops.length };
+  const counts = {
+    placeId: sheet.shops.filter((s) => s.decided && s.placeId !== null).length,
+    none: sheet.shops.filter((s) => s.decided && s.placeId === null).length,
+    undecided: sheet.shops.filter((s) => !s.decided).length,
+    hidden: sheet.shops.filter((s) => s.hidden).length + sheet.newShops.filter((s) => s.hidden).length,
+  };
+  const problemShops = snapshot.shops.filter((s) => s.problem).map((s) => s.id);
+  return {
+    ok: shops.ok && items.every((i) => i.ok) && disappearedVisible.length === 0,
+    shops,
+    items,
+    counts,
+    disappeared,
+    disappearedVisible,
+    problemShops,
+  };
+}
+
+/** 突き合わせの行（--data と --places のどちらか、または両方）。最後に全体の結果を1行で出す */
+export function formatVerifyAll(results: { data?: VerifyResult; places?: PlacesVerifyResult }): string[] {
+  const lines = ["== 突き合わせ"];
+  if (results.data) lines.push(...formatVerify(results.data).slice(1, -1));
+  if (results.places) lines.push(...formatPlacesVerify(results.places));
+  const ok = (results.data?.ok ?? true) && (results.places?.ok ?? true);
+  lines.push(`== 突き合わせの結果: ${ok ? "すべて一致" : "不一致あり"}`);
+  return lines;
+}
+
+/** 店の確認のテーブルとの突き合わせの行（件数・番号・行の番号・合否だけ。place_id の値は出さない） */
+function formatPlacesVerify(r: PlacesVerifyResult): string[] {
+  const ids = (list: readonly number[]) =>
+    list.length === 0 ? "なし" : `番号 ${list.slice(0, MISMATCH_LIMIT).join(", ")}${list.length > MISMATCH_LIMIT ? ` ほか ${list.length - MISMATCH_LIMIT} 件` : ""}`;
+  const lines = ["   店の確認のテーブル"];
+  const s = r.shops;
+  lines.push(`     店の数  期待 ${s.old + s.added}（旧番号 ${s.old} + 新しい店 ${s.added}）  DB ${s.actual}（テーブルに無くなった店を除く）  ${s.ok ? "一致" : "不一致"}`);
+  for (const item of r.items) {
+    const verdict = item.ok
+      ? "一致"
+      : `不一致（${item.mismatch.join(", ")}${item.mismatchCount > item.mismatch.length ? ` ほか ${item.mismatchCount - item.mismatch.length} 件` : ""}）`;
+    lines.push(`     ${item.label}  テーブル ${item.expected}  DB ${item.found}  ${verdict}`);
+  }
+  const c = r.counts;
+  lines.push(`     テーブル: place_id ${c.placeId}・なし ${c.none}・未定 ${c.undecided}・非表示 ${c.hidden}`);
+  lines.push(
+    `   テーブルに無くなって非表示にした店: ${ids(r.disappeared)}${r.disappearedVisible.length > 0 ? `（表示されたまま: ${ids(r.disappearedVisible)}。不一致）` : ""}`,
+  );
+  lines.push(`   place_id の確認で問題のある店: ${ids(r.problemShops)}`);
+  return lines;
+}
+
 /** 端末での幅（全角の文字を 2 と数える） */
 function displayWidth(text: string): number {
   let width = 0;
@@ -347,6 +489,66 @@ export function guardHits(guard: string, results: readonly unknown[][], dataset:
       const n = at(table).length;
       if (n > 0) hits.push(`${table} に ${n} 行`);
     }
+  }
+  if (hits.length <= MISMATCH_LIMIT) return hits;
+  return [...hits.slice(0, MISMATCH_LIMIT), `ほか ${hits.length - MISMATCH_LIMIT} 件`];
+}
+
+// ---- --places の検査で止まったときに、当たったテーブルの行を調べる ----
+
+export type PlacesDiagnoseKey = "izakaya_place_ids" | "tag_names";
+
+/**
+ * place_id とタグの名前は、手元で比べるためだけに読む（research.md R-07）。画面には、テーブルの行の番号と店の番号だけを出す。
+ */
+export const PLACES_DIAGNOSE_QUERIES: readonly Query<PlacesDiagnoseKey>[] = [
+  { key: "izakaya_place_ids", sql: 'SELECT "id", "place_id", "sheet_place_id" FROM "izakayas" ORDER BY "id"' },
+  { key: "tag_names", sql: 'SELECT "name", count(*) AS "n" FROM "tags" GROUP BY "name"' },
+];
+
+/**
+ * --places の検査の名前から、当たったテーブルの行（「店の確認のテーブルの N 行目（番号 X）」）を返す（最大 20 と、残りの数）。
+ * results は PLACES_DIAGNOSE_QUERIES の順。形の違う行は読み飛ばす。SQL の検査（import-sql.ts の PLACES_GUARD_SQL）と同じ決まりで数える。
+ */
+export function placesGuardHits(guard: string, results: readonly unknown[][], sheet: PlacesSheet): string[] {
+  const at = (key: PlacesDiagnoseKey) => results[PLACES_DIAGNOSE_QUERIES.findIndex((q) => q.key === key)] ?? [];
+  const text = (v: unknown) => (typeof v === "string" ? v : null);
+  const db = new Map<number, { placeId: string | null; sheetPlaceId: string | null }>();
+  for (const r of at("izakaya_place_ids")) {
+    const row = r as { id?: unknown; place_id?: unknown; sheet_place_id?: unknown } | null;
+    if (typeof row?.id === "number") db.set(row.id, { placeId: text(row.place_id), sheetPlaceId: text(row.sheet_place_id) });
+  }
+  const tagCount = new Map<string, number>();
+  for (const r of at("tag_names")) {
+    const row = r as { name?: unknown; n?: unknown } | null;
+    if (typeof row?.name === "string" && typeof row.n === "number") tagCount.set(row.name, row.n);
+  }
+  const sheetIds = new Set(sheet.shops.map((s) => s.id));
+  const reselected = new Set(
+    sheet.shops.filter((s) => s.decided && db.has(s.id) && db.get(s.id)!.sheetPlaceId !== s.placeId).map((s) => s.id),
+  );
+  const holders = (placeId: string) =>
+    [...db.entries()].filter(([id, i]) => !reselected.has(id) && (i.placeId === placeId || i.sheetPlaceId === placeId));
+  const oldLabel = (s: { line: number; id: number }) => `店の確認のテーブルの ${s.line} 行目（番号 ${s.id}）`;
+  const newLabel = (n: { line: number }) => `店の確認のテーブルの ${n.line} 行目`;
+
+  let hits: string[] = [];
+  if (guard === "shops_missing_for_table") {
+    hits = sheet.shops.filter((s) => !db.has(s.id)).map(oldLabel);
+  } else if (guard === "place_id_taken_by_other_shop") {
+    hits = sheet.shops.filter((s) => reselected.has(s.id) && s.placeId !== null && holders(s.placeId).length > 0).map(oldLabel);
+  } else if (guard === "new_shop_place_id_taken") {
+    hits = sheet.newShops
+      .filter(
+        (n) =>
+          holders(n.placeId).some(([id, i]) => !(i.sheetPlaceId === n.placeId && !sheetIds.has(id))) ||
+          sheet.shops.some((s) => reselected.has(s.id) && s.placeId === n.placeId),
+      )
+      .map(newLabel);
+  } else if (guard === "unknown_tag_names") {
+    hits = sheet.newShops.filter((n) => n.tags.some((t) => !tagCount.has(t))).map(newLabel);
+  } else if (guard === "tag_name_not_unique") {
+    hits = sheet.newShops.filter((n) => n.tags.some((t) => (tagCount.get(t) ?? 0) > 1)).map(newLabel);
   }
   if (hits.length <= MISMATCH_LIMIT) return hits;
   return [...hits.slice(0, MISMATCH_LIMIT), `ほか ${hits.length - MISMATCH_LIMIT} 件`];

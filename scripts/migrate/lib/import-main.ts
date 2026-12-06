@@ -11,20 +11,29 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import type { Dataset, DatasetReport } from "./dataset-types.ts";
-import { ImportSqlError, buildImportStatements, toSqlFile } from "./import-sql.ts";
-import { formatProblems, validateDataInput } from "./import-validate.ts";
+import { DATA_GUARDS, ImportSqlError, PLACES_GUARDS, SYNTHETIC_GUARDS, buildImportStatements, toSqlFile } from "./import-sql.ts";
+import { formatProblems, validateDataInput, validatePlacesTable, type Problem } from "./import-validate.ts";
 import {
   CHECK_QUERIES,
   COUNT_QUERIES,
   DIAGNOSE_QUERIES,
+  PLACES_DIAGNOSE_QUERIES,
+  PLACES_VERIFY_QUERIES,
   VERIFY_QUERIES,
-  formatVerify,
+  formatVerifyAll,
   guardHits,
   parseCheck,
   parseCounts,
+  parsePlacesRows,
   parseVerifyRows,
+  placesGuardHits,
   verifyImport,
+  verifyPlaces,
+  type PlacesVerifyResult,
+  type VerifyResult,
 } from "./import-verify.ts";
+import { sheetCounts, type PlacesSheet } from "./places-sheet.ts";
+import { PLACES_TABLE_PATH, PlacesTableError, readPlacesTable, type PlacesTable } from "./places-table.ts";
 import {
   IMPORT_TARGETS,
   WRANGLER_LOG_DIR,
@@ -53,6 +62,8 @@ export type ImportDeps = {
   askSecret: (question: string) => Promise<string>;
   /** wrangler を起こす（出力はログに残し、画面に出さない） */
   runWrangler: (args: string[], options: { env: NodeJS.ProcessEnv; logName: string }) => Promise<WranglerResult>;
+  /** 今の時刻（新しい店の作成日時・更新日時に使う。テストで差し替える） */
+  now?: () => Date;
 };
 
 export const IMPORT_USAGE =
@@ -61,12 +72,18 @@ export const IMPORT_USAGE =
 const DATASET_PATH = ".migration/dataset.json";
 const REPORT_PATH = ".migration/dataset-report.json";
 
-/** 検査の名前と、画面に出す理由 */
+/** 検査の名前と、画面に出す理由（contracts/migrate-import.md の「止まる理由」） */
 const GUARD_TEXT: Record<string, string> = {
   ids_collide_with_new_rows: "新しいサイトの行と番号がぶつかる",
   deleted_rows_would_revive: "消した行を生き返らせる",
   db_has_rows_without_marker: "印の無い DB に行がある",
   db_is_synthetic: "合成データの DB",
+  db_not_migrated: "移行データの前にテーブルだけを取り込もうとした（DB の印が migration でない）",
+  shops_missing_for_table: "移行データの前にテーブルだけを取り込もうとした（テーブルの旧番号の店が DB に無い）",
+  new_shop_place_id_taken: "新しい店の place_id が既にある店と同じ",
+  place_id_taken_by_other_shop: "選び直した place_id がほかの店と同じ",
+  unknown_tag_names: "知らないタグの名前",
+  tag_name_not_unique: "同じ名前のタグが DB に2つ以上ある",
   rehearse_failure: "わざと入れた検査",
 };
 
@@ -76,7 +93,16 @@ const GUARD_HINT: Record<string, string> = {
   deleted_rows_would_revive: "Claude に相談する（この画面のテーブルの名前と番号だけを貼る）",
   db_has_rows_without_marker: "Claude に相談する（その行の扱いを決めてから流し直す）",
   db_is_synthetic: "local なら .migration/local-d1 を消して流し直す",
+  db_not_migrated: "先に --data で移行データを取り込む（--data --places で一緒でもよい）",
+  shops_missing_for_table: "先に --data で移行データを取り込む（--data --places で一緒でもよい）",
+  new_shop_place_id_taken: "テーブルの行を消すか、place_id を直す（その店は既に載っている）",
+  place_id_taken_by_other_shop: "テーブルを直す（上の行の place_id を選び直す）",
+  unknown_tag_names: "打ち間違いを直す。新しいタグが要るときは Claude に頼む",
+  tag_name_not_unique: "Claude に相談する（DB のタグの名前を直す）",
 };
+
+const DATA_GUARD_NAMES = new Set<string>([...DATA_GUARDS, ...SYNTHETIC_GUARDS]);
+const PLACES_GUARD_NAMES = new Set<string>(PLACES_GUARDS);
 
 export async function runImport(argv: readonly string[], deps: ImportDeps): Promise<number> {
   const { print } = deps;
@@ -105,13 +131,11 @@ export async function runImport(argv: readonly string[], deps: ImportDeps): Prom
   const rehearse = values["rehearse-failure"] === true;
   if (values.check && (values.data || values.places || rehearse)) return usage(print);
   if (!values.check && !values.data && !values.places) return usage(print);
-  if (values.places) {
-    print("--places はまだ使えない（店の確認のテーブルの取り込みは、これから作る。specs/002-data-migration の US2）");
-    return 2;
-  }
 
   try {
-    return values.check ? await runCheck(target, deps) : await runData(target, rehearse, deps);
+    return values.check
+      ? await runCheck(target, deps)
+      : await runWrite(target, { data: values.data === true, places: values.places === true, rehearse }, deps);
   } catch {
     // ここまで来るのは予期しないエラーだけ。メッセージに値が入りうるので出さない
     print("予期しないエラーで止まりました（値を出さないため、詳しい内容は出していません。Claude に相談してください）");
@@ -124,30 +148,34 @@ function usage(print: (line: string) => void): number {
   return 2;
 }
 
-// ---- --data ----
+// ---- --data・--places ----
 
-async function runData(target: ImportTarget, rehearse: boolean, deps: ImportDeps): Promise<number> {
+type Inputs = {
+  data?: { dataset: Dataset; report: DatasetReport };
+  places?: { sheet: PlacesSheet };
+};
+
+async function runWrite(
+  target: ImportTarget,
+  options: { data: boolean; places: boolean; rehearse: boolean },
+  deps: ImportDeps,
+): Promise<number> {
   const { print, cwd } = deps;
 
   // 1. 使うファイルと、書く前の確かめ（DB に触らない）
-  const datasetJson = readJson(join(cwd, DATASET_PATH), `移行データ（${DATASET_PATH}）`, print);
-  if (datasetJson === undefined) return 1;
-  const reportJson = readJson(join(cwd, REPORT_PATH), `移行データのレポート（${REPORT_PATH}）`, print);
-  if (reportJson === undefined) return 1;
-  print(`== 入力: --data  ${DATASET_PATH}（${datasetCounts(datasetJson)}）`);
-  const validated = validateDataInput(datasetJson, reportJson);
-  if (!validated.ok) {
-    print("== 書く前の確かめ: 問題あり（何も書いていない）");
-    for (const line of formatProblems(validated.problems)) print(`   ${line}`);
-    return 1;
-  }
-  print("== 書く前の確かめ: 問題なし");
-  const { dataset, report } = validated;
+  const inputs = readInputs(options, deps);
+  if (inputs === undefined) return 1;
+  const { data, places } = inputs;
 
   // 2. 取り込みの SQL を作る
   let statements: string[];
   try {
-    statements = buildImportStatements({ marker: "migration", data: { dataset, report }, rehearseFailure: rehearse });
+    statements = buildImportStatements({
+      marker: "migration",
+      ...(data ? { data } : {}),
+      ...(places ? { places: { sheet: places.sheet, now: (deps.now ?? (() => new Date()))() } } : {}),
+      rehearseFailure: options.rehearse,
+    });
   } catch (error) {
     print(`== 取り込みの SQL を作れない: ${error instanceof ImportSqlError ? error.message : "不明な理由"}`);
     return 1;
@@ -172,7 +200,7 @@ async function runData(target: ImportTarget, rehearse: boolean, deps: ImportDeps
 
   const query = queryRunner(target, env, deps);
 
-  if (rehearse) return rehearseFailure(target, sqlPath, env, query, deps);
+  if (options.rehearse) return rehearseFailure(target, sqlPath, env, query, deps);
 
   // 4. 当てる（ファイル全体が1つのまとまり）
   const applied = await deps.runWrangler(d1ExecuteArgs(target, ["--file", sqlPath]), { env, logName: "import" });
@@ -181,13 +209,9 @@ async function runData(target: ImportTarget, rehearse: boolean, deps: ImportDeps
     print(`== ${target} に取り込む: 失敗（何も書かれていない）`);
     print(`   理由: ${reasonText(reason)}`);
     if (reason.kind === "guard") {
-      const diagnosed = await query(DIAGNOSE_QUERIES.map((q) => q.sql), "diagnose");
-      if ("results" in diagnosed) {
-        const hits = guardHits(reason.name, diagnosed.results, dataset);
-        if (hits.length > 0) print(`   当たった行: ${hits.join("、")}`);
-      } else {
-        print("   当たった行: 読めなかった");
-      }
+      const hits = await diagnose(reason.name, inputs, query);
+      if (hits === undefined) print("   当たった行: 読めなかった");
+      else if (hits.length > 0) print(`   当たった行: ${hits.join("、")}`);
       const hint = GUARD_HINT[reason.name];
       if (hint) print(`   すること: ${hint}`);
     }
@@ -197,7 +221,7 @@ async function runData(target: ImportTarget, rehearse: boolean, deps: ImportDeps
   print(`== ${target} に取り込む: 成功（1 つのまとまり）`);
 
   // 5. 突き合わせ
-  const verified = await verify(dataset, report, query, print);
+  const verified = await verify(inputs, query, print);
   if (!verified) return 1;
 
   // 6. 片付け
@@ -205,27 +229,100 @@ async function runData(target: ImportTarget, rehearse: boolean, deps: ImportDeps
   return 0;
 }
 
-async function verify(
-  dataset: Dataset,
-  report: DatasetReport,
-  query: ReturnType<typeof queryRunner>,
-  print: (line: string) => void,
-): Promise<boolean> {
-  const answer = await query(VERIFY_QUERIES.map((q) => q.sql), "verify");
+/** 使うファイルを読んで画面に出し、書く前の確かめを通す。止まるときは理由を出して undefined */
+function readInputs(options: { data: boolean; places: boolean }, deps: ImportDeps): Inputs | undefined {
+  const { print, cwd } = deps;
+  let datasetJson: unknown;
+  let reportJson: unknown;
+  if (options.data) {
+    datasetJson = readJson(join(cwd, DATASET_PATH), `移行データ（${DATASET_PATH}）`, print);
+    if (datasetJson === undefined) return undefined;
+    reportJson = readJson(join(cwd, REPORT_PATH), `移行データのレポート（${REPORT_PATH}）`, print);
+    if (reportJson === undefined) return undefined;
+  }
+  let table: PlacesTable | null = null;
+  if (options.places) {
+    try {
+      table = readPlacesTable(join(cwd, PLACES_TABLE_PATH));
+    } catch (error) {
+      print(`店の確認のテーブル（${PLACES_TABLE_PATH}）を読めない: ${error instanceof PlacesTableError ? error.message : "不明な理由"}`);
+      return undefined;
+    }
+    if (table === null) {
+      print(`店の確認のテーブル（${PLACES_TABLE_PATH}）が無い（先に pnpm migrate:places で作る。scripts/migrate/README.md）`);
+      return undefined;
+    }
+  }
+
+  const problems: Problem[] = [];
+  let data: Inputs["data"];
+  if (options.data) {
+    const validated = validateDataInput(datasetJson, reportJson);
+    if (validated.ok) data = { dataset: validated.dataset, report: validated.report };
+    else problems.push(...validated.problems);
+  }
+  let places: Inputs["places"];
+  if (table !== null) {
+    // --data と一緒のときだけ、番号が移行データにあるかを確かめる（--places だけのときは SQL の検査で DB と比べる）
+    const ids = data ? new Set(data.dataset.izakayas.map((s) => s.id)) : null;
+    const validated = validatePlacesTable(table, ids);
+    if (validated.ok) places = { sheet: validated.sheet };
+    else problems.push(...validated.problems);
+  }
+
+  const lines: string[] = [];
+  if (options.data) lines.push(`--data  ${DATASET_PATH}（${datasetCounts(datasetJson)}）`);
+  if (table !== null) lines.push(`--places ${PLACES_TABLE_PATH}（${places ? sheetCounts(places.sheet) : `行 ${table.rows.length}`}）`);
+  print(`== 入力: ${lines[0]}`);
+  for (const line of lines.slice(1)) print(`         ${line}`);
+
+  if (problems.length > 0) {
+    print("== 書く前の確かめ: 問題あり（何も書いていない）");
+    for (const line of formatProblems(problems)) print(`   ${line}`);
+    return undefined;
+  }
+  print("== 書く前の確かめ: 問題なし");
+  return { ...(data ? { data } : {}), ...(places ? { places } : {}) };
+}
+
+/** 検査で止まったときに、当たった行を読むだけの問い合わせで調べる。読めなければ undefined */
+async function diagnose(guard: string, inputs: Inputs, query: ReturnType<typeof queryRunner>): Promise<string[] | undefined> {
+  if (DATA_GUARD_NAMES.has(guard) && inputs.data) {
+    const answer = await query(DIAGNOSE_QUERIES.map((q) => q.sql), "diagnose");
+    return "results" in answer ? guardHits(guard, answer.results, inputs.data.dataset) : undefined;
+  }
+  if (PLACES_GUARD_NAMES.has(guard) && inputs.places && guard !== "db_not_migrated") {
+    const answer = await query(PLACES_DIAGNOSE_QUERIES.map((q) => q.sql), "diagnose");
+    return "results" in answer ? placesGuardHits(guard, answer.results, inputs.places.sheet) : undefined;
+  }
+  return [];
+}
+
+async function verify(inputs: Inputs, query: ReturnType<typeof queryRunner>, print: (line: string) => void): Promise<boolean> {
+  const dataSqls = inputs.data ? VERIFY_QUERIES.map((q) => q.sql) : [];
+  const placesSqls = inputs.places ? PLACES_VERIFY_QUERIES.map((q) => q.sql) : [];
+  const answer = await query([...dataSqls, ...placesSqls], "verify");
   if (!("results" in answer)) {
     print(`== 突き合わせ: 読めなかった（理由: ${reasonText(answer.failed)}）`);
     return false;
   }
-  let snapshot;
+  let data: VerifyResult | undefined;
+  let places: PlacesVerifyResult | undefined;
   try {
-    snapshot = parseVerifyRows(answer.results);
+    if (inputs.data) {
+      const snapshot = parseVerifyRows(answer.results.slice(0, dataSqls.length));
+      data = verifyImport({ data: inputs.data, snapshot });
+    }
+    if (inputs.places) {
+      const snapshot = parsePlacesRows(answer.results.slice(dataSqls.length));
+      places = verifyPlaces({ sheet: inputs.places.sheet, snapshot });
+    }
   } catch {
     print("== 突き合わせ: 結果の形が違う（Claude に相談する）");
     return false;
   }
-  const result = verifyImport({ data: { dataset, report }, snapshot });
-  for (const line of formatVerify(result)) print(line);
-  return result.ok;
+  for (const line of formatVerifyAll({ ...(data ? { data } : {}), ...(places ? { places } : {}) })) print(line);
+  return (data?.ok ?? true) && (places?.ok ?? true);
 }
 
 // ---- --rehearse-failure ----

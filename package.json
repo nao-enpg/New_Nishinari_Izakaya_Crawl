@@ -20,7 +20,8 @@
     "check:forbidden": "scripts/check-forbidden.sh",
     "test:scripts": "vitest run --config vitest.scripts.config.ts",
     "migrate:local": "node scripts/migrate/run-local.ts",
-    "migrate:import": "node scripts/migrate/import.ts"
+    "migrate:import": "node scripts/migrate/import.ts",
+    "migrate:places": "node scripts/migrate/places.ts"
   },
   "dependencies": {
     "@prisma/adapter-d1": "7.10.1",

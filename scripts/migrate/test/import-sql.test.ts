@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset } from "../lib/dataset.ts";
-import { DATA_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile } from "../lib/import-sql.ts";
+import { DATA_GUARDS, PLACES_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile } from "../lib/import-sql.ts";
+import type { PlacesSheet } from "../lib/places-sheet.ts";
 
 const NEXT_IDS = { users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 };
 
@@ -207,5 +208,175 @@ describe("--rehearse-failure（research.md の Open Questions）", () => {
     expect(rehearse.at(-1)).toBe('INSERT INTO "_import_guard" ("rehearse_failure") VALUES (1)');
     const create = rehearse.find((x) => x.startsWith('CREATE TABLE "_import_guard"'))!;
     expect(create).toContain('CONSTRAINT "rehearse_failure" CHECK ("rehearse_failure" = 0)');
+  });
+});
+
+// ---- --places（店の確認のテーブル。research.md R-05 の 1・2・5、S-05） ----
+
+const NOW = new Date("2026-12-06T03:04:05.678Z");
+
+function sheet(): PlacesSheet {
+  return {
+    shops: [
+      { id: 1, line: 2, decided: true, placeId: "synthetic-place-0001", hidden: false },
+      { id: 2, line: 3, decided: true, placeId: null, hidden: true },
+      { id: 4, line: 4, decided: false, placeId: null, hidden: false },
+    ],
+    newShops: [
+      {
+        line: 5,
+        placeId: "synthetic-place-0100",
+        name: "架空酒場 O'Brien",
+        description: "1行目\n2行目",
+        hidden: false,
+        tags: ["立ち飲み", "安い"],
+      },
+    ],
+  };
+}
+
+function buildPlaces(extra: { data?: boolean; rehearseFailure?: boolean; sheet?: PlacesSheet } = {}) {
+  return buildImportStatements({
+    marker: "migration",
+    ...(extra.data ? { data: { dataset: clone(), report: { nextIds: NEXT_IDS } } } : {}),
+    places: { sheet: extra.sheet ?? sheet(), now: NOW },
+    ...(extra.rehearseFailure ? { rehearseFailure: true } : {}),
+  });
+}
+
+describe("--places の一時のテーブル", () => {
+  it("テーブルの行を _sheet（旧番号の店）・_sheet_new（新しい店）・_sheet_tags（新しい店のタグ）に入れ、最後に消す", () => {
+    const s = buildPlaces();
+    for (const t of ["_sheet", "_sheet_new", "_sheet_tags"]) {
+      expect(indexOf(s, new RegExp(`^CREATE TABLE "${t}" `))).toBeGreaterThanOrEqual(0);
+      expect(indexOf(s, new RegExp(`^INSERT INTO "${t}" `))).toBeGreaterThan(indexOf(s, new RegExp(`^CREATE TABLE "${t}" `)));
+      expect(s).toContain(`DROP TABLE "${t}"`);
+    }
+    const shops = s.find((x) => x.startsWith('INSERT INTO "_sheet" '))!;
+    expect(shops).toContain("(1, 2, 'synthetic-place-0001', 1, 0)");
+    expect(shops).toContain("(2, 3, NULL, 1, 1)");
+    expect(shops).toContain("(4, 4, NULL, 0, 0)");
+    const created = s.find((x) => x.startsWith('INSERT INTO "_sheet_new" '))!;
+    expect(created).toContain("'架空酒場 O''Brien'");
+    expect(created).toContain("('1行目' || char(10) || '2行目')");
+    const tags = s.find((x) => x.startsWith('INSERT INTO "_sheet_tags" '))!;
+    expect(tags).toContain("('synthetic-place-0100', 5, '立ち飲み')");
+    expect(tags).toContain("('synthetic-place-0100', 5, '安い')");
+    for (const x of s) expect(x).not.toMatch(/[\r\n]/);
+  });
+
+  it("新しい店もタグも無ければ、その一時のテーブルに入れる文は無い（作って消すだけ）", () => {
+    const s = buildPlaces({ sheet: { shops: sheet().shops, newShops: [] } });
+    expect(indexOf(s, /^INSERT INTO "_sheet_new" /)).toBe(-1);
+    expect(indexOf(s, /^INSERT INTO "_sheet_tags" /)).toBe(-1);
+  });
+});
+
+describe("--places の検査（_import_guard）", () => {
+  it("検査の列は6つ。--places だけのときは、DB の印が migration でないと止まる", () => {
+    expect(PLACES_GUARDS).toEqual([
+      "db_not_migrated",
+      "shops_missing_for_table",
+      "new_shop_place_id_taken",
+      "place_id_taken_by_other_shop",
+      "unknown_tag_names",
+      "tag_name_not_unique",
+    ]);
+    const s = buildPlaces();
+    const create = s.find((x) => x.startsWith('CREATE TABLE "_import_guard"'))!;
+    for (const name of PLACES_GUARDS) expect(create).toContain(`CONSTRAINT "${name}" CHECK ("${name}" = 0)`);
+    for (const name of DATA_GUARDS) expect(create).not.toContain(`"${name}"`);
+    // --data の検査が無いので、行は既定の値で入れ、--places の検査は UPDATE で数える（CHECK は UPDATE でも効く）
+    expect(s).toContain('INSERT INTO "_import_guard" DEFAULT VALUES');
+    const update = s.find((x) => x.startsWith('UPDATE "_import_guard" SET'))!;
+    for (const name of PLACES_GUARDS) expect(update).toContain(`"${name}" = `);
+  });
+
+  it("--data と一緒のときは、移行データの行を入れた後で数える（印は最後に書くので、db_not_migrated は外す）", () => {
+    const s = buildPlaces({ data: true });
+    const create = s.find((x) => x.startsWith('CREATE TABLE "_import_guard"'))!;
+    for (const name of DATA_GUARDS) expect(create).toContain(`CONSTRAINT "${name}"`);
+    expect(create).not.toContain("db_not_migrated");
+    for (const name of PLACES_GUARDS.filter((g) => g !== "db_not_migrated")) expect(create).toContain(`CONSTRAINT "${name}"`);
+    // 移行データの行（VALUES で入れる文）。--places のタグの組（SELECT で入れる文）は含めない
+    const lastDataRow = Math.max(...s.map((x, i) => (/^INSERT INTO "(favorites|plan_items|izakaya_tags)" \([^)]*\) VALUES/.test(x) ? i : -1)));
+    expect(lastDataRow).toBeGreaterThan(0);
+    expect(indexOf(s, /^UPDATE "_import_guard" SET/)).toBeGreaterThan(lastDataRow);
+  });
+
+  it("合成データの DB には、テーブルを取り込まない", () => {
+    expect(() =>
+      buildImportStatements({ marker: "synthetic", places: { sheet: sheet(), now: NOW } }),
+    ).toThrow();
+  });
+
+  it("取り込むものが無ければ止まる", () => {
+    expect(() => buildImportStatements({ marker: "migration" })).toThrow();
+  });
+});
+
+describe("--places の書き込み（research.md R-05 の 5、data-model.md）", () => {
+  it("文の順: 選び直した印 → 検査 → 選び直した店をいったん NULL → place_id を書く → 非表示 → 新しい店の更新 → 足す → タグの組 → テーブルに無くなった店 → 片付け", () => {
+    const s = buildPlaces();
+    const order = [
+      indexOf(s, /^UPDATE "_sheet" SET "reselect" = 1/),
+      indexOf(s, /^UPDATE "_import_guard" SET/),
+      indexOf(s, /^UPDATE "izakayas" SET "place_id" = NULL, "sheet_place_id" = NULL /),
+      indexOf(s, /^UPDATE "izakayas" SET "place_id" = \(SELECT/),
+      indexOf(s, /^UPDATE "izakayas" SET "hidden" = \(SELECT/),
+      indexOf(s, /^UPDATE "izakayas" SET "name" = /),
+      indexOf(s, /^INSERT INTO "izakayas" /),
+      indexOf(s, /^DELETE FROM "izakaya_tags" /),
+      indexOf(s, /^INSERT INTO "izakaya_tags" /),
+      indexOf(s, /^UPDATE "izakayas" SET "hidden" = 1 /),
+      indexOf(s, /^DROP TABLE "_sheet_tags"/),
+      indexOf(s, /^DROP TABLE "_import_guard"/),
+    ];
+    for (const i of order) expect(i).toBeGreaterThanOrEqual(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("選び直した店は、place_id と sheet_place_id を書く同じ文で、座標・取得日時・問い合わせ日時・確認の結果を消す。更新日時は変えない", () => {
+    const write = buildPlaces().find((x) => /^UPDATE "izakayas" SET "place_id" = \(SELECT/.test(x))!;
+    for (const col of ["sheet_place_id", "lat", "lng", "location_fetched_at", "location_checked_at", "place_id_status"]) {
+      expect(write).toContain(`"${col}" = `);
+    }
+    expect(write).toMatch(/"lat" = NULL, "lng" = NULL, "location_fetched_at" = NULL, "location_checked_at" = NULL, "place_id_status" = NULL/);
+    expect(write).toContain('"reselect" = 1');
+    expect(write).not.toContain("updated_at");
+    const hidden = buildPlaces().find((x) => /^UPDATE "izakayas" SET "hidden" = \(SELECT/.test(x))!;
+    expect(hidden).not.toContain("updated_at");
+  });
+
+  it("新しい店は sheet_place_id をキーにし、足すときは place_id・表示順（最大値の続き）・作成日時も書く。日時は取り込みの時刻（DB の形）", () => {
+    const s = buildPlaces();
+    const insert = s.find((x) => x.startsWith('INSERT INTO "izakayas" '))!;
+    expect(insert).toContain('"sheet_place_id"');
+    expect(insert).toContain('"sort_order"');
+    expect(insert).toContain("'2026-12-06T03:04:05.678+00:00'");
+    expect(insert).toMatch(/max\("sort_order"\)/);
+    const update = s.find((x) => /^UPDATE "izakayas" SET "name" = /.test(x))!;
+    expect(update).toContain("'2026-12-06T03:04:05.678+00:00'");
+    // 値が変わったときだけ更新日時を変える（2回目で値を変えない。SC-002）
+    expect(update).toMatch(/IS NOT/);
+  });
+
+  it("テーブルに無くなった店は、消さずに非表示にする（番号が _sheet に無く、sheet_place_id が _sheet_new に無い店）", () => {
+    const hide = buildPlaces().find((x) => /^UPDATE "izakayas" SET "hidden" = 1 /.test(x))!;
+    expect(hide).toContain('"_sheet"');
+    expect(hide).toContain('"_sheet_new"');
+    expect(hide).not.toContain("updated_at");
+    expect(buildPlaces().some((x) => /^DELETE FROM "izakayas"/.test(x))).toBe(false);
+  });
+
+  it("--places だけのときは DB の印を書かない。--data と一緒なら書く", () => {
+    expect(buildPlaces().some((x) => x.startsWith('INSERT INTO "db_meta"'))).toBe(false);
+    expect(buildPlaces({ data: true }).some((x) => x.startsWith('INSERT INTO "db_meta"'))).toBe(true);
+  });
+
+  it("--rehearse-failure は、--places だけのときも最後に2つの文を足す", () => {
+    const rehearse = buildPlaces({ rehearseFailure: true });
+    expect(rehearse.at(-2)).toBe('UPDATE "sqlite_sequence" SET "seq" = "seq"');
+    expect(rehearse.at(-1)).toBe('INSERT INTO "_import_guard" ("rehearse_failure") VALUES (1)');
   });
 });

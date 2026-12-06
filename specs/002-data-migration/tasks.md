@@ -304,39 +304,39 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T041 [P] [US2] 店の確認のテーブルの読み書きのテストを書く `scripts/migrate/test/places-table.test.ts`（Node。contracts/izakaya-places-table.md の「テーブルの形」と「テスト」）。
+- [X] T041 [P] [US2] 店の確認のテーブルの読み書きのテストを書く `scripts/migrate/test/places-table.test.ts`（Node。contracts/izakaya-places-table.md の「テーブルの形」と「テスト」）。
   - BOM 付きの UTF-8 と CRLF。UTF-8 でなければ止まる。
   - 列の順が変わっても読める。知らない列は無視する。Nao の書いたところを残す。
   - `.bak` を残す。
   - Excel で開いたまま（書けない）のとき、何も変えずに「閉じてください」と出して止まる。
   - Excel が崩した数字の欄（`1.23457E+19` など）があっても読まない。
-- [ ] T042 [P] [US2] 照合と振り分けのテストを書く `scripts/migrate/test/places-match.test.ts`（Node。`fetch` を差し替える。research.md S-05）。
+- [X] T042 [P] [US2] 照合と振り分けのテストを書く `scripts/migrate/test/places-match.test.ts`（Node。`fetch` を差し替える。research.md S-05）。
   - 振り分け: 確定・候補なし・CID が一致しない・一致が複数・取得の失敗・CID が無い・リンクから CID を取れない。
   - 矩形で候補が無いときに、寄せる指定でもう1回探す。
   - 上限（`quota`）の後の行が「取得の失敗」になる。
   - キーの拒否（`denied`）で止まる。
   - 短縮リンクの転送先から CID を取る。転送先の URL は保存も表示もしない。
   - 候補のリンクの形（Google の Maps URLs）。
-- [ ] T043 [P] [US2] place_id の付与の道具の入口のテストを書く `scripts/migrate/test/places.test.ts`（Node。contracts/izakaya-places-table.md の「呼び方」と「道具の振る舞い」）。
+- [X] T043 [P] [US2] place_id の付与の道具の入口のテストを書く `scripts/migrate/test/places.test.ts`（Node。contracts/izakaya-places-table.md の「呼び方」と「道具の振る舞い」）。
   - キーを画面で聞く（表示しない・保存しない）。環境変数 `PLACES_SERVER_KEY` があればそれを使う。
   - 2回目に、確定と Nao の書いたところを探し直さない（FR-027）。
   - 移行データが無いときは、新しい店の行だけを探す。
   - 画面には件数だけを出す。
   - 出力に、Google の店名・住所・座標が無い（FR-026・SC-006）。
   - 終了コード 0・1・2。
-- [ ] T044 [P] [US2] 書く前の確かめのテストに、テーブルの部分を足す `scripts/migrate/test/import-validate.test.ts`（research.md R-06）。
+- [X] T044 [P] [US2] 書く前の確かめのテストに、テーブルの部分を足す `scripts/migrate/test/import-validate.test.ts`（research.md R-06）。
   - 見出し。
   - `番号` が移行データにあるか（移行データがあるときだけ）。
   - `非表示` の値。
   - `place_id` の形（空・`なし`・Google の ID の文字だけ）。
   - テーブルの中の place_id の重複（US2 の 4）。
   - 新しい店の `店名` と `place_id`。
-- [ ] T045 [P] [US2] 取り込みの SQL のテストに、`--places` の部分を足す `scripts/migrate/test/import-sql.test.ts`（research.md R-05 の 1・2・5）。
+- [X] T045 [P] [US2] 取り込みの SQL のテストに、`--places` の部分を足す `scripts/migrate/test/import-sql.test.ts`（research.md R-05 の 1・2・5）。
   - 一時のテーブル（`_sheet`・`_sheet_new`・`_sheet_tags`）。
   - `--places` の検査の列（`db_not_migrated`・`shops_missing_for_table`・`new_shop_place_id_taken`・`place_id_taken_by_other_shop`・`unknown_tag_names`・`tag_name_not_unique`）。
   - 選び直した店を先に NULL にしてから書く順。
   - テーブルに無くなった店を非表示にする文。
-- [ ] T046 [P] [US2] テーブルの取り込みの結合テストを書く `test/db/places-import.test.ts`（workerd。research.md R-13 の「店の確認のテーブルの取り込み」）。
+- [X] T046 [P] [US2] テーブルの取り込みの結合テストを書く `test/db/places-import.test.ts`（workerd。research.md R-13 の「店の確認のテーブルの取り込み」）。
   - US2 の受け入れシナリオ 3・4・7・8。
   - place_id・非表示・「なし」・空の行。
   - 選び直した店の座標・取得日時・問い合わせ日時・確認の結果が消える。
@@ -351,17 +351,21 @@ description: "Task list for F2 データ層と移行"
 
 ### Implementation for User Story 2
 
-- [ ] T047 [P] [US2] 店の確認のテーブルの読み書きを書く `scripts/migrate/lib/places-table.ts`（`scripts/migrate/lib/csv.ts` を使う。T041 が通ること）。
-- [ ] T048 [US2] 照合と振り分けを書く `scripts/migrate/lib/places-match.ts`（T042 が通ること）。
+- [X] T047 [P] [US2] 店の確認のテーブルの読み書きを書く `scripts/migrate/lib/places-table.ts`（`scripts/migrate/lib/csv.ts` を使う。T041 が通ること）。
+  - （実装の記録）列の名前と取り込みに渡す形（`PlacesSheet`）は `scripts/migrate/lib/places-sheet.ts` に置いた（Node の部品を読まないので、workerd のテストからも読める。`tsconfig.test.json` に足した）。
+- [X] T048 [US2] 照合と振り分けを書く `scripts/migrate/lib/places-match.ts`（T042 が通ること）。
   - 使うもの: `app/lib/google-places.ts` の `searchText`、`scripts/migrate/lib/google-maps-url.ts` の CID の取り出し。
   - 西成区とそのまわりの矩形は、このファイルに定数として置く。
   - 短縮リンクの転送先は、CID を取り出した後に捨てる。
   - `scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている行）に、T003 で確かめた日と形（`https://maps.google.com/?cid=<10 進>&g_mp=…`）を書き足す。
-- [ ] T049 [US2] place_id の付与の道具の入口を書く `scripts/migrate/places.ts`（T043 が通ること）。
+  - （実装の記録）店のリンクは、Google の場所（`maps.app.goo.gl`・`goo.gl`・`*.google.com`・`*.google.co.jp`）だけを、`redirect: "manual"` と Location のヘッダーで 5 回までたどる。リンクを読めない（届かない・時間切れ）ときは、店名で探さずに「取得の失敗」。たどっても CID が無いときは、店名で探して候補を並べ、「リンクから CID を取れない」にする。
+- [X] T049 [US2] place_id の付与の道具の入口を書く `scripts/migrate/places.ts`（T043 が通ること）。
   - `package.json` に `migrate:places` を足す。
   - キーの入力は `scripts/legacy-db/lib/secret-prompt.ts` を使う。
-- [ ] T050 [US2] 書く前の確かめに、テーブルの部分を足す `scripts/migrate/lib/import-validate.ts`（T044 が通ること）。
-- [ ] T051 [US2] 取り込みの SQL に、`--places` の部分を足す `scripts/migrate/lib/import-sql.ts`（research.md R-05 の 1・2・5。T045 と T046 が通ること）。
+  - （実装の記録）`scripts/migrate/places.ts` は薄い入口で、中身は `scripts/migrate/lib/places-main.ts`（画面・キーの入力・`fetch`・書けるかの確かめを差し替えてテストする）。Google に問い合わせる前に、テーブルを書けるか（Excel で開いたままでないか）を確かめる。
+- [X] T050 [US2] 書く前の確かめに、テーブルの部分を足す `scripts/migrate/lib/import-validate.ts`（T044 が通ること）。
+  - （実装の記録）取り込む行が1つも無いテーブル（メモだけの行は数えない）は「行が無い」で止める。
+- [X] T051 [US2] 取り込みの SQL に、`--places` の部分を足す `scripts/migrate/lib/import-sql.ts`（research.md R-05 の 1・2・5。T045 と T046 が通ること）。
   - 旧番号の店に書く列（data-model.md）:
     - 全部の行: `izakayas.hidden`。
     - 選び直した行だけ: `izakayas.place_id`・`izakayas.sheet_place_id`。同じ文で、`izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at`・`izakayas.location_checked_at`・`izakayas.place_id_status` を NULL にする。
@@ -372,10 +376,13 @@ description: "Task list for F2 データ層と移行"
     - `izakayas.updated_at` は、足すときと、`izakayas.name`・`izakayas.description`・`izakayas.hidden` のどれかが変わったときだけ取り込みの時刻にする（data-model.md。2回目で値を変えない。SC-002）。
     - `izakaya_tags` の組を、テーブルのとおりにそろえる。
   - テーブルに無くなった店: `izakayas.hidden` を 1 にする。
-- [ ] T052 [US2] 突き合わせに、テーブルの部分を足す `scripts/migrate/lib/import-verify.ts`（research.md R-06）。
+  - （実装の記録）`--places` の検査は、`_import_guard` の行を入れた後（`--data` と一緒なら移行データの行を入れた後）に `UPDATE` で数える。空の DB に `--data --places` を1つのまとまりで当てられる（research.md R-05 の実装の記録）。新しい店の行に当たる DB の店は「番号がテーブルに無く、`izakayas.sheet_place_id` がその行の place_id の店」。
+- [X] T052 [US2] 突き合わせに、テーブルの部分を足す `scripts/migrate/lib/import-verify.ts`（research.md R-06）。
   - 比べるもの: place_id を決めた店と非表示の数、新しい店の数、店の件数（移行データと新しい店の和）。
   - 出すもの: テーブルに無くなって非表示にした店の番号、place_id の確認で問題のある店（`izakayas.place_id_status`）の数と番号。
   - T032 と T046 を通し直す。
+  - （実装の記録）突き合わせは `izakayas.sheet_place_id` と「`izakayas.place_id` が空かどうか」だけを読む。止まったときの調べ（`PLACES_DIAGNOSE_QUERIES`）は place_id とタグの名前を読むが、画面にはテーブルの行の番号と店の番号だけを出す（research.md R-07 の実装の記録）。
+  - （実装の記録）`scripts/migrate/lib/import-main.ts` を、`--data` と `--places` のどちらか、または両方を扱う形にした（`--places` だけのときは移行データを読まない。S-02）。止まる理由に `tag_name_not_unique` を足した（contracts/migrate-import.md）。
 
 **Checkpoint**: 店の確認のテーブルを作り、直して、取り込めるようになった（US1 と一緒に `--data --places` で当てられる）
 

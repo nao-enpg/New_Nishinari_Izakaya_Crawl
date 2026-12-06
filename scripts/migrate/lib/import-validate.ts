@@ -5,12 +5,19 @@
 // - 必須の値: 店名（空白だけも空とみなす）、ユーザーの Google アカウントの ID
 // - 親の無い行、組の重複、旧番号の重複、Google アカウントの ID の重複
 // - レポートとの食い違い: 件数、新しい番号の振り始め（旧番号の最大値より大きいこと）
-// 外れたら、テーブルの名前・行（何件目か、旧番号、組）・理由だけを返す。値は返さない（zod のメッセージも使わない）。
-// DB の状態に依る確かめ（ぶつかり・生き返り・DB の印）は、取り込みの SQL の中の検査で行う（import-sql.ts）。
+// 店の確認のテーブル（.migration/izakaya-places.csv。--places）も確かめる（validatePlacesTable）:
+// - 見出し（取り込みが読む列）、行があること
+// - 番号の形と重複、番号が移行データにあるか（--data と一緒のときだけ）
+// - 非表示（1 か空）、place_id の形（空・なし・Google の ID の文字だけ）とテーブルの中の重複
+// - 新しい店の行（番号が空）の店名と place_id
+// 外れたら、テーブルの名前・行（何件目か、旧番号、組、テーブルの行の番号）・理由だけを返す。値は返さない（zod のメッセージも使わない）。
+// DB の状態に依る確かめ（ぶつかり・生き返り・DB の印・place_id の重複・タグの名前）は、取り込みの SQL の中の検査で行う（import-sql.ts）。
 
 import { z } from "zod";
 
 import type { Dataset, DatasetReport } from "./dataset-types.ts";
+import { PLACES_IMPORT_COLUMNS, PLACE_ID_NONE, type PlacesSheet } from "./places-sheet.ts";
+import type { PlacesTable } from "./places-table.ts";
 
 export type Problem = { where: string; reason: string };
 
@@ -195,6 +202,117 @@ function checkReport(d: Dataset, r: DatasetReport): Problem[] {
     }
   }
   return problems;
+}
+
+// ---- 店の確認のテーブル ----
+
+export type PlacesValidateResult = { ok: true; sheet: PlacesSheet } | { ok: false; problems: Problem[] };
+
+/** Google の place_id に使われる文字（英数字・_・-） */
+const PLACE_ID = /^[A-Za-z0-9_-]{1,512}$/;
+const TABLE_LABEL = "店の確認のテーブル";
+
+/**
+ * 店の確認のテーブルを確かめ、取り込みに渡す形にする。
+ * datasetShopIds は --data と一緒のときの移行データの店の番号（--places だけのときは null。番号が DB にあるかは SQL の検査で確かめる）。
+ */
+export function validatePlacesTable(table: PlacesTable, datasetShopIds: ReadonlySet<number> | null): PlacesValidateResult {
+  const missing = PLACES_IMPORT_COLUMNS.filter((c) => !table.header.includes(c));
+  if (missing.length > 0) {
+    return { ok: false, problems: missing.map((c) => ({ where: TABLE_LABEL, reason: `見出しに「${c}」が無い` })) };
+  }
+
+  const problems: Problem[] = [];
+  const sheet: PlacesSheet = { shops: [], newShops: [] };
+  const lineOfId = new Map<number, number>();
+  const ownerOfPlaceId = new Map<string, string>();
+  const label = (line: number, id?: number) => (id === undefined ? `${line} 行目` : `${line} 行目（番号 ${id}）`);
+
+  for (const { line, cells } of table.rows) {
+    const cell = (c: string) => (cells[c] ?? "").trim();
+    const number = cell("番号");
+    const placeIdText = cell("place_id");
+    const hiddenText = cell("非表示");
+    const name = cell("店名");
+    const description = cell("紹介文");
+    const tagsText = cell("タグ");
+    const isNew = number === "";
+    // 取り込みが読む欄も、店のリンクも空の新しい店の行は、メモだけの行とみなして読み飛ばす
+    if (isNew && [placeIdText, hiddenText, name, description, tagsText, cell("店のリンク")].every((v) => v === "")) continue;
+
+    let id: number | undefined;
+    if (!isNew) {
+      if (!/^\d+$/.test(number) || !Number.isSafeInteger(Number(number)) || Number(number) <= 0) {
+        problems.push({ where: `${TABLE_LABEL}の ${label(line)}`, reason: "番号の形が違う" });
+        continue;
+      }
+      id = Number(number);
+    }
+    const where = `${TABLE_LABEL}の ${label(line, id)}`;
+    const add = (reason: string) => problems.push({ where, reason });
+    let rowOk = true;
+    const fail = (reason: string) => {
+      add(reason);
+      rowOk = false;
+    };
+
+    if (id !== undefined) {
+      const first = lineOfId.get(id);
+      if (first !== undefined) fail(`番号の重複（${first} 行目と同じ）`);
+      else lineOfId.set(id, line);
+      if (datasetShopIds !== null && !datasetShopIds.has(id)) fail("番号が移行データに無い");
+    }
+
+    if (hiddenText !== "" && hiddenText !== "1") fail("非表示は 1 か空");
+
+    const isNone = placeIdText === PLACE_ID_NONE;
+    if (placeIdText !== "" && !isNone) {
+      if (!PLACE_ID.test(placeIdText)) {
+        fail("place_id の形が違う");
+      } else {
+        const owner = ownerOfPlaceId.get(placeIdText);
+        if (owner !== undefined) fail(`place_id の重複（${owner}と同じ）`);
+        else ownerOfPlaceId.set(placeIdText, label(line, id));
+      }
+    }
+
+    if (id !== undefined) {
+      if (rowOk) {
+        sheet.shops.push({
+          id,
+          line,
+          decided: placeIdText !== "",
+          placeId: placeIdText === "" || isNone ? null : placeIdText,
+          hidden: hiddenText === "1",
+        });
+      }
+      continue;
+    }
+
+    // 新しい店の行
+    for (const [column, value] of [["店名", name], ["紹介文", description], ["タグ", tagsText]] as const) {
+      if (value.includes("\u0000")) fail(`${column}に使えない文字がある`);
+    }
+    if (name === "") fail("新しい店の店名が無い");
+    if (placeIdText === "") fail("新しい店の place_id が無い（pnpm migrate:places で探すか、place_id を書く）");
+    else if (isNone) fail("新しい店の place_id に「なし」は書けない（載せないなら行を消す）");
+    if (rowOk) {
+      const tags = [...new Set(tagsText.split("、").map((t) => t.trim()).filter((t) => t !== ""))];
+      sheet.newShops.push({
+        line,
+        placeId: placeIdText,
+        name,
+        description: description === "" ? null : description,
+        hidden: hiddenText === "1",
+        tags,
+      });
+    }
+  }
+
+  if (sheet.shops.length === 0 && sheet.newShops.length === 0 && problems.length === 0) {
+    problems.push({ where: TABLE_LABEL, reason: "行が無い" });
+  }
+  return problems.length === 0 ? { ok: true, sheet } : { ok: false, problems };
 }
 
 function dedupe(problems: Problem[]): Problem[] {
