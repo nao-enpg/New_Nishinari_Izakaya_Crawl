@@ -32,7 +32,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 - 対象は GET・HEAD 以外のすべて（存在しない URL、`.data`、`/auth/session`、`/logout`、`/__e2e/login`、`/profile` を含む）。
 - 403 の応答: `Content-Type: text/plain; charset=utf-8`、本文 `Forbidden`、セキュリティヘッダーつき。D1 にも React Router にも届かない。
 - 現行の CSRF の拒否は 422（Rails のエラーページ）。素の文字の 403 は C-013 の例外（S-02。関門1で承認）。
-- ルートの無い URL への要求（例 `POST /contact`）も、`Origin`・`Sec-Fetch-Site` が上の表で通らなければ 403（ルートを見る前に確かめる。現行は 404）。
+- ルートの無い URL への要求（例 `POST /contact`）も、`Origin`・`Sec-Fetch-Site` が上のテーブルで通らなければ 403（ルートを見る前に確かめる。現行は 404）。
 
 ## 経路の一覧（F3 で足すもの）
 
@@ -109,7 +109,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 
 | 場合 | 状態 | 応答 | D1 |
 | --- | --- | --- | --- |
-| 未ログイン | 302 | 誘導（上の表） | 変えない |
+| 未ログイン | 302 | 誘導（上のテーブル） | 変えない |
 | 空・空白だけ・50 書記素を超える・値が無い（ふつうの POST） | 422 | 画面（入力した値の入ったフォーム） | 変えない |
 | 同上（`inline=1`） | 422 | action のデータ `{ "error": "invalid_name", "name": <入力した値> }` | 変えない |
 | 成功（ふつうの POST） | 303 | `Location: /profile?locale=<言語>`、`flash=success:profiles_update_success` | ログイン中のユーザーの行の `name` と `updated_at` だけ |

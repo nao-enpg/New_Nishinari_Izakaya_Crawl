@@ -43,7 +43,7 @@
   - 根拠: contracts/session.md の「戻り先の確かめ」、research.md R-10。
 - [ ] CHK012 `/__/auth/*` の中継の決まり（中継先、方法、渡すヘッダーと落とすヘッダー、足すセキュリティヘッダー、`Referrer-Policy`、時間切れ、ログを出さない、設定の無い環境）が、項目ごとに書かれているか？ [Completeness, Spec §FR-025・FR-026]
   - 根拠: contracts/http.md の「中継」、research.md R-18。
-- [ ] CHK013 テスト用ログインが staging と本番のビルドに無いことの守り（ビルドの時の経路の表、実行時の `APP_ENV`、ビルドの出力の検査）と、検査が素通りしない仕組み（E2E のビルドで目印があることを確かめる向き）が、置き場所（CI とデプロイ）とともに書かれているか？ [Completeness, Spec §FR-028・FR-029・SC-006]
+- [ ] CHK013 テスト用ログインが staging と本番のビルドに無いことの守り（ビルドの時の経路の一覧、実行時の `APP_ENV`、ビルドの出力の検査）と、検査が素通りしない仕組み（E2E のビルドで目印があることを確かめる向き）が、置き場所（CI とデプロイ）とともに書かれているか？ [Completeness, Spec §FR-028・FR-029・SC-006]
   - 根拠: contracts/test-login.md、research.md R-21、plan の「CI に足すもの」。
 - [ ] CHK014 ログに出さない値（メールアドレス、Google アカウントの ID、セッション ID、Cookie、ID トークン、`/__/auth/*` の URL）ごとに、入りうる所と守り方が書かれ、ログに出す行の項目が決まっているか？ [Coverage, Spec §FR-003・FR-026・SC-005]
   - 根拠: contracts/logs-and-jobs.md、research.md R-19。

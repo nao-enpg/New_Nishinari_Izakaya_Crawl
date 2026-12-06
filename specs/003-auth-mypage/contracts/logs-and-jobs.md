@@ -10,8 +10,8 @@ architecture.md 8 節（Workers Logs）に足すもの。F1 の要求のログ�
 | --- | --- | --- | --- |
 | `request` | 入口の 6（要求ごとに1行） | F1 のまま（`method`・`path`〈クエリを除く〉・`locale`・`status`・`ms`・`colo`・`country`） | `/__/auth/*` の中継では出さない |
 | `error` | サーバーの失敗 | F1 のまま | `/__/auth/*` の中継では出さない。ID トークンの確かめの失敗（4xx）は出さない |
-| `auth` | ログインの成功・失敗、ログアウト | 下の表 | 足す |
-| `scheduled` | 定期の処理の1回 | `job: "location-refresh"` は F2 のまま。`job: "session-cleanup"` を足す（下の表） | 足す |
+| `auth` | ログインの成功・失敗、ログアウト | 下のテーブル | 足す |
+| `scheduled` | 定期の処理の1回 | `job: "location-refresh"` は F2 のまま。`job: "session-cleanup"` を足す（下のテーブル） | 足す |
 
 ### `type: "auth"`（`app/lib/auth/auth-log.server.ts`）
 

@@ -5,7 +5,7 @@
 ## テスト用ログインの口（`POST /__e2e/login`）
 
 - **ある環境**: E2E のビルド（`CLOUDFLARE_ENV=e2e`）だけ。
-  - 経路の表（`app/routes.ts`）は、ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ、この経路を足す。
+  - 経路の一覧（`app/routes.ts`）は、ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ、この経路を足す。
   - 経路の中でも、`APP_ENV` が `e2e` でなければ 404 にする。
   - 経路の型は手で書く（`pnpm typecheck` の型の生成は `CLOUDFLARE_ENV` を付けずに動き、この経路の `+types` を作らないため）。
 - **要求**: `Content-Type: application/json`。本文は `{ "googleSub": string, "name"?: string, "returnTo"?: string }`。
