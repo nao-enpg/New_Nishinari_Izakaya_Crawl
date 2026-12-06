@@ -59,12 +59,19 @@ test.describe("404（存在しない URL）", () => {
     ["DELETE", "/privacy_policy"],
     ["POST", "/no-such-page"],
   ] as const) {
-    test(`${method} ${path} は 405 ではなく 404（現行の Rails と同じ）`, async ({ request }) => {
-      const response = await request.fetch(path, { method, form: { a: "1" } });
+    test(`${method} ${path} は 405 ではなく 404（現行の Rails と同じ）`, async ({ request, baseURL }) => {
+      // Playwright の request は Origin も Sec-Fetch-Site も付けず、付けないと入口の CSRF の確かめで 403 になるので、サイトのオリジンを付ける
+      const response = await request.fetch(path, { method, form: { a: "1" }, headers: { Origin: new URL(baseURL!).origin } });
       expect(response.status()).toBe(404);
       expect(await response.text()).toContain(NOT_FOUND.ja.title);
     });
   }
+
+  test("Origin も Sec-Fetch-Site も無い POST /contact は、ルートを見る前に 403（素の文字 Forbidden）", async ({ request }) => {
+    const response = await request.fetch("/contact", { method: "POST", form: { a: "1" } });
+    expect(response.status()).toBe(403);
+    expect(await response.text()).toBe("Forbidden");
+  });
 });
 
 test.describe("500（サーバーの失敗）", () => {

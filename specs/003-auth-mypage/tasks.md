@@ -189,7 +189,7 @@ description: "Task list for F3 認証とマイページ"
   - ログイン中の応答に `Cache-Control: private, no-store`。
   - root の loader に `isLoggedIn`（名前は返さない）を足す。
 - [X] T027 要ログインの判定を作る `app/lib/auth/require-user.server.ts`（T022 を通す。`requireUser(context, request, returnTo?)`。F4・F5 も使う形）。
-- [ ] T028 入口に CSRF の確かめを足す `workers/handler.ts`（contracts/http.md の「Worker の入口の順序」の 3）。
+- [X] T028 入口に CSRF の確かめを足す `workers/handler.ts`（contracts/http.md の「Worker の入口の順序」の 3）。
   - 先にテスト `test/handler.test.ts` を書く（無ければ作る）: 他のオリジンの POST、`Origin: null`、`Origin` も `Sec-Fetch-Site` も無い POST、ルートの無い URL への POST が 403（`text/plain; charset=utf-8`、本文 `Forbidden`、セキュリティヘッダーと要求のログが付き、React Router を呼ばない）。同じオリジンの POST と GET は React Router に渡る。
   - 2（中継）と 4（入口の口）は US1 で足す。コメントの「F3 で足す」を、残りの分だけに直す。
   - F1 の `e2e/errors.spec.ts` の「GET・HEAD 以外は 405 ではなく 404」（`POST /contact` など5つ）に、`Origin`（サイトのオリジン。Playwright の `baseURL`）を付ける。あわせて、`Origin` も `Sec-Fetch-Site` も無い `POST /contact` が 403（本文 `Forbidden`）になる場合を足す。`pnpm test:e2e e2e/errors.spec.ts` を流して通ることを確かめる。
