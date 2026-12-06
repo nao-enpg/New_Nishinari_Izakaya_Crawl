@@ -30,6 +30,7 @@
     "@prisma/client": "7.10.1",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
+    "firebase": "13.4.0",
     "isbot": "5.2.5",
     "jose": "6.2.19",
     "lucide-react": "1.87.0",

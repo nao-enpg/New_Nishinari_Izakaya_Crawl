@@ -11,6 +11,8 @@
  * - e2e は Playwright の E2E 用（CLOUDFLARE_ENV=e2e でビルドし、vite preview で動かす）。デプロイしない（scripts/deploy.sh は受け付けない）
  * - vars と d1_databases は env に引き継がれないので、環境ごとに書く。observability は引き継がれるが、約束（test/node/wrangler-config.test.ts）を確かめやすいよう環境ごとに書く
  * - observability.logs.invocation_logs: false = Cloudflare の自動の要求のログ（URL とヘッダーを記録する）を切る。Worker が許可した項目だけを1行出す（憲法 III、specs/001-foundation/research.md S-07）
+ * - Firebase の設定（specs/003-auth-mypage の research.md S-03）: FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN は公開してよい値なので vars に置く（staging と e2e。本番は T26 の後に足す）。
+ *   FIREBASE_API_KEY は Workers の secret（staging はマージの後に Nao が入れる、本番は T26 の後）なので、ここには書かない。e2e の3つは合成の値（通信は E2E が止める）
  * - GA_MEASUREMENT_ID は本番だけ（e2e は偽物で、通信は E2E が止める。research.md S-03・R-07）
  */
 {
@@ -44,7 +46,10 @@
 			},
 			"vars": {
 				"APP_ENV": "e2e",
-				"GA_MEASUREMENT_ID": "G-E2ETEST000"
+				"GA_MEASUREMENT_ID": "G-E2ETEST000",
+				"FIREBASE_PROJECT_ID": "e2e-dummy",
+				"FIREBASE_AUTH_DOMAIN": "e2e-dummy.invalid",
+				"FIREBASE_API_KEY": "e2e-dummy-api-key"
 			},
 			// 手元と同じ D1（最上位と同じ値）
 			"d1_databases": [
@@ -64,7 +69,9 @@
 				"logs": { "invocation_logs": false }
 			},
 			"vars": {
-				"APP_ENV": "staging"
+				"APP_ENV": "staging",
+				"FIREBASE_PROJECT_ID": "nishinari-stg",
+				"FIREBASE_AUTH_DOMAIN": "nishinari-stg.firebaseapp.com"
 			},
 			"d1_databases": [
 				{

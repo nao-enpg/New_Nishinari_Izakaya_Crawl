@@ -86,6 +86,38 @@ describe("wrangler.jsonc の環境ごとの値", () => {
   });
 });
 
+// Firebase の設定の置き場（specs/003-auth-mypage の research.md S-03、data-model.md の 8）。
+// - プロジェクト ID と認証ドメインは公開してよい値なので vars に置く（staging・e2e）。本番は T26 の後に足す
+// - API キーは Workers の secret にする。wrangler.jsonc には書かない（e2e の合成の値だけを置く）
+describe("Firebase の設定（vars と secret の置き場）", () => {
+  it("staging の vars に FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN があり、FIREBASE_API_KEY は無い（secret）", () => {
+    const vars = envConfig("staging").vars;
+    expect(vars?.FIREBASE_PROJECT_ID).toBeTruthy();
+    expect(vars?.FIREBASE_AUTH_DOMAIN).toBeTruthy();
+    expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
+  });
+
+  it.each(["local", "production"])("%s の vars には Firebase の設定を3つとも置かない", (name) => {
+    const vars = envConfig(name).vars ?? {};
+    expect(vars).not.toHaveProperty("FIREBASE_PROJECT_ID");
+    expect(vars).not.toHaveProperty("FIREBASE_AUTH_DOMAIN");
+    expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
+  });
+
+  it("e2e の vars の Firebase の設定3つは、合成の値", () => {
+    const vars = envConfig("e2e").vars;
+    expect(vars?.FIREBASE_PROJECT_ID).toBe("e2e-dummy");
+    expect(vars?.FIREBASE_AUTH_DOMAIN).toBe("e2e-dummy.invalid");
+    expect(vars?.FIREBASE_API_KEY).toBeTruthy();
+    expect(vars?.FIREBASE_API_KEY).not.toMatch(/^AIza/);
+  });
+
+  it("wrangler.jsonc のどこにも、API キーの形（AIza に英数字が続く文字列）が無い", () => {
+    const text = readFileSync(`${ROOT}wrangler.jsonc`, "utf8");
+    expect(text).not.toMatch(/AIza[0-9A-Za-z_-]/);
+  });
+});
+
 describe("scripts/deploy.sh", () => {
   const script = readFileSync(`${ROOT}scripts/deploy.sh`, "utf8");
 

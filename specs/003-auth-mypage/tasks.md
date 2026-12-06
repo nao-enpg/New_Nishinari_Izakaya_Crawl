@@ -65,19 +65,19 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 依存、Firebase の設定と型の土台をそろえる
 
-- [ ] T001 `firebase` 13.4.0 を `package.json` の `dependencies` に足す（`^` を付けない。research.md R-24）。`pnpm install` で `pnpm-lock.yaml` を更新する。`firebase/app` と `firebase/auth` のほかは読み込まない。
-- [ ] T002 [P] Firebase の設定の約束のテストを先に足す `test/node/wrangler-config.test.ts`（data-model.md の 8、research.md S-03）。
+- [X] T001 `firebase` 13.4.0 を `package.json` の `dependencies` に足す（`^` を付けない。research.md R-24）。`pnpm install` で `pnpm-lock.yaml` を更新する。`firebase/app` と `firebase/auth` のほかは読み込まない。
+- [X] T002 [P] Firebase の設定の約束のテストを先に足す `test/node/wrangler-config.test.ts`（data-model.md の 8、research.md S-03）。
   - staging の `vars` に `FIREBASE_PROJECT_ID` と `FIREBASE_AUTH_DOMAIN` があり、`FIREBASE_API_KEY` が無い。
   - 最上位と本番の `vars` には、3つとも無い（本番は T26 の後に足す）。
   - e2e の `vars` の3つは合成の値（`e2e-dummy`・`e2e-dummy.invalid`・`AIza` で始まらない値）。
   - `wrangler.jsonc` のどこにも `AIza` の形（`AIza` に続く英数字）が無い。
   - 実装（T003）の前に流し、失敗することを確かめる。
-- [ ] T003 `wrangler.jsonc` に Firebase の `vars` を足す（data-model.md の 8 の `FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`・`FIREBASE_API_KEY`）。
+- [X] T003 `wrangler.jsonc` に Firebase の `vars` を足す（data-model.md の 8 の `FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`・`FIREBASE_API_KEY`）。
   - staging: `FIREBASE_PROJECT_ID` と `FIREBASE_AUTH_DOMAIN` だけ。値は `git show origin/poc/staging:wrangler.jsonc` の同じ名前の2つの値を写す。**API キーの値は写さない**。
   - e2e: 3つとも合成の値（`e2e-dummy`、`e2e-dummy.invalid`、`AIza` で始まらない合成の値）。
   - 冒頭のコメントに、API キーは secret（S-03）、e2e は合成の値であることを足す。
   - `pnpm exec wrangler types` で `worker-configuration.d.ts` を作り直す。T002 が通ることを確かめる。
-- [ ] T004 [P] secret の型と例を置く（data-model.md の 8 の「型」）。
+- [X] T004 [P] secret の型と例を置く（data-model.md の 8 の「型」）。
   - `workers/env.d.ts` に `FirebaseSecretEnv`（`FIREBASE_API_KEY?: string`）を、`PlacesServerKeyEnv` と同じ形で足す。`vars` の2つは宣言しない（生成された型とぶつかるため）。
   - `.dev.vars.example` に `FIREBASE_API_KEY=` の行を足す（値は空）。
 
