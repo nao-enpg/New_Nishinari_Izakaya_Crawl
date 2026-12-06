@@ -68,7 +68,7 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 | `GET /logout`・`GET /auth/session` | 404 のエラーページ |
 | アプリ内ブラウザ（X の利用者エージェント） | 押すと案内が出て、ログインは始まらない |
 | Cookie の属性 | `__Host-session` に `Path=/`・HttpOnly・Secure・SameSite=Lax・`Max-Age=2592000` |
-| `/__e2e/login` は e2e のビルドでだけ動く | E2E では確かめない。staging・本番のビルドに無いことは、ビルドの出力の検査と `app/routes.ts` のテスト（tasks T040・T044）、deploy.sh が検査を流す順序のテスト（T041・T047）で確かめる（test-login.md） |
+| `/__e2e/login` は e2e のビルドでだけ動く | E2E では確かめない。staging・本番のビルドに無いことは、ビルドの出力の検査（tasks T040・T044）、`app/routes.ts` の経路の一覧のテスト（T041・T045）、deploy.sh が検査を流す順序のテスト（T041・T047）で確かめる（test-login.md） |
 
 - 画面の撮影（関門2）: `pnpm screenshots`（同じく Chromium のパスを付ける）。対象は contracts/screens.md の「画面の撮影」。合成データだけで撮る。
 

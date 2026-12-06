@@ -127,7 +127,7 @@
 
 | 関数 | 返す値 |
 | --- | --- |
-| 始める（`start(config)`） | なし（Google へ移る。E2E の部品は `login.pending` を書いて読み直す） |
+| 始める（`start(config)`） | なし（Google へ移る。E2E の部品は、どの指示でも画面を読み直すだけ）。`login.pending` は、呼ぶ前に共有の流れが書く |
 | 結果を得る（`getResult(config)`） | `{ kind: "credential", endpoint, body }`・`{ kind: "none" }`・`{ kind: "cancelled" }`・`{ kind: "error" }` のどれか |
 | 終える（`signOut()`） | なし（失敗しても投げない） |
 

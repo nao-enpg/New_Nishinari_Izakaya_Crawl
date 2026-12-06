@@ -167,7 +167,7 @@ migrations/0002_sessions.sql      # CREATE TABLE と索引2つ（作り直しな
 
 app/
 ├── routes.ts                     # login・oauth/google・profile・profile/edit。__e2e/login は CLOUDFLARE_ENV=e2e のビルドだけ（/auth/session と /logout は入口）
-├── root.tsx                      # セッションの middleware、フラッシュの middleware（同じ名前の Set-Cookie を重ねない。R-04）、loader に isLoggedIn と firebase、ブラウザ側の知らせの口、Google から戻ったときの処理
+├── root.tsx                      # セッション → フラッシュの middleware を並べるだけ（中身は lib/ の2つ。同じ名前の Set-Cookie を重ねない。R-04）、動き出したら <html data-hydrated>、loader に isLoggedIn と firebase、ブラウザ側の知らせの口、Google から戻ったときの処理
 ├── routes/
 │   ├── login.tsx                 # /login（FR-033）
 │   ├── oauth-google.tsx          # /oauth/google → /login（302）
@@ -181,12 +181,18 @@ app/
 │   ├── analytics.tsx             # document.referrer が /__/auth/ ならオリジンだけを送る（R-18）
 │   └── flash-message.tsx         # ブラウザ側の知らせも出せるようにする。知らせごとの key（見た目は F1 のまま）
 ├── i18n/ja.ts・en.ts             # header.mypage・header.logout、profiles.*、login.*、in_app_browser.*、flash.messages の5つ
+├── lib/
+│   ├── flash-context.ts          # flashContext（root.tsx から移す。名前の更新の action が使う）
+│   ├── flash-middleware.server.ts # フラッシュの middleware（root.tsx から移す）
+│   ├── set-cookie.server.ts      # 同じ名前の Set-Cookie が無ければ足す（R-04）
+│   └── analytics-referrer.ts     # 送る referrer を決める関数（R-18）
 └── lib/auth/
     ├── verify-id-token.server.ts # R-06
     ├── firebase-keys.server.ts   # R-07
     ├── firebase-config.server.ts # 3つの設定がそろっているか、ブラウザに渡す値
     ├── login.server.ts           # 紐付けとセッションの作成（R-01。入口の /auth/session と、e2e の経路が使う）
     ├── session.server.ts         # Cookie、読み取り、延長、ログアウト（R-03）
+    ├── session-middleware.server.ts # セッションの middleware（R-04）
     ├── session-rules.ts          # 30 日・1 日・1,000 行などの定数と判定
     ├── user-context.ts           # userContext
     ├── require-user.server.ts    # 要ログインの判定と誘導（R-04。F4・F5 も使う）
@@ -210,7 +216,7 @@ workers/
 └── env.d.ts                      # FirebaseSecretEnv（secret の FIREBASE_API_KEY だけ。vars は wrangler types の型に任せる）
 
 scripts/
-├── check-build-artifacts.ts      # ビルドの出力の検査（contracts/test-login.md）
+├── check-build-artifacts.ts      # ビルドの出力の検査（contracts/test-login.md。package.json の check:build）
 ├── test/check-build-artifacts.test.ts
 └── deploy.sh                     # 1/4 のビルドの直後に検査
 

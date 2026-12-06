@@ -26,12 +26,13 @@
 
 | 指示 | 動き |
 | --- | --- |
-| `{ "result": "success", "googleSub": "...", "name"?: "..." }` | 始めたときに、本物と同じく `login.pending` を書いて画面を読み直す（Google へ行く代わり）。戻ったときの「結果を得る」は `{ kind: "credential", endpoint: "/__e2e/login", body: { googleSub, name?, marker } }` |
+| `{ "result": "success", "googleSub": "...", "name"?: "..." }` | 戻ったときの「結果を得る」は `{ kind: "credential", endpoint: "/__e2e/login", body: { googleSub, name?, marker } }` |
 | `{ "result": "cancel" }` | 「結果を得る」は `{ kind: "none" }`（何もしない） |
 | `{ "result": "sdk_error" }` | 「結果を得る」は `{ kind: "error" }`（失敗の知らせ） |
 | `{ "result": "bad_token" }` | 「結果を得る」は `{ kind: "credential", endpoint: "/auth/session", body: { idToken: <JWT の形をしない値> } }`。公開鍵を取りに行く前に `malformed` の 401 になる（外へ通信しない）。E2E は 401 の状態コードと失敗の知らせを確かめる |
 
-- 形は contracts/session.md の「firebase-client の形」。POST は共有の流れ（`login-flow.client.ts`）が `endpoint?locale=<表示中の言語>` に行う。部品は `fetch` しない。
+- 「始める」は、どの指示でも画面を読み直すだけ（Google へ行く代わり）。`login.pending` は、本物と同じく共有の流れ（`login-flow.client.ts`）が書いてから「始める」を呼ぶ。
+- 形は contracts/session.md の「firebase-client の形」。POST は共有の流れが `endpoint?locale=<表示中の言語>` に行う。部品は `fetch` しない。
 
 - **目印の値**: E2E 用の部品と経路のファイルには、目印の値（`E2E_TEST_LOGIN_MARKER` の値）を置く。ビルドの検査がこれを探す。ビルドで縮めるときに使わない値が消えないように、実行時に使う（部品は本文の `marker` に入れ、経路は受けた値と比べて、成功の応答のヘッダー `x-e2e-marker` に入れる）。
 - 共有のコード（E2E のビルドだけのファイル以外）には、`__e2e/login` の文字を、コメントにも書かない（サーバーのソースマップにコメントごと入るため。下の検査）。例外は `app/routes.ts`（経路を足すために書く。ビルドの時に読むだけで、出力にもソースマップにも入らない。レビューの実験で、production のビルドに入らないことを確かめた）。
