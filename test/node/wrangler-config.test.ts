@@ -4,10 +4,13 @@
 // - Cloudflare の自動の要求のログ（invocation logs）は、すべての環境で切る（憲法 III）
 // - e2e は手元の D1 を使い、デプロイの対象にしない
 
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -23,6 +26,7 @@ interface EnvConfig {
   vars?: Record<string, string>;
   observability?: { enabled?: boolean; logs?: { invocation_logs?: boolean } };
   d1_databases?: D1Binding[];
+  triggers?: { crons?: string[] };
 }
 
 interface WranglerConfig extends EnvConfig {
@@ -89,5 +93,84 @@ describe("scripts/deploy.sh", () => {
     const accepted = script.match(/^\s*([a-z| ]+)\)\s*;;\s*$/m)?.[1];
     expect(accepted?.split("|").map((s) => s.trim())).toEqual(["staging", "production"]);
     expect(script).toContain("使い方: $0 staging|production");
+  });
+
+  // specs/002-data-migration の contracts/checks-and-seed.md「デプロイの後の参照の確かめ」、research.md S-01
+  it("D1 のマイグレーションの後、Worker のデプロイの前に、遠隔の D1 で PRAGMA foreign_key_check を流す", () => {
+    // 先頭の説明の行に当たらないように、実際のコマンドの形で探す
+    const apply = script.indexOf('pnpm exec wrangler d1 migrations apply DB --env "$target" --remote');
+    const check = script.indexOf(
+      'pnpm exec wrangler d1 execute DB --env "$target" --remote --json --command "PRAGMA foreign_key_check"',
+    );
+    const deploy = script.indexOf('pnpm exec wrangler deploy --env "$target"');
+    expect(apply).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(apply);
+    expect(deploy).toBeGreaterThan(check);
+  });
+
+  // pnpm を偽物に替えて、本当に deploy.sh を流す（ビルドも wrangler も動かない）。bash が要るので Windows では流さない
+  describe.skipIf(process.platform === "win32")("参照の確かめの結果で、デプロイを続けるか止まるか", () => {
+    const dirs: string[] = [];
+    afterEach(() => {
+      for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+    });
+
+    function deployWith(fkJson: string): { status: number | null; output: string; calls: string[] } {
+      const dir = mkdtempSync(join(tmpdir(), "deploy-test-"));
+      dirs.push(dir);
+      const log = join(dir, "calls.log");
+      writeFileSync(
+        join(dir, "pnpm"),
+        [
+          "#!/usr/bin/env bash",
+          'echo "$*" >> "$FAKE_PNPM_LOG"',
+          'case "$*" in *"d1 execute"*) printf "%s" "$FAKE_FK_JSON" ;; esac',
+          "",
+        ].join("\n"),
+      );
+      chmodSync(join(dir, "pnpm"), 0o755);
+      writeFileSync(log, "");
+      const r = spawnSync("bash", [`${ROOT}scripts/deploy.sh`, "staging"], {
+        cwd: ROOT,
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}`, FAKE_PNPM_LOG: log, FAKE_FK_JSON: fkJson },
+      });
+      return {
+        status: r.status,
+        output: `${r.stdout}\n${r.stderr}`,
+        calls: readFileSync(log, "utf8").split("\n").filter(Boolean),
+      };
+    }
+
+    it("違反が無ければ、Worker をデプロイする", () => {
+      const r = deployWith(JSON.stringify([{ results: [], success: true, meta: {} }]));
+      expect(r.status).toBe(0);
+      expect(r.calls.some((c) => c.startsWith("exec wrangler deploy --env staging"))).toBe(true);
+    });
+
+    it("違反が1行でもあれば、テーブルの名前と行の番号だけを出して止まり、Worker をデプロイしない", () => {
+      const r = deployWith(
+        JSON.stringify([{ results: [{ table: "plan_items", rowid: 7, parent: "plans", fkid: 0 }], success: true, meta: {} }]),
+      );
+      expect(r.status).not.toBe(0);
+      expect(r.output).toContain("plan_items の行 7");
+      expect(r.calls.some((c) => c.startsWith("exec wrangler deploy"))).toBe(false);
+    });
+
+    it("結果を読めなければ止まり、Worker をデプロイしない", () => {
+      const r = deployWith("not json");
+      expect(r.status).not.toBe(0);
+      expect(r.calls.some((c) => c.startsWith("exec wrangler deploy"))).toBe(false);
+    });
+  });
+});
+
+describe("座標の定期の更新の Cron（specs/002-data-migration の research.md R-09・S-06、FR-034）", () => {
+  it.each(["staging", "production"])("%s だけに、毎時 23 分の Cron を置く", (name) => {
+    expect(envConfig(name).triggers?.crons).toEqual(["23 * * * *"]);
+  });
+
+  it.each(["local", "e2e"])("%s には Cron を置かない（テストと /cdn-cgi/local/scheduled から呼ぶ）", (name) => {
+    expect(envConfig(name).triggers?.crons ?? []).toEqual([]);
   });
 });

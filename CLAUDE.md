@@ -27,7 +27,10 @@
   - **ネストした書き込み**（親と子を一度に `create` するなど）も同じ。子の作成に失敗しても親の行が残る。
   - 原子性が必要な処理（並べ替え、削除、取り込み、親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。
 - **連鎖削除（`onDelete: Cascade`）を使わない**。子から親の順に `batch()` で削除する。D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため。
-- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直し、子の行と参照が変わらないことをローカルの D1 のテストで確かめる。
+- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。手順の正は `specs/002-data-migration/research.md` の R-03・R-04 と `docs/architecture.md` の 14 節。
+  - 生成 SQL にテーブルの作り直し（`DROP TABLE`）が含まれていたら、Prisma の SQL はそのまま使い、**前に1文、後ろに6文の決まった文**（`scripts/lib/redefine-guard.ts`。`withRedefineGuard()` で付けられる）を足す。前の文は番号の記録を取っておき、後ろの文はそれを戻し（消した番号を使わない）、参照の壊れがあればマイグレーションごと失敗させる。
+  - `node scripts/check-migrations.ts` で、スキーマとマイグレーションの食い違い・参照の動作（`ON DELETE NO ACTION` だけ）・作り直しの決まった文を確かめる（CI の `check` でも流れる）。
+  - 作り直しのマイグレーションを足す機能は、`test/helpers/migrate-to.ts` でその直前の版まで当てて合成の行を入れ、残りを当てて、行の数・子の行が指す親・`PRAGMA foreign_key_check`・番号の記録が変わらないことを、ローカルの D1 のテスト（`test/db/migrations.test.ts` に倣う）で確かめる。
   - **migrate diff は、schema engine が失敗しても、エラーを出さずに空の出力で正常終了することがある**（`prisma.config.ts` に `datasource` が無いとき、`PRISMA_SCHEMA_ENGINE_BINARY` を付けたとき。2026-12-06 に確かめた）。出力が空でないこと（`CREATE`・`ALTER` などがあること）を必ず確かめる。接続はしないので、`datasource` の URL はローカルの SQLite のファイル（例: `file:./prisma/dev.db`）でよい。
 - **データの取り込みは upsert のみ**。同じ入力で何度流しても同じ結果にする（行のキーは旧番号か place_id）。全削除して入れ直さない。
 - **店名検索は LIKE のワイルドカード（`%` と `_`）をエスケープし、前後の空白を除く**（現行の ransack と同じ）。Prisma の `contains` はエスケープしない。
@@ -45,10 +48,60 @@
 
 - 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。機能の一覧と順番は `ROADMAP.md`、関門は憲法の「Development Workflow & Quality Gates」。
 - spec.md の `Input` に `Parent roadmap: ROADMAP.md → entry F3` のように書く。成果物の本文は日本語、テンプレートの見出しと記号は英語のまま。
+- 会話と文書では「表」と言わず「テーブル」と言う（2026-12-06 Nao。DB のテーブルも、Excel で開く店の確認のテーブルも、文書の中の Markdown のテーブルも）。旅程表・表示・表記・対応表など、言葉の一部の「表」はそのまま。既にある文書は、その部分を直すついでに置き換える（差分台帳の「A 表」〜「X 表」の名前は今はそのまま）。
 - 今どの機能を扱っているかは `.specify/feature.json`（git 管理外。新しいセッションには無い）で決まる。セッションをまたいだら、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/<機能のディレクトリ>"}` の1行で作る。`export SPECIFY_FEATURE_DIRECTORY=…` は、Bash の呼び出しをまたいで残らないので使わない。
-- 機能のブランチは、その機能の specify を始めたセッションのブランチに決め、ROADMAP の「spec」列にディレクトリと並べて書く。続きのセッションは、Nao がそのブランチを選んで始める。別のブランチで始まったら、作業の前に Nao に知らせる。
+- 機能のブランチは、ROADMAP の「spec」列に書いた名前のブランチ（名前の付け方は下の「ブランチとコミットメッセージ」）。specify のときに名前を決め、ディレクトリと並べて書く。
 - `/speckit-checklist` で作ったチェックリストの項目は Nao が判定する。Nao は下書きの PR の本文で印を付け、Claude はその印だけをファイルの `[x]` に写す（自分の判断で付けない）。`checklists/requirements.md`（spec の自己点検）は specify と clarify が更新してよい。憲法が spec に求めるもの（技術上の要件とその根拠、テストを求める文、台帳との対応表）は、requirements.md の「実装の詳細を含まない」などに反するものとしない。
 - 手順の詳細は `docs/plan.md` 第2章（下書きの PR、analyze に渡す引数、画面の撮影、マージの後の確認）。
+
+## ブランチとコミットメッセージ（2026-12-06 Nao 承認）
+
+- **ブランチ名は `種類/内容`**（英小文字・数字・ハイフン）。種類はコミットの種類と同じ（`feat`・`fix`・`docs`・`chore`・`poc`）。
+  - 機能のブランチは `feat/<ROADMAP の ID の小文字>-<spec のディレクトリ名から番号を除いたもの>`（例: `specs/003-auth-mypage` なら `feat/f3-auth-mypage`）。1機能 = 1ブランチ = 1PR。
+  - 試作は `poc/…`（本線には入れない）。
+- **作業環境（Claude のクラウドセッション）が付ける `claude/…` のブランチは、セッションの作業用**。機能や PR にする段階で、規則どおりの名前への push を Nao が許可する（`poc/staging` と同じやり方）。
+  - 作業環境は `claude/…` 以外への push を禁じているので、セッションごとに、作業の前に Nao に許可をもらう。許可が無いうちは `claude/…` で作業し、規則どおりのブランチに移すことを Nao に知らせる。
+  - 続きのセッションは、Nao が ROADMAP の「spec」列のブランチを選んで始める。別のブランチで始まったら、作業の前に Nao に知らせる。
+  - F1・F2 は前の決まり（specify を始めたセッションのブランチ）で `claude/busy-turing-qetrqu` を使った。F2 は下書きの PR #13 のまま進める（GitHub の PR は元のブランチを替えられない）。F3 から、この決まりにする。
+- **コミットメッセージの件名は `種類: 内容`**。内容は日本語で、何をしたかを1行で書く。
+  - 種類は `feat`・`fix`・`docs`・`chore`・`test`・`poc`。機能のブランチの中では、種類の代わりに ROADMAP の ID と区切り（`F3:`・`F3 US1:`・`F3 Phase 2:`）を使ってよい。
+  - 本文（2行目より後）は、要るときだけ日本語で、変えた理由と主な中身を箇条で書く。タスクの番号（`T012` など）と差分台帳の ID を書いてよい。
+  - 末尾の行（共同作成者とセッションの URL）は、作業環境の指示どおりに付ける。件名と本文には、モデルの ID を書かない。
+  - 実データの値（店名・メールアドレス・place_id・アカウント ID など）を書かない（リポジトリは public）。
+
+## 作業の分担（2026-12-06 Nao 承認。トークンの節約）
+
+メインのセッション（Opus、effort xhigh）が全体をまとめ、実装はサブエージェント（Agent ツール、`subagent_type: general-purpose`）に渡す。手順の詳細は `docs/plan.md` 第2章「P4 の1機能あたりのサイクル」。F3 の Phase 1・2 で試し、漏れの数と確かめる手間を見て続けるかを決める。
+
+- **メインの Opus がすること**: specify・clarify・plan・checklist・tasks・analyze・converge。サブエージェントへの依頼文、サブエージェントの成果の確かめ、コミット・push・PR・CI も Opus がする。
+- **Opus のサブエージェント（`model: opus`。effort は指定しない）**: plan と、コードの独立したレビュー。
+- **Sonnet のサブエージェント（`model: sonnet`）**:
+  - 実装（`/speckit-implement` の Phase ごと。Opus が起こして、Phase を1つずつ渡す）、画面の撮影、E2E は、`effort: high` で渡す。
+  - STATUS・ROADMAP・README への写しなどの機械的な文書の更新は、`effort: medium` で渡す。
+  - 1回に渡すのは、Phase か US を1つ。同じファイルを触るものを並べて動かさない（1つずつ）。「（Nao）」「（CI）」のタスクは渡さない。
+- **依頼文に書くこと**:
+  - 対象のタスクの番号と、読む文書（tasks.md、plan.md、関係する contracts と data-model、research の番号）。
+  - CLAUDE.md と憲法を読んで守ること。本文とコメントは日本語で書き、「表」と言わず「テーブル」と言う。合成データだけを使う。
+  - テストを先に書き、実装の前に失敗することを確かめる（憲法 VI）。
+  - 検査（`pnpm typecheck`・`pnpm test`・`pnpm check:forbidden`。マイグレーションを変えたら `node scripts/check-migrations.ts`）を流す。
+  - tasks.md の `[X]` と記録は付けてよい。コミットと push はしない。
+  - 次のときは、自分で決めずに止めて報告する。
+    - tasks・契約・data-model に無い判断が要るとき。
+    - 依存を足すとき。
+    - テーブルの作り直しが生じるとき。
+    - CLI の引数・画面の文言・契約を変えるとき。
+    - テストを飛ばさないと通らないとき。
+  - 報告の形:
+    - タスクごとに、変えたファイルと、足したテストの名前と、実装の前の失敗の理由（1行）。
+    - 検査の結果。
+    - tasks に無い判断とその理由（無ければ「無し」）。
+    - 止めた点。
+- **Opus が確かめること**（報告をそのまま信じない）:
+  - 検査を自分で流す。
+  - 差分は、テストと要所を読む。認証・セッション・Cookie・持ち主の確認・ログに出す値など、安全に関わるところは全部読む。
+  - ステージした差分に、実データの形（`ChIJ|AIza|@gmail` など）が無いことを確かめる。
+  - 報告の「tasks に無い判断」を確かめる。足りなければ、同じ Phase をもう一度 Sonnet に渡すか、自分で直す。
+- 機能の区切り（関門1を通ったとき、マージの後）で、Claude は Nao に新しいセッションに替えることを勧める（長いセッションは、やりとりのたびに会話の全体を読み直すので）。替える前に、STATUS.md の「今すぐできる」に次の一手を書いておく。
 
 ## よく使うコマンド
 
@@ -63,6 +116,11 @@ pnpm test:e2e                             # E2E（Playwright。E2E 用のビル�
 pnpm screenshots                          # 画面の撮影（specs/<機能>/screenshots/ に JPEG。保存先は SCREENSHOTS_DIR）
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm exec prisma generate
+node scripts/check-migrations.ts          # スキーマとマイグレーションの食い違い・参照の動作・作り直しの決まった文（prisma generate の後）
+pnpm db:seed                              # 手元の D1 に合成データを入れる（何度流しても同じ結果。staging・本番では止まる）
+pnpm db:reset                             # 手元の D1 を消して作り直し、マイグレーションと合成データを入れる（pnpm dev を止めてから）
+pnpm migrate:places                       # 店に place_id を付ける（Nao の PC。サーバー用キーが要る。scripts/migrate/README.md）
+pnpm migrate:import <local|staging|production> --data --places   # 移行データと店の確認のテーブルを D1 に取り込む（Nao の PC。同上）
 ```
 
 ## デプロイ

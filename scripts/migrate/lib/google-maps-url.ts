@@ -4,7 +4,10 @@
 // - `?cid=1234567890`（`ludocid=` のこともある）
 // - `/data=!4m2!3m1!1s0x6000e0b2:0x1234abcd`（フィーチャー ID。`:` の後ろが CID の 16 進表記）
 // テイクアウトの保存済みリストの URL は後者、旧 DB の「Google Mapで見る」の URL はどちらかの形
-// （docs/legacy/db-survey.md の 4c）。Places API (New) の `googleMapsUri` は前者の形で返る。
+// （docs/legacy/db-survey.md の 4c）。Places API (New) の `googleMapsUri` は前者の形で返る
+// （2026-12-06 の T003〈T13 の残り〉で、Text Search (New) の候補 10 件のすべてが `https://maps.google.com/?cid=<10 進>&g_mp=…`
+// の形だったことを確かめた。Google の文書には形が書かれていないので、変われば照合の段が働かず、全部の店が「要確認」になる。
+// specs/002-data-migration/research.md S-05）。
 
 const CID_PARAM = /[?&](?:cid|ludocid)=(\d+)/i;
 const FEATURE_ID = /0x[0-9a-f]+:0x([0-9a-f]+)/i;

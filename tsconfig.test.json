@@ -5,7 +5,14 @@
     "app/**/*",
     "workers/**/*",
     "worker-configuration.d.ts",
-    "test/**/*"
+    "test/**/*",
+    "scripts/lib/redefine-guard.ts",
+    "scripts/migrate/lib/dataset-types.ts",
+    "scripts/migrate/lib/import-sql.ts",
+    "scripts/migrate/lib/import-verify.ts",
+    "scripts/migrate/lib/places-sheet.ts",
+    "scripts/seed/seed-sql.ts",
+    "scripts/seed/synthetic.ts"
   ],
   "compilerOptions": {
     "composite": true,
@@ -13,7 +20,8 @@
       "vite/client",
       "@cloudflare/vitest-plugin/types"
     ],
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo"
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
+    "allowImportingTsExtensions": true
   },
   "exclude": [
     "test/node/**/*"

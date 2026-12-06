@@ -30,7 +30,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-prisma-versions.mjs
       - run: pnpm exec prisma generate
-      - run: scripts/check-migrations.sh
+      - run: node scripts/check-migrations.ts
       - run: scripts/check-forbidden.sh
       - run: pnpm typecheck
       - run: pnpm test

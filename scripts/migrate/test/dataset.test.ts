@@ -1,6 +1,10 @@
 // 合成データ（scripts/legacy-db/fixture.sql を export.sql で書き出したもの）で、移行データへの変換を確かめる。
 // 合成データの中身は fixture.sql のコメントを参照。期待値の作り直しは scripts/legacy-db/test-export.sh。
 
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -125,5 +129,35 @@ describe("buildDataset（合成データ）", () => {
       expect(text).not.toContain(secret);
     }
     expect(formatReport(report)).toContain("izakayas             4 → 4");
+  });
+});
+
+// レポートを .migration/dataset-report.json にも書き出す（specs/002-data-migration の research.md S-04、T027・T034）。
+// 取り込み（pnpm migrate:import）が、番号の記録を上げる値と、突き合わせの「旧 DB の件数」「移さなかった行」に使う。
+describe("build-dataset.ts がレポートを書き出す", () => {
+  it("移行データの隣に dataset-report.json を書き、中身は件数と番号だけ", () => {
+    const dir = mkdtempSync(join(tmpdir(), "build-dataset-test-"));
+    try {
+      const out = join(dir, "dataset.json");
+      const r = spawnSync(
+        process.execPath,
+        [fileURLToPath(new URL("../build-dataset.ts", import.meta.url)), "--legacy", FIXTURE, "--out", out],
+        { encoding: "utf8" },
+      );
+      expect(r.status).toBe(0);
+      const written = JSON.parse(readFileSync(join(dir, "dataset-report.json"), "utf8")) as DatasetReport;
+      expect(written).toEqual(report);
+      // 旧 DB の件数・移さなかった行（理由ごと）・新しい番号の振り始め
+      expect(written.source.izakayas).toBe(4);
+      expect(written.dropped["favorites: 同じユーザーと店の組の重複（最初の1件を残した）"]).toBe(1);
+      expect(written.nextIds.izakayas).toBe(13);
+      const text = readFileSync(join(dir, "dataset-report.json"), "utf8");
+      for (const secret of ["example.com", "user1", "大衆酒場", "旅程A", "123456789012345678901"]) {
+        expect(text).not.toContain(secret);
+      }
+      expect(r.stdout).toContain("dataset-report.json");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -9,6 +9,9 @@ export default defineConfig(async () => {
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
           bindings: { TEST_MIGRATIONS: migrations },
+          // マイグレーションを前もって当てない2つ目の D1。マイグレーションを途中の版まで当てるテストに使う
+          // （test/helpers/migrate-to.ts。specs/002-data-migration/research.md R-04）
+          d1Databases: { MIGRATION_TEST_DB: "migration-test-db" },
         },
       }),
     ],

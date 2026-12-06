@@ -18,6 +18,9 @@ worker-configuration.d.ts
 !.env.example
 app/generated/
 
+# Prisma の datasource.url の既定（prisma.config.ts。接続には使わないが、道具が作ることがある）
+/prisma/dev.db*
+
 # 移行の作業ファイル（旧 DB の書き出しなど。個人データを含む）
 /.migration/
 
