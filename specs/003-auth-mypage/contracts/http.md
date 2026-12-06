@@ -9,7 +9,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 ```text
 要求
  ├─ 1. http:// なら → https://（GET・HEAD は 301、それ以外は 308。localhost・127.0.0.1 は除く）
- ├─ 2. /__/auth/* で、Firebase の設定（authDomain）があれば → 中継（下の「中継」）。応答は中継の決まりで返し、6 を通さない
+ ├─ 2. /__/auth/* で、Firebase の設定（3つ。data-model.md の 8）がそろっていれば → 中継（下の「中継」）。応答は中継の決まりで返し、6 を通さない
  ├─ 3. GET・HEAD 以外なら → CSRF の確かめ。通らなければ 403（素の文字 Forbidden）
  ├─ 4. POST /auth/session（Firebase の設定があるとき）、POST・DELETE /logout → 入口の口（workers/session-routes.ts。下の「セッションを作る口」「ログアウト」）
  ├─ 5. React Router（root の middleware〈セッション → フラッシュ〉→ action・loader → 描画）
@@ -33,6 +33,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 - 403 の応答: `Content-Type: text/plain; charset=utf-8`、本文 `Forbidden`、セキュリティヘッダーつき。D1 にも React Router にも届かない。
 - 現行の CSRF の拒否は 422（Rails のエラーページ）。素の文字の 403 は C-013 の例外（S-02。関門1で承認）。
 - ルートの無い URL への要求（例 `POST /contact`）も、`Origin`・`Sec-Fetch-Site` が上のテーブルで通らなければ 403（ルートを見る前に確かめる。現行は 404）。
+- ブラウザでない道具（`curl`、Playwright の `request`）は `Origin` も `Sec-Fetch-Site` も付けないので、GET・HEAD 以外は 403 になる。テストで F1 の「405 → 404」などを確かめるときは、`Origin` にサイトのオリジンを付けて送る（2026-12-06 に、Playwright の `request` が付けないことを確かめた）。
 
 ## 経路の一覧（F3 で足すもの）
 
@@ -141,4 +142,4 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 | 本文 | そのまま流す |
 | 時間切れ・届かない | 10 秒。502（素の文字） |
 | ログ | 出さない（要求のログも、失敗のログも） |
-| 設定が無い環境（手元で `vars` が無い、e2e） | 中継せず、React Router の 404 のエラーページ（F1 と同じ） |
+| 設定が無い環境（3つがそろわない。手元〈`vars` が無い〉、secret を入れる前の staging） | 中継せず、React Router の 404 のエラーページ（F1 と同じ）。e2e は合成の3つがそろうので中継の口は開くが、E2E は中継に要求しない（中継先の `.invalid` へは届かない） |

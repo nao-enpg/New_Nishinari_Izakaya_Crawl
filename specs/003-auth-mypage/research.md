@@ -143,6 +143,7 @@ Firebase の設定は3つある。
     - E2E は、本物と同じ「始める」の段（設定が無ければ止める）を通ってから、差し替えの部品に届く（R-21）。
     - `test/node/wrangler-config.test.ts` で、e2e の値が合成のものであることと、`AIza` の形がどの環境の `vars` にも無いことを約束にする。
   - architecture.md 7 節の「Firebase の Web 設定は `vars` に置く」と 9 節を、この形に直す。
+  - Web API キーは秘密ではないので、Google Cloud のコンソールの制限で守る（憲法 III。Maps のブラウザ用キーと同じ考え）。アプリケーションの制限は HTTP リファラー（環境のホスト）、API の制限は Identity Toolkit API と Token Service API。staging は、secret を入れるときに Nao が確かめる（quickstart の 6。analyze で足した）。
 - **理由**
   - API キーは、ブラウザに渡るので秘密ではない。ただし、public のリポジトリに `AIza…` の形の値を書くと、次の困りごとがある。
     - GitHub の秘密情報の検査が警告を出す。
@@ -732,4 +733,4 @@ F3 の PR で、architecture.md を v0.4 にする。
 
 ## Open Questions
 
-- 無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ）は quickstart の 6。
+- 無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ、Web API キーの制限、知らせの読み上げ）は quickstart の 6。

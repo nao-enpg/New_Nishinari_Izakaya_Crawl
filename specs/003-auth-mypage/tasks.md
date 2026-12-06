@@ -31,7 +31,9 @@ description: "Task list for F3 認証とマイページ"
 >   - `pnpm typecheck`
 >   - `pnpm test`
 >   - `CLOUDFLARE_ENV=production pnpm build` と `node scripts/check-build-artifacts.ts`（T040 の後）
-> - E2E は、その Phase で足した spec のファイルだけを流す（例: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e e2e/auth.spec.ts`）。全部を流すのは T080。`e2e/headers.spec.ts` の他のオリジンの POST（400 を期待している）は、T076 で 403 に直すまで失敗する。
+> - E2E は、その Phase で足した spec のファイルだけを流す（例: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e e2e/auth.spec.ts`）。全部を流すのは T080。
+>   - `e2e/headers.spec.ts` の他のオリジンの POST（400 を期待している）は、T076 で 403 に直すまで失敗する。
+>   - Playwright の `request` の要求には `Origin` も `Sec-Fetch-Site` も付かない（2026-12-06 に確かめた）。T028 の後は、E2E で GET・HEAD 以外を送るときに `Origin`（サイトのオリジン）を付ける。付けないと入口で 403 になる。
 >   - E2E の前に `pnpm db:reset` で手元の D1 を作り直す（T023 のマイグレーションの後）。
 > - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文で読み書きする（research.md R-05）。`$transaction` と `onDelete: Cascade` を使わない。
 > - ログと応答に、メールアドレス・Google アカウントの ID・セッション ID・Cookie・ID トークン・`/__/auth/*` の URL を出さない（contracts/logs-and-jobs.md）。
@@ -103,12 +105,13 @@ description: "Task list for F3 認証とマイページ"
   - Google の名前から作るとき: 前後の空白を除き、空なら「名前が無い」、50 書記素を超えたら先頭の 50 書記素（書記素の途中で切らない）。
 - [ ] T008 [P] CSRF の確かめのテストを書く `test/csrf.test.ts`（contracts/http.md の「CSRF の確かめ」のテーブルの全部の行、research.md R-17）。GET・HEAD は確かめない。`Origin: null`、URL でない `Origin`、ポートの違うオリジンを含む。
 - [ ] T009 [P] 公開鍵の持ち方のテストを書く `test/auth/firebase-keys.test.ts`（contracts/session.md の「公開鍵の置き場」、research.md R-07）。`fetch` と時刻を差し替える。
-  - 資料: `git show origin/poc/local:test/fixtures/firebase/<ファイル>` で、試作の `test/fixtures/firebase/`（テストだけの自己署名の証明書と鍵、Google の公開の証明書）を `test/fixtures/firebase/` に写す。
+  - 資料: `git show origin/poc/local:test/fixtures/firebase/google-securetoken-certs-2026-11-14.json` で、Google の公開の証明書（公開の値）だけを `test/fixtures/firebase/` に写す。試作の `test-key-*.pem`・`test-cert-*.pem`（テストだけの秘密鍵と証明書）は写さない（research.md R-21・R-23。鍵の組はテストの中で作る）。
   - `max-age` の間は取り直さない。`max-age` が無ければ 1 時間。
   - 同時の取得は1回にまとまる。
   - 知らない `kid` での取り直しは 60 秒に1回まで。
   - 5 秒の時間切れと取得の失敗は `keys_unavailable`。
-- [ ] T010 [P] ID トークンの確かめのテストを書く `test/auth/verify-id-token.test.ts`（contracts/session.md の「ID トークンの確かめ」のテーブル、research.md R-06、SC-002）。T009 の資料の鍵で署名した合成のトークンを使う。
+- [ ] T010 [P] ID トークンの確かめのテストを書く `test/auth/verify-id-token.test.ts`（contracts/session.md の「ID トークンの確かめ」のテーブル、research.md R-06・R-23、SC-002）。
+  - 鍵の組はテストの中で作る（jose の `generateKeyPair("RS256")`）。確かめの関数には、`kid` から公開鍵を返す差し替えの置き場を渡す（T015 の置き場と同じ形）。その鍵で署名した合成のトークンを使う。
   - 正しいものが通り、`{ googleSub, name, authTime }` を返す。名前が空白だけなら `name` は `null`。`email` は返さない。
   - テーブルの項目をひとつずつ外したものを、それぞれの理由のコードで拒む。
   - `alg` の差し替え（`HS256`・`none`）、知らない `kid`、同じ `kid` で別の鍵、`aud` が配列、空の `sub`、未来の `iat` と `auth_time`（60 秒の境目）、`exp` の 60 秒の境目。
@@ -139,7 +142,7 @@ description: "Task list for F3 認証とマイページ"
 
 - [ ] T018 [P] sessions テーブルのテストを足す `test/db/migrations.test.ts`（data-model.md の sessions）。列（`sessions.id_hash`・`sessions.user_id`・`sessions.created_at`・`sessions.expires_at`）、索引2つ、`user_id` の参照が `ON DELETE NO ACTION`、`users` の列が変わらないこと。
 - [ ] T019 [P] 紐付けとセッションの作成のテストを書く `test/db/login.test.ts`（ローカルの D1。contracts/session.md の「紐付けとセッションの作成」、research.md R-01、SC-001）。
-  - 合成の旧ユーザー（`synthetic-user-0001`）は同じ番号で、名前は変わらない。
+  - テストで入れた合成の旧ユーザー（`synthetic-user-0001` など3人）の全員が、それぞれ同じ番号でログインし、名前は変わらず、ユーザーの数も増えない（SC-001）。
   - 新しい人は新しい番号で、名前は Google の名前（T013 で切ったもの）。
   - 名前の無い新しい人は `no_name` で、ユーザーもセッションも残らない。名前の無い旧ユーザーはログインできる。
   - 既にいる人のログインの前と後で、`sqlite_sequence` の `users` の値が変わらない。
@@ -179,6 +182,7 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T028 入口に CSRF の確かめを足す `workers/handler.ts`（contracts/http.md の「Worker の入口の順序」の 3）。
   - 先にテスト `test/handler.test.ts` を書く（無ければ作る）: 他のオリジンの POST、`Origin: null`、`Origin` も `Sec-Fetch-Site` も無い POST、ルートの無い URL への POST が 403（`text/plain; charset=utf-8`、本文 `Forbidden`、セキュリティヘッダーと要求のログが付き、React Router を呼ばない）。同じオリジンの POST と GET は React Router に渡る。
   - 2（中継）と 4（入口の口）は US1 で足す。コメントの「F3 で足す」を、残りの分だけに直す。
+  - F1 の `e2e/errors.spec.ts` の「GET・HEAD 以外は 405 ではなく 404」（`POST /contact` など5つ）に、`Origin`（サイトのオリジン。Playwright の `baseURL`）を付ける。あわせて、`Origin` も `Sec-Fetch-Site` も無い `POST /contact` が 403（本文 `Forbidden`）になる場合を足す。`pnpm test:e2e e2e/errors.spec.ts` を流して通ることを確かめる。
 
 **Checkpoint**: セッションと入口の守りがそろい、ユーザーストーリーを始められる
 
@@ -189,6 +193,8 @@ description: "Task list for F3 認証とマイページ"
 **Goal**: ヘッダーの「Googleログイン」から Google でログインし、旧ユーザーは旧番号のユーザーになり、押した画面に戻る
 
 **Independent Test**: `POST /auth/session` の結合テストで、正しいトークンからセッションと2つの Cookie ができ、確かめられないトークンでは何もできないこと。E2E は T043（テスト用ログインの後）
+
+**渡し方**: 大きいので、サブエージェントには2回に分けて渡す。4a（サーバー）: T029・T030・T031・T033・T034・T035・T036・T037。4b（ブラウザ）: T032・T038・T039。
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
@@ -220,7 +226,7 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T036 [US1] 入口に中継とセッションを作る口をつなぐ `workers/handler.ts` と `workers/app.ts`（contracts/http.md の入口の順序の 2 と 4。T030・T031 の入口の分を通す）。
   - `HandleRequestOptions` に、入口の口と中継が使う `env`（`DB` と Firebase の設定）を足す。
   - 中継は、要求のログも失敗のログも出さない。
-- [ ] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts` が通ることを確かめる。
+- [ ] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts`（F1 の「使われていない訳語が無い」を含む）は、ヘッダーで使う T039 の後に、Phase の終わりに通ることを確かめる。
 - [ ] T038 [US1] ブラウザ側の流れを作る（T032 を通す）。
   - `app/lib/auth/firebase-client.ts`: SDK の読み込み（`import()`）と、始める・結果を得る・`signOut` だけを持つ。`initializeAuth` は research.md R-09 のとおり（`authDomain` は `location.host`）。読み込みの書き方は `~/lib/auth/firebase-client` の1つだけにする。
   - `app/lib/auth/login-flow.client.ts`: 始める・戻ったとき・bfcache で戻ったとき（`login.pending` は data-model.md の 3）。
@@ -262,6 +268,7 @@ description: "Task list for F3 認証とマイページ"
   - 旧ユーザー（`synthetic-user-0001`。読むだけ）で、トップと `/contact` からログイン（日本語・英語）: 押した画面に戻り、知らせが出て、ヘッダーが「マイページ」「ログアウト」になる。英語は英語のまま。
   - 新しい人（一意の `googleSub`）でログインできる。
   - 取り消し（`cancel`）は何も出ず、もう一度押せる。`sdk_error` は失敗の知らせ。`bad_token` は 401 と失敗の知らせ。エラーページにならない。
+  - 失敗の知らせ（ブラウザ側）は、サイトの中の別の画面へ移ると消える（research.md R-16。`location.key` の変化）。
   - `__Host-session` の属性（`Path=/`・HttpOnly・Secure・SameSite=Lax・`Max-Age=2592000`）。
 
 ### Implementation for User Story 6
@@ -269,7 +276,9 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T044 [US6] ビルドの出力の検査の道具を作る `scripts/check-build-artifacts.ts`（T040 を通す。`node scripts/check-build-artifacts.ts [--expect-present] [ディレクトリ]`）。
 - [ ] T045 [US6] テスト用ログインの口を作る `app/routes/e2e-login.ts` と `app/routes.ts`（T041・T042 を通す）。
   - `app/routes.ts`: ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ `route("__e2e/login", …)` を足す。
-  - `app/routes/e2e-login.ts`: action だけ。型は手で書く（`+types` を読み込まない）。`APP_ENV` が `e2e` でなければ 404。T024 の同じ関数で紐付けとセッションの作成を行う。目印の値を置く。
+  - `app/routes/e2e-login.ts`: 画面の部品の無い経路。型は手で書く（`+types` を読み込まない）。目印の値を置く。
+    - loader は、いつも 404 を投げる（loader が無いと GET が 400 になるため。research.md R-08 の実験）。
+    - action は、`APP_ENV` が `e2e` でないか、方法が POST でなければ 404（action は PUT なども受けるため。R-08）。T024 の同じ関数で紐付けとセッションの作成を行う。
 - [ ] T046 [US6] ブラウザ側の差し替えを作る `app/lib/auth/firebase-client.e2e.ts` と `vite.config.ts`（contracts/test-login.md の指示のテーブル）。
   - `vite.config.ts`: `CLOUDFLARE_ENV === "e2e"` のときだけ、`resolve.alias` で `~/lib/auth/firebase-client` を `firebase-client.e2e.ts` に替える。
   - `firebase-client.e2e.ts`: T038 の `firebase-client.ts` と同じ形。指示が `success` なら `/__e2e/login` に送る。`bad_token` は JWT の形をしない値を返す（本物の `/auth/session` に送られ、`malformed` の 401 になる）。目印の値を置く。
@@ -297,7 +306,7 @@ description: "Task list for F3 認証とマイページ"
   - その要求のセッションの行だけが消え、同じユーザーのほかの端末の行と、ほかのユーザーの行は残る。未ログインでも同じ応答。
   - 延長の要るセッションでログアウトしても、`__Host-session` の `Set-Cookie` は「消す」1つだけ。
   - `GET`・`PUT /logout` は React Router に渡る。`logout` の行の `hadSession`。
-- [ ] T050 [P] [US2] 期限切れのセッションの削除のテストを書く `test/session-cleanup.test.ts`（ローカルの D1。contracts/logs-and-jobs.md の「定期の処理」、research.md R-20）。
+- [ ] T050 [P] [US2] 期限切れのセッションの削除のテストを書く `test/db/session-cleanup.test.ts`（ローカルの D1。contracts/logs-and-jobs.md の「定期の処理」、research.md R-20）。
   - 期限切れの行だけが消え、期限内の行が残る。1回に 1,000 行まで。
   - `job: "session-cleanup"` の行の形（`ok`・`deleted`・`ms`）。D1 のエラーの文を出さない。
   - `scheduled` で、座標の更新が例外を投げても削除が動き、逆も同じ。
@@ -317,7 +326,7 @@ description: "Task list for F3 認証とマイページ"
 
 **Goal**: `/login` のログインの画面と、旧 URL `/oauth/google` の転送を作る（要ログインの判定は T027）
 
-**Independent Test**: `/login` と `/oauth/google` の応答のテスト。誘導からログインして戻る E2E は、`/profile` を作る US4 の T063 で確かめる
+**Independent Test**: `/login` と `/oauth/google` の応答のテスト。誘導からログインして戻る E2E は、`/profile` を作る US4 の T062 で確かめる
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
@@ -397,13 +406,15 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 文書の写し、F1 の契約とテストの直し、画面の撮影、全部の検査、CI
 
-- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節）。
+- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉も書く）。
 - [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
-- [ ] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。research.md S-02）。
+- [ ] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [ ] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
 - [ ] T075 [P] よく使うコマンドに `node scripts/check-build-artifacts.ts` を足す `CLAUDE.md`（`--expect-present` の使い方も1行で）。
 - [ ] T076 [P] 他のオリジンの POST の期待を 400 から 403 に直す `e2e/headers.spec.ts`（S-02）。あわせて、他のオリジンからの名前の更新とログアウトが 403 で、名前が変わらずログインが続くこと、`GET /logout`・`GET /auth/session` が 404 のエラーページであることを足す（quickstart の 4）。
-- [ ] T077 画面の撮影を足す `e2e/screenshots.spec.ts`（contracts/screens.md の「画面の撮影」。合成データのユーザー、テスト用ログイン）。ログイン中のヘッダー（トップ）、`/login`、アプリ内ブラウザの案内、マイページ（表示・編集中・失敗）、`/profile/edit`、ログインの成功・ログアウト・名前の更新の成功の知らせ。
+- [ ] T077 画面の撮影とコントラストの検査に F3 の画面を足す `e2e/screenshots.spec.ts`・`e2e/contrast.spec.ts`（合成データのユーザー、テスト用ログイン）。
+  - 撮影（contracts/screens.md の「画面の撮影」）: ログイン中のヘッダー（トップ）、`/login`、アプリ内ブラウザの案内、マイページ（表示・編集中・失敗）、`/profile/edit`、ログインの成功・ログアウト・名前の更新の成功の知らせ。
+  - コントラスト（axe の `color-contrast`。F1 の `contrast.spec.ts` と同じく、ライト／ダーク × 日本語／英語）: `/login`、ログイン中のヘッダー（トップ）、マイページ（表示・編集中）、`/profile/edit`（D-019 はマイページの見出しと名前の入力欄が白地に白だった。architecture.md 11 節）。
 - [ ] T078 画面を撮る: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots`（ライト／ダーク × 日本語／英語。保存先は `specs/003-auth-mypage/screenshots/`）。合成データだけが写っていることを確かめる。
 - [ ] T079 quickstart の 2・3 の検査を全部流す（`pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build`、`node scripts/check-build-artifacts.ts`）。
 - [ ] T080 quickstart の 4 の E2E を全部流す（`pnpm db:reset` → `pnpm test:e2e` → `node scripts/check-build-artifacts.ts --expect-present`。Chromium のパスを付ける）。
@@ -417,8 +428,9 @@ description: "Task list for F3 認証とマイページ"
 **Purpose**: 本物の Google ログインと Workers Logs・CPU 時間を、staging で確かめる（quickstart の 6）。結果は `docs/staging-checks.md` の F3 に、合否と件数だけを書く
 
 - [ ] T083 （Nao）staging の Worker に secret `FIREBASE_API_KEY` を入れる（Cloudflare のダッシュボードか `wrangler secret put FIREBASE_API_KEY --env staging`。値はチャットに貼らない。S-03）。
+  - あわせて、Google Cloud のコンソールで、その Web API キーに制限が付いていることを確かめる（憲法 III。quickstart の 6 の「出す前」）: アプリケーションの制限は HTTP リファラー（staging のホスト）、API の制限は Identity Toolkit API と Token Service API。
 - [ ] T084 （Nao）F3 を main に入れてから、Actions の「Deploy staging」を main で動かす（マイグレーション `0002_sessions.sql` を含むため。CLAUDE.md）。
-- [ ] T085 （Nao）quickstart の 6 の確かめ（1〜9、5a〜5c）を実機で行い、結果をチャットで伝える。
+- [ ] T085 （Nao）quickstart の 6 の確かめ（1〜10、5a〜5c）を実機で行い、結果をチャットで伝える。
 - [ ] T086 結果を書く `docs/staging-checks.md` の F3（合否と件数だけ。名前・メールアドレス・ID は書かない）。CPU 時間が 10ms に当たるなど、外れたものがあれば Nao に知らせ、直す PR を出す。
 
 ---

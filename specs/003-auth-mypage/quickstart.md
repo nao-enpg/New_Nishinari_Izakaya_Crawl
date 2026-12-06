@@ -30,7 +30,7 @@ node scripts/check-build-artifacts.ts     # テスト用ログインの口と目
 | 対象 | 期待 | 契約 |
 | --- | --- | --- |
 | ID トークンの確かめ | 正しいものだけ通り、各項目をひとつずつ外したものは理由のコードつきで拒む。5分の境目 | session.md |
-| 紐付け | 合成の旧ユーザー（`synthetic-user-0001`）は同じ番号、新しい人は新しい番号。同時の初回ログインで1人。名前の無い新しい人は失敗。既にいる人のログインで `sqlite_sequence` が変わらない | session.md |
+| 紐付け | テストで入れた合成の旧ユーザー（`synthetic-user-0001` など）は全員が同じ番号、新しい人は新しい番号。同時の初回ログインで1人。名前の無い新しい人は失敗。既にいる人のログインで `sqlite_sequence` が変わらない | session.md |
 | セッション | 作成・読み取り・延長が1日1回・ログアウトでその行だけ消える・期限切れは未ログイン扱いで Cookie が消える。同じ名前の `Set-Cookie` が1つだけ（延長の要るセッションでのログアウト、読んでいないフラッシュのある要求での名前の更新） | session.md |
 | 名前の更新 | 本人の行だけが変わる。他人の番号を送っても、未ログインでも、D1 の行が変わらない。空・空白だけ・51 書記素は 422。`inline=1` の成功は 200 `{ok:true}`、ふつうの POST の成功は 303 | http.md |
 | 入口 | 他のオリジンの POST と、`Origin`・`Sec-Fetch-Site` の無い POST は 403 で D1 に届かない。`/auth/session` と `/logout` の方法ごとの応答（ほかは 404 のエラーページ）。`/__/auth/*` の中継の決まり（足すヘッダーと上書きしないヘッダー）。中継でログが出ない | http.md、logs-and-jobs.md |
@@ -85,6 +85,7 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 - staging の Worker に secret `FIREBASE_API_KEY` を入れる（Cloudflare のダッシュボードか `wrangler secret put FIREBASE_API_KEY --env staging`。値はチャットに貼らない。S-03）。
 - F3 はマイグレーション（`0002_sessions.sql`）を含むので、main に入れてから「Deploy staging」を動かす（CLAUDE.md）。
 - Firebase の承認済みドメインと OAuth のリダイレクト URI は、T12 で staging のホストを入れてある（変えない）。
+- Google Cloud のコンソールで、staging の Firebase の Web API キーに制限が付いていることを確かめる（憲法 III。Maps のブラウザ用キーと同じ考え）: アプリケーションの制限は HTTP リファラー（staging のホスト）、API の制限は Identity Toolkit API と Token Service API。付けた後に 1 のログインが通ることで、制限が中継の形に合っていることも分かる。
 
 **確かめること**（合否と件数だけを書く。名前・メールアドレス・ID は書かない）:
 
@@ -102,5 +103,6 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 | 7 | Workers Logs で、毎時 23 分の行を見る | `job: "session-cleanup"` の行が `ok: true` で出る（`deleted` は 0 でよい） |
 | 8 | Workers の metrics で CPU 時間を見る | `POST /auth/session`、名前の更新（`POST /profile`）、ログイン中の画面が 10ms に収まる。当たるなら、Claude に知らせる（Free の上限。T7） |
 | 9 | （できれば）X のアプリで staging の URL を開き、「Googleログイン」 | 外部のブラウザで開く案内が出る。Cloudflare Access の内側で開けなければ、公開の後に回す |
+| 10 | iPhone の VoiceOver をオンにして、マイページで名前を2回続けて同じ名前に変える | 2回とも「プロフィールを更新しました」が読み上げられる（知らせごとの `key`。R-16） |
 
-**本番**（P7 の前。T26）: 本番用の Firebase のプロジェクトを作り、`wrangler.jsonc` の本番の `vars`（プロジェクトの ID と authDomain）と secret（API キー）、承認済みドメイン、OAuth のリダイレクト URI を入れる。手順は P7 の手順書に足す。
+**本番**（P7 の前。T26）: 本番用の Firebase のプロジェクトを作り、`wrangler.jsonc` の本番の `vars`（プロジェクトの ID と authDomain）と secret（API キー）、承認済みドメイン、OAuth のリダイレクト URI を入れる。Web API キーには、本番のホストのリファラーと、Identity Toolkit API・Token Service API の制限を付ける。手順は P7 の手順書に足す。

@@ -127,8 +127,8 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
   - F4（お気に入り・検索。Prisma を多く使う見込み）の plan で、Worker の大きさ・起動の時間・冷えた状態の CPU を見積もり、上限に当たりそうなら知らせる。
 - **費用**: Firebase Authentication（Spark）の Google ログインは 0 円。Google Maps Platform は使わない。
 - **Nao の作業**
-  - マージの後: staging の secret `FIREBASE_API_KEY` を入れる（S-03）。staging の実機の確認（quickstart の 6）。
-  - 本番の前: T26（本番用の Firebase のプロジェクト）のときに、本番の `vars` と secret、承認済みドメイン、OAuth のリダイレクト URI を入れる。
+  - マージの後: staging の secret `FIREBASE_API_KEY` を入れ、その Web API キーにリファラーと API の種類の制限が付いていることを確かめる（S-03、憲法 III）。staging の実機の確認（quickstart の 6）。
+  - 本番の前: T26（本番用の Firebase のプロジェクト）のときに、本番の `vars` と secret、Web API キーの制限、承認済みドメイン、OAuth のリダイレクト URI を入れる。
 - **実装の中で文案を出し、Nao が承認するもの**: `/login` の見出しと説明、JavaScript が無いときの案内、処理中の表示（要るなら）、アプリ内ブラウザの案内（URL を写すボタンを付けるかも）、名前の入力欄の読み上げの見出し（要るなら）。
 
 ## Project Structure
@@ -218,17 +218,19 @@ test/                             # workerd の Vitest
 ├── handler.test.ts               # 入口の順序、403、入口の口の方法ごとの応答、Set-Cookie を重ねない、中継でログが出ないこと（足す）
 ├── request-log.test.ts           # 400 についてのコメントを 403 に直す（S-02）
 ├── auth-logs.test.ts             # 禁じた値がログに出ないこと
-├── e2e-login-guard.test.ts       # APP_ENV の4つの値
-├── fixtures/securetoken-certs.json   # Google の公開の証明書（試作のときに取った。公開の値）
+├── e2e-login.test.ts             # APP_ENV の4つの値、POST 以外は 404
+├── fixtures/firebase/google-securetoken-certs-2026-11-14.json   # Google の公開の証明書（試作のときに取った。公開の値。秘密鍵は置かず、鍵の組はテストの中で作る）
 └── node/
     ├── wrangler-config.test.ts   # Firebase の vars の約束（e2e は合成の値、どこにも AIza の形が無い。足す）
     └── routes-config.test.ts     # e2e のときだけ /__e2e/login
 
 e2e/
-├── auth.spec.ts                  # US1・US2・US3・US5・US6
-├── profile.spec.ts               # US4
+├── auth.spec.ts                  # US1・US2・US3（/login と旧 URL）・US5・US6
+├── profile.spec.ts               # US4 と、誘導からログインして戻る（US3）
 ├── helpers/login.ts              # localStorage の e2e.login の指示、合成のユーザー、テストごとの一意の googleSub
 ├── headers.spec.ts               # 他のオリジンの POST の期待を 400 から 403 に（S-02）
+├── errors.spec.ts                # 405 → 404 の要求に Origin を付ける。Origin の無い POST は 403
+├── contrast.spec.ts              # F3 の画面を足す（D-019）
 └── screenshots.spec.ts           # F3 の画面を足す
 
 vite.config.ts                    # CLOUDFLARE_ENV=e2e のときだけ firebase-client の alias
