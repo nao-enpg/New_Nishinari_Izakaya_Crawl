@@ -1,6 +1,6 @@
 # 進捗（2026-12-06 時点）
 
-詳細な工程は [plan.md](plan.md)（v0.6.4）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
+詳細な工程は [plan.md](plan.md)（v0.6.5）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
 ## 今どこにいるか
 
@@ -90,6 +90,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | F2 の関門1を通過: チェックリストの 22 項目を Nao が全部 ok にした（Claude が各項目を根拠と照らし合わせ、CHK016 の抜け〈spec の FR-048・SC-004 に紹介文と place_id が無い〉を直してから写した）。analyze は CRITICAL 0・HIGH 0 | [checklists/review.md](../specs/002-data-migration/checklists/review.md) |
 | 2026-12-06 | 会話と文書では「表」と言わず「テーブル」と言う（旅程表・表示・表記・対応表などはそのまま。差分台帳の「A 表」〜「X 表」の名前も今はそのまま） | CLAUDE.md |
 | 2026-12-06 | ブランチ名は `種類/内容`（機能は `feat/f3-auth-mypage` の形）、コミットの件名は `種類: 内容`（内容は日本語。機能のブランチでは `F3:` などでもよい）。作業環境が付ける `claude/…` はセッションの作業用で、規則どおりの名前への push は Nao が許可する。機能のブランチは ROADMAP の「spec」列に書いた名前のもの（前の「specify を始めたセッションのブランチ」をやめる）。F1・F2 は `claude/busy-turing-qetrqu` のまま、F3 から。Cloudflare 準備のセッションが取り次いだ案を Nao が承認 | CLAUDE.md の「ブランチとコミットメッセージ」 |
+| 2026-12-06 | 作業の分担（トークンの節約）: メインの Opus（effort xhigh）が全体をまとめ、実装・画面の撮影・E2E は Sonnet のサブエージェント（effort high）に Phase ごとに渡す。機械的な文書の更新は Sonnet（effort medium）、plan とコードの独立したレビューは Opus のサブエージェント。Sonnet はコミットと push をせず、tasks に無い判断が要るときは止めて報告する。Opus は検査を自分で流し、差分の要所を読んでからコミットする。F3 の Phase 1・2 で試して、続けるかを決める。機能の区切りで、新しいセッションに替えることを勧める | CLAUDE.md の「作業の分担」、[plan.md](plan.md) 第2章 |
 
 ## 終わっていないこと
 
