@@ -36,11 +36,11 @@
 | 3 | T23: D1 の編集だけのトークン（期限つき）で、`pnpm migrate:import staging --check` が読める | 合格。接続でき、8 テーブルを読めた（件数はすべて 0）。参照の検査は違反 0。番号の記録（`sqlite_sequence`）も読めた（1 行。wrangler のマイグレーションの記録）。DB の印は「なし」。作り直しの決まった文（S-01、R-04）は、読む側では遠隔の D1 でも使える |
 | 4a | T16: `pnpm migrate:local`（旧 DB の書き出しと移行データ） | 合格。8 種類の件数が旧 DB と移行データで同じ（ユーザー 18・タグ 30・店 185・店とタグの組 599・旅程表 6・旅程表の店 29・お気に入り 26・Google の認証 18）。移さなかった行は無し。空の紹介文を NULL にした店 96。名前が空の旅程表 2（D-015。値を変えずに移す） |
 | 4b | T16: `pnpm migrate:places`（店に place_id を付ける） | 合格。Google への問い合わせ 186 件（Text Search Pro。無料の枠〈月 5,000 件〉の中）。確定 155、要確認（CID が一致しない）30 |
-| 4c | T17: `--rehearse-failure`（失敗の練習） | 結果は未記録（Nao に確認中。本番〈P7〉の前に1回流す） |
+| 4c | T17: `--rehearse-failure`（失敗の練習） | 合格（わざと入れた検査で失敗し、件数は前と同じ。何も書かれなかった） |
 | 4d | T17: `pnpm migrate:import staging --data --places` | 合格。1つのまとまりで成功し、突き合わせはすべて一致（7 種類の件数と組、DB の印 `migration`、旧 DB の件数との差、店の確認のテーブル: place_id 155・なし 0・未定 30・非表示 0） |
 | 5 | 定期の処理: Workers Logs の `job: "location-refresh"` の行で `fetched` が増え、`failed`・`writeFailed`・`stopped` が無い。約1日後の `--check` で「place_id があって座標の無い店」が 0 に近づく | 未（取り込みの 1〜2 時間後と約1日後） |
 | 6 | 定期の処理（Cron）の CPU 時間が 10ms に収まる（Workers の metrics。R-11） | 未 |
-| 7 | 片付け: `.migration/` の `legacy-export/`・`dataset.json`（メールアドレスを含む）を消す。`import-staging.sql`・`logs/` は取り込みの最後に消す | `import-staging.sql`・`logs/` は消した。`legacy-export/`・`dataset.json` は Nao に依頼（確認待ち） |
+| 7 | 片付け: `.migration/` の `legacy-export/`・`dataset.json`（メールアドレスを含む）を消す。`import-staging.sql`・`logs/` は取り込みの最後に消す | 済み（4 つとも消した。`dataset-report.json` と店の確認のテーブルは残した） |
 
 - **未定の 30 店**: 要確認の店は、place_id を空（未定）のまま取り込んだ（2026-12-06 Nao）。place_id の無い店は、一覧・地図・近い10件に出ない（C-019）。Nao が店の確認のテーブルで候補から選び、`pnpm migrate:import staging --places` で反映する（本番〈P7〉ではテーブルを使い回す）。
 - **Nao の PC で分かったこと**（`scripts/migrate/README.md` に書いた）:
