@@ -108,13 +108,13 @@ description: "Task list for F3 認証とマイページ"
   - 家族の絵文字（ZWJ でつないだもの）と、「か」と結合する濁点を、それぞれ1と数える。
   - Google の名前から作るとき: 前後の空白を除き、空なら「名前が無い」、50 書記素を超えたら先頭の 50 書記素（書記素の途中で切らない）。
 - [X] T008 [P] CSRF の確かめのテストを書く `test/csrf.test.ts`（contracts/http.md の「CSRF の確かめ」のテーブルの全部の行、research.md R-17）。GET・HEAD は確かめない。`Origin: null`、URL でない `Origin`、ポートの違うオリジンを含む。
-- [ ] T009 [P] 公開鍵の持ち方のテストを書く `test/auth/firebase-keys.test.ts`（contracts/session.md の「公開鍵の置き場」、research.md R-07）。`fetch` と時刻を差し替える。
+- [X] T009 [P] 公開鍵の持ち方のテストを書く `test/auth/firebase-keys.test.ts`（contracts/session.md の「公開鍵の置き場」、research.md R-07）。`fetch` と時刻を差し替える。
   - 資料: `git show origin/poc/local:test/fixtures/firebase/google-securetoken-certs-2026-11-14.json` で、Google の公開の証明書（公開の値）だけを `test/fixtures/firebase/` に写す。試作の `test-key-*.pem`・`test-cert-*.pem`（テストだけの秘密鍵と証明書）は写さない（research.md R-21・R-23。鍵の組はテストの中で作る）。
   - `max-age` の間は取り直さない。`max-age` が無ければ 1 時間。
   - 同時の取得は1回にまとまる。
   - 知らない `kid` での取り直しは 60 秒に1回まで。
   - 5 秒の時間切れと取得の失敗は `keys_unavailable`。
-- [ ] T010 [P] ID トークンの確かめのテストを書く `test/auth/verify-id-token.test.ts`（contracts/session.md の「ID トークンの確かめ」のテーブル、research.md R-06・R-23、SC-002）。
+- [X] T010 [P] ID トークンの確かめのテストを書く `test/auth/verify-id-token.test.ts`（contracts/session.md の「ID トークンの確かめ」のテーブル、research.md R-06・R-23、SC-002）。
   - 鍵の組はテストの中で作る（jose の `generateKeyPair("RS256")`）。確かめの関数には、`kid` から公開鍵を返す差し替えの置き場を渡す（T015 の置き場と同じ形）。その鍵で署名した合成のトークンを使う。
   - 正しいものが通り、`{ googleSub, name, authTime }` を返す。名前が空白だけなら `name` は `null`。`email` は返さない。
   - テーブルの項目をひとつずつ外したものを、それぞれの理由のコードで拒む。
@@ -128,9 +128,9 @@ description: "Task list for F3 認証とマイページ"
 - [X] T012 [P] 戻り先の確かめを作る `app/lib/auth/return-to.ts`（T006 を通す。サーバーとブラウザの両方で使う純粋な関数）。返す値（正規化した後のパスとクエリ）にも、`/` で始まり `//`・`/\` で始まらないことを当て直す。
 - [X] T013 [P] 名前の決まりを作る `app/lib/auth/name-rules.ts`（T007 を通す。`Intl.Segmenter`。data-model.md の 7 の `users.name`）。
 - [X] T014 [P] CSRF の確かめを作る `workers/csrf.ts`（T008 を通す。`isSameOriginRequest(request)`）。
-- [ ] T015 公開鍵の置き場を作る `app/lib/auth/firebase-keys.server.ts`（T009 を通す。試作 `origin/poc/local` の同じ名前のファイルを引き継いでよい）。
-- [ ] T016 ID トークンの確かめを作る `app/lib/auth/verify-id-token.server.ts`（T010 を通す。T015 の後）。jose の `jwtVerify` に、jose が確かめないもの（未来の `iat`・`auth_time`、`aud` が文字列、`sub` の長さ、`sign_in_provider`、`identities["google.com"][0]` の形）を足す。
-- [ ] T017 [P] Firebase の設定を読む関数を作る `app/lib/auth/firebase-config.server.ts`（data-model.md の 8 の `FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`・`FIREBASE_API_KEY`）。
+- [X] T015 公開鍵の置き場を作る `app/lib/auth/firebase-keys.server.ts`（T009 を通す。試作 `origin/poc/local` の同じ名前のファイルを引き継いでよい）。
+- [X] T016 ID トークンの確かめを作る `app/lib/auth/verify-id-token.server.ts`（T010 を通す。T015 の後）。jose の `jwtVerify` に、jose が確かめないもの（未来の `iat`・`auth_time`、`aud` が文字列、`sub` の長さ、`sign_in_provider`、`identities["google.com"][0]` の形）を足す。
+- [X] T017 [P] Firebase の設定を読む関数を作る `app/lib/auth/firebase-config.server.ts`（data-model.md の 8 の `FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`・`FIREBASE_API_KEY`）。
   - 先にテスト `test/auth/firebase-config.test.ts` を書く: 3つがそろったときだけ設定を返し、1つでも欠けたら `null`。ブラウザに渡す値は、プロジェクトの ID と API キーだけ。
   - secret は `FirebaseSecretEnv`（T004）として読む。
 
