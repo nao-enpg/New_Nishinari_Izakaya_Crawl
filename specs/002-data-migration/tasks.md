@@ -684,4 +684,5 @@ T037 scripts/migrate/lib/wrangler.ts
   - 済み（2026-12-06）: 問い合わせの間に place_id が変わる合成の場合を足した。`SAME_SHOP` から place_id の条件を外すと失敗することを確かめた
 - [X] T079 [P] 取り込みの SQL のファイルを、本物の `wrangler d1 execute --local --file` に当て、引用符・`;`・`--`・`/* */`・改行（CRLF）・絵文字・`BEGIN TRANSACTION`・`COMMIT;` を含む値が、そのまま入ることのテストを足す（LOW-2）: `scripts/migrate/test/wrangler-file.test.ts`
   - 済み（2026-12-06）: 一時のディレクトリに D1 を作り、本物の wrangler でマイグレーション → `--data --places` の SQL のファイル → 読み戻し。改行の無い `BEGIN TRANSACTION;` と `COMMIT;` を入れたので、wrangler が消す並びを分けない書き方に戻すと「several transactions」で失敗することを確かめた（約 12 秒）
-- [ ] T080 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く
+- [X] T080 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く
+  - 済み（2026-12-06）: 実行 47652666168（コミット 81ea892）。check・e2e・legacy-sql のすべてが成功。PR の説明の 9 に書いた
