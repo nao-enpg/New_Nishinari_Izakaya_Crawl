@@ -114,6 +114,7 @@ migrations/
 app/lib/
 ├── google-places.ts            # Places API (New) の呼び出し口（Worker と Node の両方。R-08）
 ├── izakaya-rules.ts            # 表示と座標の有効の決まり、日数と上限の定数（R-10）
+├── db-datetime.ts              # D1 に書く日時の形（+00:00 の ISO 8601、ミリ秒まで。取り込み・合成データ・定期の処理が使う。R-01）
 ├── db.server.ts                # PrismaClient の入口（F3〜F6 が使う。R-14）
 └── plan-deletion.server.ts     # 旅程表の削除（旅程表の店 → 旅程表の batch。両方の文に持ち主の条件。F5 が使う）
 
@@ -127,7 +128,8 @@ scripts/
 ├── check-forbidden.sh          # migrations の CASCADE・SET NULL と、NoAction 以外の参照の動作を足す
 ├── deploy.sh                   # マイグレーションの後の PRAGMA foreign_key_check を足す
 ├── test/
-│   └── check-migrations.test.ts
+│   ├── check-migrations.test.ts
+│   └── check-forbidden.test.ts
 ├── migrate/
 │   ├── import.ts               # pnpm migrate:import（contracts/migrate-import.md）
 │   ├── places.ts               # pnpm migrate:places（contracts/izakaya-places-table.md）
@@ -149,7 +151,8 @@ scripts/
 │   ├── synthetic.ts            # 合成データ（FR-040）
 │   ├── seed.ts                 # pnpm db:seed（手元の D1 だけ）
 │   ├── reset.ts                # pnpm db:reset（手元の D1 を消す → マイグレーション → 合成データ）
-│   └── write-synthetic-dataset.ts   # 合成の移行データとレポートを書き出す（quickstart の 3）
+│   ├── write-synthetic-dataset.ts   # 合成の移行データとレポートを書き出す（quickstart の 3）
+│   └── test/                   # 合成データの形とコマンドのテスト（Node）
 └── legacy-db/lib/secret-prompt.ts   # そのまま（トークンとキーの入力にも使う）
 
 test/                           # Vitest（workerd。ローカルの D1）
