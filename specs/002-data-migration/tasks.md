@@ -511,7 +511,7 @@ description: "Task list for F2 データ層と移行"
 
 **Purpose**: 文書・全体の見直し・CI・記録
 
-- [ ] T065 [P] `docs/architecture.md` に、F2 で確かめた設計を写す（research.md R-16、FR-049）。
+- [X] T065 [P] `docs/architecture.md` に、F2 で確かめた設計を写す（research.md R-16、FR-049）。
   - 「14. データ（D1）」を新しく作り、13 節の「スキーマ（F2）」を移す。
   - 書くもの:
     - テーブルと参照の動作
@@ -526,30 +526,47 @@ description: "Task list for F2 データ層と移行"
     - 取り込みの道具の場所
   - ほかの節も直す: 2 節（ディレクトリ構成）、8 節（定期の処理のログは件数・合否・店の番号）、9 節（Cron と secret）、11 節（CI のジョブ）、12 節（デプロイ: マイグレーションの後に参照の確かめ〈`PRAGMA foreign_key_check`〉で止まること。T020）。
   - 版を 0.3 にする。
-- [ ] T066 [P] `scripts/migrate/README.md` を書き直す（research.md S-02・S-03・S-08）。
+  - 実装: 0.3（2026-12-06）。14 節「データ（D1）」を新しく作り（テーブルと参照・番号の振り方と日時の形・書く処理の決まり・マイグレーション・店の表示と座標の決まり・`place_id` と `sheet_place_id`・定期の処理・移行の道具と合成データ）、13 節からスキーマを外した。2・8・9・11・12 節も直した。
+- [X] T066 [P] `scripts/migrate/README.md` を書き直す（research.md S-02・S-03・S-08）。
   - 流れ: 書き出し → 移行データ → place_id → 取り込み。
   - T23 の API トークン（D1 の編集だけ・期限つき）の作り方。
   - PowerShell の手順。保存したら Excel を閉じること。
   - `dataset-report.json` は P7 まで残してよい。
   - 片付け。
-- [ ] T067 [P] CLAUDE.md を直す（research.md R-04）。
+  - 実装: テイクアウトとの突き合わせ（`match-takeout.ts`）の説明を外し、`pnpm migrate:local`（引数なし）・`pnpm migrate:places`・`pnpm migrate:import` の順に書き直した。トークンの作り方（D1 の編集だけ・期限つき）、テーブルを Excel で直す手順、片付けのテーブル、うまくいかないときのテーブルを足した。
+- [X] T067 [P] CLAUDE.md を直す（research.md R-04）。
   - 「D1 のマイグレーション」の節を、作り直しの決まった文の手順にする。
   - 「よく使うコマンド」に、`node scripts/check-migrations.ts`・`pnpm migrate:import`・`pnpm migrate:places`・`pnpm db:seed`・`pnpm db:reset` を足す。
   - `scripts/check-migrations.sh` を指す行を直す。
-- [ ] T068 値を出さないことと、現行との違いを見直す（FR-022・FR-026・FR-035・FR-039・FR-048、憲法 III・IV）。
+  - 実装: 「D1 のマイグレーション」を、決まった文（`scripts/lib/redefine-guard.ts` の `withRedefineGuard()`）・`node scripts/check-migrations.ts`・`test/helpers/migrate-to.ts` の手順にした。CLAUDE.md には `check-migrations.sh` を指す行が無かった（CI は T017 で直した）。
+- [X] T068 値を出さないことと、現行との違いを見直す（FR-022・FR-026・FR-035・FR-039・FR-048、憲法 III・IV）。
   - 道具と Worker の画面とログの出力（`console.*` と書き出すファイル）を検索し、件数・番号・合否・理由だけであることを確かめる。
   - Google の応答から place_id 以外を保存していないことを確かめる。
   - 旧版の Places API (Legacy) と、現行の rake・geocoder・google_places・jbuilder を移植していないことを確かめる（FR-039、D-X04）。
   - `docs/deviations.md` に無い現行との違いを作っていないかを見直す。見つかったら、差分台帳に足して Nao に聞く。
-- [ ] T069 quickstart.md の 1〜4 を流す。
+  - 見直しの結果（2026-12-06）:
+    - 道具の画面の出力（`console.*` と `print`）は、件数・番号・合否・理由・ファイルの場所だけ。例外の文（`ImportSqlError`・`PlacesTableError`・移行データの警告）も、テーブルの名前と番号と理由だけで、店名・メールアドレス・place_id の値を入れない。
+    - 例外: 旧 DB への接続の失敗（`scripts/legacy-db/export.ts`）は、PostgreSQL の文をそのまま出す。DB のユーザー名やホスト名が入ることがあるので、README の「うまくいかないとき」に、Claude に貼る前に `***` に置き換えると書いた（行の値は入らない。P2 から変えていない）。
+    - Worker のログは、要求のログ（F1）と定期の処理の1行（件数・店の番号・止まった理由・ミリ秒）だけ。D1 の例外の文は出さない。
+    - Google に頼む項目は、Place Details が `id,location`、Text Search が `places.id,places.googleMapsUri` だけ。保存するのは place_id と座標（30 日まで）だけで、`googleMapsUri` と短縮リンクの転送先は照合に使って捨てる。店の確認のテーブルのリンクは、自前の店名と place_id・CID から作る。
+    - Places API (Legacy)・rake・geocoder・google_places・jbuilder は無い（`maps/api/place`・`geocod`・`jbuilder` などで検索して 0 件）。
+    - 店の表示と座標の決まり（place_id の無い店を出さない、30 日・20 日）は C-007・C-019 のとおり。台帳に無い違いは見つからなかった。
+- [X] T069 quickstart.md の 1〜4 を流す。
   - 1: 検査の5つ。
   - 2: `pnpm db:reset`・`pnpm db:seed`。
   - 3: 合成の移行データで `pnpm migrate:import local --data`。
   - 4: `pnpm dev` と `/cdn-cgi/local/scheduled`。
   - 結果（件数と合否だけ）を PR の本文に書く。F2 は画面が無いので、撮影の代わりに、取り込みと件数の確認の結果を載せる（docs/plan.md 第2章）。
-- [ ] T070 ROADMAP.md の F2 の行と、docs/STATUS.md を更新する。
+  - 実施（2026-12-06、作業環境の Node 22）:
+    - 1: `check-migrations.ts` は6項目とも OK、`check:forbidden`・`typecheck`・`build` は成功、`test` は workerd 270・Node 353（ask-line の3件を足す前）がすべて通った。
+    - 2: `db:reset`・`db:seed` とも成功（店 7・タグ 5・店とタグの組 7・ユーザー 3・旅程表 3・旅程表の店 5・お気に入り 2）。DB の印は synthetic、`PRAGMA foreign_key_check` は空。
+    - 3: 合成の移行データで `migrate:import local --data` を2回。2回とも突き合わせはすべて一致。`--check`（違反 0・問題のある店 0）と `--rehearse-failure`（わざと入れた検査で止まり、件数は前と同じ）も通った。試した後に `.migration/` のファイルを消した。
+    - 4: `pnpm dev` で `/cdn-cgi/local/scheduled` を呼ぶと、`keyMissing: true`・`cleared: 1` のログが1行出て、座標のある店が 5 から 4 になった。ログに座標・place_id は出ない。
+    - 見つけて直したこと: quickstart の 3 の `write-synthetic-dataset.ts` の引数（`.migration` を渡すと使い方の表示で止まる。引数なしで `.migration/` に書く）。取り込みの道具の問い（対象の名前・消すか）が、入力が閉じると待ったままになり終了コード 13 で落ちた。`scripts/migrate/lib/ask-line.ts` で、閉じたら空の答え（Enter と同じ）を返すようにした（テスト `scripts/migrate/test/ask-line.test.ts` を先に書いた）。
+- [X] T070 ROADMAP.md の F2 の行と、docs/STATUS.md を更新する。
   - STATUS.md: P4 の行、T13・T16・T17・T23・T24 の手順。マージの後は quickstart.md の 6 を指す。
   - ROADMAP の「状態」は、マージの PR で完了にする。
+  - 実装: STATUS.md の P4 の行・「今すぐできる」・T23・T24 を直した（T16・T17 は既に quickstart.md の 6 を指していた）。ROADMAP の F2 の「終わったときに見せられるもの」に、マージの前の分を quickstart の 1〜4 で確かめたことを書いた（「状態」は作業中のまま）。quickstart.md の 6 の 3 の期待を、`--check` の実際の画面の形に合わせた。
 - [ ] T071 （CI）gh で CI の手動の実行を起こす（ワークフロー「CI」、このブランチ）。
   - 流したコミットと結果（check・e2e・legacy-sql）を PR の説明に書く。
   - 起こせなければ、Nao に Actions の画面での実行を頼む。

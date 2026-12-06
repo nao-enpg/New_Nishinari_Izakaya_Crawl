@@ -14,7 +14,6 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -29,19 +28,14 @@ for (const pkg of ["wrangler", "zod"]) {
 const { runImport } = await import("./lib/import-main.ts");
 const { WRANGLER_LOG_DIR, runWrangler } = await import("./lib/wrangler.ts");
 const { readSecret } = await import("../legacy-db/lib/secret-prompt.ts");
+const { askLine } = await import("./lib/ask-line.ts");
 
 const code = await runImport(process.argv.slice(2), {
   cwd: root,
   env: process.env,
   print: (line) => console.log(line),
-  ask: async (question) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try {
-      return await rl.question(question);
-    } finally {
-      rl.close();
-    }
-  },
+  // 入力が閉じたら空の答えにする（待ったまま落ちない。lib/ask-line.ts）
+  ask: (question) => askLine(question),
   askSecret: (question) => readSecret(question),
   runWrangler: (args, { env, logName }) => runWrangler(args, { env, logName, logDir: join(root, WRANGLER_LOG_DIR), cwd: root }),
 });

@@ -46,7 +46,7 @@ pnpm exec wrangler d1 execute DB --local --command "PRAGMA foreign_key_check"
 ## 3. 取り込みの道具を合成の移行データで試す（任意。手元だけ）
 
 ```sh
-node scripts/seed/write-synthetic-dataset.ts .migration   # 合成の移行データとレポート（実データではない）
+node scripts/seed/write-synthetic-dataset.ts   # 合成の移行データとレポートを .migration/ に（実データではない。既にあれば止まる）
 pnpm migrate:import local --data
 pnpm migrate:import local --data   # 2回目も「一致」
 ```
@@ -99,11 +99,11 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
    pnpm migrate:import staging --check
    ```
 
-   期待: 次の項目が「OK」になる。
-   - 「接続」。
-   - 「テーブルを読める」。
-   - 「参照の検査の書き方（`pragma_foreign_key_check`）」。
-   - 「番号の記録を読める（`sqlite_sequence`）」。
+   期待: 画面に次のように出る（手元の D1 で試したときの形。staging は移行の前なので、件数は 0 で、DB の印は「なし」）。
+   - 「接続: できた」。
+   - 「テーブルを読める: 8 テーブル（…）」。
+   - 「参照の検査（pragma_foreign_key_check）: 違反 0」。
+   - 「番号の記録（sqlite_sequence）: 読める（… 行）」。
 
    後ろの2つが通れば、作り直しの決まった文（S-01、R-04）は、読む側では遠隔の D1 でも使える。通らなければ、画面の内容を Claude に渡す（別の書き方にする）。
 4. **T16・T17**（place_id の付与と取り込み。T24 のキーが要るので、1つの流れにまとめた）: 次を順に流す。

@@ -27,7 +27,10 @@
   - **ネストした書き込み**（親と子を一度に `create` するなど）も同じ。子の作成に失敗しても親の行が残る。
   - 原子性が必要な処理（並べ替え、削除、取り込み、親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。
 - **連鎖削除（`onDelete: Cascade`）を使わない**。子から親の順に `batch()` で削除する。D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため。
-- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。生成 SQL に親テーブルの `DROP TABLE` が含まれていたら手で直し、子の行と参照が変わらないことをローカルの D1 のテストで確かめる。
+- **D1 のマイグレーション**は `prisma migrate diff --from-schema <直前> --to-schema prisma/schema.prisma --script`（最初は `--from-empty`）で SQL を作り、`migrations/` に置いて `wrangler d1 migrations apply` で適用する。手順の正は `specs/002-data-migration/research.md` の R-03・R-04 と `docs/architecture.md` の 14 節。
+  - 生成 SQL にテーブルの作り直し（`DROP TABLE`）が含まれていたら、Prisma の SQL はそのまま使い、**前に1文、後ろに6文の決まった文**（`scripts/lib/redefine-guard.ts`。`withRedefineGuard()` で付けられる）を足す。前の文は番号の記録を取っておき、後ろの文はそれを戻し（消した番号を使わない）、参照の壊れがあればマイグレーションごと失敗させる。
+  - `node scripts/check-migrations.ts` で、スキーマとマイグレーションの食い違い・参照の動作（`ON DELETE NO ACTION` だけ）・作り直しの決まった文を確かめる（CI の `check` でも流れる）。
+  - 作り直しのマイグレーションを足す機能は、`test/helpers/migrate-to.ts` でその直前の版まで当てて合成の行を入れ、残りを当てて、行の数・子の行が指す親・`PRAGMA foreign_key_check`・番号の記録が変わらないことを、ローカルの D1 のテスト（`test/db/migrations.test.ts` に倣う）で確かめる。
   - **migrate diff は、schema engine が失敗しても、エラーを出さずに空の出力で正常終了することがある**（`prisma.config.ts` に `datasource` が無いとき、`PRISMA_SCHEMA_ENGINE_BINARY` を付けたとき。2026-12-06 に確かめた）。出力が空でないこと（`CREATE`・`ALTER` などがあること）を必ず確かめる。接続はしないので、`datasource` の URL はローカルの SQLite のファイル（例: `file:./prisma/dev.db`）でよい。
 - **データの取り込みは upsert のみ**。同じ入力で何度流しても同じ結果にする（行のキーは旧番号か place_id）。全削除して入れ直さない。
 - **店名検索は LIKE のワイルドカード（`%` と `_`）をエスケープし、前後の空白を除く**（現行の ransack と同じ）。Prisma の `contains` はエスケープしない。
@@ -64,6 +67,11 @@ pnpm test:e2e                             # E2E（Playwright。E2E 用のビル�
 pnpm screenshots                          # 画面の撮影（specs/<機能>/screenshots/ に JPEG。保存先は SCREENSHOTS_DIR）
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm exec prisma generate
+node scripts/check-migrations.ts          # スキーマとマイグレーションの食い違い・参照の動作・作り直しの決まった文（prisma generate の後）
+pnpm db:seed                              # 手元の D1 に合成データを入れる（何度流しても同じ結果。staging・本番では止まる）
+pnpm db:reset                             # 手元の D1 を消して作り直し、マイグレーションと合成データを入れる（pnpm dev を止めてから）
+pnpm migrate:places                       # 店に place_id を付ける（Nao の PC。サーバー用キーが要る。scripts/migrate/README.md）
+pnpm migrate:import <local|staging|production> --data --places   # 移行データと店の確認のテーブルを D1 に取り込む（Nao の PC。同上）
 ```
 
 ## デプロイ

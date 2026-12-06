@@ -1,26 +1,25 @@
-# 移行の下準備（工程計画 P2）
+# 移行の道具（工程計画 P2・F2）
 
 旧 DB（Rails 版、Koyeb の PostgreSQL）のデータを、新しい DB（D1）に移すための道具。
 スクリプトは Node でそのまま動く TypeScript（型の注釈を取り除いて実行する機能を使う。ビルドは要らない）。このリポジトリは Node 26.14 以降を指定している（スクリプト自体は 22.18 以降で動く）。
 
+設計と理由は `specs/002-data-migration/`（research.md の S-02〜S-05・S-08、contracts/ の `migrate-import.md`・`izakaya-places-table.md`）。
+
 ## 流れ
 
-| 段階 | 道具 | 出力 | 状態 |
+| 段階 | コマンド | 出力（すべて `.migration/` の下） | いつ |
 | --- | --- | --- | --- |
-| 1. 旧 DB から書き出す | `scripts/legacy-db/export.ts` | `.migration/legacy-export/*.csv`（**個人データを含む**） | できた |
-| 2. 保存済みリストと突き合わせる | `match-takeout.ts` | `.migration/izakaya-match.csv`（Nao が確認する表） | できた |
-| 3. 移行データを作る | `build-dataset.ts` | `.migration/dataset.json`（**個人データを含む**）と、件数のレポート | できた |
-| 4. 店に place_id を付ける | （これから） | 突き合わせ表に place_id を足す | 技術検証 e（Places API）の後 |
-| 5. D1 に取り込む | （これから） | `batch()` による upsert | F2 でスキーマが決まってから |
+| 1. 旧 DB から書き出し、移行データを作る | `pnpm migrate:local` | `legacy-export/*.csv`・`dataset.json`（**個人データを含む**）、`dataset-report.json`（件数だけ） | T17 の前と P7 の前 |
+| 2. 店に place_id を付ける | `pnpm migrate:places` | `izakaya-places.csv`（店の確認のテーブル。個人データを含まない） | 1 の後。新しい店を足したとき |
+| 3. D1 に取り込む | `pnpm migrate:import <local\|staging\|production> --data --places` | 取り込みの SQL（`import-<対象>.sql`）と wrangler の出力（`logs/`）。成功したら消すか聞かれる | T17（staging）と P7（本番） |
+| 4. 片付け | （手で消す） | | 使い終わったら |
 
-`.migration/` は git が無視する。個人データを含むファイルは、ここ（またはリポジトリの外）にだけ置き、使い終わったら削除する。
-`export.ts` と `build-dataset.ts` は、git で管理される場所には書き出さない（止まる）。
+- `.migration/` は git が無視する。個人データを含むファイルは、ここ（またはリポジトリの外）にだけ置き、使い終わったら消す。道具は、git で管理される場所には書き出さない（止まる）。
+- **実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。要るのは Git と Node（26.14 以降）と pnpm だけで、Windows の PowerShell・Mac・Linux のどれでも同じコマンドで動く（psql は要らない）。このリポジトリは public なので、GitHub Actions では動かさない。
+- 画面に出るのは件数・番号・合否・理由だけ。**画面の内容と店の確認のテーブルは Claude に渡してよい**。`legacy-export/`・`dataset.json`・`import-*.sql`・`logs/` はメールアドレスや名前を含みうるので、人に渡さない。
+- テイクアウトの保存済みリストとの突き合わせ（`match-takeout.ts`）は、2026-12-06 にやめた（今のテイクアウトに書き出す機能が無い。research.md S-08）。
 
-**実行するのは Nao の PC**（2026-12-04 決定。個人データを手元から出さない）。要るのは Git と Node（26.14 以降。このリポジトリの指定）と pnpm だけで、Windows の PowerShell・Mac・Linux のどれでも同じコマンドで動く（psql は要らない）。このリポジトリは public なので、GitHub Actions では書き出さない。
-
-## まとめて実行する（Nao の PC）
-
-### 準備（最初の1回だけ）
+## 準備（最初の1回だけ）
 
 **Windows**（PowerShell。スタートメニューから「Windows PowerShell」を開く。「管理者として実行」ではなく普通に開く）
 
@@ -55,24 +54,123 @@
 
 **Mac・Linux**: Node 26.14 以降と pnpm 12.26.0 を入れ、clone して `pnpm install` を実行する。
 
-### 実行
-
-1〜3 は、次の1つのコマンドでまとめて実行できる。
+毎回、始める前にリポジトリのフォルダで次を流す。
 
 ```powershell
 cd ~\New_Nishinari_Izakaya_Crawl
 git pull
-pnpm migrate:local "<テイクアウトの 保存済み\リスト名.csv>"
+pnpm install
 ```
 
-- CSV の場所は、`pnpm migrate:local ` まで打ったあと、エクスプローラーから CSV を PowerShell の画面へドラッグ＆ドロップすると入る。
+## 1. 旧 DB から書き出し、移行データを作る（`pnpm migrate:local`）
+
+```powershell
+pnpm migrate:local
+```
+
 - 旧 DB の接続文字列（Koyeb の画面にある `postgres://…`）は、実行中に聞かれる。貼り付けて（Ctrl+V か右クリック）Enter。何も表示されないが、受け付けている。画面にも履歴にも残らない。
-- 旧 DB には、読み取り専用のトランザクションで接続する（`export.sql`。書き込みの文が入っていれば、接続する前に止まる）。TLS の証明書も確かめる。
+- 旧 DB には、読み取り専用のトランザクションで接続する（`scripts/legacy-db/export.sql`。書き込みの文が入っていれば、接続する前に止まる）。TLS の証明書も確かめる。
+- 出力: `.migration/legacy-export/`（旧 DB の書き出し）、`.migration/dataset.json`（移行データ）、`.migration/dataset-report.json`（件数・移さなかった行・新しい番号の振り始め。個人データを含まない）。
+- 画面には、件数・直した行・移さなかった行・新しい番号の振り始め・確認が要ることを、番号だけで出す。
 
-終わったら、画面の内容と `.migration/izakaya-match.csv` を Claude に渡す（どちらも個人データを含まない）。
-`.migration/legacy-export/` と `.migration/dataset.json` はメールアドレスを含むので、人に渡さない。
+中で動くのは、次の2つ（個別に動かすこともできる）。
 
-### うまくいかないとき
+```sh
+node scripts/legacy-db/export.ts .migration/legacy-export         # 環境変数 LEGACY_DATABASE_URL があればそれを使う
+node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .migration/dataset.json
+```
+
+- 書き出さない列: Google 由来の列（formatted_address・lat・lng・photo_reference・image・opening_hours）、パスワードの列（crypted_password・salt）。
+- 日時は UTC の ISO 8601、NULL は `\N`。`sequences.csv` には各テーブルのシーケンスの値が入る（新しい番号の振り始めに使う）。
+
+変換の決まり（`lib/dataset.ts`。根拠は plan.md の P2、`docs/legacy/data.md`、差分台帳）
+
+- 店・旅程表・ユーザー・お気に入り・旅程表の店の番号と、作成日時を引き継ぐ。
+- 新しい番号は、旧番号の最大値とシーケンスの値の大きい方の続きから振る（欠番は再利用しない）。
+- `authentications.uid`（Google アカウントの ID）を、ユーザーの `googleSub` にする。1人に複数あれば最初の1件だけを使う。
+- メールアドレスは移行データに残るが、取り込みは読まない（D1 に入れない。C-018）。
+- 店名とタグ名の前後の空白を除く。空の紹介文は NULL にする。旧 URL は `legacyUrl` として残し、CID を取り出す（どちらも place_id の照合にだけ使い、D1 には移さない。C-004）。
+- タグの表示順は旧番号の順。
+- 旅程表の店の並び順は、`row_order` の順に 0, 1, 2… と振り直す。NULL は最後、同じ値と NULL どうしは番号順（現行と同じ）。
+- 公開設定の NULL は非公開にする。
+- お気に入りと、店とタグの組の重複は1件にまとめる（番号の小さい方を残す）。親の無い行は移さない。
+- 値を変えずに移し、警告だけ出すもの: 旅程表名が空（D-015）、同じ店を同じ旅程表に重ねたもの（D-014）、同じ名前のタグ。
+
+2026-12-04 の旧 DB の調査（`docs/legacy/db-survey.md`）では、重複・孤立・NULL の並び順は 0 件だった。
+
+## 2. 店に place_id を付ける（`pnpm migrate:places`）
+
+```powershell
+pnpm migrate:places
+```
+
+- サーバー用の Places API キーを画面で聞かれる（staging の secret `PLACES_SERVER_KEY` と同じもの。T24）。表示しない・保存しない。環境変数 `PLACES_SERVER_KEY` があればそれを使う。
+- 移行データの店ごとに、Google で place_id を探し、`確定` と `要確認: <理由>` に振り分けて、`.migration/izakaya-places.csv`（店の確認のテーブル）に書く。前のテーブルは `izakaya-places.csv.bak` に残す。
+- もう一度動かすと、place_id が空の行だけを探し直す（Nao が書いた place_id と `なし` の行は探さない）。
+- 画面には件数だけを出す。
+
+### テーブルを Excel で直す
+
+1. `.migration/izakaya-places.csv` を Excel で開く（BOM 付きの UTF-8 なので、そのまま開ける）。
+2. 直すところ（列の名前は変えない。順は変えてよい）:
+   - **`要確認` の店の `place_id`**: `候補1のリンク`〜`候補3のリンク` と `旧の店のリンク` を開いて同じ店か確かめ、合う候補の place_id を `place_id` の欄に写す。どれでもなければ、Google マップで調べて書く。付けないと決めたら `なし`。空のままは「未定」（取り込みで変えない）。
+   - **`非表示`**: 載せない店に `1`。
+   - **新しい店**（旧サイトの停止の後に増えた店）: 行を足し、`番号` は空のまま、`店名`（必須）・`店のリンク`（Google マップの共有のリンク）・`紹介文`・`タグ`（今あるタグの名前を `、` で区切る）を書く。足したら、もう一度 `pnpm migrate:places` を流す（リンクから place_id を探す）。
+3. 「名前を付けて保存」で、ファイルの種類を **「CSV UTF-8（コンマ区切り）」** にして保存する。
+4. **保存したら Excel を閉じる**。開いたままだと、`pnpm migrate:places` がテーブルを書けずに止まる（Windows のファイルのロック）。
+
+列の意味と、道具の振る舞いの細かいところは `specs/002-data-migration/contracts/izakaya-places-table.md`。テーブルは個人データを含まないので、迷ったら Claude に渡して相談してよい。
+
+## 3. D1 に取り込む（`pnpm migrate:import`）
+
+| 対象 | 書く先 |
+| --- | --- |
+| `local` | 手元で試す D1（`.migration/local-d1`。道具がマイグレーションも当てる。`pnpm dev` の D1 とは別） |
+| `staging` | staging の D1（対象の名前を打ち直して確かめる） |
+| `production` | 本番の D1（P7 で使う。同上） |
+
+- 何を取り込むかを指定する: `--data`（移行データ）、`--places`（店の確認のテーブル）。両方を付けると、1つのまとまりで両方を取り込む。
+- ファイル全体が1つのまとまりで当たるので、途中で止まっても何も書かれていない。原因を直して、同じコマンドを流し直せばよい。
+- 取り込みの後に、件数と組を移行データ・テーブルと突き合わせて、テーブルごとに「一致・不一致」を出す。
+- 止まった理由と、すること: `specs/002-data-migration/contracts/migrate-import.md` の「止まる理由」。
+
+### Cloudflare の API トークンを作る（T23。staging・production に書くとき）
+
+D1 の編集だけができる、期限つきのトークンを作る（`wrangler login` は使わない。アカウントのほぼ全部を触れるトークンが PC に残るため。research.md S-03）。
+
+1. Cloudflare のダッシュボードで、右上の人のアイコン →「プロフィール」→「API トークン」→「トークンを作成する」。
+2. 「カスタムトークンを作成する」の「始める」を押す。
+3. 名前: 例「D1 移行（staging）」。
+4. 権限: 「アカウント」・「D1」・「編集」の1行だけ。
+5. アカウントリソース: 「含む」・Nao のアカウント。
+6. TTL（有効期限）: 取り込みの日から数日後まで（P7 では作り直す）。
+7. 「概要に進む」→「トークンを作成する」。表示されたトークンは、その画面でしか見られない。**チャットにも、ファイルにも貼らない**（使うときは、取り込みの道具が画面で聞く）。
+8. アカウント ID は、ダッシュボードの「Workers & Pages」の右側（または、アカウントのホーム）にある。秘密ではないが、リポジトリには書かない。
+
+取り込みの道具は、トークンとアカウント ID を画面で聞く（トークンは表示しない）。環境変数 `CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID` があればそれを使う。どちらも wrangler にだけ渡し、ファイルに書かない。権限が足りないと出たら、画面の内容を Claude に渡す（足りない権限の名前を wrangler が出す）。
+
+### 流す順（staging。T17）
+
+```powershell
+pnpm migrate:import staging --check                                    # 何も書かずに、接続と読めることを確かめる
+pnpm migrate:import staging --data --places --rehearse-failure         # 失敗の練習（最初に1回）。わざと失敗し、件数が前と同じことを確かめる
+pnpm migrate:import staging --data --places                            # 取り込む
+```
+
+- `--places` のテーブルが途中でも、取り込んでよい（`--data` だけでもよい）。テーブルを直したら、後から `--places` だけで反映できる。
+- 公開の後に店を足す・非表示を変えるときは、`--places` だけを使う（移行データは使わない）。
+- 時々 `pnpm migrate:import <対象> --check` を流すと、place_id の確認で問題のある店（Google に無い・ほかの店とぶつかる）の数と番号が出る。
+- 手元で試すときは、合成の移行データ（`node scripts/seed/write-synthetic-dataset.ts`。実データがあるときは止まる）で `pnpm migrate:import local --data` を流す。
+
+## 4. 片付け
+
+使い終わった `.migration/` のファイルを消す。
+
+| 消すもの | 残してよいもの |
+| --- | --- |
+| `legacy-export/`・`dataset.json`（メールアドレスを含む）、`import-*.sql`・`logs/`（名前などを含みうる）、`local-d1/` | `dataset-report.json`（P7 の突き合わせで使う。件数だけで、個人データを含まない。P7 まで残してよい）、`izakaya-places.csv` と `.bak`（店を足すときに使う。個人データを含まない） |
+
+## うまくいかないとき
 
 | 画面のメッセージ | すること |
 | --- | --- |
@@ -82,78 +180,20 @@ pnpm migrate:local "<テイクアウトの 保存済み\リスト名.csv>"
 | `password authentication failed` | 接続文字列のコピー間違い。Koyeb の画面からコピーし直す |
 | `self-signed certificate`、`unable to verify` などの証明書のエラー | 接続文字列の末尾に `&sslmode=no-verify`（`?` が無ければ `?sslmode=no-verify`）を付けて貼り直す。暗号化はしたまま、証明書の確認だけを省く（旧 DB の調査で使った psql と同じ） |
 | `timeout`、`ECONNREFUSED` など | Koyeb の画面で、DB が動いているか確かめる |
+| 「Excel でテーブルを閉じてから、もう一度動かしてください」 | Excel を閉じてから流し直す（テーブルは変わっていない） |
+| 「CSV UTF-8 で保存し直す」 | Excel で「CSV UTF-8（コンマ区切り）」を選んで保存し直す |
+| キーが拒まれた | Google Cloud で、サーバー用キーの API の制限（Places API (New)）と課金を確かめる |
+| 権限が無い・届かない（取り込み） | トークンの権限（D1 の編集）、アカウント ID、トークンの期限を確かめる |
 
-どれにも当たらなければ、画面の内容を Claude に貼る。接続文字列そのものは画面に出ないが、エラーの文にホスト名や DB のユーザー名が入ることがあるので、貼る前にその部分を `***` に置き換える。
-
-## 1. 旧 DB から書き出す
-
-```sh
-node scripts/legacy-db/export.ts .migration/legacy-export   # 接続文字列は実行中に聞かれる（環境変数 LEGACY_DATABASE_URL があればそれを使う）
-```
-
-- 読み取り専用のトランザクションで、全テーブルを同じ時点のデータとして書き出す（`export.sql`）。
-- 書き出さない列: Google 由来の列（formatted_address・lat・lng・photo_reference・image・opening_hours）、パスワードの列（crypted_password・salt）。
-- 日時は UTC の ISO 8601、NULL は `\N`。`sequences.csv` には各テーブルのシーケンスの値が入る（新しい番号の振り始めに使う）。
-
-## 2. 保存済みリストと突き合わせる
-
-Google テイクアウトで「保存済み」を選んで書き出すと、リスト1つにつき CSV が1つできる。西成のリストの CSV を指定する。
-
-```sh
-node scripts/migrate/match-takeout.ts \
-  --legacy .migration/legacy-export \
-  --takeout "<テイクアウトの 保存済み/リスト名.csv>" \
-  --out .migration/izakaya-match.csv
-```
-
-- 照合は、まず URL の CID（店ごとの Google の番号）で、見つからなければ店名（全角・半角、大文字・小文字、空白の違いを無視）で行う。
-- 表は BOM 付きの UTF-8 なので、Excel でもそのまま開ける。リストのメモ・コメントは表に出さない。
-
-| 列 | 内容 |
-| --- | --- |
-| `status` | 下の表のどれか |
-| `legacy_id` / `legacy_name` | 旧 DB の店の番号と店名 |
-| `saved_index` / `saved_title` | 保存済みリストの何件目かと、そこでの店名 |
-| `cid` | 店の CID |
-| `name_differs` | 旧 DB とリストで店名が違えば `yes`（どちらの表記にするか Nao が決める） |
-| `remarks` | 確認が要る理由 |
-
-| `status` | 意味 | Nao がすること |
-| --- | --- | --- |
-| `cid` | CID が一致した | `name_differs` が `yes` の店だけ、店名の表記を決める |
-| `name` | CID では見つからず、店名が一致した | 同じ店か確かめる |
-| `ambiguous` | 店名が一致する候補が複数ある | どれか選ぶ（候補は `remarks` と、`saved_only` の行の `remarks` にある） |
-| `legacy_only` | 旧 DB にだけある（リストから外れた店） | 非表示にするか決める（ページの扱いは F4 の clarify） |
-| `saved_only` | リストにだけある | 新しい店として載せるか決める（番号は旧番号の続きから振る） |
-
-## 3. 移行データを作る
-
-```sh
-node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .migration/dataset.json
-```
-
-画面には、件数・直した行・移さなかった行・新しい番号の振り始め・確認が要ることを、番号だけで出す（名前やメールアドレスは出さない）。
-
-変換の決まり（`lib/dataset.ts`。根拠は plan.md の P2、`docs/legacy/data.md`、差分台帳）
-
-- 店・旅程表・ユーザー・お気に入り・旅程表の店の番号と、作成日時を引き継ぐ。
-- 新しい番号は、旧番号の最大値とシーケンスの値の大きい方の続きから振る（欠番は再利用しない）。
-- `authentications.uid`（Google アカウントの ID）を、ユーザーの `googleSub` にする。1人に複数あれば最初の1件だけを使う。
-- 店名とタグ名の前後の空白を除く。空の紹介文は NULL にする。旧 URL は `legacyUrl` として残し、CID を取り出す（どちらも突き合わせにだけ使い、D1 には移さない。C-004、2026-12-05 に決定）。
-- タグの表示順は旧番号の順。
-- 旅程表の店の並び順は、`row_order` の順に 0, 1, 2… と振り直す。NULL は最後、同じ値と NULL どうしは番号順（現行と同じ）。
-- 公開設定の NULL は非公開にする。
-- お気に入りと、店とタグの組の重複は1件にまとめる（番号の小さい方を残す）。親の無い行は移さない。
-- まだ決まっていないものは値を変えずに移し、警告だけ出す: 旅程表名が空（D-015）、同じ店を同じ旅程表に重ねたもの（D-014）、同じ名前のタグ。
-
-2026-12-04 の旧 DB の調査（`docs/legacy/db-survey.md`）では、重複・孤立・NULL の並び順は 0 件だった。実データでは、直す行・移さない行はほとんど出ない見込み。
+どれにも当たらなければ、画面の内容を Claude に貼る。接続文字列・トークン・キーは画面に出ないが、エラーの文にホスト名や DB のユーザー名が入ることがあるので、貼る前にその部分を `***` に置き換える。
 
 ## テスト
 
 ```sh
-pnpm test:scripts                                  # 突き合わせと変換（合成データ。CI でも動く）
+pnpm test:scripts                                  # 移行データ・place_id の付与・取り込みの道具（合成データ。CI でも動く）
+pnpm test                                          # 上に加えて、取り込みの SQL を手元の D1 に当てるテスト（workerd）
 TEST_DATABASE_URL='postgres://…/postgres' scripts/legacy-db/test-export.sh   # export.sql と export.ts（手元の PostgreSQL。CI でも動く）
 ```
 
 - `test/fixtures/legacy-export/` は、合成データ（`scripts/legacy-db/fixture.sql`。実データではない）を `export.sql` で書き出したもの。`export.sql` か `fixture.sql` を変えたら、`UPDATE=1` を付けて `test-export.sh` を実行し、作り直す。
-- Takeout の CSV の形式は、Google の「Saved Schema Reference」（Data Portability API）による。実物で列の名前が違えば、`lib/takeout.ts` を直す。
+- テストは実データを使わない（Google への問い合わせは差し替える）。
