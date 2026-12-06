@@ -77,8 +77,24 @@ model User {
   updatedAt DateTime   @map("updated_at")
   plans     Plan[]
   favorites Favorite[]
+  sessions  Session[]
 
   @@map("users")
+}
+
+/// ログインのセッション（F3。specs/003-auth-mypage の data-model.md の sessions、research.md R-02）。セッション ID そのものは持たない
+model Session {
+  /// セッション ID の SHA-256（16進の 64 文字）
+  idHash    String   @id @map("id_hash")
+  userId    Int      @map("user_id")
+  createdAt DateTime @map("created_at")
+  /// 有効期限。最後に使ってから 30 日（延長は 1 日に 1 回まで）
+  expiresAt DateTime @map("expires_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([userId], map: "sessions_user_id_idx")
+  @@index([expiresAt], map: "sessions_expires_at_idx")
+  @@map("sessions")
 }
 
 /// 旅程表

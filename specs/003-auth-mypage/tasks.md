@@ -146,8 +146,8 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for Foundational（後半。先に書き、失敗することを確かめる）
 
-- [ ] T018 [P] sessions テーブルのテストを足す `test/db/migrations.test.ts`（data-model.md の sessions）。列（`sessions.id_hash`・`sessions.user_id`・`sessions.created_at`・`sessions.expires_at`）、索引2つ、`user_id` の参照が `ON DELETE NO ACTION`、`users` の列が変わらないこと。
-- [ ] T019 [P] 紐付けとセッションの作成のテストを書く `test/db/login.test.ts`（ローカルの D1。contracts/session.md の「紐付けとセッションの作成」、research.md R-01、SC-001）。
+- [X] T018 [P] sessions テーブルのテストを足す `test/db/migrations.test.ts`（data-model.md の sessions）。列（`sessions.id_hash`・`sessions.user_id`・`sessions.created_at`・`sessions.expires_at`）、索引2つ、`user_id` の参照が `ON DELETE NO ACTION`、`users` の列が変わらないこと。
+- [X] T019 [P] 紐付けとセッションの作成のテストを書く `test/db/login.test.ts`（ローカルの D1。contracts/session.md の「紐付けとセッションの作成」、research.md R-01、SC-001）。
   - テストで入れた合成の旧ユーザー（`synthetic-user-0001` など3人）の全員が、それぞれ同じ番号でログインし、名前は変わらず、ユーザーの数も増えない（SC-001）。
   - 新しい人は新しい番号で、名前は Google の名前（T013 で切ったもの）。
   - 名前の無い新しい人は `no_name` で、ユーザーもセッションも残らない。名前の無い旧ユーザーはログインできる。
@@ -174,12 +174,12 @@ description: "Task list for F3 認証とマイページ"
 
 ### Implementation for Foundational（後半）
 
-- [ ] T023 sessions テーブルを足す（data-model.md の sessions の `sessions.id_hash`・`sessions.user_id`・`sessions.created_at`・`sessions.expires_at`、research.md R-02）。
+- [X] T023 sessions テーブルを足す（data-model.md の sessions の `sessions.id_hash`・`sessions.user_id`・`sessions.created_at`・`sessions.expires_at`、research.md R-02）。
   - `prisma/schema.prisma` に `Session`（`@@map("sessions")`、関係は `onDelete: NoAction, onUpdate: NoAction`）と `User.sessions` を足す。
   - `migrations/0002_sessions.sql` を `pnpm exec prisma migrate diff --from-schema <直前のスキーマ（git show HEAD:prisma/schema.prisma を一時のファイルに）> --to-schema prisma/schema.prisma --script` で作る。出力に `CREATE TABLE "sessions"` があることを確かめる（CLAUDE.md。空の出力で正常終了することがある）。
   - 出力に `DROP TABLE` があれば、止めて報告する（作り直しは無い見込み。research.md の実験 2）。
   - `node scripts/check-migrations.ts` と T018 が通ることを確かめる。`pnpm db:reset` で手元の D1 に当たることも確かめる。
-- [ ] T024 紐付けとセッションの作成を作る `app/lib/auth/login.server.ts`（T019 を通す。contracts/session.md の SQL のとおり、1つの `env.DB.batch()`。data-model.md の `users.name`・`users.google_sub`・`users.created_at`・`users.updated_at`・`sessions.*`）。日時は `app/lib/db-datetime.ts` の `toDbDateTime`。
+- [X] T024 紐付けとセッションの作成を作る `app/lib/auth/login.server.ts`（T019 を通す。contracts/session.md の SQL のとおり、1つの `env.DB.batch()`。data-model.md の `users.name`・`users.google_sub`・`users.created_at`・`users.updated_at`・`sessions.*`）。日時は `app/lib/db-datetime.ts` の `toDbDateTime`。
 - [ ] T025 セッションの読み取り・延長・削除を作る `app/lib/auth/session.server.ts` と `app/lib/auth/user-context.ts`（T020 を通す。`userContext` は `{ id: number; name: string } | null`。data-model.md の 6）。
 - [ ] T026 root の middleware を直す `app/root.tsx`（T021 を通す）。
   - セッションの middleware を、フラッシュの middleware の前に置く。

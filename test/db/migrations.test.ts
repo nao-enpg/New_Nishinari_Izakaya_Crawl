@@ -197,3 +197,61 @@ describe("テーブルの作り直しの決まった文（シナリオ 5、FR-01
     for (const temp of ["_seq_keep", "_fk_guard", "new_plans"]) expect(names).not.toContain(temp);
   });
 });
+
+// F3 の sessions テーブル（specs/003-auth-mypage の data-model.md の sessions、research.md R-02）。
+// 全部のマイグレーションを当てた env.DB の定義を読む。作り直しは無いので、users の列は F2 のままであること
+describe("sessions テーブル（F3。data-model.md の sessions、research.md R-02）", () => {
+  type Column = { name: string; type: string; notnull: number; pk: number };
+
+  async function columns(table: string): Promise<Column[]> {
+    return (
+      await env.DB.prepare(`SELECT "name", "type", "notnull", "pk" FROM pragma_table_info(?) ORDER BY "cid"`).bind(table).all<Column>()
+    ).results;
+  }
+
+  it("列は id_hash・user_id・created_at・expires_at で、id_hash が主キー", async () => {
+    expect(await columns("sessions")).toEqual([
+      { name: "id_hash", type: "TEXT", notnull: 1, pk: 1 },
+      { name: "user_id", type: "INTEGER", notnull: 1, pk: 0 },
+      { name: "created_at", type: "DATETIME", notnull: 1, pk: 0 },
+      { name: "expires_at", type: "DATETIME", notnull: 1, pk: 0 },
+    ]);
+  });
+
+  it("索引は sessions_user_id_idx（user_id）と sessions_expires_at_idx（expires_at）", async () => {
+    const indexes = (
+      await env.DB.prepare(`SELECT "name" FROM pragma_index_list('sessions') WHERE "origin" = 'c' ORDER BY "name"`).all<{ name: string }>()
+    ).results.map((r) => r.name);
+    expect(indexes).toEqual(["sessions_expires_at_idx", "sessions_user_id_idx"]);
+    for (const [index, column] of [
+      ["sessions_user_id_idx", "user_id"],
+      ["sessions_expires_at_idx", "expires_at"],
+    ] as const) {
+      const cols = (await env.DB.prepare(`SELECT "name" FROM pragma_index_info(?) ORDER BY "seqno"`).bind(index).all<{ name: string }>()).results;
+      expect(cols.map((c) => c.name), index).toEqual([column]);
+    }
+  });
+
+  it("user_id の参照は users.id で、ON DELETE NO ACTION・ON UPDATE NO ACTION", async () => {
+    const fks = (
+      await env.DB.prepare(`SELECT "table", "from", "to", "on_update", "on_delete" FROM pragma_foreign_key_list('sessions')`).all()
+    ).results;
+    expect(fks).toEqual([{ table: "users", from: "user_id", to: "id", on_update: "NO ACTION", on_delete: "NO ACTION" }]);
+  });
+
+  it("users の列は F2 のまま変わらない", async () => {
+    expect((await columns("users")).map((c) => c.name)).toEqual(["id", "name", "google_sub", "created_at", "updated_at"]);
+  });
+
+  it("migrations/ の2つ目が sessions を作り、F2 の0001の後に当てても行の数と参照が変わらない", async () => {
+    await resetMigrationTestDb(db);
+    await migrateTo(db, 1);
+    await seed();
+    const before = await counts();
+    await migrateRest(db);
+    expect(await counts()).toEqual(before);
+    expect(await fkViolations()).toEqual([]);
+    expect(await tableNames()).toContain("sessions");
+    expect(await appliedMigrations()).toEqual(env.TEST_MIGRATIONS.map((m) => m.name));
+  });
+});
