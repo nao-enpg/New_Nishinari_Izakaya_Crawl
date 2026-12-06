@@ -60,10 +60,11 @@ description: "Task list for F2 データ層と移行"
 
 **Purpose**: S-05 の前提（T13 の残り）を確かめ、使わなくなった道具を消し、設定と型の土台をそろえる
 
-- [ ] T001 （Nao）T13 の残りのため、サーバー用の Places API キー（T24 と同じもの。Places API (New) だけに制限）を、Claude が出す登録のフォームに入れる。
-  - Claude は先に get_environment で、この作業環境の environment を確かめる。
-  - フォームは request_credential で出す（host `places.googleapis.com`、ヘッダー `X-Goog-Api-Key`）。
-  - 値はチャットに貼らない。
+- [ ] T001 （Nao）T13 の残りのため、サーバー用の Places API キー（T24 と同じもの。Places API (New) だけに制限）を、Claude の作業環境の設定に入れる。
+  - 入れる場所: セッションのタイトルバーのクラウド環境のメニュー → environment「new_nishinari_izakaya_crawl」の Edit → Network secrets。host は `places.googleapis.com`、ヘッダーは `X-Goog-Api-Key`。
+  - Claude が出す登録のフォームは使えない（`Authorization: Bearer` 以外のヘッダーでは保存できない。2026-12-06 に確かめた）。
+  - この environment は Nao 個人のもので、Places API のホストには今も届く（キーなしで Google の 403 が返ることを確かめた）。届く先を足す承認は要らない。
+  - 値はチャットに貼らない。入れたら、チャットで知らせる（今のセッションで効かなければ、新しいセッションで T002 から続ける）。
 - [ ] T002 T13 の残り: 作業環境から Text Search (New) を数件呼び、候補の `googleMapsUri` に `cid=` が入るかを確かめる（quickstart.md の 5、research.md S-05）。
   - 範囲: 西成区とそのまわりの矩形（`locationRestriction`）。
   - `textQuery`: 「居酒屋」など一般の語（実データの店名は使わない）。

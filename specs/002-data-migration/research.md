@@ -299,7 +299,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 
 ## Open Questions
 
-- T13 の残り（`googleMapsUri` に CID が入るか）は、実装の前に Claude の作業環境から数件の Text Search で確かめる（キーは登録のフォームで Nao が入れる。T24 と同じキーでよい）。結果で S-05 の照合の段が働くかが決まる（道具の作りは変わらない）。
+- T13 の残り（`googleMapsUri` に CID が入るか）は、実装の前に Claude の作業環境から数件の Text Search で確かめる（キーは Nao が作業環境の設定の Network secrets に入れる。登録のフォームは `X-Goog-Api-Key` のヘッダーで保存できない。T24 と同じキーでよい）。結果で S-05 の照合の段が働くかが決まる（道具の作りは変わらない）。
 - 遠隔の D1 での確かめ: `pragma_foreign_key_check` のテーブルの形、番号の記録（`sqlite_sequence`）を読めること、D1 の編集だけのトークンで読めることは、マージの後に `pnpm migrate:import staging --check`（読むだけ）で確かめる。`--file` での書き込みは T17 で初めて当たる（失敗すれば元に戻る）。番号の記録を**書けるか**は、`--rehearse-failure` の SQL に、番号の記録を同じ値で書き直す文を入れて確かめる（失敗の理由が、わざと入れた検査でなく「権限が無い」なら、書けないと分かる）。書けなければ、取り込みの番号を上げる文と、作り直しの決まった文（R-04）を、「取っておいた番号の仮の行を入れて消す」形に替える（S-04）。実データでは、番号を上げる文は入らない見込み。
 - 取り込みの API の原子性は、wrangler の表示と文書による。テスト（`batch()`）とは当て方が違うので、T17 の最初に `pnpm migrate:import staging --data --places --rehearse-failure`（取り込みの SQL の最後にわざと失敗する文を足して当て、件数が前と変わらないことを確かめる）を一度流す（quickstart の 6）。
 

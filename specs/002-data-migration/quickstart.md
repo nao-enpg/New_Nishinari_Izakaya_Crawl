@@ -73,7 +73,7 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
 
 ## 5. 実装の前（tasks の最初に入れる）
 
-- **T13 の残り**（Claude。Nao はキーを登録のフォームに入れる）:
+- **T13 の残り**（Claude。Nao はキーを作業環境の設定の Network secrets に入れる。tasks の T001）:
   - Claude の作業環境から、数件の Text Search を呼ぶ。
   - `googleMapsUri` に `cid=` が入るかを確かめる。
   - 結果は research.md S-05 と STATUS.md に書く。

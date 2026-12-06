@@ -97,7 +97,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
 | 関門1の印 | Nao | F2 のチェックリスト（22 項目）に、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) の本文で印を付ける（チャットで「全部 ok」でもよい） |
-| T13 の残り | Claude（Nao はキーを登録のフォームに入れる） | F2 の tasks の T001〜T003。Text Search の `googleMapsUri` に CID（`cid=`）が入るかを、作業環境から数件で確かめる。F2 の実装の前に行う（結果で S-05 の自動の照合が働くかが決まる） |
+| T13 の残り | Claude（Nao はキーを作業環境の設定に入れる。下の「決まったこと」の T13） | F2 の tasks の T001〜T003。Text Search の `googleMapsUri` に CID（`cid=`）が入るかを、作業環境から数件で確かめる。F2 の実装の前に行う（結果で S-05 の自動の照合が働くかが決まる） |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
 - T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。
@@ -143,7 +143,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
     - ブラウザ用キーを、staging の Worker の secret `MAPS_BROWSER_KEY` に Nao が入れた（値はリポジトリとチャットに書かない）。
     - Identity Platform にアップグレードされていないことは、Nao が Firebase の画面で確かめる（アップグレードすると Spark では1日 3,000 人までになる。plan.md 第1章）。
 - **T12**: `poc/local` はマイグレーションを含むので staging に出さない。試作用のブランチ `poc/staging`（マイグレーションを含めない）は、2026-12-05 に Cloudflare の準備のセッションが main から切って作った（`/poc/auth` と `/poc/auth/verify`。D1 もセッションも使わず、ID トークンの検証の結果の形だけを画面に出す。メール・uid・Google の ID・トークンは返さず、ログにも出さない。`/__/auth/*` を `nishinari-stg.firebaseapp.com` へ中継する）。同じ日に、メインのセッションが main（F1）を取り込んだ（`2644879`。`/__/auth/*` の中継は F1 の入口のヘッダーとログより前で返し、Firebase の設定が無い環境では F1 と同じ 404 にする）。Nao が Actions の「Deploy staging」でこのブランチを出し、iPhone の Safari と Android の Chrome で、リダイレクト方式とポップアップ方式を比べる。確かめる点は Claude が書き、Nao が結果を伝える。結果は `docs/staging-checks.md` と plan.md の該当箇所に書き、F3 の plan（どちらの方式にするか）の材料にする。
-- **T13**: Text Search と CID の照合は、Claude の作業環境から呼ぶ。キーは、Claude が登録のフォームを出し、Nao がそこに入れる（チャットに貼らない）。届く先に Places API のホストを足すことも、Nao が承認する。UI Kit の部品の見た目は、T12 の試作用のブランチに試作のページを載せて staging に出し、Nao がスマホで見る。
+- **T13**: Text Search と CID の照合は、Claude の作業環境から呼ぶ。キーは、Nao が作業環境の設定（セッションのタイトルバーのクラウド環境のメニュー → environment「new_nishinari_izakaya_crawl」の Edit → Network secrets。host `places.googleapis.com`、ヘッダー `X-Goog-Api-Key`）に入れる（チャットに貼らない。2026-12-06: Claude が出す登録のフォームは、このヘッダーでは保存できないと分かった）。Places API のホストには、この environment から今も届く（届く先を足す承認は要らない）。UI Kit の部品の見た目は、T12 の試作用のブランチに試作のページを載せて staging に出し、Nao がスマホで見る。
   - Text Search と、テイクアウトの URL の CID での照合を試す。UI Kit の部品を藍の配色に合わせ、本物の見た目も確かめる。
   - 部品の試作は `poc/staging` の `/poc/maps`（Place Details Compact。キーは Worker の secret から読み、サーバーが HTML に入れる）。公式の例の place_id と、実際の店の place_id で試す。ブラウザ用キーの API の制限が2つ（Maps JavaScript API・Places UI Kit）で動くか（`ApiTargetBlockedMapError` などが出ないか）も確かめる。足りなければ、Places API (New) を足すかを Nao と決める。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
 - **T14**: f は、T12 と同じ試作用のブランチで、実機のタッチ操作でライブラリを選ぶ。試作のページはまだ無い。F5 の plan の前に `poc/staging` に足す（2026-12-05 決定。F4 を作っている間に進める）。staging での CPU 時間の実測は T25 に分けた。
