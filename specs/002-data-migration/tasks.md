@@ -60,19 +60,21 @@ description: "Task list for F2 データ層と移行"
 
 **Purpose**: S-05 の前提（T13 の残り）を確かめ、使わなくなった道具を消し、設定と型の土台をそろえる
 
-- [ ] T001 （Nao）T13 の残りのため、サーバー用の Places API キー（T24 と同じもの。Places API (New) だけに制限）を、Claude の作業環境の設定に入れる。
+- [X] T001 （Nao）T13 の残りのため、サーバー用の Places API キー（T24 と同じもの。Places API (New) だけに制限）を、Claude の作業環境の設定に入れる。
   - 入れる場所: セッションのタイトルバーのクラウド環境のメニュー → environment「new_nishinari_izakaya_crawl」の Edit → Network secrets。host は `places.googleapis.com`、ヘッダーは `X-Goog-Api-Key`。
   - Claude が出す登録のフォームは使えない（`Authorization: Bearer` 以外のヘッダーでは保存できない。2026-12-06 に確かめた）。
   - この environment は Nao 個人のもので、Places API のホストには今も届く（キーなしで Google の 403 が返ることを確かめた）。届く先を足す承認は要らない。
   - 値はチャットに貼らない。入れたら、チャットで知らせる（今のセッションで効かなければ、新しいセッションで T002 から続ける）。
-- [ ] T002 T13 の残り: 作業環境から Text Search (New) を数件呼び、候補の `googleMapsUri` に `cid=` が入るかを確かめる（quickstart.md の 5、research.md S-05）。
+  - 2026-12-06 済み。設定のヘッダーの名前は `X-Goog-Api-Key` にする（`Authorization` のままだと、Google は 401 を返した）。
+- [X] T002 T13 の残り: 作業環境から Text Search (New) を数件呼び、候補の `googleMapsUri` に `cid=` が入るかを確かめる（quickstart.md の 5、research.md S-05）。
   - 範囲: 西成区とそのまわりの矩形（`locationRestriction`）。
   - `textQuery`: 「居酒屋」など一般の語（実データの店名は使わない）。
   - 項目: `places.id,places.googleMapsUri`。`pageSize` は 5。
   - 記録するのは、URL の形（`cid=` の有無と、パラメータの名前）だけ。応答の値（place_id・URL）は、リポジトリにも PR にも書かない。
-- [ ] T003 T002 の結果を書く。
+- [X] T003 T002 の結果を書く。
   - research.md の S-05 と、docs/STATUS.md の T13 に書く。
   - コードのファイルは直さない（関門1の前なので。`scripts/migrate/lib/google-maps-url.ts` のコメントは T048 で直す）。
+  - 結果（2026-12-06）: 入る。候補 10 件のすべてが `https://maps.google.com/?cid=<10 進の数字>&g_mp=<…>` の形。今の `extractCid` で取り出せる。plan は直さずに進める。
   - `cid=` が入らなかったら、ここで止まる。S-05 の代わり（全部の店を「要確認」にして候補とリンクを並べる）で進めてよいかを Nao に聞き、plan と contracts/izakaya-places-table.md を直してから Phase 4（US2）に進む。
 - [ ] T004 [P] テイクアウトの突き合わせの道具を消す（research.md S-08）。
   - 消すもの: `scripts/migrate/match-takeout.ts`・`scripts/migrate/lib/takeout.ts`・`scripts/migrate/lib/match.ts`・`scripts/migrate/test/takeout-and-match.test.ts`。
@@ -346,7 +348,7 @@ description: "Task list for F2 データ層と移行"
   - 使うもの: `app/lib/google-places.ts` の `searchText`、`scripts/migrate/lib/google-maps-url.ts` の CID の取り出し。
   - 西成区とそのまわりの矩形は、このファイルに定数として置く。
   - 短縮リンクの転送先は、CID を取り出した後に捨てる。
-  - `scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている行）を、T003 で書いた結果に合わせて直す。
+  - `scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている行）に、T003 で確かめた日と形（`https://maps.google.com/?cid=<10 進>&g_mp=…`）を書き足す。
 - [ ] T049 [US2] place_id の付与の道具の入口を書く `scripts/migrate/places.ts`（T043 が通ること）。
   - `package.json` に `migrate:places` を足す。
   - キーの入力は `scripts/legacy-db/lib/secret-prompt.ts` を使う。

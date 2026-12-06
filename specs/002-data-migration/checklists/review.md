@@ -100,7 +100,7 @@
 ## Dependencies & Assumptions（前提）
 
 - [ ] CHK022 確かめられていない前提について、確かめる時期と、外れたときの代わりが書かれているか？ [Assumption, Spec §Assumptions]
-  - Google の候補のリンクに CID が入るか（T13）。
+  - Google の候補のリンクに CID が入るか（T13。2026-12-06 に確かめ、入ると分かった）。
   - Cloudflare のサーバー上の D1 で、参照の検査と番号の記録を読み書きできるか。
   - 根拠: research.md S-05（CID が取れなければ候補とリンクを並べて Nao が選ぶ）と Open Questions、quickstart.md の 5 と 6 の3。
 

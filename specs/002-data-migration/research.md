@@ -83,7 +83,8 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
   - 道具（`pnpm migrate:places`）を **Nao の PC** で動かす。入力は移行データの店（旧番号・店名・旧 URL の CID）と、前に作ったテーブル（あれば）。移行データが無いとき（公開の後に `.migration/dataset.json` を消した後）は、テーブルの新しい店の行だけを扱う。出力は `.migration/izakaya-places.csv`（BOM 付きの UTF-8。Excel で開いて直せる。形は contracts/izakaya-places-table.md）。テーブルに CID の欄は置かない（Excel で開いて保存すると、長い数字が `1.23E+19` の形に崩れるため。CID は移行データと店のリンクから毎回取る）。
   - **キーはサーバー用の Places API キー**（T24 で staging の secret に入れるのと同じもの）を、実行のたびに画面で入力する（表示しない・保存しない）。
   - 探し方: Text Search (New) に店名を渡し、西成区とそのまわり（新世界・天王寺の一部を含む矩形。値は `scripts/migrate/lib/places-match.ts` の定数）に絞る（`locationRestriction`）。候補が無ければ、同じ店名で範囲を「寄せる」だけの指定（`locationBias`）でもう1回探す（店が矩形の外にあるとき。Text Search Pro が1件増える）。頼む項目は `places.id` と `places.googleMapsUri` だけ（Text Search Pro）。`googleMapsUri` から CID を取り出し（`scripts/migrate/lib/google-maps-url.ts` の `extractCid`）、旧 URL の CID と一致する候補がちょうど1つなら「確定」。それ以外は「要確認」（理由: 候補なし・CID が一致しない・一致が複数・取得の失敗）で、候補の place_id（3つまで）と、確かめるリンク（旧 URL の店の `https://maps.google.com/?cid=…` と、候補の `https://www.google.com/maps/search/?api=1&query=…&query_place_id=…`）を並べる。
-  - **`googleMapsUri` に CID が入っていなかったとき**（形は文書に無い。実装の前に T13 の残りで確かめる）: 自動の確定はせず、全部の店を「要確認」にして、候補とリンクを並べる（Nao が見比べて写す）。道具の作りは同じで、照合の段だけが働かない。
+  - **T13 の残りの結果（2026-12-06）**: 作業環境から Text Search (New) を一般の語2つ（「居酒屋」「立ち飲み」。西成区のあたりの矩形、`pageSize` 5）で呼び、候補 10 件のすべてで `googleMapsUri` が `https://maps.google.com/?cid=<10 進の数字>&g_mp=<…>` の形だった。今の `extractCid`（`scripts/migrate/lib/google-maps-url.ts`）は、この形からそのまま CID を取り出せる（合成の URL で確かめた）。CID の照合の段は働く。応答の値（place_id・URL）は、どこにも残していない。
+  - **`googleMapsUri` に CID が入っていなかったとき**（2026-12-06 の確かめでは入っていた。Google が URL の形を変えたときの備え）: 自動の確定はせず、全部の店を「要確認」にして、候補とリンクを並べる（Nao が見比べて写す）。道具の作りは同じで、照合の段だけが働かない。
   - 新しい店の行: Nao が「店のリンク」（Google マップの共有のリンク）か place_id を書く。リンクなら、道具がリンクの転送先から CID を取り出し、同じ照合で place_id を探す。place_id なら探さない。転送先の URL には Google の店名や座標が入ることがあるので、CID を取り出すだけにし、保存も画面とログへの表示もしない。
   - 道具をもう一度動かすと、place_id が空で「なし」でもない行だけを探し直す（FR-027）。Nao が書いたところ（place_id・非表示・新しい店の行）は残し、前のファイルは `.bak` に残す。Google が上限を返したら、残りの行は問い合わせずに「要確認: 取得の失敗」にして、全部の行を振り分けて終わる（もう一度動かすと続きから。spec の US2 の 6）。
   - タグ: 新しい店のタグは、今あるタグの名前を「、」で区切って書く。無い名前は、取り込みが止まって行の番号を出す（打ち間違いでタグが増えるのを防ぐ。新しいタグが要るときは Claude に頼む）。名前の確かめは、取り込みの SQL の中で DB のタグと比べる（移行データが無くても働くように）。
@@ -299,7 +300,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 
 ## Open Questions
 
-- T13 の残り（`googleMapsUri` に CID が入るか）は、実装の前に Claude の作業環境から数件の Text Search で確かめる（キーは Nao が作業環境の設定の Network secrets に入れる。登録のフォームは `X-Goog-Api-Key` のヘッダーで保存できない。T24 と同じキーでよい）。結果で S-05 の照合の段が働くかが決まる（道具の作りは変わらない）。
+- ~~T13 の残り（`googleMapsUri` に CID が入るか）~~: 2026-12-06 に確かめた。入る（S-05）。キーは Nao が作業環境の設定の Network secrets に、ヘッダー `X-Goog-Api-Key` で入れた（T24 と同じキー。登録のフォームはこのヘッダーで保存できない。ヘッダーの名前を `Authorization` にすると、Google は 401 を返す）。
 - 遠隔の D1 での確かめ: `pragma_foreign_key_check` のテーブルの形、番号の記録（`sqlite_sequence`）を読めること、D1 の編集だけのトークンで読めることは、マージの後に `pnpm migrate:import staging --check`（読むだけ）で確かめる。`--file` での書き込みは T17 で初めて当たる（失敗すれば元に戻る）。番号の記録を**書けるか**は、`--rehearse-failure` の SQL に、番号の記録を同じ値で書き直す文を入れて確かめる（失敗の理由が、わざと入れた検査でなく「権限が無い」なら、書けないと分かる）。書けなければ、取り込みの番号を上げる文と、作り直しの決まった文（R-04）を、「取っておいた番号の仮の行を入れて消す」形に替える（S-04）。実データでは、番号を上げる文は入らない見込み。
 - 取り込みの API の原子性は、wrangler の表示と文書による。テスト（`batch()`）とは当て方が違うので、T17 の最初に `pnpm migrate:import staging --data --places --rehearse-failure`（取り込みの SQL の最後にわざと失敗する文を足して当て、件数が前と変わらないことを確かめる）を一度流す（quickstart の 6）。
 

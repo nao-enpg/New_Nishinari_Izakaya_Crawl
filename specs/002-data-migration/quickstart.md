@@ -77,7 +77,8 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
   - Claude の作業環境から、数件の Text Search を呼ぶ。
   - `googleMapsUri` に `cid=` が入るかを確かめる。
   - 結果は research.md S-05 と STATUS.md に書く。
-  - 実装のときに、`scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている）を、結果に合わせて直す。
+  - **結果（2026-12-06）**: 入る。候補 10 件のすべてが `https://maps.google.com/?cid=<10 進の数字>&g_mp=<…>` の形だった。
+  - 実装のときに、`scripts/migrate/lib/google-maps-url.ts` のコメント（`googleMapsUri` に `cid=` が入ると言い切っている）に、確かめた日と形を書き足す（tasks の T048）。
 
 ## 6. マージの後（spec の Assumptions。`docs/staging-checks.md` に件数と合否だけを書く）
 
