@@ -208,18 +208,18 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T029 [P] [US1] セッションを作る口のテストを書く `test/session-routes.test.ts`（ローカルの D1。contracts/http.md の「セッションを作る口」、research.md R-08）。確かめの関数と時刻を差し替えられる形で呼ぶ。
+- [X] T029 [P] [US1] セッションを作る口のテストを書く `test/session-routes.test.ts`（ローカルの D1。contracts/http.md の「セッションを作る口」、research.md R-08）。確かめの関数と時刻を差し替えられる形で呼ぶ。
   - 415（`Content-Type` が JSON でない）、413（8,192 バイトを超える）、400（形が違う）。
   - 401 と理由のコード（`malformed` など）、名前の無い新しい人の `no_name`、公開鍵が取れないときの 503。D1 の失敗は 500 `{"error":"server_error"}` で、`type: "error"` の行に D1 のエラーの文を出さない。
   - 成功: 200 `{ redirectTo }`（T012 で確かめた戻り先。外のサイトと無効な値は、要求の `?locale=` の言語のトップ `/?locale=<言語>`）、`__Host-session` と `flash=success:oauth_login_success` の `Set-Cookie` が1つずつ、`Cache-Control: no-store`。
   - 前のセッションの Cookie の行が消える。
   - `GET`・`PUT /auth/session` と、Firebase の設定が無い環境の `POST` は、入口の口に当たらず React Router に渡る。
-- [ ] T030 [P] [US1] 中継のテストを書く `test/auth-proxy.test.ts`（contracts/http.md の「中継」のテーブルの全部の行、research.md R-18）。`fetch` を差し替える。
+- [X] T030 [P] [US1] 中継のテストを書く `test/auth-proxy.test.ts`（contracts/http.md の「中継」のテーブルの全部の行、research.md R-18）。`fetch` を差し替える。
   - 中継先の URL（`..` で `/__/auth/` の外に出られない）、GET と HEAD だけ（ほかは 405 と `Allow: GET, HEAD`）。
   - 渡すヘッダーだけを渡す（Cookie と `authorization` は渡さない）。リダイレクトをたどらず、`Location` が authDomain なら自サイトに書き換える。
   - 落とすヘッダー、`Cache-Control: no-store`。中継先のセキュリティヘッダーは上書きせず、無いときだけ HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: no-referrer` を足す（憲法 v1.0.3。2026-12-06 に Nao が承認）。
   - 10 秒の時間切れと届かないときの 502。設定が無い環境では中継しない。
-- [ ] T031 [P] [US1] ログのテストを書く `test/auth-logs.test.ts`（contracts/logs-and-jobs.md、FR-003・FR-026・SC-005）。
+- [X] T031 [P] [US1] ログのテストを書く `test/auth-logs.test.ts`（contracts/logs-and-jobs.md、FR-003・FR-026・SC-005）。
   - `type: "auth"` の `login`・`login_failed` の行の形（`newUser`・`via`・`reason`）。
   - 入口・セッションを作る口・中継を通した要求のログに、テストで使ったトークン、セッション ID、合成の Google アカウントの ID、`eyJ` で始まる3つの部分の文字列、`@` を含むメールアドレスの形が無い。
   - 中継の要求で、ログの関数が1回も呼ばれない。
@@ -230,10 +230,10 @@ description: "Task list for F3 認証とマイページ"
 
 ### Implementation for User Story 1
 
-- [ ] T033 [P] [US1] ログの行を作る `app/lib/auth/auth-log.server.ts`（T031 の行の形。contracts/logs-and-jobs.md の `type: "auth"`）。
-- [ ] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える。`Referrer-Policy: no-referrer` は憲法 v1.0.3。2026-12-06 に Nao が承認）。
-- [ ] T035 [US1] セッションを作る口を作る `workers/session-routes.ts`（T029 を通す。`/logout` は US2 で足す）。T016・T017・T024・T033 と F1 の `serializeFlash` を使う。
-- [ ] T036 [US1] 入口に中継とセッションを作る口をつなぐ `workers/handler.ts` と `workers/app.ts`（contracts/http.md の入口の順序の 2 と 4。T030・T031 の入口の分を通す）。
+- [X] T033 [P] [US1] ログの行を作る `app/lib/auth/auth-log.server.ts`（T031 の行の形。contracts/logs-and-jobs.md の `type: "auth"`）。
+- [X] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える。`Referrer-Policy: no-referrer` は憲法 v1.0.3。2026-12-06 に Nao が承認）。
+- [X] T035 [US1] セッションを作る口を作る `workers/session-routes.ts`（T029 を通す。`/logout` は US2 で足す）。T016・T017・T024・T033 と F1 の `serializeFlash` を使う。
+- [X] T036 [US1] 入口に中継とセッションを作る口をつなぐ `workers/handler.ts` と `workers/app.ts`（contracts/http.md の入口の順序の 2 と 4。T030・T031 の入口の分を通す）。
   - `HandleRequestOptions` に、入口の口と中継が使う `env`（`DB` と Firebase の設定）を足す。
   - 中継は、要求のログも失敗のログも出さない。
   - 先に `test/handler.test.ts` に足す: `handleRequest` を通した中継の応答で、中継先の `X-Frame-Options`・`Referrer-Policy` がそのまま残り、中継先に無いときは `no-referrer` になる（入口の 6 の自サイトのヘッダーで上書きしない。憲法 III）。設定が3つそろわない環境では、`/__/auth/x` が 404 のエラーページになる。

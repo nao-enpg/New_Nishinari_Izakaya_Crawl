@@ -32,6 +32,8 @@ export const en = {
   header: {
     title: "Nishinari Izakaya Crawl",
     login: "Google Login",
+    mypage: "My Page",
+    logout: "Logout",
     locale_ja: "JP",
     locale_en: "EN",
   },
@@ -61,6 +63,9 @@ export const en = {
       notice: "Notice",
       alert: "Warning",
     },
-    messages: {},
+    messages: {
+      oauth_login_success: "Logged in with Google account",
+      oauth_login_failure: "Failed to log in with Google account",
+    },
   },
 } satisfies Messages;

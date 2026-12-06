@@ -31,6 +31,8 @@ export const ja = {
   header: {
     title: "西成泥酔旅行",
     login: "Googleログイン",
+    mypage: "マイページ",
+    logout: "ログアウト",
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
   },
@@ -64,7 +66,10 @@ export const ja = {
       notice: "お知らせ",
       alert: "注意",
     },
-    // 操作ごとの文言。使う機能（F3 以降）が足す
-    messages: {},
+    // 操作ごとの文言。使う機能（F3 以降）が足す。キーは現行の訳語のキーの `.` を `_` に替えた名前（F3 の data-model.md の 4）
+    messages: {
+      oauth_login_success: "Googleアカウントでログインしました",
+      oauth_login_failure: "Googleアカウントでのログインに失敗しました",
+    },
   },
 } as const;

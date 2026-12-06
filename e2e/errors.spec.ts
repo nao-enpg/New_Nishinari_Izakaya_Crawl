@@ -29,9 +29,11 @@ async function expectErrorFrame(page: Page, locale: Locale, title: string) {
 }
 
 test.describe("404（存在しない URL）", () => {
-  // /up は現行の Rails の死活の確認（作らない。FR-018）。/izakayas と /plans は F4・F5 で作る。/__/auth/* の中継は F3。
+  // /up は現行の Rails の死活の確認（作らない。FR-018）。/izakayas と /plans は F4・F5 で作る。
+  // /__/auth/* は、F3 で中継の口ができ、E2E のビルドは合成の Firebase の設定が3つそろうので、中継先（.invalid）に届かず 502 になる。
+  // そのため、この一覧から外した（「設定が無ければ 404」は test/handler.test.ts で確かめる。specs/003-auth-mypage の tasks.md T036）。
   // /Contact は大文字と小文字を区別するので 404（現行の Rails と同じ）
-  for (const path of ["/no-such-page", "/up", "/izakayas", "/plans", "/plans/1", "/__/auth/x", "/Contact", "/TERMS"]) {
+  for (const path of ["/no-such-page", "/up", "/izakayas", "/plans", "/plans/1", "/Contact", "/TERMS"]) {
     test(`${path} は 404`, async ({ page }) => {
       const response = await open(page, path);
       expect(response?.status()).toBe(404);

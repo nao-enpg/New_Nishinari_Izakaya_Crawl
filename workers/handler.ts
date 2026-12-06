@@ -1,11 +1,16 @@
 // Worker の入口の処理（specs/001-foundation/contracts/http.md「Worker の入口の順序」、research.md R-02）。
 // workers/app.ts から呼ぶ。テストで local・e2e・staging・production を試せるよう、APP_ENV と React Router を引数で受ける。
+import { readFirebaseConfig, type FirebaseEnv } from "../app/lib/auth/firebase-config.server";
+import { isAuthProxyRequest, proxyFirebaseAuth } from "./auth-proxy";
 import { isSameOriginRequest } from "./csrf";
-import { buildRequestLog, formatRequestLog, logError } from "./request-log";
+import { buildDetaillessErrorLog, buildRequestLog, formatErrorLog, formatRequestLog, logError } from "./request-log";
 import { httpsRedirect, withSecurityHeaders, type AppEnv } from "./security-headers";
+import { handleSessionRoute, type SessionRouteOptions } from "./session-routes";
 
 export interface HandleRequestOptions {
   appEnv: AppEnv;
+  /** 入口の口（セッションを作る口）が使う D1 と、中継・入口の口が使う Firebase の設定（3つがそろわなければ、どちらも無効） */
+  env: { DB: D1Database } & FirebaseEnv;
   /** React Router（root の middleware → loader → 描画） */
   app: (request: Request) => Promise<Response>;
   /** 要求のログの出し先（既定は console.log） */
@@ -13,18 +18,25 @@ export interface HandleRequestOptions {
   /** 失敗のログの出し先（既定は console.error） */
   logError?: (line: string) => void;
   now?: () => number;
+  /** セッションを作る口の差し替え（テスト）。確かめの関数と時刻 */
+  sessionRoute?: Pick<SessionRouteOptions, "verify" | "now">;
 }
 
 export async function handleRequest(request: Request, options: HandleRequestOptions): Promise<Response> {
-  const { appEnv, app, log = console.log, logError: writeError = console.error, now = Date.now } = options;
+  const { appEnv, app, env, log = console.log, logError: writeError = console.error, now = Date.now, sessionRoute } = options;
   const startedAt = now();
 
   // 1. http なら https へ転送する（GET・HEAD は 301、それ以外は 308）
   let response = httpsRedirect(request);
+  const firebase = readFirebaseConfig(env);
 
   if (!response) {
-    // 2. /__/auth/* の Google ログインの中継は US1 で足す（specs/003-auth-mypage/contracts/http.md）。中継の応答には、中継先のセキュリティヘッダーを上書きしない（憲法 III）。
-    //    今は /__/auth/* も React Router で 404 になる。
+    // 2. /__/auth/* の Google ログインの中継（Firebase の設定が3つそろうときだけ。workers/auth-proxy.ts、research.md R-18）。
+    //    中継の応答はここで返し、6 を通さない（中継先のセキュリティヘッダーを自サイトの値で上書きしない。憲法 III）。
+    //    要求のログも失敗のログも出さない（URL のクエリに Google の認可の値が入るため）。設定が無い環境や、エンコードされた区切りを含むパスは、React Router に渡る（404）。
+    if (firebase !== null && isAuthProxyRequest(new URL(request.url))) {
+      return proxyFirebaseAuth(request, { authDomain: firebase.authDomain, appEnv });
+    }
 
     // 3. CSRF の確かめ。GET・HEAD 以外は Origin（無ければ Sec-Fetch-Site）が同じオリジンでなければ 403。
     //    ルートの有無や .data の URL に関わらず、React Router にも D1 にも届かない（research.md R-17、S-02）。403 も 6 を通す。
@@ -37,8 +49,28 @@ export async function handleRequest(request: Request, options: HandleRequestOpti
   }
 
   if (!response) {
-    // 4. POST /auth/session・POST・DELETE /logout の入口の口（workers/session-routes.ts）は US1 で足す。
+    // 4. 入口の口（workers/session-routes.ts）。今は POST /auth/session（Firebase の設定があるとき）。当たらなければ null で、5 に渡す。
+    //    応答は 6 を通す。root の middleware は通らない（Cookie を重ねない）。POST・DELETE /logout は US2 で足す。
+    //    口の中で失敗を捕まえているが、想定外の例外が出ても、D1 のエラーの文を出さない行（buildDetaillessErrorLog）で 500 にする。
+    try {
+      response = await handleSessionRoute(request, {
+        db: env.DB,
+        firebase,
+        verify: sessionRoute?.verify,
+        now: sessionRoute?.now,
+        log,
+        logError: writeError,
+      });
+    } catch (error) {
+      writeError(formatErrorLog(buildDetaillessErrorLog(request, error)));
+      response = new Response("Internal Server Error", {
+        status: 500,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+  }
 
+  if (!response) {
     // 5. React Router に渡す
     try {
       response = await app(request);

@@ -29,7 +29,9 @@ test.describe("画面（Worker の応答）", () => {
     });
   }
 
-  for (const path of ["/no-such-page", "/__/auth/x", "/__/auth/handler?apiKey=x"]) {
+  // /__/auth/x と /__/auth/handler?apiKey=x は、F3 で中継の口ができ、E2E のビルドは合成の Firebase の設定が3つそろうので、
+  // 中継先（.invalid）に届かず 502 になる。そのため、この一覧から外した（specs/003-auth-mypage の tasks.md T036。中継の応答のヘッダーは test/handler.test.ts で確かめる）
+  for (const path of ["/no-such-page"]) {
     test(`存在しない URL（${path}）は 404 で、ヘッダーが付く`, async ({ request }) => {
       const response = await request.get(path);
       expect(response.status()).toBe(404);

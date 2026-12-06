@@ -11,7 +11,7 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env) {
-    return handleRequest(request, { appEnv: env.APP_ENV, app: (req) => requestHandler(req) });
+    return handleRequest(request, { appEnv: env.APP_ENV, env, app: (req) => requestHandler(req) });
   },
   // 座標の定期の更新（staging と本番の Cron。specs/002-data-migration の contracts/location-refresh.md、research.md R-09）
   async scheduled(_controller, env) {
