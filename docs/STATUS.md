@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**place_id の付与（Places API）と D1 への取り込みが残り（T16・T17）**。保存済みリストとの突き合わせ（T15）は、今のテイクアウトに保存済みリストを書き出す機能が無いため、テイクアウトではできない（T4、2026-12-06）。代わりのやり方は 2026-12-06 の F2 の clarify で決めた（店の確認の表で Nao が非表示の印を付ける。C-012）。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 作業中**（2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は 2026-12-06 に Nao が全部おすすめどおり承認した。checklist（22 項目）と tasks（71 件）も作り、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze は CRITICAL 0・HIGH 0 で、MEDIUM 5 件と LOW 4 件を直した。T13 の残り（候補の URL に CID が入るか）も確かめた（入る）。次は Nao のチェックリストの印 |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 作業中**（2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は 2026-12-06 に Nao が全部おすすめどおり承認した。checklist（22 項目）と tasks（71 件）も作り、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze は CRITICAL 0・HIGH 0 で、MEDIUM 5 件と LOW 4 件を直した。T13 の残り（候補の URL に CID が入るか）も確かめた（入る）。チェックリストの 22 項目を Nao が全部 ok にし、関門1を通った。次は実装（tasks の T004 から、Phase ごと） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -87,6 +87,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | T28（Issue #7、PWA）は把握だけにする。F2 の plan で、ローカルの D1 の実験から次が分かった: 参照の動作を `NO ACTION` にすれば、Prisma の生成するテーブルの作り直しで子の行は消えないが、生成 SQL の最後の `PRAGMA defer_foreign_keys=OFF` が参照の壊れを黙って捨てる（そのため作り直しには参照の検査を足す）。また、テーブルの作り直しは AUTOINCREMENT の番号の記録を「今ある最大の番号」に戻す（plan のレビューで分かった。作り直しの前に記録を取っておき、後で戻す文を足す）。`prisma migrate diff` は、道具が動かないと終了コード 0 で何も出さない（食い違いが無いときは `-- This is an empty migration.` を出すので見分けられる） | [specs/002-data-migration/research.md](../specs/002-data-migration/research.md) |
 | 2026-12-06 | F2 の関門1: plan の選択 S-01〜S-08 を全部おすすめどおり承認（参照は `NO ACTION` と作り直しの決まった文、取り込みは PC から SQL のファイルを1つのまとまりで当てる、D1 の編集だけのトークンを毎回入力、旧番号のまま入れてぶつかりと生き返りで止まる、店の確認のテーブルと `pnpm migrate:places`、座標は毎時10店・20日で取り直し・30日で消す、合成データは手元だけ、テイクアウトの突き合わせの道具を消す）。spec の FR-019（取り込みは座標を書かない。選び直した店の座標は消す）・FR-050（テーブルに無くなった新しい店は消さずに非表示）・Key Entities（`sheet_place_id` と確認の結果を足し、CID の列を外す）の変更も承認 | [specs/002-data-migration/plan.md](../specs/002-data-migration/plan.md) |
 | 2026-12-06 | T13 の残り: Text Search (New) の候補の `googleMapsUri` には CID が入る（一般の語2つ・候補 10 件のすべてが `maps.google.com/?cid=<数字>&g_mp=…` の形）。place_id の付与は、plan の S-05 のとおり CID の一致で自動で確かめる。キーは作業環境の設定の Network secrets に、ヘッダー `X-Goog-Api-Key` で入れた（`Authorization` だと 401） | [research.md](../specs/002-data-migration/research.md) S-05 |
+| 2026-12-06 | F2 の関門1を通過: チェックリストの 22 項目を Nao が全部 ok にした（Claude が各項目を根拠と照らし合わせ、CHK016 の抜け〈spec の FR-048・SC-004 に紹介文と place_id が無い〉を直してから写した）。analyze は CRITICAL 0・HIGH 0 | [checklists/review.md](../specs/002-data-migration/checklists/review.md) |
 | 2026-12-06 | 会話と文書では「表」と言わず「テーブル」と言う（旅程表・表示・表記・対応表などはそのまま。差分台帳の「A 表」〜「X 表」の名前も今はそのまま） | CLAUDE.md |
 
 ## 終わっていないこと
@@ -97,7 +98,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| 関門1の印 | Nao | F2 のチェックリスト（22 項目）に、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) の本文で印を付ける（チャットで「全部 ok」でもよい） |
+| F2 の実装 | Claude | [tasks](../specs/002-data-migration/tasks.md) の T004 から、Phase ごとに区切って進める。（Nao）（CI）のタスクに来たら、頼むことを知らせる |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
 - T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。

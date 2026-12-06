@@ -13,14 +13,13 @@ description: "Task list for F2 データ層と移行"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-> **⚠️ 始める条件（憲法の関門1）**
+> **始める条件（憲法の関門1）: 2026-12-06 に通過**
 >
 > - **済み**:
 >   - 2026-12-06 に Nao が plan の選択 **S-01〜S-08** を全部おすすめどおり承認した。spec の FR-019・FR-050・Key Entities の変更も一緒に承認した。
 >   - plan は、設計に関わっていないサブエージェントのレビューを受けて反映済み。
 >   - `/speckit-analyze`（2026-12-06）: CRITICAL 0・HIGH 0。MEDIUM 5 件と LOW 4 件は直した（残りの LOW 4 件は、直さない理由を下書きの PR の本文に書いた）。
-> - **残り**: Nao が下書きの PR の本文で、`checklists/review.md` の項目に印を付けること。
-> - 残りがそろうまで、T004 以降を始めない。
+>   - 2026-12-06 に Nao が `checklists/review.md` の 22 項目を全部 ok にした（チャットで。Claude が印を写した）。
 > - T001〜T003（T13 の残り）は、コードを書かず、S-05 の前提を確かめるだけなので、関門1の前に行ってよい。結果によっては plan を直してから進める。
 >
 > **共通の決まり**
@@ -389,6 +388,7 @@ description: "Task list for F2 データ層と移行"
   - `place_id_status` の値。`sheet_place_id` を変えない。
   - 1つの店の書き込みが失敗しても、ほかの店の結果が残る。
   - 処理の後、どの店も `izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at` が「3つとも有る」か「3つとも無い」（FR-005。research.md R-01）。
+  - ログ（1回に1行）に、座標・店名・place_id・キー・Google の応答の本文が無い。キーが無いときも同じ（FR-035・FR-048・SC-004）。
   - キーが無いとき（30 日を過ぎた座標だけを消し、`keyMissing` のログ）。
   - ログの項目（contracts/location-refresh.md の「ログ」）と、座標・店名・place_id・キーが無いこと（FR-035・FR-048）。
   - D1 への問い合わせが 12 以内（R-11）。

@@ -54,7 +54,7 @@
 | V. Bilingual ja/en | 対象外 | F2 は利用者の画面を作らない。道具の画面は Nao 向けで日本語だけ |
 | VI. Test Coverage | 合格 | 取り込み・テーブルの取り込み・定期の処理・合成データ・マイグレーションを workerd のローカルの D1 で結合テストする（D1 をモックにしない）。原子性（取り込み・子から親の削除）は途中の失敗で何も残らないことをテストする。道具と CI の検査は Node でテストする（R-13）。テストのタスクを実装より前に置く（tasks で） |
 | Technology & Platform | 合格 | 構成は憲法のテーブルのまま。依存を足さない（R-15）。Workers Free の上限に当たる機能は無い（R-11。T7 の報告） |
-| Workflow & Gates | 合格 | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-08）は 2026-12-06 に Nao が承認した。チェックリストの印は Nao が付ける。全体の設計は architecture.md に写す（R-16、FR-049） |
+| Workflow & Gates | 合格 | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-08）は 2026-12-06 に Nao が承認した。チェックリストの 22 項目は 2026-12-06 に Nao が全部 ok にした（関門1を通過）。全体の設計は architecture.md に写す（R-16、FR-049） |
 
 **Post-design re-check（Phase 1 の後）**: 合格。contracts と data-model で新しく決めたこと（`db_meta` のテーブル、`location_checked_at`・`sheet_place_id`・`place_id_status` の列、取り込みの `--data`・`--places`・`--check`・`--rehearse-failure`、Cron のログの項目、Places の結果の種類）は、上の II〜IV と VI の根拠に含めた。違反は無い。plan で spec を次のとおり直した: FR-031 と US3 の「年に1回」を「年に1回以上」に（座標の取り直しと同じ問い合わせで確かめるため。S-06）、FR-019 の「座標を変えない」を「座標を書かない（place_id を選び直した店は前の店の座標を消す）」に（R-05）、FR-050 に「テーブルから消した新しい店は非表示にする」を足した（S-05）。Key Entities の店に `sheet_place_id` と確認の結果を、店の確認のテーブルから CID の欄を外した（S-05）。
 

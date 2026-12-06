@@ -16,59 +16,59 @@
 
 ## Legacy Parity（現行との同等性）
 
-- [ ] CHK001 F2 の台帳の項目（data.md の各テーブル、db-survey.md、external.md）と差分（C-003・C-004・C-007・C-012・C-018・C-019・D-013・D-X04・D-X05）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
+- [x] CHK001 F2 の台帳の項目（data.md の各テーブル、db-survey.md、external.md）と差分（C-003・C-004・C-007・C-012・C-018・C-019・D-013・D-X04・D-X05）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
   - 根拠: spec の「Legacy Coverage（台帳との対応表）」、ROADMAP の F2 の「台帳の項目」「差分台帳」、plan の Constitution Check の I。
-- [ ] CHK002 現行と違う扱い（メールアドレスを入れない、非表示の印、place_id が付かない店を出さない、座標を30日で消す、手入力の URL を移さない）が、すべて差分台帳の「承認」か「承認済み」の ID を根拠にしているか？ [Consistency, Spec §FR-004〜FR-006・FR-011・FR-029]
+- [x] CHK002 現行と違う扱い（メールアドレスを入れない、非表示の印、place_id が付かない店を出さない、座標を30日で消す、手入力の URL を移さない）が、すべて差分台帳の「承認」か「承認済み」の ID を根拠にしているか？ [Consistency, Spec §FR-004〜FR-006・FR-011・FR-029]
   - 根拠: 各 FR の「根拠」、`docs/deviations.md` の F2 の行（C-004・C-007・C-012・C-018・C-019）。
-- [ ] CHK003 引き継ぐ値（番号・作成日時・更新日時・店とタグの表示順・旅程表の店の並び順・公開設定）について、項目ごとに「旧 DB の値のまま」か「振り直す」かがはっきり書かれているか？ [Clarity, Spec §FR-002・FR-004・FR-007・FR-009・FR-010・FR-013]
+- [x] CHK003 引き継ぐ値（番号・作成日時・更新日時・店とタグの表示順・旅程表の店の並び順・公開設定）について、項目ごとに「旧 DB の値のまま」か「振り直す」かがはっきり書かれているか？ [Clarity, Spec §FR-002・FR-004・FR-007・FR-009・FR-010・FR-013]
   - 根拠: data-model.md の各テーブル、spec の Edge Cases の「旅程表の店の並び順」。
-- [ ] CHK004 移さない列と行（住所・写真・営業時間、パスワード、メールアドレス、`ar_internal_metadata`、親の無いお気に入りなど）と、その理由が漏れなく書かれているか？ 突き合わせで「旧 DB との差がその分だけ」であることを確かめる決まりがあるか？ [Completeness, Spec §FR-005・FR-011・FR-021・Edge Cases]
+- [x] CHK004 移さない列と行（住所・写真・営業時間、パスワード、メールアドレス、`ar_internal_metadata`、親の無いお気に入りなど）と、その理由が漏れなく書かれているか？ 突き合わせで「旧 DB との差がその分だけ」であることを確かめる決まりがあるか？ [Completeness, Spec §FR-005・FR-011・FR-021・Edge Cases]
   - 根拠: spec の Legacy Coverage の「移さない」の行、research.md R-06（移行データのレポートとの突き合わせ）。
-- [ ] CHK005 突き合わせの「一致」について、何と何を比べるか（件数・組・並び順・place_id を決めた店と非表示の数）と、店の件数の基準（移行データの店と新しい店の和）が決まっていて、数で確かめられるか？ [Measurability, Spec §FR-021・SC-001]
+- [x] CHK005 突き合わせの「一致」について、何と何を比べるか（件数・組・並び順・place_id を決めた店と非表示の数）と、店の件数の基準（移行データの店と新しい店の和）が決まっていて、数で確かめられるか？ [Measurability, Spec §FR-021・SC-001]
   - 根拠: research.md R-06、contracts/migrate-import.md の「画面に出すもの」。
 
 ## Data Safety（データの安全）
 
-- [ ] CHK006 次のことが、あいまいさなく書かれているか？ [Clarity, Spec §FR-018・SC-003]
+- [x] CHK006 次のことが、あいまいさなく書かれているか？ [Clarity, Spec §FR-018・SC-003]
   - 取り込みの「1つのまとまり」の範囲。
   - 途中で失敗したときに1件も残らないこと。
   - それを staging で最初に1回確かめる手順。
   - 根拠: research.md S-02・R-05、contracts/migrate-import.md の `--rehearse-failure`、quickstart.md の 6 の4。
-- [ ] CHK007 「何度流しても同じ結果」について、行のキー（旧番号。新しい店は Nao が選んだ place_id）と、「2回目に値が変わる行は0件」という基準が決まっているか？ [Measurability, Spec §FR-017・SC-002]
+- [x] CHK007 「何度流しても同じ結果」について、行のキー（旧番号。新しい店は Nao が選んだ place_id）と、「2回目に値が変わる行は0件」という基準が決まっているか？ [Measurability, Spec §FR-017・SC-002]
   - 根拠: research.md S-04・R-05、data-model.md の `sheet_place_id`。
-- [ ] CHK008 消した番号を再利用しないことが、テーブルの作り直しの後も含めて決まっているか？ テストで確かめる場合が挙がっているか？ [Coverage, Spec §FR-002・FR-045・SC-009]
+- [x] CHK008 消した番号を再利用しないことが、テーブルの作り直しの後も含めて決まっているか？ テストで確かめる場合が挙がっているか？ [Coverage, Spec §FR-002・FR-045・SC-009]
   - 根拠: research.md S-04・R-04（作り直しで番号の記録が戻る件と、それを保つ決まった文。実験 8）、contracts/checks-and-seed.md。
-- [ ] CHK009 取り込みが、新しいサイトで変えた行・作った行・消した行を、上書きも生き返らせもしないことが決まっているか？ そのときに止まる理由の一覧があるか？ [Edge Case, Spec §FR-019・FR-020・Edge Cases]
+- [x] CHK009 取り込みが、新しいサイトで変えた行・作った行・消した行を、上書きも生き返らせもしないことが決まっているか？ そのときに止まる理由の一覧があるか？ [Edge Case, Spec §FR-019・FR-020・Edge Cases]
   - 根拠: research.md S-04（作成日時で見分ける、生き返り、印の無い DB）、contracts/migrate-import.md の「止まる理由」。
-- [ ] CHK010 後の機能（F3〜F6）が守る決まり（行を変えたら更新日時を今の時刻にする、子の文にも持ち主の条件を付ける）が、後の機能が読む場所に写される予定になっているか？ [Dependency, Spec §FR-049]
+- [x] CHK010 後の機能（F3〜F6）が守る決まり（行を変えたら更新日時を今の時刻にする、子の文にも持ち主の条件を付ける）が、後の機能が読む場所に写される予定になっているか？ [Dependency, Spec §FR-049]
   - 根拠: research.md S-04・R-16（`docs/architecture.md` の 14 節に写す）。
-- [ ] CHK011 次のものが、どれも書かれているか？ [Completeness, Spec §FR-012・FR-015・FR-016・FR-047・SC-007]
+- [x] CHK011 次のものが、どれも書かれているか？ [Completeness, Spec §FR-012・FR-015・FR-016・FR-047・SC-007]
   - 連鎖削除を使わないこと。
   - テーブルどうしの参照の動作（`NO ACTION`）。
   - テーブルの作り直しに足す決まった文。
   - それを CI が見つけて失敗する3つの場合。
   - 根拠: research.md S-01・R-03・R-04、contracts/checks-and-seed.md、憲法 II。
-- [ ] CHK012 旅程表の削除について、次の3つが決まっているか？ [Coverage, Spec §FR-044]
+- [x] CHK012 旅程表の削除について、次の3つが決まっているか？ [Coverage, Spec §FR-044]
   - 子から親の順に、1つのまとまりで消すこと。
   - 両方の文に持ち主の条件を付けること。
   - 持ち主でないときに何も消えないことを確かめるテスト。
   - 根拠: data-model.md の `deletePlan`、plan の構成（`plan-deletion.test.ts`）、CLAUDE.md の「必ず守ること」。
-- [ ] CHK013 合成データを staging・本番・移行データの入った DB に入れないことと、その見分け方（DB の印）が決まっているか？ [Clarity, Spec §FR-042・Edge Cases]
+- [x] CHK013 合成データを staging・本番・移行データの入った DB に入れないことと、その見分け方（DB の印）が決まっているか？ [Clarity, Spec §FR-042・Edge Cases]
   - 根拠: research.md S-07、contracts/checks-and-seed.md、data-model.md の `db_meta`。
 
 ## Security & Privacy（個人データとログ）
 
-- [ ] CHK014 メールアドレスを DB に入れないこと（C-018）が、移行データ・取り込み・合成データのどこでも食い違わずに書かれているか？ [Consistency, Spec §FR-011・FR-041]
+- [x] CHK014 メールアドレスを DB に入れないこと（C-018）が、移行データ・取り込み・合成データのどこでも食い違わずに書かれているか？ [Consistency, Spec §FR-011・FR-041]
   - 根拠: C-018、data-model.md の users、research.md R-05。
-- [ ] CHK015 移行データとそれから作るファイルについて、次のことが決まっているか？ [Completeness, Spec §FR-022]
+- [x] CHK015 移行データとそれから作るファイルについて、次のことが決まっているか？ [Completeness, Spec §FR-022]
   - 置き場所が `.migration/` の下に限られること（取り込みの SQL、wrangler のログ、手元で試す D1、レポートを含む）。
   - 消す時期と、残してよいもの。
   - 根拠: data-model.md の「移行のファイル」、research.md R-07（wrangler のログの置き場所）、quickstart.md の 6 の7。
-- [ ] CHK016 画面とログに出してよいものと出さないものの一覧が、取り込み・place_id の付与・定期の処理で同じになっているか？ テストで確かめると書かれているか？ [Consistency, Spec §FR-022・FR-035・FR-048・SC-004]
+- [x] CHK016 画面とログに出してよいものと出さないものの一覧が、取り込み・place_id の付与・定期の処理で同じになっているか？ テストで確かめると書かれているか？ [Consistency, Spec §FR-022・FR-035・FR-048・SC-004]
   - 出してよいもの: 件数・番号・合否・理由。
   - 出さないもの: 名前・紹介文・メールアドレス・Google アカウントの ID・座標・place_id・キー。
   - 根拠: contracts/migrate-import.md、contracts/location-refresh.md の「ログ」、`docs/architecture.md` の 8 節（Workers Logs は要求の URL も残す）。
-- [ ] CHK017 Cloudflare のトークン（D1 の編集だけ・期限つき）と Google のサーバー用キーについて、次のことが書かれているか？ [Clarity, Spec §FR-023・FR-037]
+- [x] CHK017 Cloudflare のトークン（D1 の編集だけ・期限つき）と Google のサーバー用キーについて、次のことが書かれているか？ [Clarity, Spec §FR-023・FR-037]
   - PC にもリポジトリにも保存しないこと。
   - どこで入力するか。
   - 道具の中での渡し先が限られていること（トークンとアカウント ID は wrangler の子のプロセスにだけ、キーは Google への問い合わせのヘッダー〈`X-Goog-Api-Key`〉にだけ。どちらもファイルとログに書かない）。
@@ -76,22 +76,22 @@
 
 ## Google Terms & Cost（Google の規約と費用）
 
-- [ ] CHK018 次のことが、数と場所まで決まっているか？ [Clarity, Spec §FR-005・FR-026・FR-028・FR-029]
+- [x] CHK018 次のことが、数と場所まで決まっているか？ [Clarity, Spec §FR-005・FR-026・FR-028・FR-029]
   - 無期限に保存するのは、place_id と自前のデータだけであること。
   - 座標の日数（20日で取り直す、30日で消す）。
   - 写真・住所・営業時間を保存しないこと。
   - 候補のリンク（リダイレクトの URL）を残さないこと。
   - 根拠: research.md S-05・S-06、contracts/izakaya-places-table.md、憲法 IV。
-- [ ] CHK019 Google の失敗の種類ごとに、書くもの・やり直す時期・その回を止めるかが決まっていて、食い違いが無いか？ [Coverage, Spec §FR-031・FR-033・FR-034]
+- [x] CHK019 Google の失敗の種類ごとに、書くもの・やり直す時期・その回を止めるかが決まっていて、食い違いが無いか？ [Coverage, Spec §FR-031・FR-033・FR-034]
   - 失敗の種類: 見つからない、上限、キーが拒まれた、時間切れ、そのほか、キーが無い。
   - 根拠: contracts/location-refresh.md の「1回の処理」のテーブル、contracts/izakaya-places-table.md の上限のときの扱い。
-- [ ] CHK020 次のことが書かれているか？ [Measurability, Spec §FR-032・FR-038]
+- [x] CHK020 次のことが書かれているか？ [Measurability, Spec §FR-032・FR-038]
   - Workers Free の上限（外部への問い合わせ 50、D1 の問い合わせ 50、CPU 10ms、Cron 5つ）に対する見積もり。
   - Google の月の件数と費用の見積もり。
   - 上限に当たるときに Nao に知らせること。
   - マージの後に staging で確かめる項目。
   - 根拠: plan の「Nao に知らせること」、research.md R-11・R-12、quickstart.md の 6 の6。
-- [ ] CHK021 place_id の確認で ID が変わったときについて、次のことが書かれているか？ [Edge Case, Spec §FR-031・FR-050・Edge Cases]
+- [x] CHK021 place_id の確認で ID が変わったときについて、次のことが書かれているか？ [Edge Case, Spec §FR-031・FR-050・Edge Cases]
   - ほかの店とぶつかる場合の扱い（ほかの店の place_id とも、Nao が選んだ ID とも）。
   - Nao が選んだ ID を、取り込み直しで元に戻さない決まり。
   - 問題のある店を Nao が見つける方法（`--check`）。
@@ -99,7 +99,7 @@
 
 ## Dependencies & Assumptions（前提）
 
-- [ ] CHK022 確かめられていない前提について、確かめる時期と、外れたときの代わりが書かれているか？ [Assumption, Spec §Assumptions]
+- [x] CHK022 確かめられていない前提について、確かめる時期と、外れたときの代わりが書かれているか？ [Assumption, Spec §Assumptions]
   - Google の候補のリンクに CID が入るか（T13。2026-12-06 に確かめ、入ると分かった）。
   - Cloudflare のサーバー上の D1 で、参照の検査と番号の記録を読み書きできるか。
   - 根拠: research.md S-05（CID が取れなければ候補とリンクを並べて Nao が選ぶ）と Open Questions、quickstart.md の 5 と 6 の3。
@@ -112,4 +112,4 @@
 - `checklists/requirements.md` has a separate built-in lifecycle maintained by `/speckit-specify` and `/speckit-clarify`
 - 印を付けない項目があれば、PR の本文にその理由（直してほしいこと）を書く。Claude が spec か plan を直し、もう一度見てもらう。
 - 4つの観点（docs/plan.md 第2章）に、前提の1項目を足した。22 項目。
-- 判定: まだ（Nao が下書きの PR の本文で印を付ける）。
+- 判定: 2026-12-06 に Nao が全部 ok（チャットで。Claude が各項目を根拠の場所と照らし合わせた結果を見て）。照らし合わせで CHK016 に抜けが1つ見つかり（spec の FR-048・SC-004 に紹介文と place_id が無かった）、契約にそろえて直してから印を写した。
