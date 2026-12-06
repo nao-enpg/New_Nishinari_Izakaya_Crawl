@@ -18,7 +18,7 @@ description: "Task list for F3 認証とマイページ"
 > - **済み**:
 >   - 2026-12-06 に Nao が plan の選択 **S-01〜S-03** を全部おすすめどおり承認した。差分台帳 v0.12 に写した（C-001・C-013・D-029）。
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 1・中 9・低 15）を受けて、全部を反映した。
-> - **残り**: 下書きの PR、`/speckit-analyze`（CRITICAL と HIGH が無くなるまで）、Nao が PR の本文で `checklists/review.md` の 22 項目に印を付ける。
+> - **残り**: Nao が PR の本文で `checklists/review.md` の 22 項目に印を付け、憲法 v1.0.3（中継の応答の `Referrer-Policy`。research.md R-18）を承認する。下書きの PR（#18）と `/speckit-analyze`、tasks の独立したレビューは済んだ。
 >
 > **共通の決まり**
 >
@@ -90,6 +90,8 @@ description: "Task list for F3 認証とマイページ"
 
 **⚠️ CRITICAL**: No user story work can begin until Phase 2 and Phase 3 are complete
 
+**渡し方**: サブエージェントには2回に分けて渡す。2a（D1 も鍵も使わない決まり）: T005〜T008・T011〜T014。2b（ログインの証明）: T009・T010・T015〜T017。
+
 ### Tests for Foundational（前半。先に書き、失敗することを確かめる）
 
 - [ ] T005 [P] セッションの決まりのテストを書く `test/auth/session-rules.test.ts`（research.md R-03、data-model.md の `sessions.id_hash`・`sessions.expires_at` と 3 の `__Host-session`）。
@@ -99,6 +101,7 @@ description: "Task list for F3 認証とマイページ"
   - 延長の要否: `expires_at` が「今 + 29 日」より前なら延ばす。境目の前と後。
   - Cookie の文字列: 作るとき（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`）と、消すとき（`Max-Age=0`）。
 - [ ] T006 [P] 戻り先の確かめのテストを書く `test/auth/return-to.test.ts`（contracts/session.md の「戻り先の確かめ」のテーブルの全部の行、research.md R-10）。`/profile.data?locale=en`、エンコードした `//`、2,048 文字の境目を含む。
+  - ドット区間で `//` になる値（`/.//evil.example`・`/..//evil.example`・`/%2e//evil.example`・`/a/..//evil.example`）がトップになる（URL として正規化すると `//evil.example` になり、外のサイトへ移せるため）。
 - [ ] T007 [P] 名前の決まりのテストを書く `test/auth/name-rules.test.ts`（data-model.md の 7 の `users.name`、research.md R-15）。
   - 更新: 空・空白だけは失敗。保存する値（入力どおり。前後の空白も含む）が 50 書記素なら通り、51 なら失敗。前後の空白を含めて 51 になる値は失敗。
   - 家族の絵文字（ZWJ でつないだもの）と、「か」と結合する濁点を、それぞれ1と数える。
@@ -121,7 +124,7 @@ description: "Task list for F3 認証とマイページ"
 ### Implementation for Foundational（前半）
 
 - [ ] T011 [P] セッションの決まりを作る `app/lib/auth/session-rules.ts`（T005 を通す。定数・延長の判定・ID とハッシュ〈WebCrypto〉・Cookie の文字列。data-model.md の `sessions.id_hash`・`sessions.expires_at`）。
-- [ ] T012 [P] 戻り先の確かめを作る `app/lib/auth/return-to.ts`（T006 を通す。サーバーとブラウザの両方で使う純粋な関数）。
+- [ ] T012 [P] 戻り先の確かめを作る `app/lib/auth/return-to.ts`（T006 を通す。サーバーとブラウザの両方で使う純粋な関数）。返す値（正規化した後のパスとクエリ）にも、`/` で始まり `//`・`/\` で始まらないことを当て直す。
 - [ ] T013 [P] 名前の決まりを作る `app/lib/auth/name-rules.ts`（T007 を通す。`Intl.Segmenter`。data-model.md の 7 の `users.name`）。
 - [ ] T014 [P] CSRF の確かめを作る `workers/csrf.ts`（T008 を通す。`isSameOriginRequest(request)`）。
 - [ ] T015 公開鍵の置き場を作る `app/lib/auth/firebase-keys.server.ts`（T009 を通す。試作 `origin/poc/local` の同じ名前のファイルを引き継いでよい）。
@@ -137,6 +140,8 @@ description: "Task list for F3 認証とマイページ"
 ## Phase 3: Foundational（後半）: sessions テーブル・紐付け・セッション・入口の CSRF
 
 **Purpose**: D1 のセッション、旧ユーザーとの紐付け、root の middleware、要ログインの判定、入口の 403
+
+**渡し方**: サブエージェントには3回に分けて渡す。3a（テーブルと紐付け）: T018・T019・T023・T024。3b（セッションと要ログイン）: T020〜T022・T025〜T027。3c（入口の 403）: T028。
 
 ### Tests for Foundational（後半。先に書き、失敗することを確かめる）
 
@@ -155,6 +160,7 @@ description: "Task list for F3 認証とマイページ"
   - 行が無い・期限切れ・ユーザーが無いときは、ログインしていない扱いで、Cookie を消す。
   - 延長は「今 + 29 日」の境目で1回だけ書き、Cookie を付け直す。同時の2つの要求でも書くのは1回。
   - 延長の書き込みが失敗しても、ログインしたまま扱う。
+  - 読み取りの文が失敗したとき（D1 の一時の失敗。テストだけの差し替えで起こす）は、ログインしていない扱いにするが、Cookie は消さない。`type: "error"` の行に D1 のエラーの文を出さない（contracts/session.md）。
   - ログアウトの削除が、その Cookie のハッシュの行だけを消す（FR-009）。
 - [ ] T021 [P] root の middleware のテストを書く `test/session-middleware.test.ts`（research.md R-04）。middleware の関数を直接呼び、`next()` を差し替える。
   - ログイン中なら `userContext` にユーザー（番号と名前）が入り、応答に `Cache-Control: private, no-store` が付く（既にあれば変えない）。
@@ -163,6 +169,7 @@ description: "Task list for F3 認証とマイページ"
   - ログイン中はユーザーを返す。
   - 未ログインの GET（`/profile?locale=en`）は、302 で `/login?locale=en&return_to=%2Fprofile%3Flocale%3Den`。
   - 状態を変える要求は、呼ぶ側が渡した画面の URL を戻り先にする。言語は要求の `?locale=`（無ければ日本語）。
+  - 画面のデータの URL（`/profile.data?locale=en`）の要求でも、戻り先に `.data` が入らない（`/profile?locale=en` になる）。
 
 ### Implementation for Foundational（後半）
 
@@ -176,6 +183,8 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T026 root の middleware を直す `app/root.tsx`（T021 を通す）。
   - セッションの middleware を、フラッシュの middleware の前に置く。
   - 「同じ名前の `Set-Cookie` が無ければ足す」関数を `app/lib/set-cookie.server.ts` に置き、セッションとフラッシュの両方の middleware で使う（`Headers.getSetCookie()`）。
+  - middleware の関数は `app/lib/auth/session-middleware.server.ts`（セッション）と `app/lib/flash-middleware.server.ts`（フラッシュ。今の root.tsx から移す）に置き、root.tsx はそれを並べるだけにする（T021 が直接呼ぶ）。
+  - `flashContext` を root.tsx から `app/lib/flash-context.ts` に移して書き出す（T063 の action が失敗の知らせを入れるため）。
   - ログイン中の応答に `Cache-Control: private, no-store`。
   - root の loader に `isLoggedIn`（名前は返さない）を足す。
 - [ ] T027 要ログインの判定を作る `app/lib/auth/require-user.server.ts`（T022 を通す。`requireUser(context, request, returnTo?)`。F4・F5 も使う形）。
@@ -200,8 +209,8 @@ description: "Task list for F3 認証とマイページ"
 
 - [ ] T029 [P] [US1] セッションを作る口のテストを書く `test/session-routes.test.ts`（ローカルの D1。contracts/http.md の「セッションを作る口」、research.md R-08）。確かめの関数と時刻を差し替えられる形で呼ぶ。
   - 415（`Content-Type` が JSON でない）、413（8,192 バイトを超える）、400（形が違う）。
-  - 401 と理由のコード（`malformed` など）、名前の無い新しい人の `no_name`、公開鍵が取れないときの 503。
-  - 成功: 200 `{ redirectTo }`（T012 で確かめた戻り先。外のサイトはトップ）、`__Host-session` と `flash=success:oauth_login_success` の `Set-Cookie` が1つずつ、`Cache-Control: no-store`。
+  - 401 と理由のコード（`malformed` など）、名前の無い新しい人の `no_name`、公開鍵が取れないときの 503。D1 の失敗は 500 `{"error":"server_error"}` で、`type: "error"` の行に D1 のエラーの文を出さない。
+  - 成功: 200 `{ redirectTo }`（T012 で確かめた戻り先。外のサイトと無効な値は、要求の `?locale=` の言語のトップ `/?locale=<言語>`）、`__Host-session` と `flash=success:oauth_login_success` の `Set-Cookie` が1つずつ、`Cache-Control: no-store`。
   - 前のセッションの Cookie の行が消える。
   - `GET`・`PUT /auth/session` と、Firebase の設定が無い環境の `POST` は、入口の口に当たらず React Router に渡る。
 - [ ] T030 [P] [US1] 中継のテストを書く `test/auth-proxy.test.ts`（contracts/http.md の「中継」のテーブルの全部の行、research.md R-18）。`fetch` を差し替える。
@@ -213,29 +222,31 @@ description: "Task list for F3 認証とマイページ"
   - `type: "auth"` の `login`・`login_failed` の行の形（`newUser`・`via`・`reason`）。
   - 入口・セッションを作る口・中継を通した要求のログに、テストで使ったトークン、セッション ID、合成の Google アカウントの ID、`eyJ` で始まる3つの部分の文字列、`@` を含むメールアドレスの形が無い。
   - 中継の要求で、ログの関数が1回も呼ばれない。
-- [ ] T032 [P] [US1] ブラウザ側のログインの流れのテストを書く `test/auth/login-flow.test.ts`（contracts/session.md の「ブラウザ側のログインの流れ」、research.md R-09）。SDK・`sessionStorage`・`fetch`・移動を差し替える。
+- [ ] T032 [P] [US1] ブラウザ側のログインの流れのテストを書く `test/auth/login-flow.test.ts`（contracts/session.md の「ブラウザ側のログインの流れ」、research.md R-09）。SDK・`sessionStorage`・`fetch`・移動を差し替える。「結果を得る」の4つの形（contracts/session.md の「firebase-client の形」）ごとに分かれること、`credential` の `endpoint` に `?locale=<表示中の言語>` を付けて本文に `returnTo` を足して送ることを含む。
   - 始める: 設定が無ければ失敗の知らせ。メモリの中の印で2回目を無視する。`login.pending` を書いてから `signInWithRedirect` を呼ぶ。
-  - 戻ったとき: 印が無ければ SDK を読み込まない。10 分より古い印は消すだけ。結果があれば `POST /auth/session` → 200 なら `location.replace(redirectTo)`、ほかは失敗の知らせ。結果が無い・取り消しのエラーは何も出さない。ほかのエラーは失敗の知らせ。どの場合も最後に `signOut` し、印を消す。
+  - 戻ったとき: 印が無ければ SDK を読み込まない。10 分より古い印は消すだけ。`firebase-client` の「結果を得る」の戻り値（contracts/session.md の「firebase-client の形」）が `credential` なら、その `endpoint` に `?locale=<表示中の言語>` を付けて本文と `returnTo` を POST する → 200 なら `location.replace(redirectTo)`、ほかは失敗の知らせ。`none`・`cancelled` は何も出さない。`error` は失敗の知らせ。どの場合も最後に `signOut` し、印を消す。
   - bfcache で戻ったとき（`pageshow` の `persisted`）: ボタンを押せる状態に戻し、メモリの印を消し、`login.pending` があれば戻ったときの処理を動かす。
 
 ### Implementation for User Story 1
 
 - [ ] T033 [P] [US1] ログの行を作る `app/lib/auth/auth-log.server.ts`（T031 の行の形。contracts/logs-and-jobs.md の `type: "auth"`）。
-- [ ] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える）。
+- [ ] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える。`Referrer-Policy: no-referrer` は憲法 v1.0.3 の承認が前提。承認されなければ `strict-origin-when-cross-origin` を足す）。
 - [ ] T035 [US1] セッションを作る口を作る `workers/session-routes.ts`（T029 を通す。`/logout` は US2 で足す）。T016・T017・T024・T033 と F1 の `serializeFlash` を使う。
 - [ ] T036 [US1] 入口に中継とセッションを作る口をつなぐ `workers/handler.ts` と `workers/app.ts`（contracts/http.md の入口の順序の 2 と 4。T030・T031 の入口の分を通す）。
   - `HandleRequestOptions` に、入口の口と中継が使う `env`（`DB` と Firebase の設定）を足す。
   - 中継は、要求のログも失敗のログも出さない。
-- [ ] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts`（F1 の「使われていない訳語が無い」を含む）は、ヘッダーで使う T039 の後に、Phase の終わりに通ることを確かめる。
+  - 先に `test/handler.test.ts` に足す: `handleRequest` を通した中継の応答で、中継先の `X-Frame-Options`・`Referrer-Policy` がそのまま残り、中継先に無いときは `no-referrer` になる（入口の 6 の自サイトのヘッダーで上書きしない。憲法 III）。設定が3つそろわない環境では、`/__/auth/x` が 404 のエラーページになる。
+  - F1 の E2E（`e2e/errors.spec.ts` の 404 の一覧と、`e2e/headers.spec.ts` の 404 の一覧）から `/__/auth/x`・`/__/auth/handler?apiKey=x` を外す。E2E のビルドは合成の設定が3つそろうので、中継の口が開き、中継先の `.invalid` に届かず 502 になるため。「設定が無ければ 404」は上の Vitest で確かめる。外した理由をコメントに書く。
+- [ ] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に `/^flash\.messages\./` を、理由（フラッシュのキーで引く〈`t.flash.messages[key]`〉。`workers/` からも使う）を添えて足す。`test/i18n.test.ts`（F1 の「使われていない訳語が無い」を含む）は、ヘッダーで使う T039 の後に、Phase の終わりに通ることを確かめる。
 - [ ] T038 [US1] ブラウザ側の流れを作る（T032 を通す）。
-  - `app/lib/auth/firebase-client.ts`: SDK の読み込み（`import()`）と、始める・結果を得る・`signOut` だけを持つ。`initializeAuth` は research.md R-09 のとおり（`authDomain` は `location.host`）。読み込みの書き方は `~/lib/auth/firebase-client` の1つだけにする。
+  - `app/lib/auth/firebase-client.ts`: SDK の読み込み（`import()`）と、始める・結果を得る・`signOut` だけを持つ。形は contracts/session.md の「firebase-client の形」（「結果を得る」は `credential`〈`endpoint: "/auth/session"`、本文 `{ idToken }`〉・`none`・`cancelled`・`error` を返す）。`initializeAuth` は research.md R-09 のとおり（`authDomain` は `location.host`）。読み込みの書き方は `~/lib/auth/firebase-client` の1つだけにする。
   - `app/lib/auth/login-flow.client.ts`: 始める・戻ったとき・bfcache で戻ったとき（`login.pending` は data-model.md の 3）。
   - `app/lib/auth/client-flash.tsx`: `useClientFlash()`（渡せるのは種類と F3 の知らせのキーだけ。`location.key` が変わったら消す。research.md R-16）。
   - `app/components/flash-message.tsx`: ブラウザ側の知らせも出し、知らせごとに `key` を替えて出し直す（見た目は F1 のまま）。
 - [ ] T039 [US1] 画面をつなぐ（contracts/screens.md の「ヘッダー」、research.md R-04・R-09・R-12・R-18）。
   - `app/components/login-button.tsx`: `/login?locale=<言語>&return_to=<今の画面>` へのリンク。JavaScript が動いていれば、押したときにその場で始める。処理中の印、`pageshow` で戻す。
   - `app/components/site-header.tsx`: ログイン中は「マイページ」（`/profile?locale=<言語>`）と「ログアウト」（`<Form method="post" action="/logout?locale=<言語>" reloadDocument>`）。ログインしていなければ `login-button`。
-  - `app/root.tsx`: loader に、ログインしていなくて設定がある環境だけ `firebase`（プロジェクトの ID と API キー）を足す。`App` で、`login.pending` があるときだけ戻ったときの処理を動かす。`useClientFlash` の口を置く。
+  - `app/root.tsx`: loader に、ログインしていなくて設定がある環境だけ `firebase`（プロジェクトの ID と API キー）を足す。`App` で、`login.pending` があるときだけ戻ったときの処理を動かす。`useClientFlash` の口を置く。画面が動き出したら（`useEffect`）、`<html>` に `data-hydrated` を付ける（E2E が、動き出す前のリンクを押さないように待つ印。contracts/screens.md）。
   - `app/components/analytics.tsx`: `document.referrer` が自サイトの `/__/auth/` の URL なら、送る referrer をオリジンだけにする。判定は関数（`app/lib/analytics-referrer.ts`）に分け、先に単体テスト `test/analytics-referrer.test.ts` を書く（自サイトの `/__/auth/handler?…` はオリジンだけ、自サイトのほかの URL と外のサイトはそのまま、空はそのまま）。
 
 **Checkpoint**: 入口と画面がつながった（本物の Google ログインはマージの後に staging で確かめる。E2E は T043）
@@ -258,34 +269,35 @@ description: "Task list for F3 認証とマイページ"
   - ディレクトリが無い・空なら 2。
   - 出力にファイルの名前とどの文字列かだけが出て、中身が出ない。
   - 目印の値が、`scripts/check-build-artifacts.ts` と E2E のビルドだけのファイル（T045・T046）で同じであること。
-- [ ] T041 [P] [US6] 経路の一覧のテストを書く `test/node/routes-config.test.ts`（Node）。`app/routes.ts` が、`CLOUDFLARE_ENV` が `e2e` のときだけ `__e2e/login` の経路を含み、`staging`・`production`・無しでは含まない。`test/node/wrangler-config.test.ts` に、`scripts/deploy.sh` が 1/4 のビルドの直後、2/4 の前に検査を流すことを足す。
+- [ ] T041 [P] [US6] 経路の一覧のテストを書く `test/node/routes-config.test.ts`（Node）。`app/routes.ts` が、`CLOUDFLARE_ENV` が `e2e` のときだけ `__e2e/login` の経路を含み、`staging`・`production`・無しでは含まない。`test/node/wrangler-config.test.ts` に、`scripts/deploy.sh` が 1/4 のビルドの直後、2/4 の前に `pnpm check:build` を流すことを足す（偽の pnpm で deploy.sh を流す今のテストが、本物の `build/` を見ないように、`node` で直に呼ばない）。
 - [ ] T042 [P] [US6] テスト用ログインの口のテストを書く `test/e2e-login.test.ts`（ローカルの D1。contracts/test-login.md の「テスト用ログインの口」）。
   - `APP_ENV` の4つの値（`local`・`e2e`・`staging`・`production`）のうち `e2e` でだけ動き、ほかは 404。
   - POST 以外は 404。本文の形（`googleSub` の `^[0-9a-z-]{1,64}$`）が違えば 400。
   - 応答は `/auth/session` と同じ（200 `{ redirectTo }` と2つの Cookie、名前の無い新しい人は 401 `no_name`）。`auth` のログの `via` は `e2e`。
 - [ ] T043 [P] [US6] US1 の E2E を書く `e2e/auth.spec.ts` と `e2e/helpers/login.ts`（quickstart の 4 のテーブル、contracts/test-login.md の「ブラウザ側の差し替え」）。
-  - `e2e/helpers/login.ts`: `localStorage` の `e2e.login` の指示を入れる関数（`page.addInitScript`）と、テストごとに一意の `googleSub` を作る関数。
+  - `e2e/helpers/login.ts`: `localStorage` の `e2e.login` の指示を入れる関数（`page.addInitScript`）、テストごとに一意の `googleSub` を作る関数、画面が動き出すのを待つ関数（`<html data-hydrated>`。T039）。ボタンを押す前に、いつも待つ。
   - 旧ユーザー（`synthetic-user-0001`。読むだけ）で、トップと `/contact` からログイン（日本語・英語）: 押した画面に戻り、知らせが出て、ヘッダーが「マイページ」「ログアウト」になる。英語は英語のまま。
   - 新しい人（一意の `googleSub`）でログインできる。
   - 取り消し（`cancel`）は何も出ず、もう一度押せる。`sdk_error` は失敗の知らせ。`bad_token` は 401 と失敗の知らせ。エラーページにならない。
   - 失敗の知らせ（ブラウザ側）は、サイトの中の別の画面へ移ると消える（research.md R-16。`location.key` の変化）。
   - `__Host-session` の属性（`Path=/`・HttpOnly・Secure・SameSite=Lax・`Max-Age=2592000`）。
+  - ログイン中の画面の HTML と、マイページの `.data` に、使った `googleSub`・`__Host-session` の値が入っていない（SC-005 の「画面に出ない」）。
 
 ### Implementation for User Story 6
 
-- [ ] T044 [US6] ビルドの出力の検査の道具を作る `scripts/check-build-artifacts.ts`（T040 を通す。`node scripts/check-build-artifacts.ts [--expect-present] [ディレクトリ]`）。
+- [ ] T044 [US6] ビルドの出力の検査の道具を作る `scripts/check-build-artifacts.ts`（T040 を通す。`node scripts/check-build-artifacts.ts [--expect-present] [ディレクトリ]`）。`package.json` に `"check:build": "node scripts/check-build-artifacts.ts"` を足す（依存は足さない）。
 - [ ] T045 [US6] テスト用ログインの口を作る `app/routes/e2e-login.ts` と `app/routes.ts`（T041・T042 を通す）。
   - `app/routes.ts`: ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ `route("__e2e/login", …)` を足す。
-  - `app/routes/e2e-login.ts`: 画面の部品の無い経路。型は手で書く（`+types` を読み込まない）。目印の値を置く。
+  - `app/routes/e2e-login.ts`: 画面の部品の無い経路。型は手で書く（`+types` を読み込まない）。目印の値を置き、実行時に使う（成功の応答のヘッダー `x-e2e-marker` に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
     - loader は、いつも 404 を投げる（loader が無いと GET が 400 になるため。research.md R-08 の実験）。
     - action は、`APP_ENV` が `e2e` でないか、方法が POST でなければ 404（action は PUT なども受けるため。R-08）。T024 の同じ関数で紐付けとセッションの作成を行う。
 - [ ] T046 [US6] ブラウザ側の差し替えを作る `app/lib/auth/firebase-client.e2e.ts` と `vite.config.ts`（contracts/test-login.md の指示のテーブル）。
   - `vite.config.ts`: `CLOUDFLARE_ENV === "e2e"` のときだけ、`resolve.alias` で `~/lib/auth/firebase-client` を `firebase-client.e2e.ts` に替える。
-  - `firebase-client.e2e.ts`: T038 の `firebase-client.ts` と同じ形。指示が `success` なら `/__e2e/login` に送る。`bad_token` は JWT の形をしない値を返す（本物の `/auth/session` に送られ、`malformed` の 401 になる）。目印の値を置く。
+  - `firebase-client.e2e.ts`: T038 の `firebase-client.ts` と同じ形（contracts/test-login.md の指示のテーブル）。「結果を得る」は、`success` なら `credential`（`endpoint: "/__e2e/login"`、本文 `{ googleSub, name?, marker }`）、`bad_token` なら `credential`（`endpoint: "/auth/session"`、本文 `{ idToken: <JWT の形をしない値> }`。`malformed` の 401 になる）、`cancel` なら `none`、`sdk_error` なら `error` を返す。POST は共有の流れ（T038 の `login-flow.client.ts`）が行う。目印の値を置き、本文の `marker` で実行時に使う。
 - [ ] T047 [US6] 検査を CI とデプロイに置く（contracts/test-login.md の「検査の置き場」）。
   - `.github/workflows/ci.yml` の `check`: `pnpm build` を `CLOUDFLARE_ENV=production pnpm build` に替え、`node scripts/check-build-artifacts.ts` を足す。
   - `.github/workflows/ci.yml` の `e2e`: `pnpm test:e2e` の前に `pnpm db:reset`、後に `node scripts/check-build-artifacts.ts --expect-present`（webServer が作ったビルドを確かめる）。
-  - `scripts/deploy.sh`: 1/4 のビルドの直後に `node scripts/check-build-artifacts.ts`。失敗したら止まる。
+  - `scripts/deploy.sh`: 1/4 のビルドの直後に `pnpm check:build`。失敗したら止まる（`node` で直に呼ばない。T041 の偽の pnpm のテストのため）。
   - 手元で `CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`（0）と、`pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present`（0）を確かめる。
 - [ ] T048 [US6] `pnpm db:reset` の後に `e2e/auth.spec.ts` を流し、T043 が通ることを確かめる（Chromium のパスを付ける）。
 
@@ -359,13 +371,15 @@ description: "Task list for F3 認証とマイページ"
   - 空・空白だけ・51 書記素・値が無いときは 422 で、D1 は変わらない（ふつうの POST と `inline=1` の両方の形）。
   - 成功: ふつうの POST は 303 で `/profile?locale=<言語>`、`inline=1` は 200 `{ ok: true }`。どちらも `flash=success:profiles_update_success`。
   - POST・PATCH・PUT は受け、DELETE は 404。
-  - 読んでいないフラッシュのある要求で成功しても、`flash` の `Set-Cookie` は成功の1つだけ（T021 の middleware と合わせて）。
+  - loader のデータは `{ name }` だけで、番号・Google アカウントの ID・セッション ID を含まない（SC-005）。
+  - （読んでいないフラッシュのある要求で成功したときに `flash` の `Set-Cookie` が1つだけになることは、middleware を通るので T021 で確かめる。）
 - [ ] T061 [P] [US4] マイページの E2E を書く `e2e/profile.spec.ts`（quickstart の 4。テストごとに一意の `googleSub`）。
   - その場の編集を3回続けて、3回とも名前が変わり、知らせが出て、履歴が増えない（SC-007）。
   - 空・51 書記素は失敗の知らせで、入力欄が入力した値のまま残る。失敗してから直して送ると、入力欄が閉じ、成功の知らせだけが出る。
   - JavaScript を切った `/profile/edit` から名前を変えると、`/profile` に移り、名前が変わり、知らせが出る。
+  - JavaScript が動く `/profile/edit` で空の名前を送ると、422 で入力した値のフォームと失敗の知らせが出る（フォームは `reloadDocument`。T064）。
   - 日本語と英語の文言（`profiles.*`）。
-- [ ] T062 [P] [US4] 誘導の E2E を足す `e2e/profile.spec.ts`（US3 の受け入れシナリオ）。未ログインで `/profile?locale=en`・`/profile/edit?locale=en` を開くと英語の `/login` に移り、ログインすると開こうとした画面に戻る。
+- [ ] T062 [US4] 誘導の E2E を足す `e2e/profile.spec.ts`（US3 の受け入れシナリオ）。未ログインで `/profile?locale=en`・`/profile/edit?locale=en` を開くと英語の `/login` に移り、ログインすると開こうとした画面に戻る。
 
 ### Implementation for User Story 4
 
@@ -374,7 +388,7 @@ description: "Task list for F3 認証とマイページ"
   - action: `requireUser`（戻り先は `/profile?locale=<言語>`）。`user[name]` と `inline` だけを読む。T013 で検証し、`UPDATE users SET name = ?, updated_at = ? WHERE id = ?` の1文（`env.DB`。data-model.md の `users.name`・`users.updated_at`）。0 行なら未ログインとして誘導する。
   - 画面: 「名前を編集」で入力欄と「更新」を出す（`useFetcher`、隠しの値 `inline=1`、送信中は押せない）。`{ ok: true }` で閉じ、ブラウザ側の失敗の知らせを消す。422 でブラウザ側の失敗の知らせ。JavaScript が無いときは「名前を編集」が `/profile/edit?locale=<言語>` へのリンクとして動く。入力欄に `maxlength` を付けない。
   - ふつうの POST の 422 は、`flashContext` に失敗の知らせを入れ、入力した値の入ったフォームを出す。
-- [ ] T064 [US4] 名前の編集の画面を作る `app/routes/profile-edit.tsx` と `app/routes.ts`（`profile` と `profile/edit`、`caseSensitive: true`。contracts/screens.md の「名前の編集の画面」）。
+- [ ] T064 [US4] 名前の編集の画面を作る `app/routes/profile-edit.tsx` と `app/routes.ts`（`profile` と `profile/edit`、`caseSensitive: true`。contracts/screens.md の「名前の編集の画面」）。フォームは `<Form method="post" action="/profile?locale=<言語>" reloadDocument>`（JavaScript が動いていても、ふつうの POST で送り、422 の画面に失敗の知らせを出すため。`flashContext` はページ全体の要求でだけ画面に届く）。
 - [ ] T065 [P] [US4] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `profiles_update_success`・`profiles_update_danger`、5 の `profiles.profile`・`profiles.edit_name`・`profiles.show.back`・`profiles.edit.submit`）。名前の入力欄の読み上げの見出しが要るなら、その文案を報告に出す（Nao の承認は T072）。T061・T062 を流して通ることを確かめる。
 
 **Checkpoint**: マイページがそろい、誘導からログインして戻れる
@@ -406,7 +420,7 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 文書の写し、F1 の契約とテストの直し、画面の撮影、全部の検査、CI
 
-- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉も書く）。
+- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈憲法 v1.0.3 の承認の結果のとおり〉も書く）。
 - [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
 - [ ] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [ ] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
@@ -465,7 +479,7 @@ description: "Task list for F3 認証とマイページ"
 ### Parallel Opportunities
 
 - 同じ Phase の [P] のテストは、別々のファイルなので並べて書ける。
-- 同じファイルを触るタスクは [P] にしていない: `app/i18n/ja.ts`・`app/i18n/en.ts`（T037・T054・T058・T065・T069）、`workers/session-routes.ts`（T035・T052）、`workers/handler.ts`（T028・T036）、`app/routes.ts`（T045・T057・T064）、`e2e/auth.spec.ts`（T043・T051・T056・T067）、`app/root.tsx`（T026・T039）、`test/session-routes.test.ts`（T029・T049）。
+- 同じファイルを触るタスクは [P] にしていない: `app/i18n/ja.ts`・`app/i18n/en.ts`（T037・T054・T058・T065・T069）、`workers/session-routes.ts`（T035・T052）、`workers/handler.ts`（T028・T036）、`app/routes.ts`（T045・T057・T064）、`e2e/auth.spec.ts`（T043・T051・T056・T067）、`e2e/profile.spec.ts`（T061・T062）、`e2e/errors.spec.ts`・`e2e/headers.spec.ts`（T028・T036・T076）、`app/root.tsx`（T026・T039）、`test/session-routes.test.ts`（T029・T049）。
 - 実装はサブエージェントに Phase を1つずつ渡す（CLAUDE.md の「作業の分担」）。同じファイルを触る Phase を並べて動かさない。
 
 ---
@@ -505,6 +519,7 @@ T037 app/i18n/ja.ts・en.ts
 5. US4 → マイページ
 6. US5 → アプリ内ブラウザの案内
 7. Polish → 文書・撮影・全部の検査・CI
+8. 関門2: `/speckit-converge`（Converged まで）→ 独立したコードのレビュー（Opus のサブエージェント）→ 撮影と CI の結果を PR に載せ、Nao の承認 → マージ → Phase 11
 
 ---
 

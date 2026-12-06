@@ -49,6 +49,7 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 
 - このクラウドのセッションでは、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium` を付けて流す（CLAUDE.md）。
 - 名前を変えるテストと新しい人のテストは、テストごとに一意の `googleSub` を使う。既にいる合成のユーザーは読むだけ（並べて動くため。test-login.md）。
+- ボタンやリンクを押す前に、画面が動き出した印（`<html data-hydrated>`）を待つ（contracts/screens.md）。
 - 確かめる主なシナリオ（spec の US1〜US6）
 
 | シナリオ | 期待 |
@@ -61,12 +62,13 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 | マイページのその場の編集を3回 | 3回とも名前が変わり、知らせが出る。履歴が増えない。空・51 書記素は失敗の知らせで入力欄が残る |
 | その場の編集で失敗してから、直して送る | 入力欄が閉じ、名前が変わり、成功の知らせだけが出る（失敗の知らせが残らない） |
 | JavaScript を切って `/profile/edit` から名前を変える | `/profile` に移り、名前が変わり知らせが出る |
+| JavaScript が動く `/profile/edit` で空の名前を送る | 422 で、入力した値のフォームと失敗の知らせが出る（フォームは `reloadDocument`） |
 | ログアウト（日本語・英語） | トップに移り「ログアウトしました」／「Logged out」。前の Cookie を送っても未ログイン |
 | 他のオリジンからの名前の更新・ログアウト（`e2e/headers.spec.ts` の他のオリジンの POST を 400 から 403 に直す） | 403。名前は変わらず、ログインは続く |
 | `GET /logout`・`GET /auth/session` | 404 のエラーページ |
 | アプリ内ブラウザ（X の利用者エージェント） | 押すと案内が出て、ログインは始まらない |
 | Cookie の属性 | `__Host-session` に `Path=/`・HttpOnly・Secure・SameSite=Lax・`Max-Age=2592000` |
-| `/__e2e/login` は e2e のビルドでだけ動く | 手元のビルドを `vite preview` で開くと 404（別の小さな検査。test-login.md） |
+| `/__e2e/login` は e2e のビルドでだけ動く | E2E では確かめない。staging・本番のビルドに無いことは、ビルドの出力の検査と `app/routes.ts` のテスト（tasks T040・T044）、deploy.sh が検査を流す順序のテスト（T041・T047）で確かめる（test-login.md） |
 
 - 画面の撮影（関門2）: `pnpm screenshots`（同じく Chromium のパスを付ける）。対象は contracts/screens.md の「画面の撮影」。合成データだけで撮る。
 

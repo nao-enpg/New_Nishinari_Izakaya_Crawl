@@ -74,7 +74,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 
 ## セッションを作る口（`POST /auth/session`。R-08）
 
-要求:
+要求: `POST /auth/session?locale=<表示中の言語>`（ブラウザ側が付ける。無い・不正なら日本語。成功のときの戻り先が無効なら、この言語のトップ `/?locale=<言語>` にする）。
 
 | 項目 | 決まり | 違うとき |
 | --- | --- | --- |
@@ -91,9 +91,11 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 | トークンを確かめられない | 401 | `{"error": "<理由のコード>"}`（`malformed`・`unsupported_alg`・`unknown_kid`・`bad_signature`・`expired`・`claim_invalid`・`not_google`・`stale_login`） | なし |
 | 新しい人で、Google の名前が無い | 401 | `{"error":"no_name"}` | なし |
 | 公開鍵が取れない | 503 | `{"error":"keys_unavailable"}` | なし |
+| D1 の失敗（紐付け・セッションの作成の `batch()`） | 500 | `{"error":"server_error"}` | なし |
 
 - どの応答にも `Cache-Control: no-store`。
 - 理由のコードだけを返し、トークンの中身（名前・ID・メールアドレス）は返さない。
+- 500 では `type: "error"` の行を出すが、D1 のエラーの文（Google アカウントの ID などの値を含みうる）は出さない（contracts/logs-and-jobs.md）。
 - ブラウザ側は、200 以外ならどれでも失敗の知らせ（`oauth_login_failure`）を出す（session.md）。
 
 ## ログアウト（`/logout`。R-14）
@@ -138,8 +140,8 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 | 方法 | GET・HEAD だけ。ほかは中継先に送らず 405 |
 | 要求のヘッダー | `accept`・`accept-language`・`user-agent`・`if-none-match`・`if-modified-since` だけ（Cookie・`authorization` は送らない） |
 | リダイレクト | たどらない。`Location` が `https://<FIREBASE_AUTH_DOMAIN>` を指すときだけ、自サイトのオリジンに書き換える |
-| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す |
+| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す（憲法 v1.0.3 の承認が前提。承認されなければ `strict-origin-when-cross-origin`。research.md R-18） |
 | 本文 | そのまま流す |
 | 時間切れ・届かない | 10 秒。502（素の文字） |
 | ログ | 出さない（要求のログも、失敗のログも） |
-| 設定が無い環境（3つがそろわない。手元〈`vars` が無い〉、secret を入れる前の staging） | 中継せず、React Router の 404 のエラーページ（F1 と同じ）。e2e は合成の3つがそろうので中継の口は開くが、E2E は中継に要求しない（中継先の `.invalid` へは届かない） |
+| 設定が無い環境（3つがそろわない。手元〈`vars` が無い〉、secret を入れる前の staging） | 中継せず、React Router の 404 のエラーページ（F1 と同じ。Vitest で確かめる）。e2e は合成の3つがそろうので中継の口が開き、中継先の `.invalid` に届かず 502 になる。E2E は中継に要求しない（F1 の E2E の 404 の一覧から `/__/auth/*` を外す。tasks.md T036） |

@@ -67,6 +67,7 @@
 - 読み取りの文: `SELECT users.id, users.name, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id_hash = ? AND sessions.expires_at > ?`。
 - 延長の文は条件つき（`AND expires_at < <今 + 29 日>`）で、同時の要求でも書くのは1回。
 - 延長の失敗（D1 の一時の失敗）は、要求を失敗にせず、ログインしたまま扱う（次の要求でもう一度延ばす）。
+- 読み取りの文の失敗（D1 の一時の失敗）は、要求を失敗にせず、ログインしていない扱い（context は `null`）にする。Cookie は消さない（次の要求で読み直す）。`type: "error"` の行を出すが、D1 のエラーの文（値を含みうる）は出さない。
 - **同じ名前の `Set-Cookie` を重ねない**: この middleware と F1 のフラッシュの middleware は、`next()` の後の応答が同じ名前の `Set-Cookie` を既に持っていれば（`Headers.getSetCookie()`）、足さない（後ろの値が勝つため。research.md R-04）。
   - 例: 読んでいないフラッシュのある要求で名前を更新したとき、成功のフラッシュが残り、「消す」が足されない。
   - ログインとログアウトは入口の口で扱い、この middleware を通らない（contracts/http.md）。
@@ -83,7 +84,9 @@
 | 制御文字・`\` を含む、2,048 文字を超える | トップ |
 | `/login…`、`/logout…`、`/auth/…`、`/__/…`、`/__e2e/…` | トップ |
 | パスが `.data` で終わる（`/profile.data?locale=en` など。React Router の画面のデータの URL） | トップ |
+| `/.//evil.example`、`/..//evil.example`、`/%2e//evil.example`、`/a/..//evil.example`（ドット区間を除くと `//` で始まる） | トップ |
 
+- 確かめは、デコードした値と、自サイトのオリジンで `new URL` にして正規化した後のパスとクエリの両方に当てる。正規化した後の値も `/` で始まり、`//`・`/\` で始まらないこと（`new URL("/.//evil.example", origin).pathname` は `//evil.example` になり、そのまま `Location` や `location.replace` に渡すと外のサイトへ移るため）。返すのは正規化した後の値。
 - サーバー（`/login` の loader、`/auth/session`、`/__e2e/login`）と、ブラウザ（ヘッダーのボタンが今の画面を戻り先にするとき）で同じ関数を使う。最後に確かめるのはサーバー。
 
 ## ブラウザ側のログインの流れ（S-01・R-09）
@@ -100,12 +103,12 @@
  ├─ login.pending が無い → 何もしない（SDK を読み込まない）
  ├─ login.pending が 10 分より古い → 消して何もしない
  └─ SDK を import() → getRedirectResult
-       ├─ 結果がある → getIdToken() → POST /auth/session { idToken, returnTo }
+       ├─ 結果がある（credential）→ POST <endpoint>?locale=<表示中の言語> { ...body, returnTo }
        │     ├─ 200 → location.replace(redirectTo)（成功の知らせは Cookie で次の画面に出る）
        │     └─ ほか・通信の失敗 → 失敗の知らせ（ブラウザ側）
-       ├─ 結果が無い（取り消して戻った）→ 何もしない
-       ├─ 取り消しのエラー（auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
-       └─ ほかのエラー → 失敗の知らせ（ブラウザ側）
+       ├─ 結果が無い（none。取り消して戻った）→ 何もしない
+       ├─ 取り消しのエラー（cancelled。auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
+       └─ ほかのエラー（error）→ 失敗の知らせ（ブラウザ側）
       どの場合も最後に signOut し、login.pending を消す
 [bfcache で戻る]（Google の画面から「戻る」。pageshow の persisted が真）
  └─ ボタンを押せる状態に戻し、メモリの印を消す → login.pending があれば [戻る] の処理（結果が無いので、消して終わる）
@@ -116,6 +119,21 @@
 - `login.pending` は「Google から戻ったか」の判定にだけ使う。二重押しはメモリの中の印で防ぐ（`login.pending` で防ぐと、bfcache で戻ったときや、取り消して戻ったときに、ボタンを押し直せなくなる）。
 - SDK は呼んだ画面の URL（`location.href`）に戻り、ハンドラの URL はいつも `https://<authDomain>/__/auth/handler`（Firebase 13.4.0 のソース）。
 - SDK の初期化: `initializeApp({ apiKey, projectId, authDomain: location.host })`、`initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver })`。
+- `?locale=` は、サーバーが成功・失敗のフラッシュと、戻り先が無効なときのトップの言語を決めるのに使う（contracts/http.md）。
+
+### firebase-client の形（`app/lib/auth/firebase-client.ts`。E2E のビルドでは `firebase-client.e2e.ts` に替わる）
+
+共有の流れ（`app/lib/auth/login-flow.client.ts`）が使うのは次の3つだけ。E2E の部品も同じ形にする（contracts/test-login.md）。
+
+| 関数 | 返す値 |
+| --- | --- |
+| 始める（`start(config)`） | なし（Google へ移る。E2E の部品は `login.pending` を書いて読み直す） |
+| 結果を得る（`getResult(config)`） | `{ kind: "credential", endpoint, body }`・`{ kind: "none" }`・`{ kind: "cancelled" }`・`{ kind: "error" }` のどれか |
+| 終える（`signOut()`） | なし（失敗しても投げない） |
+
+- 本物の `credential` は `endpoint: "/auth/session"`、`body: { idToken }`（`getIdToken()` の値）。
+- `error` には、SDK のエラーの中身（メールアドレスを含みうる）を入れない。
+- POST は共有の流れが行い、`returnTo` を本文に足す。部品は `fetch` しない。
 
 ## アプリ内ブラウザの判定（`app/lib/auth/in-app-browser.ts`。R-13）
 

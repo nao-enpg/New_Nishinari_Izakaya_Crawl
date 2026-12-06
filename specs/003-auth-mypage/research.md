@@ -347,10 +347,12 @@ Firebase の設定は3つある。
   4. `sessionStorage` の印 `login.pending`（戻り先と始めた時刻）を書き、SDK を読み込み、`GoogleAuthProvider`（`prompt: "select_account"`）で `signInWithRedirect` する。
      - `login.pending` は、「Google から戻ったか」の判定にだけ使う（二重押しの判定には使わない）。
      - `prompt: "select_account"` は、共有の端末でログアウトした後に、別のアカウントを選べるようにするため。
+     - 現行（sorcery）は、Google にログイン済みならアカウントを選ばずに戻ることがある。毎回アカウントを選ぶのは、C-001（承認済みの置き換え）の中の違いとして扱う。SC-009 の「アカウントを選ぶだけ」は、この選ぶ画面を前提にしている。
 - **戻ったとき**（root の `App` の副作用。印があるときだけ SDK を読み込む）
   1. 印が 10 分より古ければ、消して何もしない。
   2. `getRedirectResult` の結果で、次のとおりに分ける。SDK は、呼んだ画面の URL（`location.href`）に戻り、保留中のリダイレクトが無ければ `null` を返す（レビューが SDK のソースで確かめた）。
-     - **結果がある**: `getIdToken()` → `POST /auth/session`。
+     - **結果がある**: `getIdToken()` → `POST /auth/session?locale=<表示中の言語>`（言語は、サーバーが戻り先の無効なときのトップの言語を決めるのに使う）。
+       - SDK を扱う部品（`firebase-client.ts`）は「結果を得る」で `{ kind: "credential", endpoint, body }`・`none`・`cancelled`・`error` を返すだけにし、POST は共有の流れが行う（E2E の部品が同じ形で `/__e2e/login` を返せるように。contracts/session.md の「firebase-client の形」）。
        - 成功なら `location.replace(redirectTo)`（画面全体を読み直す。成功の知らせはフラッシュの Cookie で出る）。
        - 失敗なら、失敗の知らせ（R-16）。
      - **結果が無い**（Google の画面で取り消して戻ったなど）: 何もしない（FR-005。知らせを出さない）。
@@ -372,13 +374,15 @@ Firebase の設定は3つある。
 - **受け付ける**: `/` で始まり、`//` と `/\` で始まらず、`\` と制御文字を含まない文字列。
   - 長さは 2,048 文字まで。
   - さらに、`new URL(値, サイトのオリジン)` のオリジンがサイトのオリジンと同じであること。
-- **返す**: パスとクエリだけ（`#` から後ろは捨てる）。
+  - さらに、`new URL` で正規化した後のパスも `/` で始まり、`//`・`/\` で始まらないこと。
+    - ドット区間を除くと `//` になる値（`/.//evil.example`・`/..//evil.example`・`/%2e//evil.example`・`/a/..//evil.example`）は、正規化の前は形に合い、オリジンも同じだが、正規化した後のパスは `//evil.example` になる。これを `Location` や `location.replace` に渡すと、外のサイトへ移る（tasks の独立したレビューの指摘。2026-12-06 に Node で確かめた）。
+- **返す**: 正規化した後のパスとクエリだけ（`#` から後ろは捨てる）。
 - **受け付けないもの**（トップの `/?locale=<言語>` にする）
   - 上の形に合わないもの。
   - `/login`・`/auth/`・`/__/`・`/__e2e/`・`/logout` で始まるもの（ログインの繰り返しと、内部の口へ移さないため）。
   - パスが `.data` で終わるもの（React Router の画面のデータの URL。移ると、画面でなくデータの中身がそのまま出る）。
 - **パラメータの名前**: `return_to`（`/login?return_to=%2Fprofile%3Flocale%3Den&locale=en`）。
-- テスト: ほかのサイト、`//evil.example`、`/\evil.example`、`javascript:`、エンコードした `//`（`%2F%2F`）、制御文字、長すぎる値、内部の口、`/profile.data?locale=en`、正しい値。
+- テスト: ほかのサイト、`//evil.example`、`/\evil.example`、`javascript:`、エンコードした `//`（`%2F%2F`）、ドット区間で `//` になる値、制御文字、長すぎる値、内部の口、`/profile.data?locale=en`、正しい値。
 
 ### R-11 `/login` と旧 URL（FR-033・FR-034、C-002）
 
@@ -449,8 +453,11 @@ Firebase の設定は3つある。
   - `fetcher.data` が `{ "ok": true }` になったら、入力欄を閉じて表示に戻す。失敗なら `{ "error": "invalid_name", "name": <入力した値> }`。送るたびに、その回の結果に替わる。
   - 何度でも続けられる（D-012）。失敗の後の成功でも閉じる（テストする）。
 - **JavaScript が無いとき**: `/profile/edit` のフォームが、同じ action へ送る（`inline` を付けない、ふつうの POST）。成功すれば 303 で `/profile` に移る（送り直しを防ぐ）。
+  - このフォームは `reloadDocument` にする。JavaScript が動いているときに `/profile/edit` を開いても（URL を直に開く、戻るで戻るなど）、ふつうのフォームの POST で送る。
+  - React Router の `<Form>`（`.data` で送る）にすると、422 の応答の画面で、`flashContext` の失敗の知らせが出ない（`flashContext` はページ全体の要求の描画にだけ届く。tasks の独立したレビューの指摘）。
 - **action が受けるもの**
   - 方法は POST・PATCH・PUT（R22 は PATCH/PUT。HTML のフォームは POST）。ほか（DELETE など）は 404。
+    - `POST /profile` を受けるのは HTTP の細部の違いで、差分台帳の項目にしない。Rails のフォームも、ブラウザからは POST と隠しの値 `_method=patch` で送っていた（R22 の画面からの送り方は同じ）。
   - 値は `user[name]` と `inline` だけを読む。ほかの値は読まず、番号などでユーザーを指定できない（FR-018）。
 - **検証**
   - 前後の空白を除いて空なら失敗。
@@ -529,6 +536,8 @@ Firebase の設定は3つある。
   - **中継先のセキュリティヘッダーは上書きしない**。中継先に無いものだけ、自サイトの値を足す（HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`）。
     - `X-Frame-Options: SAMEORIGIN` は、Firebase が同じオリジンの iframe（`/__/auth/iframe`）を使うのを止めない。
   - **`Referrer-Policy` は、中継先に無ければ `no-referrer` を足す**（自サイトのふだんの値 `strict-origin-when-cross-origin` にしない）。
+    - 憲法 III（v1.0.2）は、すべての応答に `Referrer-Policy: strict-origin-when-cross-origin` を MUST で求め、中継の例外は「中継先のセキュリティヘッダーを上書きしない」だけ。`no-referrer` を足すのはこの文言から外れるので、憲法を v1.0.3 に改める案（中継の応答では、中継先に無いとき `no-referrer` を足してよい）を F3 の PR で出し、Nao の承認を求める（tasks の独立したレビューの指摘）。
+    - 承認されなければ、`strict-origin-when-cross-origin` を足し、analytics.tsx の referrer の切り詰め（下）だけで GA に漏らさないようにする。
     - ハンドラのページ（`/__/auth/handler?…`）は自サイトのオリジンになる。ふだんの値だと、そこから戻った画面の `document.referrer` に、Google の認可の値を含む URL がそのまま入りうる（レビューの指摘）。本番の GA は `document.referrer` を送る。
   - あわせて、計測（`app/components/analytics.tsx`）は、`document.referrer` が自サイトの `/__/auth/` の URL なら、送る referrer をオリジンだけにする（中継先が自前の `Referrer-Policy` を付けても漏らさない）。
   - マージの後に、staging で戻った画面の `document.referrer` を見る（quickstart の 6）。
@@ -731,6 +740,25 @@ F3 の PR で、architecture.md を v0.4 にする。
 | R24 | 低 | jose が `aud` の配列を通す | R-06、R-23 |
 | R25 | 低 | CI の e2e でビルドが2回になる | R-21（検査は webServer が作ったビルドを使う） |
 
+## tasks の独立したレビューで直したこと（2026-12-06）
+
+tasks.md を作った後の独立したレビュー（Opus のサブエージェント）の指摘と、直した先。番号はレビューの報告の番号。
+
+| 指摘 | 重さ | 中身 | 直した先 |
+| --- | --- | --- | --- |
+| H1 | 高 | 戻り先の確かめで、`/.//evil.example` などが正規化の後に `//evil.example` になり、外のサイトへ移せる | R-10、contracts/session.md、tasks T006・T012 |
+| H2 | 高 | E2E のビルドでは中継の口が開くので、F1 の E2E の `/__/auth/*` の 404 が通らなくなる | tasks T036、contracts/http.md |
+| M1 | 中 | フラッシュの訳語をキーで引くと、F1 の「使われていない訳語が無い」のテストが落ちる | tasks T037 |
+| M2 | 中 | deploy.sh から `node` で検査を呼ぶと、偽の pnpm で流す今のテストが本物の `build/` を見る | tasks T041・T044・T047、contracts/test-login.md（`pnpm check:build`） |
+| M3 | 中 | 中継の応答が入口の 6 で自サイトのヘッダーに上書きされないことのテストが無い | tasks T036 |
+| M4 | 中 | 本物と E2E の部品の「結果を得る」の形が決まっていない | contracts/session.md の「firebase-client の形」、contracts/test-login.md、R-09、tasks T032・T038・T046 |
+| M5 | 中 | `/profile/edit` を JavaScript ありで送ると、422 の失敗の知らせが出ない | R-15、contracts/screens.md、tasks T061・T064 |
+| M6 | 中 | E2E が、画面が動き出す前にボタンを押して揺れる | contracts/screens.md（`data-hydrated`）、tasks T039・T043 |
+| M7 | 中 | 中継の `Referrer-Policy: no-referrer` が憲法 III の文言から外れる | R-18、憲法 v1.0.3 の案（PR で承認を求める）、tasks T034 |
+| M8 | 中 | Phase 2・3 が1回で渡すには大きい | tasks（2a・2b、3a・3b・3c） |
+| L1〜L11 | 低 | `[P]` の誤り、`flashContext` の置き場、D1 の失敗の応答、`?locale=` の渡し方、目印の値を実行時に使う、`.data` の戻り先、関門2の書き方、`POST /profile` と `prompt` の理由、画面に出ない値のテストなど | tasks、contracts/http.md・session.md・test-login.md、R-09・R-15、quickstart の 4 |
+
 ## Open Questions
 
-- 無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ、Web API キーの制限、知らせの読み上げ）は quickstart の 6。
+- 憲法 v1.0.3（中継の応答の `Referrer-Policy`。R-18）を Nao が承認するか（F3 の PR で）。
+- ほかは無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ、Web API キーの制限、知らせの読み上げ）は quickstart の 6。
