@@ -77,6 +77,9 @@ D-029 は、F1 で React Router の仕組みにより現行と違う振る舞い
     - 入口の CSRF の確かめ（R-17）が React Router より前に働く。そのため、`Origin` がサイトと違う要求は、入口で 403（素の文字、セキュリティヘッダーつき）になる。React Router の 400 には届かない。
     - React Router の確かめ（`throwIfPotentialCSRFAttack`）は、そのまま二重目の守りとして残す。設定で外さない。
     - `Origin` があってサイトと同じ要求は、React Router の確かめも通る。
+    - 403 の本文は素の文字（`Forbidden`）にする。
+      - F1 の `specs/001-foundation/contracts/http.md` は「サイトの枠、表示言語」を見込んでいた。ただし、確かめは React Router より前に行うので、画面を描かない（今の 400 と同じ扱い）。
+      - ふつうの利用者の操作では出ない（他のサイトから送らせたときだけ）。
   - **(2) はそのまま**にする。
     - 画面のデータの URL は、React Router がブラウザでの移動と、その場の編集の送信（`useFetcher`）に使う。止めるとサイトの中の移動が壊れる。
     - F3 から、状態を変える要求の `.data`（例: `POST /profile.data`）も、入口の CSRF の確かめを通る。
@@ -96,6 +99,7 @@ D-029 は、F1 で React Router の仕組みにより現行と違う振る舞い
     - `/__e2e/login`・`/auth/session` など、画面の経路の外の口には効かない。
     - architecture.md 7 節の `Sec-Fetch-Site` の確かめも無い。
   - **React Router の確かめを設定で外し、入口の 403 だけにする**: 守りが1つ減るだけで、得るものが無い。
+  - **root の middleware で確かめ、403 をサイトの枠のエラーページ（表示言語）で出す**: React Router の確かめが middleware より前に働くと、`Origin` の違う要求は今の 400 のままになり、状態コードがそろわない。入口の1か所で確かめるほうが、漏れが無く、テストも入口の関数だけで済む。
   - **`.data` の URL を入口で 404 にする**: サイトの中の移動とその場の編集が動かなくなる。
 
 ### S-03 Firebase の設定の置き場（API キーを secret に）

@@ -1,0 +1,122 @@
+# Contract: ログインの証明・セッション・ブラウザ側のログインの流れ
+
+**Feature**: F3 | **Requirements**: FR-001〜FR-006・FR-009・FR-019〜FR-022 | **Decision**: research.md S-01・R-01・R-03・R-06・R-07・R-09・R-10・R-12・R-13
+
+## ID トークンの確かめ（`app/lib/auth/verify-id-token.server.ts`。R-06）
+
+入力: トークンの文字列、プロジェクトの ID、公開鍵の置き場、今の時刻、`maxAuthAgeSeconds`（セッションを作る口は 300）。
+
+| 項目 | 決まり | 違うときの理由のコード |
+| --- | --- | --- |
+| 形 | JWS のコンパクトな形（3つの部分） | `malformed` |
+| `alg` | `RS256` だけ | `unsupported_alg` |
+| `kid` | 公開鍵の置き場にある | `unknown_kid` |
+| 署名 | `kid` の公開鍵で正しい | `bad_signature` |
+| `exp` | 今より後（60 秒のずれを許す） | `expired` |
+| `iat` | 数値で、今 + 60 秒より後でない | `claim_invalid` |
+| `aud` | プロジェクトの ID | `claim_invalid` |
+| `iss` | `https://securetoken.google.com/<プロジェクトの ID>` | `claim_invalid` |
+| `sub` | 1〜128 文字の文字列 | `claim_invalid` |
+| `auth_time` | 数値で、今 + 60 秒より後でない | `claim_invalid` |
+| `auth_time`（セッションを作る口） | 今 − `maxAuthAgeSeconds` より後 | `stale_login` |
+| `firebase.sign_in_provider` | `google.com` | `not_google` |
+| `firebase.identities["google.com"][0]` | `^[0-9]{1,64}$` | `not_google` |
+
+出力: `{ googleSub, name, authTime }`。`name` は前後の空白を除いて空なら `null`。`email` は読まない。
+
+- 失敗は `IdTokenError`（理由のコードだけを持つ）。jose のエラーの `payload` やトークンを持ち回らない。
+- 公開鍵が取れないときは `keys_unavailable`。
+
+## 公開鍵の置き場（`app/lib/auth/firebase-keys.server.ts`。R-07）
+
+- 取得元: `https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com`（`{ kid: 証明書の PEM }`）。jose の `importX509`（RS256）で読む。
+- isolate のメモリに持つ。`Cache-Control` の `max-age` の間は取り直さない（`max-age` が無ければ 1 時間）。
+- 同時の取得は1回にまとめる。知らない `kid` での取り直しは 60 秒に1回まで。
+- 取得の時間切れは 5 秒。`fetch` と時刻は引数で差し替えられる（テスト）。
+
+## 紐付けとセッションの作成（`app/lib/auth/login.server.ts`。R-01・R-03）
+
+入力: `{ googleSub, name }`（確かめたトークンか、テスト用ログインから）、前のセッションの Cookie（あれば）、今の時刻。
+
+1. 新しいセッション ID（32 バイトの乱数の base64url）と、そのハッシュ（SHA-256 の16進）を作る。
+2. 名前（前後の空白を除いて空でなければ、先頭の 50 書記素）があれば、`INSERT INTO users … ON CONFLICT (google_sub) DO NOTHING` を入れる。
+3. `INSERT INTO sessions (id_hash, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE google_sub = ?`（期限は今 + 30 日）を入れる。
+4. 前のセッションの Cookie が正しい形なら、`DELETE FROM sessions WHERE id_hash = <前のハッシュ>` を入れる。
+5. 2〜4 を1つの `batch()` で流す。3 の変えた行の数が 1 でなければ、`{ ok: false, reason: "no_name" }`（新しい人で名前が無い）。
+6. 成功なら `{ ok: true, sessionId, newUser }`（`newUser` は 2 で行ができたか）。
+
+- 途中で失敗したら、`batch()` が巻き戻り、ユーザーもセッションも残らない（テストで確かめる）。
+
+## セッションの読み取りと延長（root の middleware。`app/lib/auth/session.server.ts`。R-03・R-04）
+
+| Cookie の状態 | D1 | context | 応答の `Set-Cookie` |
+| --- | --- | --- | --- |
+| 無い | 問い合わせない | `null` | なし |
+| 形が違う | 問い合わせない | `null` | `__Host-session` を消す |
+| 正しい形で、行が無い・期限切れ・ユーザーが無い | 読む（1文） | `null` | `__Host-session` を消す |
+| 有効で、`expires_at` が今 + 29 日より後 | 読む（1文） | `{ id, name }` | なし |
+| 有効で、`expires_at` が今 + 29 日以前 | 読む（1文）＋延長（1文） | `{ id, name }` | `__Host-session`（同じ ID、`Max-Age=2592000`） |
+
+- 読み取りの文: `SELECT users.id, users.name, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id_hash = ? AND sessions.expires_at > ?`。
+- 延長の文は条件つき（`AND expires_at < <今 + 29 日>`）で、同時の要求でも書くのは1回。
+- 延長の失敗（D1 の一時の失敗）は、要求を失敗にせず、ログインしたまま扱う（次の要求でもう一度延ばす）。
+
+## 戻り先の確かめ（`app/lib/auth/return-to.ts`。R-10）
+
+| 入力 | 結果 |
+| --- | --- |
+| `/profile?locale=en` | `/profile?locale=en` |
+| `/izakayas/3?locale=ja#map` | `/izakayas/3?locale=ja`（`#` から後ろを捨てる） |
+| 無い・空 | トップ（`/?locale=<言語>`） |
+| `https://evil.example/`、`//evil.example`、`/\evil.example`、`javascript:alert(1)` | トップ |
+| `%2F%2Fevil.example`（エンコードしたもの。デコードした後の値で確かめる） | トップ |
+| 制御文字・`\` を含む、2,048 文字を超える | トップ |
+| `/login…`、`/logout…`、`/auth/…`、`/__/…`、`/__e2e/…` | トップ |
+
+- サーバー（`/login` の loader、`/auth/session`、`/__e2e/login`）と、ブラウザ（ヘッダーのボタンが今の画面を戻り先にするとき）で同じ関数を使う。最後に確かめるのはサーバー。
+
+## ブラウザ側のログインの流れ（S-01・R-09）
+
+```text
+[押す]（ヘッダーの「Googleログイン」か /login のボタン）
+ ├─ JavaScript が動いていない → リンクで /login?locale=…&return_to=… へ（R-12）
+ ├─ アプリ内ブラウザ → 案内を出して終わり（R-13）
+ ├─ Firebase の設定が無い → 失敗の知らせ（oauth_login_failure）
+ ├─ login.pending が 10 分以内にある・ボタンが押せない → 何もしない（二重押し）
+ └─ login.pending = { returnTo, startedAt } を書く → SDK を import() → signInWithRedirect（prompt: select_account）
+       ↓ Google でアカウントを選ぶ（/__/auth/handler の中継を通る）
+[戻る]（始めた画面がもう一度開く。root の App の副作用）
+ ├─ login.pending が無い → 何もしない（SDK を読み込まない）
+ ├─ login.pending が 10 分より古い → 消して何もしない
+ └─ SDK を import() → getRedirectResult
+       ├─ 結果がある → getIdToken() → POST /auth/session { idToken, returnTo }
+       │     ├─ 200 → location.replace(redirectTo)（成功の知らせは Cookie で次の画面に出る）
+       │     └─ ほか・通信の失敗 → 失敗の知らせ（ブラウザ側）
+       ├─ 結果が無い（取り消して戻った）→ 何もしない
+       ├─ 取り消しのエラー（auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
+       └─ ほかのエラー → 失敗の知らせ（ブラウザ側）
+      どの場合も最後に signOut し、login.pending を消す
+```
+
+- `returnTo` は、ヘッダーからは今の画面のパスとクエリ、`/login` からは `return_to` の値（どちらもブラウザで一度確かめ、サーバーでもう一度確かめる）。
+- 戻ってから移り直すまで、ボタンの場所に処理中の印を出し、押せなくする。
+- SDK の初期化: `initializeApp({ apiKey, projectId, authDomain: location.host })`、`initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver })`。
+
+## アプリ内ブラウザの判定（`app/lib/auth/in-app-browser.ts`。R-13）
+
+| 対象 | 利用者エージェントに含む文字列 |
+| --- | --- |
+| X | `Twitter` |
+| LINE | ` Line/` |
+| Instagram | `Instagram` |
+| Facebook | `FBAN`・`FBAV`・`FB_IAB` |
+| TikTok | `BytedanceWebview`・`musical_ly` |
+| Android の WebView 一般 | `; wv)` |
+
+- 判定はブラウザ側で、押したときに行う。
+- 案内（`in_app_browser.*`。文言は実装の中で出し、Nao が承認）は、ボタンの近くに、表示中の言語で出す。Google ログインは始めない。
+- ふつうのブラウザ（iPhone の Safari、Android の Chrome、パソコンの Chrome・Edge・Firefox・Safari）の代表の文字列では、案内を出さないことを単体テストで確かめる。
+
+## ログアウト（R-14）
+
+- サーバーだけで終える（contracts/http.md の「ログアウト」）。Firebase の SDK は読み込まない（ログインの直後に `signOut` 済み）。

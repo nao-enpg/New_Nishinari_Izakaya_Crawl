@@ -1,0 +1,66 @@
+# Contract: 画面（ヘッダー・ログインの画面・マイページ）
+
+**Feature**: F3 | **Requirements**: FR-001・FR-006・FR-007・FR-013〜FR-017・FR-030・FR-031・FR-033 | **Decision**: research.md R-09・R-11〜R-13・R-15・R-16
+
+文言のキーと訳は [data-model.md](../data-model.md) の 4・5。新しい文言（`login.*`・`in_app_browser.*`）は実装の中で出し、Nao が承認する。配色・ライト／ダーク・フラッシュの見た目は F1 のまま（C-008、D-019、D-020）。
+
+## ヘッダー（`app/components/site-header.tsx`）
+
+| 状態 | 出すもの（左から） |
+| --- | --- |
+| 未ログイン（F1） | サイト名・JP / EN・「Googleログイン」（`header.login`） |
+| ログイン中 | サイト名・JP / EN・「マイページ」（`header.mypage`。`/profile?locale=<言語>` へのリンク）・「ログアウト」（`header.logout`。`/logout?locale=<言語>` への POST のフォームのボタン） |
+
+- 「Googleログイン」は `/login?locale=<言語>&return_to=<今の画面のパスとクエリ>` へのリンク。JavaScript が動いていれば、押したときにその場で Google ログインを始める（contracts/session.md の流れ）。
+- ログアウトのボタンは JavaScript が無くても動く。
+- 名前はヘッダーに出さない（現行どおり）。
+
+## ログインの画面（`/login`。FR-033）
+
+- 見出し、短い説明（`login.*`）、「Googleログイン」のボタン（`header.login`）。
+- ボタンは、画面が動き出すまで押せない（`disabled`）。`<noscript>` で、JavaScript が要る旨の案内（`login.*`）を出す。
+- 押した後の動きはヘッダーと同じ。戻り先は `return_to`。
+- ログイン済みで開いたら、画面を出さずに移す（contracts/http.md）。
+- Google から戻って移り直すまで、ボタンの場所に処理中の印を出す（文言が要るなら `login.*`）。
+
+## アプリ内ブラウザの案内（A-002。R-13）
+
+- ヘッダーか `/login` の「Googleログイン」を押したときに、ボタンの近くに出す（`in_app_browser.*`）。読み上げで伝わるように、知らせの役割（`role="status"` など）を付ける。
+- 中身（実装の中で文案を出し、Nao が承認）: 外部のブラウザ（Safari・Chrome など）で開き直す案内。URL を写すボタンを付けるかも、文案と一緒に出す。
+
+## マイページ（`/profile`。FR-013〜FR-017）
+
+| 状態 | 出すもの |
+| --- | --- |
+| 表示 | 見出し「プロフィール」（`profiles.profile`）、名前、「名前を編集」（`profiles.edit_name`）のボタン、「トップページに戻る」（`profiles.show.back`。`/?locale=<言語>` へのリンク） |
+| 編集中（「名前を編集」を押した） | 名前の入力欄（今の名前が入っている。`name="user[name]"`）と「更新」（`profiles.edit.submit`）。ページは移らない |
+| 送信中 | 「更新」を押せなくする |
+| 成功 | 入力欄を閉じ、新しい名前を出す。フラッシュに `profiles_update_success` |
+| 失敗（422） | 入力欄が入力した値のまま残る。フラッシュに `profiles_update_danger` |
+
+- 「名前を編集」は、JavaScript が無いときは `/profile/edit?locale=<言語>` へのリンクとして動く（押すと、その場の編集でなく、編集の画面に移る）。
+- 何度でも続けて編集できる（D-012。SC-007 の3回をテスト）。
+- お気に入り一覧（F4）と旅程表一覧（F5）は、この画面の「名前を編集」の下、「トップページに戻る」の上に足す見込み（F3 では出さない）。
+
+## 名前の編集の画面（`/profile/edit`。FR-014）
+
+- 見出し「プロフィール」、名前の入力欄（今の名前）、「更新」。フォームは `POST /profile?locale=<言語>`。
+- 成功したら `/profile` に移り、知らせが出る。失敗したら 422 で、入力した値のまま、この形のフォームが `/profile` の URL で出る。
+
+## フラッシュ（R-16）
+
+- 場所と見た目は F1 の `FlashMessage`（ヘッダーの下）。
+- Cookie から（移った先）: ログインの成功、ログアウト、名前の更新の成功。
+- その場で（ブラウザ側の `useClientFlash`）: ログインの失敗、その場の編集の失敗。次にサイトの中で移動したら消す。
+- 同じ応答の画面に（`flashContext`）: JavaScript が無いときの名前の更新の失敗。
+
+## 画面の撮影（PR の関門2）
+
+合成データのユーザーで、ライト／ダーク × 日本語／英語を撮る（`pnpm screenshots`。保存先は `specs/003-auth-mypage/screenshots/`）。
+
+- ログイン中のヘッダー（トップ）
+- ログインの画面（`/login`）
+- アプリ内ブラウザの案内
+- マイページ（表示・編集中・失敗）
+- 名前の編集の画面（`/profile/edit`）
+- ログインの成功・ログアウト・名前の更新の成功の知らせ
