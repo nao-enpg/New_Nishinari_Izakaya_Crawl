@@ -536,8 +536,7 @@ Firebase の設定は3つある。
   - **中継先のセキュリティヘッダーは上書きしない**。中継先に無いものだけ、自サイトの値を足す（HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`）。
     - `X-Frame-Options: SAMEORIGIN` は、Firebase が同じオリジンの iframe（`/__/auth/iframe`）を使うのを止めない。
   - **`Referrer-Policy` は、中継先に無ければ `no-referrer` を足す**（自サイトのふだんの値 `strict-origin-when-cross-origin` にしない）。
-    - 憲法 III（v1.0.2）は、すべての応答に `Referrer-Policy: strict-origin-when-cross-origin` を MUST で求め、中継の例外は「中継先のセキュリティヘッダーを上書きしない」だけ。`no-referrer` を足すのはこの文言から外れるので、憲法を v1.0.3 に改める案（中継の応答では、中継先に無いとき `no-referrer` を足してよい）を F3 の PR で出し、Nao の承認を求める（tasks の独立したレビューの指摘）。
-    - 承認されなければ、`strict-origin-when-cross-origin` を足し、analytics.tsx の referrer の切り詰め（下）だけで GA に漏らさないようにする。
+    - 憲法 III（v1.0.2）は、すべての応答に `Referrer-Policy: strict-origin-when-cross-origin` を MUST で求め、中継の例外は「中継先のセキュリティヘッダーを上書きしない」だけ。`no-referrer` を足すのはこの文言から外れるので、憲法を v1.0.3 に改めた（中継の応答では、中継先に無いとき `no-referrer` を足してよい。tasks の独立したレビューの指摘を受けて F3 の PR で出し、2026-12-06 に Nao が承認）。
     - ハンドラのページ（`/__/auth/handler?…`）は自サイトのオリジンになる。ふだんの値だと、そこから戻った画面の `document.referrer` に、Google の認可の値を含む URL がそのまま入りうる（レビューの指摘）。本番の GA は `document.referrer` を送る。
   - あわせて、計測（`app/components/analytics.tsx`）は、`document.referrer` が自サイトの `/__/auth/` の URL なら、送る referrer をオリジンだけにする（中継先が自前の `Referrer-Policy` を付けても漏らさない）。
   - マージの後に、staging で戻った画面の `document.referrer` を見る（quickstart の 6）。
@@ -754,11 +753,10 @@ tasks.md を作った後の独立したレビュー（Opus のサブエージェ
 | M4 | 中 | 本物と E2E の部品の「結果を得る」の形が決まっていない | contracts/session.md の「firebase-client の形」、contracts/test-login.md、R-09、tasks T032・T038・T046 |
 | M5 | 中 | `/profile/edit` を JavaScript ありで送ると、422 の失敗の知らせが出ない | R-15、contracts/screens.md、tasks T061・T064 |
 | M6 | 中 | E2E が、画面が動き出す前にボタンを押して揺れる | contracts/screens.md（`data-hydrated`）、tasks T039・T043 |
-| M7 | 中 | 中継の `Referrer-Policy: no-referrer` が憲法 III の文言から外れる | R-18、憲法 v1.0.3 の案（PR で承認を求める）、tasks T034 |
+| M7 | 中 | 中継の `Referrer-Policy: no-referrer` が憲法 III の文言から外れる | R-18、憲法 v1.0.3（2026-12-06 に Nao が承認）、tasks T034 |
 | M8 | 中 | Phase 2・3 が1回で渡すには大きい | tasks（2a・2b、3a・3b・3c） |
 | L1〜L11 | 低 | `[P]` の誤り、`flashContext` の置き場、D1 の失敗の応答、`?locale=` の渡し方、目印の値を実行時に使う、`.data` の戻り先、関門2の書き方、`POST /profile` と `prompt` の理由、画面に出ない値のテストなど | tasks、contracts/http.md・session.md・test-login.md、R-09・R-15、quickstart の 4 |
 
 ## Open Questions
 
-- 憲法 v1.0.3（中継の応答の `Referrer-Policy`。R-18）を Nao が承認するか（F3 の PR で）。
-- ほかは無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ、Web API キーの制限、知らせの読み上げ）は quickstart の 6。
+- 無し（憲法 v1.0.3〈中継の応答の `Referrer-Policy`。R-18〉は 2026-12-06 に Nao が承認した）。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ、Web API キーの制限、知らせの読み上げ）は quickstart の 6。

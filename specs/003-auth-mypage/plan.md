@@ -89,12 +89,12 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
 | --- | --- | --- |
 | I. Legacy Parity | 合格 | spec の Legacy Coverage で、F3 の台帳の項目と差分（C-001・C-002・C-009・C-018・C-020・D-003・D-008〈5〉・D-010・D-011・D-012・D-023・D-025・D-029・Q-005・D-X01・A-002）をすべて要件に対応させた。D-029 は S-02 で決め直す（承認の後に台帳を直す）。現行の訳語のキーと文言を引き継ぐ（data-model.md の 4・5）。現行の URL（R20〜R22・R30〜R36）の扱いを contracts/http.md に書いた。Google ログインに JavaScript が要ることを、C-001 に書き足した（R-12） |
 | II. Data Integrity on D1 | 合格 | 紐付けとセッションの作成は1つの `batch()` で、途中の失敗で何も残らない（テストで確かめる。R-01）。`$transaction` とネストした書き込みは使わない。`sessions` の参照は `NO ACTION`。マイグレーションは `prisma migrate diff` で作り、作り直しが無いことを実験で確かめた（research.md の実験 2）。名前の更新は更新日時を今にする（architecture.md 14 節）。ユーザーを消すときの順番（`sessions` → `users`）を data-model.md に書いた |
-| III. Security & Privacy | 合格 | 名前の更新・ログアウトは、ログイン中のユーザー自身の行・その要求のセッションだけを変える（要求の値で番号を指定させない）。新しいユーザーの持ち主は、確かめたトークンの Google アカウントの ID。CSRF は入口で `Origin`／`Sec-Fetch-Site` を確かめて 403（R-17）。ID トークンは憲法の項目をすべて確かめ、未来の iat・auth_time を拒む（R-06）。セッションを作る口は JSON だけ、5分以内だけ（R-08）。セッション ID は D1 にハッシュだけ、Cookie は `__Host-session`・HttpOnly・Secure・SameSite=Lax（R-03）。中継は authDomain に固定・GET と HEAD だけ・`no-store`・Cookie と認証ヘッダーを渡さない・Set-Cookie を返さない・中継先のセキュリティヘッダーを上書きせず、無いものだけ足す・`Referrer-Policy` は無ければ `no-referrer`（R-18。憲法 III の文言から外れるので、v1.0.3 の改定を PR で出し、Nao の承認を前提にする。承認されなければ `strict-origin-when-cross-origin`）。同じ名前の `Set-Cookie` を重ねず、ログアウトとログインの Cookie が上書きされない（R-04）。戻り先は外のサイト・内部の口・`.data`・正規化すると `//` になる値を受けない（R-10）。ログに禁じた値を出さず、中継はログの行を出さない（R-19）。メールアドレスを保存しない（C-018）。API キーはリポジトリに書かない（S-03）。撮影とテストは合成データだけ |
+| III. Security & Privacy | 合格 | 名前の更新・ログアウトは、ログイン中のユーザー自身の行・その要求のセッションだけを変える（要求の値で番号を指定させない）。新しいユーザーの持ち主は、確かめたトークンの Google アカウントの ID。CSRF は入口で `Origin`／`Sec-Fetch-Site` を確かめて 403（R-17）。ID トークンは憲法の項目をすべて確かめ、未来の iat・auth_time を拒む（R-06）。セッションを作る口は JSON だけ、5分以内だけ（R-08）。セッション ID は D1 にハッシュだけ、Cookie は `__Host-session`・HttpOnly・Secure・SameSite=Lax（R-03）。中継は authDomain に固定・GET と HEAD だけ・`no-store`・Cookie と認証ヘッダーを渡さない・Set-Cookie を返さない・中継先のセキュリティヘッダーを上書きせず、無いものだけ足す・`Referrer-Policy` は無ければ `no-referrer`（R-18。憲法 III の文言から外れるので、v1.0.3 に改めた。2026-12-06 に Nao が承認）。同じ名前の `Set-Cookie` を重ねず、ログアウトとログインの Cookie が上書きされない（R-04）。戻り先は外のサイト・内部の口・`.data`・正規化すると `//` になる値を受けない（R-10）。ログに禁じた値を出さず、中継はログの行を出さない（R-19）。メールアドレスを保存しない（C-018）。API キーはリポジトリに書かない（S-03）。撮影とテストは合成データだけ |
 | IV. Google Terms & External APIs | 合格 | Google Maps Platform は使わない。Firebase（Spark）は無料で、Identity Platform にしない。Google と Firebase が失敗しても、ログインの失敗の知らせを出すだけで、画面のほかの部分は使える（FR-005）。公開鍵が取れないときは 503 で、ブラウザは失敗の知らせ |
 | V. Bilingual ja/en | 合格 | F3 の文言は辞書の訳語（現行のキーを引き継ぐ。新しい文言は実装の中で日英の文案を出し、Nao が承認）。ログイン・ログアウト・誘導・名前の更新の後の言語を保つ（戻り先・フォームの `action` に `?locale=`。FR-031）。E2E で日本語と英語を確かめる |
 | VI. Test Coverage | 合格 | ドメインロジック（確かめ・期限・戻り先・名前・アプリ内ブラウザ・CSRF・中継）の単体テストを実装より前に置く（tasks で）。紐付け・セッション・名前の更新・削除の処理は workerd のローカルの D1 で結合テストし、`batch()` の途中の失敗で巻き戻ることを確かめる。名前の更新とログアウトは、他人と未ログインで変わらないことを確かめる。US1〜US6 の主なシナリオごとに E2E。テスト用ログインが staging と本番のビルドに無いことを、検査の道具とそのテストと CI とデプロイで確かめる（R-21・R-23） |
 | Technology & Platform | 合格 | 構成は憲法のテーブルのまま（Firebase Authentication と jose と D1 の自前のセッション）。依存は `firebase` 13.4.0 を足す（理由は R-24）。CPU・外部への問い合わせ・Worker の大きさを見積もった（R-22）。Workers Free の上限に当たりそうなものは無い。F3 は要求の中で Prisma の client を使わない（R-05。Worker の大きさは F4 の plan で見積もる）。architecture.md の直すところを R-25 に書いた（同じ PR で v0.4 にする） |
-| Workflow & Gates | 判定待ち | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-03）は 2026-12-06 に Nao が承認した。チェックリスト（`checklists/review.md`）と tasks を作り、analyze と tasks の独立したレビューの指摘を直した。残りは Nao のチェックリストの印と、憲法 v1.0.3 の承認 |
+| Workflow & Gates | 合格 | spec の `Input` に ROADMAP の ID がある。2026-12-06 に関門1を通った: 選択（S-01〜S-03）の承認、plan と tasks の独立したレビュー、analyze（CRITICAL 0・HIGH 0）、チェックリスト（`checklists/review.md`）の 22 項目の印、憲法 v1.0.3 の承認 |
 
 **Post-design re-check（Phase 1 の後）**: 合格。contracts と data-model で新しく決めたことは、上の I〜VI の根拠に含めた。違反は無い。
 
@@ -113,9 +113,9 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
 | S-02 | D-029 の決め直し | (1) 他のオリジンからの GET・HEAD 以外の要求は、入口で **403**（素の文字 `Forbidden`）。React Router の 400 には届かなくなる（React Router の確かめは二重目の守りとして残す）。`Origin` も `Sec-Fetch-Site` も無い要求も 403（ルートの無い URL でも。現行は 404）。現行の CSRF の拒否は 422（Rails のエラーページ）なので、素の文字の 403 は **C-013（エラーページはサイトのデザインと表示言語）の例外**になる。ふつうの利用者の操作では出ない。(2) 画面のデータの URL（`.data`）は**そのまま**（ブラウザでの移動とその場の編集に要る）。action のある `/profile` では `POST /profile.data` が action を動かす（405 にならない）。承認の後に、差分台帳 D-029・C-013、F1 の契約、`e2e/headers.spec.ts`（400 → 403）を直す |
 | S-03 | Firebase の設定の置き場 | **API キーは Workers の secret `FIREBASE_API_KEY`**（Maps のブラウザ用キーと同じ扱い。`AIza…` をリポジトリに書かない）。プロジェクトの ID と authDomain は `wrangler.jsonc` の `vars`。architecture.md 7 節・9 節を直す。staging の secret は、マージの後に Nao が入れる |
 
-### 関門1で承認してほしいこと（S-01〜S-03 のほか）
+### 関門1で承認したこと（S-01〜S-03 のほか）
 
-- **憲法 v1.0.3**（言い回しの改定。3つ目の数字）: 原則 III の `Referrer-Policy` の MUST に、「`/__/auth/*` の中継の応答で、中継先に `Referrer-Policy` が無いときは `no-referrer` を足してよい」を足す（R-18）。案は F3 の PR の `.specify/memory/constitution.md` にあり、Sync Impact Report は PR の本文に載せる。承認されなければ、中継の応答にも `strict-origin-when-cross-origin` を足す（tasks T034）。
+- **憲法 v1.0.3**（言い回しの改定。3つ目の数字）: 原則 III の `Referrer-Policy` の MUST に、「`/__/auth/*` の中継の応答で、中継先に `Referrer-Policy` が無いときは `no-referrer` を足してよい」を足した（R-18）。2026-12-06 に Nao が承認した。Sync Impact Report は PR #18 の本文にある。
 
 ### Nao に知らせること（T7・憲法 IV）
 

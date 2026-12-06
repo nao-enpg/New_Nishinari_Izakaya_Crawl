@@ -89,7 +89,7 @@ node scripts/check-build-artifacts.ts --expect-present     # そのビルドに�
 - Firebase の承認済みドメインと OAuth のリダイレクト URI は、T12 で staging のホストを入れてある（変えない）。
 - Google Cloud のコンソールで、staging の Firebase の Web API キーに制限が付いていることを確かめる（憲法 III。Maps のブラウザ用キーと同じ考え）: アプリケーションの制限は HTTP リファラー（staging のホスト）、API の制限は Identity Toolkit API と Token Service API。付けた後に 1 のログインが通ることで、制限が中継の形に合っていることも分かる。
 
-**確かめること**（合否と件数だけを書く。名前・メールアドレス・ID は書かない）:
+**確かめること**（合否と件数だけを書く。名前・メールアドレス・ID は書かない。期待から外れたものがあれば、Claude が Nao に知らせ、直す PR を出す。tasks T086）:
 
 | # | 確かめること | 期待 |
 | --- | --- | --- |

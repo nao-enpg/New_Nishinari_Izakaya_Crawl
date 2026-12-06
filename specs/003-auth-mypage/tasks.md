@@ -13,12 +13,13 @@ description: "Task list for F3 認証とマイページ"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-> **始める条件（憲法の関門1）: まだ通っていない**
+> **始める条件（憲法の関門1）: 2026-12-06 に通った**
 >
 > - **済み**:
 >   - 2026-12-06 に Nao が plan の選択 **S-01〜S-03** を全部おすすめどおり承認した。差分台帳 v0.12 に写した（C-001・C-013・D-029）。
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 1・中 9・低 15）を受けて、全部を反映した。
-> - **残り**: Nao が PR の本文で `checklists/review.md` の 22 項目に印を付け、憲法 v1.0.3（中継の応答の `Referrer-Policy`。research.md R-18）を承認する。下書きの PR（#18）と `/speckit-analyze`、tasks の独立したレビューは済んだ。
+>   - 下書きの PR（#18）、`/speckit-analyze`（2回目で CRITICAL 0・HIGH 0）、tasks の独立したレビュー（高 2・中 8・低 11）を済ませ、指摘を全部直した。
+>   - 2026-12-06 に Nao が `checklists/review.md` の 22 項目を全部 ok にし（チャット。Claude が写した）、憲法 v1.0.3（中継の応答の `Referrer-Policy`。research.md R-18）を承認した。
 >
 > **共通の決まり**
 >
@@ -216,7 +217,7 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T030 [P] [US1] 中継のテストを書く `test/auth-proxy.test.ts`（contracts/http.md の「中継」のテーブルの全部の行、research.md R-18）。`fetch` を差し替える。
   - 中継先の URL（`..` で `/__/auth/` の外に出られない）、GET と HEAD だけ（ほかは 405 と `Allow: GET, HEAD`）。
   - 渡すヘッダーだけを渡す（Cookie と `authorization` は渡さない）。リダイレクトをたどらず、`Location` が authDomain なら自サイトに書き換える。
-  - 落とすヘッダー、`Cache-Control: no-store`。中継先のセキュリティヘッダーは上書きせず、無いときだけ HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: no-referrer` を足す（`no-referrer` は憲法 v1.0.3 の承認が前提。承認されなければ `strict-origin-when-cross-origin`。T034・T036 も同じ）。
+  - 落とすヘッダー、`Cache-Control: no-store`。中継先のセキュリティヘッダーは上書きせず、無いときだけ HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: no-referrer` を足す（憲法 v1.0.3。2026-12-06 に Nao が承認）。
   - 10 秒の時間切れと届かないときの 502。設定が無い環境では中継しない。
 - [ ] T031 [P] [US1] ログのテストを書く `test/auth-logs.test.ts`（contracts/logs-and-jobs.md、FR-003・FR-026・SC-005）。
   - `type: "auth"` の `login`・`login_failed` の行の形（`newUser`・`via`・`reason`）。
@@ -230,7 +231,7 @@ description: "Task list for F3 認証とマイページ"
 ### Implementation for User Story 1
 
 - [ ] T033 [P] [US1] ログの行を作る `app/lib/auth/auth-log.server.ts`（T031 の行の形。contracts/logs-and-jobs.md の `type: "auth"`）。
-- [ ] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える。`Referrer-Policy: no-referrer` は憲法 v1.0.3 の承認が前提。承認されなければ `strict-origin-when-cross-origin` を足す）。
+- [ ] T034 [P] [US1] 中継を作る `workers/auth-proxy.ts`（T030 を通す。試作 `origin/poc/staging` の `app/lib/auth/auth-proxy.server.ts` を引き継いでよい。足すヘッダーと `Referrer-Policy` は research.md R-18 のとおりに変える。`Referrer-Policy: no-referrer` は憲法 v1.0.3。2026-12-06 に Nao が承認）。
 - [ ] T035 [US1] セッションを作る口を作る `workers/session-routes.ts`（T029 を通す。`/logout` は US2 で足す）。T016・T017・T024・T033 と F1 の `serializeFlash` を使う。
 - [ ] T036 [US1] 入口に中継とセッションを作る口をつなぐ `workers/handler.ts` と `workers/app.ts`（contracts/http.md の入口の順序の 2 と 4。T030・T031 の入口の分を通す）。
   - `HandleRequestOptions` に、入口の口と中継が使う `env`（`DB` と Firebase の設定）を足す。
@@ -422,7 +423,7 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 文書の写し、F1 の契約とテストの直し、画面の撮影、全部の検査、CI
 
-- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈憲法 v1.0.3 の承認の結果のとおり〉も書く）。
+- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈中継先に無ければ `no-referrer`。憲法 v1.0.3〉も書く）。
 - [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
 - [ ] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [ ] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。

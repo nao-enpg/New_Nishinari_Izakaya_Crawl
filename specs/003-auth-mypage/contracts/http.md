@@ -140,7 +140,7 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 | 方法 | GET・HEAD だけ。ほかは中継先に送らず 405 |
 | 要求のヘッダー | `accept`・`accept-language`・`user-agent`・`if-none-match`・`if-modified-since` だけ（Cookie・`authorization` は送らない） |
 | リダイレクト | たどらない。`Location` が `https://<FIREBASE_AUTH_DOMAIN>` を指すときだけ、自サイトのオリジンに書き換える |
-| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す（憲法 v1.0.3 の承認が前提。承認されなければ `strict-origin-when-cross-origin`。research.md R-18） |
+| 応答のヘッダー | `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。`Cache-Control: no-store` にする。中継先のセキュリティヘッダーは上書きしない。中継先に無いときだけ、HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff` を足し、`Referrer-Policy` は `no-referrer` を足す（憲法 v1.0.3。research.md R-18） |
 | 本文 | そのまま流す |
 | 時間切れ・届かない | 10 秒。502（素の文字） |
 | ログ | 出さない（要求のログも、失敗のログも） |
