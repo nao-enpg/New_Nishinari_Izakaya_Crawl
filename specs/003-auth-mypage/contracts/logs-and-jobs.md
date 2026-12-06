@@ -61,7 +61,7 @@ architecture.md 8 節（Workers Logs）に足すもの。F1 の要求のログ�
 | 項目 | 約束 |
 | --- | --- |
 | 時刻 | F2 と同じ Cron（staging と本番、毎時 23 分 UTC）。Cron の数を増やさない |
-| 順番 | `scheduled` が、座標の更新（F2）→ 期限切れのセッションの削除の順に呼ぶ。それぞれ失敗を捕まえ、片方が失敗しても、もう片方を動かす |
+| 順番 | `scheduled` が、座標の更新（F2）→ 期限切れのセッションの削除の順に呼ぶ（`workers/scheduled.ts` の `runScheduledJobs`）。それぞれ失敗を捕まえ、片方が失敗しても、もう片方を動かす。捕まえた例外は `{"type":"scheduled","job":<仕事>,"ok":false}` の1行だけを出す（エラーの文を出さない） |
 | 文 | `DELETE FROM sessions WHERE id_hash IN (SELECT id_hash FROM sessions WHERE expires_at <= ? ORDER BY expires_at LIMIT 1000)`（`?` は今。`toDbDateTime`） |
 | 1回の上限 | 1,000 行。残りは次の回 |
 | 外部への問い合わせ | D1 の1回（F2 の 22 と合わせて 23。上限 50） |

@@ -104,6 +104,8 @@ F1 の [specs/001-foundation/contracts/http.md](../../001-foundation/contracts/h
 - フォーム: ヘッダーの `<Form method="post" action="/logout?locale=<言語>" reloadDocument>`（ボタン「ログアウト」）。ふつうのフォームの送信で、画面全体を読み直す（`.data` を使わない）。
 - 応答: 303、`Location: /?locale=<言語>`、`Set-Cookie: __Host-session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`、`Set-Cookie: flash=success:user_sessions_logout_success; …`。
 - D1: その要求の Cookie のセッションの行だけを消す。未ログインでも同じ応答。
+- D1 の失敗（行を消せない）: 応答は成功と同じ（303 と2つの Cookie。端末の Cookie は消えるので、その端末はログアウトの状態になる）。`type: "error"` の行（D1 のエラーの文を出さない）を出し、`auth` の行は出さない。行は期限（30 日）か、定期の削除で消える。
+- Firebase の設定が無い環境でも動く（設定で止めるのは `/auth/session` だけ）。どの応答にも `Cache-Control: no-store`。
 - JavaScript が無くても動く（ふつうのフォームの POST）。
 
 ## 名前の更新（`/profile` の action。R-15）
