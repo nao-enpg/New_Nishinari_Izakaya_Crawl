@@ -31,7 +31,7 @@
 | `quota` | その店とその後の店は書かずに、この回を終える（次の回にやり直す） |
 | `denied` | 同上。ログに「キーが拒まれた」 |
 
-- `sheet_place_id` は変えない（表で Nao が選んだ ID。research.md S-05）。
+- `sheet_place_id` は変えない（テーブルで Nao が選んだ ID。research.md S-05）。
 
 ## ログ（1回に1行。FR-035、architecture.md 8 節）
 

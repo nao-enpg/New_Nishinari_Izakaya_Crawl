@@ -25,7 +25,7 @@ Node の Vitest（`scripts/test/check-migrations.test.ts`）で、一時のデ�
 
 ## デプロイの後の参照の確かめ（`scripts/deploy.sh`）
 
-マイグレーションを当てた後、コードを出す前に、`wrangler d1 execute DB --env <対象> --remote --json --command "PRAGMA foreign_key_check"` を流し、結果が1行でもあれば止まる（何が壊れたかは表の名前と行の番号だけを出す）。
+マイグレーションを当てた後、コードを出す前に、`wrangler d1 execute DB --env <対象> --remote --json --command "PRAGMA foreign_key_check"` を流し、結果が1行でもあれば止まる（何が壊れたかはテーブルの名前と行の番号だけを出す）。
 
 ## 合成データ（`pnpm db:seed`）
 

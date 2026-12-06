@@ -45,6 +45,7 @@
 
 - 機能ごとに `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`（Converged まで）を回す。機能の一覧と順番は `ROADMAP.md`、関門は憲法の「Development Workflow & Quality Gates」。
 - spec.md の `Input` に `Parent roadmap: ROADMAP.md → entry F3` のように書く。成果物の本文は日本語、テンプレートの見出しと記号は英語のまま。
+- 会話と文書では「表」と言わず「テーブル」と言う（2026-12-06 Nao。DB のテーブルも、Excel で開く店の確認のテーブルも、文書の中の Markdown のテーブルも）。旅程表・表示・表記・対応表など、言葉の一部の「表」はそのまま。既にある文書は、その部分を直すついでに置き換える（差分台帳の「A 表」〜「X 表」の名前は今はそのまま）。
 - 今どの機能を扱っているかは `.specify/feature.json`（git 管理外。新しいセッションには無い）で決まる。セッションをまたいだら、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/<機能のディレクトリ>"}` の1行で作る。`export SPECIFY_FEATURE_DIRECTORY=…` は、Bash の呼び出しをまたいで残らないので使わない。
 - 機能のブランチは、その機能の specify を始めたセッションのブランチに決め、ROADMAP の「spec」列にディレクトリと並べて書く。続きのセッションは、Nao がそのブランチを選んで始める。別のブランチで始まったら、作業の前に Nao に知らせる。
 - `/speckit-checklist` で作ったチェックリストの項目は Nao が判定する。Nao は下書きの PR の本文で印を付け、Claude はその印だけをファイルの `[x]` に写す（自分の判断で付けない）。`checklists/requirements.md`（spec の自己点検）は specify と clarify が更新してよい。憲法が spec に求めるもの（技術上の要件とその根拠、テストを求める文、台帳との対応表）は、requirements.md の「実装の詳細を含まない」などに反するものとしない。

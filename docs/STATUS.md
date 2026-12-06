@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**place_id の付与（Places API）と D1 への取り込みが残り（T16・T17）**。保存済みリストとの突き合わせ（T15）は、今のテイクアウトに保存済みリストを書き出す機能が無いため、テイクアウトではできない（T4、2026-12-06）。代わりのやり方は 2026-12-06 の F2 の clarify で決めた（店の確認の表で Nao が非表示の印を付ける。C-012）。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 作業中**（2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は Nao の承認待ち。次は checklist と tasks） |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 作業中**（2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は 2026-12-06 に Nao が全部おすすめどおり承認した。次は checklist と tasks） |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -35,7 +35,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 - **P3**（2026-12-05 承認、PR #5）: 憲法 v1.0.0、[ROADMAP.md](../ROADMAP.md)、spec-kit の調査、別のエージェントのレビュー3回（[review/constitution-review.md](review/constitution-review.md)、[review/roadmap-review.md](review/roadmap-review.md)、[review/p3-consistency/](review/p3-consistency/README.md)）、マージの後の確認の記録の置き場（[staging-checks.md](staging-checks.md)）
 - **P2（一部）**: 移行の下準備の道具（[../scripts/migrate/README.md](../scripts/migrate/README.md)）
   - 旧 DB からの書き出し（`scripts/legacy-db/export.ts`。読み取り専用、必要な列だけ）
-  - テイクアウトの保存済みリストとの突き合わせ（CID、なければ店名）。Nao が確認する表を作る
+  - テイクアウトの保存済みリストとの突き合わせ（CID、なければ店名）。Nao が確認するテーブルを作る
   - 移行データの作成（番号の引き継ぎ、並び順の振り直し、重複の除去、Google アカウントの ID の付与）
   - 合成データでのテスト。CI に旧 DB 用の SQL の検査（PostgreSQL 16 のコンテナ）を足した
   - PC で動かす道具を Node だけで動くようにした（psql・bash・python3 を使わない。Windows の PowerShell で動く）
@@ -64,8 +64,8 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-05 | P3 の PR（#5）の16項目をすべておすすめどおりに決めた。憲法 v1.0.0（承認日 2026-12-05）と ROADMAP.md を確定 | PR #5、[review/p3-consistency/](review/p3-consistency/README.md) |
 | 2026-12-05 | 進め方: マージした機能の spec は書き換えない（flow-forward。全体の設計は `docs/architecture.md` を正とする）。analyze は CRITICAL・HIGH を 0 にし、MEDIUM は直すか理由を書く（LOW は任意）。converge は Converged か、残りが LOW だけで理由を書く。チェックリストは1機能1ファイル・20項目前後で、Nao が下書きの PR で印を付け、Claude が写す。機能のブランチは specify を始めたセッションのもの。マージの後の確認は `docs/staging-checks.md` に書く | 憲法の手順の節、plan.md 第2章、CLAUDE.md |
 | 2026-12-05 | spec-kit の日本語化（#3）: speckit-ja は入れない。テンプレートは訳さず、本文を日本語で書く | 憲法、Issue #3 |
-| 2026-12-05 | データ: メールアドレスの扱いは F2 の clarify で決める。自前のデータは Nao が入力した値で、Places API の応答の値はそのまま保存しない。CID は D1 に入れない。D-015 はアプリの入力の検証で持つ。参照の動作と表の作り直しの手順は F2 の plan で試してから決める。マイグレーションの SQL は作業環境で作れるようにする（T27） | 憲法 II・IV、ROADMAP.md の F2 |
-| 2026-12-05 | Cloudflare は無料プランで始める。staging で CPU 時間の超過が出たとき、遅くとも F2 を staging に出す前に有料プランにする（無料は1回の要求の CPU 時間が 10ms、DB への問い合わせが 50回まで。D1 の巻き戻しは7日）。**期限は同じ日に外した（下の「有料プランへの加入」の行）** | 下の T7、Cloudflare の公式の制限の表（2026-12-05 に確認） |
+| 2026-12-05 | データ: メールアドレスの扱いは F2 の clarify で決める。自前のデータは Nao が入力した値で、Places API の応答の値はそのまま保存しない。CID は D1 に入れない。D-015 はアプリの入力の検証で持つ。参照の動作とテーブルの作り直しの手順は F2 の plan で試してから決める。マイグレーションの SQL は作業環境で作れるようにする（T27） | 憲法 II・IV、ROADMAP.md の F2 |
+| 2026-12-05 | Cloudflare は無料プランで始める。staging で CPU 時間の超過が出たとき、遅くとも F2 を staging に出す前に有料プランにする（無料は1回の要求の CPU 時間が 10ms、DB への問い合わせが 50回まで。D1 の巻き戻しは7日）。**期限は同じ日に外した（下の「有料プランへの加入」の行）** | 下の T7、Cloudflare の公式の制限のテーブル（2026-12-05 に確認） |
 | 2026-12-05 | 実機の確認（T12・T14）は、main から切った試作用のブランチ（`poc/staging`。マイグレーションを含めない）を staging に出して行う。F6 の費用の上限は F6 の clarify で聞く | 下の T12・T14、ROADMAP.md |
 | 2026-12-05 | F1 の関門1: plan の選択 S-01〜S-08（フォントは BIZ UDPGothic を続ける、アイコンは lucide、GA は本番だけで page_view を自前で送る、staging は noindex のヘッダー、言語の指定は小文字の ja・en だけ、apple-touch-icon は OGP 画像から、ログは許可した項目だけ、背景は AVIF と JPEG）と憲法 v1.0.1（staging は F2 の staging の前まで Free でよい）を承認。チェックリスト21項目に印。P7 の前に Nao が GA の「ブラウザの履歴イベントに基づくページの変更」をオフにする | PR #6、[specs/001-foundation/research.md](../specs/001-foundation/research.md) |
 | 2026-12-05 | workers.dev のサブドメインは `nishinari-izakaya-stg`。staging の URL は `nishinari-next-staging.nishinari-izakaya-stg.workers.dev`（初回のデプロイのあとで確かめる）。本番は `workers_dev: false` で workers.dev に出さない | wrangler.jsonc、plan.md P6 |
@@ -83,8 +83,10 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | T4: 今の Google テイクアウトには、保存済みリストを書き出す機能が無い。保存済みリストとの突き合わせ（T15）はテイクアウトではできないので、それで決める予定だったこと（C-012 の非表示の印、停止後に増えた店、店名の表記）は F2 の clarify で聞く | ROADMAP.md の F2、`specs/002-data-migration/spec.md` |
 | 2026-12-06 | T20: 新しいリポジトリへの引っ越しはやめ、不要な文書とスクリプトの掃除と、リポジトリの名前の変更（`Nishinari_Izakaya_Crawl_Forever_With_You`）にする | Issue #2 |
 | 2026-12-06 | PC を main の最新にすること（旧 T2）と、マージ済みのブランチを消すこと（旧 T3）は、Nao が毎回行うので、タスクに挙げない | このファイル |
-| 2026-12-06 | F2 の clarify（5問、全部おすすめどおり。店名だけは「UI Kit に任せる」）: メールアドレスは D1 に入れない（C-018）。非表示の印は店の確認の表で Nao が付ける（C-012）。place_id が付かない店は一覧・地図・近い10件に出さない（C-019）。停止後に増えた店は表に書き足して載せる（公開後に店を足すときも同じ）。店名は決め直さず、画面での見せ方は Places UI Kit に任せる | `specs/002-data-migration/spec.md`、差分台帳 v0.9 |
-| 2026-12-06 | T28（Issue #7、PWA）は把握だけにする。F2 の plan で、ローカルの D1 の実験から次が分かった: 参照の動作を `NO ACTION` にすれば、Prisma の生成する表の作り直しで子の行は消えないが、生成 SQL の最後の `PRAGMA defer_foreign_keys=OFF` が参照の壊れを黙って捨てる（そのため作り直しには参照の検査を足す）。また、表の作り直しは AUTOINCREMENT の番号の記録を「今ある最大の番号」に戻す（plan のレビューで分かった。作り直しの前に記録を取っておき、後で戻す文を足す）。`prisma migrate diff` は、道具が動かないと終了コード 0 で何も出さない（食い違いが無いときは `-- This is an empty migration.` を出すので見分けられる） | [specs/002-data-migration/research.md](../specs/002-data-migration/research.md) |
+| 2026-12-06 | F2 の clarify（5問、全部おすすめどおり。店名だけは「UI Kit に任せる」）: メールアドレスは D1 に入れない（C-018）。非表示の印は店の確認のテーブルで Nao が付ける（C-012）。place_id が付かない店は一覧・地図・近い10件に出さない（C-019）。停止後に増えた店はテーブルに書き足して載せる（公開後に店を足すときも同じ）。店名は決め直さず、画面での見せ方は Places UI Kit に任せる | `specs/002-data-migration/spec.md`、差分台帳 v0.9 |
+| 2026-12-06 | T28（Issue #7、PWA）は把握だけにする。F2 の plan で、ローカルの D1 の実験から次が分かった: 参照の動作を `NO ACTION` にすれば、Prisma の生成するテーブルの作り直しで子の行は消えないが、生成 SQL の最後の `PRAGMA defer_foreign_keys=OFF` が参照の壊れを黙って捨てる（そのため作り直しには参照の検査を足す）。また、テーブルの作り直しは AUTOINCREMENT の番号の記録を「今ある最大の番号」に戻す（plan のレビューで分かった。作り直しの前に記録を取っておき、後で戻す文を足す）。`prisma migrate diff` は、道具が動かないと終了コード 0 で何も出さない（食い違いが無いときは `-- This is an empty migration.` を出すので見分けられる） | [specs/002-data-migration/research.md](../specs/002-data-migration/research.md) |
+| 2026-12-06 | F2 の関門1: plan の選択 S-01〜S-08 を全部おすすめどおり承認（参照は `NO ACTION` と作り直しの決まった文、取り込みは PC から SQL のファイルを1つのまとまりで当てる、D1 の編集だけのトークンを毎回入力、旧番号のまま入れてぶつかりと生き返りで止まる、店の確認のテーブルと `pnpm migrate:places`、座標は毎時10店・20日で取り直し・30日で消す、合成データは手元だけ、テイクアウトの突き合わせの道具を消す）。spec の FR-019（取り込みは座標を書かない。選び直した店の座標は消す）・FR-050（テーブルに無くなった新しい店は消さずに非表示）・Key Entities（`sheet_place_id` と確認の結果を足し、CID の列を外す）の変更も承認 | [specs/002-data-migration/plan.md](../specs/002-data-migration/plan.md) |
+| 2026-12-06 | 会話と文書では「表」と言わず「テーブル」と言う（旅程表・表示・表記・対応表などはそのまま。差分台帳の「A 表」〜「X 表」の名前も今はそのまま） | CLAUDE.md |
 
 ## 終わっていないこと
 
@@ -94,7 +96,6 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| 関門1 | Nao | F2 の plan の選択 S-01〜S-08（[specs/002-data-migration/plan.md](../specs/002-data-migration/plan.md) の「Selections for Gate 1」）を承認するか決める。Workers Free の上限に当たる機能は無く、Google の費用は月 0 円の見込み（T7・憲法 IV の報告。plan の「Nao に知らせること」） |
 | T13 の残り | Claude（Nao はキーを登録のフォームに入れる） | Text Search の `googleMapsUri` に CID（`cid=`）が入るかを、作業環境から数件で確かめる。F2 の実装の前に行う（結果で S-05 の自動の照合が働くかが決まる） |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
@@ -146,7 +147,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
   - 部品の試作は `poc/staging` の `/poc/maps`（Place Details Compact。キーは Worker の secret から読み、サーバーが HTML に入れる）。公式の例の place_id と、実際の店の place_id で試す。ブラウザ用キーの API の制限が2つ（Maps JavaScript API・Places UI Kit）で動くか（`ApiTargetBlockedMapError` などが出ないか）も確かめる。足りなければ、Places API (New) を足すかを Nao と決める。Maps Demo Key は今は作らない。Demo Key では利用者が投稿した写真とレビューが取れず、カードの見た目を確かめられないため（Google の「Get a Maps Demo Key」のページ）。
 - **T14**: f は、T12 と同じ試作用のブランチで、実機のタッチ操作でライブラリを選ぶ。試作のページはまだ無い。F5 の plan の前に `poc/staging` に足す（2026-12-05 決定。F4 を作っている間に進める）。staging での CPU 時間の実測は T25 に分けた。
 - **T8・T5 のような機能でない変更**: Claude は機能のブランチに混ぜず、main への小さな PR にする。Nao がマージしてから、T10 で main を出す。
-- **T23**: F2 の plan（S-03。関門1で承認待ち）で、Cloudflare の API トークンを D1 の編集だけの権限・期限つきで作り、取り込みのたびに画面で入力する（PC に保存しない）と決めた。`wrangler login` は、アカウントのほぼ全部を触れるトークンが PC に残るので採らない。作り方は F2 の実装で `scripts/migrate/README.md` に書く。作ったら `pnpm migrate:import staging --check` で読めることを確かめる（`git pull` と `pnpm install` の後）。
+- **T23**: F2 の plan（S-03。関門1で承認済み）で、Cloudflare の API トークンを D1 の編集だけの権限・期限つきで作り、取り込みのたびに画面で入力する（PC に保存しない）と決めた。`wrangler login` は、アカウントのほぼ全部を触れるトークンが PC に残るので採らない。作り方は F2 の実装で `scripts/migrate/README.md` に書く。作ったら `pnpm migrate:import staging --check` で読めることを確かめる（`git pull` と `pnpm install` の後）。
 - **T24**: キーの値はチャットに貼らない。Cloudflare のダッシュボードか、PC の `wrangler secret put` で入れる。
 - environment `legacy-db` の secret `LEGACY_DATABASE_URL` は、P2 の移行が終わるまで残す。
 
@@ -155,8 +156,8 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 番号 | 誰 | タスク | 前提 |
 | --- | --- | --- | --- |
 | T15 | Nao → Claude | 保存済みリストとの突き合わせ（旧サイトの停止後に増えた店・外した店を拾う）。**テイクアウトではできない**（T4、2026-12-06）。これで決める予定だった3つ（C-012 の非表示の印をどの店に付けるか、停止後に増えた店の足し方、店名の表記）は、2026-12-06 の F2 の clarify で決めた（`specs/002-data-migration/spec.md` の Clarifications） | ― |
-| T16 | Claude（道具）→ Nao（PC で実行） | 店に place_id を付ける。F2 の plan（S-05）で、Nao の PC で `pnpm migrate:places` を動かし（サーバー用キーを毎回入力）、店の確認の表を Excel で直して取り込むと決めた（関門1で承認待ち）。表の place_id は DB の `sheet_place_id` にも残し、定期の処理が新しい ID に置き換えても、表を取り込み直したときに古い ID に戻さない。手順は `specs/002-data-migration/quickstart.md` の 6（T17 と1つの流れ） | T13 の残り、F2 のマージ、T24 |
-| T17 | Nao（PC で実行）→ Claude（件数を確かめる） | staging の D1 に取り込む（`pnpm migrate:import staging --data --places`。最初に `--rehearse-failure` で、失敗したときに何も残らないことを1回確かめる）。T16 の表が途中でも取り込んでよい（`--data` だけでもよい）。済んだ結果は、あとから `--places` で反映する | F2 のマージ、main で Deploy staging、T23 |
+| T16 | Claude（道具）→ Nao（PC で実行） | 店に place_id を付ける。F2 の plan（S-05）で、Nao の PC で `pnpm migrate:places` を動かし（サーバー用キーを毎回入力）、店の確認のテーブルを Excel で直して取り込むと決めた（関門1で承認済み）。テーブルの place_id は DB の `sheet_place_id` にも残し、定期の処理が新しい ID に置き換えても、テーブルを取り込み直したときに古い ID に戻さない。手順は `specs/002-data-migration/quickstart.md` の 6（T17 と1つの流れ） | T13 の残り、F2 のマージ、T24 |
+| T17 | Nao（PC で実行）→ Claude（件数を確かめる） | staging の D1 に取り込む（`pnpm migrate:import staging --data --places`。最初に `--rehearse-failure` で、失敗したときに何も残らないことを1回確かめる）。T16 のテーブルが途中でも取り込んでよい（`--data` だけでもよい）。済んだ結果は、あとから `--places` で反映する | F2 のマージ、main で Deploy staging、T23 |
 
 T15 の手順（テイクアウトで保存済みリストの CSV を作り、`pnpm migrate:local` を実行する）は、テイクアウトに保存済みリストを書き出す機能が無いため使えない（2026-12-06）。`pnpm migrate:local` は、F2 でテイクアウトの段を除き、旧 DB の書き出しと移行データの作成だけにする（F2 の plan の S-08。`match-takeout.ts` も F2 で消す）。旧 DB の書き出しを DBeaver で行わない（形が違い、パスワードの列なども入る）。
 
@@ -181,10 +182,10 @@ T15 の手順（テイクアウトで保存済みリストの CSV を作り、`p
 - ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
 - 保存済みリストから外れた店と place_id の無い店のページの扱い（F4 の clarify。旅程表に入っているときの表示は F5）。店名の見せ方（DB の店名と Places UI Kit の表記の使い分け。F4 の clarify）
 - セッションの期間（F3 の clarify）
-- 外部キーの参照の動作と、親の表の作り直しの手順: F2 の plan でローカルの D1 で試し、`NO ACTION` と「参照の検査」を足す手順を案にした（S-01。関門1で承認待ち）
+- 外部キーの参照の動作と、親のテーブルの作り直しの手順: F2 の plan でローカルの D1 で試し、`NO ACTION` と「参照の検査」（と番号の記録を保つ文）を足す手順に決めた（S-01。2026-12-06 に関門1で承認）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: 外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。T27 と T5 は 2026-12-06 に済んだ。F2 は 2026-12-06 に specify・clarify（5問）・plan を終えた。次は Nao の関門1（S-01〜S-08）、checklist、tasks、下書きの PR。
+**流れ**: 外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。T27 と T5 は 2026-12-06 に済んだ。F2 は 2026-12-06 に specify・clarify（5問）・plan を終え、同じ日に関門1（S-01〜S-08）を通った。次は checklist、tasks、下書きの PR。
 
 ## 再開のしかた
 

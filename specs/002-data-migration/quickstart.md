@@ -100,7 +100,7 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
 
    期待: 次の項目が「OK」になる。
    - 「接続」。
-   - 「表を読める」。
+   - 「テーブルを読める」。
    - 「参照の検査の書き方（`pragma_foreign_key_check`）」。
    - 「番号の記録を読める（`sqlite_sequence`）」。
 
@@ -113,8 +113,8 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
    ```
 
    - `migrate:local` は、旧 DB の書き出しと、移行データ・レポートを作る。テイクアウトの CSV は要らなくなった。
-   - `migrate:places` で、店の確認の表を作る（キーは T24 と同じものを入力）。
-   - 表を Excel で確かめる。見るのは、要確認の店の place_id、非表示の印、新しい店の行。
+   - `migrate:places` で、店の確認のテーブルを作る（キーは T24 と同じものを入力）。
+   - テーブルを Excel で確かめる。見るのは、要確認の店の place_id、非表示の印、新しい店の行。
    - 保存したら Excel を閉じる。
    - 新しい店を足したら、もう一度 `pnpm migrate:places` を流す（足した店のリンクから place_id を探す）。
 
@@ -127,7 +127,7 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
 
    期待:
    - 1つ目は「失敗した。理由はわざと入れた検査。件数は前と同じ」と出る。
-   - 2つ目は、突き合わせがすべて「一致」になる。店の件数は、表に書き足した新しい店の分だけ、移行データより多くてよい。
+   - 2つ目は、突き合わせがすべて「一致」になる。店の件数は、テーブルに書き足した新しい店の分だけ、移行データより多くてよい。
 5. **定期の処理**: 取り込みの1〜2時間後に、2つを確かめる。
    - Workers Logs で、`job: "location-refresh"` の行を見る。`fetched` が増え、`failed`・`writeFailed`・`stopped` が無いこと。
    - 約1日後に `pnpm migrate:import staging --check` を流す。「place_id のある店のうち座標の無い店」が 0 に近づき、「place_id の確認で問題のある店」が出ないこと。
@@ -140,8 +140,8 @@ curl "http://localhost:5173/cdn-cgi/local/scheduled?cron=23+*+*+*+*"
 ## 7. 公開の後に店を足す・非表示を変える（P8 の手順の下書き）
 
 ```powershell
-pnpm migrate:places                           # 新しい店の行を足した表から place_id を探す（移行データが無くても動く）
-pnpm migrate:import production --places       # 表だけを取り込む（移行データは使わない）
+pnpm migrate:places                           # 新しい店の行を足したテーブルから place_id を探す（移行データが無くても動く）
+pnpm migrate:import production --places       # テーブルだけを取り込む（移行データは使わない）
 pnpm migrate:import production --check        # 時々: place_id の確認で問題のある店を見る
 ```
 
