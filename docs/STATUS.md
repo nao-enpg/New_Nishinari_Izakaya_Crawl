@@ -107,7 +107,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
-| F3 の analyze と関門1 | Claude → Nao（チェックリストの印） | 関門1の選択 S-01〜S-03 は 2026-12-06 に承認され、台帳（v0.12）も直した。checklist（22 項目）と tasks（86 件、11 の Phase）も作った。下書きの PR → `/speckit-analyze` と進め、Nao が PR の本文でチェックリストに印を付けたら関門1を通る。その後 implement（Phase ごとに Sonnet のサブエージェント） |
+| F3 の関門1 | Nao（チェックリストの印と憲法の承認）→ Claude | 下書きの PR #18 の本文で、チェックリストの 22 項目に印を付け、憲法 v1.0.3（中継の応答の `Referrer-Policy`。本文の6）を承認する。analyze（2回目で CRITICAL・HIGH 0）と、tasks の独立したレビューの指摘は、2026-12-06 に全部直した。印と承認が済んだら、Claude がチェックリストに写して関門1を通り、新しいセッションで implement（`.specify/feature.json` を作り、Phase 1 から Sonnet のサブエージェントに1つずつ）に進む |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
 - T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。
