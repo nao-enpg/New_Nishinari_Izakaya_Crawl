@@ -30,6 +30,15 @@ F3 の plan で決めることを、比べた案と理由つきで並べる。
   3. **workerd（`@cloudflare/vitest-plugin`）での文字の数え方**:
      - `Intl.Segmenter`（書記素）が使える。家族の絵文字（ZWJ でつないだもの）を1文字、「が」と結合文字を1文字と数えた。
      - `crypto.subtle.digest("SHA-256")` も使える。
+- **独立したレビュー**（Opus のサブエージェント。2026-12-06。コミット `23b7ebd` の成果物を読み、写したアプリで実験した）: 指摘は高 1・中 9・低 15。直した中身は、最後の「レビューで直したこと」。主な実験の結果:
+  - React Router 8.5.3 の CSRF の確かめは middleware より前に動く。`Origin` の無い要求と、リソースルートには掛からない。
+  - action だけのリソースルートへの GET は 400 の JSON。`app/entry.server.tsx` の「405 を 404 にする」はリソースルートに効かない。root の middleware はリソースルートでも動く。
+  - `useFetcher` の 303 は履歴に PUSH し、`fetcher.data` に前の 422 の値が残る。422 では loader を読み直さない。
+  - D1 の `ON CONFLICT DO NOTHING` だけでは、ぶつかっても AUTOINCREMENT の番号が進む。`WHERE NOT EXISTS` を足すと進まない。`batch()` の `meta.changes` は文ごとに返り、途中で失敗すると全部戻る。
+  - Chromium は `http://localhost` でも `__Host-` の Cookie を保存して送る。
+  - Firebase 13.4.0 は `location.href` に戻り、ハンドラの URL はいつも `https://<authDomain>/__/auth/handler`。
+  - Prisma の client を読み込むと、Worker（gzip、map を除く）は約 0.2MB から約 1.4MB になり、wasm 約 3.3MB も入る。
+  - サーバーの `.map` の `sourcesContent` に、コメントを含むソースが入る（`wrangler.jsonc` の `upload_source_maps: true`）。
 
 ## Selections for Gate 1（関門1で Nao が承認するもの）
 
@@ -74,32 +83,43 @@ D-029 は、F1 で React Router の仕組みにより現行と違う振る舞い
 
 - **おすすめ**
   - **(1) は入口の 403 に置き換わる**（FR-024）。
-    - 入口の CSRF の確かめ（R-17）が React Router より前に働く。そのため、`Origin` がサイトと違う要求は、入口で 403（素の文字、セキュリティヘッダーつき）になる。React Router の 400 には届かない。
-    - React Router の確かめ（`throwIfPotentialCSRFAttack`）は、そのまま二重目の守りとして残す。設定で外さない。
-    - `Origin` があってサイトと同じ要求は、React Router の確かめも通る。
-    - 403 の本文は素の文字（`Forbidden`）にする。
-      - F1 の `specs/001-foundation/contracts/http.md` は「サイトの枠、表示言語」を見込んでいた。ただし、確かめは React Router より前に行うので、画面を描かない（今の 400 と同じ扱い）。
-      - ふつうの利用者の操作では出ない（他のサイトから送らせたときだけ）。
-  - **(2) はそのまま**にする。
+    - 入口の CSRF の確かめ（R-17）が、React Router より前に働く。`Origin` がサイトと違う要求は入口で 403 になり、React Router の 400 には届かない。
+      - React Router 8.5.3 の確かめは、middleware より前（`staticHandler.query` の前）に働く。
+      - 入口の後ろに置けば 400 に届かないことを、レビューの実験で確かめた。
+    - React Router の確かめ（`throwIfPotentialCSRFAttack`）は、画面の経路の二重目の守りとして残す。設定で外さない。
+  - **403 の本文は素の文字（`Forbidden`）**にする。
+    - 確かめは React Router より前に行うので、画面を描かない（今の 400 と同じ扱い）。
+    - 現行の CSRF の拒否は 422（Rails のエラーページ）。この 403 は C-013（エラーページはサイトのデザインと表示中の言語）の例外になるので、差分台帳に書く。
+    - F1 の `specs/001-foundation/contracts/http.md` は「サイトの枠、表示言語」を見込んでいたので、直す。
+    - ふつうの利用者の操作では出ない（他のサイトから送らせたときだけ）。
+  - **`Origin` も `Sec-Fetch-Site` も無い GET・HEAD 以外の要求も 403** にする（architecture.md 7 節の方針どおり）。
+    - 今のブラウザは、状態を変える要求に、どちらかを必ず付ける。付けないのは、ブラウザでない道具（`curl` など）か、古いブラウザ。
+    - 現行は、ルートの無い URL への要求（例 `POST /contact`）なら 404 だった。F3 からは、そうした要求も、ルートがあるかを見る前に入口で 403 になる。
+  - **(2) の `.data` の URL はそのまま**にする。
     - 画面のデータの URL は、React Router がブラウザでの移動と、その場の編集の送信（`useFetcher`）に使う。止めるとサイトの中の移動が壊れる。
-    - F3 から、状態を変える要求の `.data`（例: `POST /profile.data`）も、入口の CSRF の確かめを通る。
+    - F3 から、action のある画面（`/profile`）では、GET・HEAD 以外の `.data`（`POST /profile.data`）が action を動かす（405 にならない）。action の無い画面は 405 のまま。どれも入口の CSRF の確かめを通る。
     - ログイン中だけに見せるデータ（マイページの名前）は、`.data` でも、そのセッションの Cookie が無ければ返さない（ログインへの誘導になる）。
     - ログイン中の応答には `Cache-Control: private, no-store` を付ける（R-04）。
-  - 差分台帳 D-029 を、関門1の承認の後に、次のとおり直す。
-    - (1): 「他のオリジンからの GET・HEAD 以外の要求は、入口で 403（F3 から。F1 は 400）」。
-    - (2): 「`.data` の URL はそのまま応答する」。
-    - あわせて、F1 の `specs/001-foundation/contracts/http.md` の該当の行と、`docs/architecture.md` 3 節も直す。
+  - 関門1の承認の後に、次のとおり直す。
+    - 差分台帳 D-029 の (1): 「他のオリジンからの〈と、`Origin`・`Sec-Fetch-Site` の無い〉GET・HEAD 以外の要求は、入口で 403（素の文字。F3 から。F1 は 400）」。
+    - 差分台帳 D-029 の (2): 「`.data` の URL はそのまま応答する。action のある画面では、GET・HEAD 以外が action を動かす」。
+    - 差分台帳 C-013: この 403 が例外であることを書く。
+    - F1 の `specs/001-foundation/contracts/http.md` の 400 と 403 の行、`docs/architecture.md` 3 節。
+    - 400 を期待しているテスト（`e2e/headers.spec.ts` の他のオリジンの POST）を 403 に直す。`test/request-log.test.ts` と `workers/request-log.ts` の 400 についてのコメントも直す。
 - **理由**
   - 憲法 III と architecture.md 7 節が決めた CSRF の守り（Origin と Sec-Fetch-Site で 403）を、そのまま入口に置ける。
-  - (1) の 400 と 403 の違いは、ふつうの利用者には見えない（他のサイトのフォームから送らせたときだけ）。状態コードを 1 つにそろえられる。
-  - (2) を止める手段（入口で `.data` を 404 にする）は、React Router の仕組みを壊す。現行に無い URL が応答すること自体は害が無い（中身は同じ画面のデータ）。
+  - React Router の確かめは、リソースルート（画面の部品の無い経路）と、`Origin` の無い要求には掛からない（レビューの実験）。そのため、入口の確かめが要る。
+  - (1) の 400 と 403、`Origin` の無い要求の 404 と 403 の違いは、ふつうの利用者には見えない。
+  - (2) を止める手段（入口で `.data` を 404 にする）は、React Router の仕組みを壊す。
 - **比べた案**
   - **入口の 403 を置かず、React Router の 400 だけに頼る**
-    - React Router の確かめは、`Origin` が無い要求（古いブラウザ、一部の拡張機能）を通す。
-    - `/__e2e/login`・`/auth/session` など、画面の経路の外の口には効かない。
+    - React Router の確かめは、`Origin` が無い要求（古いブラウザ、一部の拡張機能）を通す。リソースルートにも掛からない。
     - architecture.md 7 節の `Sec-Fetch-Site` の確かめも無い。
   - **React Router の確かめを設定で外し、入口の 403 だけにする**: 守りが1つ減るだけで、得るものが無い。
-  - **root の middleware で確かめ、403 をサイトの枠のエラーページ（表示言語）で出す**: React Router の確かめが middleware より前に働くと、`Origin` の違う要求は今の 400 のままになり、状態コードがそろわない。入口の1か所で確かめるほうが、漏れが無く、テストも入口の関数だけで済む。
+  - **root の middleware で確かめ、403 をサイトの枠のエラーページ（表示言語）で出す**
+    - React Router の確かめが middleware より前に働くので、`Origin` の違う要求は今の 400 のままになり、状態コードがそろわない。
+    - 入口の1か所で確かめるほうが、漏れが無く、テストも入口の関数だけで済む。
+  - **`Origin` も `Sec-Fetch-Site` も無い要求を通す**: 古いブラウザからの、他のサイトの送信を見分けられない。architecture.md 7 節の方針（無ければ 403）とも違う。
   - **`.data` の URL を入口で 404 にする**: サイトの中の移動とその場の編集が動かなくなる。
 
 ### S-03 Firebase の設定の置き場（API キーを secret に）
@@ -119,6 +139,9 @@ Firebase の設定は3つある。
     - staging の値は、試作のブランチ `poc/staging` の `wrangler.jsonc` と同じ。
     - 本番は、T26 で本番用の Firebase のプロジェクトを作ってから足す。
     - 値が無い環境では、ログインの口（`/auth/session`）と中継（`/__/auth/*`）は 404 になる。ボタンを押すと失敗の知らせが出る（R-09）。
+  - **E2E のビルド（`env.e2e`）には、3つとも合成の値を `vars` に置く**（プロジェクトの ID は `e2e-dummy`、authDomain は `e2e-dummy.invalid`、API キーは `AIza` で始まらない合成の値）。
+    - E2E は、本物と同じ「始める」の段（設定が無ければ止める）を通ってから、差し替えの部品に届く（R-21）。
+    - `test/node/wrangler-config.test.ts` で、e2e の値が合成のものであることと、`AIza` の形がどの環境の `vars` にも無いことを約束にする。
   - architecture.md 7 節の「Firebase の Web 設定は `vars` に置く」と 9 節を、この形に直す。
 - **理由**
   - API キーは、ブラウザに渡るので秘密ではない。ただし、public のリポジトリに `AIza…` の形の値を書くと、次の困りごとがある。
@@ -135,22 +158,33 @@ Firebase の設定は3つある。
 ### R-01 旧ユーザーとの紐付けと、新しいユーザーの作成（FR-002・FR-003・FR-005）
 
 - **紐付けは Google アカウントの ID（`users.google_sub`）だけで行う**。`users` に列を足さない（`firebase_uid` を持たない）。
-  - Google アカウントの ID は、ID トークンの `firebase.identities["google.com"][0]`（数字だけ。`^[0-9]{1,64}$` を確かめる）から取る。
+  - Google アカウントの ID は、ID トークンの `firebase.identities["google.com"][0]` から取る（数字だけ。`^[0-9]{1,64}$` を確かめる）。
   - Firebase の利用者の番号（`sub`）は、Firebase のプロジェクトごとに違う。staging と本番でプロジェクトを分けるので、同じ人でも違う値になる。Google アカウントの ID は、プロジェクトに依らず同じ。
-  - 試作（`poc/local`）は `firebase_uid` の列を足したが、作り直しが要らないとはいえ、要らない列を足さない。
-- **作りの文**（1つの `batch()`。R-05）
-  1. `INSERT INTO users (name, google_sub, created_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (google_sub) DO NOTHING`
-     - 名前は、Google のアカウントの名前（トークンの `name`）の先頭の 50 文字（書記素で数える。R-15）。
+  - 試作（`poc/local`）は `firebase_uid` の列を足したが、要らない列は足さない。
+- **作りの文**（`app/lib/auth/login.server.ts`。1つの `batch()`。R-05）
+  1. 新しいユーザーを作る:
+     ```sql
+     INSERT INTO users (name, google_sub, created_at, updated_at)
+       SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ?)
+       ON CONFLICT (google_sub) DO NOTHING
+     ```
+     - 名前は、Google のアカウントの名前（トークンの `name`）の前後の空白を除き、先頭の 50 文字（書記素で数える。R-15）にしたもの。
      - 既にいるユーザーの名前は変えない（現行も2回目以降は取り直さない）。
-  2. `INSERT INTO sessions (id_hash, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE google_sub = ?`
-  3. （ログインの前のセッションの Cookie があれば）`DELETE FROM sessions WHERE id_hash = ?`
-  - 2 が 1 行を作らなかったら、ログインの失敗にする（起きない見込み）。
+     - `WHERE NOT EXISTS` は、既にいる人のログインのたびに番号を使わないために付ける。`ON CONFLICT DO NOTHING` だけだと、ぶつかったときも `AUTOINCREMENT` の番号の記録が1つ進み、番号が飛ぶ（レビューの実験）。
+     - 同時の初回ログインでは、`ON CONFLICT DO NOTHING` が2つ目を止める（実験で1行になった）。
+  2. セッションを作る:
+     ```sql
+     INSERT INTO sessions (id_hash, user_id, created_at, expires_at)
+       SELECT ?, id, ?, ? FROM users WHERE google_sub = ?
+     ```
+  3. ログインの前のセッションの Cookie があれば、その行を消す: `DELETE FROM sessions WHERE id_hash = ?`
+  - 2 の変えた行の数（`batch()` の結果の `meta.changes`。文ごとに返る）が 1 でなければ、ログインの失敗にする。
   - 1 で同じ `google_sub` がぶつかっても、2 が既にいるユーザーにセッションを作る。同時の初回ログインでもユーザーは1人だけになる（SC-001）。D1 は書き込みを1つずつ順に行う。
 - **Google のアカウントの名前が無い・空白だけのとき**: 1 の文を除いて、2 と 3 だけを流す。
   - 旧ユーザーなら、そのままログインする（名前は D1 のもの）。
   - 新しい人なら、2 が 0 行になるので、ログインの失敗にする（spec の Edge Cases）。
 - **メールアドレス**: トークンの `email` は読まない。どこにも保存せず、ログにも出さない（C-018、FR-003）。
-- **新しいユーザーの番号**: `AUTOINCREMENT` の番号の記録（F2 の取り込みが旧番号の続きまで上げた）の続きになる。
+- **新しいユーザーの番号**: `AUTOINCREMENT` の番号の記録（F2 の取り込みが旧番号の続きまで上げた）の続きになる。既にいる人のログインでは、番号の記録は変わらない（テストで確かめる）。
 
 ### R-02 sessions テーブル（FR-021〜FR-023、data-model.md）
 
@@ -188,34 +222,49 @@ Firebase の設定は3つある。
 ### R-04 セッションの読み取りと、要ログインの判定（FR-007・FR-010〜FR-012）
 
 - **root の middleware で毎回読む**。
-  - Cookie → 形の確かめ → ハッシュ → `SELECT users.id, users.name, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id_hash = ? AND sessions.expires_at > ?`。
+  - Cookie → 形の確かめ → ハッシュ → 次の文で読む。
+    ```sql
+    SELECT users.id, users.name, sessions.expires_at
+      FROM sessions JOIN users ON users.id = sessions.user_id
+      WHERE sessions.id_hash = ? AND sessions.expires_at > ?
+    ```
   - 結果（ログイン中のユーザーの番号と名前、または無し）を、React Router の context（`userContext`）に入れる。
   - 延長（R-03）も、この middleware が行う。
   - フラッシュの middleware（F1）と同じく、`next()` の後に応答へ `Set-Cookie` を足す。
+- **同じ名前の Cookie を重ねない**: root の middleware（セッションと F1 のフラッシュ）は、`next()` の後の応答が同じ名前の `Set-Cookie` を既に持っていれば（`Headers.getSetCookie()` で確かめる）、足さない。
+  - 足すと、後ろの値が勝つ。例: 読んでいないフラッシュのある要求で、名前の更新が成功のフラッシュを付けると、middleware の「消す」が後ろに付き、成功の知らせが消える（レビューの指摘）。
+  - テストで確かめる。
+  - ログインとログアウトの口は入口で扱う（R-08・R-14）ので、root の middleware を通らない。
 - **root の loader** は、ヘッダーのために「ログイン中か」を返す（名前は返さない）。
   - ログインしていないときは、ブラウザの Firebase の設定（プロジェクトの ID と API キー。S-03）も返す。秘密ではない。
 - **要ログインの判定**: `app/lib/auth/require-user.server.ts` の `requireUser(context, request, returnTo?)`。
   - ログイン中ならユーザーを返す。
   - そうでなければ、`/login?locale=<言語>&return_to=<戻り先>` への 302 を投げる。
-  - 戻り先: GET なら要求のパスとクエリ。状態を変える要求なら、呼ぶ側が画面の URL（例: `/profile?locale=en`）を渡す（FR-011）。
+  - 戻り先: GET なら、要求のパスとクエリ。状態を変える要求なら、呼ぶ側が画面の URL（例: `/profile?locale=en`）を渡す（FR-011）。
   - F4・F5 の経路も同じ関数を使う（FR-012）。
 - **ログイン中の応答のキャッシュ**: ログイン中（context にユーザーがいる）の応答に、`Cache-Control: private, no-store` を付ける（既に付いていれば変えない）。
   - 共有の端末で、ログアウトの後に「戻る」で前のログイン中の画面を出さないため。
   - 現行の Rails の既定（`private, max-age=0, must-revalidate`）より強い。HTTP のヘッダーの細部なので、差分台帳には足さない。
 - ログインしていない訪問者の画面（F1 の画面）の応答は、今のまま。
+  - ただし、Cookie が無ければ D1 に問い合わせない。そのため、F1 の画面の「D1 に問い合わせない」は、ログインしていない訪問者については保たれる（architecture.md 3 節を直す）。
 
-### R-05 D1 の読み書きの道具（`env.DB` と Prisma の使い分け）
+### R-05 D1 の読み書きの道具（F3 は `env.DB` だけ）
 
-- **セッションと紐付けは `env.DB` を直接使う**（`app/lib/auth/session.server.ts`・`link-user.server.ts`）。
-  - セッションの読み取りは、すべての画面の要求で動く。CPU 10ms の枠を、F4 以降の画面の描画に残すため、Prisma を読み込まない。F2 の定期の処理と同じ理由。
-  - 紐付けとセッションの作成は、1つの `batch()` にまとめる（R-01。`INSERT … ON CONFLICT … DO NOTHING` と `INSERT … SELECT` は Prisma で書けない）。
-- **名前の更新は Prisma を使う**（`app/lib/db.server.ts` の `createDb`）。
-  - 文は `user.updateMany({ where: { id: <ログイン中のユーザー> }, data: { name, updatedAt: <今> } })`。
-  - 1 行の更新で、Prisma で素直に書ける。更新日時を今にする（architecture.md 14 節）。
-  - **F3 は、要求の中で Prisma を使う最初の機能**。マージの後に staging で、名前の更新の要求の CPU 時間を Workers の metrics で見る（quickstart の 6）。
-    - F4・F5 は画面の多くで Prisma を使う予定なので、早く測っておく。
-    - 10ms に当たるなら、名前の更新を `env.DB` に替え（小さな変更）、F4 の plan に申し送る。
+- **F3 は、要求の中で Prisma を使わない**。セッション・紐付け・名前の更新・期限切れの削除は、どれも `env.DB` の文で書く（`app/lib/auth/*.server.ts`・`workers/`）。
+  - セッションの読み取りは、すべての画面の要求で動く。CPU 10ms の枠を残すため、Prisma を読み込まない（F2 の定期の処理と同じ理由）。
+  - 紐付けとセッションの作成は、1つの `batch()` にまとめる（R-01。`INSERT … SELECT … WHERE NOT EXISTS … ON CONFLICT DO NOTHING` と `INSERT … SELECT` は Prisma で書けない）。
+  - 名前の更新は1文: `UPDATE users SET name = ?, updated_at = ? WHERE id = ?`。
+    - `id` はログイン中のユーザー。
+    - 更新日時を今にする（architecture.md 14 節）。
+- **理由**（レビューの実験）: Prisma の client を Worker に読み込むと、Worker の大きさが増える。
+  - gzip でソースマップを除いた大きさが、約 0.2MB から約 1.4MB になる。wasm（約 3.3MB）も入る。
+  - 大きさの上限には収まる。ただし、起動の時間と、初めての問い合わせで wasm を用意する CPU（Free の 10ms に数える）が増える。
+  - F3 の1文の更新のために、それを入れる理由は無い。
+- **F4 への申し送り**: F4（一覧・検索・詳細）は Prisma を多く使う予定で、Prisma を初めて Worker に入れるのは F4 になる。
+  - F4 の plan で、Worker の大きさ（`wrangler deploy --dry-run`）、起動の時間、冷えた状態の CPU を見積もり、staging で測る。
+  - Nao にも知らせる（plan.md の「Nao に知らせること」）。
 - 日時は `app/lib/db-datetime.ts` の `toDbDateTime`（`+00:00` の ISO 8601）で書く。文字列の大小で期限を比べる。
+- Prisma のスキーマ（`prisma/schema.prisma`）とマイグレーションの作り方は、今までどおり（R-02）。
 
 ### R-06 ID トークンの確かめ（FR-019・FR-020、憲法 III）
 
@@ -226,8 +275,9 @@ Firebase の設定は3つある。
   - `audience`: プロジェクトの ID。
   - `issuer`: `https://securetoken.google.com/<プロジェクトの ID>`。
   - `requiredClaims`: `exp`・`iat`・`sub`・`auth_time`。
-  - `clockTolerance`: 60 秒（時計のずれ）。
-- **jose が確かめないものを、自前で確かめる**。
+  - `clockTolerance`: 60 秒（時計のずれ）。jose 6.2.19 では、これは `exp` と `nbf` にだけ効く（60 秒前に切れたトークンまで通る）。
+- **jose が確かめないものを、自前で確かめる**（jose 6.2.19 で確かめた。未来の `iat` を通し、`requiredClaims` は項目があるかだけを見て、`aud` は配列でもプロジェクトの ID を含めば通す）。
+  - `aud` が文字列で、プロジェクトの ID と同じ（配列を拒む）。
   - `iat` と `auth_time` が数値で、「今 + 60 秒」より後でない（未来の値を拒む）。
   - `sub` が 1〜128 文字の文字列。
   - `firebase.sign_in_provider` が `google.com`。
@@ -260,6 +310,15 @@ Firebase の設定は3つある。
 - **URL**: `/auth/session`。
   - 現行の `/sessions`（R35・R36。作らない）、`/login`（R33）とぶつからない名前にした。
   - 中継の `/__/auth/*` とは別。
+- **入口（`workers/session-routes.ts`）で扱い、React Router の経路にしない**。
+  - 入口の順序の 4（3 の CSRF の後、5 の React Router の前。contracts/http.md）で、`POST /auth/session` だけを受ける。
+  - ほかの方法（GET など）は React Router に渡す。経路が無いので、F1 の 404 のエラーページになる。
+  - Firebase の設定が無い環境でも、React Router に渡す（404）。
+  - **React Router の経路にしない理由**（レビューの実験）: リソースルート（画面の部品の無い経路）にすると、次の3つが起きる。
+    - GET が 400 の JSON になる。loader で 404 を投げても素の 404 で、F1 の 404 のエラーページにならない。
+    - action が PUT なども受ける。
+    - root の middleware の `Set-Cookie` が、新しいセッションの Cookie に重なりうる（R-04）。
+  - 入口の関数は、`env.DB` と F1 のフラッシュの関数（`serializeFlash`）を使う。
 - **受けるもの**
   - `Content-Type: application/json` だけ。ほかは 415（他のサイトのフォームから送れる形式を受けない）。
   - 本文は 8,192 バイトまで（超えたら 413）。
@@ -272,8 +331,6 @@ Firebase の設定は3つある。
   - 失敗は 401 `{ "error": "<理由のコード>" }`。
     - 鍵が取れないときは 503。
     - ブラウザ側は、どれでも失敗の知らせを出す（R-09）。
-- **GET など、POST 以外**: 404 のエラーページ（現行に無い URL と同じ）。
-- **Firebase の設定が無い環境**: 404。
 - **CSRF**: 入口の確かめ（R-17）を通る。JSON だけを受けることと、5分以内のログインだけを受けることで、さらに守る（architecture.md 7 節）。
 
 ### R-09 ブラウザ側のログインの流れ（FR-001・FR-004・FR-005、S-01）
@@ -281,16 +338,17 @@ Firebase の設定は3つある。
 - **SDK**: `firebase` 13.4.0 の `firebase/app` と `firebase/auth` だけ（R-24）。
   - `app/lib/auth/firebase-client.ts` に閉じ込め、押したとき（と、Google から戻ったとき）にだけ `import()` で読み込む。ふつうの画面の最初の JavaScript には入れない。
   - `initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver })`。
-  - `authDomain` には自サイトのホスト（`location.host`）を渡す（中継を使う。試作と同じ）。
+  - `authDomain` には自サイトのホスト（`location.host`）を渡す（中継を使う。試作と同じ）。SDK はハンドラの URL を `https://<authDomain>/__/auth/handler` で作る（レビューが SDK のソースで確かめた）。
 - **始める**（ヘッダーのボタン、`/login` のボタン）
   1. アプリ内ブラウザなら、案内を出して止める（R-13）。
   2. Firebase の設定が無ければ、失敗の知らせを出して止める。
-  3. 二重押しを防ぐ: ボタンを押せなくし、`sessionStorage` の印 `login.pending`（戻り先と始めた時刻）がもう新しくあれば何もしない。
-  4. 印を書き、SDK を読み込み、`GoogleAuthProvider`（`prompt: "select_account"`）で `signInWithRedirect` する。
+  3. 二重押しを防ぐ: 押したらボタンを押せなくし、ページのメモリの中の印（モジュールの変数）で2回目を無視する。
+  4. `sessionStorage` の印 `login.pending`（戻り先と始めた時刻）を書き、SDK を読み込み、`GoogleAuthProvider`（`prompt: "select_account"`）で `signInWithRedirect` する。
+     - `login.pending` は、「Google から戻ったか」の判定にだけ使う（二重押しの判定には使わない）。
      - `prompt: "select_account"` は、共有の端末でログアウトした後に、別のアカウントを選べるようにするため。
 - **戻ったとき**（root の `App` の副作用。印があるときだけ SDK を読み込む）
   1. 印が 10 分より古ければ、消して何もしない。
-  2. `getRedirectResult` の結果で、次のとおりに分ける。
+  2. `getRedirectResult` の結果で、次のとおりに分ける。SDK は、呼んだ画面の URL（`location.href`）に戻り、保留中のリダイレクトが無ければ `null` を返す（レビューが SDK のソースで確かめた）。
      - **結果がある**: `getIdToken()` → `POST /auth/session`。
        - 成功なら `location.replace(redirectTo)`（画面全体を読み直す。成功の知らせはフラッシュの Cookie で出る）。
        - 失敗なら、失敗の知らせ（R-16）。
@@ -299,6 +357,10 @@ Firebase の設定は3つある。
   3. どの場合も、最後に `signOut` し、印を消す。
      - Firebase の側にログインを残さない。持つのは D1 のセッションだけ。
      - `browserSessionPersistence` なので、タブを閉じれば Firebase の保存も消える。
+- **ブラウザの「戻る」で、ページが保存されたまま戻ったとき**（bfcache。`pageshow` の `persisted` が真）
+  - ボタンを押せる状態に戻し、メモリの印を消す。
+  - `login.pending` があれば、「戻ったとき」の処理を動かす（結果が無いので、印を消して終わる）。
+  - Google の画面から「戻る」で戻ると、ログインしていない画面は bfcache の対象なので、押せないボタンが残りうる（レビューの指摘）。
 - **処理中の表示**: 戻ってから移り直すまで、ボタンの場所に処理中の印を出す。文言が要るなら、実装の中で出して Nao が承認する。
 - **言語**: 戻り先に `?locale=` が入っているので、移った先はログインを始めたときの言語（FR-004）。
 
@@ -313,8 +375,9 @@ Firebase の設定は3つある。
 - **受け付けないもの**（トップの `/?locale=<言語>` にする）
   - 上の形に合わないもの。
   - `/login`・`/auth/`・`/__/`・`/__e2e/`・`/logout` で始まるもの（ログインの繰り返しと、内部の口へ移さないため）。
+  - パスが `.data` で終わるもの（React Router の画面のデータの URL。移ると、画面でなくデータの中身がそのまま出る）。
 - **パラメータの名前**: `return_to`（`/login?return_to=%2Fprofile%3Flocale%3Den&locale=en`）。
-- テスト: ほかのサイト、`//evil.example`、`/\evil.example`、`javascript:`、エンコードした `//`（`%2F%2F`）、制御文字、長すぎる値、内部の口、正しい値。
+- テスト: ほかのサイト、`//evil.example`、`/\evil.example`、`javascript:`、エンコードした `//`（`%2F%2F`）、制御文字、長すぎる値、内部の口、`/profile.data?locale=en`、正しい値。
 
 ### R-11 `/login` と旧 URL（FR-033・FR-034、C-002）
 
@@ -357,7 +420,11 @@ Firebase の設定は3つある。
 
 ### R-14 ログアウト（FR-008・FR-009、R32）
 
-- **口**: `/logout`。POST（ヘッダーの `<Form method="post">`）と DELETE（現行の R32）を受ける。GET は 404 のエラーページ（状態を変える操作を GET で作らない）。
+- **口**: `/logout`。入口（`workers/session-routes.ts`）で、POST と DELETE（現行の R32）だけを受ける。
+  - ほかの方法（GET など）は React Router に渡し、F1 の 404 のエラーページになる（状態を変える操作を GET で作らない）。
+  - React Router の経路にしない理由は R-08 と同じ。
+- **フォーム**: ヘッダーの `<Form method="post" action="/logout?locale=<言語>" reloadDocument>`（ふつうのフォームの送信。React Router の `.data` を使わない）。
+  - 画面全体を読み直すので、共有の端末でも、前の画面の状態が残らない。
 - **流れ**
   1. その要求の Cookie のセッションの行を消す（`DELETE FROM sessions WHERE id_hash = ?`）。ほかの端末・ほかのユーザーのセッションは変えない。
   2. Cookie を消す。
@@ -365,7 +432,7 @@ Firebase の設定は3つある。
   4. `/?locale=<言語>` へ 303 で移す。
   - ログインしていないときも同じ（1 は何もしない）。
 - **Firebase の側**: ログインの直後に `signOut` しているので（R-09）、ログアウトで Firebase に触らない。Google のアカウント自体のログイン（accounts.google.com）は、このサイトでは終えない（ほかのサイトに影響するため）。
-- 言語は、ヘッダーのフォームの `action` に今の言語を付けて渡す（`/logout?locale=en`）。
+- **言語**: ヘッダーのフォームの `action` に、今の言語を付けて渡す（`/logout?locale=en`）。
 
 ### R-15 マイページと名前の更新（FR-013〜FR-018、C-020）
 
@@ -374,27 +441,35 @@ Firebase の設定は3つある。
   - `/profile/edit`（GET。名前の編集のフォームだけの画面。JavaScript が無いとき用）
   - どちらも `requireUser`（R-04）。
 - **その場の編集**: `/profile` の画面の中で、「名前を編集」を押すと入力欄と「更新」を出す。
-  - 送信は `useFetcher` の `<fetcher.Form method="post" action="/profile?locale=<言語>">`。
-  - 成功すると action が 303 で `/profile?locale=<言語>` に移す。
-    - React Router が、画面全体を読み直さずに、loader を読み直す。
-    - 名前が変わり、フラッシュの Cookie から成功の知らせが出る。
-  - 移った後は、入力欄を閉じて表示に戻す。何度でも続けられる（D-012）。
-- **JavaScript が無いとき**: `/profile/edit` のフォームが、同じ action へ送る（ふつうの POST）。成功すれば 303 で `/profile` に移る。
+  - 送信は `useFetcher` の `<fetcher.Form method="post" action="/profile?locale=<言語>">`。隠しの値 `inline=1` を付ける。
+  - 成功すると、action は 200 `{ "ok": true }` と、成功のフラッシュの Cookie を返す。
+    - React Router は、action の成功（2xx）の後に loader を読み直す。名前が変わり、フラッシュの Cookie から成功の知らせが出る。
+    - 画面全体は読み直さず、履歴も増えない。
+  - `fetcher.data` が `{ "ok": true }` になったら、入力欄を閉じて表示に戻す。失敗なら `{ "error": "invalid_name", "name": <入力した値> }`。送るたびに、その回の結果に替わる。
+  - 何度でも続けられる（D-012）。失敗の後の成功でも閉じる（テストする）。
+- **JavaScript が無いとき**: `/profile/edit` のフォームが、同じ action へ送る（`inline` を付けない、ふつうの POST）。成功すれば 303 で `/profile` に移る（送り直しを防ぐ）。
 - **action が受けるもの**
   - 方法は POST・PATCH・PUT（R22 は PATCH/PUT。HTML のフォームは POST）。ほか（DELETE など）は 404。
-  - 値は `user[name]` だけを読む（ほかの値は読まない。番号などでユーザーを指定できない。FR-018）。
+  - 値は `user[name]` と `inline` だけを読む。ほかの値は読まず、番号などでユーザーを指定できない（FR-018）。
 - **検証**
   - 前後の空白を除いて空なら失敗。
-  - 書記素の数（`Intl.Segmenter`。実験 3）が 50 を超えたら失敗（C-020）。
-  - 保存するのは、入力どおりの値（前後の空白も含む。現行と同じ）。
-- **失敗**: 422。入力した値の入ったフォームをもう一度出し、失敗の知らせ（`profiles_update_danger`。R-16）を出す。
-- **更新の文**（R-05）: ログイン中のユーザーの行だけ。更新日時を今にする。
+  - 保存する値（入力どおり。前後の空白も含む。現行と同じ）の書記素の数（`Intl.Segmenter`。実験 3）が 50 を超えたら失敗（C-020）。
+  - Google の名前から新しいユーザーを作るときは、前後の空白を除いてから、先頭の 50 書記素にする（R-01）。
+  - 境目（50 と 51、前後の空白を含めて 51 になる値、絵文字と結合文字）をテストする。
+- **失敗**: 422。
+  - `inline` のときは、上の `{ error, name }`。
+  - ふつうの POST では、入力した値の入ったフォームをもう一度出す。
+  - どちらも、失敗の知らせ（`profiles_update_danger`。R-16）を出す。
+- **更新の文**（R-05）: `UPDATE users SET name = ?, updated_at = ? WHERE id = ?`（ログイン中のユーザーの行だけ。更新日時を今にする）。
   - 0 行なら（ユーザーの行が無い）、ログインしていないものとして誘導する。
 - **文字の数え方を書記素にした理由**
   - 利用者が見る「1文字」と合う。家族の絵文字や結合文字を、途中で切らない。
   - Google の名前を 50 文字で切るときも、書記素の切れ目で切る。
 - **入力欄に `maxlength` を付けない**: ブラウザの `maxlength` は UTF-16 の数で数え、書記素の数と合わない。上限はサーバーの検証で守る。
 - 失敗の理由を知らせに出すことは、Issue #17 で後で考える。
+- **比べた案**（その場の編集の成功の返し方）
+  - 成功を 303 で返す: React Router が同じ `/profile` を履歴に足し（PUSH）、`fetcher.data` が前の失敗の値のまま残る（レビューの実験）。
+  - `replace()` で返し、loader の値の変化で成功を判定する: 判定が込み入る。
 
 ### R-16 フラッシュの出し方（FR-004・FR-005・FR-008・FR-015・FR-016、D-003）
 
@@ -414,8 +489,10 @@ Firebase の設定は3つある。
   - **ふつうの POST の 422**: action が、F1 の `flashContext` に失敗の知らせを入れる。同じ要求で root の loader が返すので、そのまま出る。
   - **その場の編集の 422** と **ブラウザ側のログインの失敗**: root の `App` に、ブラウザ側の知らせを1つ渡す口（React の context。`useClientFlash()`）を足す。
     - 渡せるのは、上の種類とキーだけ（型で縛る）。
-    - 次にサイトの中で移動したら消す。
+    - 次にサイトの中で移動したら消す。移動は `location.key` の変化で見る（パスでは、同じ画面への移動を見分けられない）。
+    - その場の編集が成功したとき（action のデータが `{ ok: true }`）は、マイページの部品が消す。画面を移らないので `location.key` は変わらず、消さないと失敗の知らせとサーバーの成功の知らせが並ぶ（レビューの指摘）。テストで確かめる。
 - 知らせの見た目と読み上げは、F1 の `FlashMessage` をそのまま使う（D-019・D-020）。
+  - 同じ文の知らせが続けて出たとき（名前を続けて変えた）に読み上げ直されるよう、`FlashMessage` に知らせごとの `key`（Cookie から読んだ回ごとに変わる値）を付けて出し直す。読み上げは画面の撮影の後に実機で確かめる（関門2）。
 
 ### R-17 CSRF の確かめ（FR-024、architecture.md 3 節・7 節）
 
@@ -425,7 +502,7 @@ Firebase の設定は3つある。
 - 通す条件
   - `Origin` があるとき: `Origin` が要求の URL のオリジン（`new URL(request.url).origin`）と同じこと。`Origin: null` は通さない。
   - `Origin` が無いとき: `Sec-Fetch-Site` が `same-origin` であること。
-- どちらでもなければ、403（素の文字 `Forbidden`）を返す。応答は入口の 5（セキュリティヘッダーと要求のログ）を通す。
+- どちらでもなければ、403（素の文字 `Forbidden`）を返す。応答は入口の 6（セキュリティヘッダーと要求のログ）を通す。
 - サイトのオリジンを設定（`SITE_ORIGIN`）でなく、要求の URL から取る。
   - 手元（`localhost:5173`）、E2E（`localhost:4173`）、staging、本番で同じに動き、設定の値が1つ減る。
   - Workers の要求の URL のホストは、Cloudflare が経路を決めたホストなので、利用者のブラウザから偽れない。
@@ -448,7 +525,12 @@ Firebase の設定は3つある。
 - **応答のヘッダー**
   - `set-cookie`・`connection`・`keep-alive`・`transfer-encoding`・`alt-svc` を落とす。
   - `Cache-Control: no-store` を付ける。
-  - **中継先のセキュリティヘッダーは上書きせず、自サイトのセキュリティヘッダーも足さない**（試作と同じ。T12 で動いた形）。
+  - **中継先のセキュリティヘッダーは上書きしない**。中継先に無いものだけ、自サイトの値を足す（HSTS・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`）。
+    - `X-Frame-Options: SAMEORIGIN` は、Firebase が同じオリジンの iframe（`/__/auth/iframe`）を使うのを止めない。
+  - **`Referrer-Policy` は、中継先に無ければ `no-referrer` を足す**（自サイトのふだんの値 `strict-origin-when-cross-origin` にしない）。
+    - ハンドラのページ（`/__/auth/handler?…`）は自サイトのオリジンになる。ふだんの値だと、そこから戻った画面の `document.referrer` に、Google の認可の値を含む URL がそのまま入りうる（レビューの指摘）。本番の GA は `document.referrer` を送る。
+  - あわせて、計測（`app/components/analytics.tsx`）は、`document.referrer` が自サイトの `/__/auth/` の URL なら、送る referrer をオリジンだけにする（中継先が自前の `Referrer-Policy` を付けても漏らさない）。
+  - マージの後に、staging で戻った画面の `document.referrer` を見る（quickstart の 6）。
 - **時間切れ**: 10 秒。中継先に届かなければ 502（素の文字）。
 - **ログを出さない**: 要求のログの行も、失敗のログの行も出さない。
   - Cloudflare は、`console.log` の行に、要求の URL をクエリごと付ける（architecture.md 8 節）。
@@ -460,7 +542,7 @@ Firebase の設定は3つある。
 - **要求のログ**（F1 の `type: "request"`）
   - 項目は変えない（`path` はクエリを除く）。
   - `/__/auth/*` だけは出さない（R-18）。
-- **ログインとログアウトの行**（足す）: `{"type":"auth","event":"login"|"login_failed"|"logout","reason"?: <理由のコード>,"newUser"?: boolean}`。
+- **ログインとログアウトの行**（足す）: `{"type":"auth","event":"login"|"login_failed"|"logout","reason"?: <理由のコード>,"newUser"?: boolean,"via"?: "firebase"|"e2e","hadSession"?: boolean}`（項目と例は contracts/logs-and-jobs.md）。
   - 番号・名前・Google アカウントの ID・メールアドレス・セッション ID・トークンは出さない。
   - staging でログインが失敗したときに、理由のコードで原因を絞るため。
 - **定期の処理の行**（足す）: `{"type":"scheduled","job":"session-cleanup","ok":boolean,"deleted":<件数>,"ms":<壁時計>}`。
@@ -481,26 +563,36 @@ Firebase の設定は3つある。
 
 ### R-21 テスト用ログインと、ビルドの検査（FR-028・FR-029、憲法 VI）
 
-- **口**: `POST /__e2e/login`。
+- **口**: `POST /__e2e/login`（React Router の経路。E2E のビルドだけ）。
   - 本文は JSON `{ "googleSub": string, "name"?: string, "returnTo"?: string }`。
-  - ID トークンの確かめだけを飛ばし、ふつうのログインと**同じ関数**で紐付けとセッションの作成を行う（R-01・R-03）。
+  - ID トークンの確かめだけを飛ばし、ふつうのログインと**同じ関数**（`login.server.ts`）で紐付けとセッションの作成を行う（R-01・R-03）。
   - 応答も `/auth/session` と同じ（`{ redirectTo }`、セッションとフラッシュの Cookie）。
   - これで、旧ユーザー（合成データの `googleSub`）と新しい人の両方を E2E で通せる。
+  - POST 以外は 404 にする（E2E のビルドだけなので、素の 404 でよい）。
+  - 経路の型は手で書く（`pnpm typecheck` の型の生成は `CLOUDFLARE_ENV` を付けずに動くので、この経路の `+types` ができない。レビューの指摘）。
 - **ビルドに入れない**（3重に守る）
-  1. **経路の表**（`app/routes.ts`）は、ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ、この経路を足す。ほかのビルドには、経路のファイルが入らない。
+  1. **経路の表**（`app/routes.ts`）は、ビルドの時に `process.env.CLOUDFLARE_ENV === "e2e"` のときだけ、この経路を足す。ほかのビルドには、経路のファイルが入らない（レビューの実験で確かめた）。
   2. **経路の中**でも `APP_ENV` が `e2e` でなければ 404 にする（F1 の `/__e2e/server-error` と同じ）。
-  3. **ビルドの出力の検査**（`scripts/check-build-artifacts.ts`。Node）
-     - `build/` の下のすべての文字のファイルに、目印（`__e2e/login` と、E2E 用のブラウザ側の部品の目印の文字列）が無いことを確かめる。
-     - 見つかれば、ファイルの名前だけを出して失敗する。
+  3. **ビルドの出力の検査**（`scripts/check-build-artifacts.ts`。Node）: `build/` の下のすべての文字のファイルに、**目印の値**（E2E のビルドだけに入るファイルに置く値）が無いことを確かめる。見つかれば、ファイルの名前だけを出して失敗する。
+     - 経路の文字（`__e2e/login`）は、ソースマップ（`.map`）以外のファイルでだけ探す。サーバーのソースマップには、コメントを含むソース（`sourcesContent`）が入るので（`upload_source_maps: true`。レビューの実験）、共有のコードのコメントに書いた文字で誤って止まらないように。
+     - あわせて、共有のコード（E2E のビルドだけのファイル以外）には、`__e2e/login` の文字をコメントにも書かない決まりにする。
+- **E2E の環境の Firebase の設定**: `wrangler.jsonc` の `env.e2e` の `vars` に、3つとも合成の値を置く（例: `e2e-dummy`・`e2e-dummy.invalid`・`AIza` で始まらない値）。
+  - 置かないと、ブラウザ側の流れが「設定が無い」で止まり、差し替えの部品に届かない（レビューの指摘。高）。
+  - E2E は Google にも Firebase にも届かない（中継先の `.invalid` へは要求しない）。
+  - `test/node/wrangler-config.test.ts` で、e2e の値が合成の値で、`AIza` の形が無いことを約束にする。
 - **ブラウザ側の差し替え**
-  - E2E のビルドでだけ、Vite の `resolve.alias` で、`firebase-client.ts`（ID トークンを得るところ）を E2E 用の部品に差し替える。
+  - E2E のビルドでだけ、Vite の `resolve.alias` で、`firebase-client.ts`（ID トークンを得るところ）を E2E 用の部品に差し替える（レビューの実験で、e2e のときだけ効くことを確かめた）。
+    - 読み込みの書き方を1つ（`~/lib/auth/firebase-client`）に決める。alias は書き方が合わないと効かない。
   - E2E 用の部品は、Playwright が `localStorage` に入れた指示（ログインする合成のユーザー、取り消し、失敗）に従う。
     - 成功の指示なら、`/__e2e/login` に送る。
-    - 失敗の指示なら、でたらめなトークンを本物の `/auth/session` に送る（401 の経路を通す）。
+    - でたらめなトークンの指示なら、JWT の形をしない値を本物の `/auth/session` に送る。公開鍵を取りに行く前に `malformed` の 401 になる（外へ通信しない）。E2E は 401 の状態コードも確かめる。
   - そのほか（ボタン、二重押し、アプリ内ブラウザ、印、戻り先、移動、知らせ）は、本物と同じコードを通る。
+- **E2E のデータ**
+  - CI の `e2e` のジョブに、手元の D1 を作り直して合成データを入れる段（`pnpm db:reset` に当たるもの）を、`pnpm test:e2e` の前に足す（今の CI には無い）。
+  - E2E は並べて動く（`fullyParallel`）ので、名前を変えるテストと新しい人のテストは、テストごとに一意の `googleSub` を使う。既にいる合成のユーザー（`synthetic-user-000N`）は読むだけにする（レビューの指摘）。
 - **検査の置き場**
   - CI の `check` のジョブ: 今の `pnpm build` を `CLOUDFLARE_ENV=production pnpm build` に替え、その後に検査を流す。
-  - CI の `e2e` のジョブ: E2E のビルドの後に、同じ検査を「目印がある」ことを確かめる向きで流す。目印の名前がずれて、検査が素通りになるのを防ぐ。
+  - CI の `e2e` のジョブ: `pnpm test:e2e` の後に、同じ検査を「目印がある」ことを確かめる向き（`--expect-present`）で流す（Playwright の webServer が作ったビルドを使う。ビルドを2回しない）。目印の値がずれて、検査が素通りになるのを防ぐ。
   - `scripts/deploy.sh`: ビルド（1/4）の直後に流し、見つかればマイグレーションの前に止まる（staging と本番の実際のビルドを毎回確かめる）。
 - 鍵（テスト用の署名の鍵）は作らない。ID トークンの確かめは、Vitest で、テストの中で作った鍵の組を確かめの関数に渡して確かめる（R-23）。
 
@@ -509,38 +601,65 @@ Firebase の設定は3つある。
 | 要求 | CPU の見積もり | 外部への問い合わせ（上限 50） |
 | --- | --- | --- |
 | ログイン中の画面（セッションの読み取り） | 今の画面 + 1ms 未満（SHA-256 は WebCrypto で µs。D1 の待ちは CPU に数えない） | D1 1〜2（読み取りと、1日1回の延長） |
+| ログインしていない画面 | 今のまま（Cookie が無ければ D1 に問い合わせない） | 今のまま |
 | `POST /auth/session` | 1〜5ms（JSON、RS256 の確かめは WebCrypto。公開鍵を取り直したときだけ `importX509` の証明書の読み込みに 1〜3ms） | 公開鍵 0〜2、D1 1（`batch()`） |
 | `/__/auth/*` の中継 | 1ms 未満（本文はそのまま流す） | 1 |
-| 名前の更新（Prisma） | **分からない**（Prisma の読み込みと文の組み立て。F3 で初めて要求の中で使う。R-05） | D1 1〜2 |
+| 名前の更新（`env.DB` の1文） | 1ms 未満 + 画面の描画 | D1 1〜2（セッションの読み取りと更新） |
 | 定期の処理（1回） | 数 ms（F2）+ 1ms 未満 | F2 の 22 + 1 = 23 |
 
-- **上限に当たりそうなもの**: 名前の更新の Prisma だけが分からない。マージの後に staging の metrics で確かめ、当たるなら `env.DB` に替える（R-05）。
+- **上限に当たりそうなもの**: 無い。マージの後に staging の metrics で、`/auth/session` と名前の更新とログイン中の画面の CPU を確かめる（quickstart の 6）。
+- **Worker の大きさ**: F3 で Worker に足すのは、jose（既に依存にある）と自前のコード。Prisma の client は読み込まない（R-05）。Firebase の SDK は静的ファイル（ブラウザ）で、Worker の大きさに入らない。
+  - レビューの実験では、Prisma を読み込むと Worker（gzip、ソースマップを除く）が約 0.2MB から約 1.4MB（ほかに wasm 約 3.3MB）になる。これは F4 の plan で見積もる（R-05 の申し送り）。
 - **1日の要求の数**（Free は 10 万）: ログイン1回で、中継に 5〜8 回、`/auth/session` に1回。月 500 PV の見込みでは、ほぼ増えない。
-- **Worker の大きさ**: サーバー側に足すのは jose（既に依存にある）と自前のコード。Firebase の SDK は静的ファイル（ブラウザ）で、Worker の大きさに入らない。
 - **Firebase の費用**: Spark（無料）の Google ログインに、利用者の数の上限は無い（Identity Platform にしない）。0 円。
 - **Google Maps Platform**: F3 は呼ばない。
 
 ### R-23 テストの作り（FR-032、憲法 VI）
 
 - **単体（workerd の Vitest）**
-  - ID トークンの確かめ: 正しいもの、各項目をひとつずつ外したもの、alg の差し替え、知らない kid、同じ kid で別の鍵、5分の境目。テストの中で鍵の組を作る。本物の公開鍵の読み込みは、試作のときに取った証明書を固定の資料として置く（公開の値）。
+  - ID トークンの確かめ: 次のものを確かめる。テストの中で鍵の組を作る。本物の公開鍵の読み込みは、試作のときに取った証明書を固定の資料として置く（公開の値）。
+    - 正しいもの
+    - 各項目をひとつずつ外したもの
+    - alg の差し替え、知らない kid、同じ kid で別の鍵
+    - 5分の境目
+    - aud が配列のもの
+    - 空の sub
   - 公開鍵の持ち方: `max-age`、同時の取得、知らない kid の取り直しの間隔。`fetch` を差し替える。
-  - セッション ID と Cookie の形、期限と延長の判定、戻り先の確かめ、名前の検証（書記素の数・空白）、アプリ内ブラウザの判定、CSRF の確かめ、中継の決まり。
+  - そのほか: セッション ID と Cookie の形、期限と延長の判定、戻り先の確かめ（`.data` を含む）、名前の検証（書記素の数・空白・境目）、アプリ内ブラウザの判定、CSRF の確かめ、中継の決まり（足すヘッダーと上書きしないヘッダー）。
 - **結合（workerd のローカルの D1。D1 をモックにしない）**
-  - 紐付け: 旧ユーザー、新しい人、名前が無いとき。同時の初回ログイン（`Promise.all` で2つ）で1人。
-  - セッション: 作成、読み取り、延長が1日1回、ログアウトでその行だけが消える、期限切れの削除（1,000 件の上限）。
-  - 名前の更新: 本人の行だけ。他人の行と未ログインでは変わらない（SC-003）。
-  - 入口（`handleRequest`）: 403 の CSRF、中継、ログに出す行。
+  - 紐付け
+    - 旧ユーザー、新しい人、名前が無いとき。
+    - 同時の初回ログイン（`Promise.all` で2つ）で1人。
+    - 既にいる人のログインで、番号の記録（`sqlite_sequence`）が変わらない。
+  - セッション
+    - 作成、読み取り、延長が1日1回。
+    - ログアウトでその行だけが消える。
+    - 期限切れの削除（1,000 件の上限）。
+  - 名前の更新: 本人の行だけが変わる。他人の行と未ログインでは変わらない（SC-003）。
+  - 入口（`handleRequest`）
+    - 403 の CSRF（他のオリジン、`Origin` も `Sec-Fetch-Site` も無い）。
+    - `/auth/session` と `/logout` の方法ごとの応答（POST・DELETE 以外は React Router の 404）。
+    - 中継。
+    - ログに出す行。
+  - **Cookie を重ねない**: 延長の要るセッションでログアウトしたときと、読んでいないフラッシュのある要求で名前を更新したときに、同じ名前の `Set-Cookie` が1つだけであること（R-04）。
   - `batch()` の原子性: 紐付けとセッションの作成の途中の失敗で、何も残らないこと。
 - **Node の Vitest**
-  - `wrangler.jsonc` の約束: Firebase の `vars` が staging にあり、e2e と最上位に無いこと。API キーが `vars` に無いこと。
-  - `app/routes.ts` が e2e のときだけテスト用ログインを含むこと。
+  - `wrangler.jsonc` の約束
+    - Firebase の `vars` が staging にあり、最上位に無いこと。
+    - e2e は合成の値であること。
+    - API キーが staging と本番の `vars` に無く、どこにも `AIza` の形が無いこと。
+  - `app/routes.ts` が、e2e のときだけテスト用ログインを含むこと。
   - ビルドの検査（`scripts/check-build-artifacts.ts`）。
 - **E2E（Playwright）**: US1〜US6 の主な受け入れシナリオごとに1つ以上。
   - テスト用ログインと、ブラウザ側の差し替え（R-21）を使う。
   - 文言（訳語）・URL・状態コード・Cookie の属性・日本語と英語を確かめる。
   - アプリ内ブラウザは、Playwright の `userAgent` で与える。
+  - その場の編集は、失敗の後の成功と、3回続けた編集を含む。
+  - 今の `e2e/headers.spec.ts` の他のオリジンの POST の期待を、400 から 403 に直す（S-02）。
 - **合成データ**: E2E の前に `pnpm db:reset` の合成データ（`synthetic-user-000N`）を手元の D1 に入れる。E2E は合成データだけを使う。
+- **staging だけで確かめるもの**: 次のものは自動のテストで再現しにくいので、quickstart の 6 で確かめる。
+  - 本物の SDK の取り消しと、bfcache で戻ったときのボタン
+  - 戻った画面の `document.referrer`
 - tasks.md では、ドメインロジックのテストのタスクを、その実装のタスクより前に置く。
 
 ### R-24 依存
@@ -559,23 +678,58 @@ F3 の PR で、architecture.md を v0.4 にする。
 
 | 節 | 直すこと |
 | --- | --- |
-| 2 | `app/lib/auth/` を足す |
-| 3 | 入口の順序の 2（中継）と 3（CSRF）を「F3 で作る」から作ったものに。D-029 の 400 は 403 に置き換わる |
+| 1 | 構成の図に、入口で扱うログイン・ログアウトの口と、D1 のセッションを足す |
+| 2 | `app/lib/auth/` と、`workers/` の `auth-proxy.ts`・`csrf.ts`・`session-routes.ts`・`session-cleanup.ts` を足す |
+| 3 | 入口の順序: 2（中継）と 3（CSRF）を作ったものにし、`/auth/session`・`/logout` を扱う段を足す。D-029 の 400 は 403 に置き換わる。「F1 の画面は D1 にも外部にも問い合わせない」を「ログインしていない訪問者には問い合わせない。ログイン中はセッションを1回読む」に |
 | 4 | R20〜R22・R30〜R33 を作ったものに。`/auth/session`・`/__e2e/login`・`/__/auth/*` の行 |
-| 7 | Cookie の期間（30 日、1日1回の延長）。CSRF を「方針」から作ったものに。中継の応答に自サイトのヘッダーを足さないこと。秘密情報に `FIREBASE_API_KEY`（S-03） |
+| 5 | ヘッダーのログイン中の表示（マイページ・ログアウト）、ブラウザ側の知らせ |
+| 7 | Cookie の期間（30 日、1日1回の延長）。CSRF を「方針」から作ったものに（`Origin` も `Sec-Fetch-Site` も無ければ 403、本文は素の文字）。中継の応答のヘッダー（上書きしない、無いものだけ足す、`Referrer-Policy: no-referrer`）。秘密情報に `FIREBASE_API_KEY`（S-03） |
 | 8 | `/__/auth/*` は行を出さない。`type: "auth"` の行と、`job: "session-cleanup"` の行 |
-| 9 | Firebase の `vars`（`FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`）と secret（`FIREBASE_API_KEY`）。e2e にテスト用ログイン |
-| 11 | テスト用ログインと、ビルドの出力の検査（CI の `check`・`e2e`） |
+| 9 | Firebase の `vars`（`FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`。e2e は合成の値）と secret（`FIREBASE_API_KEY`）。e2e にテスト用ログイン |
+| 10 | ログインのとき、Google から戻った画面と戻り先の画面で page_view が2回になること。`/__/auth/` からの referrer をオリジンだけにすること |
+| 11 | テスト用ログインと、ビルドの出力の検査（CI の `check`・`e2e`）、E2E の前の合成データ |
 | 12 | `scripts/deploy.sh` のビルドの直後の検査 |
 | 13 | 「方針だけ」から外し、認証の節（流れ、ID トークンの確かめ、公開鍵、セッション、要ログイン）にする |
-| 14 | `sessions` テーブル。定期の処理に期限切れのセッションの削除 |
+| 14 | `sessions` テーブル。定期の処理に期限切れのセッションの削除。Cron の1回の外部への問い合わせを 22 から 23 に。F3 は要求の中で Prisma を使わないこと（R-05） |
 
 差分台帳の写し:
 
-- **C-001**: 「Google ログインには JavaScript が要る（現行の GET のリンクは JavaScript なしで動いた）」と、ログインの方式（S-01）を書き足す（この plan で写す）。
-- **D-029**: 関門1の承認の後に、S-02 のとおり直す。
-- F1 の `specs/001-foundation/contracts/http.md` の D-029 の行も直す（F3 の PR）。
+- **C-001**: 「Google ログインには JavaScript が要る（現行の GET のリンクは JavaScript なしで動いた）」を書き足した（この plan で写した。v0.11）。ログインの方式（S-01）は、関門1の承認の後に書き足す。
+- **D-029・C-013**: 関門1の承認の後に、S-02 のとおり直す。
+- F1 の `specs/001-foundation/contracts/http.md` の D-029 の行と 403 の行も直す（F3 の PR）。
+
+## レビューで直したこと（2026-12-06）
+
+独立したレビュー（冒頭の「調べた資料と実験」）の指摘と、直した先。番号はレビューの報告の番号（この文書の R-xx とは別）。
+
+| 指摘 | 重さ | 中身 | 直した先 |
+| --- | --- | --- | --- |
+| R1 | 高 | E2E のビルドに Firebase の設定が無く、ボタンからのログインが差し替えの部品に届く前に止まる | S-03、R-21（e2e の `vars` に合成の値。でたらめなトークンは JWT の形をしない値で `malformed` の 401） |
+| R2 | 中 | `/auth/session` と `/logout` をリソースルートにすると、GET が 400 の JSON になり、PUT も受け、React Router の CSRF の確かめも掛からない | R-08・R-14（入口 `workers/session-routes.ts` で扱い、ほかの方法は React Router の 404）、contracts/http.md |
+| R3 | 中 | middleware が足す `Set-Cookie` が、ログアウトとログインの Cookie を上書きする | R-04（同じ名前の `Set-Cookie` を重ねない）、R-23、contracts/session.md |
+| R4 | 中 | その場の編集で、422 の後の成功を見分けられず、成功のたびに履歴が増える | R-15（`inline=1` で 200 `{ok:true}`）、contracts/http.md・screens.md |
+| R5 | 中 | ビルドの出力の検査が、`.map` の `sourcesContent` で誤って止まる | R-21（目印の値で探し、経路の文字は `.map` 以外）、contracts/test-login.md |
+| R6 | 中 | CI の e2e のジョブに、`prisma generate` と D1 の準備が無い | R-05（F3 は要求の中で Prisma を使わない）、R-21（`db:reset` の段）、plan の CI |
+| R7 | 中 | Worker の大きさの見積もりが誤り（Prisma の client と wasm が入る） | R-05・R-22（F3 は `env.DB` だけ。Prisma は F4 の plan で見積もる） |
+| R8 | 中 | Google の画面から bfcache で戻ると、ボタンが押せないまま残る | R-09（メモリの中の印と `pageshow`）、quickstart の 6 |
+| R9 | 中 | 入口の 403 を素の文字にすると、F1 の契約と C-013 に外れる。`.data` の 405 と、`Origin` の無い要求の扱い。直すテストが一覧に無い | S-02（C-013 の例外、D-029 の (2)、`Origin` の無い要求の 403、`e2e/headers.spec.ts`） |
+| R10 | 中 | E2E を並べて動かすと、共有の D1 で合成のユーザーの名前がぶつかる | R-21・R-23（テストごとに一意の `googleSub`） |
+| R11 | 低 | 既にいる人のログインのたびに、users の番号が進む | R-01（`WHERE NOT EXISTS`）、R-23（`sqlite_sequence`） |
+| R12 | 低 | e2e だけの経路の型と、alias の書き方 | R-21 |
+| R13 | 低 | 手元で本物の Google ログインを試す手順が成り立たない | quickstart の 5（staging で試す） |
+| R14 | 低 | 紐付けのファイルの名前が食い違う | R-01（`login.server.ts` にそろえた） |
+| R15 | 低 | ログの項目（`via`・`hadSession`）が食い違う | R-19 |
+| R16 | 低 | `env.d.ts` で `vars` を宣言すると、生成される型とぶつかる | plan の構成、data-model.md の設定（`env.d.ts` は secret の `FIREBASE_API_KEY` だけ） |
+| R17 | 低 | 中継の応答に自サイトのセキュリティヘッダーを足さない理由が弱い | R-18（中継先に無いものだけを足す） |
+| R18 | 低 | GA に、中継の URL が referrer として渡る恐れ | R-18（`Referrer-Policy: no-referrer`、analytics.tsx）、quickstart の 6 |
+| R19 | 低 | architecture.md に写す節の漏れ（3・5・10・14 節） | R-25 |
+| R20 | 低 | staging の確認に「取り消し」が無い | quickstart の 6 |
+| R21 | 低 | 名前の前後の空白と、書記素の数え方の順 | R-15 |
+| R22 | 低 | 同じ文の知らせの読み上げと、ブラウザ側の知らせを消す判定 | R-16（`key`、`location.key`、その場の編集の成功でマイページの部品が消す） |
+| R23 | 低 | 戻り先に `.data` の URL を受ける | R-10 |
+| R24 | 低 | jose が `aud` の配列を通す | R-06、R-23 |
+| R25 | 低 | CI の e2e でビルドが2回になる | R-21（検査は webServer が作ったビルドを使う） |
 
 ## Open Questions
 
-- 無し。マージの後に staging で確かめること（本物の Google ログイン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、CPU 時間、X のアプリ内ブラウザ）は quickstart の 6。
+- 無し。マージの後に staging で確かめること（本物の Google ログイン、取り消し、bfcache で戻ったときのボタン、旧ユーザーの名前、`/__/auth/*` の URL がログに残らないこと、戻った画面の `document.referrer`、CPU 時間、X のアプリ内ブラウザ）は quickstart の 6。

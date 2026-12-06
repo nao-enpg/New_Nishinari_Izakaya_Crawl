@@ -13,10 +13,10 @@
 | `kid` | 公開鍵の置き場にある | `unknown_kid` |
 | 署名 | `kid` の公開鍵で正しい | `bad_signature` |
 | `exp` | 今より後（60 秒のずれを許す） | `expired` |
-| `iat` | 数値で、今 + 60 秒より後でない | `claim_invalid` |
-| `aud` | プロジェクトの ID | `claim_invalid` |
+| `iat` | 数値で、今 + 60 秒より後でない（jose は未来の値を通すので自前で確かめる） | `claim_invalid` |
+| `aud` | 文字列で、プロジェクトの ID と同じ（配列は拒む。jose は配列でも通すので自前で確かめる） | `claim_invalid` |
 | `iss` | `https://securetoken.google.com/<プロジェクトの ID>` | `claim_invalid` |
-| `sub` | 1〜128 文字の文字列 | `claim_invalid` |
+| `sub` | 1〜128 文字の文字列（空を拒む。jose の `requiredClaims` は項目があるかだけを見る） | `claim_invalid` |
 | `auth_time` | 数値で、今 + 60 秒より後でない | `claim_invalid` |
 | `auth_time`（セッションを作る口） | 今 − `maxAuthAgeSeconds` より後 | `stale_login` |
 | `firebase.sign_in_provider` | `google.com` | `not_google` |
@@ -39,13 +39,20 @@
 入力: `{ googleSub, name }`（確かめたトークンか、テスト用ログインから）、前のセッションの Cookie（あれば）、今の時刻。
 
 1. 新しいセッション ID（32 バイトの乱数の base64url）と、そのハッシュ（SHA-256 の16進）を作る。
-2. 名前（前後の空白を除いて空でなければ、先頭の 50 書記素）があれば、`INSERT INTO users … ON CONFLICT (google_sub) DO NOTHING` を入れる。
+2. 名前（前後の空白を除き、空でなければ先頭の 50 書記素）があれば、次の文を入れる。既にいる人のログインでは行を作らず、番号の記録（`sqlite_sequence`）も進めない。
+   ```sql
+   INSERT INTO users (name, google_sub, created_at, updated_at)
+     SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ?)
+     ON CONFLICT (google_sub) DO NOTHING
+   ```
 3. `INSERT INTO sessions (id_hash, user_id, created_at, expires_at) SELECT ?, id, ?, ? FROM users WHERE google_sub = ?`（期限は今 + 30 日）を入れる。
 4. 前のセッションの Cookie が正しい形なら、`DELETE FROM sessions WHERE id_hash = <前のハッシュ>` を入れる。
 5. 2〜4 を1つの `batch()` で流す。3 の変えた行の数が 1 でなければ、`{ ok: false, reason: "no_name" }`（新しい人で名前が無い）。
 6. 成功なら `{ ok: true, sessionId, newUser }`（`newUser` は 2 で行ができたか）。
 
 - 途中で失敗したら、`batch()` が巻き戻り、ユーザーもセッションも残らない（テストで確かめる）。
+- 既にいる人のログインの前と後で、`sqlite_sequence` の `users` の値が変わらない（テストで確かめる）。
+- 呼ぶのは入口の `/auth/session`（`workers/session-routes.ts`）と、e2e のビルドの `/__e2e/login` だけ。
 
 ## セッションの読み取りと延長（root の middleware。`app/lib/auth/session.server.ts`。R-03・R-04）
 
@@ -60,6 +67,9 @@
 - 読み取りの文: `SELECT users.id, users.name, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id_hash = ? AND sessions.expires_at > ?`。
 - 延長の文は条件つき（`AND expires_at < <今 + 29 日>`）で、同時の要求でも書くのは1回。
 - 延長の失敗（D1 の一時の失敗）は、要求を失敗にせず、ログインしたまま扱う（次の要求でもう一度延ばす）。
+- **同じ名前の `Set-Cookie` を重ねない**: この middleware と F1 のフラッシュの middleware は、`next()` の後の応答が同じ名前の `Set-Cookie` を既に持っていれば（`Headers.getSetCookie()`）、足さない（後ろの値が勝つため。research.md R-04）。
+  - 例: 読んでいないフラッシュのある要求で名前を更新したとき、成功のフラッシュが残り、「消す」が足されない。
+  - ログインとログアウトは入口の口で扱い、この middleware を通らない（contracts/http.md）。
 
 ## 戻り先の確かめ（`app/lib/auth/return-to.ts`。R-10）
 
@@ -72,6 +82,7 @@
 | `%2F%2Fevil.example`（エンコードしたもの。デコードした後の値で確かめる） | トップ |
 | 制御文字・`\` を含む、2,048 文字を超える | トップ |
 | `/login…`、`/logout…`、`/auth/…`、`/__/…`、`/__e2e/…` | トップ |
+| パスが `.data` で終わる（`/profile.data?locale=en` など。React Router の画面のデータの URL） | トップ |
 
 - サーバー（`/login` の loader、`/auth/session`、`/__e2e/login`）と、ブラウザ（ヘッダーのボタンが今の画面を戻り先にするとき）で同じ関数を使う。最後に確かめるのはサーバー。
 
@@ -82,8 +93,8 @@
  ├─ JavaScript が動いていない → リンクで /login?locale=…&return_to=… へ（R-12）
  ├─ アプリ内ブラウザ → 案内を出して終わり（R-13）
  ├─ Firebase の設定が無い → 失敗の知らせ（oauth_login_failure）
- ├─ login.pending が 10 分以内にある・ボタンが押せない → 何もしない（二重押し）
- └─ login.pending = { returnTo, startedAt } を書く → SDK を import() → signInWithRedirect（prompt: select_account）
+ ├─ ページのメモリの中の印がある（押した後）→ 何もしない（二重押し）
+ └─ メモリの印を立て、ボタンを押せなくする → login.pending = { returnTo, startedAt } を書く → SDK を import() → signInWithRedirect（prompt: select_account）
        ↓ Google でアカウントを選ぶ（/__/auth/handler の中継を通る）
 [戻る]（始めた画面がもう一度開く。root の App の副作用）
  ├─ login.pending が無い → 何もしない（SDK を読み込まない）
@@ -96,10 +107,14 @@
        ├─ 取り消しのエラー（auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
        └─ ほかのエラー → 失敗の知らせ（ブラウザ側）
       どの場合も最後に signOut し、login.pending を消す
+[bfcache で戻る]（Google の画面から「戻る」。pageshow の persisted が真）
+ └─ ボタンを押せる状態に戻し、メモリの印を消す → login.pending があれば [戻る] の処理（結果が無いので、消して終わる）
 ```
 
 - `returnTo` は、ヘッダーからは今の画面のパスとクエリ、`/login` からは `return_to` の値（どちらもブラウザで一度確かめ、サーバーでもう一度確かめる）。
 - 戻ってから移り直すまで、ボタンの場所に処理中の印を出し、押せなくする。
+- `login.pending` は「Google から戻ったか」の判定にだけ使う。二重押しはメモリの中の印で防ぐ（`login.pending` で防ぐと、bfcache で戻ったときや、取り消して戻ったときに、ボタンを押し直せなくなる）。
+- SDK は呼んだ画面の URL（`location.href`）に戻り、ハンドラの URL はいつも `https://<authDomain>/__/auth/handler`（Firebase 13.4.0 のソース）。
 - SDK の初期化: `initializeApp({ apiKey, projectId, authDomain: location.host })`、`initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver })`。
 
 ## アプリ内ブラウザの判定（`app/lib/auth/in-app-browser.ts`。R-13）

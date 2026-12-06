@@ -25,7 +25,7 @@ F3 で足すデータと、使う既存のデータ。テーブルと列の正�
 
   | 処理 | 文 | まとまり |
   | --- | --- | --- |
-  | ログイン | `INSERT INTO users … ON CONFLICT (google_sub) DO NOTHING`（名前があるときだけ）→ `INSERT INTO sessions … SELECT … FROM users WHERE google_sub = ?` →（前の Cookie があれば）`DELETE FROM sessions WHERE id_hash = ?` | 1つの `batch()`（R-01） |
+  | ログイン | `INSERT INTO users … SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users WHERE google_sub = ?) ON CONFLICT (google_sub) DO NOTHING`（名前があるときだけ）→ `INSERT INTO sessions … SELECT ?, id, ?, ? FROM users WHERE google_sub = ?` →（前の Cookie があれば）`DELETE FROM sessions WHERE id_hash = ?` | 1つの `batch()`（R-01）。2つ目の文の `meta.changes` が 1 でなければ失敗（名前の無い新しい人） |
   | 延長 | `UPDATE sessions SET expires_at = <今+30日> WHERE id_hash = ? AND expires_at < <今+29日>` | 1文 |
   | ログアウト | `DELETE FROM sessions WHERE id_hash = ?` | 1文 |
   | 期限切れの削除 | `DELETE FROM sessions WHERE id_hash IN (SELECT id_hash FROM sessions WHERE expires_at <= <今> ORDER BY expires_at LIMIT 1000)` | 1文（定期の処理。R-20） |
@@ -37,13 +37,14 @@ F3 で足すデータと、使う既存のデータ。テーブルと列の正�
 
 | 列 | F3 で読む | F3 で書く |
 | --- | --- | --- |
-| `id` | セッションの持ち主 | 新しいユーザーは番号の記録の続き（`AUTOINCREMENT`） |
-| `name` | ヘッダーには出さない。マイページに出す | 新しいユーザーの作成（Google の名前の先頭 50 文字）、名前の更新 |
+| `id` | セッションの持ち主 | 新しいユーザーは番号の記録の続き（`AUTOINCREMENT`）。既にいる人のログインでは番号を使わない（`WHERE NOT EXISTS`。R-01） |
+| `name` | ヘッダーには出さない。マイページに出す | 新しいユーザーの作成（Google の名前の前後の空白を除き、先頭の 50 書記素）、名前の更新 |
 | `google_sub` | 紐付けのキー（一意） | 新しいユーザーの作成（ID トークンの `firebase.identities["google.com"][0]`） |
 | `created_at` | — | 新しいユーザーの作成 |
 | `updated_at` | — | 新しいユーザーの作成、名前の更新（今の時刻。architecture.md 14 節） |
 
-- 名前の更新の文（Prisma）: `user.updateMany({ where: { id: <ログイン中のユーザーの番号> }, data: { name, updatedAt: <今> } })`。要求の値で番号を指定させない（FR-018）。
+- 名前の更新の文（`env.DB` の1文。R-05・R-15）: `UPDATE users SET name = ?, updated_at = ? WHERE id = ?`。番号はログイン中のユーザーのもので、要求の値で番号を指定させない（FR-018）。0 行なら、ログインしていないものとして扱う。
+- F3 は、要求の中で Prisma の client を使わない（Worker の大きさと起動の時間。R-05）。Prisma のスキーマは、テーブルの正とマイグレーションを作るために使う。
 - メールアドレスの列は無い（C-018）。
 
 ## 2. セッションの状態の移り変わり
@@ -66,7 +67,7 @@ F3 で足すデータと、使う既存のデータ。テーブルと列の正�
 | --- | --- | --- | --- | --- | --- |
 | `__Host-session` | Cookie | セッション ID（base64url の 43 文字） | `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000` | ログイン、延長 | ログアウト、無効なセッションを読んだとき（`Max-Age=0`） |
 | `flash` | Cookie（F1） | `種類:キー`（4. のキー） | F1 のまま（60 秒） | ログイン・ログアウト・名前の更新の成功 | 次の画面で読んだとき |
-| `login.pending` | `sessionStorage` | `{ "returnTo": string, "startedAt": number }`（戻り先と始めた時刻） | タブを閉じると消える。10 分を過ぎたら無視して消す | ログインを始めたとき | 戻って処理を終えたとき |
+| `login.pending` | `sessionStorage` | `{ "returnTo": string, "startedAt": number }`（戻り先と始めた時刻） | タブを閉じると消える。10 分を過ぎたら無視して消す。「Google から戻ったか」の判定にだけ使う（二重押しはメモリの中の印で防ぐ。R-09） | ログインを始めたとき | 戻って処理を終えたとき（bfcache で戻ったときを含む） |
 | Firebase の保存 | `sessionStorage`（`browserSessionPersistence`） | Firebase の SDK が持つ、リダイレクトの途中の状態とログイン | タブを閉じると消える | SDK | ログインの直後の `signOut`（R-09） |
 
 ## 4. フラッシュのキー（R-16）
@@ -114,21 +115,22 @@ F3 で足すデータと、使う既存のデータ。テーブルと列の正�
 
 | 対象 | 決まり | 根拠 |
 | --- | --- | --- |
-| 名前（更新） | 前後の空白を除いて空なら失敗。書記素の数（`Intl.Segmenter`）が 50 を超えたら失敗。保存するのは入力どおりの値 | FR-016、C-020、R-15 |
-| 名前（新しいユーザー） | Google の名前。前後の空白を除いて空なら「名前が無い」。50 書記素を超えたら先頭の 50 書記素 | FR-002、C-020、R-01 |
+| 名前（更新） | 前後の空白を除いて空なら失敗。保存する値（入力どおり。前後の空白も含む）の書記素の数（`Intl.Segmenter`）が 50 を超えたら失敗 | FR-016、C-020、R-15 |
+| 名前（新しいユーザー） | Google の名前。前後の空白を除いて空なら「名前が無い」。前後の空白を除いた値が 50 書記素を超えたら、先頭の 50 書記素 | FR-002、C-020、R-01 |
 | Google アカウントの ID | `^[0-9]{1,64}$` | R-06 |
 | セッション ID（Cookie の値） | `^[A-Za-z0-9_-]{43}$`。合わなければ D1 に問い合わせない | R-03 |
-| 戻り先（`return_to`） | サイトの中のパスとクエリだけ。内部の口を除く。合わなければトップ | FR-004、R-10 |
+| 戻り先（`return_to`） | サイトの中のパスとクエリだけ。内部の口と、`.data` で終わるパスを除く。合わなければトップ | FR-004、R-10 |
 | `/auth/session` の本文 | JSON、8,192 バイトまで、`idToken` は文字列 | FR-020、R-08 |
 
 ## 8. 設定（環境変数）
 
 | 名前 | 置き場 | 中身 | 環境 |
 | --- | --- | --- | --- |
-| `FIREBASE_PROJECT_ID` | `wrangler.jsonc` の `vars` | Firebase のプロジェクトの ID（ID トークンの aud・iss、ブラウザの SDK） | staging（試作と同じ値）、本番（T26 の後）。最上位と e2e には置かない |
-| `FIREBASE_AUTH_DOMAIN` | 同上 | 中継先（`<プロジェクト>.firebaseapp.com`）。サーバーだけが使う | 同上 |
-| `FIREBASE_API_KEY` | Workers の secret（手元は `.dev.vars`） | Web の API キー。サーバーが HTML（root の loader）に入れる | staging（マージの後に Nao）、本番（T26 の後）。S-03 |
+| `FIREBASE_PROJECT_ID` | `wrangler.jsonc` の `vars` | Firebase のプロジェクトの ID（ID トークンの aud・iss、ブラウザの SDK） | staging（試作と同じ値）、本番（T26 の後）、e2e（合成の値 `e2e-dummy`）。最上位には置かない |
+| `FIREBASE_AUTH_DOMAIN` | 同上 | 中継先（`<プロジェクト>.firebaseapp.com`）。サーバーだけが使う | staging、本番（T26 の後）、e2e（合成の値 `e2e-dummy.invalid`。中継先へは要求しない） |
+| `FIREBASE_API_KEY` | Workers の secret（手元は `.dev.vars`）。e2e だけは `vars` の合成の値（`AIza` で始まらない） | Web の API キー。サーバーが HTML（root の loader）に入れる | staging（マージの後に Nao）、本番（T26 の後）、e2e。S-03 |
 
 - 3つがそろっていない環境では、ログインの口（`/auth/session`）と中継（`/__/auth/*`）は 404 で、ログインのボタンを押すと失敗の知らせが出る（R-09）。
-- `workers/env.d.ts` に、3つを `string | undefined` で宣言する。
+- e2e の合成の値は、E2E が本物と同じ「始める」の段を通るためのもの（R-21）。`test/node/wrangler-config.test.ts` で、合成の値であることと、どの環境の `vars` にも `AIza` の形が無いことを確かめる。
+- 型: `vars` の2つ（と e2e の API キー）は `wrangler types` が作る型に任せる（同じ名前を `workers/env.d.ts` で宣言すると、生成された型とぶつかる）。secret の `FIREBASE_API_KEY` は、F2 の `PlacesServerKeyEnv` と同じく、`workers/env.d.ts` に別の型（`FirebaseSecretEnv`。`FIREBASE_API_KEY?: string`）として宣言し、読む側で確かめる。設定を読む関数（`app/lib/auth/firebase-config.server.ts`）が、3つを `string | undefined` にそろえて返す。
 - セッションの期間（30 日・1日）は設定にせず、`app/lib/auth/session-rules.ts` の定数に置く（F2 の `izakaya-rules.ts` と同じ）。
