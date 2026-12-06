@@ -27,7 +27,26 @@
 
 ## F2 データ層と移行
 
-（未記入）
+**2026-12-06**（Nao が Windows の PC で流し、画面の件数と合否を Claude が確かめて記録）。出したもの: main の `b17edbf`（PR #13 のマージ。Deploy staging の run 47653784489）。確かめた点は `specs/002-data-migration/quickstart.md` の 6。
+
+| 番号 | 確かめたこと | 結果 |
+| --- | --- | --- |
+| 1 | デプロイ: マイグレーションが当たり、参照の検査（`PRAGMA foreign_key_check`）が空で、Worker と定期の処理（毎時 23 分）が出る | 合格（`0001_init.sql` が当たった。参照の壊れは無し） |
+| 2 | T24: サーバー用の Places API キーを、staging の secret `PLACES_SERVER_KEY` に入れる（ダッシュボード） | 済み |
+| 3 | T23: D1 の編集だけのトークン（期限つき）で、`pnpm migrate:import staging --check` が読める | 合格。接続でき、8 テーブルを読めた（件数はすべて 0）。参照の検査は違反 0。番号の記録（`sqlite_sequence`）も読めた（1 行。wrangler のマイグレーションの記録）。DB の印は「なし」。作り直しの決まった文（S-01、R-04）は、読む側では遠隔の D1 でも使える |
+| 4a | T16: `pnpm migrate:local`（旧 DB の書き出しと移行データ） | 合格。8 種類の件数が旧 DB と移行データで同じ（ユーザー 18・タグ 30・店 185・店とタグの組 599・旅程表 6・旅程表の店 29・お気に入り 26・Google の認証 18）。移さなかった行は無し。空の紹介文を NULL にした店 96。名前が空の旅程表 2（D-015。値を変えずに移す） |
+| 4b | T16: `pnpm migrate:places`（店に place_id を付ける） | 合格。Google への問い合わせ 186 件（Text Search Pro。無料の枠〈月 5,000 件〉の中）。確定 155、要確認（CID が一致しない）30 |
+| 4c | T17: `--rehearse-failure`（失敗の練習） | 結果は未記録（Nao に確認中。本番〈P7〉の前に1回流す） |
+| 4d | T17: `pnpm migrate:import staging --data --places` | 合格。1つのまとまりで成功し、突き合わせはすべて一致（7 種類の件数と組、DB の印 `migration`、旧 DB の件数との差、店の確認のテーブル: place_id 155・なし 0・未定 30・非表示 0） |
+| 5 | 定期の処理: Workers Logs の `job: "location-refresh"` の行で `fetched` が増え、`failed`・`writeFailed`・`stopped` が無い。約1日後の `--check` で「place_id があって座標の無い店」が 0 に近づく | 未（取り込みの 1〜2 時間後と約1日後） |
+| 6 | 定期の処理（Cron）の CPU 時間が 10ms に収まる（Workers の metrics。R-11） | 未 |
+| 7 | 片付け: `.migration/` の `legacy-export/`・`dataset.json`（メールアドレスを含む）を消す。`import-staging.sql`・`logs/` は取り込みの最後に消す | `import-staging.sql`・`logs/` は消した。`legacy-export/`・`dataset.json` は Nao に依頼（確認待ち） |
+
+- **未定の 30 店**: 要確認の店は、place_id を空（未定）のまま取り込んだ（2026-12-06 Nao）。place_id の無い店は、一覧・地図・近い10件に出ない（C-019）。Nao が店の確認のテーブルで候補から選び、`pnpm migrate:import staging --places` で反映する（本番〈P7〉ではテーブルを使い回す）。
+- **Nao の PC で分かったこと**（`scripts/migrate/README.md` に書いた）:
+  - 前から入っていた古い pnpm が、`packageManager` の 12.26.0 に自分で切り替えようとして失敗した（`…\pnpm\.tools\pnpm\12.26.0\bin\..\node_modules\pnpm\pnpm` が見つからない）。`npx pnpm@12.26.0 <コマンド>` で 12.26.0 を直接動かして回避した。PC の pnpm は後で入れ直す。
+  - Node を入れる前から開いていた VS Code のターミナルでは、`node` が見つからなかった（VS Code を全部閉じて開き直す）。
+  - トークンは「Account API Tokens」（アカウントの持ち物）で作り、wrangler で D1 を読めた（デプロイのトークンと同じ種類）。README は「プロフィール」と書いていたので直した。
 
 ## F3 認証とマイページ
 

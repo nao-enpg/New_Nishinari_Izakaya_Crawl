@@ -52,6 +52,9 @@
    pnpm install
    ```
 
+- 前から別のやり方で入れた古い pnpm があると、`pnpm install` で「`…\pnpm\.tools\pnpm\12.26.0\bin\..\node_modules\pnpm\pnpm` は、内部コマンドまたは外部コマンド…として認識されていません」と出て止まることがある（古い pnpm が 12.26.0 に自分で切り替えようとして失敗する。2026-12-06 に Nao の PC で起きた）。そのときは、`pnpm` の代わりに `npx pnpm@12.26.0` と打つ（例: `npx pnpm@12.26.0 install`、`npx pnpm@12.26.0 migrate:import staging --check`）。初めてのときは「Ok to proceed? (y)」と聞かれるので `y`。
+- VS Code のターミナルで `node` が「認識されません」と出るときは、Node を入れる前から VS Code が開いていた。VS Code を全部のウィンドウで閉じて開き直す。
+
 **Mac・Linux**: Node 26.14 以降と pnpm 12.26.0 を入れ、clone して `pnpm install` を実行する。
 
 毎回、始める前にリポジトリのフォルダで次を流す。
@@ -138,11 +141,11 @@ pnpm migrate:places
 
 D1 の編集だけができる、期限つきのトークンを作る（`wrangler login` は使わない。アカウントのほぼ全部を触れるトークンが PC に残るため。research.md S-03）。
 
-1. Cloudflare のダッシュボードで、右上の人のアイコン →「プロフィール」→「API トークン」→「トークンを作成する」。
+1. Cloudflare のダッシュボードで、「アカウントの管理」→「Account API Tokens」→「トークンを作成する」（アカウントの持ち物のトークン。デプロイのトークン `nishinari-deploy` と同じ種類で、2026-12-06 の staging の取り込みで動いた。右上の人のアイコン →「プロフィール」→「API トークン」でも動く）。デプロイのトークンは権限が広いので使い回さない。
 2. 「カスタムトークンを作成する」の「始める」を押す。
 3. 名前: 例「D1 移行（staging）」。
 4. 権限: 「アカウント」・「D1」・「編集」の1行だけ。
-5. アカウントリソース: 「含む」・Nao のアカウント。
+5. アカウントリソース: 「含む」・Nao のアカウント（この欄が無ければ、そのままでよい）。
 6. TTL（有効期限）: 取り込みの日から数日後まで（P7 では作り直す）。
 7. 「概要に進む」→「トークンを作成する」。表示されたトークンは、その画面でしか見られない。**チャットにも、ファイルにも貼らない**（使うときは、取り込みの道具が画面で聞く）。
 8. アカウント ID は、ダッシュボードの「Workers & Pages」の右側（または、アカウントのホーム）にある。秘密ではないが、リポジトリには書かない。
@@ -196,6 +199,7 @@ pnpm migrate:import production --data --places                            # 取�
 | --- | --- |
 | 「このシステムではスクリプトの実行が無効になっている」 | 準備の 3 |
 | `node` や `pnpm` が「認識されません」 | PowerShell を開き直す。だめなら準備の 1・4 をやり直す |
+| `pnpm install` で「`…\.tools\pnpm\12.26.0\…\pnpm` は…認識されていません」 | 古い pnpm が入っている。`pnpm` の代わりに `npx pnpm@12.26.0` と打つ（準備の 5 の後の注意） |
 | 「先に pnpm install を実行してください」 | リポジトリのフォルダで `pnpm install` |
 | `password authentication failed` | 接続文字列のコピー間違い。Koyeb の画面からコピーし直す |
 | `self-signed certificate`、`unable to verify` などの証明書のエラー | 接続文字列の末尾に `&sslmode=no-verify`（`?` が無ければ `?sslmode=no-verify`）を付けて貼り直す。暗号化はしたまま、証明書の確認だけを省く（旧 DB の調査で使った psql と同じ） |
