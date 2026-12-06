@@ -156,17 +156,17 @@ description: "Task list for F3 認証とマイページ"
   - 前のセッションの Cookie があれば、その行だけが消える（ほかのユーザーとほかの端末の行は残る）。
   - `batch()` の途中の文が失敗すると、ユーザーもセッションも残らない（テストだけの差し替えで文を壊して確かめる）。
   - D1 にセッション ID そのものが無く、ハッシュだけがある。
-- [ ] T020 [P] セッションの読み取りと延長のテストを書く `test/db/session.test.ts`（ローカルの D1。contracts/session.md の「セッションの読み取りと延長」のテーブルの全部の行、research.md R-03・R-04、SC-004）。
+- [X] T020 [P] セッションの読み取りと延長のテストを書く `test/db/session.test.ts`（ローカルの D1。contracts/session.md の「セッションの読み取りと延長」のテーブルの全部の行、research.md R-03・R-04、SC-004）。
   - Cookie が無い・形が違うときは D1 に問い合わせない（`DB` を差し替えて数える）。
   - 行が無い・期限切れ・ユーザーが無いときは、ログインしていない扱いで、Cookie を消す。
   - 延長は「今 + 29 日」の境目で1回だけ書き、Cookie を付け直す。同時の2つの要求でも書くのは1回。
   - 延長の書き込みが失敗しても、ログインしたまま扱う。
   - 読み取りの文が失敗したとき（D1 の一時の失敗。テストだけの差し替えで起こす）は、ログインしていない扱いにするが、Cookie は消さない。`type: "error"` の行に D1 のエラーの文を出さない（contracts/session.md）。
   - ログアウトの削除が、その Cookie のハッシュの行だけを消す（FR-009）。
-- [ ] T021 [P] root の middleware のテストを書く `test/session-middleware.test.ts`（research.md R-04）。middleware の関数（T026 で `app/lib/auth/session-middleware.server.ts` と `app/lib/flash-middleware.server.ts` に置くもの）を直接呼び、`next()` を差し替える。
+- [X] T021 [P] root の middleware のテストを書く `test/session-middleware.test.ts`（research.md R-04）。middleware の関数（T026 で `app/lib/auth/session-middleware.server.ts` と `app/lib/flash-middleware.server.ts` に置くもの）を直接呼び、`next()` を差し替える。
   - ログイン中なら `userContext` にユーザー（番号と名前）が入り、応答に `Cache-Control: private, no-store` が付く（既にあれば変えない）。
   - **同じ名前の `Set-Cookie` を重ねない**: `next()` の応答が `__Host-session` か `flash` の `Set-Cookie` を既に持っていれば、middleware はその名前を足さない。延長の要るセッションと、読んでいないフラッシュのある要求で確かめる。
-- [ ] T022 [P] 要ログインの判定のテストを書く `test/require-user.test.ts`（contracts/http.md の「要ログインの誘導」、research.md R-04、FR-010〜FR-012）。
+- [X] T022 [P] 要ログインの判定のテストを書く `test/require-user.test.ts`（contracts/http.md の「要ログインの誘導」、research.md R-04、FR-010〜FR-012）。
   - ログイン中はユーザーを返す。
   - 未ログインの GET（`/profile?locale=en`）は、302 で `/login?locale=en&return_to=%2Fprofile%3Flocale%3Den`。
   - 状態を変える要求は、呼ぶ側が渡した画面の URL を戻り先にする。言語は要求の `?locale=`（無ければ日本語）。
@@ -180,15 +180,15 @@ description: "Task list for F3 認証とマイページ"
   - 出力に `DROP TABLE` があれば、止めて報告する（作り直しは無い見込み。research.md の実験 2）。
   - `node scripts/check-migrations.ts` と T018 が通ることを確かめる。`pnpm db:reset` で手元の D1 に当たることも確かめる。
 - [X] T024 紐付けとセッションの作成を作る `app/lib/auth/login.server.ts`（T019 を通す。contracts/session.md の SQL のとおり、1つの `env.DB.batch()`。data-model.md の `users.name`・`users.google_sub`・`users.created_at`・`users.updated_at`・`sessions.*`）。日時は `app/lib/db-datetime.ts` の `toDbDateTime`。
-- [ ] T025 セッションの読み取り・延長・削除を作る `app/lib/auth/session.server.ts` と `app/lib/auth/user-context.ts`（T020 を通す。`userContext` は `{ id: number; name: string } | null`。data-model.md の 6）。
-- [ ] T026 root の middleware を直す `app/root.tsx`（T021 を通す）。
+- [X] T025 セッションの読み取り・延長・削除を作る `app/lib/auth/session.server.ts` と `app/lib/auth/user-context.ts`（T020 を通す。`userContext` は `{ id: number; name: string } | null`。data-model.md の 6）。
+- [X] T026 root の middleware を直す `app/root.tsx`（T021 を通す）。
   - セッションの middleware を、フラッシュの middleware の前に置く。
   - 「同じ名前の `Set-Cookie` が無ければ足す」関数を `app/lib/set-cookie.server.ts` に置き、セッションとフラッシュの両方の middleware で使う（`Headers.getSetCookie()`）。
   - middleware の関数は `app/lib/auth/session-middleware.server.ts`（セッション）と `app/lib/flash-middleware.server.ts`（フラッシュ。今の root.tsx から移す）に置き、root.tsx はそれを並べるだけにする（T021 が直接呼ぶ）。
   - `flashContext` を root.tsx から `app/lib/flash-context.ts` に移して書き出す（T063 の action が失敗の知らせを入れるため）。
   - ログイン中の応答に `Cache-Control: private, no-store`。
   - root の loader に `isLoggedIn`（名前は返さない）を足す。
-- [ ] T027 要ログインの判定を作る `app/lib/auth/require-user.server.ts`（T022 を通す。`requireUser(context, request, returnTo?)`。F4・F5 も使う形）。
+- [X] T027 要ログインの判定を作る `app/lib/auth/require-user.server.ts`（T022 を通す。`requireUser(context, request, returnTo?)`。F4・F5 も使う形）。
 - [ ] T028 入口に CSRF の確かめを足す `workers/handler.ts`（contracts/http.md の「Worker の入口の順序」の 3）。
   - 先にテスト `test/handler.test.ts` を書く（無ければ作る）: 他のオリジンの POST、`Origin: null`、`Origin` も `Sec-Fetch-Site` も無い POST、ルートの無い URL への POST が 403（`text/plain; charset=utf-8`、本文 `Forbidden`、セキュリティヘッダーと要求のログが付き、React Router を呼ばない）。同じオリジンの POST と GET は React Router に渡る。
   - 2（中継）と 4（入口の口）は US1 で足す。コメントの「F3 で足す」を、残りの分だけに直す。

@@ -1,12 +1,12 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
 // - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）
 // - ErrorBoundary: エラーページ（404・500）
-// - middleware: フラッシュの Cookie を読み、同じ応答で消す
-// - loader: オリジン・測定 ID・フラッシュ（data-model.md の RootLoaderData。秘密の値は返さない）
+// - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
+//   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
+// - loader: オリジン・測定 ID・フラッシュ・ログイン中か（data-model.md の RootLoaderData。秘密の値と名前は返さない）
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
 import {
-  createContext,
   isRouteErrorResponse,
   Links,
   Meta,
@@ -25,27 +25,23 @@ import { ErrorPage } from "~/components/error-page";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale, useT } from "~/i18n";
+import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
+import { userContext } from "~/lib/auth/user-context";
 import { getGaMeasurementId } from "~/lib/env.server";
-import { consumeFlash, FLASH_MESSAGE_KEYS, type Flash } from "~/lib/flash.server";
+import { flashContext } from "~/lib/flash-context";
+import { flashMiddleware } from "~/lib/flash-middleware.server";
 import { buildMeta } from "~/lib/meta";
 
-const flashContext = createContext<Flash | null>(null);
-
-export const middleware: Route.MiddlewareFunction[] = [
-  async ({ request, context }, next) => {
-    const { flash, setCookie } = consumeFlash(request, FLASH_MESSAGE_KEYS);
-    context.set(flashContext, flash);
-    const response = await next();
-    if (setCookie) response.headers.append("Set-Cookie", setCookie);
-    return response;
-  },
-];
+// セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
+export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
 
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
     origin: new URL(request.url).origin,
     gaMeasurementId: getGaMeasurementId(),
     flash: context.get(flashContext),
+    // ヘッダーの表示用。名前・番号は返さない（ブラウザに渡るデータに、必要のない値を入れない）
+    isLoggedIn: context.get(userContext) !== null,
   };
 }
 

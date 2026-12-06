@@ -71,6 +71,20 @@ export function buildErrorLog(request: Request, error: unknown, status = 500): E
   return { type: "error", path, status, name: typeof error };
 }
 
+/**
+ * 詳細を持たない失敗のログ。D1 の失敗のように、エラーの文（message・stack）に値（Google アカウントの ID など）を含みうるときに使う。
+ * 出すのは type・path（クエリを除く）・status・name だけ。message と stack は出さない（specs/003-auth-mypage の contracts/logs-and-jobs.md）。
+ * status は 500 だが、これは「サーバーの失敗」の分類で、要求の応答そのものは続く（例: セッションの読み取りの失敗でも、画面は未ログインとして返る）。
+ */
+export function buildDetaillessErrorLog(request: Request, error: unknown, status = 500): ErrorLog {
+  return {
+    type: "error",
+    path: new URL(request.url).pathname,
+    status,
+    name: error instanceof Error ? error.name : typeof error,
+  };
+}
+
 export function formatErrorLog(log: ErrorLog): string {
   return JSON.stringify(log);
 }

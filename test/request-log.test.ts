@@ -2,7 +2,7 @@
 // 出してよいのは許可した項目だけ。クエリ・Cookie・Authorization・本文などは、どこにも出さない。
 import { describe, expect, it } from "vitest";
 
-import { buildErrorLog, buildRequestLog, formatErrorLog, formatRequestLog, logError } from "../workers/request-log";
+import { buildDetaillessErrorLog, buildErrorLog, buildRequestLog, formatErrorLog, formatRequestLog, logError } from "../workers/request-log";
 
 const SECRET_COOKIE = "session=SECRET_SESSION_VALUE; _ga=GA1.1.SECRET_GA";
 const SECRET_AUTH = "Bearer SECRET_ID_TOKEN";
@@ -116,5 +116,30 @@ describe("失敗のログ（data-model.md の ErrorLog）", () => {
   it("項目は ErrorLog の6つまで", () => {
     const log = buildErrorLog(new Request("https://example.com/"), new Error("x"));
     expect(Object.keys(log).every((key) => ["type", "path", "status", "name", "message", "stack"].includes(key))).toBe(true);
+  });
+});
+
+describe("詳細を持たない失敗のログ（D1 の失敗など、文に値を含みうるもの。specs/003-auth-mypage の contracts/logs-and-jobs.md）", () => {
+  it("type・path（クエリを除く）・status（500）・name だけを出し、message と stack を持たない", () => {
+    const error = new Error("D1_ERROR: SECRET_MESSAGE synthetic-user-0001");
+    const log = buildDetaillessErrorLog(sensitiveRequest(), error);
+    expect(log).toEqual({ type: "error", path: "/contact", status: 500, name: "Error" });
+    const line = formatErrorLog(log);
+    for (const secret of ["SECRET_MESSAGE", "synthetic-user-0001", "secret", "lat=", SECRET_COOKIE, "SECRET_SESSION_VALUE"]) {
+      expect(line).not.toContain(secret);
+    }
+  });
+
+  it("Error でない値は型の名前だけ。名前を持つエラーはその名前", () => {
+    expect(buildDetaillessErrorLog(new Request("https://example.com/"), "token=SECRET")).toEqual({
+      type: "error",
+      path: "/",
+      status: 500,
+      name: "string",
+    });
+    class D1Failure extends Error {
+      override name = "D1Failure";
+    }
+    expect(buildDetaillessErrorLog(new Request("https://example.com/a?b=c"), new D1Failure("x")).name).toBe("D1Failure");
   });
 });
