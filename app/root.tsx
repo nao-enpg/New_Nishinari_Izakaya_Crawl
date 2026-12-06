@@ -3,9 +3,12 @@
 // - ErrorBoundary: エラーページ（404・500）
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
-// - loader: オリジン・測定 ID・フラッシュ・ログイン中か（data-model.md の RootLoaderData。秘密の値と名前は返さない）
+// - loader: オリジン・測定 ID・フラッシュ・ログイン中か・Firebase の設定（ログインしていない環境だけ）（data-model.md の RootLoaderData。秘密の値と名前は返さない）
+// - フラッシュ: Cookie の知らせ（loader）とブラウザ側の知らせ（client-flash.tsx）を、ヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）
+// - App: 画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
+import { useEffect, useRef } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -25,23 +28,31 @@ import { ErrorPage } from "~/components/error-page";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale, useT } from "~/i18n";
+import { ClientFlashProvider, useClientFlash } from "~/lib/auth/client-flash";
+import { getLoginFlow } from "~/lib/auth/login-flow.client";
 import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
 import { userContext } from "~/lib/auth/user-context";
-import { getGaMeasurementId } from "~/lib/env.server";
+import { getBrowserFirebaseConfig, getGaMeasurementId } from "~/lib/env.server";
 import { flashContext } from "~/lib/flash-context";
 import { flashMiddleware } from "~/lib/flash-middleware.server";
+import type { FlashKey, FlashType } from "~/lib/flash.server";
 import { buildMeta } from "~/lib/meta";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
 
 export function loader({ request, context }: Route.LoaderArgs) {
+  const flash = context.get(flashContext);
+  // ヘッダーの表示用。名前・番号は返さない（ブラウザに渡るデータに、必要のない値を入れない）
+  const isLoggedIn = context.get(userContext) !== null;
   return {
     origin: new URL(request.url).origin,
     gaMeasurementId: getGaMeasurementId(),
-    flash: context.get(flashContext),
-    // ヘッダーの表示用。名前・番号は返さない（ブラウザに渡るデータに、必要のない値を入れない）
-    isLoggedIn: context.get(userContext) !== null,
+    // id は読んだ回ごとに変わる値。同じ文の知らせが続いても、出し直して読み上げ直すための key に使う（R-16）
+    flash: flash ? { type: flash.type, key: flash.key, id: crypto.randomUUID() } : null,
+    isLoggedIn,
+    // ログインしていなくて、設定がそろう環境だけ（プロジェクトの ID と API キー。ブラウザ向けの値）
+    firebase: isLoggedIn ? null : getBrowserFirebaseConfig(),
   };
 }
 
@@ -68,7 +79,6 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const locale = useLocale();
-  const t = useT();
   // エラーページでは loader のデータが無いことがある
   const data = useRouteLoaderData<typeof loader>("root");
   const flash = data?.flash ?? null;
@@ -89,13 +99,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} />}
       </head>
       <body className="min-h-svh">
-        <SiteHeader />
-        {flash && (
-          <div className="mx-auto max-w-6xl px-4 pt-4">
-            <FlashMessage type={flash.type} message={t.flash.messages[flash.key]} />
-          </div>
-        )}
-        {children}
+        <ClientFlashProvider>
+          <SiteHeader />
+          <FlashArea serverFlash={flash} />
+          {children}
+        </ClientFlashProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -103,8 +111,51 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** ヘッダーの下の知らせ。Cookie の知らせを先に、ブラウザ側の知らせをその後に出す。知らせごとに key を替えて、出し直す */
+function FlashArea({ serverFlash }: { serverFlash: { type: FlashType; key: FlashKey; id: string } | null }) {
+  const t = useT();
+  const client = useClientFlash();
+  if (!serverFlash && !client.flash) return null;
+  return (
+    <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4">
+      {serverFlash && (
+        <FlashMessage key={`server-${serverFlash.id}`} type={serverFlash.type} message={t.flash.messages[serverFlash.key]} />
+      )}
+      {client.flash && (
+        <FlashMessage key={`client-${client.id}`} type={client.flash.type} message={t.flash.messages[client.flash.key]} />
+      )}
+    </div>
+  );
+}
+
 export default function App() {
-  const { gaMeasurementId } = useLoaderData<typeof loader>();
+  const { gaMeasurementId, firebase } = useLoaderData<typeof loader>();
+  const locale = useLocale();
+  const { show } = useClientFlash();
+  // 動き出した後の呼び出し（pageshow）が、最新の値を読めるようにする
+  const latest = useRef({ firebase, locale, show });
+  useEffect(() => {
+    latest.current = { firebase, locale, show };
+  });
+
+  // 画面が動き出したら: <html> に印を付け（E2E が、動き出す前のリンクを押さないように待つ。contracts/screens.md）、
+  // Google から戻ったときの処理（login.pending があるときだけ）と、bfcache で戻ったときの pageshow をつなぐ
+  useEffect(() => {
+    document.documentElement.setAttribute("data-hydrated", "");
+    const flow = getLoginFlow();
+    const options = () => ({
+      config: latest.current.firebase,
+      locale: latest.current.locale,
+      onFailure: () => latest.current.show({ type: "danger", key: "oauth_login_failure" }),
+    });
+    if (flow.hasPending()) void flow.resume(options());
+    const onPageShow = (event: PageTransitionEvent) => {
+      void flow.onPageShow(event.persisted);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   return (
     <>
       <Analytics measurementId={gaMeasurementId} />

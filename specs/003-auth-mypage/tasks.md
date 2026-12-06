@@ -223,7 +223,7 @@ description: "Task list for F3 認証とマイページ"
   - `type: "auth"` の `login`・`login_failed` の行の形（`newUser`・`via`・`reason`）。
   - 入口・セッションを作る口・中継を通した要求のログに、テストで使ったトークン、セッション ID、合成の Google アカウントの ID、`eyJ` で始まる3つの部分の文字列、`@` を含むメールアドレスの形が無い。
   - 中継の要求で、ログの関数が1回も呼ばれない。
-- [ ] T032 [P] [US1] ブラウザ側のログインの流れのテストを書く `test/auth/login-flow.test.ts`（contracts/session.md の「ブラウザ側のログインの流れ」、research.md R-09）。SDK・`sessionStorage`・`fetch`・移動を差し替える（SDK の代わりに、contracts/session.md の「firebase-client の形」の偽物を渡す）。
+- [X] T032 [P] [US1] ブラウザ側のログインの流れのテストを書く `test/auth/login-flow.test.ts`（contracts/session.md の「ブラウザ側のログインの流れ」、research.md R-09）。SDK・`sessionStorage`・`fetch`・移動を差し替える（SDK の代わりに、contracts/session.md の「firebase-client の形」の偽物を渡す）。
   - 始める: 設定が無ければ失敗の知らせ。メモリの中の印で2回目を無視する。`login.pending` を書いてから `signInWithRedirect` を呼ぶ。
   - 戻ったとき: 印が無ければ SDK を読み込まない。10 分より古い印は消すだけ。`firebase-client` の「結果を得る」の戻り値（contracts/session.md の「firebase-client の形」）が `credential` なら、その `endpoint` に `?locale=<表示中の言語>` を付け、本文に `returnTo` を足して POST する → 200 なら `location.replace(redirectTo)`、ほかは失敗の知らせ。`none`・`cancelled` は何も出さない。`error` は失敗の知らせ。どの場合も最後に `signOut` し、印を消す。
   - bfcache で戻ったとき（`pageshow` の `persisted`）: ボタンを押せる状態に戻し、メモリの印を消し、`login.pending` があれば戻ったときの処理を動かす。
@@ -238,13 +238,13 @@ description: "Task list for F3 認証とマイページ"
   - 中継は、要求のログも失敗のログも出さない。
   - 先に `test/handler.test.ts` に足す: `handleRequest` を通した中継の応答で、中継先の `X-Frame-Options`・`Referrer-Policy` がそのまま残り、中継先に無いときは `no-referrer` になる（入口の 6 の自サイトのヘッダーで上書きしない。憲法 III）。設定が3つそろわない環境では、`/__/auth/x` が 404 のエラーページになる。
   - F1 の E2E（`e2e/errors.spec.ts` の 404 の一覧と、`e2e/headers.spec.ts` の 404 の一覧）から `/__/auth/x`・`/__/auth/handler?apiKey=x` を外す。E2E のビルドは合成の設定が3つそろうので、中継の口が開き、中継先の `.invalid` に届かず 502 になるため。「設定が無ければ 404」は上の Vitest で確かめる。外した理由をコメントに書く。
-- [ ] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に `/^flash\.messages\./` を、理由（フラッシュのキーで引く〈`t.flash.messages[key]`〉。`workers/` からも使う）を添えて足す。`test/i18n.test.ts`（F1 の「使われていない訳語が無い」を含む）は、ヘッダーで使う T039 の後に、Phase の終わりに通ることを確かめる。
-- [ ] T038 [US1] ブラウザ側の流れを作る（T032 を通す）。
+- [X] T037 [P] [US1] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `oauth_login_success`・`oauth_login_failure`、5 の `header.mypage`・`header.logout`）。`test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に `/^flash\.messages\./` を、理由（フラッシュのキーで引く〈`t.flash.messages[key]`〉。`workers/` からも使う）を添えて足す。`test/i18n.test.ts`（F1 の「使われていない訳語が無い」を含む）は、ヘッダーで使う T039 の後に、Phase の終わりに通ることを確かめる。
+- [X] T038 [US1] ブラウザ側の流れを作る（T032 を通す）。
   - `app/lib/auth/firebase-client.ts`: SDK の読み込み（`import()`）と、始める・結果を得る・`signOut` だけを持つ。形は contracts/session.md の「firebase-client の形」（「結果を得る」は `credential`〈`endpoint: "/auth/session"`、本文 `{ idToken }`〉・`none`・`cancelled`・`error` を返す）。`initializeAuth` は research.md R-09 のとおり（`authDomain` は `location.host`）。読み込みの書き方は `~/lib/auth/firebase-client` の1つだけにする。
   - `app/lib/auth/login-flow.client.ts`: 始める・戻ったとき・bfcache で戻ったとき（`login.pending` は data-model.md の 3）。
   - `app/lib/auth/client-flash.tsx`: `useClientFlash()`（渡せるのは種類と F3 の知らせのキーだけ。`location.key` が変わったら消す。research.md R-16）。
   - `app/components/flash-message.tsx`: ブラウザ側の知らせも出し、知らせごとに `key` を替えて出し直す（見た目は F1 のまま）。
-- [ ] T039 [US1] 画面をつなぐ（contracts/screens.md の「ヘッダー」、research.md R-04・R-09・R-12・R-18）。
+- [X] T039 [US1] 画面をつなぐ（contracts/screens.md の「ヘッダー」、research.md R-04・R-09・R-12・R-18）。
   - `app/components/login-button.tsx`: `/login?locale=<言語>&return_to=<今の画面>` へのリンク。JavaScript が動いていれば、押したときにその場で始める。処理中の印、`pageshow` で戻す。
   - `app/components/site-header.tsx`: ログイン中は「マイページ」（`/profile?locale=<言語>`）と「ログアウト」（`<Form method="post" action="/logout?locale=<言語>" reloadDocument>`）。ログインしていなければ `login-button`。
   - `app/root.tsx`: loader に、ログインしていなくて設定がある環境だけ `firebase`（プロジェクトの ID と API キー）を足す。`App` で、`login.pending` があるときだけ戻ったときの処理を動かす。`useClientFlash` の口を置く。画面が動き出したら（`useEffect`）、`<html>` に `data-hydrated` を付ける（E2E が、動き出す前のリンクを押さないように待つ印。contracts/screens.md）。

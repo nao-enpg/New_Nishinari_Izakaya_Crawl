@@ -1,0 +1,95 @@
+// Firebase の SDK を扱う部品（specs/003-auth-mypage の contracts/session.md の「firebase-client の形」、research.md R-09、tasks.md T038）。
+// 共有の流れ（login-flow.client.ts）が使うのは、始める（start）・結果を得る（getResult）・終える（signOut）の3つだけ。
+// - SDK（firebase/app・firebase/auth）は、使うときに import() する（ふつうの画面の最初の JavaScript に入れない）。
+// - アプリと auth は、同じページの中で1回だけ作る（initializeAuth を2回呼ぶと投げるため）。
+// - 本物の credential は endpoint が "/auth/session"、body が { idToken }。POST は共有の流れが行い、ここは fetch しない。
+// - error に、SDK のエラーの中身（メールアドレスを含みうる）を入れない。console にも出さない。
+// E2E のビルドでは、このファイルが firebase-client.e2e.ts に替わる（T046）。同じ名前の3つの関数と型を持つこと。
+import type { Auth } from "firebase/auth";
+
+import type { FirebaseBrowserConfig } from "~/lib/auth/firebase-config.server";
+
+export type { FirebaseBrowserConfig };
+
+/** getResult の戻り値 */
+export type LoginResult =
+  | { kind: "credential"; endpoint: string; body: { idToken: string } }
+  | { kind: "none" }
+  | { kind: "cancelled" }
+  | { kind: "error" };
+
+/** 共有の流れが使う、この部品の3つの関数 */
+export interface FirebaseClientApi {
+  start(config: FirebaseBrowserConfig): Promise<void>;
+  getResult(config: FirebaseBrowserConfig): Promise<LoginResult>;
+  signOut(): Promise<void>;
+}
+
+type AuthModule = typeof import("firebase/auth");
+
+interface Loaded {
+  auth: Auth;
+  sdk: AuthModule;
+}
+
+/** 取り消しとして扱う SDK のエラーのコード（結果を得るとき） */
+const CANCELLED_CODES: readonly string[] = ["auth/user-cancelled", "auth/redirect-cancelled-by-user"];
+
+// 同じページの中で1回だけ作る
+let loading: Promise<Loaded> | null = null;
+let loaded: Loaded | null = null;
+
+function load(config: FirebaseBrowserConfig): Promise<Loaded> {
+  loading ??= (async () => {
+    const [{ initializeApp }, sdk] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
+    const app = initializeApp({ apiKey: config.apiKey, projectId: config.projectId, authDomain: location.host });
+    const auth = sdk.initializeAuth(app, {
+      persistence: sdk.browserSessionPersistence,
+      popupRedirectResolver: sdk.browserPopupRedirectResolver,
+    });
+    loaded = { auth, sdk };
+    return loaded;
+  })();
+  // 読み込みに失敗したときは、次の呼び出しでやり直せるようにする
+  loading.catch(() => {
+    loading = null;
+  });
+  return loading;
+}
+
+function errorCode(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") return error.code;
+  return null;
+}
+
+/** Google のアカウントの選択へ移る（prompt: select_account）。移った後は戻らない */
+export async function start(config: FirebaseBrowserConfig): Promise<void> {
+  const { auth, sdk } = await load(config);
+  const provider = new sdk.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  await sdk.signInWithRedirect(auth, provider);
+}
+
+/** Google から戻ったときの結果を得る */
+export async function getResult(config: FirebaseBrowserConfig): Promise<LoginResult> {
+  try {
+    const { auth, sdk } = await load(config);
+    const result = await sdk.getRedirectResult(auth);
+    if (result === null) return { kind: "none" };
+    return { kind: "credential", endpoint: "/auth/session", body: { idToken: await result.user.getIdToken() } };
+  } catch (error) {
+    const code = errorCode(error);
+    if (code !== null && CANCELLED_CODES.includes(code)) return { kind: "cancelled" };
+    return { kind: "error" };
+  }
+}
+
+/** SDK 側のログイン状態を消す（セッションは自前の Cookie が持つので、SDK のログインは残さない）。失敗しても投げない */
+export async function signOut(): Promise<void> {
+  if (loaded === null) return;
+  try {
+    await loaded.sdk.signOut(loaded.auth);
+  } catch {
+    // 消せなくても、ログインの結果には関わらない（SDK の保存先はタブのセッションだけ）
+  }
+}

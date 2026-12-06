@@ -67,8 +67,10 @@ async function expectTop(page: Page, locale: Locale) {
   await expect(header.getByRole("link", { name: t.siteName, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);
   await expect(header.getByRole("link", { name: "JP", exact: true })).toBeVisible();
   await expect(header.getByRole("link", { name: "EN", exact: true })).toBeVisible();
-  const login = header.getByRole("button", { name: t.login, exact: true });
+  // ログインは /login へのリンク（JavaScript が動けば、その場で始める。F3 の contracts/screens.md の「ヘッダー」）
+  const login = header.getByRole("link", { name: t.login, exact: true });
   await expect(login).toBeVisible();
+  await expect(login).toHaveAttribute("href", new RegExp(`^/login\\?locale=${locale}&return_to=`));
   await expect(login.locator("img")).toHaveAttribute("alt", "");
 
   // 見出し（Q-007: どちらの言語でも英語。日本語の画面では、その部分の言語を英語と示す）
