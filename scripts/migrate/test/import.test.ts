@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { fromLegacyTimestamp } from "../../../app/lib/db-datetime.ts";
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
 import { runImport, type ImportDeps, type WranglerResult } from "../lib/import-main.ts";
@@ -23,9 +24,17 @@ import { formatPlacesTable } from "../lib/places-table.ts";
 
 // ---- 合成の移行データとレポート ----
 
+/**
+ * 合成の移行データ。Google アカウントの ID は、本物と同じ数字だけの形にした合成の値（staging・本番には、
+ * scripts/seed/write-synthetic-dataset.ts が書く synthetic-user-… の形を取り込まないため。レビューの LOW-7）
+ */
 function dataset(): Dataset {
-  return structuredClone(SYNTHETIC_DATASET);
+  const d = structuredClone(SYNTHETIC_DATASET);
+  for (const u of d.users) u.googleSub = `${FAKE_SUB_PREFIX}${u.id}`;
+  return d;
 }
+
+const FAKE_SUB_PREFIX = "99999999999999999999";
 
 function reportFor(d: Dataset): DatasetReport {
   return {
@@ -61,16 +70,22 @@ function verifyRows(d: Dataset): Map<string, unknown[]> {
     tags: d.tags.map((t) => ({ id: t.id })),
     izakayas: d.izakayas.map((s) => ({ id: s.id })),
     users: d.users.map((u) => ({ id: u.id })),
-    plans: d.plans.map((p) => ({ id: p.id, user_id: p.userId, is_public: p.isPublic ? 1 : 0 })),
+    plans: d.plans.map((p) => ({ id: p.id, user_id: p.userId, is_public: p.isPublic ? 1 : 0, updated_at: fromLegacyTimestamp(p.updatedAt) })),
     izakaya_tags: d.izakayaTags.map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
-    plan_items: d.planItems.map((i) => ({ id: i.id, plan_id: i.planId, izakaya_id: i.izakayaId, position: i.position })),
+    plan_items: d.planItems.map((i) => ({
+      id: i.id,
+      plan_id: i.planId,
+      izakaya_id: i.izakayaId,
+      position: i.position,
+      updated_at: fromLegacyTimestamp(i.updatedAt),
+    })),
     favorites: d.favorites.map((f) => ({ id: f.id, user_id: f.userId, izakaya_id: f.izakayaId })),
     db_meta: [{ value: "migration" }],
   };
   return new Map(VERIFY_QUERIES.map((q) => [q.sql, byKey[q.key]!]));
 }
 
-const SECRETS = ["架空酒場", "合成ユーザー", "合成の紹介文", "example.invalid", "synthetic-user-", "synthetic-place-", "TOKEN-VALUE", "ACCOUNT-VALUE"];
+const SECRETS = ["架空酒場", "合成ユーザー", "合成の紹介文", "example.invalid", "synthetic-user-", FAKE_SUB_PREFIX, "synthetic-place-", "TOKEN-VALUE", "ACCOUNT-VALUE"];
 
 // ---- 差し替え ----
 
@@ -189,10 +204,14 @@ describe("使い方の誤り（終了コード 2）", () => {
     [["staging", "--check", "--rehearse-failure"]],
     [["staging", "--rehearse-failure"]],
     [["staging", "--check", "--places"]],
+    [["local", "--data", "--hide-missing"]],
+    [["staging", "--check", "--hide-missing"]],
   ])("%j", async (argv) => {
     const f = fake();
     expect(await runImport(argv, f.deps)).toBe(2);
-    expect(f.text()).toContain("使い方: pnpm migrate:import <local|staging|production> [--data] [--places] [--check | --rehearse-failure]");
+    expect(f.text()).toContain(
+      "使い方: pnpm migrate:import <local|staging|production> [--data] [--places [--hide-missing]] [--check | --rehearse-failure]",
+    );
     expect(f.calls).toEqual([]);
   });
 });
@@ -463,6 +482,52 @@ describe("local に --places で取り込む（US2）", () => {
     expect(f.questions.some((q) => q.includes("消しますか"))).toBe(false);
   });
 
+  it("表示中の店がテーブルに無くて止まったら、店の番号と、することを出す（--hide-missing を付けないと非表示にしない。レビューの MEDIUM-1）", async () => {
+    writeTable(sheetRows().filter((r) => r.番号 !== "7" && r.番号 !== "8"));
+    const db = new Map(placesRows());
+    db.set(PLACES_DIAGNOSE_QUERIES.find((q) => q.key === "izakaya_place_ids")!.sql, [
+      ...[1, 2, 4, 5, 6].map((id) => ({ id, place_id: pid(id), sheet_place_id: pid(id), hidden: id === 5 ? 1 : 0 })),
+      // 店 7 は表示中、店 8 は既に非表示、店 9 はテーブルの新しい店
+      { id: 7, place_id: pid(7), sheet_place_id: pid(7), hidden: 0 },
+      { id: 8, place_id: pid(8), sheet_place_id: pid(8), hidden: 1 },
+      { id: 9, place_id: pid(100), sheet_place_id: pid(100), hidden: 0 },
+    ]);
+    const f = fake({
+      rows: db,
+      onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: visible_shops_not_in_table: SQLITE_CONSTRAINT" }),
+    });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(fileCalls(f)[0]!.sqlFile).toContain('"visible_shops_not_in_table"');
+    expect(text).toContain("理由: 表示中の店がテーブルに無い（取り込むと非表示になる）（visible_shops_not_in_table）");
+    expect(text).toContain("当たった行: 店の番号 7");
+    expect(text).not.toContain("店の番号 8");
+    expect(text).toMatch(/すること: .*pnpm migrate:places.*非表示に 1.*--hide-missing/);
+    expectNoSecrets(text);
+  });
+
+  it("--places --hide-missing なら、テーブルに無い表示中の店の検査を外して取り込み、非表示にした店の番号を出す", async () => {
+    writeTable(sheetRows().filter((r) => r.番号 !== "8"));
+    const dbRows = placesDbRows();
+    dbRows[6]!.hidden = 1;
+    const f = fake({ rows: placesRows(dbRows) });
+    expect(await runImport(["local", "--places", "--hide-missing"], f.deps)).toBe(0);
+    expect(fileCalls(f)[0]!.sqlFile).not.toContain("visible_shops_not_in_table");
+    expect(f.text()).toContain("テーブルに無くなって非表示にした店: 番号 8");
+    expect(f.text()).toContain("== 突き合わせの結果: すべて一致");
+  });
+
+  it("--data --places で、移行データの店の行がテーブルに無ければ、DB に触らずに止まる（行を消さずに非表示に 1 を書く）", async () => {
+    writeTable(sheetRows().filter((r) => r.番号 !== "6" && r.番号 !== "8"));
+    const f = fake();
+    expect(await runImport(["local", "--data", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("== 書く前の確かめ: 問題あり（何も書いていない）");
+    expect(text).toMatch(/店の確認のテーブル: 移行データの店の行が無い（番号 6, 8）/);
+    expect(f.calls).toEqual([]);
+    expectNoSecrets(text);
+  });
+
   it("--places --rehearse-failure も、わざと入れた検査で止まり、件数が同じなら 0", async () => {
     const f = fake({
       answers: ["staging", ""],
@@ -500,6 +565,19 @@ describe("staging と production", () => {
     expect(f.secretQuestions).toEqual([]);
     expect(f.calls[0]!.env.CLOUDFLARE_API_TOKEN).toBe("TOKEN-VALUE");
     expect(f.calls[0]!.args).toEqual(expect.arrayContaining(["--env", "production", "--remote"]));
+  });
+
+  it("合成の移行データ（write-synthetic-dataset.ts が書いたもの）は、staging・本番に取り込まない。local には取り込める（レビューの LOW-7）", async () => {
+    writeData(structuredClone(SYNTHETIC_DATASET));
+    for (const target of ["staging", "production"]) {
+      const f = fake({ answers: [target, ""], secrets: ["TOKEN-VALUE", "ACCOUNT-VALUE"] });
+      expect(await runImport([target, "--data"], f.deps)).toBe(1);
+      expect(f.text()).toContain(`合成の移行データなので、${target} には取り込まない`);
+      expect(f.calls).toEqual([]);
+      expect(f.secretQuestions).toEqual([]);
+    }
+    const f = fake({ rows: verifyRows(structuredClone(SYNTHETIC_DATASET)) });
+    expect(await runImport(["local", "--data"], f.deps)).toBe(0);
   });
 
   it("打ち直した名前が違えば、何もしないで止まる（終了コード 1）", async () => {
@@ -564,6 +642,8 @@ describe("取り込みで止まる（終了コード 1）", () => {
     expect(text).toContain("当たった行: tags の 2");
     expect(text).not.toContain("突き合わせ");
     expect(f.questions.some((q) => q.includes("消しますか"))).toBe(false);
+    // 取り込みの SQL とログには名前などの値が入っているので、使い終わったら消すことを出す（レビューの LOW-6）
+    expect(text).toContain(".migration/import-local.sql と .migration/logs/ には名前などの値が入っている");
     expectNoSecrets(text);
   });
 
@@ -591,6 +671,7 @@ describe("突き合わせ", () => {
     expect(await runImport(["local", "--data"], f.deps)).toBe(1);
     expect(f.text()).toMatch(/店 +移行データ 7 +DB 6 +不一致（番号: 4）/);
     expect(f.questions.some((q) => q.includes("消しますか"))).toBe(false);
+    expect(f.text()).toContain(".migration/import-local.sql と .migration/logs/ には名前などの値が入っている");
   });
 });
 

@@ -381,6 +381,40 @@ describe("place_id の確認（シナリオ 7、FR-031）", () => {
   });
 });
 
+describe("選んだ後に place_id が変わった店（取り込みが選び直した。レビューの LOW-1）", () => {
+  it("どの答え（同じ ID・別の ID・見つからない・失敗）でも、座標・問い合わせ日時・確認の結果・place_id を書かない", async () => {
+    await insertShops([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
+    const answers: Record<number, Answer> = {
+      1: { status: 200 },
+      2: { status: 200, id: pid(902), location: coords(2) },
+      3: { status: 404 },
+      4: { status: 500 },
+    };
+    // Google に問い合わせている間に、取り込みが place_id を選び直した（座標などを消して、新しい ID を書いた）
+    const fetchFn = (async (input: string | URL | Request) => {
+      const placeId = decodeURIComponent(new URL(String(input)).pathname.replace(/^\/v1\/places\//, ""));
+      const n = Number(placeId.slice(-4));
+      await env.DB.prepare(`UPDATE "izakayas" SET "place_id" = ?1, "sheet_place_id" = ?1 WHERE "id" = ?2`).bind(pid(700 + n), n).run();
+      const answer = answers[n]!;
+      if (answer === "timeout" || answer.status !== 200) return new Response("{}", { status: answer === "timeout" ? 500 : answer.status });
+      return Response.json({ id: answer.id ?? placeId, location: answer.location ?? coords(n) });
+    }) as typeof fetch;
+    const { log } = await run({ google: { fetch: fetchFn, calls: [], keys: [] } });
+    for (const n of [1, 2, 3, 4]) {
+      expect(await shop(n), `店 ${n}`).toMatchObject({
+        place_id: pid(700 + n),
+        sheet_place_id: pid(700 + n),
+        lat: null,
+        lng: null,
+        location_fetched_at: null,
+        location_checked_at: null,
+        place_id_status: null,
+      });
+    }
+    expect(log).toMatchObject({ due: 4, fetched: 0, placeIdReplaced: 0, notFound: 0, conflict: 0, failed: 0, writeFailed: 0 });
+  });
+});
+
 describe("ログ（シナリオ 8、FR-035・FR-048・SC-004）", () => {
   it("1回に1行の JSON で、項目は契約のとおり。座標・店名・place_id・キー・Google の応答の本文は出さない", async () => {
     await insertShops([

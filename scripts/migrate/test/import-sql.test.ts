@@ -235,11 +235,11 @@ function sheet(): PlacesSheet {
   };
 }
 
-function buildPlaces(extra: { data?: boolean; rehearseFailure?: boolean; sheet?: PlacesSheet } = {}) {
+function buildPlaces(extra: { data?: boolean; rehearseFailure?: boolean; sheet?: PlacesSheet; hideMissing?: boolean } = {}) {
   return buildImportStatements({
     marker: "migration",
     ...(extra.data ? { data: { dataset: clone(), report: { nextIds: NEXT_IDS } } } : {}),
-    places: { sheet: extra.sheet ?? sheet(), now: NOW },
+    places: { sheet: extra.sheet ?? sheet(), now: NOW, ...(extra.hideMissing ? { hideMissing: true } : {}) },
     ...(extra.rehearseFailure ? { rehearseFailure: true } : {}),
   });
 }
@@ -273,7 +273,7 @@ describe("--places の一時のテーブル", () => {
 });
 
 describe("--places の検査（_import_guard）", () => {
-  it("検査の列は6つ。--places だけのときは、DB の印が migration でないと止まる", () => {
+  it("検査の列は7つ。--places だけのときは、DB の印が migration でないと止まる", () => {
     expect(PLACES_GUARDS).toEqual([
       "db_not_migrated",
       "shops_missing_for_table",
@@ -281,6 +281,7 @@ describe("--places の検査（_import_guard）", () => {
       "place_id_taken_by_other_shop",
       "unknown_tag_names",
       "tag_name_not_unique",
+      "visible_shops_not_in_table",
     ]);
     const s = buildPlaces();
     const create = s.find((x) => x.startsWith('CREATE TABLE "_import_guard"'))!;
@@ -302,6 +303,19 @@ describe("--places の検査（_import_guard）", () => {
     const lastDataRow = Math.max(...s.map((x, i) => (/^INSERT INTO "(favorites|plan_items|izakaya_tags)" \([^)]*\) VALUES/.test(x) ? i : -1)));
     expect(lastDataRow).toBeGreaterThan(0);
     expect(indexOf(s, /^UPDATE "_import_guard" SET/)).toBeGreaterThan(lastDataRow);
+  });
+
+  it("表示中の店がテーブルに無いと止まる（番号が _sheet に無く、sheet_place_id が _sheet_new に無い、hidden = 0 の店）。--hide-missing のときは、この検査を外す", () => {
+    const update = buildPlaces().find((x) => x.startsWith('UPDATE "_import_guard" SET'))!;
+    const guard = update.slice(update.indexOf('"visible_shops_not_in_table" = '));
+    expect(guard).toContain('"hidden" = 0');
+    expect(guard).toContain('"_sheet"');
+    expect(guard).toContain('"_sheet_new"');
+    const hide = buildPlaces({ hideMissing: true });
+    expect(hide.find((x) => x.startsWith('CREATE TABLE "_import_guard"'))).not.toContain("visible_shops_not_in_table");
+    expect(hide.find((x) => x.startsWith('UPDATE "_import_guard" SET'))).not.toContain("visible_shops_not_in_table");
+    // 非表示にする文は、どちらでも置く（検査が通れば、当たる店は既に非表示の店だけ）
+    for (const s of [buildPlaces(), hide]) expect(s.some((x) => /^UPDATE "izakayas" SET "hidden" = 1 /.test(x))).toBe(true);
   });
 
   it("合成データの DB には、テーブルを取り込まない", () => {

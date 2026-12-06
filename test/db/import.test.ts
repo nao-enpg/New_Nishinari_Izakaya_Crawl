@@ -146,38 +146,43 @@ describe("空の DB に取り込む（シナリオ 1、SC-001）", () => {
   it("突き合わせの問い合わせ（T031）を同じ D1 に流すと、すべて一致", async () => {
     const d = dataset();
     await importData(d);
-    const results = await env.DB.batch(VERIFY_QUERIES.map((q) => env.DB.prepare(q.sql)));
-    const snapshot = parseVerifyRows(results.map((r) => r.results));
-    const report: DatasetReport = {
-      source: {
-        izakayas: d.izakayas.length,
-        tags: d.tags.length,
-        izakaya_tags: d.izakayaTags.length,
-        users: d.users.length,
-        authentications: d.users.length,
-        plans: d.plans.length,
-        izakaya_plans: d.planItems.length,
-        favorites: d.favorites.length,
-      },
-      output: {
-        users: d.users.length,
-        tags: d.tags.length,
-        izakayas: d.izakayas.length,
-        izakayaTags: d.izakayaTags.length,
-        plans: d.plans.length,
-        planItems: d.planItems.length,
-        favorites: d.favorites.length,
-      },
-      dropped: {},
-      adjusted: {},
-      nextIds: NEXT_IDS,
-      warnings: [],
-    };
-    const r = verifyImport({ data: { dataset: d, report }, snapshot });
+    const r = await verifyNow(d);
     expect(r.items.filter((i) => !i.ok)).toEqual([]);
     expect(r.ok).toBe(true);
   });
 });
+
+/** 突き合わせの問い合わせを D1 に流し、移行データと比べる */
+async function verifyNow(d: Dataset) {
+  const results = await env.DB.batch(VERIFY_QUERIES.map((q) => env.DB.prepare(q.sql)));
+  const snapshot = parseVerifyRows(results.map((r) => r.results));
+  const report: DatasetReport = {
+    source: {
+      izakayas: d.izakayas.length,
+      tags: d.tags.length,
+      izakaya_tags: d.izakayaTags.length,
+      users: d.users.length,
+      authentications: d.users.length,
+      plans: d.plans.length,
+      izakaya_plans: d.planItems.length,
+      favorites: d.favorites.length,
+    },
+    output: {
+      users: d.users.length,
+      tags: d.tags.length,
+      izakayas: d.izakayas.length,
+      izakayaTags: d.izakayaTags.length,
+      plans: d.plans.length,
+      planItems: d.planItems.length,
+      favorites: d.favorites.length,
+    },
+    dropped: {},
+    adjusted: {},
+    nextIds: NEXT_IDS,
+    warnings: [],
+  };
+  return verifyImport({ data: { dataset: d, report }, snapshot });
+}
 
 describe("何度流しても同じ（シナリオ 2〜4、SC-002）", () => {
   it("同じ移行データでもう一度取り込むと、行の数も値も変わらない", async () => {
@@ -224,6 +229,21 @@ describe("何度流しても同じ（シナリオ 2〜4、SC-002）", () => {
     const before = await dump();
     await importData();
     expect(await dump()).toEqual(before);
+  });
+
+  it("新しいサイトで変えた旅程表と旅程表の店は、取り込み直しの突き合わせで不一致にせず、数を出す（レビューの LOW-3）", async () => {
+    const d = dataset();
+    await importData(d);
+    const later = now();
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE "plans" SET "is_public" = 1 - "is_public", "updated_at" = '${later}' WHERE "id" = ${d.plans[0]!.id}`),
+      env.DB.prepare(`UPDATE "plan_items" SET "position" = 99, "updated_at" = '${later}' WHERE "id" = ${d.planItems[1]!.id}`),
+    ]);
+    await importData(d);
+    const r = await verifyNow(d);
+    expect(r.ok).toBe(true);
+    expect(r.items.find((i) => i.label.startsWith("旅程表（"))).toMatchObject({ ok: true, changed: 1, mismatchCount: 0 });
+    expect(r.items.find((i) => i.label.startsWith("旅程表の店"))).toMatchObject({ ok: true, changed: 1, mismatchCount: 0 });
   });
 });
 

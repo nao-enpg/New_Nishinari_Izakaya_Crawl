@@ -47,8 +47,8 @@ async function importData(): Promise<void> {
   await apply(buildImportStatements({ marker: "migration", data: { dataset: dataset(), report: { nextIds: NEXT_IDS } } }));
 }
 
-async function importPlaces(sheet: PlacesSheet, now = T1): Promise<void> {
-  await apply(buildImportStatements({ marker: "migration", places: { sheet, now } }));
+async function importPlaces(sheet: PlacesSheet, now = T1, options: { hideMissing?: boolean } = {}): Promise<void> {
+  await apply(buildImportStatements({ marker: "migration", places: { sheet, now, ...(options.hideMissing ? { hideMissing: true } : {}) } }));
 }
 
 async function dump(): Promise<Record<string, unknown[]>> {
@@ -191,12 +191,18 @@ describe("新しい店（シナリオ 8、FR-050）", () => {
     expect(await shop(id)).toMatchObject({ hidden: 1, updated_at: toDbDateTime(T3) });
   });
 
-  it("新しい店の place_id を直すと、直した ID の店が新しく載り、前の店は消さずに非表示になる", async () => {
+  it("新しい店の place_id を直すと、--hide-missing のときだけ、直した ID の店が新しく載り、前の店は消さずに非表示になる", async () => {
     await importData();
     await importPlaces({ shops: shops(), newShops: [newShop()] }, T1);
     // 旅程表に入っていても壊れない
     await env.DB.prepare(`INSERT INTO "plan_items" ("plan_id", "izakaya_id", "position", "created_at", "updated_at") VALUES (1, 9, 3, '${toDbDateTime(T1)}', '${toDbDateTime(T1)}')`).run();
-    await importPlaces({ shops: shops(), newShops: [newShop({ placeId: pid(102) })] }, T2);
+    // --hide-missing が無ければ、前の店（表示中）がテーブルに無いので止まり、何も書かれない
+    const before = await dump();
+    await expect(importPlaces({ shops: shops(), newShops: [newShop({ placeId: pid(102) })] }, T2)).rejects.toThrow(
+      /CHECK constraint failed: .*visible_shops_not_in_table/,
+    );
+    expect(await dump()).toEqual(before);
+    await importPlaces({ shops: shops(), newShops: [newShop({ placeId: pid(102) })] }, T2, { hideMissing: true });
     expect((await shopRows()).filter((r) => r.id >= 9)).toEqual([
       { id: 9, place_id: pid(100), sheet_place_id: pid(100), hidden: 1 },
       { id: 10, place_id: pid(102), sheet_place_id: pid(102), hidden: 0 },
@@ -220,18 +226,51 @@ describe("定期の処理が place_id を置き換えた後の取り込み直し
   });
 });
 
-describe("テーブルに無くなった店", () => {
-  it("テーブルに番号が無い旧番号の店も、非表示にする（消さない）", async () => {
+describe("テーブルに無くなった店（レビューの MEDIUM-1）", () => {
+  it("表示中の店がテーブルに無いと止まり、何も書かれない（一部だけのテーブルで、店がまとめて非表示にならない）", async () => {
     await importData();
-    await importPlaces({ shops: shops().filter((s) => s.id !== 8), newShops: [] });
+    await importPlaces({ shops: shops(), newShops: [] });
+    const before = await dump();
+    await expect(importPlaces({ shops: shops().filter((s) => s.id <= 3), newShops: [] }, T2)).rejects.toThrow(
+      /CHECK constraint failed: .*visible_shops_not_in_table/,
+    );
+    expect(await dump()).toEqual(before);
+  });
+
+  it("--hide-missing のときは、テーブルに番号が無い旧番号の店も非表示にする（消さない。更新日時は変えない）", async () => {
+    await importData();
+    await importPlaces({ shops: shops().filter((s) => s.id !== 8), newShops: [] }, T1, { hideMissing: true });
     expect(await shop(8)).toMatchObject({ hidden: 1, updated_at: fromLegacyTimestamp(SYNTHETIC_DATASET.izakayas.at(-1)!.updatedAt) });
+  });
+
+  it("テーブルに無い店が既に非表示なら、--hide-missing が無くても止まらない（同じテーブルの取り込み直し）", async () => {
+    await importData();
+    const sheet: PlacesSheet = { shops: shops().filter((s) => s.id !== 8), newShops: [] };
+    await importPlaces(sheet, T1, { hideMissing: true });
+    const before = await dump();
+    await importPlaces(sheet, T2);
+    expect(await dump()).toEqual(before);
+  });
+
+  it("--data --places でも、移行データの店がテーブルに無いと止まる（何も書かれない）", async () => {
+    const before = await dump();
+    await expect(
+      apply(
+        buildImportStatements({
+          marker: "migration",
+          data: { dataset: dataset(), report: { nextIds: NEXT_IDS } },
+          places: { sheet: { shops: shops().filter((s) => s.id !== 8), newShops: [] }, now: T1 },
+        }),
+      ),
+    ).rejects.toThrow(/CHECK constraint failed: .*visible_shops_not_in_table/);
+    expect(await dump()).toEqual(before);
   });
 });
 
 describe("止まるとき（何も書かれない）", () => {
-  async function expectStops(sheet: PlacesSheet, guard: string): Promise<void> {
+  async function expectStops(sheet: PlacesSheet, guard: string, options: { hideMissing?: boolean } = {}): Promise<void> {
     const before = await dump();
-    await expect(importPlaces(sheet, T2)).rejects.toThrow(new RegExp(`CHECK constraint failed: .*${guard}`));
+    await expect(importPlaces(sheet, T2, options)).rejects.toThrow(new RegExp(`CHECK constraint failed: .*${guard}`));
     expect(await dump()).toEqual(before);
   }
 
@@ -242,7 +281,7 @@ describe("止まるとき（何も書かれない）", () => {
     await env.DB.prepare(`UPDATE "izakayas" SET "place_id" = '${pid(202)}' WHERE "id" = 2`).run();
     await expectStops({ shops: shops({ 1: { placeId: pid(202) } }), newShops: [newShop()] }, "place_id_taken_by_other_shop");
     // テーブルから消した新しい店（非表示になる店）の ID も
-    await expectStops({ shops: shops({ 1: { placeId: pid(100) } }), newShops: [] }, "place_id_taken_by_other_shop");
+    await expectStops({ shops: shops({ 1: { placeId: pid(100) } }), newShops: [] }, "place_id_taken_by_other_shop", { hideMissing: true });
   });
 
   it("新しい店の place_id が、既にある店の ID と同じ", async () => {
@@ -297,7 +336,7 @@ describe("突き合わせ（T052）", () => {
     await importData();
     await importPlaces({ shops: shops(), newShops: [newShop()] }, T1);
     const sheet: PlacesSheet = { shops: shops({ 2: { placeId: null }, 4: { decided: false, placeId: null } }).filter((s) => s.id !== 8), newShops: [newShop({ placeId: pid(102) })] };
-    await importPlaces(sheet, T2);
+    await importPlaces(sheet, T2, { hideMissing: true });
     await env.DB.prepare(`UPDATE "izakayas" SET "place_id_status" = 'not_found' WHERE "id" = 5`).run();
     const results = await env.DB.batch(PLACES_VERIFY_QUERIES.map((q) => env.DB.prepare(q.sql)));
     const r = verifyPlaces({ sheet, snapshot: parsePlacesRows(results.map((x) => x.results)) });

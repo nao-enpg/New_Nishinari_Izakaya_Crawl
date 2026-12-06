@@ -665,3 +665,23 @@ T037 scripts/migrate/lib/wrangler.ts
 
 - [X] T072 `scripts/migrate/README.md` に、本番（P7）の取り込みの流す順（`--check` → `--rehearse-failure` → 取り込み。対象の名前の打ち直し、トークンの作り直し、取り込みの前の移行データの作り直し）を書く per FR-023 (partial)
   - 実装: README の 3 に「流す順（本番。P7）」を足した（移行データの作り直し・テーブルの使い回し・トークンの作り直し・`--check` → `--rehearse-failure` → 取り込み・印の無い DB に行があるときの扱い・片付け）。2回目の converge で残りは 0 件（Converged）。
+
+## Phase 10: 独立したコードのレビューへの対応（関門2）
+
+2026-12-06 に、作っていないサブエージェントがコードをレビューした（HIGH 0、MEDIUM 1、LOW 7）。結果と対応は PR の本文に書く。テストを先に書き、失敗を確かめてから直す。
+
+- [X] T073 テーブルに無い表示中の店があると、取り込みを止める（MEDIUM-1。一部だけのテーブルで、旧番号の店がまとめて非表示になり、突き合わせが「すべて一致」で終わった）: テスト `scripts/migrate/test/import-validate.test.ts`（`--data --places` で、移行データの店の行がテーブルに無い）・`scripts/migrate/test/import-sql.test.ts`（検査の列 `visible_shops_not_in_table` と `--hide-missing`）・`scripts/migrate/test/import.test.ts`（`--hide-missing` の引数、止まったときの店の番号と「すること」）・`test/db/places-import.test.ts`（一部のテーブルで止まって何も変わらない、`--hide-missing` で非表示、新しい店の選び直し）→ `scripts/migrate/lib/import-validate.ts`・`import-sql.ts`・`import-verify.ts`・`import-main.ts`、`contracts/migrate-import.md`・`contracts/izakaya-places-table.md`・`research.md` の S-05・`data-model.md` の izakayas、`scripts/migrate/README.md`、`quickstart.md` の 7
+  - 済み（2026-12-06）: 検査の列 `visible_shops_not_in_table`（表示中で、テーブルの番号にも新しい店の place_id にも無い店の数）を足した。`--places --hide-missing` のときだけ外し、非表示にする。`--data --places` では、移行データの店の行がテーブルに無いと、SQL を作る前に止める（`checkDatasetShopsInTable`。番号は 20 件まで出す）。止まったときは店の番号と「すること」（`pnpm migrate:places` で行を戻す・非表示に 1 を書く・`--hide-missing`）を出す。古い `import-sql.ts` に戻すと、`test/db/places-import.test.ts` の新しいテストが3件失敗することを確かめた
+- [X] T074 新しいサイトで変えた旅程表・旅程表の店（DB の `updated_at` が移行データより新しい行）を、`--data` の流し直しの突き合わせで不一致にしない（LOW-3。取り込みは正しく上書きしないのに、突き合わせが不一致で終了コード 1 になった）: テスト `scripts/migrate/test/import-verify.test.ts` → `scripts/migrate/lib/import-verify.ts`、`contracts/migrate-import.md`
+  - 済み（2026-12-06）: 突き合わせで、旅程表と旅程表の店の `updated_at` も読み、DB のほうが新しい行は「新しいサイトで変えた行」として数え、不一致にしない（画面には「新しいサイトで変えた行 N。上書きしていない」と出す）
+- [X] T075 staging・本番には、合成の移行データ（`scripts/seed/write-synthetic-dataset.ts` で書いたもの）を取り込まない（LOW-7）: テスト `scripts/migrate/test/import.test.ts` → `scripts/migrate/lib/import-validate.ts`・`import-main.ts`、`contracts/migrate-import.md`
+  - 済み（2026-12-06）: ユーザーの Google の ID が `synthetic-` で始まる移行データは、staging・本番には取り込まず、終了コード 1 で止める（手元の D1 には取り込める）
+- [X] T076 取り込みが失敗したときも、`.migration/import-<対象>.sql` と `logs/` に名前などの値が入っていて、使い終わったら消すことを画面に出す（LOW-6）: テスト `scripts/migrate/test/import.test.ts` → `scripts/migrate/lib/import-main.ts`
+  - 済み（2026-12-06）: 失敗・突き合わせの不一致・練習のどれで終わっても、SQL のファイルと `.migration/logs/` に名前などの値が入っていて、使い終わったら消すことを画面に出す
+- [X] T077 止まったときの「すること」を直す（LOW-4・LOW-5）: `new_shop_place_id_taken` は「テーブルの place_id は最初に選んだ ID のままにする」、テーブルから消した新しい店の place_id を旧番号の店に付けたいときは Claude に相談（`scripts/migrate/lib/import-main.ts`、`scripts/migrate/README.md` の「うまくいかないとき」、`contracts/migrate-import.md`）
+  - 済み（2026-12-06）: `new_shop_place_id_taken` の「すること」に「place_id は最初に選んだ ID のままにする」を、`place_id_taken_by_other_shop` に「テーブルから消した新しい店の ID を旧番号の店に付けたいときは Claude に相談」を足した。README の「うまくいかないとき」に5行足した
+- [X] T078 [P] 定期の処理が店を選んだ後に place_id が変わった店（取り込みが選び直した店）には、何も書かないことのテストを足す（LOW-1。`SAME_SHOP` の条件）: `test/location-refresh.test.ts`（条件を外すと失敗することを確かめる）
+  - 済み（2026-12-06）: 問い合わせの間に place_id が変わる合成の場合を足した。`SAME_SHOP` から place_id の条件を外すと失敗することを確かめた
+- [X] T079 [P] 取り込みの SQL のファイルを、本物の `wrangler d1 execute --local --file` に当て、引用符・`;`・`--`・`/* */`・改行（CRLF）・絵文字・`BEGIN TRANSACTION`・`COMMIT;` を含む値が、そのまま入ることのテストを足す（LOW-2）: `scripts/migrate/test/wrangler-file.test.ts`
+  - 済み（2026-12-06）: 一時のディレクトリに D1 を作り、本物の wrangler でマイグレーション → `--data --places` の SQL のファイル → 読み戻し。改行の無い `BEGIN TRANSACTION;` と `COMMIT;` を入れたので、wrangler が消す並びを分けない書き方に戻すと「several transactions」で失敗することを確かめた（約 12 秒）
+- [ ] T080 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く

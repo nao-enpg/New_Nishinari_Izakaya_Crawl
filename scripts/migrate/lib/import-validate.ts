@@ -10,6 +10,7 @@
 // - 番号の形と重複、番号が移行データにあるか（--data と一緒のときだけ）
 // - 非表示（1 か空）、place_id の形（空・なし・Google の ID の文字だけ）とテーブルの中の重複
 // - 新しい店の行（番号が空）の店名と place_id
+// - --data と一緒のときは、移行データの店の行がすべてあるか（checkDatasetShopsInTable。行を消すと、取り込みで非表示になるため）
 // 外れたら、テーブルの名前・行（何件目か、旧番号、組、テーブルの行の番号）・理由だけを返す。値は返さない（zod のメッセージも使わない）。
 // DB の状態に依る確かめ（ぶつかり・生き返り・DB の印・place_id の重複・タグの名前）は、取り込みの SQL の中の検査で行う（import-sql.ts）。
 
@@ -118,6 +119,14 @@ export function validateDataInput(datasetInput: unknown, reportInput: unknown): 
   const d = dataset.data;
   problems.push(...checkValues(d), ...checkReport(d, report.data));
   return problems.length === 0 ? { ok: true, dataset: d, report: report.data } : { ok: false, problems: dedupe(problems) };
+}
+
+/**
+ * 合成の移行データ（scripts/seed/synthetic.ts の値。write-synthetic-dataset.ts が .migration/ に書く）か。
+ * 合成のユーザーの Google アカウントの ID は synthetic-user-… の形（本物は数字だけ）。staging・本番には取り込まない（レビューの LOW-7）
+ */
+export function isSyntheticDataset(dataset: Dataset): boolean {
+  return dataset.users.some((u) => u.googleSub?.startsWith("synthetic-") === true);
 }
 
 export function formatProblems(problems: readonly Problem[]): string[] {
@@ -313,6 +322,32 @@ export function validatePlacesTable(table: PlacesTable, datasetShopIds: Readonly
     problems.push({ where: TABLE_LABEL, reason: "行が無い" });
   }
   return problems.length === 0 ? { ok: true, sheet } : { ok: false, problems };
+}
+
+/** 画面に出す番号の数の上限 */
+const ID_LIMIT = 20;
+
+/**
+ * --data と一緒のとき、移行データの店の行がすべてテーブルにあるかを確かめる（レビューの MEDIUM-1）。
+ * 移行データの店を載せないときも、行は消さずに非表示に 1 を書く（行を消すと、取り込みは「テーブルに無くなった店」として
+ * 非表示にするか、表示中なら止まる）。番号の形が違う行は数えない（validatePlacesTable が止める）。
+ */
+export function checkDatasetShopsInTable(table: PlacesTable, datasetShopIds: ReadonlySet<number>): Problem[] {
+  const inTable = new Set<number>();
+  for (const { cells } of table.rows) {
+    const number = (cells["番号"] ?? "").trim();
+    if (/^\d+$/.test(number) && Number.isSafeInteger(Number(number))) inTable.add(Number(number));
+  }
+  const missing = [...datasetShopIds].filter((id) => !inTable.has(id)).sort((a, b) => a - b);
+  if (missing.length === 0) return [];
+  const shown = missing.slice(0, ID_LIMIT).join(", ");
+  const rest = missing.length > ID_LIMIT ? ` ほか ${missing.length - ID_LIMIT} 件` : "";
+  return [
+    {
+      where: TABLE_LABEL,
+      reason: `移行データの店の行が無い（番号 ${shown}${rest}）。pnpm migrate:places を流し直すと行が戻る。載せないときも、行は消さずに非表示に 1 を書く`,
+    },
+  ];
 }
 
 function dedupe(problems: Problem[]): Problem[] {

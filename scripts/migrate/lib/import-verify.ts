@@ -8,6 +8,8 @@
 //   タグの名前も、検査で止まったときの調べでだけ読む。どの値も画面・ログ・ファイルに出さない。
 // - 突き合わせは、移行データの行が DB に同じ形（番号と関連と並び順）であるかを、テーブルごとに「一致・不一致」で出す。
 //   移行データに無い DB の行（取り込みの後に新しいサイトで作った行）は、数だけを出し、不一致にしない。
+// - 旅程表と旅程表の店は、DB の更新日時が移行データより新しい行（新しいサイトで変えた行。取り込みは上書きしない。S-04）を、
+//   値が違っても不一致にせず、数だけを出す（レビューの LOW-3）。
 // - 旧 DB の件数との差が、移さなかった行（理由ごと）の数と同じであることも示す（spec の Edge Cases）。
 //
 // workerd のテスト（test/db/import.test.ts）からも読むので、Node の部品も外の部品も読み込まない。
@@ -28,9 +30,9 @@ export const VERIFY_QUERIES: readonly Query<VerifyKey>[] = [
   { key: "tags", sql: 'SELECT "id" FROM "tags" ORDER BY "id"' },
   { key: "izakayas", sql: 'SELECT "id" FROM "izakayas" ORDER BY "id"' },
   { key: "users", sql: 'SELECT "id" FROM "users" ORDER BY "id"' },
-  { key: "plans", sql: 'SELECT "id", "user_id", "is_public" FROM "plans" ORDER BY "id"' },
+  { key: "plans", sql: 'SELECT "id", "user_id", "is_public", "updated_at" FROM "plans" ORDER BY "id"' },
   { key: "izakaya_tags", sql: 'SELECT "izakaya_id", "tag_id" FROM "izakaya_tags" ORDER BY "izakaya_id", "tag_id"' },
-  { key: "plan_items", sql: 'SELECT "id", "plan_id", "izakaya_id", "position" FROM "plan_items" ORDER BY "id"' },
+  { key: "plan_items", sql: 'SELECT "id", "plan_id", "izakaya_id", "position", "updated_at" FROM "plan_items" ORDER BY "id"' },
   { key: "favorites", sql: 'SELECT "id", "user_id", "izakaya_id" FROM "favorites" ORDER BY "id"' },
   { key: "db_meta", sql: MARKER_SQL },
 ];
@@ -39,9 +41,10 @@ export type VerifySnapshot = {
   tags: number[];
   izakayas: number[];
   users: number[];
-  plans: { id: number; userId: number; isPublic: boolean }[];
+  /** updatedAt は DB の形の文字列（新しいサイトで変えた行を見分ける） */
+  plans: { id: number; userId: number; isPublic: boolean; updatedAt: string }[];
   izakayaTags: { izakayaId: number; tagId: number }[];
-  planItems: { id: number; planId: number; izakayaId: number; position: number }[];
+  planItems: { id: number; planId: number; izakayaId: number; position: number; updatedAt: string }[];
   favorites: { id: number; userId: number; izakayaId: number }[];
   marker: string | null;
 };
@@ -55,6 +58,12 @@ class ShapeError extends Error {
 function int(row: unknown, column: string): number {
   const value = (row as Record<string, unknown> | null)?.[column];
   if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new ShapeError();
+  return value;
+}
+
+function str(row: unknown, column: string): string {
+  const value = (row as Record<string, unknown> | null)?.[column];
+  if (typeof value !== "string") throw new ShapeError();
   return value;
 }
 
@@ -73,7 +82,7 @@ export function parseVerifyRows(results: readonly unknown[][]): VerifySnapshot {
     plans: at("plans").map((r) => {
       const isPublic = int(r, "is_public");
       if (isPublic !== 0 && isPublic !== 1) throw new ShapeError();
-      return { id: int(r, "id"), userId: int(r, "user_id"), isPublic: isPublic === 1 };
+      return { id: int(r, "id"), userId: int(r, "user_id"), isPublic: isPublic === 1, updatedAt: str(r, "updated_at") };
     }),
     izakayaTags: at("izakaya_tags").map((r) => ({ izakayaId: int(r, "izakaya_id"), tagId: int(r, "tag_id") })),
     planItems: at("plan_items").map((r) => ({
@@ -81,6 +90,7 @@ export function parseVerifyRows(results: readonly unknown[][]): VerifySnapshot {
       planId: int(r, "plan_id"),
       izakayaId: int(r, "izakaya_id"),
       position: int(r, "position"),
+      updatedAt: str(r, "updated_at"),
     })),
     favorites: at("favorites").map((r) => ({ id: int(r, "id"), userId: int(r, "user_id"), izakayaId: int(r, "izakaya_id") })),
     marker: markerRows.length === 0 ? null : (markerValue as string),
@@ -100,6 +110,8 @@ export type VerifyItem = {
   found: number;
   /** 移行データに無い DB の行の数（不一致にしない） */
   extra: number;
+  /** 値は違うが、DB の更新日時が移行データより新しい行の数（新しいサイトで変えた行。不一致にしない） */
+  changed: number;
   /** 合わなかった行（番号か組。最大 20） */
   mismatch: string[];
   /** 合わなかった行の数 */
@@ -123,19 +135,26 @@ export type VerifyInput = {
   marker?: string;
 };
 
+/**
+ * 移行データの行（key と、比べる値）と DB の行を比べる。changedOnSite が true の行（DB の更新日時が移行データより新しい行）は、
+ * 値が違っても不一致にせず、changed に数える
+ */
 function compare<K>(
   label: string,
-  expected: readonly { key: K; name: string; value: string }[],
+  expected: readonly { key: K; name: string; value: string; changedOnSite?: boolean }[],
   actual: ReadonlyMap<K, string>,
 ): VerifyItem {
   const expectedKeys = new Set(expected.map((e) => e.key));
-  const misses = expected.filter((e) => actual.get(e.key) !== e.value);
+  const differs = expected.filter((e) => actual.get(e.key) !== e.value);
+  const changed = differs.filter((e) => actual.has(e.key) && e.changedOnSite === true);
+  const misses = differs.filter((e) => !changed.includes(e));
   const extra = [...actual.keys()].filter((k) => !expectedKeys.has(k)).length;
   return {
     label,
     expected: expected.length,
     found: expected.length - misses.length,
     extra,
+    changed: changed.length,
     mismatch: misses.slice(0, MISMATCH_LIMIT).map((m) => m.name),
     mismatchCount: misses.length,
     ok: misses.length === 0,
@@ -158,6 +177,16 @@ export function verifyImport(input: VerifyInput): VerifyResult {
   const s = input.snapshot;
   const idSet = (ids: readonly number[]) => new Map(ids.map((id) => [id, ""] as const));
   const idRows = (rows: readonly { id: number }[]) => rows.map((r) => ({ key: r.id, name: String(r.id), value: "" }));
+  // DB の更新日時が移行データより新しい行（取り込みが上書きしない行と同じ比べ方。import-sql.ts の upsert の WHERE）
+  const newerOnSite = (dbRows: readonly { id: number; updatedAt: string }[]) => {
+    const at = new Map(dbRows.map((r) => [r.id, r.updatedAt] as const));
+    return (row: { id: number; updatedAt: string }) => {
+      const db = at.get(row.id);
+      return db !== undefined && db > fromLegacyTimestamp(row.updatedAt);
+    };
+  };
+  const planChanged = newerOnSite(s.plans);
+  const itemChanged = newerOnSite(s.planItems);
 
   const items: VerifyItem[] = [
     compare("タグ", idRows(d.tags), idSet(s.tags)),
@@ -165,7 +194,7 @@ export function verifyImport(input: VerifyInput): VerifyResult {
     compare("ユーザー", idRows(d.users), idSet(s.users)),
     compare(
       "旅程表（持ち主・公開設定）",
-      d.plans.map((p) => ({ key: p.id, name: String(p.id), value: `${p.userId}:${p.isPublic}` })),
+      d.plans.map((p) => ({ key: p.id, name: String(p.id), value: `${p.userId}:${p.isPublic}`, changedOnSite: planChanged(p) })),
       new Map(s.plans.map((p) => [p.id, `${p.userId}:${p.isPublic}`] as const)),
     ),
     compare(
@@ -175,7 +204,12 @@ export function verifyImport(input: VerifyInput): VerifyResult {
     ),
     compare(
       "旅程表の店（旅程表・店・並び順）",
-      d.planItems.map((i) => ({ key: i.id, name: String(i.id), value: `${i.planId}:${i.izakayaId}:${i.position}` })),
+      d.planItems.map((i) => ({
+        key: i.id,
+        name: String(i.id),
+        value: `${i.planId}:${i.izakayaId}:${i.position}`,
+        changedOnSite: itemChanged(i),
+      })),
       new Map(s.planItems.map((i) => [i.id, `${i.planId}:${i.izakayaId}:${i.position}`] as const)),
     ),
     compare(
@@ -215,6 +249,7 @@ export function formatVerify(result: VerifyResult): string[] {
   const width = Math.max(...result.items.map((i) => displayWidth(i.label)));
   for (const item of result.items) {
     let verdict = item.ok ? "一致" : `不一致（番号: ${item.mismatch.join(", ")}${item.mismatchCount > item.mismatch.length ? ` ほか ${item.mismatchCount - item.mismatch.length} 件` : ""}）`;
+    if (item.changed > 0) verdict += `（新しいサイトで変えた行 ${item.changed}。上書きしていない）`;
     if (item.extra > 0) verdict += `（移行データに無い行 ${item.extra}）`;
     lines.push(`   ${item.label}${" ".repeat(width - displayWidth(item.label) + 2)}移行データ ${item.expected}  DB ${item.found}  ${verdict}`);
   }
@@ -304,6 +339,7 @@ export function verifyPlaces(input: { sheet: PlacesSheet; snapshot: PlacesSnapsh
     expected,
     found: expected - misses.length,
     extra: 0,
+    changed: 0,
     mismatch: misses.slice(0, MISMATCH_LIMIT).map((m) => `${m.line} 行目${m.id === undefined ? "" : `（番号 ${m.id}）`}`),
     mismatchCount: misses.length,
     ok: misses.length === 0,
@@ -502,7 +538,7 @@ export type PlacesDiagnoseKey = "izakaya_place_ids" | "tag_names";
  * place_id とタグの名前は、手元で比べるためだけに読む（research.md R-07）。画面には、テーブルの行の番号と店の番号だけを出す。
  */
 export const PLACES_DIAGNOSE_QUERIES: readonly Query<PlacesDiagnoseKey>[] = [
-  { key: "izakaya_place_ids", sql: 'SELECT "id", "place_id", "sheet_place_id" FROM "izakayas" ORDER BY "id"' },
+  { key: "izakaya_place_ids", sql: 'SELECT "id", "place_id", "sheet_place_id", "hidden" FROM "izakayas" ORDER BY "id"' },
   { key: "tag_names", sql: 'SELECT "name", count(*) AS "n" FROM "tags" GROUP BY "name"' },
 ];
 
@@ -513,10 +549,12 @@ export const PLACES_DIAGNOSE_QUERIES: readonly Query<PlacesDiagnoseKey>[] = [
 export function placesGuardHits(guard: string, results: readonly unknown[][], sheet: PlacesSheet): string[] {
   const at = (key: PlacesDiagnoseKey) => results[PLACES_DIAGNOSE_QUERIES.findIndex((q) => q.key === key)] ?? [];
   const text = (v: unknown) => (typeof v === "string" ? v : null);
-  const db = new Map<number, { placeId: string | null; sheetPlaceId: string | null }>();
+  const db = new Map<number, { placeId: string | null; sheetPlaceId: string | null; hidden: boolean }>();
   for (const r of at("izakaya_place_ids")) {
-    const row = r as { id?: unknown; place_id?: unknown; sheet_place_id?: unknown } | null;
-    if (typeof row?.id === "number") db.set(row.id, { placeId: text(row.place_id), sheetPlaceId: text(row.sheet_place_id) });
+    const row = r as { id?: unknown; place_id?: unknown; sheet_place_id?: unknown; hidden?: unknown } | null;
+    if (typeof row?.id === "number") {
+      db.set(row.id, { placeId: text(row.place_id), sheetPlaceId: text(row.sheet_place_id), hidden: row.hidden !== 0 });
+    }
   }
   const tagCount = new Map<string, number>();
   for (const r of at("tag_names")) {
@@ -549,6 +587,12 @@ export function placesGuardHits(guard: string, results: readonly unknown[][], sh
     hits = sheet.newShops.filter((n) => n.tags.some((t) => !tagCount.has(t))).map(newLabel);
   } else if (guard === "tag_name_not_unique") {
     hits = sheet.newShops.filter((n) => n.tags.some((t) => (tagCount.get(t) ?? 0) > 1)).map(newLabel);
+  } else if (guard === "visible_shops_not_in_table") {
+    // テーブルに無い表示中の店（番号がテーブルの旧番号の行に無く、sheet_place_id が新しい店の行に無い、表示中の店）
+    const newPlaceIds = new Set(sheet.newShops.map((n) => n.placeId));
+    hits = [...db.entries()]
+      .filter(([id, i]) => !i.hidden && !sheetIds.has(id) && (i.sheetPlaceId === null || !newPlaceIds.has(i.sheetPlaceId)))
+      .map(([id]) => `店の番号 ${id}`);
   }
   if (hits.length <= MISMATCH_LIMIT) return hits;
   return [...hits.slice(0, MISMATCH_LIMIT), `ほか ${hits.length - MISMATCH_LIMIT} 件`];

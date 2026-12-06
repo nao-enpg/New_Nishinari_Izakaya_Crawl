@@ -5,6 +5,7 @@
 //   pnpm migrate:import staging --data               staging の D1 に取り込む（対象の名前を打ち直す）
 //   pnpm migrate:import staging --check              何も書かずに確かめる
 //   pnpm migrate:import staging --data --rehearse-failure   失敗の練習（T17 の最初に1回）
+//   pnpm migrate:import production --places --hide-missing  テーブルに無い表示中の店を、非表示にしてよいとき
 //
 // - staging・production では、Cloudflare の API トークン（D1 の編集だけ）とアカウント ID を画面で聞く（表示しない・保存しない）。
 //   環境変数 CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID があれば、それを使う。どちらも wrangler にだけ渡す。

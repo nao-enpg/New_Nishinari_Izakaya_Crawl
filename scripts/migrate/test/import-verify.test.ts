@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { fromLegacyTimestamp } from "../../../app/lib/db-datetime.ts";
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
 import { VERIFY_QUERIES, formatVerify, parseVerifyRows, verifyImport, type VerifySnapshot } from "../lib/import-verify.ts";
@@ -53,9 +54,15 @@ function snapshotOf(d: Dataset): VerifySnapshot {
     tags: d.tags.map((t) => t.id),
     izakayas: d.izakayas.map((s) => s.id),
     users: d.users.map((u) => u.id),
-    plans: d.plans.map((p) => ({ id: p.id, userId: p.userId, isPublic: p.isPublic })),
+    plans: d.plans.map((p) => ({ id: p.id, userId: p.userId, isPublic: p.isPublic, updatedAt: fromLegacyTimestamp(p.updatedAt) })),
     izakayaTags: d.izakayaTags.map((t) => ({ izakayaId: t.izakayaId, tagId: t.tagId })),
-    planItems: d.planItems.map((i) => ({ id: i.id, planId: i.planId, izakayaId: i.izakayaId, position: i.position })),
+    planItems: d.planItems.map((i) => ({
+      id: i.id,
+      planId: i.planId,
+      izakayaId: i.izakayaId,
+      position: i.position,
+      updatedAt: fromLegacyTimestamp(i.updatedAt),
+    })),
     favorites: d.favorites.map((f) => ({ id: f.id, userId: f.userId, izakayaId: f.izakayaId })),
     marker: "migration",
   };
@@ -67,9 +74,9 @@ function rawRowsOf(s: VerifySnapshot): unknown[][] {
     tags: s.tags.map((id) => ({ id })),
     izakayas: s.izakayas.map((id) => ({ id })),
     users: s.users.map((id) => ({ id })),
-    plans: s.plans.map((p) => ({ id: p.id, user_id: p.userId, is_public: p.isPublic ? 1 : 0 })),
+    plans: s.plans.map((p) => ({ id: p.id, user_id: p.userId, is_public: p.isPublic ? 1 : 0, updated_at: p.updatedAt })),
     izakaya_tags: s.izakayaTags.map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
-    plan_items: s.planItems.map((i) => ({ id: i.id, plan_id: i.planId, izakaya_id: i.izakayaId, position: i.position })),
+    plan_items: s.planItems.map((i) => ({ id: i.id, plan_id: i.planId, izakaya_id: i.izakayaId, position: i.position, updated_at: i.updatedAt })),
     favorites: s.favorites.map((f) => ({ id: f.id, user_id: f.userId, izakaya_id: f.izakayaId })),
     db_meta: s.marker === null ? [] : [{ value: s.marker }],
   };
@@ -130,7 +137,7 @@ describe("一致", () => {
   it("移行データに無い行（取り込みの後に新しいサイトで作った行）は、数を出すが不一致にしない", () => {
     const d = dataset();
     const s = snapshotOf(d);
-    s.plans.push({ id: 5, userId: 1, isPublic: false });
+    s.plans.push({ id: 5, userId: 1, isPublic: false, updatedAt: "2026-12-06T00:00:00.000+00:00" });
     s.favorites.push({ id: 3, userId: 2, izakayaId: 1 });
     const r = verify(d, s);
     expect(r.ok).toBe(true);
@@ -191,6 +198,34 @@ describe("不一致", () => {
   });
 });
 
+describe("新しいサイトで変えた行（レビューの LOW-3）", () => {
+  const LATER = "2026-12-06T00:00:00.000+00:00";
+
+  it("DB の更新日時が移行データより新しい旅程表・旅程表の店は、値が違っても不一致にせず、数を出す（取り込みは上書きしない。S-04）", () => {
+    const d = dataset();
+    const s = snapshotOf(d);
+    s.plans[0]!.isPublic = !s.plans[0]!.isPublic;
+    s.plans[0]!.updatedAt = LATER;
+    s.planItems[1]!.position = 9;
+    s.planItems[1]!.updatedAt = LATER;
+    const r = verify(d, s);
+    expect(r.ok).toBe(true);
+    expect(r.items.find((i) => i.label.startsWith("旅程表（"))).toMatchObject({ ok: true, changed: 1, found: 3, mismatchCount: 0 });
+    expect(r.items.find((i) => i.label.startsWith("旅程表の店"))).toMatchObject({ ok: true, changed: 1, mismatchCount: 0 });
+    const text = formatVerify(r).join("\n");
+    expect(text).toMatch(/旅程表（持ち主・公開設定） +移行データ 3 +DB 3 +一致（新しいサイトで変えた行 1。上書きしていない）/);
+  });
+
+  it("更新日時が移行データと同じか古ければ、値の違いは不一致のまま", () => {
+    const d = dataset();
+    const s = snapshotOf(d);
+    s.plans[0]!.isPublic = !s.plans[0]!.isPublic;
+    const r = verify(d, s);
+    expect(r.ok).toBe(false);
+    expect(r.items.find((i) => i.label.startsWith("旅程表（"))).toMatchObject({ ok: false, changed: 0, mismatch: [String(d.plans[0]!.id)] });
+  });
+});
+
 describe("旧 DB の件数との差（FR-021、spec の Edge Cases）", () => {
   it("テーブルごとに、旧 DB の件数 − 移さなかった行 = 移行データの件数 を示す", () => {
     const d = dataset();
@@ -227,7 +262,7 @@ describe("画面の出力（FR-022）", () => {
     const d = dataset();
     const s = snapshotOf(d);
     s.izakayas = s.izakayas.filter((id) => id !== 1);
-    s.plans.push({ id: 9, userId: 1, isPublic: false });
+    s.plans.push({ id: 9, userId: 1, isPublic: false, updatedAt: "2026-12-06T00:00:00.000+00:00" });
     const lines = formatVerify(verify(d, s));
     const text = lines.join("\n");
     expect(lines[0]).toBe("== 突き合わせ");

@@ -1,7 +1,7 @@
 // 取り込みの道具の中身（specs/002-data-migration の contracts/migrate-import.md、research.md R-05〜R-07）。
 // CLI（scripts/migrate/import.ts）は、ここに画面・問い・秘密の入力・wrangler を渡すだけ。テストはそれらを差し替える。
 //
-//   pnpm migrate:import <local|staging|production> [--data] [--places] [--check | --rehearse-failure]
+//   pnpm migrate:import <local|staging|production> [--data] [--places [--hide-missing]] [--check | --rehearse-failure]
 //
 // 画面に出すのは、件数・番号・合否・理由だけ。名前・紹介文・メールアドレス・Google アカウントの ID・place_id の値・
 // トークンは出さない（FR-022・FR-048）。wrangler の出力そのものは .migration/logs/ に残す（R-07）。
@@ -12,7 +12,14 @@ import { parseArgs } from "node:util";
 
 import type { Dataset, DatasetReport } from "./dataset-types.ts";
 import { DATA_GUARDS, ImportSqlError, PLACES_GUARDS, SYNTHETIC_GUARDS, buildImportStatements, toSqlFile } from "./import-sql.ts";
-import { formatProblems, validateDataInput, validatePlacesTable, type Problem } from "./import-validate.ts";
+import {
+  checkDatasetShopsInTable,
+  formatProblems,
+  isSyntheticDataset,
+  validateDataInput,
+  validatePlacesTable,
+  type Problem,
+} from "./import-validate.ts";
 import {
   CHECK_QUERIES,
   COUNT_QUERIES,
@@ -67,7 +74,7 @@ export type ImportDeps = {
 };
 
 export const IMPORT_USAGE =
-  "使い方: pnpm migrate:import <local|staging|production> [--data] [--places] [--check | --rehearse-failure]";
+  "使い方: pnpm migrate:import <local|staging|production> [--data] [--places [--hide-missing]] [--check | --rehearse-failure]";
 
 const DATASET_PATH = ".migration/dataset.json";
 const REPORT_PATH = ".migration/dataset-report.json";
@@ -84,6 +91,7 @@ const GUARD_TEXT: Record<string, string> = {
   place_id_taken_by_other_shop: "選び直した place_id がほかの店と同じ",
   unknown_tag_names: "知らないタグの名前",
   tag_name_not_unique: "同じ名前のタグが DB に2つ以上ある",
+  visible_shops_not_in_table: "表示中の店がテーブルに無い（取り込むと非表示になる）",
   rehearse_failure: "わざと入れた検査",
 };
 
@@ -95,10 +103,14 @@ const GUARD_HINT: Record<string, string> = {
   db_is_synthetic: "local なら .migration/local-d1 を消して流し直す",
   db_not_migrated: "先に --data で移行データを取り込む（--data --places で一緒でもよい）",
   shops_missing_for_table: "先に --data で移行データを取り込む（--data --places で一緒でもよい）",
-  new_shop_place_id_taken: "テーブルの行を消すか、place_id を直す（その店は既に載っている）",
-  place_id_taken_by_other_shop: "テーブルを直す（上の行の place_id を選び直す）",
+  new_shop_place_id_taken:
+    "テーブルの行を消すか、place_id を直す（その店は既に載っている）。載っている新しい店の行なら、place_id は最初に選んだ ID のままにする（定期の処理が置き換えた ID に書き換えない）",
+  place_id_taken_by_other_shop:
+    "テーブルを直す（上の行の place_id を選び直す）。テーブルから消して非表示にした新しい店の ID を、旧番号の店に付けたいときは Claude に相談する",
   unknown_tag_names: "打ち間違いを直す。新しいタグが要るときは Claude に頼む",
   tag_name_not_unique: "Claude に相談する（DB のタグの名前を直す）",
+  visible_shops_not_in_table:
+    "テーブルの行を消していないか確かめる（旧番号の店は pnpm migrate:places を流し直すと行が戻る。載せないときも、行は消さずに非表示に 1 を書く）。新しい店の place_id を選び直したときなど、非表示にしてよいなら --hide-missing を付けて流し直す",
 };
 
 const DATA_GUARD_NAMES = new Set<string>([...DATA_GUARDS, ...SYNTHETIC_GUARDS]);
@@ -108,7 +120,7 @@ export async function runImport(argv: readonly string[], deps: ImportDeps): Prom
   const { print } = deps;
 
   // ---- 引数 ----
-  let values: { data?: boolean; places?: boolean; check?: boolean; "rehearse-failure"?: boolean };
+  let values: { data?: boolean; places?: boolean; "hide-missing"?: boolean; check?: boolean; "rehearse-failure"?: boolean };
   let positionals: string[];
   try {
     ({ values, positionals } = parseArgs({
@@ -118,6 +130,7 @@ export async function runImport(argv: readonly string[], deps: ImportDeps): Prom
       options: {
         data: { type: "boolean" },
         places: { type: "boolean" },
+        "hide-missing": { type: "boolean" },
         check: { type: "boolean" },
         "rehearse-failure": { type: "boolean" },
       },
@@ -129,13 +142,15 @@ export async function runImport(argv: readonly string[], deps: ImportDeps): Prom
   if (!targetArg || rest.length > 0 || !(IMPORT_TARGETS as readonly string[]).includes(targetArg)) return usage(print);
   const target = targetArg as ImportTarget;
   const rehearse = values["rehearse-failure"] === true;
+  const hideMissing = values["hide-missing"] === true;
   if (values.check && (values.data || values.places || rehearse)) return usage(print);
   if (!values.check && !values.data && !values.places) return usage(print);
+  if (hideMissing && !values.places) return usage(print);
 
   try {
     return values.check
       ? await runCheck(target, deps)
-      : await runWrite(target, { data: values.data === true, places: values.places === true, rehearse }, deps);
+      : await runWrite(target, { data: values.data === true, places: values.places === true, hideMissing, rehearse }, deps);
   } catch {
     // ここまで来るのは予期しないエラーだけ。メッセージに値が入りうるので出さない
     print("予期しないエラーで止まりました（値を出さないため、詳しい内容は出していません。Claude に相談してください）");
@@ -157,7 +172,7 @@ type Inputs = {
 
 async function runWrite(
   target: ImportTarget,
-  options: { data: boolean; places: boolean; rehearse: boolean },
+  options: { data: boolean; places: boolean; hideMissing: boolean; rehearse: boolean },
   deps: ImportDeps,
 ): Promise<number> {
   const { print, cwd } = deps;
@@ -166,6 +181,11 @@ async function runWrite(
   const inputs = readInputs(options, deps);
   if (inputs === undefined) return 1;
   const { data, places } = inputs;
+  // 合成の移行データ（scripts/seed/write-synthetic-dataset.ts が書いたもの）は、手元で試すためだけのもの（レビューの LOW-7）
+  if (target !== "local" && data && isSyntheticDataset(data.dataset)) {
+    print(`== 合成の移行データなので、${target} には取り込まない（write-synthetic-dataset.ts で書いたもの。pnpm migrate:local で作り直す）`);
+    return 1;
+  }
 
   // 2. 取り込みの SQL を作る
   let statements: string[];
@@ -173,7 +193,9 @@ async function runWrite(
     statements = buildImportStatements({
       marker: "migration",
       ...(data ? { data } : {}),
-      ...(places ? { places: { sheet: places.sheet, now: (deps.now ?? (() => new Date()))() } } : {}),
+      ...(places
+        ? { places: { sheet: places.sheet, now: (deps.now ?? (() => new Date()))(), ...(options.hideMissing ? { hideMissing: true } : {}) } }
+        : {}),
       rehearseFailure: options.rehearse,
     });
   } catch (error) {
@@ -199,9 +221,26 @@ async function runWrite(
   writeFileSync(join(cwd, sqlPath), toSqlFile(statements), { mode: 0o600 });
 
   const query = queryRunner(target, env, deps);
+  const code = options.rehearse
+    ? await rehearseFailure(target, sqlPath, env, query, deps)
+    : await applyAndVerify(target, sqlPath, env, inputs, query, deps);
+  // 失敗したときも、取り込みの SQL とログには名前などの値が入っている（成功したときは消すかを聞く。レビューの LOW-6）
+  if (code !== 0) {
+    print(`   ${sqlPath} と ${WRANGLER_LOG_DIR}/ には名前などの値が入っている。原因を直して流し直すか、使い終わったら消す（scripts/migrate/README.md の「片付け」）`);
+  }
+  return code;
+}
 
-  if (options.rehearse) return rehearseFailure(target, sqlPath, env, query, deps);
-
+/** 当てて、突き合わせる。成功したら片付けを聞く */
+async function applyAndVerify(
+  target: ImportTarget,
+  sqlPath: string,
+  env: NodeJS.ProcessEnv,
+  inputs: Inputs,
+  query: ReturnType<typeof queryRunner>,
+  deps: ImportDeps,
+): Promise<number> {
+  const { print } = deps;
   // 4. 当てる（ファイル全体が1つのまとまり）
   const applied = await deps.runWrangler(d1ExecuteArgs(target, ["--file", sqlPath]), { env, logName: "import" });
   if (applied.code !== 0) {
@@ -268,6 +307,8 @@ function readInputs(options: { data: boolean; places: boolean }, deps: ImportDep
     const validated = validatePlacesTable(table, ids);
     if (validated.ok) places = { sheet: validated.sheet };
     else problems.push(...validated.problems);
+    // 移行データの店の行が無いと、取り込みはその店を非表示にするか、表示中なら止まる（レビューの MEDIUM-1）
+    if (ids !== null) problems.push(...checkDatasetShopsInTable(table, ids));
   }
 
   const lines: string[] = [];

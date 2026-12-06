@@ -146,5 +146,6 @@ pnpm migrate:import production --places       # テーブルだけを取り込�
 pnpm migrate:import production --check        # 時々: place_id の確認で問題のある店を見る
 ```
 
+- 新しい店の place_id を選び直した（前の店の行が無くなった）ときは、取り込みが「表示中の店がテーブルに無い」で止まり、前の店の番号を出す。前の店を非表示にしてよければ、`pnpm migrate:import production --places --hide-missing` で流し直す。
 - 本番の D1 への最初の取り込み（P7）は、6 の T17 と同じ手順を `production` で行う。
 - そのとき「印の無い DB に行がある」で止まったら、取り込みの前に本番でログインした・試しに書いた行がある。Claude に相談する。

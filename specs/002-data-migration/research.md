@@ -90,6 +90,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
   - タグ: 新しい店のタグは、今あるタグの名前を「、」で区切って書く。無い名前は、取り込みが止まって行の番号を出す（打ち間違いでタグが増えるのを防ぐ。新しいタグが要るときは Claude に頼む）。名前の確かめは、取り込みの SQL の中で DB のタグと比べる（移行データが無くても働くように）。
   - **テーブルの place_id と、定期の処理が置き換えた place_id**: テーブルの place_id は「Nao が選んだ ID」。DB は、それを `place_id` とは別の列 `sheet_place_id` にも持つ。定期の処理は `place_id` だけを新しい ID に置き換え（S-06）、`sheet_place_id` は変えない。取り込みは、テーブルの値が `sheet_place_id` と違う店（Nao が選び直した店）にだけ place_id を書き、そのとき座標と取得日時も消す（別の店の座標を残さない）。テーブルを取り込み直しても、定期の処理が置き換えた ID を古い ID に戻さない。
   - **新しい店のキー**は、テーブルの place_id（`sheet_place_id`）。定期の処理が `place_id` を置き換えても、同じ店と見なせる（店が2件に増えない）。Nao が新しい店の place_id を直した（選び直した）ときは、直した ID の店が新しく載り、**テーブルに無くなった店は取り込みが非表示にして、番号を画面に出す**（消さない。旅程表やお気に入りに入っていても壊れない）。
+  - （コードのレビューで決めたこと 2026-12-06、MEDIUM-1）一部だけのテーブル（行を消した・保存が途中だった）で、店がまとめて非表示にならないように、テーブルに無い表示中の店があれば取り込みは止まり、店の番号を出す（検査 `visible_shops_not_in_table`）。非表示にしてよいときだけ、Nao が `--hide-missing` を付けて流し直す（新しい店の place_id を選び直したときは、これを付ける）。既に非表示の店は数えないので、同じテーブルの取り込み直しは止まらない。`--data --places` では、書く前の確かめで、移行データの店の行がすべてテーブルにあることも確かめる（載せない店も行は消さずに非表示に `1` を書く。`pnpm migrate:places` は消した旧番号の行を戻す）。
 - **理由**: テーブルは個人データを含まない（店の番号・店名・CID・place_id）が、入力の移行データが Nao の PC にだけあり、テーブルを直すのも Nao の PC なので、同じ場所で動かすのがいちばん手間が少ない。Worker で動かす案と違い、攻撃の的になる入口が増えない。Text Search Pro の約 200 件は無料の枠（月 5,000 件）に収まる。
 - **比べた案**:
   - Claude の作業環境で動かす（キーは登録のフォームで渡す）: 店の一覧を作業環境に渡し、できたテーブルを Nao の PC に戻す手間がかかる。T13 の残り（数件で `googleMapsUri` の形を確かめる）にはこちらを使う。
@@ -198,7 +199,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
   1. **一時のテーブル**: 店の確認のテーブルの行を `_sheet`（旧番号の店: 番号・place_id・決めたか・非表示）と `_sheet_new`（新しい店: place_id・店名・紹介文・非表示）と `_sheet_tags`（新しい店の place_id・タグの名前）に入れる（`--places` のときだけ）。
   2. **検査**: `_import_guard` のテーブルに、検査ごとの列を `CHECK (列 = 0)` で作り、違反の数を入れる。列の名前が失敗の理由になる。
      - `--data`: `ids_collide_with_new_rows`（同じ番号で作成日時が違う行）・`deleted_rows_would_revive`（DB に無く、番号の記録がその番号以上）・`db_has_rows_without_marker`（印が無いのに行がある）・`db_is_synthetic`。合成データ（S-07）は前の2つを外す。
-     - `--places`: `db_not_migrated`（`--data` を一緒に流さないのに、印が `migration` でない）・`shops_missing_for_table`（テーブルの旧番号の店が DB に無い）・`new_shop_place_id_taken`（新しい店の place_id が、テーブルの旧番号の店の `place_id` か `sheet_place_id` と同じ、または、ほかの新しい店の `place_id` と同じ）・`place_id_taken_by_other_shop`（選び直した place_id が、選び直さないほかの店の `place_id` か `sheet_place_id` と同じ。入れ替えは通す）・`unknown_tag_names`（DB と移行データのどちらのタグにも無い名前）・`tag_name_not_unique`（同じ名前のタグが2つ）。
+     - `--places`: `db_not_migrated`（`--data` を一緒に流さないのに、印が `migration` でない）・`shops_missing_for_table`（テーブルの旧番号の店が DB に無い）・`new_shop_place_id_taken`（新しい店の place_id が、テーブルの旧番号の店の `place_id` か `sheet_place_id` と同じ、または、ほかの新しい店の `place_id` と同じ）・`place_id_taken_by_other_shop`（選び直した place_id が、選び直さないほかの店の `place_id` か `sheet_place_id` と同じ。入れ替えは通す）・`unknown_tag_names`（DB と移行データのどちらのタグにも無い名前）・`tag_name_not_unique`（同じ名前のタグが2つ）・`visible_shops_not_in_table`（テーブルに無い表示中の店。`--hide-missing` のときは作らない。2026-12-06 のコードのレビューで足した）。
   3. **番号の記録を上げる文**（`--data` で要るときだけ。レポートの「新しい番号の振り始め − 1」まで。記録の行が無ければ `INSERT`。S-04）。行を入れる前に置く。
   4. **`--data`**: 親から子の順に upsert: タグ → 店 → ユーザー → 旅程表 → 店とタグの組 → 旅程表の店 → お気に入り。
      - 旧番号の行: `INSERT … ON CONFLICT(id) DO UPDATE SET <移行データにある列> WHERE <テーブル>.updated_at <= excluded.updated_at`（新しいサイトで変わった行は上書きしない。S-04）。店の座標と取得日時、place_id、`sheet_place_id`、非表示、表示順は SET に入れない（place_id と非表示は店の確認のテーブルから、表示順は最初の取り込みのときだけ旧番号を入れる）。
@@ -206,7 +207,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
   5. **`--places`**（S-05）:
      - 旧番号の店: まず `_sheet` に「選び直した」印を付ける（place_id を決めた行のうち、テーブルの値が DB の `sheet_place_id` と違うもの）。印の付いた店の `place_id` と `sheet_place_id` をいったん NULL にしてから（2つの店の ID を入れ替えたときに、一意の索引に途中で当たらないように）、テーブルの値を書く。同じ文で、座標・取得日時・問い合わせ日時・確認の結果を NULL にする。非表示は全部の行でテーブルの値を書く。更新日時は変えない（R-01）。
      - 新しい店: `sheet_place_id` がテーブルの place_id と同じ店があれば、店名・紹介文・非表示を書く（変わったときだけ更新日時も）。無ければ足す（`place_id` と `sheet_place_id` はテーブルの値、表示順は今の最大値の続き、作成日時と更新日時は今の時刻）。タグの組をテーブルのとおりにそろえる（足りない組を足し、テーブルから消した組を消す）。
-     - テーブルに無くなった店（DB の店のうち、番号が `_sheet` に無く、`sheet_place_id` が `_sheet_new` に無いもの）: 非表示にする（S-05。取り込みの後の画面に番号を出す）。
+     - テーブルに無くなった店（DB の店のうち、番号が `_sheet` に無く、`sheet_place_id` が `_sheet_new` に無いもの）: 非表示にする（S-05。取り込みの後の画面に番号を出す）。表示中の店があれば、`--hide-missing` が無いと検査 `visible_shops_not_in_table` で止まる。
   6. `db_meta` に `dataset = migration` を書く（合成データは `synthetic`）。
   7. 一時のテーブルと `_import_guard` を消す。
 - ユーザーのメールアドレスは文に入れない（FR-011）。移行データの `email` は読まない。

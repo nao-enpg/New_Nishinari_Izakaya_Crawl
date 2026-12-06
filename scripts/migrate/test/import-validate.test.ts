@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
-import { formatProblems, validateDataInput, validatePlacesTable } from "../lib/import-validate.ts";
+import { checkDatasetShopsInTable, formatProblems, validateDataInput, validatePlacesTable } from "../lib/import-validate.ts";
 import { PLACES_COLUMNS } from "../lib/places-sheet.ts";
 import type { PlacesTable } from "../lib/places-table.ts";
 
@@ -317,5 +317,26 @@ describe("店の確認のテーブル: 止まるとき", () => {
       ]),
     ).join("\n");
     for (const v of ["synthetic-place", "架空酒場", "合成の紹介文", "立ち飲み"]) expect(lines).not.toContain(v);
+  });
+});
+
+describe("店の確認のテーブル: 移行データの店の行が無い（--data --places。レビューの MEDIUM-1）", () => {
+  it("移行データの店がすべてテーブルにあれば、問題なし（非表示の行・番号の形が違う行があっても、番号があれば数える）", () => {
+    const rows = [...SHOP_IDS].map((id) => ({ 番号: String(id), 非表示: id === 8 ? "1" : "" }));
+    expect(checkDatasetShopsInTable(placesTable(rows), SHOP_IDS)).toEqual([]);
+    expect(checkDatasetShopsInTable(placesTable([...rows, { 番号: " 9 " }]), SHOP_IDS)).toEqual([]);
+  });
+
+  it("無い店の番号を1行にまとめて出す。行を消さずに非表示に 1 を書くこと・pnpm migrate:places で行が戻ることも出す", () => {
+    const rows = [...SHOP_IDS].filter((id) => id !== 6 && id !== 8).map((id) => ({ 番号: String(id) }));
+    expect(formatProblems(checkDatasetShopsInTable(placesTable([...rows, { 番号: "6.0" }]), SHOP_IDS))).toEqual([
+      "店の確認のテーブル: 移行データの店の行が無い（番号 6, 8）。pnpm migrate:places を流し直すと行が戻る。載せないときも、行は消さずに非表示に 1 を書く",
+    ]);
+  });
+
+  it("無い店が 20 より多ければ、最初の 20 と残りの数を出す", () => {
+    const ids = new Set(Array.from({ length: 25 }, (_, i) => i + 1));
+    const [problem] = formatProblems(checkDatasetShopsInTable(placesTable([{ 番号: "1" }]), ids));
+    expect(problem).toContain("（番号 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 ほか 4 件）");
   });
 });

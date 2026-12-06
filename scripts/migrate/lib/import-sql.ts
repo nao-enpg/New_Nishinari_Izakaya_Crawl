@@ -28,8 +28,11 @@ export type ImportInput = {
   marker: ImportMarker;
   /** 移行データ（--data）。レポートからは新しい番号の振り始めだけを使う */
   data?: { dataset: Dataset; report: Pick<DatasetReport, "nextIds"> };
-  /** 店の確認のテーブル（--places）。now は新しい店の作成日時・更新日時に使う取り込みの時刻 */
-  places?: { sheet: PlacesSheet; now: Date };
+  /**
+   * 店の確認のテーブル（--places）。now は新しい店の作成日時・更新日時に使う取り込みの時刻。
+   * hideMissing（--hide-missing）が無ければ、テーブルに無い表示中の店があると止まる（visible_shops_not_in_table）
+   */
+  places?: { sheet: PlacesSheet; now: Date; hideMissing?: boolean };
   /** 合成データ専用の店の値（marker が synthetic で、data があるときだけ） */
   synthetic?: readonly SyntheticShop[];
   /** 最後に、番号の記録を同じ値で書き直す文と、わざと失敗する文を足す（--rehearse-failure） */
@@ -61,7 +64,10 @@ export const DATA_GUARDS = [
 /** 合成データ（db:seed）の検査の列 */
 export const SYNTHETIC_GUARDS = ["db_has_rows_without_marker", "db_is_migration"] as const;
 
-/** --places の検査の列（店の確認のテーブル）。--data と一緒のときは db_not_migrated を外す（印は最後に書くため） */
+/**
+ * --places の検査の列（店の確認のテーブル）。--data と一緒のときは db_not_migrated を外す（印は最後に書くため）。
+ * --hide-missing のときは visible_shops_not_in_table を外す（テーブルに無い表示中の店を、非表示にしてよいと Nao が決めた）
+ */
 export const PLACES_GUARDS = [
   "db_not_migrated",
   "shops_missing_for_table",
@@ -69,6 +75,7 @@ export const PLACES_GUARDS = [
   "place_id_taken_by_other_shop",
   "unknown_tag_names",
   "tag_name_not_unique",
+  "visible_shops_not_in_table",
 ] as const;
 
 /** わざと失敗させる検査の列（--rehearse-failure。いつも作り、ふだんは 0 のまま） */
@@ -186,7 +193,9 @@ export function buildImportStatements(input: ImportInput): string[] {
 
   // 1〜2. 検査のテーブルと一時のテーブル
   const dataGuards: readonly string[] = data ? (migration ? DATA_GUARDS : SYNTHETIC_GUARDS) : [];
-  const placesGuards: readonly string[] = places ? PLACES_GUARDS.filter((g) => !(data && g === "db_not_migrated")) : [];
+  const placesGuards: readonly string[] = places
+    ? PLACES_GUARDS.filter((g) => !(data && g === "db_not_migrated") && !(places.hideMissing && g === "visible_shops_not_in_table"))
+    : [];
   const columns = [...dataGuards, ...placesGuards, REHEARSE_GUARD].map(
     (name) => `"${name}" INTEGER NOT NULL DEFAULT 0 CONSTRAINT "${name}" CHECK ("${name}" = 0)`,
   );
@@ -479,6 +488,8 @@ function sheetStatements(sheet: PlacesSheet): string[] {
 const RESELECTED = `(SELECT "id" FROM "_sheet" WHERE "reselect" = 1)`;
 /** テーブルの旧番号の店（それ以外の DB の店は、新しい店か、テーブルに無くなった店） */
 const SHEET_IDS = `(SELECT "id" FROM "_sheet")`;
+/** テーブルに無くなった店（番号が _sheet に無く、sheet_place_id が _sheet_new に無い店）の条件 */
+const NOT_IN_TABLE = `"id" NOT IN ${SHEET_IDS} AND ("sheet_place_id" IS NULL OR "sheet_place_id" NOT IN (SELECT "place_id" FROM "_sheet_new"))`;
 
 const PLACES_GUARD_SQL: Record<(typeof PLACES_GUARDS)[number], string> = {
   // 移行データを取り込んだ DB にだけ当てる（印が無い・合成データの DB には当てない）
@@ -497,6 +508,9 @@ const PLACES_GUARD_SQL: Record<(typeof PLACES_GUARDS)[number], string> = {
   // 新しい店のタグの名前が DB のタグに無い・同じ名前のタグが2つ以上ある
   unknown_tag_names: `(SELECT count(*) FROM "_sheet_tags" AS "t" WHERE NOT EXISTS (SELECT 1 FROM "tags" AS "g" WHERE "g"."name" = "t"."name"))`,
   tag_name_not_unique: `(SELECT count(*) FROM "_sheet_tags" AS "t" WHERE (SELECT count(*) FROM "tags" AS "g" WHERE "g"."name" = "t"."name") > 1)`,
+  // テーブルに無い表示中の店（取り込むと非表示になる店。一部だけのテーブルで、店がまとめて非表示にならないように。
+  // --hide-missing のときは外す。レビューの MEDIUM-1）。既に非表示の店は数えない（同じテーブルの取り込み直しで止まらない）
+  visible_shops_not_in_table: `(SELECT count(*) FROM "izakayas" WHERE "hidden" = 0 AND ${NOT_IN_TABLE})`,
 };
 
 /**
@@ -506,7 +520,8 @@ const PLACES_GUARD_SQL: Record<(typeof PLACES_GUARDS)[number], string> = {
  * - 新しい店: sheet_place_id をキーにする（テーブルの旧番号の店でない DB の店）。無ければ足し、あれば店名・紹介文・非表示が
  *   変わったときだけ書いて更新日時を取り込みの時刻にする。タグの組はテーブルのとおりにそろえる。place_id は足すときだけ書く
  *   （定期の処理が置き換えた ID を戻さない）。
- * - テーブルに無くなった店は消さずに非表示にする（旅程表とお気に入りを壊さない）。
+ * - テーブルに無くなった店は消さずに非表示にする（旅程表とお気に入りを壊さない）。--hide-missing が無ければ、表示中の店が
+ *   テーブルに無いと検査（visible_shops_not_in_table）で止まるので、この文が書くのは --hide-missing のときだけ。
  */
 function placesStatements(guards: readonly string[], now: string): string[] {
   const at = quote(now);
@@ -522,7 +537,7 @@ function placesStatements(guards: readonly string[], now: string): string[] {
     `INSERT INTO "izakayas" ("name", "description", "sort_order", "hidden", "place_id", "sheet_place_id", "created_at", "updated_at") SELECT "n"."name", "n"."description", (SELECT COALESCE(max("sort_order"), 0) FROM "izakayas") + row_number() OVER (ORDER BY "n"."line"), "n"."hidden", "n"."place_id", "n"."place_id", ${at}, ${at} FROM "_sheet_new" AS "n" WHERE NOT EXISTS (SELECT 1 FROM "izakayas" AS "i" WHERE "i"."sheet_place_id" = "n"."place_id" AND ${ownRow}) ORDER BY "n"."line"`,
     `DELETE FROM "izakaya_tags" WHERE "izakaya_id" IN (SELECT "i"."id" FROM "izakayas" AS "i" JOIN "_sheet_new" AS "n" ON "n"."place_id" = "i"."sheet_place_id" WHERE ${ownRow}) AND NOT EXISTS (SELECT 1 FROM "izakayas" AS "i" JOIN "_sheet_tags" AS "t" ON "t"."place_id" = "i"."sheet_place_id" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE "i"."id" = "izakaya_tags"."izakaya_id" AND "g"."id" = "izakaya_tags"."tag_id")`,
     `INSERT INTO "izakaya_tags" ("izakaya_id", "tag_id") SELECT "i"."id", "g"."id" FROM "_sheet_tags" AS "t" JOIN "izakayas" AS "i" ON "i"."sheet_place_id" = "t"."place_id" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE ${ownRow} ON CONFLICT DO NOTHING`,
-    `UPDATE "izakayas" SET "hidden" = 1 WHERE "hidden" = 0 AND "id" NOT IN ${SHEET_IDS} AND ("sheet_place_id" IS NULL OR "sheet_place_id" NOT IN (SELECT "place_id" FROM "_sheet_new"))`,
+    `UPDATE "izakayas" SET "hidden" = 1 WHERE "hidden" = 0 AND ${NOT_IN_TABLE}`,
   ];
 }
 
