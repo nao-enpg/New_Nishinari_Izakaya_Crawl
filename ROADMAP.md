@@ -9,7 +9,7 @@
 - **対応表の書き方**: 現行仕様台帳の項目は、要件か差分台帳の ID に対応させる。差分台帳の ID は要件に対応させる。X 表の ID は「作らない」と書く。C-017 のように設定だけのものは「設定済み」と書く。番号の無い項目は、「ファイル名『節の見出し』」と、箇条の書き出しか表の1列目で指す（例: i18n.md「直書きの文言」『Welcome to DEEP OSAKA』）。`docs/legacy/README.md` と `docs/legacy/source/` は材料で、対応表の対象ではない。
 - 根拠: 現行仕様台帳 [docs/legacy/](docs/legacy/README.md)、差分台帳 [docs/deviations.md](docs/deviations.md)、工程計画 [docs/plan.md](docs/plan.md)。外部の準備の番号（T1 など）は [docs/STATUS.md](docs/STATUS.md) の「終わっていないこと」の番号。
 
-**状態**: 未着手 · 作業中（specify の後に変え、「spec」列にディレクトリを書く）· 完了（マージした PR で変える。マージの後の確認の結果は [docs/staging-checks.md](docs/staging-checks.md)）
+**状態**: 未着手 · 作業中（specify の後に変え、「spec」列にディレクトリとブランチを書く。ブランチ名は `feat/f3-auth-mypage` の形。CLAUDE.md の「ブランチとコミットメッセージ」。F1・F2 は前の決まりで `claude/busy-turing-qetrqu`）· 完了（マージした PR で変える。マージの後の確認の結果は [docs/staging-checks.md](docs/staging-checks.md)）
 
 | ID | 機能 | 意図 | 範囲の境界（含む／ほかの機能に回す） | 依存 | 状態 | spec |
 | --- | --- | --- | --- | --- | --- | --- |

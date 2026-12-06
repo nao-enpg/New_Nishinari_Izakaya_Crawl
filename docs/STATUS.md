@@ -89,6 +89,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | T13 の残り: Text Search (New) の候補の `googleMapsUri` には CID が入る（一般の語2つ・候補 10 件のすべてが `maps.google.com/?cid=<数字>&g_mp=…` の形）。place_id の付与は、plan の S-05 のとおり CID の一致で自動で確かめる。キーは作業環境の設定の Network secrets に、ヘッダー `X-Goog-Api-Key` で入れた（`Authorization` だと 401） | [research.md](../specs/002-data-migration/research.md) S-05 |
 | 2026-12-06 | F2 の関門1を通過: チェックリストの 22 項目を Nao が全部 ok にした（Claude が各項目を根拠と照らし合わせ、CHK016 の抜け〈spec の FR-048・SC-004 に紹介文と place_id が無い〉を直してから写した）。analyze は CRITICAL 0・HIGH 0 | [checklists/review.md](../specs/002-data-migration/checklists/review.md) |
 | 2026-12-06 | 会話と文書では「表」と言わず「テーブル」と言う（旅程表・表示・表記・対応表などはそのまま。差分台帳の「A 表」〜「X 表」の名前も今はそのまま） | CLAUDE.md |
+| 2026-12-06 | ブランチ名は `種類/内容`（機能は `feat/f3-auth-mypage` の形）、コミットの件名は `種類: 内容`（内容は日本語。機能のブランチでは `F3:` などでもよい）。作業環境が付ける `claude/…` はセッションの作業用で、規則どおりの名前への push は Nao が許可する。機能のブランチは ROADMAP の「spec」列に書いた名前のもの（前の「specify を始めたセッションのブランチ」をやめる）。F1・F2 は `claude/busy-turing-qetrqu` のまま、F3 から。Cloudflare 準備のセッションが取り次いだ案を Nao が承認 | CLAUDE.md の「ブランチとコミットメッセージ」 |
 
 ## 終わっていないこと
 
@@ -191,7 +192,7 @@ T15 の手順（テイクアウトで保存済みリストの CSV を作り、`p
 
 ## 再開のしかた
 
-- **ブランチ**: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）、`poc/staging`（T12・T13 の試作。main を取り込んで staging にだけ出す。T14 もここに足す）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（Nao が GitHub の画面で消す）。
+- **ブランチ**（名前の付け方は CLAUDE.md の「ブランチとコミットメッセージ」）: `main`（本線）、`poc/local`（技術検証 a〜g・d の試作）、`poc/ui`（技術検証 h の画面試作）、`poc/staging`（T12・T13 の試作。main を取り込んで staging にだけ出す。T14 もここに足す）。試作のブランチは本線には入れない。ほかに残っているブランチは消してよい（Nao が GitHub の画面で消す）。
 - **クラウドセッション**は environment「new_nishinari_izakaya_crawl」で始める（Google と Cloudflare の公式ドキュメント、Qiita、Zenn、shadcn のレジストリに届く）。CLAUDE.md の「この作業環境での注意」も読む。
 - **この作業環境での注意**（CLAUDE.md に無いもの）
   - リポジトリは浅く clone され、main だけを追跡する。ほかのブランチを push・pull するときは、fetch の対象に足す。
