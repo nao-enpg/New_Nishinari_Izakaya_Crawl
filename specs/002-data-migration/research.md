@@ -239,7 +239,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 - `workers/app.ts` に `scheduled` を足し、`workers/location-refresh.ts` の処理を呼ぶ（技術検証 a で同居できると確かめ済み）。`wrangler.jsonc` の `env.staging` と `env.production` に `triggers.crons` を足す（最上位と `env.e2e` には置かない）。
 - D1 は `env.DB` を直接使う（Prisma を使わない。Prisma の読み込みの CPU を避けるため）。1回の流れ: (1) 30 日を過ぎた座標を消す `UPDATE`、(2) 対象の店を選ぶ `SELECT … LIMIT 10`、(3) 店ごとに Google に問い合わせる（順に。並べない）、(4) 店ごとに1つの `UPDATE` で結果を書く（座標・取得日時・問い合わせ日時・確認の結果を1つの文で。place_id の置き換えは、ほかの店の `place_id` と `sheet_place_id` に同じ ID が無いときだけ置き換える `CASE` を同じ文に入れる）。1つの店の文が失敗しても、ほかの店の文は書かれる（S-06）。D1 への問い合わせは1回で最大 12。
 - キー（Workers の secret `PLACES_SERVER_KEY`。手元は `.dev.vars`）が無いときは、(1) だけを行い、キーが無いことをログに出して終わる（失敗にしない）。
-- `PLACES_SERVER_KEY` の型は、`workers/env.d.ts` で「無いこともある文字列」として自前で宣言する（`wrangler types` は secret の型を `.dev.vars` から読むので、CI では現れない。wrangler の設定の `secrets.required` は、キーが無い環境でも動かす決まり〈FR-034〉と合わないので使わない）。
+- `PLACES_SERVER_KEY` の型は、`workers/env.d.ts` で「無いこともある文字列」として自前で宣言する。生成された `Env` には足さず、別の型（`PlacesServerKeyEnv`）にして、読む側で文字列かを確かめる（`.dev.vars` があると `wrangler types` が「必ずある文字列」として足し、`Env` に足した「無いこともある」とぶつかるため。2026-12-06 の実装で確かめた）（`wrangler types` は secret の型を `.dev.vars` から読むので、CI では現れない。wrangler の設定の `secrets.required` は、キーが無い環境でも動かす決まり〈FR-034〉と合わないので使わない）。
 - ログは1行の JSON: `type: "scheduled"`、`job: "location-refresh"`、件数（対象・取得・place_id の置き換え・見つからない・失敗・消した座標・書けなかった店）、上限で止めたか、見つからない店・置き換えられなかった店・失敗した店・書けなかった店の番号、`ms`。座標・店名・place_id・キーは出さない（FR-035）。architecture.md 8 節の「件数と合否だけ」を「件数・合否・店の番号」に直す（R-16）。
 - 日時（今の時刻）と `fetch` は引数で受け取り、テストで差し替える。
 

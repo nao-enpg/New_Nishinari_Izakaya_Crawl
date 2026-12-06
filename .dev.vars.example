@@ -1,0 +1,3 @@
+# 手元で `pnpm dev` を動かすときの secret の例。.dev.vars という名前で写して値を入れる（.dev.vars は git が無視する）。
+# 値は無くてよい（無ければ、座標の定期の更新は古い座標を消すだけで終わる）。
+PLACES_SERVER_KEY=

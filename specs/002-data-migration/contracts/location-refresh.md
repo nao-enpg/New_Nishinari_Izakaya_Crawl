@@ -10,7 +10,7 @@
 | staging | `23 * * * *`（毎時 23 分。UTC） | T24 で Nao が入れる（Cloudflare のダッシュボード） |
 | production | `23 * * * *` | T26（P7 の前） |
 
-- 型: `PLACES_SERVER_KEY` は `workers/env.d.ts` で `PLACES_SERVER_KEY?: string` と宣言する（`wrangler types` は secret を `.dev.vars` から読むので CI では現れない。`secrets.required` は使わない。research.md R-09）。
+- 型: `PLACES_SERVER_KEY` は `workers/env.d.ts` の `PlacesServerKeyEnv` で `PLACES_SERVER_KEY?: string` と宣言する（生成された `Env` とは別の型。`wrangler types` は secret を `.dev.vars` から読むので CI では現れない。`secrets.required` は使わない。research.md R-09）。
 
 ## 1回の処理
 

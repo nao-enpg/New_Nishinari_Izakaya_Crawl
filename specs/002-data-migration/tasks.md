@@ -75,20 +75,21 @@ description: "Task list for F2 データ層と移行"
   - コードのファイルは直さない（関門1の前なので。`scripts/migrate/lib/google-maps-url.ts` のコメントは T048 で直す）。
   - 結果（2026-12-06）: 入る。候補 10 件のすべてが `https://maps.google.com/?cid=<10 進の数字>&g_mp=<…>` の形。今の `extractCid` で取り出せる。plan は直さずに進める。
   - `cid=` が入らなかったら、ここで止まる。S-05 の代わり（全部の店を「要確認」にして候補とリンクを並べる）で進めてよいかを Nao に聞き、plan と contracts/izakaya-places-table.md を直してから Phase 4（US2）に進む。
-- [ ] T004 [P] テイクアウトの突き合わせの道具を消す（research.md S-08）。
+- [X] T004 [P] テイクアウトの突き合わせの道具を消す（research.md S-08）。
   - 消すもの: `scripts/migrate/match-takeout.ts`・`scripts/migrate/lib/takeout.ts`・`scripts/migrate/lib/match.ts`・`scripts/migrate/test/takeout-and-match.test.ts`。
   - `scripts/migrate/run-local.ts` を直す: テイクアウトの CSV を受け取らず、旧 DB の書き出しと移行データの作成だけにする。
   - README は T066 で直す。
-- [ ] T005 [P] `prisma.config.ts` に `datasource.url` を足す（research.md R-02）。
+- [X] T005 [P] `prisma.config.ts` に `datasource.url` を足す（research.md R-02）。
   - 既定は `file:./prisma/dev.db`。環境変数 `PRISMA_DIFF_DATABASE_URL` があればそれを使う。
   - `.gitignore` に `prisma/dev.db*` を足す。
   - `pnpm exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script` の出力が空でないことを確かめる（CLAUDE.md）。
-- [ ] T006 [P] テストの設定に、マイグレーションを前もって当てない2つ目の D1 `MIGRATION_TEST_DB` を足す（research.md R-04）。
+- [X] T006 [P] テストの設定に、マイグレーションを前もって当てない2つ目の D1 `MIGRATION_TEST_DB` を足す（research.md R-04）。
   - `vitest.config.ts` の miniflare の設定に足す。
   - `test/env.d.ts` に型を足す。
   - `test/apply-migrations.ts` は今のまま `DB` にだけ当てる。
-- [ ] T007 [P] サーバー用キーの型と例を置く（research.md R-09）。
+- [X] T007 [P] サーバー用キーの型と例を置く（research.md R-09）。
   - `workers/env.d.ts` に `PLACES_SERVER_KEY?: string` を宣言する。
+  - 実装で分かったこと: 生成された `Env` には足さず、別の型 `PlacesServerKeyEnv` にした（`.dev.vars` があると `wrangler types` が「必ずある文字列」として足し、ぶつかるため。research.md R-09）。
   - それが `tsconfig` の対象に入ることを確かめる。
   - `.dev.vars.example` に `PLACES_SERVER_KEY=` の行を置く（値は空。`.gitignore` は既に `!.dev.vars.example`）。
 

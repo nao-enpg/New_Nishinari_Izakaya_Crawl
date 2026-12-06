@@ -29,9 +29,9 @@ export type Dataset = {
     id: number;
     name: string;
     description: string | null;
-    /** 旧「Google Mapで見る」の URL（残すかは C-004 で決める） */
+    /** 旧「Google Mapで見る」の URL。DB には入れない（C-004・FR-006）。店の確認のテーブルで、Nao が確かめるリンクに使う */
     legacyUrl: string | null;
-    /** 保存済みリストとの突き合わせ（match-takeout.ts）と、place_id の照合に使う */
+    /** place_id の照合（pnpm migrate:places）に使う。DB には入れない（FR-006） */
     cid: string | null;
     createdAt: string;
     updatedAt: string;
