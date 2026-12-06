@@ -61,8 +61,8 @@
 | 無い | 問い合わせない | `null` | なし |
 | 形が違う | 問い合わせない | `null` | `__Host-session` を消す |
 | 正しい形で、行が無い・期限切れ・ユーザーが無い | 読む（1文） | `null` | `__Host-session` を消す |
-| 有効で、`expires_at` が今 + 29 日より後 | 読む（1文） | `{ id, name }` | なし |
-| 有効で、`expires_at` が今 + 29 日以前 | 読む（1文）＋延長（1文） | `{ id, name }` | `__Host-session`（同じ ID、`Max-Age=2592000`） |
+| 有効で、`expires_at` が今 + 29 日と同じか後 | 読む（1文） | `{ id, name }` | なし |
+| 有効で、`expires_at` が今 + 29 日より前 | 読む（1文）＋延長（1文） | `{ id, name }` | `__Host-session`（同じ ID、`Max-Age=2592000`） |
 
 - 読み取りの文: `SELECT users.id, users.name, sessions.expires_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id_hash = ? AND sessions.expires_at > ?`。
 - 延長の文は条件つき（`AND expires_at < <今 + 29 日>`）で、同時の要求でも書くのは1回。

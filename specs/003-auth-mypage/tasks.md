@@ -95,19 +95,19 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for Foundational（前半。先に書き、失敗することを確かめる）
 
-- [ ] T005 [P] セッションの決まりのテストを書く `test/auth/session-rules.test.ts`（research.md R-03、data-model.md の `sessions.id_hash`・`sessions.expires_at` と 3 の `__Host-session`）。
+- [X] T005 [P] セッションの決まりのテストを書く `test/auth/session-rules.test.ts`（research.md R-03、data-model.md の `sessions.id_hash`・`sessions.expires_at` と 3 の `__Host-session`）。
   - 定数: 30 日、延長の境目の 29 日、削除の 1,000 件、`login.pending` の 10 分。
   - セッション ID: 43 文字の base64url で、毎回違う。ハッシュは SHA-256 の16進の 64 文字。
   - Cookie の値の形 `^[A-Za-z0-9_-]{43}$` の判定（合わない値、長さの違う値、記号）。
   - 延長の要否: `expires_at` が「今 + 29 日」より前なら延ばす。境目の前と後。
   - Cookie の文字列: 作るとき（`Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`）と、消すとき（`Max-Age=0`）。
-- [ ] T006 [P] 戻り先の確かめのテストを書く `test/auth/return-to.test.ts`（contracts/session.md の「戻り先の確かめ」のテーブルの全部の行、research.md R-10）。`/profile.data?locale=en`、エンコードした `//`、2,048 文字の境目を含む。
+- [X] T006 [P] 戻り先の確かめのテストを書く `test/auth/return-to.test.ts`（contracts/session.md の「戻り先の確かめ」のテーブルの全部の行、research.md R-10）。`/profile.data?locale=en`、エンコードした `//`、2,048 文字の境目を含む。
   - ドット区間で `//` になる値（`/.//evil.example`・`/..//evil.example`・`/%2e//evil.example`・`/a/..//evil.example`）がトップになる（URL として正規化すると `//evil.example` になり、外のサイトへ移せるため）。
-- [ ] T007 [P] 名前の決まりのテストを書く `test/auth/name-rules.test.ts`（data-model.md の 7 の `users.name`、research.md R-15）。
+- [X] T007 [P] 名前の決まりのテストを書く `test/auth/name-rules.test.ts`（data-model.md の 7 の `users.name`、research.md R-15）。
   - 更新: 空・空白だけは失敗。保存する値（入力どおり。前後の空白も含む）が 50 書記素なら通り、51 なら失敗。前後の空白を含めて 51 になる値は失敗。
   - 家族の絵文字（ZWJ でつないだもの）と、「か」と結合する濁点を、それぞれ1と数える。
   - Google の名前から作るとき: 前後の空白を除き、空なら「名前が無い」、50 書記素を超えたら先頭の 50 書記素（書記素の途中で切らない）。
-- [ ] T008 [P] CSRF の確かめのテストを書く `test/csrf.test.ts`（contracts/http.md の「CSRF の確かめ」のテーブルの全部の行、research.md R-17）。GET・HEAD は確かめない。`Origin: null`、URL でない `Origin`、ポートの違うオリジンを含む。
+- [X] T008 [P] CSRF の確かめのテストを書く `test/csrf.test.ts`（contracts/http.md の「CSRF の確かめ」のテーブルの全部の行、research.md R-17）。GET・HEAD は確かめない。`Origin: null`、URL でない `Origin`、ポートの違うオリジンを含む。
 - [ ] T009 [P] 公開鍵の持ち方のテストを書く `test/auth/firebase-keys.test.ts`（contracts/session.md の「公開鍵の置き場」、research.md R-07）。`fetch` と時刻を差し替える。
   - 資料: `git show origin/poc/local:test/fixtures/firebase/google-securetoken-certs-2026-11-14.json` で、Google の公開の証明書（公開の値）だけを `test/fixtures/firebase/` に写す。試作の `test-key-*.pem`・`test-cert-*.pem`（テストだけの秘密鍵と証明書）は写さない（research.md R-21・R-23。鍵の組はテストの中で作る）。
   - `max-age` の間は取り直さない。`max-age` が無ければ 1 時間。
@@ -124,10 +124,10 @@ description: "Task list for F3 認証とマイページ"
 
 ### Implementation for Foundational（前半）
 
-- [ ] T011 [P] セッションの決まりを作る `app/lib/auth/session-rules.ts`（T005 を通す。定数・延長の判定・ID とハッシュ〈WebCrypto〉・Cookie の文字列。data-model.md の `sessions.id_hash`・`sessions.expires_at`）。
-- [ ] T012 [P] 戻り先の確かめを作る `app/lib/auth/return-to.ts`（T006 を通す。サーバーとブラウザの両方で使う純粋な関数）。返す値（正規化した後のパスとクエリ）にも、`/` で始まり `//`・`/\` で始まらないことを当て直す。
-- [ ] T013 [P] 名前の決まりを作る `app/lib/auth/name-rules.ts`（T007 を通す。`Intl.Segmenter`。data-model.md の 7 の `users.name`）。
-- [ ] T014 [P] CSRF の確かめを作る `workers/csrf.ts`（T008 を通す。`isSameOriginRequest(request)`）。
+- [X] T011 [P] セッションの決まりを作る `app/lib/auth/session-rules.ts`（T005 を通す。定数・延長の判定・ID とハッシュ〈WebCrypto〉・Cookie の文字列。data-model.md の `sessions.id_hash`・`sessions.expires_at`）。
+- [X] T012 [P] 戻り先の確かめを作る `app/lib/auth/return-to.ts`（T006 を通す。サーバーとブラウザの両方で使う純粋な関数）。返す値（正規化した後のパスとクエリ）にも、`/` で始まり `//`・`/\` で始まらないことを当て直す。
+- [X] T013 [P] 名前の決まりを作る `app/lib/auth/name-rules.ts`（T007 を通す。`Intl.Segmenter`。data-model.md の 7 の `users.name`）。
+- [X] T014 [P] CSRF の確かめを作る `workers/csrf.ts`（T008 を通す。`isSameOriginRequest(request)`）。
 - [ ] T015 公開鍵の置き場を作る `app/lib/auth/firebase-keys.server.ts`（T009 を通す。試作 `origin/poc/local` の同じ名前のファイルを引き継いでよい）。
 - [ ] T016 ID トークンの確かめを作る `app/lib/auth/verify-id-token.server.ts`（T010 を通す。T015 の後）。jose の `jwtVerify` に、jose が確かめないもの（未来の `iat`・`auth_time`、`aud` が文字列、`sub` の長さ、`sign_in_provider`、`identities["google.com"][0]` の形）を足す。
 - [ ] T017 [P] Firebase の設定を読む関数を作る `app/lib/auth/firebase-config.server.ts`（data-model.md の 8 の `FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`・`FIREBASE_API_KEY`）。
