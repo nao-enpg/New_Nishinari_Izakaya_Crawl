@@ -36,7 +36,7 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
 - **期限切れのセッションの削除**（R-20）: F2 の定期の処理と同じ Cron（毎時 23 分）に同居させる。
 - **Free プランと費用**: 上限に当たりそうなものは無い（R-22）。F3 は要求の中で Prisma の client を使わない（R-05。Worker の大きさと起動の時間を F4 の plan で見積もる）。Firebase は 0 円。
 
-技術の比較と決定は [research.md](research.md)。**関門1の選択 S-01〜S-03 は、Nao の承認待ち**（下の「Selections for Gate 1」）。
+技術の比較と決定は [research.md](research.md)。**関門1の選択 S-01〜S-03 は、2026-12-06 に Nao が全部おすすめどおり承認した**（下の「Selections for Gate 1」）。
 
 成果物は、Opus のサブエージェントの独立したレビュー（指摘は高 1・中 9・低 15）を反映した。指摘と直した先は research.md の最後の「レビューで直したこと」。
 
@@ -94,7 +94,7 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
 | V. Bilingual ja/en | 合格 | F3 の文言は辞書の訳語（現行のキーを引き継ぐ。新しい文言は実装の中で日英の文案を出し、Nao が承認）。ログイン・ログアウト・誘導・名前の更新の後の言語を保つ（戻り先・フォームの `action` に `?locale=`。FR-031）。E2E で日本語と英語を確かめる |
 | VI. Test Coverage | 合格 | ドメインロジック（確かめ・期限・戻り先・名前・アプリ内ブラウザ・CSRF・中継）の単体テストを実装より前に置く（tasks で）。紐付け・セッション・名前の更新・削除の処理は workerd のローカルの D1 で結合テストし、`batch()` の途中の失敗で巻き戻ることを確かめる。名前の更新とログアウトは、他人と未ログインで変わらないことを確かめる。US1〜US6 の主なシナリオごとに E2E。テスト用ログインが staging と本番のビルドに無いことを、検査の道具とそのテストと CI とデプロイで確かめる（R-21・R-23） |
 | Technology & Platform | 合格 | 構成は憲法のテーブルのまま（Firebase Authentication と jose と D1 の自前のセッション）。依存は `firebase` 13.4.0 を足す（理由は R-24）。CPU・外部への問い合わせ・Worker の大きさを見積もった（R-22）。Workers Free の上限に当たりそうなものは無い。F3 は要求の中で Prisma の client を使わない（R-05。Worker の大きさは F4 の plan で見積もる）。architecture.md の直すところを R-25 に書いた（同じ PR で v0.4 にする） |
-| Workflow & Gates | 判定待ち | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-03）は Nao の承認待ち。チェックリスト（`/speckit-checklist`）と analyze はこれから |
+| Workflow & Gates | 判定待ち | spec の `Input` に ROADMAP の ID がある。関門1の選択（S-01〜S-03）は 2026-12-06 に Nao が承認した。チェックリスト（`/speckit-checklist`）と analyze はこれから |
 
 **Post-design re-check（Phase 1 の後）**: 合格。contracts と data-model で新しく決めたことは、上の I〜VI の根拠に含めた。違反は無い。
 
@@ -105,7 +105,7 @@ Google でログインし、旧ユーザーは旧サイトの自分（番号・�
 
 ## Selections for Gate 1
 
-**Nao の承認待ち**。中身と比べた案は [research.md](research.md)。
+**2026-12-06 に Nao が全部おすすめどおり承認した**。中身と比べた案は [research.md](research.md)。承認を受けて、差分台帳（v0.12）の C-001・C-013・D-029 を直した。
 
 | ID | 選択 | おすすめ |
 | --- | --- | --- |
