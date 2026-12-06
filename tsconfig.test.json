@@ -6,6 +6,7 @@
     "workers/**/*",
     "worker-configuration.d.ts",
     "test/**/*",
+    "scripts/lib/redefine-guard.ts",
     "scripts/migrate/lib/dataset-types.ts",
     "scripts/migrate/lib/import-sql.ts",
     "scripts/migrate/lib/import-verify.ts",

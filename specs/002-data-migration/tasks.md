@@ -483,22 +483,25 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T062 [P] [US5] マイグレーションの結合テストを書く `test/db/migrations.test.ts`（workerd。FR-046、research.md R-04・R-13 の「マイグレーション」）。
+- [X] T062 [P] [US5] マイグレーションの結合テストを書く `test/db/migrations.test.ts`（workerd。FR-046、research.md R-04・R-13 の「マイグレーション」）。
   - 合成データを入れた D1 に、すべてのマイグレーションを当てた後の件数と `foreign_key_check`。
   - `test/helpers/migrate-to.ts` で、決まった文を付けた試しの作り直し（テストの中だけの SQL）を当てる。行の数・子の行が指す親・番号の記録（消した番号を使わない）が保たれる。
   - 決まった文が無いと、番号の記録が戻る。参照の壊れがあると、決まった文で失敗する。
-- [ ] T063 [P] [US5] 旅程表の削除のテストを書く `test/db/plan-deletion.test.ts`（workerd。FR-044・SC-003、data-model.md の「関係（参照）」）。
+  - （実装の記録）試しの作り直しは、旅程表のテーブルを DB の今の定義（`sqlite_master`）から作り直す SQL（Prisma が作るのと同じ形）。決まった文は `scripts/lib/redefine-guard.ts` の定数を使う。Phase 2 で作った決まった文と道具で、書いたときから通った（F2 では作り直しのマイグレーションを足さないため）。
+- [X] T063 [P] [US5] 旅程表の削除のテストを書く `test/db/plan-deletion.test.ts`（workerd。FR-044・SC-003、data-model.md の「関係（参照）」）。
   - 旅程表の店から旅程表の順に、1つのまとまりで消える。
   - 途中の失敗で何も残らない。
   - 持ち主でないユーザーの番号では、旅程表の店も旅程表も1件も消えない。
   - 注: 関数はユーザーの番号を必ず受け取るので、未ログインの場合はこの関数では起きない。未ログインで消せないことは、F5 の画面のテストで確かめる（憲法 VI）。
+  - （実装の記録）途中の失敗は、テストの中だけのトリガー（旅程表 1 の削除を止める）で起こす。子の文に持ち主の条件が無い版で、持ち主でない番号のテストが落ちることを確かめた。
 
 ### Implementation for User Story 5
 
-- [ ] T064 [US5] 旅程表の削除を書く `app/lib/plan-deletion.server.ts`（`deletePlan(db, { planId, userId })`。T063 が通ること）。
+- [X] T064 [US5] 旅程表の削除を書く `app/lib/plan-deletion.server.ts`（`deletePlan(db, { planId, userId })`。T063 が通ること）。
   - 2つの文を1つの `batch()` で流す。
   - 両方の文に、持ち主の条件（data-model.md の `plans.user_id`）を付ける。
   - 旅程表の店の文は `plan_items.plan_id IN (SELECT id FROM plans WHERE id = ? AND user_id = ?)`。
+  - （実装の記録）返す値は `{ deleted: boolean }`（旅程表の文が1行消したか）。番号が整数でなければ、文を流さずに止める。
 
 **Checkpoint**: 後の機能がスキーマを変えるときの手順とテストの道具がそろった
 
