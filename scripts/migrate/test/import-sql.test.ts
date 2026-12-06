@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset } from "../lib/dataset.ts";
-import { DATA_GUARDS, PLACES_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile } from "../lib/import-sql.ts";
+import { DATA_GUARDS, PLACES_GUARDS, SYNTHETIC_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile, type SyntheticShop } from "../lib/import-sql.ts";
 import type { PlacesSheet } from "../lib/places-sheet.ts";
 
 const NEXT_IDS = { users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 };
@@ -378,5 +378,76 @@ describe("--places の書き込み（research.md R-05 の 5、data-model.md）",
     const rehearse = buildPlaces({ rehearseFailure: true });
     expect(rehearse.at(-2)).toBe('UPDATE "sqlite_sequence" SET "seq" = "seq"');
     expect(rehearse.at(-1)).toBe('INSERT INTO "_import_guard" ("rehearse_failure") VALUES (1)');
+  });
+});
+
+describe("合成データ（research.md S-07。pnpm db:seed）", () => {
+  const SYN_NEXT = { users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 };
+  const shop = (izakayaId: number, extra: Partial<SyntheticShop> = {}): SyntheticShop => ({
+    izakayaId,
+    placeId: `synthetic-place-${String(izakayaId).padStart(4, "0")}`,
+    hidden: false,
+    location: null,
+    ...extra,
+  });
+  const buildSynthetic = (synthetic: SyntheticShop[]) =>
+    buildImportStatements({ marker: "synthetic", data: { dataset: clone(), report: { nextIds: SYN_NEXT } }, synthetic });
+
+  it("検査は印の2つだけ（生き返りとぶつかりの検査を外す）で、番号と作成日時の一時のテーブルを作らない", () => {
+    const statements = buildSynthetic([shop(1)]);
+    expect(statements[0]).toContain('"db_has_rows_without_marker"');
+    expect(statements[0]).toContain('"db_is_migration"');
+    for (const guard of DATA_GUARDS.filter((g) => !(SYNTHETIC_GUARDS as readonly string[]).includes(g))) {
+      expect(statements[0]).not.toContain(`"${guard}"`);
+    }
+    expect(statements.some((x) => x.includes('"_data_keys"'))).toBe(false);
+  });
+
+  it("合成の行はいつも上書きし（更新日時を比べない）、店の表示順も元に戻す", () => {
+    const upserts = buildSynthetic([]).filter((x) => x.includes("ON CONFLICT (\"id\") DO UPDATE"));
+    expect(upserts.length).toBeGreaterThan(0);
+    for (const u of upserts) expect(u).not.toContain('"updated_at" <= excluded."updated_at"');
+    const shopUpsert = upserts.find((x) => x.startsWith('INSERT INTO "izakayas"'))!;
+    expect(shopUpsert).toContain('"sort_order" = excluded."sort_order"');
+    // 移行データでは、表示順は最初に入れるときだけ
+    expect(build().find((x) => x.startsWith('INSERT INTO "izakayas"'))).not.toContain('"sort_order" = excluded."sort_order"');
+  });
+
+  it("place_id は、いったん NULL にしてから書き、店の確認のテーブルで選んだ ID も同じ値にする。更新日時は変えない", () => {
+    const statements = buildSynthetic([shop(1), shop(7, { placeId: null, hidden: true })]);
+    const clear = indexOf(statements, /^UPDATE "izakayas" SET "place_id" = NULL, "sheet_place_id" = NULL WHERE "id" IN \(1, 7\)$/);
+    const write1 = indexOf(statements, /^UPDATE "izakayas" SET "place_id" = 'synthetic-place-0001', "sheet_place_id" = 'synthetic-place-0001', "hidden" = 0, /);
+    const write7 = indexOf(statements, /^UPDATE "izakayas" SET "place_id" = NULL, "sheet_place_id" = NULL, "hidden" = 1, /);
+    expect(clear).toBeGreaterThan(indexOf(statements, /^INSERT INTO "izakayas"/));
+    expect(write1).toBeGreaterThan(clear);
+    expect(write7).toBeGreaterThan(clear);
+    expect(statements[write1]).toContain('"place_id_status" = NULL, "location_checked_at" = NULL');
+    for (const x of statements.filter((y) => y.startsWith('UPDATE "izakayas"'))) expect(x).not.toContain("updated_at");
+    expect(indexOf(statements, /^INSERT INTO "db_meta"/)).toBeGreaterThan(write7);
+  });
+
+  it("緯度・経度・取得日時は1つの文で3つを書き、同じ座標で同じ古さの区分なら書かない（FR-005）", () => {
+    const fetchedAt = new Date("2026-12-05T03:00:00.000Z");
+    const after = new Date("2026-11-16T03:00:00.000Z");
+    const statements = buildSynthetic([
+      shop(1, { location: { lat: 34.6485, lng: 135.5012, fetchedAt, keep: { after, atOrBefore: null } } }),
+      shop(6),
+    ]);
+    const write = statements.find((x) => x.startsWith('UPDATE "izakayas" SET "lat" = 34.6485'))!;
+    expect(write).toBe(
+      `UPDATE "izakayas" SET "lat" = 34.6485, "lng" = 135.5012, "location_fetched_at" = '2026-12-05T03:00:00.000+00:00' WHERE "id" = 1` +
+        ` AND NOT ("lat" IS 34.6485 AND "lng" IS 135.5012 AND "location_fetched_at" IS NOT NULL AND "location_fetched_at" > '2026-11-16T03:00:00.000+00:00')`,
+    );
+    expect(statements).toContain(`UPDATE "izakayas" SET "lat" = NULL, "lng" = NULL, "location_fetched_at" = NULL WHERE "id" = 6`);
+  });
+
+  it("合成データに無い店・同じ店が2つ・有限でない座標・移行データの印・--data 無しでは、文を作らずに止まる", () => {
+    expect(() => buildSynthetic([shop(3)])).toThrow(/izakayas の 3: /);
+    expect(() => buildSynthetic([shop(1), shop(1)])).toThrow(/izakayas の 1: /);
+    const nan = { lat: Number.NaN, lng: 135.5, fetchedAt: new Date(), keep: { after: null, atOrBefore: null } };
+    expect(() => buildSynthetic([shop(1, { location: nan })])).toThrow(/izakayas の 1: /);
+    expect(() =>
+      buildImportStatements({ marker: "migration", data: { dataset: clone(), report: { nextIds: NEXT_IDS } }, synthetic: [shop(1)] }),
+    ).toThrow();
   });
 });

@@ -14,6 +14,8 @@
     "test:e2e": "playwright test --project=chromium",
     "screenshots": "playwright test --project=screenshots",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/seed/seed.ts",
+    "db:reset": "node scripts/seed/reset.ts",
     "prisma:generate": "prisma generate",
     "deploy:staging": "scripts/deploy.sh staging",
     "deploy:production": "scripts/deploy.sh production",

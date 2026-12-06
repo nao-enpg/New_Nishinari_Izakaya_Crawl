@@ -443,27 +443,31 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T058 [P] [US4] 合成データの結合テストを書く `test/db/seed.test.ts`（workerd。contracts/checks-and-seed.md の「テスト」）。
+- [X] T058 [P] [US4] 合成データの結合テストを書く `test/db/seed.test.ts`（workerd。contracts/checks-and-seed.md の「テスト」）。
   - US4 の受け入れシナリオ 1〜3。SC-008。
   - 2回で同じ。座標の日時は2回目で変えない。
   - 合成の行を消したり変えたりしても戻る。
   - `migration` の印の DB と、印が無く行がある DB で止まる。
   - 合成データのどの店も、`izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at` が「3つとも有る」か「3つとも無い」（FR-005。research.md R-01）。
-- [ ] T059 [P] [US4] 合成データのコマンドのテストを書く `scripts/seed/test/seed.test.ts`（Node。US4 の 4）。
+  - （実装の記録）文は `scripts/seed/seed-sql.ts` の `buildSeedStatements(now)`（`pnpm db:seed` が書くファイルと同じ）。15 日後に入れると、古さの区分が変わった店（20 日を過ぎた店）だけ取得日時を入れ直すことも確かめる。仮の実装（合成データ専用の値を書かない）で、特徴・元に戻る・区分の3つのテストが落ちることを確かめた。
+- [X] T059 [P] [US4] 合成データのコマンドのテストを書く `scripts/seed/test/seed.test.ts`（Node。US4 の 4）。
   - `--remote` を作らない。
   - `CLOUDFLARE_ENV` が `staging`・`production` なら止まる。
   - `db:reset` が消すのは、最上位（`nishinari-next-local`）の手元の D1 だけ。
+  - （実装の記録）部品は `scripts/seed/lib/local-d1.ts`。コマンドを一時のディレクトリで起こし、引数と `CLOUDFLARE_ENV` で wrangler を起こす前に止まり、何も作らないことを確かめる。手元の D1 のファイルの名前（miniflare と同じ計算）と、消すのがそのファイルと `-wal`・`-shm` だけであることも確かめる。
 
 ### Implementation for User Story 4
 
-- [ ] T060 [US4] 取り込みの SQL に、合成データの扱いを足す `scripts/migrate/lib/import-sql.ts`（research.md S-07、R-05）。
+- [X] T060 [US4] 取り込みの SQL に、合成データの扱いを足す `scripts/migrate/lib/import-sql.ts`（research.md S-07、R-05）。
   - `db_meta.value` は `synthetic`。
   - 生き返りとぶつかりの検査を外す。
   - 合成データ専用の値を書く: `izakayas.place_id`・`izakayas.hidden`・`izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at`（data-model.md）。
-- [ ] T061 [US4] 合成データのコマンドを書く（T058 と T059 が通ること）。
+  - （実装の記録）`ImportInput.synthetic`（`SyntheticShop`）。place_id をいったん NULL にしてから書き、`izakayas.sheet_place_id` も同じ値にし、`izakayas.place_id_status`・`izakayas.location_checked_at` を消す。座標は、緯度・経度が同じで取得日時が同じ古さの区分なら書かない（2回目で変えない）。合成データは店の表示順（`izakayas.sort_order`）も元に戻す。単体のテストは `scripts/migrate/test/import-sql.test.ts`。
+- [X] T061 [US4] 合成データのコマンドを書く（T058 と T059 が通ること）。
   - `scripts/seed/seed.ts`（`pnpm db:seed`）: `.wrangler/tmp/seed.sql` に書いて、`wrangler d1 execute DB --local --file` で当てる。
   - `scripts/seed/reset.ts`（`pnpm db:reset`）: Node で書く（PowerShell でも動く）。
   - `package.json` に `db:seed` と `db:reset` を足す。
+  - （実装の記録）wrangler を起こす部分は `scripts/seed/lib/run.ts`（Node 自身で wrangler の入口を起こす。shell を使わない）。子のプロセスから `CLOUDFLARE_ENV` とトークンを外し、いつも最上位の手元の D1 に書く。2026-12-06 に作業環境で `pnpm db:reset` → `pnpm db:seed`（2回目）を流し、件数と印、移行データの印の DB で止まることを確かめた。
 
 **Checkpoint**: 手元の D1 に合成データを入れ直せる（F3〜F6 の E2E と撮影の土台）
 

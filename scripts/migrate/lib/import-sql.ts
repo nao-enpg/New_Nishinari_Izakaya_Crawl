@@ -12,6 +12,8 @@
 // - 店の確認のテーブル（--places）は、一時のテーブル（_sheet・_sheet_new・_sheet_tags）に入れてから、SQL の中で DB と比べて書く
 //   （research.md R-05 の 1・2・5、S-05）。--places の検査は、移行データの行を入れた後に UPDATE で数える（CHECK は UPDATE でも効く。
 //   --data と一緒に当てるとき、テーブルの店がまだ DB に無いことで止まらないように）。
+// - 合成データ（pnpm db:seed。research.md S-07）は、同じ文で入れた後に、合成データ専用の値（place_id・非表示・座標）を書く。
+//   生き返りとぶつかりの検査を外し、合成の行はいつも元の値に戻す（新しいサイトで作った、合成データに無い番号の行は残す）。
 //
 // workerd のテスト（test/db/import.test.ts）からも読むので、Node の部品も外の部品も読み込まない。
 
@@ -28,8 +30,24 @@ export type ImportInput = {
   data?: { dataset: Dataset; report: Pick<DatasetReport, "nextIds"> };
   /** 店の確認のテーブル（--places）。now は新しい店の作成日時・更新日時に使う取り込みの時刻 */
   places?: { sheet: PlacesSheet; now: Date };
+  /** 合成データ専用の店の値（marker が synthetic で、data があるときだけ） */
+  synthetic?: readonly SyntheticShop[];
   /** 最後に、番号の記録を同じ値で書き直す文と、わざと失敗する文を足す（--rehearse-failure） */
   rehearseFailure?: boolean;
+};
+
+/**
+ * 合成データ専用の店の値（data-model.md の izakayas.place_id・izakayas.sheet_place_id・izakayas.hidden・izakayas.lat・
+ * izakayas.lng・izakayas.location_fetched_at。research.md S-07）。
+ * - location.fetchedAt: 入れる時刻から決めた取得日時
+ * - location.keep: 今の緯度・経度が同じで、取得日時がこの範囲（after より後、atOrBefore 以前。null は端なし）なら、
+ *   取得日時を書き直さない（2回目で値を変えない。入れる時刻から見て古さの区分が変わったときだけ入れ直す）
+ */
+export type SyntheticShop = {
+  izakayaId: number;
+  placeId: string | null;
+  hidden: boolean;
+  location: { lat: number; lng: number; fetchedAt: Date; keep: { after: Date | null; atOrBefore: Date | null } } | null;
 };
 
 /** --data の検査の列（移行データ）。列の名前が、失敗したときの理由になる */
@@ -118,6 +136,12 @@ function sqlBool(value: boolean): string {
   return value ? "1" : "0";
 }
 
+/** 有限の数（緯度・経度）を書く */
+function sqlReal(value: number): string {
+  if (!Number.isFinite(value)) throw new Error("有限の数でない値");
+  return String(value);
+}
+
 /** 旧 DB の日時（マイクロ秒まで、Z 付き）を、DB の形（ミリ秒まで、+00:00 付き）の文字列にする */
 function sqlLegacyTime(value: string): string {
   return quote(fromLegacyTimestamp(value));
@@ -157,6 +181,7 @@ export function buildImportStatements(input: ImportInput): string[] {
   if (!data && !places) throw new Error("取り込むものが無い（--data か --places が要る）");
   const migration = input.marker === "migration";
   if (places && !migration) throw new Error("店の確認のテーブルは、移行データの DB にだけ取り込む");
+  if (input.synthetic && (migration || !data)) throw new Error("合成データ専用の値は、合成データ（synthetic）の行と一緒にだけ書く");
   const statements: string[] = [];
 
   // 1〜2. 検査のテーブルと一時のテーブル
@@ -175,6 +200,7 @@ export function buildImportStatements(input: ImportInput): string[] {
     );
     // 3〜4. 番号の記録を上げてから、移行データの行を入れる
     statements.push(...dataStatements(data, migration));
+    if (input.synthetic) statements.push(...syntheticStatements(data.dataset, input.synthetic));
   } else {
     statements.push(`INSERT INTO "_import_guard" DEFAULT VALUES`);
   }
@@ -270,14 +296,15 @@ function dataStatements(data: NonNullable<ImportInput["data"]>, migration: boole
     );
   }
   for (const s of dataset.izakayas) {
-    // 表示順は、最初に入れるときだけ旧番号。座標・place_id・非表示は、店の確認のテーブルと定期の処理が書くので触らない
+    // 表示順は、最初に入れるときだけ旧番号（合成データは、いつも旧番号に戻す）。座標・place_id・非表示は、店の確認のテーブルと
+    // 定期の処理が書くので触らない（合成データは syntheticStatements で書く）
     statements.push(
       onRow("izakayas", s.id, () =>
         upsert(
           "izakayas",
           ["id", "name", "description", "sort_order", "created_at", "updated_at"],
           [sqlInt(s.id), sqlString(s.name), sqlNullableString(s.description), sqlInt(s.id), sqlLegacyTime(s.createdAt), sqlLegacyTime(s.updatedAt)],
-          ["name", "description", "created_at", "updated_at"],
+          ["name", "description", ...(migration ? [] : ["sort_order"]), "created_at", "updated_at"],
         ),
       ),
     );
@@ -343,6 +370,57 @@ function dataStatements(data: NonNullable<ImportInput["data"]>, migration: boole
     );
   }
   return statements;
+}
+
+// ---- 合成データ専用の値（research.md S-07） ----
+
+/**
+ * 合成の店の place_id・非表示・座標を、合成データのとおりに書く。更新日時は変えない（R-01）。
+ * - place_id はいったん NULL にしてから書く（E2E などで2つの店の ID を入れ替えていても、一意の索引に途中で当たらないように）。
+ *   店の確認のテーブルで選んだ ID（sheet_place_id）も同じ値にし、確認の結果と問い合わせの日時は消す
+ * - 緯度・経度・取得日時は、いつも1つの文で3つを書く（FR-005）
+ */
+function syntheticStatements(dataset: Dataset, shops: readonly SyntheticShop[]): string[] {
+  const known = new Set(dataset.izakayas.map((s) => s.id));
+  const seen = new Set<number>();
+  for (const shop of shops) {
+    onRow("izakayas", shop.izakayaId, () => {
+      if (!known.has(shop.izakayaId)) throw new Error("合成データ専用の値の店が、合成データの店に無い");
+      if (seen.has(shop.izakayaId)) throw new Error("合成データ専用の値が2つある");
+      return "";
+    });
+    seen.add(shop.izakayaId);
+  }
+  if (shops.length === 0) return [];
+  const ids = shops.map((s) => sqlInt(s.izakayaId)).join(", ");
+  const statements = [`UPDATE "izakayas" SET "place_id" = NULL, "sheet_place_id" = NULL WHERE "id" IN (${ids})`];
+  for (const shop of shops) {
+    statements.push(
+      onRow("izakayas", shop.izakayaId, () => {
+        const placeId = sqlNullableString(shop.placeId);
+        return `UPDATE "izakayas" SET "place_id" = ${placeId}, "sheet_place_id" = ${placeId}, "hidden" = ${sqlBool(shop.hidden)}, "place_id_status" = NULL, "location_checked_at" = NULL WHERE "id" = ${sqlInt(shop.izakayaId)}`;
+      }),
+    );
+  }
+  for (const shop of shops) {
+    statements.push(onRow("izakayas", shop.izakayaId, () => syntheticLocationStatement(shop)));
+  }
+  return statements;
+}
+
+function syntheticLocationStatement(shop: SyntheticShop): string {
+  const id = sqlInt(shop.izakayaId);
+  const location = shop.location;
+  if (location === null) {
+    return `UPDATE "izakayas" SET "lat" = NULL, "lng" = NULL, "location_fetched_at" = NULL WHERE "id" = ${id}`;
+  }
+  const lat = sqlReal(location.lat);
+  const lng = sqlReal(location.lng);
+  // 今の値がそのまま使えるとき（緯度・経度が同じで、取得日時が同じ古さの区分）は書かない
+  const same = [`"lat" IS ${lat}`, `"lng" IS ${lng}`, `"location_fetched_at" IS NOT NULL`];
+  if (location.keep.after !== null) same.push(`"location_fetched_at" > ${quote(toDbDateTime(location.keep.after))}`);
+  if (location.keep.atOrBefore !== null) same.push(`"location_fetched_at" <= ${quote(toDbDateTime(location.keep.atOrBefore))}`);
+  return `UPDATE "izakayas" SET "lat" = ${lat}, "lng" = ${lng}, "location_fetched_at" = ${quote(toDbDateTime(location.fetchedAt))} WHERE "id" = ${id} AND NOT (${same.join(" AND ")})`;
 }
 
 // ---- --places ----

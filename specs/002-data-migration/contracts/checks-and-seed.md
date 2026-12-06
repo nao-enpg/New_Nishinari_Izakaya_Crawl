@@ -37,7 +37,9 @@ pnpm db:reset           # 手元の D1 を消して、マイグレーション�
 
 - 書く先は手元の D1 だけ（wrangler に `--local` だけを付ける。遠隔を指す引数を受け付けない。`CLOUDFLARE_ENV` が `staging`・`production` なら止まる）。`db:reset` が消すのは、`.wrangler/state` の下の最上位（`nishinari-next-local`）の D1 だけ。
 - 中身は `scripts/seed/synthetic.ts` の固定のデータ（移行データと同じ形）と、place_id・座標・非表示（合成データ専用）。取り込みと同じ関数で SQL を作り、`.wrangler/tmp/seed.sql` に書いて `wrangler d1 execute DB --local --file` で当てる。
-- 座標の取得日時は、入れる時刻から決める（新しい・20 日を過ぎた・30 日を過ぎた）。
+- 座標の取得日時は、入れる時刻から決める（新しい・20 日を過ぎた・30 日を過ぎた）。2回目以降は、緯度・経度が同じで、取得日時が入れる時刻から見て同じ古さの区分なら書き直さない（区分が変わったときと、座標を変えたときだけ入れ直す。3つは1つの文で書く。FR-005）。
+- place_id は、店の確認のテーブルで選んだ ID（`sheet_place_id`）にも同じ値を書く（移行データの DB と同じ形にする）。確認の結果（`place_id_status`）と問い合わせの日時は消す。表示順も旧番号に戻す。更新日時は合成データの値（R-01）。
+- `db:reset` の手元の D1 のファイルは `.wrangler/state/v3/d1/miniflare-D1DatabaseObject/<ID>.sqlite`（と `-wal`・`-shm`）。ID は miniflare と同じ計算で、最上位の `database_id` から決める（2026-12-06 に wrangler 4.171 で確かめた。`scripts/seed/lib/local-d1.ts`）。
 - `db_meta` が `migration` の DB、印が無く行がある DB では、何も書かずに止まる（S-07）。2回入れても同じ結果（座標の日時は2回目で変えない）。
 - 合成データでは、消した行の生き返りと番号のぶつかりの検査を外す（E2E や手での試しで合成の行を消したり変えたりしても、`db:seed` で元に戻せる。S-07）。新しいサイトで作った行（合成データに無い番号）は残る。まっさらに戻すときは `db:reset`。
 

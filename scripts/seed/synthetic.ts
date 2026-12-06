@@ -7,7 +7,12 @@
 // - 店名は「架空酒場」、ユーザー名は「合成ユーザー」。place_id は synthetic-place-0001 の形、座標は西成区のあたりの架空の点
 // - 旧 URL と CID は持たない（DB に入れない値。C-004・FR-006）
 
-import { LOCATION_REFRESH_DAYS, LOCATION_VALID_DAYS } from "../../app/lib/izakaya-rules.ts";
+import {
+  LOCATION_REFRESH_DAYS,
+  LOCATION_VALID_DAYS,
+  locationExpiryCutoff,
+  locationRefreshCutoff,
+} from "../../app/lib/izakaya-rules.ts";
 import type { Dataset, DatasetReport } from "../migrate/lib/dataset-types.ts";
 
 /** 座標の古さ。取得日時は、入れる時刻から決める（locationFetchedAt） */
@@ -26,6 +31,16 @@ const DAY_MS = 86_400_000;
 export function locationFetchedAt(age: LocationAge, now: Date): Date {
   const days = { fresh: 1, over20: LOCATION_REFRESH_DAYS + 1, over30: LOCATION_VALID_DAYS + 1 }[age];
   return new Date(now.getTime() - days * DAY_MS);
+}
+
+/**
+ * 古さの区分の範囲（入れる時刻から見て）。今の取得日時がこの範囲（after より後、atOrBefore 以前。null は端なし）なら、
+ * 2回目の db:seed で取得日時を書き直さない（scripts/migrate/lib/import-sql.ts の SyntheticShop）
+ */
+export function locationAgeRange(age: LocationAge, now: Date): { after: Date | null; atOrBefore: Date | null } {
+  if (age === "fresh") return { after: locationRefreshCutoff(now), atOrBefore: null };
+  if (age === "over20") return { after: locationExpiryCutoff(now), atOrBefore: locationRefreshCutoff(now) };
+  return { after: null, atOrBefore: locationExpiryCutoff(now) };
 }
 
 const user = (n: number, created: string, updated = created) => ({

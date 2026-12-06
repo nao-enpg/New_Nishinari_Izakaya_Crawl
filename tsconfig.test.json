@@ -10,6 +10,7 @@
     "scripts/migrate/lib/import-sql.ts",
     "scripts/migrate/lib/import-verify.ts",
     "scripts/migrate/lib/places-sheet.ts",
+    "scripts/seed/seed-sql.ts",
     "scripts/seed/synthetic.ts"
   ],
   "compilerOptions": {
