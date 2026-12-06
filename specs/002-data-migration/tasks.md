@@ -658,3 +658,10 @@ T037 scripts/migrate/lib/wrangler.ts
 - Phase の区切りで検査を流し、コミットして push する
 - （Nao）（CI）のタスクで止まり、頼むことを Nao に伝える
 - マージの後の確認（staging）は quickstart.md の 6
+
+---
+
+## Phase 9: Convergence
+
+- [X] T072 `scripts/migrate/README.md` に、本番（P7）の取り込みの流す順（`--check` → `--rehearse-failure` → 取り込み。対象の名前の打ち直し、トークンの作り直し、取り込みの前の移行データの作り直し）を書く per FR-023 (partial)
+  - 実装: README の 3 に「流す順（本番。P7）」を足した（移行データの作り直し・テーブルの使い回し・トークンの作り直し・`--check` → `--rehearse-failure` → 取り込み・印の無い DB に行があるときの扱い・片付け）。2回目の converge で残りは 0 件（Converged）。

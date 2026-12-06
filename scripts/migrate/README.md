@@ -162,6 +162,25 @@ pnpm migrate:import staging --data --places                            # 取り�
 - 時々 `pnpm migrate:import <対象> --check` を流すと、place_id の確認で問題のある店（Google に無い・ほかの店とぶつかる）の数と番号が出る。
 - 手元で試すときは、合成の移行データ（`node scripts/seed/write-synthetic-dataset.ts`。実データがあるときは止まる）で `pnpm migrate:import local --data` を流す。
 
+### 流す順（本番。P7）
+
+本番の D1 への最初の取り込みも、staging と同じ順で、対象を `production` にして流す（本番の Worker とマイグレーションを main から出した後）。
+
+1. 旧 DB から書き出し直し、移行データを作り直す（`pnpm migrate:local`。staging の後に旧 DB が変わっていないかを、レポートの件数で確かめる）。
+2. 店の確認のテーブルは、staging で使ったもの（`.migration/izakaya-places.csv`）をそのまま使う。直したら `pnpm migrate:places` を流し直す。
+3. トークンを作り直す（上の「Cloudflare の API トークンを作る」。staging のものは期限が切れているはず）。
+4. 次を順に流す。どれも、確かめのために対象の名前（`production`）を打ち直す。
+
+```powershell
+pnpm migrate:import production --check                                    # 何も書かずに確かめる。DB の印は「なし」、行は 0 件のはず
+pnpm migrate:import production --data --places --rehearse-failure         # 失敗の練習（1回）
+pnpm migrate:import production --data --places                            # 取り込む。突き合わせがすべて「一致」になること
+```
+
+- `--check` か取り込みが「印の無い DB に行がある」で止まったら、取り込みの前に本番でログインした・試しに書いた行がある。何も書かれていないので、Claude に相談する。
+- 取り込んだ後は、下の「4. 片付け」をする（`dataset-report.json` も、P7 の突き合わせが済んだら消してよい）。
+- 公開の後に店を足す・非表示を変えるときは、`pnpm migrate:import production --places` だけを使う（`specs/002-data-migration/quickstart.md` の 7）。
+
 ## 4. 片付け
 
 使い終わった `.migration/` のファイルを消す。
