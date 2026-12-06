@@ -105,36 +105,36 @@ description: "Task list for F2 データ層と移行"
 
 ### Tests for Foundational（先に書き、失敗することを確かめる）
 
-- [ ] T008 [P] マイグレーションの検査のテストを書く `scripts/test/check-migrations.test.ts`（Node。FR-047・SC-007。contracts/checks-and-seed.md の「テスト」）。一時のディレクトリのスキーマとマイグレーションで、次を確かめる。
+- [X] T008 [P] マイグレーションの検査のテストを書く `scripts/test/check-migrations.test.ts`（Node。FR-047・SC-007。contracts/checks-and-seed.md の「テスト」）。一時のディレクトリのスキーマとマイグレーションで、次を確かめる。
   - 正しいもので通る。
   - スキーマだけを変えると、項目 4 で失敗する。
   - `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true` を付けると、項目 1（と 4）で失敗する。
   - `DROP TABLE` だけで決まった文が無いと、項目 6 で失敗する。参照の検査だけ、または番号の記録の文だけでも失敗する。
   - 決まった文がそろえば通る。
   - `ON DELETE CASCADE` があると、項目 5 で失敗する。
-- [ ] T009 [P] 禁止の検査のテストを書く `scripts/test/check-forbidden.test.ts`（Node）。`scripts/check-forbidden.sh` を一時のディレクトリで動かし、次を確かめる。
+- [X] T009 [P] 禁止の検査のテストを書く `scripts/test/check-forbidden.test.ts`（Node）。`scripts/check-forbidden.sh` を一時のディレクトリで動かし、次を確かめる。
   - 失敗するもの: `migrations/*.sql` の `ON DELETE CASCADE`・`ON DELETE SET NULL`、スキーマの `onDelete:`・`onUpdate:` の `NoAction` 以外、`$transaction`。
   - `NoAction` だけなら通る（contracts/checks-and-seed.md）。
-- [ ] T010 [P] デプロイの手順のテストを足す `test/node/wrangler-config.test.ts`。`scripts/deploy.sh` について、次を確かめる（contracts/checks-and-seed.md の「デプロイの後の参照の確かめ」）。
+- [X] T010 [P] デプロイの手順のテストを足す `test/node/wrangler-config.test.ts`。`scripts/deploy.sh` について、次を確かめる（contracts/checks-and-seed.md の「デプロイの後の参照の確かめ」）。
   - D1 のマイグレーションの後、`wrangler deploy` の前に、`PRAGMA foreign_key_check` を `--remote --json` で流す。
   - 結果に行があれば止まる。
-- [ ] T011 [P] 表示と座標の有効の決まりのテストを書く `test/izakaya-rules.test.ts`（FR-004・FR-030、research.md R-10）。
+- [X] T011 [P] 表示と座標の有効の決まりのテストを書く `test/izakaya-rules.test.ts`（FR-004・FR-030、research.md R-10）。
   - 一覧などに出す店: `hidden` と `place_id` の組み合わせ。
   - 座標が有効: 取得日時の 30 日の境目の前と後、取得日時が無いとき。
   - 座標を取り直す店: 20 日、前の問い合わせから1日。
   - 定数の値（30 日・20 日・1日・10 店）。
   - Prisma の `where` の形と、1行の判定の関数が同じ結果になること。
-- [ ] T012 [P] Google の店の情報の呼び出し口のテストを書く `test/google-places.test.ts`（workerd。FR-036、research.md R-08、contracts/location-refresh.md の「呼び出し口」）。
+- [X] T012 [P] Google の店の情報の呼び出し口のテストを書く `test/google-places.test.ts`（workerd。FR-036、research.md R-08、contracts/location-refresh.md の「呼び出し口」）。
   - 送るもの: 送り先の URL、`X-Goog-Api-Key`・`X-Goog-FieldMask` の値、`languageCode=ja`、`locationRestriction` と `locationBias`、`pageSize`。
   - 状態コードから結果の種類（`not_found`・`quota`・`denied`・`invalid`・`timeout`・`other`）への対応。
   - 5秒の時間切れ。
   - 差し替えた `fetch` を `this` なしで呼ぶこと。
   - 結果に、キー・応答の本文・URL が入らないこと。
-- [ ] T013 [P] 日時の往復のテストを書く `test/db/datetime.test.ts`（research.md R-01）。
+- [X] T013 [P] 日時の往復のテストを書く `test/db/datetime.test.ts`（research.md R-01）。
   - D1 に書く日時の形: `+00:00` 付きの ISO 8601、ミリ秒まで。マイクロ秒の入力はミリ秒に切り捨てる。
   - Prisma（`app/lib/db.server.ts` の入口）で書いた日時と、SQL で書いた日時が、互いに読めて同じ値になる。
   - 文字列の大小が時刻の前後と一致する。
-- [ ] T014 [P] 合成データのテストを書く `scripts/seed/test/synthetic.test.ts`（Node。FR-040・FR-041。contracts/checks-and-seed.md の「合成データが含むもの」）。
+- [X] T014 [P] 合成データのテストを書く `scripts/seed/test/synthetic.test.ts`（Node。FR-040・FR-041。contracts/checks-and-seed.md の「合成データが含むもの」）。
   - 合成データが、移行データの形（`scripts/migrate/lib/dataset.ts` の `Dataset`）に合う。
   - FR-040 の特徴の行がすべてある。
   - Google アカウントの ID が `synthetic-user-0001` の形、place_id が `synthetic-place-0001` の形。
@@ -142,7 +142,7 @@ description: "Task list for F2 データ層と移行"
 
 ### Implementation for Foundational
 
-- [ ] T015 スキーマを書く `prisma/schema.prisma`（research.md R-01・S-01）。
+- [X] T015 スキーマを書く `prisma/schema.prisma`（research.md R-01・S-01）。
   - 仮の `Tag` のモデルを消す。
   - 次のテーブルと列を、data-model.md のとおりに書く（型・NULL・既定・一意・索引・`@@map`・`@map`）。
     - `izakayas`: `izakayas.id`・`izakayas.name`・`izakayas.description`・`izakayas.sort_order`・`izakayas.hidden`・`izakayas.place_id`・`izakayas.sheet_place_id`・`izakayas.place_id_status`・`izakayas.lat`・`izakayas.lng`・`izakayas.location_fetched_at`・`izakayas.location_checked_at`・`izakayas.created_at`・`izakayas.updated_at`
@@ -155,42 +155,44 @@ description: "Task list for F2 データ層と移行"
     - `db_meta`: `db_meta.key`・`db_meta.value`
   - 関係は、すべて `onDelete: NoAction, onUpdate: NoAction`。
   - `pnpm exec prisma generate` が通ることを確かめる。
-- [ ] T016 最初のマイグレーションを作る `migrations/0001_init.sql`（research.md R-02）。
+- [X] T016 最初のマイグレーションを作る `migrations/0001_init.sql`（research.md R-02）。
   - `pnpm exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script -o migrations/0001_init.sql` で作る。
   - 確かめること:
     - 出力に `CREATE TABLE` がある。
     - `REFERENCES` がすべて `ON DELETE NO ACTION ON UPDATE NO ACTION`。
     - `AUTOINCREMENT` がある。
   - `pnpm exec wrangler d1 migrations apply DB --local` で当たることを確かめる。
-- [ ] T017 マイグレーションの検査を作る `scripts/check-migrations.ts`（research.md R-03・R-04、contracts/checks-and-seed.md の項目 1〜6）。
+- [X] T017 マイグレーションの検査を作る `scripts/check-migrations.ts`（research.md R-03・R-04、contracts/checks-and-seed.md の項目 1〜6）。
   - R-04 の決まった文は、このファイルに1つの定数として置く。
+  - 実装で分かったこと: workerd のテスト（T062）も同じ定数を読み込めるように、外の部品を読み込まない `scripts/lib/redefine-guard.ts` に置き、このファイルはそれを読み込む（research.md R-04）。
   - 一時の DB は OS の一時のディレクトリに作り、終わったら消す。
   - T008 が通ることを確かめる。
-- [ ] T018 [P] 禁止の検査に足す `scripts/check-forbidden.sh`（T009 が通ること）。
+- [X] T018 [P] 禁止の検査に足す `scripts/check-forbidden.sh`（T009 が通ること）。
   - `migrations/*.sql` の `ON DELETE CASCADE`・`ON DELETE SET NULL`。
   - スキーマの `onDelete:`・`onUpdate:` の `NoAction` 以外。
-- [ ] T019 CI を新しい検査に替える。
+  - 実装で分かったこと: 今の検査は、`app`・`workers`・`scripts`・`test` のどれかが無いと、`$transaction` が見つかっても通っていた（grep が「無いディレクトリ」で終了コード 2 を返し、パイプの結果が偽になるため）。あるディレクトリだけを渡すように直した（T009 で見つけた）。
+- [X] T019 CI を新しい検査に替える。
   - `.github/workflows/ci.yml` の `scripts/check-migrations.sh` の行を `node scripts/check-migrations.ts` にする（`prisma generate` の後）。
   - `scripts/check-migrations.sh` を消す。
   - ほかに `check-migrations.sh` を指すところ（CLAUDE.md など）は T067 で直す。
-- [ ] T020 [P] `scripts/deploy.sh` に、マイグレーションの後の参照の確かめを足す（T010 が通ること）。
+- [X] T020 [P] `scripts/deploy.sh` に、マイグレーションの後の参照の確かめを足す（T010 が通ること）。
   - 結果に行があれば、テーブルの名前と行の番号だけを出して止まる。
-- [ ] T021 [P] 表示と座標の有効の決まりを書く `app/lib/izakaya-rules.ts`（research.md R-10、T011 が通ること）。
+- [X] T021 [P] 表示と座標の有効の決まりを書く `app/lib/izakaya-rules.ts`（research.md R-10、T011 が通ること）。
   - 対象の列: data-model.md の `izakayas.hidden`・`izakayas.place_id`・`izakayas.location_fetched_at`・`izakayas.location_checked_at`。
   - 定数（30 日・20 日・1日・10 店）は、ここの1か所にだけ置く。
-- [ ] T022 [P] Google の店の情報の呼び出し口を書く `app/lib/google-places.ts`（`searchText` と `getPlace`。research.md R-08、T012 が通ること）。
+- [X] T022 [P] Google の店の情報の呼び出し口を書く `app/lib/google-places.ts`（`searchText` と `getPlace`。research.md R-08、T012 が通ること）。
   - 外の部品を読み込まない。
   - 受け取った `fetch` は、変数に取り出してから呼ぶ。
-- [ ] T023 [P] 日時の形の関数と、Prisma の入口を書く（T013 が通ること）。
+- [X] T023 [P] 日時の形の関数と、Prisma の入口を書く（T013 が通ること）。
   - `app/lib/db-datetime.ts`: D1 に書く日時の形にする関数。取り込み・合成データ・定期の処理が使う。research.md R-01。
   - `app/lib/db.server.ts`: 要求ごとに `PrismaClient` と `PrismaD1` を作る入口。F3〜F6 が使う。research.md R-14。
-- [ ] T024 [P] 合成データを書く `scripts/seed/synthetic.ts`（FR-040・FR-041、contracts/checks-and-seed.md。T014 が通ること）。
+- [X] T024 [P] 合成データを書く `scripts/seed/synthetic.ts`（FR-040・FR-041、contracts/checks-and-seed.md。T014 が通ること）。
   - 中身: 移行データと同じ形の固定のデータと、合成データ専用の値（place_id・座標の取得日時の決め方・非表示）。
   - 座標の取得日時は、入れる時刻から決める（新しい・20 日を過ぎた・30 日を過ぎた）。
-- [ ] T025 マイグレーションを途中の版まで当てる道具を書く `test/helpers/migrate-to.ts`（research.md R-04、contracts/checks-and-seed.md の最後の節）。
+- [X] T025 マイグレーションを途中の版まで当てる道具を書く `test/helpers/migrate-to.ts`（research.md R-04、contracts/checks-and-seed.md の最後の節）。
   - `migrateTo(db, n)` と `migrateRest(db)` を作り、`MIGRATION_TEST_DB` に使う。
   - 道具のテストは US5 の T062 で書く。
-- [ ] T026 Foundational の区切りの検査を流す。
+- [X] T026 Foundational の区切りの検査を流す。
   - `node scripts/check-migrations.ts`・`pnpm check:forbidden`・`pnpm typecheck`・`pnpm test`・`pnpm build`。
   - コミットして push する。
 

@@ -2,7 +2,8 @@
   "extends": "./tsconfig.json",
   "include": [
     "scripts/**/*.ts",
-    "test/node/**/*.ts"
+    "test/node/**/*.ts",
+    "app/lib/izakaya-rules.ts"
   ],
   "compilerOptions": {
     "composite": true,

@@ -185,7 +185,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
   DROP TABLE "_fk_guard";
   ```
 
-  （後ろの文は、生成した SQL の最後の `PRAGMA defer_foreign_keys=OFF;` の後に置く。`PRAGMA foreign_keys=OFF/ON` の行は、トランザクションの中では何もしないので残してよい。決まった文は `scripts/check-migrations.ts` と同じ場所に1つの定数として置き、CI はその文字列と比べる。）
+  （後ろの文は、生成した SQL の最後の `PRAGMA defer_foreign_keys=OFF;` の後に置く。`PRAGMA foreign_keys=OFF/ON` の行は、トランザクションの中では何もしないので残してよい。決まった文は1つの定数として置き、CI はその文字列と比べる。実装では、workerd のテスト〈T062〉も同じ定数を読み込めるように、外の部品を読み込まない `scripts/lib/redefine-guard.ts` に置いた〈`scripts/check-migrations.ts` はそれを読み込む〉。）
 - CI（R-03 の 6）: `DROP TABLE` を含むファイルは、先頭に番号の記録を取っておく文、その後ろに戻す文と参照の検査があること。無ければ失敗し、この節を示す。
 - ローカルの D1 のテスト（FR-046）: 合成データを入れた DB にすべてのマイグレーションを順に当て、各テーブルの行の数と `PRAGMA foreign_key_check` が空であることを確かめる。テストの前に当てるマイグレーションとは別に、**途中の版まで当ててから行を入れ、残りを当てる道具**（`test/helpers/migrate-to.ts`。マイグレーションを当てない2つ目の D1 を、テストの設定にだけ置く）を F2 で作る。作り直しのマイグレーションを足す機能は、この道具でその直前の版に合成の行を入れてから当て、行の数・参照・番号の記録（作り直しの後も、消した番号を使わない）を確かめる。F2 では作り直しが無いので、最初のマイグレーションの後に合成データを入れて確かめる。
 - CLAUDE.md の「D1 のマイグレーション」の節を、この手順に書き直す（実装で）。
@@ -231,7 +231,7 @@ F2 の plan で決めることを、比べた案と理由つきで並べる。
 - `app/lib/google-places.ts` に1つにまとめる。外の部品を読み込まない純粋な TypeScript にして、Worker（定期の処理）と Node（place_id の付与の道具）の両方から使う。HTTP は `fetch` を引数で受け取れるようにし、テストで差し替える。受け取った `fetch` は、いったん変数に取り出してから呼ぶ（`input.fetch(…)` の形で呼ぶと、workerd では `this` が違って「Illegal invocation」になる）。
 - 関数: `searchText`（Text Search (New)。`textQuery`・`locationRestriction`・`languageCode=ja`。項目 `places.id,places.googleMapsUri`。`pageSize` は 5）と、`getPlace`（Place Details (New)。項目 `id,location`）。キーは `X-Goog-Api-Key` のヘッダーで送り、URL に載せない。項目の指定は `X-Goog-FieldMask`。
 - 時間切れは5秒（`AbortSignal.timeout`）。呼び出し口の中ではやり直さない（定期の処理は次の回、道具は次の実行でやり直す）。
-- 結果は型で分ける: 成功（値）、`not_found`（404・`NOT_FOUND`）、`quota`（429・`RESOURCE_EXHAUSTED`）、`denied`（403。キーの制限・課金の無効）、`invalid`（400）、`timeout`、`other`（5xx・解釈できない応答）。応答の本文とキーは、どの結果にも入れない（ログに出さないため）。
+- 結果は型で分ける: 成功（値）、`not_found`（404・`NOT_FOUND`）、`quota`（429・`RESOURCE_EXHAUSTED`）、`denied`（403。キーの制限・課金の無効。実装では 401〈キーが無効。T002 で `Authorization` のヘッダーで送ったときに返った〉も `denied` にした）、`invalid`（400）、`timeout`、`other`（5xx・解釈できない応答）。応答の本文とキーは、どの結果にも入れない（ログに出さないため）。
 - 旧版（Places API (Legacy)）は使わない（FR-039）。
 
 ### R-09 定期の処理の作り

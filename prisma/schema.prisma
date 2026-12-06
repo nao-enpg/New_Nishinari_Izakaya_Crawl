@@ -1,3 +1,10 @@
+// D1 のスキーマ（specs/002-data-migration の data-model.md・research.md R-01・S-01）。
+// - テーブルと列の名前は旧 DB と同じ snake_case（@@map・@map）。番号は AUTOINCREMENT（消した番号を使わない。S-04）
+// - 関係は、すべて onDelete: NoAction, onUpdate: NoAction（連鎖削除を使わない。憲法 II）。消すときは子から親の順に batch() で消す
+// - CHECK の制約は使わない（Prisma のスキーマに書けず、テーブルの作り直しで消えるため。R-01）
+// - 日時は +00:00 付きの ISO 8601 の文字列（SQL で書くときは app/lib/db-datetime.ts の toDbDateTime）
+// - 変えたら、マイグレーションを足す（prisma migrate diff。CLAUDE.md の「D1 のマイグレーション」）
+
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
@@ -8,7 +15,123 @@ datasource db {
   provider = "sqlite"
 }
 
+/// 店
+model Izakaya {
+  id                Int          @id @default(autoincrement())
+  name              String
+  description       String?
+  sortOrder         Int          @map("sort_order")
+  hidden            Boolean      @default(false)
+  /// 今使う Google の店の ID。定期の処理が新しい ID に置き換える（FR-031）
+  placeId           String?      @unique @map("place_id")
+  /// 店の確認のテーブルで Nao が選んだ place_id。取り込みだけが書く（S-05）
+  sheetPlaceId      String?      @unique @map("sheet_place_id")
+  /// place_id の確認の結果（not_found・conflict）。問題が無ければ NULL（S-06）
+  placeIdStatus     String?      @map("place_id_status")
+  /// 緯度・経度・取得日時は、3つとも有るか3つとも無い。取得から 30 日まで（FR-005、C-007）
+  lat               Float?
+  lng               Float?
+  locationFetchedAt DateTime?    @map("location_fetched_at")
+  /// 定期の処理が最後に Google に問い合わせた日時（S-06）
+  locationCheckedAt DateTime?    @map("location_checked_at")
+  createdAt         DateTime     @map("created_at")
+  updatedAt         DateTime     @map("updated_at")
+  tags              IzakayaTag[]
+  planItems         PlanItem[]
+  favorites         Favorite[]
+
+  @@map("izakayas")
+}
+
+/// タグ
 model Tag {
-  id   Int    @id @default(autoincrement())
-  name String
+  id        Int          @id @default(autoincrement())
+  name      String
+  sortOrder Int          @map("sort_order")
+  createdAt DateTime     @map("created_at")
+  updatedAt DateTime     @map("updated_at")
+  izakayas  IzakayaTag[]
+
+  @@map("tags")
+}
+
+/// 店とタグの組
+model IzakayaTag {
+  izakayaId Int     @map("izakaya_id")
+  tagId     Int     @map("tag_id")
+  izakaya   Izakaya @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tag       Tag     @relation(fields: [tagId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([izakayaId, tagId])
+  @@index([tagId])
+  @@map("izakaya_tags")
+}
+
+/// ユーザー。メールアドレスとパスワードは持たない（C-018・D-X05）。ログインにだけ要る列は F3 で足す
+model User {
+  id        Int        @id @default(autoincrement())
+  name      String
+  /// Google アカウントの ID（旧 DB の authentications.uid。FR-011）
+  googleSub String     @unique @map("google_sub")
+  createdAt DateTime   @map("created_at")
+  updatedAt DateTime   @map("updated_at")
+  plans     Plan[]
+  favorites Favorite[]
+
+  @@map("users")
+}
+
+/// 旅程表
+model Plan {
+  id          Int        @id @default(autoincrement())
+  userId      Int        @map("user_id")
+  name        String?
+  isPublic    Boolean    @default(false) @map("is_public")
+  description String?
+  createdAt   DateTime   @map("created_at")
+  updatedAt   DateTime   @map("updated_at")
+  user        User       @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  items       PlanItem[]
+
+  @@index([userId])
+  @@map("plans")
+}
+
+/// 旅程表の店。同じ店を同じ旅程表に重ねることに制約を付けない（D-014 は F5）
+model PlanItem {
+  id        Int      @id @default(autoincrement())
+  planId    Int      @map("plan_id")
+  izakayaId Int      @map("izakaya_id")
+  /// 旅程表の中の並び順（0 からの連番）。並べ替えの途中で同じ値になりうるので一意にしない
+  position  Int
+  createdAt DateTime @map("created_at")
+  updatedAt DateTime @map("updated_at")
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  izakaya   Izakaya  @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([planId, position])
+  @@index([izakayaId])
+  @@map("plan_items")
+}
+
+/// お気に入り（更新日時は持たない）
+model Favorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  izakayaId Int      @map("izakaya_id")
+  createdAt DateTime @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  izakaya   Izakaya  @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, izakayaId])
+  @@index([izakayaId])
+  @@map("favorites")
+}
+
+/// DB の印。key = 'dataset' の値が migration か synthetic（S-07、FR-042）
+model DbMeta {
+  key   String @id
+  value String
+
+  @@map("db_meta")
 }
