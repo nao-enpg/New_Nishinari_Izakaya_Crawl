@@ -505,3 +505,8 @@ Task: "一覧の E2E e2e/izakayas.spec.ts"
 | 9 | 推測 | 近い10件の並べ替えで、写真の部品が問い合わせ直すおそれ（課金） | staging で、通信の欄で数える（quickstart の 7 の 8） |
 | 10 | 推測 | gtag.js の自動のイベントが、絞っていない URL を送るおそれ（FR-028） | page_view の前に `gtag("set", { page_location })`。E2E（`e2e/head-and-analytics.spec.ts`） |
 | 11 | 推測 | ハートを押した後、キーボードの位置が失われるおそれ | E2E で確かめたら、失われた（`disabled` で blur される）。送っている間を `aria-disabled="true"` にし、押しは送らない。contracts/screens.md。E2E を2件（Enter・Space） |
+
+## Phase 11: Convergence
+
+- [X] T071 入口の 0 番で `lat`・`lng` を外さない要求を、実際に中継する `/__/auth/` の要求（Firebase の設定があり、`isAuthProxyRequest` が真）だけにし、中継しない `/__/auth/` の要求（エンコードした区切りを含むパス、Firebase の設定が無い環境）は外して 302 にする（`workers/handler.ts`・`workers/legacy-location.ts`、テスト、research.md R-13） per FR-023 (partial)
+  - 済み（2026-12-07）。T061 のレビューの 6 では「直さない」としたが、converge で spec の FR-023 の書き方（「`/__/auth/` の中継を除く」）に合わないとして直した。入口は、2 番の中継と同じ判定（`relayed`）で 0 番を飛ばす。`test/legacy-location.test.ts` に3件（中継する要求はクエリごと中継する、設定が無い環境の `/__/auth/` は外す、中継しない形のパスは外す）。

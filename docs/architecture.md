@@ -18,7 +18,7 @@ Cloudflare（nishinari-izakaya.net）
   ├─ WAF: 日本以外を止める（C-017。設定済み）
   ├─ 静的ファイル（public/ とビルドの /assets/*）: Worker を通らずに返す
   └─ Worker（workers/app.ts → workers/handler.ts）
-       ├─ lat・lng の付いた URL（GET・HEAD。/__/auth/ を除く）→ 2つを外した URL へ 302（F4。入口の 0 番。要求のログの行を出さない。D1 にも React Router にも触れない）
+       ├─ lat・lng の付いた URL（GET・HEAD。中継する /__/auth/ を除く）→ 2つを外した URL へ 302（F4。入口の 0 番。要求のログの行を出さない。D1 にも React Router にも触れない）
        ├─ /__/auth/* → Firebase Authentication の authDomain へ中継（F3。D1 にも React Router にも触れない）
        ├─ CSRF の確かめ（GET・HEAD 以外。通らなければ 403。F3）
        ├─ 入口の口（F3。React Router の経路にしない）
@@ -65,7 +65,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 
 `workers/handler.ts` の `handleRequest` が、次の順に処理する（`workers/app.ts` は、`APP_ENV` と React Router をそれに渡すだけ）。
 
-0. **URL の `lat`・`lng` を外す**（F4。`workers/legacy-location.ts`。R-13・C-015）。方法が GET・HEAD で、パスが `/__/auth/` で始まらず、クエリに `lat` か `lng` のキーがあれば、その2つ（すべての値）だけを外した、要求と同じスキーム・ホスト・パスの URL へ 302 で移す（ほかのクエリは元の文字と順のまま）。**どのパスでも**当てる（経路の照合が末尾の `/` を許すので、パスで絞ると抜けが出る）。セキュリティヘッダーを付け、**要求のログの行も失敗のログも出さない**（現行の `/izakayas?lat=…&lng=…` の形の URL を Workers Logs に残さない。8 節）。HTTPS には変えない（HTTP なら、移った先の要求が 1 で転送される。`localhost`・`127.0.0.1` は HTTP のまま）。`/__/auth/*`（クエリに Google の認可の値が入る）と、GET・HEAD 以外の方法は扱わない。F4 から F7 まで、`lat`・`lng` を読む画面は無い。
+0. **URL の `lat`・`lng` を外す**（F4。`workers/legacy-location.ts`。R-13・C-015）。方法が GET・HEAD で、2 番で実際に中継する `/__/auth/` の要求でなく（同じ判定を使う。中継しない `/__/auth/` の要求は外す。T071）、クエリに `lat` か `lng` のキーがあれば、その2つ（すべての値）だけを外した、要求と同じスキーム・ホスト・パスの URL へ 302 で移す（ほかのクエリは元の文字と順のまま）。**どのパスでも**当てる（経路の照合が末尾の `/` を許すので、パスで絞ると抜けが出る）。セキュリティヘッダーを付け、**要求のログの行も失敗のログも出さない**（現行の `/izakayas?lat=…&lng=…` の形の URL を Workers Logs に残さない。8 節）。HTTPS には変えない（HTTP なら、移った先の要求が 1 で転送される。`localhost`・`127.0.0.1` は HTTP のまま）。`/__/auth/*`（クエリに Google の認可の値が入る）と、GET・HEAD 以外の方法は扱わない。F4 から F7 まで、`lat`・`lng` を読む画面は無い。
 1. HTTP なら HTTPS へ。GET・HEAD は 301、それ以外は 308（現行の Rails 7.1 と同じ。`localhost`・`127.0.0.1` は除く）。ドメインの「Always Use HTTPS」でも転送する（P7 で確かめる。画像などの静的ファイルはこちらだけ）。
 2. `/__/auth/*` は中継へ渡す（`workers/auth-proxy.ts`。Firebase の設定〈9 節の3つ〉がそろうときだけ。そろわない環境と、エンコードされた区切りを含むパスは React Router に渡り、404）。中継の応答はここで返し、6 を通さない（中継先のセキュリティヘッダーを上書きしない。7 節）。要求のログも失敗のログも出さない（8 節）。
 3. 状態を変える要求（GET・HEAD 以外）は CSRF を確かめる（`workers/csrf.ts`。7 節）。通らなければ 403（素の文字 `Forbidden`）。D1 にも React Router にも届かない。
@@ -118,7 +118,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | R34〜R36 | — | `/login`（POST）、`/users`、`/sessions` | 作らない（D-X01） | — |
 | R37 | GET | `/up` | 作らない（404。D-X07） | — |
 | — | GET | `/robots.txt`、`/favicon.ico`、`/apple-touch-icon.png`、`/images/*`、`/assets/*` | 静的ファイル | F1 |
-| — | GET・HEAD | 任意のパス（`/__/auth/*` を除く）に `lat` か `lng` のクエリ | その2つを外した同じ URL へ 302（入口の 0 番。ログの行を出さない。3 節。C-015） | F4 |
+| — | GET・HEAD | 任意のパス（中継する `/__/auth/*` を除く）に `lat` か `lng` のクエリ | その2つを外した同じ URL へ 302（入口の 0 番。ログの行を出さない。3 節。C-015） | F4 |
 | — | GET | `/__e2e/server-error` | E2E の環境だけ 500、ほかは 404 | F1 |
 | — | POST | `/auth/session` | ログインの口（入口の口。ID トークンを受けて D1 にセッションを作る。FR-020）。POST 以外は 404 | F3 |
 | — | GET | `/__/auth/*` | Google ログインの中継（GET・HEAD だけ。ほかは 405。Firebase の設定が無い環境は 404） | F3 |

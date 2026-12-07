@@ -256,11 +256,11 @@ F4 の plan で決めることを、比べた案と理由つきで並べる。
 
 ### R-13 `lat`・`lng` の付いた URL の入口での扱い（S-01、C-015）
 
-- `workers/handler.ts` の `handleRequest` のいちばん初め（HTTPS への転送より前）に、`stripLocationParams`（`workers/legacy-location.ts`）を足す: 方法が GET・HEAD で、パスが `/__/auth/` で始まらず（Firebase の中継。入口の 2 番。クエリに Google の認可の値が入るので、そのまま中継に渡す）、クエリに `lat` か `lng` のキーがあれば、その2つ（すべての値）だけを外した URL へ 302。**どのパスでも**当てる（S-01。経路の照合が末尾の `/` を許すので、パスで絞ると抜けが出る）。セキュリティヘッダーを付け、**要求のログの行を出さない**（失敗のログも出さない。`console` を呼ばない）。
+- `workers/handler.ts` の `handleRequest` のいちばん初め（HTTPS への転送より前）に、`stripLocationParams`（`workers/legacy-location.ts`）を足す: 方法が GET・HEAD で、実際に中継する `/__/auth/` の要求でなく（Firebase の設定があり `isAuthProxyRequest` が真の要求。入口の 2 番と同じ判定。クエリに Google の認可の値が入るので、そのまま中継に渡す）（2026-12-07、T071 で、中継しない `/__/auth/` の要求も外すように直した）、クエリに `lat` か `lng` のキーがあれば、その2つ（すべての値）だけを外した URL へ 302。**どのパスでも**当てる（S-01。経路の照合が末尾の `/` を許すので、パスで絞ると抜けが出る）。セキュリティヘッダーを付け、**要求のログの行を出さない**（失敗のログも出さない。`console` を呼ばない）。
 - 移り先は、要求と**同じスキームとホスト**（HTTPS には変えない）。HTTP の要求なら、移った先の要求が次の段（F3 の 1 番の HTTPS への転送）で HTTPS に移る（手元のホスト〈`localhost`・`127.0.0.1`〉は `workers/security-headers.ts` の決まりで HTTP のまま。`vite preview` の E2E が壊れない）。座標の無い2回目の要求は、ふつうにログの行が出る。
 - GET・HEAD 以外の方法は扱わない（現行も新しい実装も、`lat`・`lng` を付けて送るフォームは無い）。
-- 単体テスト: `/izakayas?lat=…`、`/izakayas/?lat=…`、`/Izakayas?lng=…`（どれも 302）、`/izakayas.data?lat=…`、ほかのパス、`/__/auth/…?lat=…`（扱わない）、`http://localhost:…`（HTTP のまま）、ほかのキーと順が残ること、`console` が呼ばれないこと。
-- architecture.md 3 節の入口の順序に「0. URL の `lat`・`lng` を外す（どのパスでも。`/__/auth/` を除く）」を足す。
+- 単体テスト: `/izakayas?lat=…`、`/izakayas/?lat=…`、`/Izakayas?lng=…`（どれも 302）、`/izakayas.data?lat=…`、ほかのパス、中継する `/__/auth/…?lat=…`（扱わない）と中継しない `/__/auth/…?lat=…`（外す）、`http://localhost:…`（HTTP のまま）、ほかのキーと順が残ること、`console` が呼ばれないこと。
+- architecture.md 3 節の入口の順序に「0. URL の `lat`・`lng` を外す（どのパスでも。実際に中継する `/__/auth/` の要求を除く）」を足す。
 
 ### R-14 ログ（FR-023、architecture.md 8 節）
 

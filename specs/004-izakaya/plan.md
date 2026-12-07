@@ -190,7 +190,7 @@ app/
 
 workers/
 ├── handler.ts                        # 入口の 0 番（stripLocationParams）を足す
-├── legacy-location.ts                # lat・lng を外す 302（どのパスでも。/__/auth/ を除く。ログの行を出さない）
+├── legacy-location.ts                # lat・lng を外す 302（どのパスでも。中継する /__/auth/ を除く。ログの行を出さない）
 └── env.d.ts                          # MAPS_BROWSER_KEY の secret の型
 
 wrangler.jsonc                        # 最上位の MAPS_MAP_ID（DEMO_MAP_ID）、e2e の MAPS_BROWSER_KEY・MAPS_MAP_ID（合成の値）。staging・本番の MAPS_MAP_ID はマージの後

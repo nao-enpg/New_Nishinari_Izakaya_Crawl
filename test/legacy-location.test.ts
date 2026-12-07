@@ -40,6 +40,9 @@ describe("stripLocationParams: 当てる", () => {
     [`${SITE}/izakayas.data?lat=34.64&lng=135.50`, `${SITE}/izakayas.data`],
     [`${SITE}/profile?lat=34.64&lng=135.50`, `${SITE}/profile`],
     [`${SITE}/?lat=1`, `${SITE}/`],
+    // /__/auth/ の下も、この関数は外す（中継する要求かどうかは入口〈handleRequest〉が決め、中継するときはこの関数を呼ばない。T071）
+    [`${SITE}/__/auth/handler?lat=1&lng=2`, `${SITE}/__/auth/handler`],
+    [`${SITE}/__/auth/%2Fx?lat=1&a=2`, `${SITE}/__/auth/%2Fx?a=2`],
   ])("%s", (from, to) => {
     expect(location(get(from))).toBe(to);
   });
@@ -103,8 +106,6 @@ describe("stripLocationParams: ほかのクエリは元の文字のまま、順�
 
 describe("stripLocationParams: 当てない（null）", () => {
   it.each([
-    [`${SITE}/__/auth/handler?lat=1&lng=2`],
-    [`${SITE}/__/auth/iframe?lat=1`],
     [`${SITE}/izakayas`],
     [`${SITE}/izakayas?q%5Bname_cont%5D=a`],
     [`${SITE}/izakayas?latitude=1`],
@@ -134,7 +135,13 @@ describe("stripLocationParams: スキームとホスト", () => {
 });
 
 describe("handleRequest の 0 番", () => {
-  async function call(request: Request, appEnv: "production" | "staging" = "production") {
+  const WITH_FIREBASE = {
+    FIREBASE_PROJECT_ID: "synthetic-project",
+    FIREBASE_AUTH_DOMAIN: "synthetic-project.firebaseapp.example",
+    FIREBASE_API_KEY: "synthetic-api-key",
+  };
+
+  async function call(request: Request, appEnv: "production" | "staging" = "production", firebaseEnv: Partial<typeof WITH_FIREBASE> = {}) {
     let appCalls = 0;
     const lines: string[] = [];
     const errors: string[] = [];
@@ -145,7 +152,7 @@ describe("handleRequest の 0 番", () => {
     ];
     const response = await handleRequest(request, {
       appEnv,
-      env: { DB: env.DB },
+      env: { DB: env.DB, ...firebaseEnv },
       app: async () => {
         appCalls += 1;
         return new Response("from app", { status: 200 });
@@ -196,11 +203,39 @@ describe("handleRequest の 0 番", () => {
     expect(lines).toHaveLength(1);
   });
 
-  it("/__/auth/ の lat・lng は 0 番で扱わない（そのまま次の段へ）", async () => {
-    const { response, appCalls } = await call(get(`${SITE}/__/auth/handler?lat=1`));
-    // Firebase の設定が無い環境なので中継は無効で、React Router に渡る
+  // 0 番で外さないのは、実際に中継する /__/auth/ の要求だけ（spec の FR-023「/__/auth/ の中継を除く」。T071）
+  it("中継する /__/auth/ の要求（Firebase の設定があり、中継の形のパス）は、0 番で扱わず、クエリごと中継する", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("handler"));
+    const { response, appCalls, lines } = await call(get(`${SITE}/__/auth/handler?lat=1&x=2`), "production", WITH_FIREBASE);
     expect(response.status).toBe(200);
-    expect(appCalls).toBe(1);
+    expect(await response.text()).toBe("handler");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const relayed = fetchSpy.mock.calls[0]![0];
+    const relayedUrl = new URL(relayed instanceof Request ? relayed.url : String(relayed));
+    expect(relayedUrl.pathname).toBe("/__/auth/handler");
+    expect(relayedUrl.search).toBe("?lat=1&x=2");
+    expect(appCalls).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it("Firebase の設定が無い環境の /__/auth/ は、中継しないので、0 番で外す（302。ログは出ない）", async () => {
+    const { response, appCalls, lines, errors, consoleCalls } = await call(get(`${SITE}/__/auth/handler?lat=1&lng=2&a=3`));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(`${SITE}/__/auth/handler?a=3`);
+    expect(appCalls).toBe(0);
+    expect(lines).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(consoleCalls).toBe(0);
+  });
+
+  it("Firebase の設定があっても、中継しない /__/auth/ の要求（エンコードした区切りを含むパス）は、0 番で外す", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { response, appCalls, lines } = await call(get(`${SITE}/__/auth/%2Fx?lat=1`), "production", WITH_FIREBASE);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(`${SITE}/__/auth/%2Fx`);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(appCalls).toBe(0);
+    expect(lines).toEqual([]);
   });
 
   it("POST は 0 番で扱わない（CSRF の確かめで 403）", async () => {

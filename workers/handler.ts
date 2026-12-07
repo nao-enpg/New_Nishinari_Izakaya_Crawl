@@ -27,21 +27,24 @@ export async function handleRequest(request: Request, options: HandleRequestOpti
   const { appEnv, app, env, log = console.log, logError: writeError = console.error, now = Date.now, sessionRoute } = options;
   const startedAt = now();
 
-  // 0. URL の lat・lng を外す（どのパスでも。/__/auth/ は除く。workers/legacy-location.ts、specs/004-izakaya の research.md R-13、C-015）。
-  //    当たれば、セキュリティヘッダーを付けた 302 をそのまま返す。要求のログの行も失敗のログも出さない（座標の付いた URL を Workers Logs に残さない）。
+  const firebase = readFirebaseConfig(env);
+  // 2 で中継する要求か（Firebase の設定が3つそろい、中継の形のパス）。0 と 2 で同じ判定を使う
+  const relayed = firebase !== null && isAuthProxyRequest(new URL(request.url));
+
+  // 0. URL の lat・lng を外す（どのパスでも。実際に中継する /__/auth/ の要求だけを除く。workers/legacy-location.ts、specs/004-izakaya の research.md R-13、
+  //    spec の FR-023、C-015、T071）。当たれば、セキュリティヘッダーを付けた 302 をそのまま返す。要求のログの行も失敗のログも出さない（座標の付いた URL を Workers Logs に残さない）。
   //    HTTPS への転送（1）より前に置く（http の要求も、ログの行を出さずに同じスキームのまま移す。移った先が 1 で転送される）
-  const stripped = stripLocationParams(request);
+  const stripped = relayed ? null : stripLocationParams(request);
   if (stripped) return withSecurityHeaders(stripped, appEnv);
 
   // 1. http なら https へ転送する（GET・HEAD は 301、それ以外は 308）
   let response = httpsRedirect(request);
-  const firebase = readFirebaseConfig(env);
 
   if (!response) {
     // 2. /__/auth/* の Google ログインの中継（Firebase の設定が3つそろうときだけ。workers/auth-proxy.ts、research.md R-18）。
     //    中継の応答はここで返し、6 を通さない（中継先のセキュリティヘッダーを自サイトの値で上書きしない。憲法 III）。
     //    要求のログも失敗のログも出さない（URL のクエリに Google の認可の値が入るため）。設定が無い環境や、エンコードされた区切りを含むパスは、React Router に渡る（404）。
-    if (firebase !== null && isAuthProxyRequest(new URL(request.url))) {
+    if (relayed) {
       return proxyFirebaseAuth(request, { authDomain: firebase.authDomain, appEnv });
     }
 
