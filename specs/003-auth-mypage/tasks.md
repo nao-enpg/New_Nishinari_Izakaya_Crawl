@@ -428,7 +428,7 @@ description: "Task list for F3 認証とマイページ"
 - [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
 - [ ] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [ ] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
-- [ ] T075 [P] よく使うコマンドに `node scripts/check-build-artifacts.ts` を足す `CLAUDE.md`（`--expect-present` の使い方も1行で）。
+- [X] T075 [P] よく使うコマンドに `node scripts/check-build-artifacts.ts` を足す `CLAUDE.md`（`--expect-present` の使い方も1行で）。
 - [ ] T076 [P] 他のオリジンの POST の期待を 400 から 403 に直す `e2e/headers.spec.ts`（S-02）。あわせて、他のオリジンからの名前の更新とログアウトが 403 で、名前が変わらずログインが続くこと、`GET /logout`・`GET /auth/session` が 404 のエラーページであることを足す（quickstart の 4）。
 - [ ] T077 画面の撮影とコントラストの検査に F3 の画面を足す `e2e/screenshots.spec.ts`・`e2e/contrast.spec.ts`（合成データのユーザー、テスト用ログイン）。
   - 撮影（contracts/screens.md の「画面の撮影」）: ログイン中のヘッダー（トップ）、`/login`、アプリ内ブラウザの案内、マイページ（表示・編集中・失敗）、`/profile/edit`、ログインの成功・ログアウト・名前の更新の成功の知らせ。

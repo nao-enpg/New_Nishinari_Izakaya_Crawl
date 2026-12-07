@@ -117,6 +117,8 @@ pnpm screenshots                          # 画面の撮影（specs/<機能>/scr
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm exec prisma generate
 node scripts/check-migrations.ts          # スキーマとマイグレーションの食い違い・参照の動作・作り直しの決まった文（prisma generate の後）
+node scripts/check-build-artifacts.ts     # ビルドの出力にテスト用ログインが無いことを確かめる（CLOUDFLARE_ENV=production pnpm build の後。pnpm check:build と同じ）
+node scripts/check-build-artifacts.ts --expect-present   # E2E のビルド（pnpm test:e2e の後）にテスト用ログインがあることを確かめる
 pnpm db:seed                              # 手元の D1 に合成データを入れる（何度流しても同じ結果。staging・本番では止まる）
 pnpm db:reset                             # 手元の D1 を消して作り直し、マイグレーションと合成データを入れる（pnpm dev を止めてから）
 pnpm migrate:places                       # 店に place_id を付ける（Nao の PC。サーバー用キーが要る。scripts/migrate/README.md）
