@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { REDEFINE_GUARD_HEAD, REDEFINE_GUARD_TAIL_FK, REDEFINE_GUARD_TAIL_SEQ } from "../../scripts/lib/redefine-guard.ts";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
-import { SYNTHETIC_DATASET } from "../../scripts/seed/synthetic.ts";
+import { SYNTHETIC_DATASET, SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 import { migrateRest, migrateTo, resetMigrationTestDb } from "../helpers/migrate-to";
 
 const db = env.MIGRATION_TEST_DB;
@@ -127,7 +127,7 @@ describe("合成データを入れた DB に、すべてのマイグレーショ
     expect(await itemParents()).toEqual(parents);
     expect(await fkViolations()).toEqual([]);
     expect(await appliedMigrations()).toEqual(env.TEST_MIGRATIONS.map((m) => m.name));
-    const d = SYNTHETIC_DATASET;
+    const d = SYNTHETIC_SEED_DATASET;
     expect(before).toEqual({
       tags: d.tags.length,
       izakayas: d.izakayas.length,

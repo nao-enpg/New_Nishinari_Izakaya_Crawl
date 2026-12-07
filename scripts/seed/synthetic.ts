@@ -157,6 +157,78 @@ export const SYNTHETIC_IZAKAYA_EXTRAS: readonly SyntheticIzakayaExtra[] = [
   { izakayaId: 8, placeId: placeId(8), hidden: true, location: { lat: 34.6503, lng: 135.5038, age: "fresh" } },
 ];
 
+// ---- 手元の D1 に入れる合成データ（F4。specs/004-izakaya の data-model.md の 8、research.md R-16） ----
+// SYNTHETIC_DATASET・SYNTHETIC_IZAKAYA_EXTRAS は F2 の移行のテストが次の番号と件数を直に書いているので変えない。
+// F4 の確かめ（一覧・検索・近い10件・お気に入り）に要る店・店とタグの組・お気に入りは、ここに足す。
+//
+// 足した店（番号 9〜18。すべて載せている店で、新しい座標をもつ）
+// - 店名のワイルドカードの確かめ: 9「100%」・10「100円」（逃がさないと 100% に当たる）・11「a_b」・12「axb」（同じく a_b に当たる）・
+//   13「c\d」・14「cd」・15「Bar ABC」・16「ＡＢＣ」（全角。半角の bar abc には当たらない）・17・18 は普通の名前
+// - 有効な座標のある載せている店は、元の 3 店（1・2・4）と足した 10 店で 13 店（近い10件が 10 件に切れる）
+// - タグ 1（立ち飲み）は、有効な座標のある載せている店のうち 4 店（1・9・10・11）にだけ付く（タグで絞った近い10件が 10 件未満）。
+//   タグ 2 は 8 店、タグ 3 は 3 店、タグ 4 は 2 店、タグ 5 は 3 店。店 9・11・15・16・17 は2つ以上のタグをもつ（AND の確かめ）
+// - 合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）と足した店（15・12）を入れる。作成日時はどれも違い、
+//   マイページの並び（作成日時の新しい順）の確かめに使える
+
+const SEED_STAMP = (n: number) => `2024-06-${String(10 + n).padStart(2, "0")}T11:00:00.000000Z`;
+
+export const SYNTHETIC_SEED_DATASET: Dataset = {
+  ...SYNTHETIC_DATASET,
+  izakayas: [
+    ...SYNTHETIC_DATASET.izakayas,
+    izakaya(9, "100% ほへと", "合成の紹介文です。店名に % を含む店。", SEED_STAMP(0)),
+    izakaya(10, "100円 ちりぬ", "合成の紹介文です。% を逃がさないと 100% の検索に当たる店。", SEED_STAMP(1)),
+    izakaya(11, "a_b るをわ", "合成の紹介文です。店名に _ を含む店。", SEED_STAMP(2)),
+    izakaya(12, "axb かよた", "合成の紹介文です。_ を逃がさないと a_b の検索に当たる店。", SEED_STAMP(3)),
+    izakaya(13, "c\\d れそつ", "合成の紹介文です。店名に \\ を含む店。", SEED_STAMP(4)),
+    izakaya(14, "cd ねなら", "合成の紹介文です。", SEED_STAMP(5)),
+    izakaya(15, "Bar ABC むうゐ", "合成の紹介文です。半角の英字の店。", SEED_STAMP(6)),
+    izakaya(16, "ＡＢＣ のおく", "合成の紹介文です。全角の英字の店。", SEED_STAMP(7)),
+    izakaya(17, "やまけ", "合成の紹介文です。", SEED_STAMP(8)),
+    izakaya(18, "ふこえ", null, SEED_STAMP(9)),
+  ],
+  izakayaTags: [
+    ...SYNTHETIC_DATASET.izakayaTags,
+    { izakayaId: 9, tagId: 1 },
+    { izakayaId: 9, tagId: 3 },
+    { izakayaId: 10, tagId: 1 },
+    { izakayaId: 11, tagId: 1 },
+    { izakayaId: 11, tagId: 2 },
+    { izakayaId: 12, tagId: 2 },
+    { izakayaId: 13, tagId: 2 },
+    { izakayaId: 14, tagId: 2 },
+    { izakayaId: 15, tagId: 2 },
+    { izakayaId: 15, tagId: 3 },
+    { izakayaId: 16, tagId: 2 },
+    { izakayaId: 16, tagId: 4 },
+    { izakayaId: 17, tagId: 5 },
+    { izakayaId: 18, tagId: 5 },
+  ],
+  favorites: [
+    ...SYNTHETIC_DATASET.favorites,
+    // 非表示の店（8）と place_id の無い店（7）は、マイページに出ない。作成日時は並び順の確かめに使える違う値
+    { id: 3, userId: 1, izakayaId: 8, createdAt: "2024-07-05T10:02:00.000000Z" },
+    { id: 4, userId: 1, izakayaId: 7, createdAt: "2024-07-05T10:03:00.000000Z" },
+    { id: 5, userId: 1, izakayaId: 15, createdAt: "2024-07-05T10:04:00.000000Z" },
+    { id: 6, userId: 1, izakayaId: 12, createdAt: "2024-07-05T09:59:00.000000Z" },
+  ],
+};
+
+/** 手元の D1 に入れる合成データ専用の値。足した店は、西成区のあたりの架空の点で、どれも新しい座標 */
+export const SYNTHETIC_SEED_EXTRAS: readonly SyntheticIzakayaExtra[] = [
+  ...SYNTHETIC_IZAKAYA_EXTRAS,
+  { izakayaId: 9, placeId: placeId(9), hidden: false, location: { lat: 34.6491, lng: 135.4993, age: "fresh" } },
+  { izakayaId: 10, placeId: placeId(10), hidden: false, location: { lat: 34.6472, lng: 135.5004, age: "fresh" } },
+  { izakayaId: 11, placeId: placeId(11), hidden: false, location: { lat: 34.6455, lng: 135.4978, age: "fresh" } },
+  { izakayaId: 12, placeId: placeId(12), hidden: false, location: { lat: 34.6438, lng: 135.5011, age: "fresh" } },
+  { izakayaId: 13, placeId: placeId(13), hidden: false, location: { lat: 34.6429, lng: 135.4992, age: "fresh" } },
+  { izakayaId: 14, placeId: placeId(14), hidden: false, location: { lat: 34.6511, lng: 135.5044, age: "fresh" } },
+  { izakayaId: 15, placeId: placeId(15), hidden: false, location: { lat: 34.6523, lng: 135.4969, age: "fresh" } },
+  { izakayaId: 16, placeId: placeId(16), hidden: false, location: { lat: 34.6399, lng: 135.5002, age: "fresh" } },
+  { izakayaId: 17, placeId: placeId(17), hidden: false, location: { lat: 34.6382, lng: 135.4957, age: "fresh" } },
+  { izakayaId: 18, placeId: placeId(18), hidden: false, location: { lat: 34.6559, lng: 135.5021, age: "fresh" } },
+];
+
 /**
  * 合成データを移行データとして書き出すときのレポート（dataset-report.json の形）。取り込みの道具を手元で試すのに使う
  * （scripts/seed/write-synthetic-dataset.ts）。旧 DB は無いので、旧 DB の件数は合成データの件数と同じ、移さなかった行は無し、

@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import { isListed, isLocationValid, needsLocationRefresh } from "../../../app/lib/izakaya-rules.ts";
 import { validateDataInput } from "../../migrate/lib/import-validate.ts";
-import { SYNTHETIC_DATASET, SYNTHETIC_IZAKAYA_EXTRAS, locationFetchedAt, syntheticDatasetReport } from "../synthetic.ts";
+import {
+  SYNTHETIC_DATASET,
+  SYNTHETIC_IZAKAYA_EXTRAS,
+  SYNTHETIC_SEED_DATASET,
+  SYNTHETIC_SEED_EXTRAS,
+  locationFetchedAt,
+  syntheticDatasetReport,
+} from "../synthetic.ts";
 
 const d = SYNTHETIC_DATASET;
 const LEGACY_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
@@ -204,5 +211,123 @@ describe("合成データのレポート（dataset-report.json の形）", () =>
 
   it("取り込みの書く前の確かめを通る", () => {
     expect(validateDataInput(SYNTHETIC_DATASET, syntheticDatasetReport()).ok).toBe(true);
+  });
+});
+
+// 手元の D1 に入れる合成データ（F4。data-model.md の 8、research.md R-16）。F2 の移行のテストが使う SYNTHETIC_DATASET に F4 の分を足したもの
+describe("手元の D1 に入れる合成データ（SYNTHETIC_SEED_DATASET・SYNTHETIC_SEED_EXTRAS。F4）", () => {
+  const seed = SYNTHETIC_SEED_DATASET;
+  const extras = SYNTHETIC_SEED_EXTRAS;
+
+  /** 載せている店（isListed）で、有効な座標のある店（入れる時刻から見て） */
+  function listedWithLocation() {
+    return extras.filter(
+      (e) => isListed(e) && e.location !== null && isLocationValid({ locationFetchedAt: locationFetchedAt(e.location.age, NOW) }, NOW),
+    );
+  }
+
+  it("F2 の移行のテストが使う SYNTHETIC_DATASET の行は、そのまま含む（店・タグ・お気に入りの先頭）", () => {
+    for (const key of ["users", "tags", "plans", "planItems"] as const) expect(seed[key]).toEqual(SYNTHETIC_DATASET[key]);
+    expect(seed.izakayas.slice(0, SYNTHETIC_DATASET.izakayas.length)).toEqual(SYNTHETIC_DATASET.izakayas);
+    expect(seed.izakayaTags.slice(0, SYNTHETIC_DATASET.izakayaTags.length)).toEqual(SYNTHETIC_DATASET.izakayaTags);
+    expect(seed.favorites.slice(0, SYNTHETIC_DATASET.favorites.length)).toEqual(SYNTHETIC_DATASET.favorites);
+    expect(SYNTHETIC_IZAKAYA_EXTRAS.length).toBe(SYNTHETIC_DATASET.izakayas.length);
+    expect(extras.slice(0, SYNTHETIC_IZAKAYA_EXTRAS.length)).toEqual(SYNTHETIC_IZAKAYA_EXTRAS);
+  });
+
+  it("F2 の SYNTHETIC_DATASET は変えていない（次の番号と件数）", () => {
+    expect(syntheticDatasetReport().nextIds).toEqual({ users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 });
+    expect(SYNTHETIC_DATASET.izakayas).toHaveLength(7);
+  });
+
+  it("合成データ専用の値は、すべての店にちょうど1つずつあり、place_id は合成の形で重ならない", () => {
+    expect(extras.map((e) => e.izakayaId).sort((a, b) => a - b)).toEqual(seed.izakayas.map((r) => r.id).sort((a, b) => a - b));
+    const ids = extras.flatMap((e) => (e.placeId ? [e.placeId] : []));
+    for (const id of ids) expect(id).toMatch(/^synthetic-place-\d{4}$/);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("載せている店で有効な座標のある店が 11 以上（条件なしの近い10件を 10 件に切る確かめ）", () => {
+    expect(listedWithLocation().length).toBeGreaterThanOrEqual(11);
+  });
+
+  it("タグの1つは、有効な座標のある載せている店のうち 2〜9 店にだけ付く（タグで絞った近い10件が 10 件未満）", () => {
+    const valid = new Set(listedWithLocation().map((e) => e.izakayaId));
+    const counts = seed.tags.map((t) => seed.izakayaTags.filter((r) => r.tagId === t.id && valid.has(r.izakayaId)).length);
+    expect(counts.some((n) => n >= 2 && n <= 9)).toBe(true);
+    // 最小の番号のタグがそうなっている（E2E が使う）
+    expect(counts[0]).toBeGreaterThanOrEqual(2);
+    expect(counts[0]).toBeLessThanOrEqual(9);
+  });
+
+  it("店名に 100%・a_b・c\\d・Bar ABC・ＡＢＣ（全角）を含む店がある。LIKE を逃がさないと当たってしまう店もある", () => {
+    const names = seed.izakayas.map((r) => r.name);
+    for (const word of ["100%", "a_b", "c\\d", "Bar ABC", "ＡＢＣ"]) {
+      expect(names.some((n) => n.includes(word)), word).toBe(true);
+    }
+    // ワイルドカードとして扱ったときだけ当たる店（100% → 100円、a_b → axb）
+    expect(names.some((n) => n.includes("100円"))).toBe(true);
+    expect(names.some((n) => n.includes("axb"))).toBe(true);
+    // 店名の違いが前後の空白ではなく、載せている店にある
+    for (const word of ["100%", "a_b", "c\\d", "Bar ABC", "ＡＢＣ"]) {
+      const shop = seed.izakayas.find((r) => r.name.includes(word))!;
+      expect(isListed(extras.find((e) => e.izakayaId === shop.id)!), word).toBe(true);
+    }
+  });
+
+  it("新しい店はどれも新しい座標（fresh）で、座標は西成のあたりの合成の値", () => {
+    const added = extras.slice(SYNTHETIC_IZAKAYA_EXTRAS.length);
+    expect(added.length).toBeGreaterThanOrEqual(10);
+    for (const e of added) {
+      expect(e.location?.age).toBe("fresh");
+      expect(e.location!.lat).toBeGreaterThan(34.62);
+      expect(e.location!.lat).toBeLessThan(34.67);
+      expect(e.location!.lng).toBeGreaterThan(135.47);
+      expect(e.location!.lng).toBeLessThan(135.53);
+    }
+    // 座標が重ならない（近い順の並びが決まる）
+    const points = extras.flatMap((e) => (e.location ? [`${e.location.lat},${e.location.lng}`] : []));
+    expect(new Set(points).size).toBe(points.length);
+  });
+
+  it("合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）が入り、作成日時はどれも違う", () => {
+    const mine = seed.favorites.filter((f) => f.userId === 1);
+    const shops = mine.map((f) => f.izakayaId);
+    expect(shops).toEqual(expect.arrayContaining([8, 7]));
+    const stamps = mine.map((f) => f.createdAt);
+    expect(new Set(stamps).size).toBe(stamps.length);
+    for (const s of stamps) expect(s).toMatch(LEGACY_TIMESTAMP);
+    // 載せている店のお気に入りも複数ある（マイページの並びの確かめ）
+    const listedMine = mine.filter((f) => isListed(extras.find((e) => e.izakayaId === f.izakayaId)!));
+    expect(listedMine.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("移行データと同じ整い方で、取り込みの書く前の確かめを通る", () => {
+    const has = (rows: { id: number }[], id: number) => rows.some((r) => r.id === id);
+    for (const rows of [seed.users, seed.tags, seed.izakayas, seed.plans, seed.planItems, seed.favorites]) {
+      const ids = rows.map((r) => r.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    for (const r of seed.izakayaTags) expect(has(seed.izakayas, r.izakayaId) && has(seed.tags, r.tagId)).toBe(true);
+    for (const r of seed.favorites) expect(has(seed.users, r.userId) && has(seed.izakayas, r.izakayaId)).toBe(true);
+    const tagPairs = seed.izakayaTags.map((r) => `${r.izakayaId}-${r.tagId}`);
+    expect(new Set(tagPairs).size).toBe(tagPairs.length);
+    const favPairs = seed.favorites.map((r) => `${r.userId}-${r.izakayaId}`);
+    expect(new Set(favPairs).size).toBe(favPairs.length);
+    expect(validateDataInput(seed, syntheticDatasetReport(seed)).ok).toBe(true);
+    for (const r of seed.izakayas) {
+      expect(r.name).toMatch(/架空/);
+      expect(r.legacyUrl).toBeNull();
+      expect(r.cid).toBeNull();
+    }
+    for (const stamp of [...seed.izakayas.flatMap((r) => [r.createdAt, r.updatedAt]), ...seed.favorites.map((r) => r.createdAt)]) {
+      expect(stamp).toMatch(LEGACY_TIMESTAMP);
+    }
+  });
+
+  it("実データの形（ChIJ・AIza・メールアドレス）が無い", () => {
+    const text = JSON.stringify([seed, extras]);
+    expect(text).not.toMatch(/ChIJ|AIza/);
+    expect(text.match(/@[^"]*/g)?.every((m) => m.startsWith("@example.invalid"))).toBe(true);
   });
 });

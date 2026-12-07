@@ -1,0 +1,52 @@
+// 写真の部品のサーバーの描画（specs/004-izakaya の contracts/google.md の「写真の部品」、research.md R-06、tasks.md T023）。
+// workerd には DOM が無いので、確かめるのはサーバーの描画だけ（設定が無ければ代替の画像、あれば空の枠）。
+// 画面に入ったときだけ要素を作ること・作り直さないこと・gmp-error で代替の画像に替わることは、E2E（T028）で確かめる。
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { PlacePhoto } from "../app/components/place-photo";
+
+const PLACE_ID = "synthetic-place-0001";
+
+function render(currentUrl: string, element: React.ReactNode): string {
+  return renderToStaticMarkup(<MemoryRouter initialEntries={[currentUrl]}>{element}</MemoryRouter>);
+}
+
+describe("設定が無いとき（maps が null）は、サーバーの描画から代替の画像", () => {
+  it("role=img と、辞書の名前（日本語）。外側に data-testid と data-place-id。リンクにしない", () => {
+    const html = render("/izakayas", <PlacePhoto placeId={PLACE_ID} maps={null} />);
+    expect(html).toContain('data-testid="place-photo"');
+    expect(html).toContain(`data-place-id="${PLACE_ID}"`);
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="居酒屋の写真"');
+    expect(html).not.toContain("<a");
+    expect(html).not.toContain("gmp-");
+  });
+
+  it("英語の画面では名前が英語になる", () => {
+    const html = render("/izakayas?locale=en", <PlacePhoto placeId={PLACE_ID} maps={null} />);
+    expect(html).toContain('aria-label="Izakaya photo"');
+  });
+
+  it("href があれば、言語を保つリンクで包む", () => {
+    const html = render("/izakayas?locale=en", <PlacePhoto placeId={PLACE_ID} href="/izakayas/3" maps={null} />);
+    expect(html).toMatch(/<a [^>]*href="\/izakayas\/3\?locale=en"/);
+    expect(html).toContain('role="img"');
+  });
+});
+
+describe("設定があるとき（maps がある）は、サーバーの描画では最小 180px の空の枠だけ", () => {
+  it("要素も代替の画像も出さない。一覧の設定（browserKey と mapId）をそのまま渡せる", () => {
+    const maps = { browserKey: "dummy-key", mapId: "dummy-map" };
+    const html = render("/izakayas", <PlacePhoto placeId={PLACE_ID} href="/izakayas/3" maps={maps} />);
+    expect(html).toContain('data-testid="place-photo"');
+    expect(html).toContain(`data-place-id="${PLACE_ID}"`);
+    expect(html).toContain("min-h-[180px]");
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toContain("<a");
+    expect(html).not.toContain("gmp-");
+    // キーを HTML に出さない
+    expect(html).not.toContain("dummy-key");
+  });
+});

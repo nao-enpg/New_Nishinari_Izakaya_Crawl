@@ -124,7 +124,7 @@ description: "Task list for F4 居酒屋"
   - 当てる: `/izakayas`、`/izakayas/`、`/Izakayas`、`/izakayas.data`、`/profile`。当てない: `/__/auth/handler?lat=…`、POST、`lat`・`lng` の無い URL。`http://localhost:5173/izakayas?lat=1` は `http://localhost:5173/izakayas` へ（HTTPS に変えない）。
   - `handleRequest` を通したとき、302 にセキュリティヘッダーが付き、`log` と `logError` が一度も呼ばれない（`test/handler.test.ts` に倣う）。
 - [X] T014 [P] 計測の URL の単体テスト `test/analytics-location.test.ts`（research.md R-12、data-model.md の 2「計測の URL」）。`analyticsPageLocation(url)`:`locale`・`q[name_cont]`・`q[tags_id_all][]` だけが元の順で残る。`lat`・`lng`・`q[s]`・`return_to` は落ちる。クエリが全部落ちたら `?` を付けない。
-- [ ] T015 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（research.md R-16、data-model.md の 8）。
+- [X] T015 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（research.md R-16、data-model.md の 8）。
   - F2 の移行のテストが使う `SYNTHETIC_DATASET` と `SYNTHETIC_IZAKAYA_EXTRAS` は変えない（次の番号と件数を直に書いたテストが、`test/db/import.test.ts`・`test/db/places-import.test.ts`・`scripts/migrate/test/` の下にあるため。これらのテストは直さない）。
   - 新しく足すのは、手元の D1 に入れる `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` と、それを使う `buildSeedStatements` のテスト。次の各項はこれについて確かめる。
   - 載せている店（`izakayas.hidden`・`izakayas.place_id`）で、有効な座標（`izakayas.location_fetched_at`）のある店が 11 以上。タグの1つは、その店のうち 2〜9 店にだけ付く（data-model.md の 8「数の決まり」）。
@@ -141,21 +141,22 @@ description: "Task list for F4 居酒屋"
   - `distanceKm(a, b)`: 半径 6378.137km の球の大円の距離。同じ点で 0、既知の2点で期待の値（小数第3位まで）。
   - `selectNearest(shops, position, 10)`: 座標が `null` の店を除き、近い順に 10 件、同じ距離なら元の順（表示順）。10 件に満たなければある分だけ。
   - `toMapMarkers(shops)`: 座標のある店だけを `{ id, title: 店名, lat, lng }` にする（地図に渡す値。research.md R-05）。
-- [ ] T020 `scripts/seed/synthetic.ts` に `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` を作り、`scripts/seed/seed-sql.ts` の `buildSeedStatements` をそれに替える（`SYNTHETIC_DATASET` は変えない。data-model.md の 8）。足すのは、有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き。座標は西成の範囲の合成の値。店名に T015 の文字）と、そのタグの組（data-model.md の 8「数の決まり」）と、合成のユーザー1のお気に入り（非表示の店・place_id の無い店）（research.md R-16）。T015 を通し、F2 の移行のテスト（`pnpm test`）がそのまま通ることを確かめる。`pnpm db:reset` の後、F3 の E2E（`e2e/profile.spec.ts` など）で件数を見ている所があれば直す。
-- [ ] T021 辞書にキーを足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 5。現行の訳語はそのまま写す）。「実装の中で出す」文言は、次の案で入れる（**（Nao）下書きの PR で承認**。変われば辞書だけを直す）:
+- [X] T020 `scripts/seed/synthetic.ts` に `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` を作り、`scripts/seed/seed-sql.ts` の `buildSeedStatements` をそれに替える（`SYNTHETIC_DATASET` は変えない。data-model.md の 8）。足すのは、有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き。座標は西成の範囲の合成の値。店名に T015 の文字）と、そのタグの組（data-model.md の 8「数の決まり」）と、合成のユーザー1のお気に入り（非表示の店・place_id の無い店）（research.md R-16）。T015 を通し、F2 の移行のテスト（`pnpm test`）がそのまま通ることを確かめる。`pnpm db:reset` の後、F3 の E2E（`e2e/profile.spec.ts` など）で件数を見ている所があれば直す。
+- [X] T021 辞書にキーを足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 5。現行の訳語はそのまま写す）。「実装の中で出す」文言は、次の案で入れる（**（Nao）下書きの PR で承認**。変われば辞書だけを直す）:
   - `flash.messages.favorites_not_found`: 日本語「お気に入りが見つかりませんでした」、英語「Favorite not found」（現行）
   - `flash.messages.geolocation_unsupported`: 日本語「このブラウザは位置情報に対応していません」、英語「Geolocation is not supported by this browser.」（現行）
   - `flash.messages.geolocation_failed`: 日本語は承認済み、英語「Could not get your current location. Please allow location access.」
   - `izakayas.photo_alt`: 日本語「居酒屋の写真」、英語「Izakaya photo」（現行の alt「izakaya」）
   - `izakayas.favorite`: 「お気に入り」「Favorite」（S-06 で承認済み）
+  - （実装で直したこと）`test/i18n.test.ts` の『使われていない訳語が無い』があるので、Phase 2 では、この Phase で使う4つ（`flash.messages` の3つと `izakayas.photo_alt`）だけを足した。ほかのキーは、使う US の Phase（US1〜US6）で、data-model.md の 5 の文言のまま足す。
   - 使わない現行のキー（`izakayas.index.title`・`select_plan`・`add_izakaya`）は置かない。辞書の型のテスト（日英で同じキー）があれば通す。
 - [X] T022 `app/lib/nearby.ts` を作り、T019 を通す。
-- [ ] T023 写真の部品を作る `app/components/place-photo.tsx`（research.md R-06・S-03・S-04、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」）。
+- [X] T023 写真の部品を作る `app/components/place-photo.tsx`（research.md R-06・S-03・S-04、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」）。
   - 入力: `placeId`、`href`（代替の画像のリンク先。省いたら代替の画像をリンクにしない。詳細の画面で使う）、`maps`（設定。`null` なら代替の画像）。`data-testid="place-photo"`・`data-place-id`。
   - サーバーの描画では、最小 180px の枠だけを出す。画面が動き出した後、`IntersectionObserver`（`rootMargin: "200px"`）で枠が画面に入ったら、`loadGoogleLibraries(maps, ["places"])` を呼び、要素を1回だけ作って入れる（`gmp-place-name` を入れない。`lightbox-preferred` を付けない。`<a>` で囲まない。上に何も重ねない）。
   - 設定が無い・読み込みの `reject`・要素の `gmp-error` のときは、代替の画像（lucide のアイコン、`role="img"`、名前は `izakayas.photo_alt`）を `LocaleLink` で `href` へのリンクにする。
   - 写真の値や URL を保存しない。
-- [ ] T024 `app/components/locale-link.tsx` の `LocaleSwitcher` を直す（research.md R-07、contracts/screens.md の「言語の切り替え」）。押したとき（`onClick`）に `window.google?.maps` を見て、あれば `event.preventDefault()` して `window.location.assign(リンク先)` で文書を読み込み直す。無ければ今のまま（サイト内の移動）。描画の時点では判定しない（Google の読み込みは描画の後に終わり、ヘッダーは一覧の中の移動で描き直されないため）。
+- [X] T024 `app/components/locale-link.tsx` の `LocaleSwitcher` を直す（research.md R-07、contracts/screens.md の「言語の切り替え」）。押したとき（`onClick`）に `window.google?.maps` を見て、あれば `event.preventDefault()` して `window.location.assign(リンク先)` で文書を読み込み直す。無ければ今のまま（サイト内の移動）。描画の時点では判定しない（Google の読み込みは描画の後に終わり、ヘッダーは一覧の中の移動で描き直されないため）。
 
 **Checkpoint**: 決まり・入口・計測・合成データ・文言・写真の部品がそろい、`pnpm typecheck`・`pnpm test` が通る。ユーザーストーリーを始められる
 

@@ -58,6 +58,10 @@ export const ja = {
       submit: "更新",
     },
   },
+  // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
+  izakayas: {
+    photo_alt: "居酒屋の写真",
+  },
   footer: {
     title: "©西成泥酔旅行",
     contact: "お問い合わせ",
@@ -95,6 +99,9 @@ export const ja = {
       user_sessions_logout_success: "ログアウトしました",
       profiles_update_success: "プロフィールを更新しました",
       profiles_update_danger: "プロフィールの更新に失敗しました",
+      favorites_not_found: "お気に入りが見つかりませんでした",
+      geolocation_unsupported: "このブラウザは位置情報に対応していません",
+      geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
     },
   },
 } as const;

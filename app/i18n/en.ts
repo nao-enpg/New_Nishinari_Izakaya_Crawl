@@ -57,6 +57,9 @@ export const en = {
       submit: "Update",
     },
   },
+  izakayas: {
+    photo_alt: "Izakaya photo",
+  },
   footer: {
     title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",
@@ -89,6 +92,9 @@ export const en = {
       user_sessions_logout_success: "Logged out",
       profiles_update_success: "Profile updated successfully",
       profiles_update_danger: "Failed to update profile",
+      favorites_not_found: "Favorite not found",
+      geolocation_unsupported: "Geolocation is not supported by this browser.",
+      geolocation_failed: "Could not get your current location. Please allow location access.",
     },
   },
 } satisfies Messages;
