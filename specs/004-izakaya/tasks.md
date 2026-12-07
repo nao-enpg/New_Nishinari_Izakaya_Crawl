@@ -367,7 +367,7 @@ description: "Task list for F4 居酒屋"
 - [X] T061 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認・Cookie・ログ・座標の扱い・入口の 0 番・偽の Google の混入・費用の要の遅延の作成）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T062 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T063 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
-- [ ] T064 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+- [X] T064 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T065 （Nao）関門2: 下書きの PR で、画面の撮影と T021 の文案を見て承認し、PR を Ready にしてマージする。
 
 ---
@@ -510,3 +510,5 @@ Task: "一覧の E2E e2e/izakayas.spec.ts"
 
 - [X] T071 入口の 0 番で `lat`・`lng` を外さない要求を、実際に中継する `/__/auth/` の要求（Firebase の設定があり、`isAuthProxyRequest` が真）だけにし、中継しない `/__/auth/` の要求（エンコードした区切りを含むパス、Firebase の設定が無い環境）は外して 302 にする（`workers/handler.ts`・`workers/legacy-location.ts`、テスト、research.md R-13） per FR-023 (partial)
   - 済み（2026-12-07）。T061 のレビューの 6 では「直さない」としたが、converge で spec の FR-023 の書き方（「`/__/auth/` の中継を除く」）に合わないとして直した。入口は、2 番の中継と同じ判定（`relayed`）で 0 番を飛ばす。`test/legacy-location.test.ts` に3件（中継する要求はクエリごと中継する、設定が無い環境の `/__/auth/` は外す、中継しない形のパスは外す）。
+
+2 回目の converge（T071 の後、0883bf6）: ✅ Converged。残りは無い（FR-001〜FR-033、SC-001〜SC-011、US1〜US6 の受け入れシナリオ、research・data-model・contracts の決定、憲法 I〜VI を確かめた）。
