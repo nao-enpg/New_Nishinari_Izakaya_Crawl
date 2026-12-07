@@ -537,3 +537,15 @@ T037 app/i18n/ja.ts・en.ts
 - Phase の区切りで検査を流し、コミットして push する
 - （Nao）（CI）のタスクで止まり、頼むことを Nao に伝える
 - 実データの値（店名・メールアドレス・place_id・アカウント ID・API キー）を、コード・テスト・コミット・PR に書かない
+
+---
+
+## Phase 12: 独立したコードのレビューの指摘（2026-12-07）
+
+関門2の前の、独立したコードのレビュー（Opus のサブエージェント。HIGH 0・MEDIUM 1・LOW 6）の指摘を直す。LOW-5（公開鍵の取り直しの失敗のときに前の鍵を使わない）と LOW-6（取得の途中の Promise の共有。推測）は、契約〈R-07〉に反せず、起きる見込みと影響が小さいので見送り、理由を PR の説明に書く。
+
+- [ ] T087 [US1] エラーページ（404・500）でも、Google から戻ったときの処理・bfcache の `pageshow`・`data-hydrated` が動くようにする `app/root.tsx`（今は root の `App` の副作用にあり、エラーページでは `App` の代わりに `ErrorBoundary` が描かれるので動かない。`Layout` の中〈`ClientFlashProvider` の内側〉に置く部品に移し、設定は `useRouteLoaderData("root")` で読む。page_view〈`Analytics`〉は `App` のまま）。先に E2E を足して失敗を確かめる `e2e/auth.spec.ts`（「404 の画面からヘッダーのボタンでログインすると、その 404 の画面に戻り、ログイン中のヘッダーと成功の知らせが出る」）。契約を直す `contracts/screens.md`（`data-hydrated` を付ける所）・`contracts/session.md`（戻ったときの処理の置き場）・`docs/architecture.md` 13 節の3。レビュー MEDIUM-1。
+- [ ] T088 [US4] 名前の更新の本文の大きさに上限を置く `app/routes/profile.tsx`（`request.formData()` の前に `Content-Length` を見て、無いか 8,192 バイトを超えたら、本文を読まずに「値が無い」と同じ 422 にする）。名前の検証に UTF-16 の長さ 1,000 までの上限を足す `app/lib/auth/name-rules.ts`（結合文字を重ねた値が、50 書記素のまま大きくなるのを防ぐ。超えたら `too_long`）。先にテストを足して失敗を確かめる（`test/auth/` の名前の決まりのテスト、`test/db/profile-update.test.ts` か `app/routes/profile.tsx` の action のテスト）。research.md R-15 に1行足す。レビュー LOW-1・LOW-2。
+- [ ] T089 [US3] `/login` の画面では、ヘッダーの「Googleログイン」も `return_to` の戻り先を使う `app/components/login-button.tsx`（今は「今の画面」〈`/login…`〉を戻り先にし、`/login` は拒む決まりなのでトップに落ちる。画面の中のボタンと同じ戻り先にする。戻り先の確かめは今の流れ〈`return-to.ts`〉に任せる）。先に E2E を足して失敗を確かめる `e2e/auth.spec.ts`。レビュー LOW-3。
+- [ ] T090 [US1] 戻ったときに設定が無い（別のタブでログイン済み）ときも、SDK の状態をタブに残さない `app/lib/auth/login-flow.client.ts`（SDK を読み込めないので、`sessionStorage` の `firebase:` で始まる値を消してから `login.pending` を消す）。先にテストを足して失敗を確かめる（`test/auth/` の login-flow のテスト）。`contracts/session.md` に1行足す。レビュー LOW-4。
+- [ ] T091 検査を流す（`pnpm typecheck`・`pnpm test`・`pnpm check:forbidden`・`CLOUDFLARE_ENV=production pnpm build` → `node scripts/check-build-artifacts.ts`・E2E の全部）。
