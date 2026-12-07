@@ -1,9 +1,10 @@
-# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.5
+# 西成泥酔旅行 TS版リビルド 工程計画 v0.6.6
 
-作成: 2026-11-13 / 更新: 2026-12-06
+作成: 2026-11-13 / 更新: 2026-12-07
 対象: [nao-enpg/Nishinari_Izakaya_Crawl](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl)（Rails 7.1）を TypeScript で作り直し、Cloudflare で公開する
 
 改訂履歴
+- v0.6.6（2026-12-07）: F4 の clarify で ROADMAP.md に F7（エラーの知らせ。Issue #17）を足したので、F1〜F6 を F1〜F7 にした。
 - v0.6.5（2026-12-06）: トークンの節約のため、作業の分担を第2章の P4 のサイクルに書いた（メインの Opus が全体をまとめ、実装・撮影・E2E は Sonnet のサブエージェント〈effort high〉、機械的な文書の更新は Sonnet〈effort medium〉、レビューは Opus のサブエージェント。F3 の Phase 1・2 で試す）。Nao が承認。
 - v0.6.4（2026-12-06）: T4 の結果（今のテイクアウトには保存済みリストを書き出す機能が無い）を第3章 P2 に書いた。それで決める予定だったこと（店の非表示の印、停止後に増えた店、店名の表記）とメールアドレスの扱いを、同じ日の F2 の clarify で決めた（第3章 P2・P3、第4章）。T20 を、新しいリポジトリへの引っ越しから、掃除と名前の変更に改めた（Issue #2）。
 - v0.6.3（2026-12-06）: T27 の結果（マイグレーションの SQL は作業環境で作れる。`prisma.config.ts` に `datasource` が要る）を第4章に書いた。T5 で上げた版（wrangler 4.171・vitest-plugin 1.10.3）を第0章の表に書いた。
@@ -135,7 +136,7 @@ Nao さんが挙げた「調査 → 設計 → 設計レビュー → 実装 →
 | P1 | 調査 | 現行仕様台帳、差分台帳、技術検証の結果、費用試算、旧 DB の調査（現行アプリの起動は任意） | Nao のレビュー |
 | P2 | データ移行の準備（P1 と並行。残りは P4 の F2 で行う） | 移行スクリプト、店の突き合わせ表（place_id つき）、タグと紹介文の CSV | F2 のマージの後、staging の D1 で件数・関連・並び順が一致する |
 | P3 | 全体設計 | 憲法（constitution）、ロードマップ（`ROADMAP.md`） | Nao の承認 |
-| P4 | 機能ごとの開発（F1〜F6 を `ROADMAP.md` の順に） | 機能ごとの spec / plan / checklist / tasks / 実装 / PR。F1 の plan はシステム全体の設計を兼ね、`docs/architecture.md` に移す | 各機能が Converged になり、レビューを通ってマージされる |
+| P4 | 機能ごとの開発（F1〜F7 を `ROADMAP.md` の順に） | 機能ごとの spec / plan / checklist / tasks / 実装 / PR。F1 の plan はシステム全体の設計を兼ね、`docs/architecture.md` に移す | 各機能が Converged になり、レビューを通ってマージされる |
 | P5 | 統合検証 | 現行仕様台帳との照合結果、セキュリティ確認、性能と費用の実測 | 台帳の全項目が、実装か差分台帳で説明できる |
 | P6 | ステージング・受け入れ・公開リハーサル | 受け入れテストの記録、移行と公開のリハーサル記録 | Nao の受け入れ OK |
 | P7 | 本番公開 | 公開手順書、戻し手順書 | スモークテスト OK |
@@ -279,7 +280,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 2026-12-04 に作った（調査は [research/2026-12-04-spec-kit.md](research/2026-12-04-spec-kit.md)、レビューは [review/constitution-review.md](review/constitution-review.md)・[review/roadmap-review.md](review/roadmap-review.md)・[review/p3-consistency/](review/p3-consistency/README.md)）。
 
 1. **憲法**（`/speckit-constitution`、[../.specify/memory/constitution.md](../.specify/memory/constitution.md)）: 6つの原則（現行との同等性と差分台帳、D1 でのデータの完全性、セキュリティと個人情報、Google の規約と外部 API、日本語と英語、テスト）と、技術の制約、開発の流れと関門、改定の決まり。
-2. **ロードマップ**（[../ROADMAP.md](../ROADMAP.md)）: F1〜F6 の意図・範囲の境界・依存・順番と、機能ごとの台帳の節・差分台帳の ID・clarify で決めること・外部の準備。F1〜F6 の表は ROADMAP.md だけに置く。
+2. **ロードマップ**（[../ROADMAP.md](../ROADMAP.md)）: F1〜F7 の意図・範囲の境界・依存・順番と、機能ごとの台帳の節・差分台帳の ID・clarify で決めること・外部の準備。F1〜F7 のテーブルは ROADMAP.md だけに置く。
 3. **F1 の plan をシステム全体の設計にする**のは、P4 の F1 で行う（spec-kit では plan は機能のサイクルの中で作るため）。範囲は ROADMAP.md の F1 の欄を正とする。固めたものは `docs/architecture.md` に写し、以後はそこを正として直し続ける（F2 以降の plan はこれに合わせる。憲法）。
 4. **スキーマの方針**（F2 の材料。F1 で `docs/architecture.md` に写した後は、そちらを正とする）
    - izakayas: 番号は旧番号を保つ。`place_id` は一意。表示順と非表示フラグを持つ。座標と取得日時を持つ（30日を過ぎる前に取り直し、過ぎた座標は消す）。住所・営業時間・写真の参照は保存しない。

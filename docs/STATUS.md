@@ -1,6 +1,6 @@
 # 進捗（2026-12-07 時点）
 
-詳細な工程は [plan.md](plan.md)（v0.6.5）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
+詳細な工程は [plan.md](plan.md)（v0.6.6）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
 ## 今どこにいるか
 
@@ -188,7 +188,7 @@ T15 の手順（テイクアウトで保存済みリストの CSV を作り、`p
 | T26 | （Nao、P7 の前）本番の準備 | 本番用の Firebase のプロジェクトを作る（staging と分ける。2026-12-05）、本番用の Maps のキー（ブラウザ用・サーバー用。制限と日次クォータを付ける）を作る、キーが漏れたときの手順（Claude が書き、Nao が確かめる。キーの作り直しと入れ替え、古いキーの削除、使用量と課金の確認）、PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ。ブラウザ用の Maps キーも secret）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
 | T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **2026-12-06 済み**: `binaries.prisma.sh` には、通信先を足さなくても届いていた（作業環境の設定は変えていない）。`prisma generate` と `prisma migrate diff` は、変数を付けずにこの作業環境で動き、SQL が出た。SQL が出なかった原因は、`prisma.config.ts` に `datasource` が無いことだった（Prisma 7 では、接続しない migrate diff でも要る。無いと schema engine が失敗し、CLI はエラーを出さずに空の出力で正常終了する）。F2 で `prisma.config.ts` に `datasource`（ローカルの SQLite のファイルでよい）を足す。F2 の CI の食い違いの検査（ROADMAP.md の F2）は、この空の出力で素通りしないように作る |
 | T28 | [#7](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/7) PWA の簡単な登録の導線 | 把握だけ（2026-12-06 Nao）。今は ROADMAP に足さない |
-| T29 | [#17](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/17) エラーの知らせに理由を出す（エラーハンドリングとエラーの応答の使いやすさ） | 2026-12-06 の F3 の clarify で Nao が挙げた。いつ・どこで扱うかは Nao が決める（F4・F5 の clarify か、ROADMAP に新しい行）。F3 は現行の文言を引き継ぐ |
+| T29 | [#17](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/17) エラーの知らせに理由を出す（エラーハンドリングとエラーの応答の使いやすさ） | 2026-12-06 の F3 の clarify で Nao が挙げた。**2026-12-07 の F4 の clarify で決定**: ROADMAP に F7「エラーの知らせ」を足し、F3〜F5 の分をまとめて扱う（F5 の後）。F3〜F5 はそれまで現行の文言を引き継ぎ、F5 の plan で、理由を後から文言に出しやすい作りにする。F4 の位置情報の知らせは D-030 のとおり |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
