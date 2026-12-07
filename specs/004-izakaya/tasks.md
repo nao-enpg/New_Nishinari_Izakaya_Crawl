@@ -366,7 +366,8 @@ description: "Task list for F4 居酒屋"
 - [X] T060 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F4 の行と「今すぐできる」、`ROADMAP.md` の F4 の状態。
 - [X] T061 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認・Cookie・ログ・座標の扱い・入口の 0 番・偽の Google の混入・費用の要の遅延の作成）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T062 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
-- [ ] T063 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [X] T063 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+  - 済み（2026-12-07）。996e30f で実行 47943611757、1e6d22b で実行 47942225986。どちらも `check`・`e2e`・`legacy-sql` が成功。PR #19 の本文の A に書いた。
 - [X] T064 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T065 （Nao）関門2: 下書きの PR で、画面の撮影と T021 の文案を見て承認し、PR を Ready にしてマージする。
 
