@@ -6,15 +6,19 @@
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
-// - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。地図と近い10件のボタンは US5・US6 で足す
+// - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）
+// - 地図（US5）: 「Googleマップを表示」のボタンと地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
+//   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は loader の shops の座標から作る（結果が変わったときだけ作り直す）。近い10件のボタンは US6 で足す
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Form, Link, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
+import { IzakayaMap } from "~/components/izakaya-map";
+import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
@@ -22,6 +26,7 @@ import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
 import { izakayasHref, parseIzakayaSearch, toggleTag } from "~/lib/izakaya-search";
+import { toMapMarkers } from "~/lib/nearby";
 import { cn } from "~/lib/utils";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -47,6 +52,10 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const { shops, tags, query, maps, isLoggedIn } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
+  const hydrated = useHydrated();
+  const [mapOpen, setMapOpen] = useState(false);
+  // 結果（loader の値）が変わったときだけ作り直す。地図のピンの立て直しの合図になる
+  const markers = useMemo(() => toMapMarkers(shops), [shops]);
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
@@ -100,6 +109,12 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
         </Disclosure>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => setMapOpen((open) => !open)}>
+          {mapOpen ? t.izakayas.index.hide_map : t.izakayas.index.show_map}
+        </Button>
+      </div>
+
       {query.tagIds.length > 0 && (
         <div>
           <Button asChild variant="outline" size="lg">
@@ -107,6 +122,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
           </Button>
         </div>
       )}
+
+      <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
       {shops.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

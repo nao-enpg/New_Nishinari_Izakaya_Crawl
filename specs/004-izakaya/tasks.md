@@ -309,7 +309,7 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T051 [P] [US5] 地図の E2E `e2e/map.spec.ts`（spec の US5、research.md R-05、contracts/google.md の「地図」）。
+- [X] T051 [P] [US5] 地図の E2E `e2e/map.spec.ts`（spec の US5、research.md R-05、contracts/google.md の「地図」）。
   - 一覧を開いただけでは地図を作らない（`maps` が 0 で、`libraries` に `maps`・`marker` が無い。写真のための `places` は別）。ボタンは画面が動き出すまで `disabled`。
   - 開くと `maps` が 1、`mapOptions` が中心 34.6492213・135.5033723、ズーム 16、Map ID が `e2e-dummy-map-id`。ピンが有効な座標の店だけ（名前は自前の店名）。閉じて開いても `maps` が 1。文言が「隠す」に替わる。
   - タグや店名を変えると、ピンが新しい結果に合い、`maps` は 1 のまま。
@@ -319,8 +319,8 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for User Story 5
 
-- [ ] T052 [US5] 地図を作る `app/components/izakaya-map.tsx`（contracts/google.md の「地図」、research.md R-05）。初めて開いたときに `loadGoogleLibraries(maps, ["maps", "marker"])`、`new Map(要素, { center: { lat: 34.6492213, lng: 135.5033723 }, zoom: 16, mapId })` を1回だけ。ピンは `toMapMarkers` の値で `AdvancedMarkerElement`、`gmp-click` で `navigate`（言語を保つ）。結果が変わったら古いピンの `map` を `null` にして立て直す。Map ID が無い・読み込みの失敗は地図の場所を出さない。
-- [ ] T053 [US5] `app/routes/izakayas.tsx` に「Googleマップを表示」のボタン（`useHydrated` で動き出すまで `disabled`、開いているときは `hide_map`）と地図の欄（高さ 500px、スマホは画面の高さの 60% まで）を足す。開閉は部品の状態で持ち、一覧の中の移動で保つ。T051 を通す。
+- [X] T052 [US5] 地図を作る `app/components/izakaya-map.tsx`（contracts/google.md の「地図」、research.md R-05）。初めて開いたときに `loadGoogleLibraries(maps, ["maps", "marker"])`、`new Map(要素, { center: { lat: 34.6492213, lng: 135.5033723 }, zoom: 16, mapId })` を1回だけ。ピンは `toMapMarkers` の値で `AdvancedMarkerElement`、`gmp-click` で `navigate`（言語を保つ）。結果が変わったら古いピンの `map` を `null` にして立て直す。Map ID が無い・読み込みの失敗は地図の場所を出さない。
+- [X] T053 [US5] `app/routes/izakayas.tsx` に「Googleマップを表示」のボタン（`useHydrated` で動き出すまで `disabled`、開いているときは `hide_map`）と地図の欄（高さ 500px、スマホは画面の高さの 60% まで）を足す。開閉は部品の状態で持ち、一覧の中の移動で保つ。T051 を通す。
 
 **Checkpoint**: 地図が動く。US1〜US5 の E2E が通る
 

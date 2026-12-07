@@ -67,6 +67,8 @@ export const en = {
       search: "Search",
       clear_search: "Clear Search",
       clear_narrow_down: "Clear Narrow Down",
+      show_map: "Show Google Map",
+      hide_map: "Hide Google Map",
     },
     show: {
       google_map: "View on Google Map",

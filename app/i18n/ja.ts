@@ -69,6 +69,8 @@ export const ja = {
       search: "検索",
       clear_search: "検索解除",
       clear_narrow_down: "絞り込み解除",
+      show_map: "Googleマップを表示",
+      hide_map: "Googleマップを隠す",
     },
     show: {
       google_map: "Google Mapで見る",
