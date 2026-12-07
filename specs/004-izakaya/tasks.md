@@ -112,18 +112,18 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for Foundational（先に書き、失敗することを確かめる）
 
-- [ ] T012 [P] 検索のパラメータと URL の単体テスト `test/izakaya-search.test.ts`（research.md R-01・S-09、data-model.md の 2「検索のパラメータ」「LIKE の語」「番号」）。
+- [X] T012 [P] 検索のパラメータと URL の単体テスト `test/izakaya-search.test.ts`（research.md R-01・S-09、data-model.md の 2「検索のパラメータ」「LIKE の語」「番号」）。
   - 読むのは `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ。`q[s]`・ほかの `q[…]`・`lat`・`lng` は無視する。
   - 店名: 前後の空白（全角の空白を含む）を除く。空なら条件なし。200 文字（コードポイント）を超えたら「0件」の印。
   - タグ: 空の値は除く。`^[1-9][0-9]{0,8}$` に合わない値（`abc`・`0`・`-1`・`01`・`1-x`）が1つでもあれば「0件」の印。重ねを除く。違う番号が 50 個を超えたら「0件」の印。存在しない番号は残す。
   - LIKE の語: `\`・`%`・`_` を逃がし、`%…%` で囲む。
   - 番号の読み取り `parseId`: `1`・`123456789` は数、`0`・`01`・`1-x`・`favorites`・`1234567890`・空は `null`。
   - 一覧の URL の組み立て `toggleTag`・`izakayasHref`（Q-001、contracts/http.md の「一覧の画面の中の移動」）: タグを足す・外す（店名と言語を残し、タグは表示順に並べる）、検索解除（タグと言語を残す）、絞り込み解除（店名と言語を残す）、`locale` の扱いは F1 の決まりのまま。
-- [ ] T013 [P] 入口の 0 番の単体テスト `test/legacy-location.test.ts`（research.md R-13、contracts/http.md の「入口の 0 番」）。
+- [X] T013 [P] 入口の 0 番の単体テスト `test/legacy-location.test.ts`（research.md R-13、contracts/http.md の「入口の 0 番」）。
   - `stripLocationParams(request)`: GET・HEAD で `lat` か `lng` があれば 302。`Location` は2つ（すべての値）だけを外した、同じスキーム・ホスト・パス・ほかのクエリの順。ほかのクエリは元の文字のまま残す（`URLSearchParams` で組み直さない。`+`・`%20`・`%5B` などの形を変えない）。例: `?q%5Bname_cont%5D=a+b&lat=1` → `?q%5Bname_cont%5D=a+b`。当たらなければ `null`。
   - 当てる: `/izakayas`、`/izakayas/`、`/Izakayas`、`/izakayas.data`、`/profile`。当てない: `/__/auth/handler?lat=…`、POST、`lat`・`lng` の無い URL。`http://localhost:5173/izakayas?lat=1` は `http://localhost:5173/izakayas` へ（HTTPS に変えない）。
   - `handleRequest` を通したとき、302 にセキュリティヘッダーが付き、`log` と `logError` が一度も呼ばれない（`test/handler.test.ts` に倣う）。
-- [ ] T014 [P] 計測の URL の単体テスト `test/analytics-location.test.ts`（research.md R-12、data-model.md の 2「計測の URL」）。`analyticsPageLocation(url)`:`locale`・`q[name_cont]`・`q[tags_id_all][]` だけが元の順で残る。`lat`・`lng`・`q[s]`・`return_to` は落ちる。クエリが全部落ちたら `?` を付けない。
+- [X] T014 [P] 計測の URL の単体テスト `test/analytics-location.test.ts`（research.md R-12、data-model.md の 2「計測の URL」）。`analyticsPageLocation(url)`:`locale`・`q[name_cont]`・`q[tags_id_all][]` だけが元の順で残る。`lat`・`lng`・`q[s]`・`return_to` は落ちる。クエリが全部落ちたら `?` を付けない。
 - [ ] T015 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（research.md R-16、data-model.md の 8）。
   - F2 の移行のテストが使う `SYNTHETIC_DATASET` と `SYNTHETIC_IZAKAYA_EXTRAS` は変えない（次の番号と件数を直に書いたテストが、`test/db/import.test.ts`・`test/db/places-import.test.ts`・`scripts/migrate/test/` の下にあるため。これらのテストは直さない）。
   - 新しく足すのは、手元の D1 に入れる `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` と、それを使う `buildSeedStatements` のテスト。次の各項はこれについて確かめる。
@@ -134,10 +134,10 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for Foundational
 
-- [ ] T016 `app/lib/izakaya-search.ts` を作り、T012 を通す（純粋な関数。サーバーとブラウザの両方で使う）。
-- [ ] T017 `workers/legacy-location.ts` に `stripLocationParams` を作り、`workers/handler.ts` の `handleRequest` のいちばん初め（`httpsRedirect` より前）で呼ぶ。当たれば、セキュリティヘッダーを付けた応答をそのまま返し、要求のログの行を出さない（コメントの番号に「0.」を足す）。T013 を通す。
-- [ ] T018 `app/lib/analytics-location.ts` を作り、`app/components/analytics.tsx` の `page_location` をこれで絞る（`config` の `send_page_view: false` は変えない）。T014 を通す。
-- [ ] T019 [P] 位置の値の純粋な関数のテストを先に書く `test/nearby.test.ts`（research.md R-04、data-model.md の 2「近い10件」）。
+- [X] T016 `app/lib/izakaya-search.ts` を作り、T012 を通す（純粋な関数。サーバーとブラウザの両方で使う）。
+- [X] T017 `workers/legacy-location.ts` に `stripLocationParams` を作り、`workers/handler.ts` の `handleRequest` のいちばん初め（`httpsRedirect` より前）で呼ぶ。当たれば、セキュリティヘッダーを付けた応答をそのまま返し、要求のログの行を出さない（コメントの番号に「0.」を足す）。T013 を通す。
+- [X] T018 `app/lib/analytics-location.ts` を作り、`app/components/analytics.tsx` の `page_location` をこれで絞る（`config` の `send_page_view: false` は変えない）。T014 を通す。
+- [X] T019 [P] 位置の値の純粋な関数のテストを先に書く `test/nearby.test.ts`（research.md R-04、data-model.md の 2「近い10件」）。
   - `distanceKm(a, b)`: 半径 6378.137km の球の大円の距離。同じ点で 0、既知の2点で期待の値（小数第3位まで）。
   - `selectNearest(shops, position, 10)`: 座標が `null` の店を除き、近い順に 10 件、同じ距離なら元の順（表示順）。10 件に満たなければある分だけ。
   - `toMapMarkers(shops)`: 座標のある店だけを `{ id, title: 店名, lat, lng }` にする（地図に渡す値。research.md R-05）。
@@ -149,7 +149,7 @@ description: "Task list for F4 居酒屋"
   - `izakayas.photo_alt`: 日本語「居酒屋の写真」、英語「Izakaya photo」（現行の alt「izakaya」）
   - `izakayas.favorite`: 「お気に入り」「Favorite」（S-06 で承認済み）
   - 使わない現行のキー（`izakayas.index.title`・`select_plan`・`add_izakaya`）は置かない。辞書の型のテスト（日英で同じキー）があれば通す。
-- [ ] T022 `app/lib/nearby.ts` を作り、T019 を通す。
+- [X] T022 `app/lib/nearby.ts` を作り、T019 を通す。
 - [ ] T023 写真の部品を作る `app/components/place-photo.tsx`（research.md R-06・S-03・S-04、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」）。
   - 入力: `placeId`、`href`（代替の画像のリンク先。省いたら代替の画像をリンクにしない。詳細の画面で使う）、`maps`（設定。`null` なら代替の画像）。`data-testid="place-photo"`・`data-place-id`。
   - サーバーの描画では、最小 180px の枠だけを出す。画面が動き出した後、`IntersectionObserver`（`rootMargin: "200px"`）で枠が画面に入ったら、`loadGoogleLibraries(maps, ["places"])` を呼び、要素を1回だけ作って入れる（`gmp-place-name` を入れない。`lightbox-preferred` を付けない。`<a>` で囲まない。上に何も重ねない）。

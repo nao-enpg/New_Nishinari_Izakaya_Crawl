@@ -3,6 +3,7 @@
 import { readFirebaseConfig, type FirebaseEnv } from "../app/lib/auth/firebase-config.server";
 import { isAuthProxyRequest, proxyFirebaseAuth } from "./auth-proxy";
 import { isSameOriginRequest } from "./csrf";
+import { stripLocationParams } from "./legacy-location";
 import { buildDetaillessErrorLog, buildRequestLog, formatErrorLog, formatRequestLog, logError } from "./request-log";
 import { httpsRedirect, withSecurityHeaders, type AppEnv } from "./security-headers";
 import { handleSessionRoute, type SessionRouteOptions } from "./session-routes";
@@ -25,6 +26,12 @@ export interface HandleRequestOptions {
 export async function handleRequest(request: Request, options: HandleRequestOptions): Promise<Response> {
   const { appEnv, app, env, log = console.log, logError: writeError = console.error, now = Date.now, sessionRoute } = options;
   const startedAt = now();
+
+  // 0. URL の lat・lng を外す（どのパスでも。/__/auth/ は除く。workers/legacy-location.ts、specs/004-izakaya の research.md R-13、C-015）。
+  //    当たれば、セキュリティヘッダーを付けた 302 をそのまま返す。要求のログの行も失敗のログも出さない（座標の付いた URL を Workers Logs に残さない）。
+  //    HTTPS への転送（1）より前に置く（http の要求も、ログの行を出さずに同じスキームのまま移す。移った先が 1 で転送される）
+  const stripped = stripLocationParams(request);
+  if (stripped) return withSecurityHeaders(stripped, appEnv);
 
   // 1. http なら https へ転送する（GET・HEAD は 301、それ以外は 308）
   let response = httpsRedirect(request);
