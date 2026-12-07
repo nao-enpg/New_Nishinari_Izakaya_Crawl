@@ -1,11 +1,13 @@
 // 配色のコントラストの自動の検査（specs/001-foundation/spec.md の US1 シナリオ6、FR-005・FR-035、research.md R-13）。
 // F1 の画面を、ライトとダーク × 日本語と英語で開き、axe の color-contrast の違反が無いことを確かめる。
 // F3 の画面（ログインの画面・ログイン中のヘッダー・マイページの表示と編集中・名前の編集の画面）も、同じ検査をする（tasks.md T077。D-019 は白地に白だった）。
+// F4 の画面（一覧・詳細・マイページのお気に入り。tasks.md T057）も同じ検査をする。axe が測るのは文字の色だけ（文字でない図形、たとえばハートの塗りや代替の画像のアイコンは測らない）。
 // 写真の上の文字は axe が判定できない（「要確認」になる）ため、test/node/contrast.test.ts が地の色で確かめる。
 import AxeBuilder from "@axe-core/playwright";
 
 import { expect, F1_PAGES, open, test } from "./fixtures";
 import { openF3State, type F3State } from "./helpers/f3-screens";
+import { openF4State, type F4State } from "./helpers/f4-screens";
 import { uniqueGoogleSub } from "./helpers/login";
 
 for (const target of F1_PAGES) {
@@ -37,6 +39,38 @@ for (const target of F3_SCREENS) {
     for (const locale of ["ja", "en"] as const) {
       test(`F3 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
         await openF3State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+        const summary = results.violations.flatMap((violation) =>
+          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
+        );
+        expect(summary).toEqual([]);
+      });
+    }
+  }
+}
+
+const F4_SCREENS: readonly { name: string; state: F4State; photoFallback?: boolean }[] = [
+  { name: "一覧（初めの状態）", state: "list" },
+  { name: "一覧（店名検索・タグの欄を開き、タグを選んだ状態）", state: "list-search" },
+  { name: "一覧（ログイン中。店名検索・タグの欄を開き、タグを選び、ハートの塗りと白抜き）", state: "list-search-logged-in" },
+  { name: "一覧（ログイン中。ハートの塗りと白抜き）", state: "list-logged-in" },
+  { name: "一覧（地図を開いた状態）", state: "list-map" },
+  { name: "一覧（近い10件）", state: "nearby" },
+  { name: "一覧（位置情報の失敗の知らせ）", state: "nearby-failed" },
+  { name: "一覧（写真の代替の画像）", state: "list", photoFallback: true },
+  { name: "一覧（ログイン中。写真の代替の画像）", state: "list-search-logged-in", photoFallback: true },
+  { name: "詳細（紹介文あり）", state: "detail" },
+  { name: "詳細（紹介文なし）", state: "detail-no-description" },
+  { name: "詳細（写真の代替の画像）", state: "detail", photoFallback: true },
+  { name: "マイページのお気に入り", state: "profile-favorites" },
+  { name: "マイページのお気に入り（写真の代替の画像）", state: "profile-favorites", photoFallback: true },
+];
+
+for (const target of F4_SCREENS) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const locale of ["ja", "en"] as const) {
+      test(`F4 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+        await openF4State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo), photoFallback: target.photoFallback });
         const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
         const summary = results.violations.flatMap((violation) =>
           violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
