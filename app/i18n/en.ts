@@ -45,6 +45,11 @@ export const en = {
     // 文案（Nao の承認待ち。tasks.md T059）
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
+  // アプリ内ブラウザの案内（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T070。契約: contracts/screens.md）
+  in_app_browser: {
+    // 文案（Nao の承認待ち。tasks.md T070）
+    message: "You can't log in with Google in this app's built-in browser. Please open this page in an external browser such as Safari or Chrome.",
+  },
   profiles: {
     profile: "Profile",
     edit_name: "Edit Name",

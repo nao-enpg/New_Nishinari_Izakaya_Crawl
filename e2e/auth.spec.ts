@@ -125,7 +125,8 @@ test.describe("取り消し・失敗", () => {
     await reloadedBy(page, () => login.click());
 
     // 戻った画面: 知らせは出ず、ボタンは押せる状態。エラーページにもならない
-    await expect(page.locator("[role=status], [role=alert]")).toHaveCount(0);
+    // 案内の場所（アプリ内ブラウザの案内。空の role=status）は、いつも置いてあるので数えない
+    await expect(page.locator("[role=status]:not(:empty), [role=alert]")).toHaveCount(0);
     await expect(login).toBeVisible();
     await expect(login).not.toHaveAttribute("aria-disabled", "true");
     await expect(login).not.toHaveAttribute("aria-busy", "true");
@@ -133,7 +134,7 @@ test.describe("取り消し・失敗", () => {
 
     // もう一度押せる（また画面が読み直され、また何も出ない）
     await reloadedBy(page, () => login.click());
-    await expect(page.locator("[role=status], [role=alert]")).toHaveCount(0);
+    await expect(page.locator("[role=status]:not(:empty), [role=alert]")).toHaveCount(0);
     await expect(login).not.toHaveAttribute("aria-disabled", "true");
   });
 
@@ -530,6 +531,87 @@ test.describe("/login の画面", () => {
     } finally {
       await context.close();
     }
+  });
+});
+
+// アプリ内ブラウザ（US5、FR-006、R-13、tasks.md T067）。利用者エージェントは X の合成の文字列。
+// 案内の文案は Nao の承認待ち（tasks.md T070）。文案が変わったら、ここの IN_APP_BROWSER を合わせる
+const X_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.0";
+
+const IN_APP_BROWSER: Record<Locale, string> = {
+  ja: "このアプリの中のブラウザでは、Googleでログインできません。SafariやChromeなどの外部のブラウザで開き直してください。",
+  en: "You can't log in with Google in this app's built-in browser. Please open this page in an external browser such as Safari or Chrome.",
+};
+
+test.describe("アプリ内ブラウザ", () => {
+  test.use({ userAgent: X_USER_AGENT });
+
+  async function expectNoPending(page: Page): Promise<void> {
+    expect(await page.evaluate(() => window.sessionStorage.getItem("login.pending"))).toBeNull();
+  }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: ヘッダーの「${TEXTS[locale].login}」を押すと、role=status の中に案内が出て、ログインは始まらない`, async ({ page }) => {
+      await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+      await open(page, "/contact", { locale });
+      await waitForHydration(page);
+      const header = page.getByRole("banner");
+      const login = header.getByRole("link", { name: TEXTS[locale].login });
+      const before = page.url();
+
+      // 押す前: 案内の場所は空
+      const region = header.locator("[role=status]");
+      await expect(region).toHaveCount(1);
+      await expect(region).toBeEmpty();
+
+      await login.click();
+      await expect(region).toHaveText(IN_APP_BROWSER[locale]);
+      await expect(region).toBeVisible();
+      // ログインは始まらない: 画面は移らず、印も書かれず、ボタンは処理中にならない
+      expect(page.url()).toBe(before);
+      await expectNoPending(page);
+      await expect(login).not.toHaveAttribute("aria-busy", "true");
+      await expect(login).not.toHaveAttribute("aria-disabled", "true");
+      await expect(header.getByRole("link", { name: TEXTS[locale].mypage })).toHaveCount(0);
+
+      // もう一度押しても、案内のまま（ログインは始まらない）
+      await login.click();
+      await expect(region).toHaveText(IN_APP_BROWSER[locale]);
+      expect(page.url()).toBe(before);
+      await expectNoPending(page);
+    });
+
+    test(`${locale}: /login の「${TEXTS[locale].login}」を押すと、ボタンの下の role=status の中に案内が出て、ログインは始まらない`, async ({ page }) => {
+      await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+      await page.goto(loginUrl(locale, withLocaleParam("/contact", locale)));
+      await waitForHydration(page);
+      const main = page.getByRole("main");
+      const region = main.locator("[role=status]");
+      await expect(region).toHaveCount(1);
+      await expect(region).toBeEmpty();
+      const before = page.url();
+
+      await pageButton(page, locale).click();
+      await expect(region).toHaveText(IN_APP_BROWSER[locale]);
+      expect(page.url()).toBe(before);
+      await expectNoPending(page);
+      await expect(pageButton(page, locale)).toBeEnabled();
+      await expect(pageButton(page, locale)).not.toHaveAttribute("aria-busy", "true");
+    });
+  }
+
+  test("別の画面へ移ると、案内が消える", async ({ page }) => {
+    await open(page, "/contact", { locale: "ja" });
+    await waitForHydration(page);
+    const header = page.getByRole("banner");
+    await header.getByRole("link", { name: TEXTS.ja.login }).click();
+    await expect(header.locator("[role=status]")).toHaveText(IN_APP_BROWSER.ja);
+
+    await page.getByRole("link", { name: TEXTS.ja.siteName }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(header.locator("[role=status]")).toBeEmpty();
+    await expect(page.getByText(IN_APP_BROWSER.ja)).toHaveCount(0);
   });
 });
 

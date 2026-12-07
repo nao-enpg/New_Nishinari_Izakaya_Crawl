@@ -45,6 +45,11 @@ export const ja = {
     // 文案（Nao の承認待ち。tasks.md T059）
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
+  // アプリ内ブラウザの案内（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T070。契約: contracts/screens.md）
+  in_app_browser: {
+    // 文案（Nao の承認待ち。tasks.md T070）
+    message: "このアプリの中のブラウザでは、Googleでログインできません。SafariやChromeなどの外部のブラウザで開き直してください。",
+  },
   // マイページ（/profile）と名前の編集の画面（/profile/edit）の文言（data-model.md の 5。name_label は新しい文言で、実装の中で出した文案）
   profiles: {
     profile: "プロフィール",

@@ -407,13 +407,13 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T066 [P] [US5] アプリ内ブラウザの判定のテストを書く `test/auth/in-app-browser.test.ts`（contracts/session.md の「アプリ内ブラウザの判定」のテーブル、research.md R-13）。対象ごとの合成の代表の文字列で真。iPhone の Safari、Android の Chrome、パソコンの Chrome・Edge・Firefox・Safari の代表の文字列で偽。
-- [ ] T067 [P] [US5] E2E を足す `e2e/auth.spec.ts`。Playwright の `userAgent` に X の文字列を与え、ヘッダーと `/login` の「Googleログイン」を押すと案内が出て、ログインが始まらない（`login.pending` が書かれない）。
+- [X] T066 [P] [US5] アプリ内ブラウザの判定のテストを書く `test/auth/in-app-browser.test.ts`（contracts/session.md の「アプリ内ブラウザの判定」のテーブル、research.md R-13）。対象ごとの合成の代表の文字列で真。iPhone の Safari、Android の Chrome、パソコンの Chrome・Edge・Firefox・Safari の代表の文字列で偽。
+- [X] T067 [P] [US5] E2E を足す `e2e/auth.spec.ts`。Playwright の `userAgent` に X の文字列を与え、ヘッダーと `/login` の「Googleログイン」を押すと案内が出て、ログインが始まらない（`login.pending` が書かれない）。
 
 ### Implementation for User Story 5
 
-- [ ] T068 [US5] 判定と案内を作る `app/lib/auth/in-app-browser.ts`・`app/components/in-app-browser-notice.tsx`（T066 を通す）。`app/lib/auth/login-flow.client.ts` の「始める」の最初で判定し、案内を出して止める（`role="status"`。表示中の言語）。
-- [ ] T069 [US5] 案内の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `in_app_browser.*`（外部のブラウザ〈Safari・Chrome など〉で開き直す案内。URL を写すボタンを付けるかの案も）。日本語と英語の文案を報告に並べる。T067 を流して通ることを確かめる。
+- [X] T068 [US5] 判定と案内を作る `app/lib/auth/in-app-browser.ts`・`app/components/in-app-browser-notice.tsx`（T066 を通す）。`app/lib/auth/login-flow.client.ts` の「始める」の最初で判定し、案内を出して止める（`role="status"`。表示中の言語）。
+- [X] T069 [US5] 案内の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `in_app_browser.*`（外部のブラウザ〈Safari・Chrome など〉で開き直す案内。URL を写すボタンを付けるかの案も）。日本語と英語の文案を報告に並べる。T067 を流して通ることを確かめる。
 - [ ] T070 （Nao）T069 の `in_app_browser.*` の文案（と、URL を写すボタンを付けるか）を承認する。
 
 **Checkpoint**: すべてのユーザーストーリーがそろった

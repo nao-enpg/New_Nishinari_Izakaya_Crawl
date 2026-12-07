@@ -11,6 +11,10 @@ const ORIGIN = "https://nishinari.example";
 const CONFIG: FirebaseBrowserConfig = { projectId: "synthetic-project", apiKey: "synthetic-api-key" };
 const PENDING_KEY = "login.pending";
 const NOW = 1_800_000_000_000;
+// 合成の利用者エージェント（ふつうのブラウザと、X のアプリ内ブラウザ）
+const NORMAL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+const X_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.0";
 
 interface Setup {
   flow: LoginFlow;
@@ -25,10 +29,14 @@ interface Setup {
   fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   replace: Mock<(url: string) => void>;
   onFailure: Mock<() => void>;
+  /** start の onInAppBrowser（案内を出す） */
+  onInAppBrowser: Mock<() => void>;
   clock: { now: number };
 }
 
-function setup(options: { result?: LoginResult | Error; response?: Response | Error; pending?: unknown } = {}): Setup {
+function setup(
+  options: { result?: LoginResult | Error; response?: Response | Error; pending?: unknown; userAgent?: string } = {},
+): Setup {
   const events: string[] = [];
   const store = new Map<string, string>();
   if (options.pending !== undefined) {
@@ -76,8 +84,9 @@ function setup(options: { result?: LoginResult | Error; response?: Response | Er
     replace,
     now: () => clock.now,
     origin: ORIGIN,
+    userAgent: options.userAgent ?? NORMAL_UA,
   });
-  return { flow, events, store, client, fetch: fetchMock, replace, onFailure: vi.fn<() => void>(), clock };
+  return { flow, events, store, client, fetch: fetchMock, replace, onFailure: vi.fn<() => void>(), onInAppBrowser: vi.fn<() => void>(), clock };
 }
 
 const credential: LoginResult = { kind: "credential", endpoint: "/auth/session", body: { idToken: "synthetic.id.token" } };
@@ -86,16 +95,56 @@ function pendingOf(s: Setup): { returnTo: string; startedAt: number } {
   return JSON.parse(s.store.get(PENDING_KEY)!);
 }
 
+describe("始める（start）: アプリ内ブラウザ", () => {
+  it("アプリ内ブラウザなら、onInAppBrowser を呼んで終わる（印を立てず、login.pending を書かず、SDK を呼ばず、busy にもしない）", async () => {
+    const s = setup({ userAgent: X_UA });
+    const onInAppBrowser = vi.fn<() => void>();
+    await s.flow.start({ config: CONFIG, returnTo: "/izakayas", locale: "ja", onFailure: s.onFailure, onInAppBrowser });
+    expect(onInAppBrowser).toHaveBeenCalledTimes(1);
+    expect(s.events).toEqual([]);
+    expect(s.client.start).not.toHaveBeenCalled();
+    expect(s.store.has(PENDING_KEY)).toBe(false);
+    expect(s.flow.getSnapshot()).toBe("idle");
+    expect(s.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("設定が無くても、アプリ内ブラウザなら失敗の知らせでなく案内になる（判定が先）", async () => {
+    const s = setup({ userAgent: X_UA });
+    const onInAppBrowser = vi.fn<() => void>();
+    await s.flow.start({ config: null, returnTo: "/", locale: "ja", onFailure: s.onFailure, onInAppBrowser });
+    expect(onInAppBrowser).toHaveBeenCalledTimes(1);
+    expect(s.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("押すたびに案内を出す（印を立てないので、何度でも）", async () => {
+    const s = setup({ userAgent: X_UA });
+    const onInAppBrowser = vi.fn<() => void>();
+    for (let i = 0; i < 3; i += 1) {
+      await s.flow.start({ config: CONFIG, returnTo: "/", locale: "ja", onFailure: s.onFailure, onInAppBrowser });
+    }
+    expect(onInAppBrowser).toHaveBeenCalledTimes(3);
+    expect(s.client.start).not.toHaveBeenCalled();
+  });
+
+  it("ふつうのブラウザなら、onInAppBrowser を呼ばずに始まる", async () => {
+    const s = setup();
+    const onInAppBrowser = vi.fn<() => void>();
+    await s.flow.start({ config: CONFIG, returnTo: "/", locale: "ja", onFailure: s.onFailure, onInAppBrowser });
+    expect(onInAppBrowser).not.toHaveBeenCalled();
+    expect(s.client.start).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("始める（start）", () => {
   it("設定が無ければ、失敗の知らせを出して終わる（印を立てず、login.pending も書かず、SDK も呼ばない）", async () => {
     const s = setup();
-    await s.flow.start({ config: null, returnTo: "/izakayas", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: null, returnTo: "/izakayas", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.onFailure).toHaveBeenCalledTimes(1);
     expect(s.client.start).not.toHaveBeenCalled();
     expect(s.store.has(PENDING_KEY)).toBe(false);
     expect(s.flow.getSnapshot()).toBe("idle");
     // 印を立てていないので、設定がそろった後の呼び出しは進む
-    await s.flow.start({ config: CONFIG, returnTo: "/izakayas", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/izakayas", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.client.start).toHaveBeenCalledTimes(1);
   });
 
@@ -103,7 +152,7 @@ describe("始める（start）", () => {
     const s = setup();
     const seen: string[] = [];
     s.flow.subscribe(() => seen.push(s.flow.getSnapshot()));
-    await s.flow.start({ config: CONFIG, returnTo: "/izakayas?tag=1", locale: "en", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/izakayas?tag=1", locale: "en", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.events).toEqual([`setItem ${PENDING_KEY}`, "client.start"]);
     expect(s.client.start).toHaveBeenCalledWith(CONFIG);
     expect(pendingOf(s)).toEqual({ returnTo: "/izakayas?tag=1", startedAt: NOW });
@@ -114,16 +163,16 @@ describe("始める（start）", () => {
 
   it("メモリの中の印で、2回目の呼び出しを無視する（二重押し）", async () => {
     const s = setup();
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
-    await s.flow.start({ config: CONFIG, returnTo: "/b", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
+    await s.flow.start({ config: CONFIG, returnTo: "/b", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.client.start).toHaveBeenCalledTimes(1);
     expect(pendingOf(s).returnTo).toBe("/a");
   });
 
   it("SDK を呼んでいる間の2回目も無視する", async () => {
     const s = setup();
-    const first = s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
-    const second = s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    const first = s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
+    const second = s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     await Promise.all([first, second]);
     expect(s.client.start).toHaveBeenCalledTimes(1);
   });
@@ -135,24 +184,24 @@ describe("始める（start）", () => {
     ["空", ""],
   ])("戻り先が確かめを通らなければ、言語のトップにする: %s", async (_name, returnTo) => {
     const s = setup();
-    await s.flow.start({ config: CONFIG, returnTo, locale: "en", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo, locale: "en", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(pendingOf(s).returnTo).toBe("/?locale=en");
   });
 
   it("戻り先は正規化した後のパスとクエリ（# から後ろを捨てる）", async () => {
     const s = setup();
-    await s.flow.start({ config: CONFIG, returnTo: "/a/../profile?locale=en#x", locale: "en", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a/../profile?locale=en#x", locale: "en", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(pendingOf(s).returnTo).toBe("/profile?locale=en");
   });
 
   it("SDK の start が投げたら、印と login.pending を消し、idle に戻し、失敗の知らせを出す。もう一度始められる", async () => {
     const s = setup();
     s.client.start.mockRejectedValueOnce(new Error("synthetic failure"));
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.onFailure).toHaveBeenCalledTimes(1);
     expect(s.store.has(PENDING_KEY)).toBe(false);
     expect(s.flow.getSnapshot()).toBe("idle");
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.client.start).toHaveBeenCalledTimes(2);
     expect(s.store.has(PENDING_KEY)).toBe(true);
   });
@@ -172,8 +221,9 @@ describe("始める（start）", () => {
       replace: s.replace,
       now: () => NOW,
       origin: ORIGIN,
+      userAgent: NORMAL_UA,
     });
-    await flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.onFailure).toHaveBeenCalledTimes(1);
     expect(s.client.start).not.toHaveBeenCalled();
     expect(flow.getSnapshot()).toBe("idle");
@@ -184,7 +234,7 @@ describe("始める（start）", () => {
     const listener = vi.fn<() => void>();
     const unsubscribe = s.flow.subscribe(listener);
     unsubscribe();
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(listener).not.toHaveBeenCalled();
   });
 });
@@ -369,7 +419,7 @@ describe("戻ったとき（resume）: error・例外・二重の呼び出し", 
 describe("bfcache で戻ったとき（onPageShow）", () => {
   it("persisted が偽なら、何もしない", async () => {
     const s = setup();
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     await s.flow.onPageShow(false);
     expect(s.flow.getSnapshot()).toBe("busy");
     expect(s.client.getResult).not.toHaveBeenCalled();
@@ -377,7 +427,7 @@ describe("bfcache で戻ったとき（onPageShow）", () => {
 
   it("persisted が真なら、メモリの印を消して idle に戻し、login.pending があれば戻ったときの処理を動かす（結果が無いので消して終わる）", async () => {
     const s = setup({ result: { kind: "none" } });
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.flow.getSnapshot()).toBe("busy");
     await s.flow.onPageShow(true);
     expect(s.client.getResult).toHaveBeenCalledTimes(1);
@@ -385,7 +435,7 @@ describe("bfcache で戻ったとき（onPageShow）", () => {
     expect(s.flow.getSnapshot()).toBe("idle");
     expect(s.onFailure).not.toHaveBeenCalled();
     // 印が消えているので、もう一度押せる
-    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure });
+    await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
     expect(s.client.start).toHaveBeenCalledTimes(2);
   });
 

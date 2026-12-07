@@ -1,10 +1,11 @@
 // ブラウザ側のログインの流れ（specs/003-auth-mypage の contracts/session.md の「ブラウザ側のログインの流れ」、research.md R-09、tasks.md T038）。
-// - start: ヘッダーのボタンを押したとき。login.pending を書いてから、Google のアカウントの選択へ移る
+// - start: ヘッダーのボタンを押したとき。アプリ内ブラウザなら、案内を出して終わる（R-13）。そうでなければ login.pending を書いてから、Google のアカウントの選択へ移る
 // - resume: Google から戻ったとき（root の App の副作用）。結果を /auth/session へ POST し、200 なら戻り先へ移る
 // - onPageShow: bfcache で戻ったとき。ボタンを押せる状態に戻し、login.pending があれば resume を動かす
 // 二重押しはメモリの中の印で防ぐ（login.pending は「Google から戻ったか」の判定にだけ使う。data-model.md の 3）。
 // テストできるよう、外の部品（SDK・sessionStorage・fetch・移動・時計）は createLoginFlow に渡す。アプリでは getLoginFlow() の1つの実体を使う。
 // `.client` の名前なので、サーバーの描画には入らない（サーバーでは読み込まれず、画面の描画からは呼ばない）。
+import { isInAppBrowser } from "~/lib/auth/in-app-browser";
 import * as firebaseClient from "~/lib/auth/firebase-client";
 import type { FirebaseBrowserConfig, FirebaseClientApi } from "~/lib/auth/firebase-client";
 import { sanitizeReturnTo, topPath } from "~/lib/auth/return-to";
@@ -24,6 +25,8 @@ export interface LoginFlowDeps {
   now: () => number;
   /** サイトのオリジン（location.origin） */
   origin: string;
+  /** 利用者エージェント（navigator.userAgent）。アプリ内ブラウザの判定に使う */
+  userAgent: string;
 }
 
 export interface LoginFlowOptions {
@@ -38,7 +41,7 @@ export interface LoginFlow {
   getSnapshot(): LoginFlowStatus;
   subscribe(listener: () => void): () => void;
   /** returnTo は、今の画面のパスとクエリ（ここで確かめる） */
-  start(options: LoginFlowOptions & { returnTo: string }): Promise<void>;
+  start(options: LoginFlowOptions & { returnTo: string; onInAppBrowser: () => void }): Promise<void>;
   /** login.pending があるか（Google から戻ったかもしれないか） */
   hasPending(): boolean;
   resume(options: LoginFlowOptions): Promise<void>;
@@ -97,7 +100,12 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
     return { returnTo, startedAt };
   }
 
-  async function start(options: LoginFlowOptions & { returnTo: string }): Promise<void> {
+  async function start(options: LoginFlowOptions & { returnTo: string; onInAppBrowser: () => void }): Promise<void> {
+    // アプリ内ブラウザでは、ログインを始めずに案内を出して終わる（印も login.pending も書かない。R-13）
+    if (isInAppBrowser(deps.userAgent)) {
+      options.onInAppBrowser();
+      return;
+    }
     last = { config: options.config, locale: options.locale, onFailure: options.onFailure };
     if (started) return;
     if (options.config === null) {
@@ -225,6 +233,7 @@ export function getLoginFlow(): LoginFlow {
     replace: (url) => window.location.replace(url),
     now: () => Date.now(),
     origin: window.location.origin,
+    userAgent: window.navigator.userAgent,
   });
   return instance;
 }

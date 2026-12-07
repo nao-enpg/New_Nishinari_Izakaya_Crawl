@@ -2,13 +2,15 @@
 // - ふだんは `/login?locale=<言語>&return_to=<今の画面>` へのリンク（JavaScript が動いていないときは、これで /login へ移る）
 // - JavaScript が動いていれば、押したときにその場で Google ログインを始める（app/lib/auth/login-flow.client.ts）。
 //   修飾キー（Ctrl・⌘・Shift・Alt）つきのクリックと、左以外のボタンは、ふつうのリンクのまま
+// - アプリ内ブラウザなら、始めずに案内を出す（in-app-browser-notice.tsx。ページを移ったら消す。tasks.md T068）
 // - 処理中は、ロゴの代わりに回る印を出し、押せない状態にする（aria-busy・aria-disabled）。bfcache で戻ったときは、root の App が押せる状態に戻す
 // - /login の画面のボタン（LoginPageButton）は、同じ押す処理と処理中の状態を共有する（押す前に画面が動き出すのを待つ。tasks.md T057）
 // Google のロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 import { LoaderCircle } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
+import { InAppBrowserNotice } from "~/components/in-app-browser-notice";
 import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useClientFlash } from "~/lib/auth/client-flash";
@@ -27,9 +29,15 @@ function getServerSnapshot(): LoginFlowStatus {
   return "idle";
 }
 
-/** 押す処理と処理中の状態（ヘッダーのリンクと /login のボタンが共有する） */
-function useLoginStart(): { busy: boolean; start: (returnTo: string) => void } {
+/** 押す処理と処理中の状態、アプリ内ブラウザの案内を出すか（ヘッダーのリンクと /login のボタンが、それぞれ使う） */
+function useLoginStart(): { busy: boolean; showNotice: boolean; start: (returnTo: string) => void } {
   const locale = useLocale();
+  const { key } = useLocation();
+  const [showNotice, setShowNotice] = useState(false);
+  // ページを移ったら（サイトの中の移動で location.key が変わったら）案内を消す
+  useEffect(() => {
+    setShowNotice(false);
+  }, [key]);
   const data = useRouteLoaderData<typeof loader>("root");
   const firebase = data?.firebase ?? null;
   const { show } = useClientFlash();
@@ -44,9 +52,10 @@ function useLoginStart(): { busy: boolean; start: (returnTo: string) => void } {
       returnTo,
       locale,
       onFailure: () => show({ type: "danger", key: "oauth_login_failure" }),
+      onInAppBrowser: () => setShowNotice(true),
     });
   }
-  return { busy, start };
+  return { busy, showNotice, start };
 }
 
 // ロゴ（処理中は回る印）と「Googleログイン」の文字
@@ -69,7 +78,7 @@ const BUTTON_CLASS = "gap-1.5 pl-1 aria-disabled:pointer-events-none aria-disabl
 export function LoginButton() {
   const locale = useLocale();
   const { pathname, search } = useLocation();
-  const { busy, start } = useLoginStart();
+  const { busy, showNotice, start } = useLoginStart();
   const place = pathname + search;
   const href = `/login?locale=${locale}&return_to=${encodeURIComponent(place)}`;
 
@@ -80,17 +89,21 @@ export function LoginButton() {
     start(place);
   }
 
+  // 案内（ヘッダーの外へはみ出す、ボタンの右下の小さな枠）の位置の基準にするため、relative の要素で包む
   return (
-    <Button asChild variant="outline" size="lg" className={BUTTON_CLASS}>
-      <a
-        href={href}
-        onClick={onClick}
-        aria-busy={busy ? "true" : undefined}
-        aria-disabled={busy ? "true" : undefined}
-      >
-        <LoginButtonContent busy={busy} />
-      </a>
-    </Button>
+    <div className="relative">
+      <Button asChild variant="outline" size="lg" className={BUTTON_CLASS}>
+        <a
+          href={href}
+          onClick={onClick}
+          aria-busy={busy ? "true" : undefined}
+          aria-disabled={busy ? "true" : undefined}
+        >
+          <LoginButtonContent busy={busy} />
+        </a>
+      </Button>
+      <InAppBrowserNotice show={showNotice} placement="header" />
+    </div>
   );
 }
 
@@ -100,19 +113,22 @@ export function LoginButton() {
  */
 export function LoginPageButton({ returnTo }: { returnTo: string }) {
   const hydrated = useHydrated();
-  const { busy, start } = useLoginStart();
+  const { busy, showNotice, start } = useLoginStart();
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="lg"
-      className={BUTTON_CLASS}
-      disabled={!hydrated}
-      onClick={() => start(returnTo)}
-      aria-busy={busy ? "true" : undefined}
-      aria-disabled={busy ? "true" : undefined}
-    >
-      <LoginButtonContent busy={busy} />
-    </Button>
+    <div className="flex w-full flex-col items-center gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className={BUTTON_CLASS}
+        disabled={!hydrated}
+        onClick={() => start(returnTo)}
+        aria-busy={busy ? "true" : undefined}
+        aria-disabled={busy ? "true" : undefined}
+      >
+        <LoginButtonContent busy={busy} />
+      </Button>
+      <InAppBrowserNotice show={showNotice} placement="inline" />
+    </div>
   );
 }
