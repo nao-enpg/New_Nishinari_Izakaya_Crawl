@@ -141,7 +141,7 @@ description: "Task list for F4 居酒屋"
   - 使わない現行のキー（`izakayas.index.title`・`select_plan`・`add_izakaya`）は置かない。辞書の型のテスト（日英で同じキー）があれば通す。
 - [ ] T022 `app/lib/nearby.ts` を作り、T019 を通す。
 - [ ] T023 写真の部品を作る `app/components/place-photo.tsx`（research.md R-06・S-03・S-04、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」）。
-  - 入力: `placeId`、`href`（代替の画像のリンク先）、`maps`（設定。`null` なら代替の画像）。`data-testid="place-photo"`・`data-place-id`。
+  - 入力: `placeId`、`href`（代替の画像のリンク先。省いたら代替の画像をリンクにしない。詳細の画面で使う）、`maps`（設定。`null` なら代替の画像）。`data-testid="place-photo"`・`data-place-id`。
   - サーバーの描画では、最小 180px の枠だけを出す。画面が動き出した後、`IntersectionObserver`（`rootMargin: "200px"`）で枠が画面に入ったら、`loadGoogleLibraries(maps, ["places"])` を呼び、要素を1回だけ作って入れる（`gmp-place-name` を入れない。`lightbox-preferred` を付けない。`<a>` で囲まない。上に何も重ねない）。
   - 設定が無い・読み込みの `reject`・要素の `gmp-error` のときは、代替の画像（lucide のアイコン、`role="img"`、名前は `izakayas.photo_alt`）を `LocaleLink` で `href` へのリンクにする。
   - 写真の値や URL を保存しない。
@@ -210,12 +210,13 @@ description: "Task list for F4 居酒屋"
   - 一覧の店名から移り、言語が残る。見出しは自前の店名、写真の場所、タグ、3つのボタン（`target="_blank"`・`rel="noopener noreferrer"`・URL の形）。
   - 紹介文の改行が保たれ、HTML として解釈されない。紹介文の無い店では紹介文の要素が無い。お気に入りと旅程表への追加が無い。
   - `/izakayas/999999`・`/izakayas/01`・`/izakayas/favorites`・非表示の店・place_id の無い店が、表示中の言語の 404 のエラーページ。
+  - `localStorage` の `e2e.google=fail` で、写真の場所に代替の画像（リンクでない）が出て、店名・タグ・紹介文・3つのボタンはそのまま使える（SC-010）。
 
 ### Implementation for User Story 2
 
 - [ ] T036 [P] [US2] `app/lib/izakaya-links.ts` を作り、T032 を通す。
 - [ ] T037 [US2] `app/lib/izakaya-list.server.ts` に `getIzakayaDetail(db, id)` を足し、T033 を通す。
-- [ ] T038 [US2] 詳細の画面を作る `app/routes/izakaya.tsx`（contracts/screens.md の「詳細」）と、`app/routes.ts` に `route("izakayas/:id", "routes/izakaya.tsx", { caseSensitive: true })` を足す。loader は `parseId` → `getIzakayaDetail` → 無ければ 404 を投げる。紹介文は文字のまま（`white-space: pre-line`）。T034・T035 を通す。
+- [ ] T038 [US2] 詳細の画面を作る `app/routes/izakaya.tsx`（contracts/screens.md の「詳細」）と、`app/routes.ts` に `route("izakayas/:id", "routes/izakaya.tsx", { caseSensitive: true })` を足す。loader は `parseId` → `getIzakayaDetail` → 無ければ 404 を投げる。写真の場所は `PlacePhoto` に `href` を渡さない（代替の画像をリンクにしない）。紹介文は文字のまま（`white-space: pre-line`）。T034・T035 を通す。
 
 **Checkpoint**: 一覧と詳細が動く。US1・US2 の E2E が通る
 
@@ -248,6 +249,7 @@ description: "Task list for F4 居酒屋"
   - JavaScript を止めた文脈では、フォームの送信で一覧に戻り、状態が合う。
   - 別のタブで外した後に外すと、画面の中の警告の知らせ（「Favorite not found」の訳語）が出て、ハートが白抜きになる。
   - `GET /favorites`・`GET /favorites/1` が 404 のエラーページ。
+  - `request` で、`Origin` を他のサイト（例: `https://evil.example`）にした `POST /favorites?izakaya_id=…` と `DELETE /favorites/:id` が 403 で、その人のお気に入りが変わらない（spec の US3 の 7、SC-004。F3 の入口の確かめ）。
 
 ### Implementation for User Story 3
 

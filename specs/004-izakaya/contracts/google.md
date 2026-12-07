@@ -18,7 +18,7 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 
 ## 写真の部品（`app/components/place-photo.tsx`）
 
-- 入力: `placeId`、`href`（代替の画像のリンク先）、`maps`（設定。無ければ代替の画像）。
+- 入力: `placeId`、`href`（代替の画像のリンク先。省けば代替の画像はリンクにしない。詳細の画面）、`maps`（設定。無ければ代替の画像）。
 - 枠が画面に入ったら（`IntersectionObserver`、`rootMargin: "200px"`）、`places` を読み込み、次の要素を作って入れる（1つの枠に1回だけ）。**画面に入る前には作らない**（課金は要素ごと。全店で作ると無料枠を超える。research.md R-18）:
 
 ```html
