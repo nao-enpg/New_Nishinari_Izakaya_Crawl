@@ -16,63 +16,63 @@
 
 ## Legacy Parity（現行との対応）
 
-- [ ] CHK001 F4 の台帳の項目と差分（D-007・D-008〈2〜4〉・D-013・D-024・D-030・D-031・D-X02・D-X04・C-003〜C-007・C-011・C-012・C-015・C-019・C-021・Q-001・Q-002・Q-004・Q-006・Q-008・Q-009）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
+- [x] CHK001 F4 の台帳の項目と差分（D-007・D-008〈2〜4〉・D-013・D-024・D-030・D-031・D-X02・D-X04・C-003〜C-007・C-011・C-012・C-015・C-019・C-021・Q-001・Q-002・Q-004・Q-006・Q-008・Q-009）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
   - 根拠: spec の「Legacy Coverage（台帳との対応表）」、ROADMAP の F4 の「台帳の項目」「差分台帳」、plan の Constitution Check の I、差分台帳 v0.14（D-031・C-021 は関門1で足した）。
-- [ ] CHK002 現行と違う扱い（店名とタグの組み合わせ、開いた欄を保つ、近い10件と条件の組み合わせ、座標を URL に載せない、写真の部品の中身と押したとき、マイページのカード、ハートの読み上げ、番号とタグの値の読み方、位置情報が取れないときの知らせ）が、すべて承認済みの台帳の ID で説明されているか？ [Consistency, Spec §FR-005・FR-006・FR-008・FR-012・FR-016・FR-021・FR-023・FR-024]
+- [x] CHK002 現行と違う扱い（店名とタグの組み合わせ、開いた欄を保つ、近い10件と条件の組み合わせ、座標を URL に載せない、写真の部品の中身と押したとき、マイページのカード、ハートの読み上げ、番号とタグの値の読み方、位置情報が取れないときの知らせ）が、すべて承認済みの台帳の ID で説明されているか？ [Consistency, Spec §FR-005・FR-006・FR-008・FR-012・FR-016・FR-021・FR-023・FR-024]
   - 根拠: 差分台帳の Q-001・Q-002・Q-008（C 表）、C-003・C-015・C-021・D-030・D-031、research.md の S-01〜S-09。
-- [ ] CHK003 現行の URL（R05〜R09）と F4 で足す入口の扱いについて、方法ごと（GET・HEAD・POST・DELETE・ほか）の応答（画面・転送・404・403）が決まっていて、JavaScript の有無で応答が分かれるところも書かれているか？ [Completeness, Spec §FR-009・FR-013〜FR-015]
+- [x] CHK003 現行の URL（R05〜R09）と F4 で足す入口の扱いについて、方法ごと（GET・HEAD・POST・DELETE・ほか）の応答（画面・転送・404・403）が決まっていて、JavaScript の有無で応答が分かれるところも書かれているか？ [Completeness, Spec §FR-009・FR-013〜FR-015]
   - 根拠: contracts/http.md の「経路」「登録」「解除」、research.md R-09・R-13。
-- [ ] CHK004 引き継ぐ訳語（`izakayas.index.*` の 10 個、`izakayas.show.*` の 3 個、`profiles.show.favorite_izakaya`）のキーと日英の文言と、承認済みの新しい文言（ハートの名前、位置情報の失敗の日本語）と、実装の中で案を出して承認を受ける文言（4つ）の区別が、はっきりしているか？ [Clarity, Spec §FR-029]
+- [x] CHK004 引き継ぐ訳語（`izakayas.index.*` の 10 個、`izakayas.show.*` の 3 個、`profiles.show.favorite_izakaya`）のキーと日英の文言と、承認済みの新しい文言（ハートの名前、位置情報の失敗の日本語）と、実装の中で案を出して承認を受ける文言（4つ）の区別が、はっきりしているか？ [Clarity, Spec §FR-029]
   - 根拠: data-model.md の 5、plan の「実装の中で文案を出し、Nao が承認するもの」、research.md の S-06・R-11。
-- [ ] CHK005 クエリの名前（`q[name_cont]`・`q[tags_id_all][]`）、地図の中心とズーム、距離の式、お気に入りの移り先、詳細のボタンの URL の形が、現行の値で書かれていて、変えるところ（ボタンの URL を place_id から作る）が C-004・C-005 で説明されているか？ [Clarity, Spec §FR-010・FR-017・FR-021]
+- [x] CHK005 クエリの名前（`q[name_cont]`・`q[tags_id_all][]`）、地図の中心とズーム、距離の式、お気に入りの移り先、詳細のボタンの URL の形が、現行の値で書かれていて、変えるところ（ボタンの URL を place_id から作る）が C-004・C-005 で説明されているか？ [Clarity, Spec §FR-010・FR-017・FR-021]
   - 根拠: research.md R-01・R-04・R-05・R-08・R-09、data-model.md の 2。
-- [ ] CHK006 英語の画面での扱い（店名・タグ名・紹介文は日本語のまま `lang="ja"`、リンク・フォーム・転送・地図のピンで言語を保つ、Google の表示の言語を切り替えでそろえ、そのとき開いた欄が閉じる）が、どの操作についても書かれているか？ [Coverage, Spec §FR-030・FR-031, SC-009]
+- [x] CHK006 英語の画面での扱い（店名・タグ名・紹介文は日本語のまま `lang="ja"`、リンク・フォーム・転送・地図のピンで言語を保つ、Google の表示の言語を切り替えでそろえ、そのとき開いた欄が閉じる）が、どの操作についても書かれているか？ [Coverage, Spec §FR-030・FR-031, SC-009]
   - 根拠: research.md R-07・R-11、contracts/screens.md の「共通」。
 
 ## Security & Privacy（安全とプライバシー）
 
-- [ ] CHK007 現在地の緯度経度が届きうる所（要求の URL と本文、Workers Logs の付加情報、計測、D1、ブラウザの保存、`history.state`）が全部挙げられ、それぞれに出さない方法が決まっているか？ [Coverage, Spec §FR-023・FR-028, SC-005]
+- [x] CHK007 現在地の緯度経度が届きうる所（要求の URL と本文、Workers Logs の付加情報、計測、D1、ブラウザの保存、`history.state`）が全部挙げられ、それぞれに出さない方法が決まっているか？ [Coverage, Spec §FR-023・FR-028, SC-005]
   - 根拠: research.md の S-01・R-04・R-12・R-13・R-14、data-model.md の 7。
-- [ ] CHK008 `lat`・`lng` の付いた URL の入口での扱い（どのパスでも、`/__/auth/` を除く、同じスキームに移す、ログの行を出さない）が、末尾の `/`・大文字・`.data`・手元のホストの場合まで、テストできる形で書かれているか？ [Edge Case, Spec §FR-023]
+- [x] CHK008 `lat`・`lng` の付いた URL の入口での扱い（どのパスでも、`/__/auth/` を除く、同じスキームに移す、ログの行を出さない）が、末尾の `/`・大文字・`.data`・手元のホストの場合まで、テストできる形で書かれているか？ [Edge Case, Spec §FR-023]
   - 根拠: research.md R-13、contracts/http.md の「入口の 0 番」。
-- [ ] CHK009 お気に入りを変える処理で、持ち主（ログイン中のユーザー）の確かめ方と、他人の番号・未ログイン・他のオリジンのときの応答と「行が変わらない」ことが、要件とテストの両方に書かれているか？ [Completeness, Spec §FR-013〜FR-015, SC-004]
+- [x] CHK009 お気に入りを変える処理で、持ち主（ログイン中のユーザー）の確かめ方と、他人の番号・未ログイン・他のオリジンのときの応答と「行が変わらない」ことが、要件とテストの両方に書かれているか？ [Completeness, Spec §FR-013〜FR-015, SC-004]
   - 根拠: research.md R-09・R-19、data-model.md の 3、contracts/http.md。
-- [ ] CHK010 一覧が読むパラメータが許可したものだけに限られ、許可していない値と誤った値（数でない番号、空の値、50 個を超えるタグ、200 文字を超える語）の扱いが、どれも決まっているか？ [Clarity, Spec §FR-003・FR-004・FR-007, Edge Cases, SC-002]
+- [x] CHK010 一覧が読むパラメータが許可したものだけに限られ、許可していない値と誤った値（数でない番号、空の値、50 個を超えるタグ、200 文字を超える語）の扱いが、どれも決まっているか？ [Clarity, Spec §FR-003・FR-004・FR-007, Edge Cases, SC-002]
   - 根拠: research.md R-01・S-09、data-model.md の 2。
-- [ ] CHK011 ブラウザに渡す値（loader が返す値）に、秘密・ユーザーの番号・要らない店の列が入らないことと、ブラウザ用キーを守る方法（リファラーと API の種類の制限）が書かれているか？ [Completeness, Spec §FR-019・FR-026]
+- [x] CHK011 ブラウザに渡す値（loader が返す値）に、秘密・ユーザーの番号・要らない店の列が入らないことと、ブラウザ用キーを守る方法（リファラーと API の種類の制限）が書かれているか？ [Completeness, Spec §FR-019・FR-026]
   - 根拠: data-model.md の 4、research.md の S-07、quickstart の 7。
-- [ ] CHK012 ログに足す項目が無いことと、D1 の失敗のログが値を含まない形であることが書かれ、E2E 用の偽の Google が staging と本番のビルドに入らないことを確かめる方法が決まっているか？ [Consistency, Spec §FR-023・FR-033, SC-011]
+- [x] CHK012 ログに足す項目が無いことと、D1 の失敗のログが値を含まない形であることが書かれ、E2E 用の偽の Google が staging と本番のビルドに入らないことを確かめる方法が決まっているか？ [Consistency, Spec §FR-023・FR-033, SC-011]
   - 根拠: research.md R-14・R-15、contracts/google.md の「ビルドの検査」。
 
 ## Google Terms & Cost（Google の規約と費用）
 
-- [ ] CHK013 Google から受け取る値を保存もキャッシュもしないことと、自前で持つ値（店名・30 日までの座標・place_id）の区別が、写真・地図・ピン・詳細のボタンのそれぞれで書かれているか？ [Consistency, Spec §FR-025]
+- [x] CHK013 Google から受け取る値を保存もキャッシュもしないことと、自前で持つ値（店名・30 日までの座標・place_id）の区別が、写真・地図・ピン・詳細のボタンのそれぞれで書かれているか？ [Consistency, Spec §FR-025]
   - 根拠: research.md R-02・R-05・R-06・R-08、差分台帳の C-003・C-007。
-- [ ] CHK014 帰属（Google のロゴ・撮影者）を隠さないことが、部品の上に何も重ねないこと（一覧のカード、マイページのカード、リンクで囲まないこと）まで含めて書かれているか？ [Completeness, Spec §FR-027]
+- [x] CHK014 帰属（Google のロゴ・撮影者）を隠さないことが、部品の上に何も重ねないこと（一覧のカード、マイページのカード、リンクで囲まないこと）まで含めて書かれているか？ [Completeness, Spec §FR-027]
   - 根拠: research.md の S-03・S-04、contracts/google.md の「写真の部品」、contracts/screens.md の「マイページ」。
-- [ ] CHK015 写真の部品と地図を作る時期（画面に入ったとき・開いたとき）と、作り直さない場面（一覧の中の移動・開き直し）が、費用の見積もりの前提と一致し、確かめ方（E2E での最初の表示の枚数の上限、地図を作った回数）が決まっているか？ [Measurability, Spec §FR-008・FR-017, SC-006]
+- [x] CHK015 写真の部品と地図を作る時期（画面に入ったとき・開いたとき）と、作り直さない場面（一覧の中の移動・開き直し）が、費用の見積もりの前提と一致し、確かめ方（E2E での最初の表示の枚数の上限、地図を作った回数）が決まっているか？ [Measurability, Spec §FR-008・FR-017, SC-006]
   - 根拠: research.md R-05・R-06・R-18、contracts/google.md の「E2E の差し替え」。
-- [ ] CHK016 Google の地図・部品・位置情報が使えないとき（キーが無い、読み込みの失敗、部品のエラー、位置情報が使えない・拒否・時間切れ）の表示が、それぞれ決まっているか？ [Coverage, Exception Flow, Spec §FR-020・FR-024, SC-010]
+- [x] CHK016 Google の地図・部品・位置情報が使えないとき（キーが無い、読み込みの失敗、部品のエラー、位置情報が使えない・拒否・時間切れ）の表示が、それぞれ決まっているか？ [Coverage, Exception Flow, Spec §FR-020・FR-024, SC-010]
   - 根拠: research.md R-04・R-05・R-06、contracts/screens.md、差分台帳の D-030。
-- [ ] CHK017 Places UI Kit の部品が pre-GA（Experimental）であるリスクと、仕様が変わったとき・廃止されたときの扱い、読み込みの版の経路を固定することが書かれているか？ [Assumption, Dependency]
+- [x] CHK017 Places UI Kit の部品が pre-GA（Experimental）であるリスクと、仕様が変わったとき・廃止されたときの扱い、読み込みの版の経路を固定することが書かれているか？ [Assumption, Dependency]
   - 根拠: research.md R-06 の「リスク」・R-07、contracts/google.md の「読み込み口」。
 
 ## Workers Free & D1
 
-- [ ] CHK018 一覧の CPU の見積もりが、実際のデータの量（店 約 185、タグ 30、店とタグの組 約 600）と loader の値の書き出しを含めて書かれ、staging での合否の基準と、不合格のときの手（S-08）が決まっているか？ [Measurability, Non-Functional]
+- [x] CHK018 一覧の CPU の見積もりが、実際のデータの量（店 約 185、タグ 30、店とタグの組 約 600）と loader の値の書き出しを含めて書かれ、staging での合否の基準と、不合格のときの手（S-08）が決まっているか？ [Measurability, Non-Functional]
   - 根拠: research.md R-17・S-08、quickstart の 7 の 6、plan の「Nao に知らせること」。
-- [ ] CHK019 D1 への往復の回数と読む行の数が画面ごとに見積もられ、Free の上限（1日の読み取りの行数、1回の要求の問い合わせの数）に対して余裕があることが書かれているか？ [Completeness, Non-Functional]
+- [x] CHK019 D1 への往復の回数と読む行の数が画面ごとに見積もられ、Free の上限（1日の読み取りの行数、1回の要求の問い合わせの数）に対して余裕があることが書かれているか？ [Completeness, Non-Functional]
   - 根拠: research.md R-17、plan の Performance Goals。
-- [ ] CHK020 お気に入りの登録が、続けて押したとき・同時に届いたとき・存在しない店や載せていない店のときに、行と番号の記録がどうなるかまで決まっていて、`$transaction` を使わずに1文で原子的に書かれているか？ [Edge Case, Spec §FR-013, SC-003]
+- [x] CHK020 お気に入りの登録が、続けて押したとき・同時に届いたとき・存在しない店や載せていない店のときに、行と番号の記録がどうなるかまで決まっていて、`$transaction` を使わずに1文で原子的に書かれているか？ [Edge Case, Spec §FR-013, SC-003]
   - 根拠: research.md R-09、data-model.md の 3、plan の Constitution Check の II。
-- [ ] CHK021 「載せている店」と「座標が有効」の決まりが1か所（F2 の `izakaya-rules.ts`）にまとめられ、SQL と関数で同じ結果になることを確かめるテストが求められているか？ [Consistency, Spec §FR-001・FR-018, SC-007]
+- [x] CHK021 「載せている店」と「座標が有効」の決まりが1か所（F2 の `izakaya-rules.ts`）にまとめられ、SQL と関数で同じ結果になることを確かめるテストが求められているか？ [Consistency, Spec §FR-001・FR-018, SC-007]
   - 根拠: research.md R-01、data-model.md の 2。
-- [ ] CHK022 サーバーへの要求を増やさない場面（近い10件、お気に入りの送信の後、近い10件の後の「戻る」）が決まり、確かめ方（`.data` の要求の数）が書かれているか？ [Measurability, Non-Functional]
+- [x] CHK022 サーバーへの要求を増やさない場面（近い10件、お気に入りの送信の後、近い10件の後の「戻る」）が決まり、確かめ方（`.data` の要求の数）が書かれているか？ [Measurability, Non-Functional]
   - 根拠: research.md R-04・R-09、contracts/http.md の「一覧の画面の中の移動」。
 
 ## 確かめられていない前提
 
-- [ ] CHK023 staging でしか確かめられない前提（部品の中に店名が出ない、写真だけの画面で地図の課金が数えられない、Workers Logs に座標の付いた URL が残らない、CPU 時間、版の経路 `weekly` で部品が使える）が挙げられ、外れたときの扱いが決まっているか？ [Assumption]
+- [x] CHK023 staging でしか確かめられない前提（部品の中に店名が出ない、写真だけの画面で地図の課金が数えられない、Workers Logs に座標の付いた URL が残らない、CPU 時間、版の経路 `weekly` で部品が使える）が挙げられ、外れたときの扱いが決まっているか？ [Assumption]
   - 根拠: quickstart の 7、research.md の Open Questions・R-06・R-07・S-03・S-08。
 
 ## Notes
@@ -83,3 +83,4 @@
 - `checklists/requirements.md` has a separate built-in lifecycle maintained by `/speckit-specify` and `/speckit-clarify`
 - 印を付けない項目があれば、PR の本文にその理由（直してほしいこと）を書く。Claude が spec か plan を直し、もう一度見てもらう。
 - 4つの観点（docs/plan.md 第2章）に、前提の1項目を足した。23 項目。
+- 2026-12-07 に Nao がチャットで「チェックつけて進めてok」と伝えたので、Claude が 23 項目すべての印を写した（関門1を通った）。

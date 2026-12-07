@@ -20,7 +20,8 @@ description: "Task list for F4 居酒屋"
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 7・低 12）を受けて、全部を反映した（research.md の最後）。
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 1・中 7・低 9）を受けて、全部を反映した（この文書の最後）。
 >   - `/speckit-analyze` の1回目（HIGH 1・MEDIUM 4・LOW 1）の指摘を直した。
-> - **残り**: `/speckit-analyze` の2回目（CRITICAL・HIGH が0）、下書きの PR、`checklists/review.md` の Nao の印。
+>   - `/speckit-analyze` の2回目で CRITICAL 0・HIGH 0。下書きの PR #19 を開いた。
+>   - 2026-12-07 に Nao が `checklists/review.md` の 23 項目を全部 ok とした（チャット）。**関門1を通った**。Phase 1 から実装する。
 >
 > **共通の決まり**
 >
