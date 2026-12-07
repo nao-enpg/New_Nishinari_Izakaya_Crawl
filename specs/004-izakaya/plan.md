@@ -180,7 +180,7 @@ app/
     ├── izakaya-list.server.ts        # 一覧と詳細の batch()
     ├── favorites.server.ts           # 登録・解除・マイページの文
     ├── izakaya-links.ts              # 詳細のボタンの URL
-    ├── nearby.ts                     # 距離と近い10件
+    ├── nearby.ts                     # 距離と近い10件、地図のピンの値
     ├── analytics-location.ts         # 計測の URL の絞り込み
     └── google/
         ├── maps-loader.ts            # 読み込み口（ページで1回）
