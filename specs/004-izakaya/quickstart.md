@@ -57,10 +57,13 @@ pnpm dev
 
 ```sh
 pnpm db:reset
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots
+SCREENSHOTS_DIR=specs/004-izakaya/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f4
 ```
 
 - `specs/004-izakaya/screenshots/` に、contracts/screens.md の「撮影」の画面を、ライト／ダーク × 日本語／英語で撮る。合成データと偽の Google の姿。
+- F4 の撮影は、テストの名前に `@f4` を付けて分けてある（`e2e/screenshots.spec.ts`）。`SCREENSHOTS_DIR` と `--grep @f4` を付けないと、F1 の既定の保存先（`specs/001-foundation/screenshots/`）にすべての画面を撮り、F1 の画像を上書きする（2026-12-07、T059 で直した）。
+- 偽の Google の写真の部品は `place_id`（合成の値）の文字だけ、地図はピンの店名を並べた箱で、本物の見た目ではない。本物の部品と地図の見た目と帰属は、マージの後に staging で確かめる（7）。
+- スマホ幅はページ全体を撮るので、マイページの背景の写真（`position: fixed`）は最初の画面の高さの分だけに写る（実際の画面では、スクロールしても背景に残る）。
 
 ## 6. CI
 
