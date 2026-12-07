@@ -2,10 +2,14 @@
   "extends": "./tsconfig.json",
   "include": [
     "e2e/**/*.ts",
-    "playwright.config.ts"
+    "playwright.config.ts",
+    "scripts/seed/synthetic.ts",
+    "scripts/migrate/lib/dataset-types.ts",
+    "app/lib/izakaya-rules.ts"
   ],
   "compilerOptions": {
     "composite": true,
+    "allowImportingTsExtensions": true,
     "types": [
       "node"
     ],

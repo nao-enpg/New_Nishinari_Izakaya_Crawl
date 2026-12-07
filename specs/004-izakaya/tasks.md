@@ -170,7 +170,7 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T025 [P] [US1] 一覧の問い合わせの結合テスト `test/db/izakaya-list.test.ts`（research.md R-01・R-02、data-model.md の 3「一覧」・4 `IzakayaListData`）。
+- [X] T025 [P] [US1] 一覧の問い合わせの結合テスト `test/db/izakaya-list.test.ts`（research.md R-01・R-02、data-model.md の 3「一覧」・4 `IzakayaListData`）。
   - 載せている店（`izakayas.hidden`・`izakayas.place_id`）だけ。並びは `izakayas.sort_order`、同じなら番号。
   - 店名の部分一致、`%`・`_`・`\` を文字どおりに扱う、前後の空白、Q-009（半角英字の大文字と小文字は同じ、全角英字は区別する）。
   - タグの AND、店名とタグの組み合わせ、存在しないタグで0件、「0件」の印では D1 に問い合わせない。
@@ -178,9 +178,9 @@ description: "Task list for F4 居酒屋"
   - 店の値は `tagIds` だけ（表示順）で、タグの名前は `tags` に1回だけ。紹介文・表示順・取得日時を返さない。
   - お気に入りの番号は、渡したユーザーの分だけ（ほかのユーザーの行は混ざらない）。未ログインでは問い合わせない。
   - D1 への往復は `batch()` の1回。
-- [ ] T026 [P] [US1] 一覧の経路のテスト `test/izakayas-route.test.ts`（contracts/http.md の R05、research.md R-04）。loader が `IzakayaListData` を返す（`isLoggedIn`、`maps` は設定が無ければ `null`）。`maps` は、env を上書きした文脈で、キーがある場合と無い場合の両方を確かめる（手元の `.dev.vars` に `MAPS_BROWSER_KEY` があっても結果が変わらないように）。許可していないパラメータを無視し、エラーにしない。`shouldRevalidate`: URL（パスとクエリ）が同じで `formMethod` が無いときは `false`、ほかは `defaultShouldRevalidate` を返す。
-- [ ] T027 [P] [US1] 経路の一覧のテストに足す `test/node/routes-config.test.ts`: `izakayas` が `caseSensitive`。あわせて、F1 の `e2e/errors.spec.ts` の 404 の一覧から `/izakayas` を外し、`/izakayas/999999` に替える（F4 で一覧を作るため）。
-- [ ] T028 [P] [US1] 一覧の E2E `e2e/izakayas.spec.ts`（spec の US1、quickstart の 3）。
+- [X] T026 [P] [US1] 一覧の経路のテスト `test/izakayas-route.test.ts`（contracts/http.md の R05、research.md R-04）。loader が `IzakayaListData` を返す（`isLoggedIn`、`maps` は設定が無ければ `null`）。`maps` は、env を上書きした文脈で、キーがある場合と無い場合の両方を確かめる（手元の `.dev.vars` に `MAPS_BROWSER_KEY` があっても結果が変わらないように）。許可していないパラメータを無視し、エラーにしない。`shouldRevalidate`: URL（パスとクエリ）が同じで `formMethod` が無いときは `false`、ほかは `defaultShouldRevalidate` を返す。
+- [X] T027 [P] [US1] 経路の一覧のテストに足す `test/node/routes-config.test.ts`: `izakayas` が `caseSensitive`。あわせて、F1 の `e2e/errors.spec.ts` の 404 の一覧から `/izakayas` を外し、`/izakayas/999999` に替える（F4 で一覧を作るため）。
+- [X] T028 [P] [US1] 一覧の E2E `e2e/izakayas.spec.ts`（spec の US1、quickstart の 3）。
   - 載せている店だけが表示順に出る（非表示の店・place_id の無い店が出ない）。0件ではカードも案内の文言も無い。
   - 店名検索（前後の空白、`100%`・`a_b`・`c\d`、`bar abc` で `Bar ABC` が当たり `ＡＢＣ` は当たらない）。
   - タグの AND、店名との組み合わせ、選んだタグの `aria-current="true"` と印、選んだタグをもう一度押すと外れる、「絞り込み解除」がタグを選んだときだけ出る。
@@ -194,9 +194,9 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for User Story 1
 
-- [ ] T029 [US1] 一覧の問い合わせを作る `app/lib/izakaya-list.server.ts` の `listIzakayas(db, search, userId, now)`（data-model.md の 3「一覧」の4文を `batch()` の1回で。`izakayas.hidden`・`izakayas.place_id`・`izakayas.location_fetched_at` の決まりは `izakaya-rules.ts` に合わせる）。T025 を通す。
-- [ ] T030 [US1] 店のカードを作る `app/components/izakaya-card.tsx`（contracts/screens.md の「共通」）。`<article aria-labelledby>`、見出し（`h2`）の中に `LocaleLink` の店名、`PlacePhoto`、タグの `<ul>`（名前は `tags` から引く。英語の画面では `lang="ja"`）、ハートの差し込み口（US3 で使う）。
-- [ ] T031 [US1] 一覧の画面を作る `app/routes/izakayas.tsx`（contracts/screens.md の「一覧」の 1〜4・6、research.md R-03）と、`app/routes.ts` に `route("izakayas", "routes/izakayas.tsx", { caseSensitive: true })` を足す。
+- [X] T029 [US1] 一覧の問い合わせを作る `app/lib/izakaya-list.server.ts` の `listIzakayas(db, search, userId, now)`（data-model.md の 3「一覧」の4文を `batch()` の1回で。`izakayas.hidden`・`izakayas.place_id`・`izakayas.location_fetched_at` の決まりは `izakaya-rules.ts` に合わせる）。T025 を通す。
+- [X] T030 [US1] 店のカードを作る `app/components/izakaya-card.tsx`（contracts/screens.md の「共通」）。`<article aria-labelledby>`、見出し（`h2`）の中に `LocaleLink` の店名、`PlacePhoto`、タグの `<ul>`（名前は `tags` から引く。英語の画面では `lang="ja"`）、ハートの差し込み口（US3 で使う）。
+- [X] T031 [US1] 一覧の画面を作る `app/routes/izakayas.tsx`（contracts/screens.md の「一覧」の 1〜4・6、research.md R-03）と、`app/routes.ts` に `route("izakayas", "routes/izakayas.tsx", { caseSensitive: true })` を足す。
   - loader: `parseIzakayaSearch` → `listIzakayas` → `readMapsConfig`。ログイン中かは root の middleware の `userContext`。
   - `shouldRevalidate`（T026 の決まり）。
   - 操作の列: 店名検索とタグの `<details>`（`open` を React で指定しない。`summary` の中に開閉の2つの文言を置き、CSS で片方だけを見せる）。地図と近い10件のボタンは US5・US6 で足す。

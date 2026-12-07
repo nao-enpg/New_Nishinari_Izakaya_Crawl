@@ -49,3 +49,19 @@ describe("経路の一覧の __e2e/login", () => {
     expect(routes.at(-1)?.path).toBe("*");
   });
 });
+
+describe("経路の一覧の izakayas（F4。specs/004-izakaya の contracts/http.md の R05、tasks.md T027）", () => {
+  it.each(["e2e", "staging", "production", "local"])("CLOUDFLARE_ENV が %j のとき、izakayas は routes/izakayas.tsx で、caseSensitive", async (value) => {
+    const routes = await loadRoutes(value);
+    const entry = routes.find((r) => r.path === "izakayas");
+    expect(entry).toBeDefined();
+    expect(entry?.file).toBe("routes/izakayas.tsx");
+    expect(entry?.caseSensitive).toBe(true);
+  });
+
+  it("404 の受け皿（*）より前にある", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("izakayas")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("izakayas")).toBeLessThan(paths.indexOf("*"));
+  });
+});

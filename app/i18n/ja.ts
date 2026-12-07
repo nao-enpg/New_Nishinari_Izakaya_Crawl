@@ -60,6 +60,15 @@ export const ja = {
   },
   // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
   izakayas: {
+    index: {
+      search_by_name: "店名で検索する",
+      hide_search_by_name: "店名検索を隠す",
+      search_by_tags: "タグで検索する",
+      hide_search_by_tags: "タグで検索を隠す",
+      search: "検索",
+      clear_search: "検索解除",
+      clear_narrow_down: "絞り込み解除",
+    },
     photo_alt: "居酒屋の写真",
   },
   footer: {

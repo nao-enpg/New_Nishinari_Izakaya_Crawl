@@ -58,6 +58,15 @@ export const en = {
     },
   },
   izakayas: {
+    index: {
+      search_by_name: "Search by Name",
+      hide_search_by_name: "Hide Name Search",
+      search_by_tags: "Search by Tags",
+      hide_search_by_tags: "Hide Tag Search",
+      search: "Search",
+      clear_search: "Clear Search",
+      clear_narrow_down: "Clear Narrow Down",
+    },
     photo_alt: "Izakaya photo",
   },
   footer: {
