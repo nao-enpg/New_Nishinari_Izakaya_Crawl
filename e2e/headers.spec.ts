@@ -1,8 +1,9 @@
 // 応答のヘッダーと静的ファイル（specs/001-foundation/contracts/http.md、research.md R-03・R-14、SC-005、FR-022・FR-024・FR-025、C-014）。
 // 画面（Worker の応答）にも、静的ファイル（public/_headers）にも、4つのセキュリティヘッダーが付く。
-import type { APIResponse } from "@playwright/test";
+import type { APIResponse, Page } from "@playwright/test";
 
-import { expect, F1_PAGES, test } from "./fixtures";
+import { expect, F1_PAGES, open, test } from "./fixtures";
+import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const SECURITY_HEADERS = {
   "strict-transport-security": "max-age=63072000; includeSubDomains",
@@ -39,12 +40,92 @@ test.describe("画面（Worker の応答）", () => {
     });
   }
 
-  // React Router が、他のオリジンからの GET・HEAD 以外の要求を、画面に渡す前に 400 で拒む（D-029）。そこにもヘッダーが付く
+  // 他のオリジンからの GET・HEAD 以外の要求は、入口の CSRF の確かめ（workers/csrf.ts）が React Router より前に 403（素の文字 Forbidden）で拒む
+  // （S-02。F1 では React Router の確かめが 400 で拒んでいた〈D-029〉）。そこにもセキュリティヘッダーが付く。
+  // ルートの無い URL（POST /contact）でも、ルートを見る前に確かめるので 403
   for (const origin of ["https://evil.example", "x"]) {
-    test(`他のオリジンからの POST（Origin: ${origin}）は 400 で、ヘッダーが付く`, async ({ request }) => {
+    test(`他のオリジンからの POST（Origin: ${origin}）は 403 で、素の文字の本文とヘッダーが付く`, async ({ request }) => {
       const response = await request.post("/contact", { headers: { Origin: origin }, form: { a: "1" } });
-      expect(response.status()).toBe(400);
+      expect(response.status()).toBe(403);
+      expect(response.headers()["content-type"]).toMatch(/^text\/plain/);
+      expect(await response.text()).toBe("Forbidden");
       expectSecurityHeaders(response, `POST /contact（Origin: ${origin}）`);
+    });
+  }
+});
+
+// ---- 他のオリジンからのログイン中の操作の拒否と、404 の口（S-02、R-14、quickstart.md の 4、tasks.md T076）----
+// ログインはテスト用ログイン（E2E のビルドだけ。テストごとに一意の googleSub。E2E は並べて動き、同じ D1 を使う）。
+// page.request はページの Cookie（__Host-session）を持つので、そのセッションのまま、他のオリジンのふりをして送れる
+
+const FOREIGN_ORIGIN = "https://evil.example";
+const LOGGED_IN_NAME = "合成のヘッダー検査の利用者";
+
+async function logInWithHeaderButton(page: Page, googleSub: string): Promise<void> {
+  await setE2eLogin(page, { result: "success", googleSub, name: LOGGED_IN_NAME });
+  await open(page, "/", { locale: "ja" });
+  await waitForHydration(page);
+  await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+}
+
+/** ログインしたまま /profile が 200 で、名前が変わっていない（Cookie を持つ page.request で確かめる） */
+async function expectStillLoggedInWithSameName(page: Page): Promise<void> {
+  const response = await page.request.get("/profile?locale=ja", { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain(LOGGED_IN_NAME);
+}
+
+test.describe("他のオリジンからのログイン中の操作（403。ログインも名前も変わらない）", () => {
+  test("名前の更新（POST /profile）は 403 で、名前は変わらず、ログインが続く", async ({ page }, testInfo) => {
+    await logInWithHeaderButton(page, uniqueGoogleSub(testInfo));
+    const response = await page.request.post("/profile?locale=ja", {
+      headers: { Origin: FOREIGN_ORIGIN },
+      form: { "user[name]": "乗っ取られた名前" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(403);
+    expect(await response.text()).toBe("Forbidden");
+    expectSecurityHeaders(response, "POST /profile（他のオリジン）");
+    await expectStillLoggedInWithSameName(page);
+    expect(await (await page.request.get("/profile?locale=ja")).text()).not.toContain("乗っ取られた名前");
+  });
+
+  test("名前の更新（POST /profile.data）も 403 で、名前は変わらない", async ({ page }, testInfo) => {
+    await logInWithHeaderButton(page, uniqueGoogleSub(testInfo));
+    const response = await page.request.post("/profile.data?locale=ja", {
+      headers: { Origin: FOREIGN_ORIGIN },
+      form: { "user[name]": "乗っ取られた名前", inline: "1" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(403);
+    expectSecurityHeaders(response, "POST /profile.data（他のオリジン）");
+    await expectStillLoggedInWithSameName(page);
+  });
+
+  test("ログアウト（POST /logout）は 403 で、ログインが続く", async ({ page }, testInfo) => {
+    await logInWithHeaderButton(page, uniqueGoogleSub(testInfo));
+    const response = await page.request.post("/logout?locale=ja", { headers: { Origin: FOREIGN_ORIGIN }, maxRedirects: 0 });
+    expect(response.status()).toBe(403);
+    expect(await response.text()).toBe("Forbidden");
+    // Cookie を消す Set-Cookie は付かない
+    expect((await response.headersArray()).filter((h) => h.name.toLowerCase() === "set-cookie")).toEqual([]);
+    expectSecurityHeaders(response, "POST /logout（他のオリジン）");
+    await expectStillLoggedInWithSameName(page);
+    // 画面でもログイン中のまま
+    await page.goto("/?locale=ja");
+    await expect(page.getByRole("banner").getByRole("button", { name: "ログアウト" })).toBeVisible();
+  });
+});
+
+test.describe("GET /logout と GET /auth/session は 404 のエラーページ", () => {
+  for (const path of ["/logout", "/auth/session"]) {
+    test(`GET ${path} は 404 の HTML のエラーページで、ヘッダーが付く`, async ({ request }) => {
+      const response = await request.get(path);
+      expect(response.status()).toBe(404);
+      expect(response.headers()["content-type"]).toMatch(/^text\/html/);
+      expect(await response.text()).toContain("ページが見つかりません");
+      expectSecurityHeaders(response, `GET ${path}`);
     });
   }
 });

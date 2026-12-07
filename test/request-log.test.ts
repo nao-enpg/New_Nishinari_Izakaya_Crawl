@@ -99,7 +99,8 @@ describe("失敗のログ（data-model.md の ErrorLog）", () => {
     const write = (line: string) => lines.push(line);
     const request = new Request("https://example.com/contact", { method: "POST" });
     logError(request, { status: 405, statusText: "Method Not Allowed", internal: true, data: "x" }, write);
-    // React Router 8.5.3 の lib/actions.ts（throwIfPotentialCSRFAttack）が投げる2つの文言。応答は 400
+    // React Router 8.5.3 の lib/actions.ts（throwIfPotentialCSRFAttack）が投げる2つの文言。応答は 400。
+    // F3 からは、入口の CSRF の確かめ（403）が先に止めるので、ふつうは届かない二重の守り。届いたときの判定は残す（S-02）
     logError(request, new Error("`origin` header is not a valid URL. Aborting the action."), write);
     logError(
       request,

@@ -91,7 +91,10 @@ export function formatErrorLog(log: ErrorLog): string {
 
 /**
  * React Router が、他のオリジンからの POST などを拒むときに投げる失敗の文言の一部（8.5.3 の lib/actions.ts の
- * throwIfPotentialCSRFAttack。応答は 400 の素の文字）。版を上げて文言が変わると、サーバーの失敗として出るだけで、害は無い
+ * throwIfPotentialCSRFAttack。応答は 400 の素の文字）。F3 からは、入口の CSRF の確かめ（workers/csrf.ts。403）が
+ * React Router より前に止めるので、ふつうはここに届かない。画面の経路の二重の守りとして残してあるので、
+ * 届いたときの判定（要求の側の誤りで、失敗のログを出さない）も残す（S-02）。
+ * 版を上げて文言が変わると、サーバーの失敗として出るだけで、害は無い
  */
 const REJECTED_ACTION_MESSAGE = "`origin` header";
 
