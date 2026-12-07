@@ -35,13 +35,21 @@ interface Setup {
 }
 
 function setup(
-  options: { result?: LoginResult | Error; response?: Response | Error; pending?: unknown; userAgent?: string } = {},
+  options: {
+    result?: LoginResult | Error;
+    response?: Response | Error;
+    pending?: unknown;
+    userAgent?: string;
+    /** sessionStorage に最初から入っている、ほかの値（SDK の状態など） */
+    others?: Record<string, string>;
+  } = {},
 ): Setup {
   const events: string[] = [];
   const store = new Map<string, string>();
   if (options.pending !== undefined) {
     store.set(PENDING_KEY, typeof options.pending === "string" ? options.pending : JSON.stringify(options.pending));
   }
+  for (const [key, value] of Object.entries(options.others ?? {})) store.set(key, value);
   const clock = { now: NOW };
   const client = {
     start: vi.fn<(config: FirebaseBrowserConfig) => Promise<void>>(async () => {
@@ -75,6 +83,10 @@ function setup(
     removeItem: (key: string) => {
       events.push(`removeItem ${key}`);
       store.delete(key);
+    },
+    key: (index: number) => [...store.keys()][index] ?? null,
+    get length() {
+      return store.size;
     },
   };
   const flow = createLoginFlow({
@@ -216,6 +228,8 @@ describe("始める（start）", () => {
           throw new Error("SecurityError");
         },
         removeItem: () => {},
+        key: () => null,
+        length: 0,
       },
       fetch: s.fetch,
       replace: s.replace,
@@ -285,6 +299,37 @@ describe("戻ったとき（resume）: 何もしない場合", () => {
     expect(s.store.has(PENDING_KEY)).toBe(false);
     expect(s.client.getResult).not.toHaveBeenCalled();
     expect(s.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("設定が無いときは、SDK の状態（sessionStorage の firebase: で始まる値）も消す。ほかの値は消さない。login.pending は、その後に消す", async () => {
+    const s = setup({
+      pending: { returnTo: "/a", startedAt: NOW },
+      others: {
+        "firebase:authUser:synthetic-key:[DEFAULT]": "{}",
+        "firebase:redirectUser:synthetic-key:[DEFAULT]": "{}",
+        "firebase:pendingRedirect:synthetic-key:[DEFAULT]": "true",
+        "other.key": "keep",
+        "my-firebase:x": "keep",
+      },
+    });
+    await s.flow.resume({ config: null, locale: "ja", onFailure: s.onFailure });
+    expect([...s.store.keys()].sort()).toEqual(["my-firebase:x", "other.key"]);
+    expect(s.client.getResult).not.toHaveBeenCalled();
+    expect(s.onFailure).not.toHaveBeenCalled();
+    // login.pending を消すのは、SDK の状態を消した後
+    const removed = s.events.filter((e) => e.startsWith("removeItem "));
+    expect(removed.at(-1)).toBe(`removeItem ${PENDING_KEY}`);
+    expect(removed).toHaveLength(4);
+  });
+
+  it("設定があるときは、SDK の状態を自分では消さない（SDK の signOut に任せる）", async () => {
+    const s = setup({
+      result: { kind: "none" },
+      pending: { returnTo: "/a", startedAt: NOW },
+      others: { "firebase:authUser:synthetic-key:[DEFAULT]": "{}" },
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+    expect(s.store.has("firebase:authUser:synthetic-key:[DEFAULT]")).toBe(true);
   });
 
   it("結果が無い（none。取り消して戻った）・取り消し（cancelled）は、何も出さず、signOut して印を消し、idle に戻る", async () => {

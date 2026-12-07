@@ -92,6 +92,22 @@ test.describe("ヘッダーからのログイン（旧ユーザー）", () => {
   }
 });
 
+test.describe("エラーページ（404）からのログイン（レビュー MEDIUM-1、tasks.md T087）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 404 の画面からヘッダーのボタンでログインすると、その 404 の画面に戻り、ログイン中のヘッダーと成功の知らせが出る`, async ({ page }) => {
+      // エラーページでも、画面が動き出した印が付き、Google から戻ったときの処理が動く
+      const login = await openForLogin(page, "/no-such-page", locale, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+      const before = placeOf(page);
+      expect(before).toBe(withLocaleParam("/no-such-page", locale));
+      await login.click();
+      await expectLoggedIn(page, locale);
+      expect(placeOf(page)).toBe(before);
+      // 戻った画面も 404 のエラーページ
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(locale === "ja" ? NOT_FOUND_TITLE : NOT_FOUND_TITLE_EN);
+    });
+  }
+});
+
 test.describe("新しい人", () => {
   for (const locale of LOCALES) {
     test(`${locale}: 一意の googleSub と名前でログインできる`, async ({ page }, testInfo) => {
@@ -480,6 +496,37 @@ test.describe("/login の画面", () => {
       expect(placeOf(page)).toBe(returnTo);
     });
   }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: ヘッダーの「${TEXTS[locale].login}」を押しても、return_to の画面に戻る（画面の中のボタンと同じ戻り先。LOW-3）`, async ({ page }) => {
+      await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+      const returnTo = withLocaleParam("/profile", locale);
+      await page.goto(loginUrl(locale, returnTo));
+      await waitForHydration(page);
+      await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
+      await expectLoggedIn(page, locale);
+      expect(placeOf(page)).toBe(returnTo);
+    });
+  }
+
+  test("return_to が無い /login でヘッダーのボタンを押すと、その言語のトップに戻る", async ({ page }) => {
+    await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await page.goto("/login?locale=en");
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("link", { name: TEXTS.en.login }).click();
+    await expectLoggedIn(page, "en");
+    expect(placeOf(page)).toBe("/?locale=en");
+  });
+
+  test("ヘッダーのボタンのリンク先は、JavaScript が無くても /login で return_to を残す", async ({ page }) => {
+    const returnTo = withLocaleParam("/profile", "ja");
+    await page.goto(loginUrl("ja", returnTo));
+    const href = await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login }).getAttribute("href");
+    const url = new URL(href!, "http://e2e.invalid");
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("locale")).toBe("ja");
+    expect(url.searchParams.get("return_to")).toBe(returnTo);
+  });
 
   test("return_to が外のサイトなら、トップに戻る", async ({ page }) => {
     await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });

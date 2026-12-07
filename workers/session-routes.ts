@@ -19,6 +19,7 @@ import { deleteSession, readSessionCookie } from "../app/lib/auth/session.server
 import { clearSessionCookie, serializeSessionCookie } from "../app/lib/auth/session-rules";
 import { IdTokenError, verifyIdToken, type GoogleIdentity } from "../app/lib/auth/verify-id-token.server";
 import { serializeFlash } from "../app/lib/flash.server";
+import { readLimitedBody } from "../app/lib/read-limited-body";
 import { getLocale } from "../app/i18n";
 import { buildDetaillessErrorLog, formatErrorLog } from "./request-log";
 
@@ -65,31 +66,6 @@ function isJsonContentType(value: string | null): boolean {
   const [type, ...params] = value.split(";").map((part) => part.trim());
   if (type!.toLowerCase() !== "application/json") return false;
   return params.every((param) => /^charset=utf-8$/i.test(param));
-}
-
-/** 本文を最大 limit バイトまで読む。超えたら読むのを止めて null（Content-Length が無い・偽りのときも守る） */
-async function readLimitedBody(request: Request, limit: number): Promise<Uint8Array | null> {
-  if (request.body === null) return new Uint8Array(0);
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      await reader.cancel().catch(() => {});
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
 }
 
 type Body = { idToken: string; returnTo?: string };

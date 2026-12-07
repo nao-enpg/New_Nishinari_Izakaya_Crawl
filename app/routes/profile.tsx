@@ -2,6 +2,7 @@
 // research.md R-15・R-16、data-model.md の 1・6、FR-013・FR-015〜FR-018、tasks.md T063）。
 // - loader: 要ログイン。名前だけを返す（番号・Google アカウントの ID・セッション ID は返さない）
 // - action: 要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。読む値は `user[name]` と `inline` だけ（番号などでユーザーを指定させない）。
+//   本文は 8192 バイトまで読む（Content-Length が上限を超える・数でないときは読まずに、無いときは読みながら上限で止めて、「値が無い」と同じ 422）。
 //   検証（app/lib/auth/name-rules.ts）→ ログイン中のユーザーの行だけを1文で更新（app/lib/auth/profile.server.ts）。0 行なら未ログインとして誘導する
 //   - 失敗（422）: inline=1 は { error, name }（ブラウザ側で失敗の知らせを出す）。ふつうの POST は同じ形を返し、flashContext に失敗の知らせを入れる（画面が入力した値のフォームを出す）
 //   - 成功: inline=1 は 200 の { ok: true }、ふつうの POST は 303 で /profile へ。どちらも成功のフラッシュの Cookie を付ける
@@ -19,10 +20,11 @@ import { ProfileNameForm } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
 import { useClientFlash } from "~/lib/auth/client-flash";
-import { validateNameUpdate } from "~/lib/auth/name-rules";
+import { isNameFormBodySizeAcceptable, NAME_FORM_MAX_BYTES, validateNameUpdate } from "~/lib/auth/name-rules";
 import { updateProfileName } from "~/lib/auth/profile.server";
 import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
 import { flashContext } from "~/lib/flash-context";
+import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
 
 const ACCEPTED_METHODS = ["POST", "PATCH", "PUT"];
@@ -40,16 +42,27 @@ export async function action({ request, context }: Route.ActionArgs) {
   const profilePath = withLocale("/profile", locale);
   const user = requireUser(context, request, profilePath);
 
-  // 読む値は user[name] と inline だけ。フォームでない本文・ファイルは「値が無い」と同じ扱い
+  // 読む値は user[name] と inline だけ。フォームでない本文・ファイルは「値が無い」と同じ扱い。
+  // 本文は 8192 バイトまで読む（申告された長さが超える・数でない要求は読まない。長さが無い要求は、読みながら上限で止める。どちらも「値が無い」と同じ扱い。R-15）
   let name: string | null = null;
   let inline = false;
-  try {
-    const form = await request.formData();
-    const value = form.get("user[name]");
-    if (typeof value === "string") name = value;
-    inline = form.get("inline") === "1";
-  } catch {
-    name = null;
+  if (isNameFormBodySizeAcceptable(request.headers.get("Content-Length"))) {
+    try {
+      const bytes = await readLimitedBody(request, NAME_FORM_MAX_BYTES);
+      if (bytes !== null) {
+        const contentType = request.headers.get("Content-Type");
+        const form = await new Request(request.url, {
+          method: "POST",
+          headers: contentType === null ? {} : { "Content-Type": contentType },
+          body: bytes,
+        }).formData();
+        const value = form.get("user[name]");
+        if (typeof value === "string") name = value;
+        inline = form.get("inline") === "1";
+      }
+    } catch {
+      name = null;
+    }
   }
 
   const result = name === null ? null : validateNameUpdate(name);

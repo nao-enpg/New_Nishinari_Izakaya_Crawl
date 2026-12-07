@@ -3,8 +3,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  NAME_FORM_MAX_BYTES,
+  NAME_MAX_CODE_UNITS,
   NAME_MAX_GRAPHEMES,
   countGraphemes,
+  isNameFormBodySizeAcceptable,
   nameFromGoogle,
   validateNameUpdate,
 } from "../../app/lib/auth/name-rules";
@@ -63,6 +66,51 @@ describe("validateNameUpdate（名前の更新）", () => {
     const kaFifty = KA_DAKUTEN.repeat(50);
     expect(validateNameUpdate(kaFifty)).toEqual({ ok: true, name: kaFifty });
     expect(validateNameUpdate(kaFifty + "a")).toEqual({ ok: false, reason: "too_long" });
+  });
+});
+
+describe("名前の UTF-16 の長さの上限（レビュー LOW-2、R-15）", () => {
+  const COMBINING_ACUTE = "\u0301"; // 直前の文字に重なる結合文字（書記素を増やさない）
+
+  it("上限は 1000（UTF-16 の長さ）", () => {
+    expect(NAME_MAX_CODE_UNITS).toBe(1000);
+  });
+
+  it("結合文字を重ねて 50 書記素のまま 1000 単位なら通り、1001 単位なら失敗（too_long）", () => {
+    const ok = "a".repeat(50) + COMBINING_ACUTE.repeat(950);
+    expect(ok.length).toBe(1000);
+    expect(countGraphemes(ok)).toBe(50);
+    expect(validateNameUpdate(ok)).toEqual({ ok: true, name: ok });
+
+    const tooLong = "a".repeat(50) + COMBINING_ACUTE.repeat(951);
+    expect(tooLong.length).toBe(1001);
+    expect(countGraphemes(tooLong)).toBe(50);
+    expect(validateNameUpdate(tooLong)).toEqual({ ok: false, reason: "too_long" });
+  });
+
+  it("空白だけの長い値は、長さより先に blank", () => {
+    expect(validateNameUpdate(" ".repeat(1001))).toEqual({ ok: false, reason: "blank" });
+  });
+});
+
+describe("名前の更新の本文の大きさの上限（申告された長さで、読む前に断れるか。レビュー LOW-1、R-15）", () => {
+  it("上限は 8192 バイト", () => {
+    expect(NAME_FORM_MAX_BYTES).toBe(8192);
+  });
+
+  it.each([
+    ["8192（ちょうど）", "8192", true],
+    ["0", "0", true],
+    ["8193", "8193", false],
+    ["桁の多い値", "99999999999999999999", false],
+    ["無い（null。長さの分からない要求は、読むときに上限で止める）", null, true],
+    ["空", "", false],
+    ["数でない", "abc", false],
+    ["負", "-1", false],
+    ["小数", "1.5", false],
+    ["指数", "1e3", false],
+  ])("Content-Length が %s なら %s", (_label, value, expected) => {
+    expect(isNameFormBodySizeAcceptable(value)).toBe(expected);
   });
 });
 

@@ -5,7 +5,9 @@
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
 // - loader: オリジン・測定 ID・フラッシュ・ログイン中か・Firebase の設定（ログインしていない環境だけ）（data-model.md の RootLoaderData。秘密の値と名前は返さない）
 // - フラッシュ: Cookie の知らせ（loader）とブラウザ側の知らせ（client-flash.tsx）を、ヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）
-// - App: 画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）
+// - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
+//   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
+// - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
 import { useEffect, useRef } from "react";
@@ -100,6 +102,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="min-h-svh">
         <ClientFlashProvider>
+          <LoginFlowBridge />
           <SiteHeader />
           <FlashArea serverFlash={flash} />
           {children}
@@ -128,8 +131,16 @@ function FlashArea({ serverFlash }: { serverFlash: { type: FlashType; key: Flash
   );
 }
 
-export default function App() {
-  const { gaMeasurementId, firebase } = useLoaderData<typeof loader>();
+/**
+ * 画面が動き出したら: <html> に印を付け（E2E が、動き出す前のリンクを押さないように待つ。contracts/screens.md）、
+ * Google から戻ったときの処理（login.pending があるときだけ）と、bfcache で戻ったときの pageshow をつなぐ。
+ * 何も描かない。Layout の中（ClientFlashProvider の内側）に置くので、エラーページ（404・500）でも動く。
+ * loader のデータが無いとき（root の loader が失敗したエラーページ）は、Firebase の設定が無い（null）ものとして扱う。
+ * そのとき Google から戻っていれば、知らせを出さずに login.pending と SDK の状態を消して終える（login-flow.client.ts の resume）。
+ */
+function LoginFlowBridge(): null {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const firebase = data?.firebase ?? null;
   const locale = useLocale();
   const { show } = useClientFlash();
   // 動き出した後の呼び出し（pageshow）が、最新の値を読めるようにする
@@ -138,8 +149,6 @@ export default function App() {
     latest.current = { firebase, locale, show };
   });
 
-  // 画面が動き出したら: <html> に印を付け（E2E が、動き出す前のリンクを押さないように待つ。contracts/screens.md）、
-  // Google から戻ったときの処理（login.pending があるときだけ）と、bfcache で戻ったときの pageshow をつなぐ
   useEffect(() => {
     document.documentElement.setAttribute("data-hydrated", "");
     const flow = getLoginFlow();
@@ -156,6 +165,11 @@ export default function App() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  return null;
+}
+
+export default function App() {
+  const { gaMeasurementId } = useLoaderData<typeof loader>();
   return (
     <>
       <Analytics measurementId={gaMeasurementId} />

@@ -1,9 +1,10 @@
 // 「Googleログイン」のボタン（specs/003-auth-mypage の contracts/screens.md の「ヘッダー」、research.md R-09・R-12、tasks.md T039）。
-// - ふだんは `/login?locale=<言語>&return_to=<今の画面>` へのリンク（JavaScript が動いていないときは、これで /login へ移る）
+// - ふだんは `/login?locale=<言語>&return_to=<今の画面>` へのリンク（JavaScript が動いていないときは、これで /login へ移る）。
+//   今の画面が /login のときは、今の return_to（無ければ付けない）をそのまま使う（/login は戻り先にできない決まりなので、画面の中のボタンと同じ戻り先にする。tasks.md T089）
 // - JavaScript が動いていれば、押したときにその場で Google ログインを始める（app/lib/auth/login-flow.client.ts）。
 //   修飾キー（Ctrl・⌘・Shift・Alt）つきのクリックと、左以外のボタンは、ふつうのリンクのまま
 // - アプリ内ブラウザなら、始めずに案内を出す（in-app-browser-notice.tsx。ページを移ったら消す。tasks.md T068）
-// - 処理中は、ロゴの代わりに回る印を出し、押せない状態にする（aria-busy・aria-disabled）。bfcache で戻ったときは、root の App が押せる状態に戻す
+// - 処理中は、ロゴの代わりに回る印を出し、押せない状態にする（aria-busy・aria-disabled）。bfcache で戻ったときは、root の Layout の中の部品（LoginFlowBridge）が押せる状態に戻す
 // - /login の画面のボタン（LoginPageButton）は、同じ押す処理と処理中の状態を共有する（押す前に画面が動き出すのを待つ。tasks.md T057）
 // Google のロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 import { LoaderCircle } from "lucide-react";
@@ -79,8 +80,9 @@ export function LoginButton() {
   const locale = useLocale();
   const { pathname, search } = useLocation();
   const { busy, showNotice, start } = useLoginStart();
-  const place = pathname + search;
-  const href = `/login?locale=${locale}&return_to=${encodeURIComponent(place)}`;
+  // 戻り先: 今の画面。/login の画面なら、その return_to（無ければ空。空は、流れの中でその言語のトップになる。値の確かめも流れの中）
+  const place = pathname === "/login" ? (new URLSearchParams(search).get("return_to") ?? "") : pathname + search;
+  const href = `/login?locale=${locale}${place === "" ? "" : `&return_to=${encodeURIComponent(place)}`}`;
 
   function onClick(event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

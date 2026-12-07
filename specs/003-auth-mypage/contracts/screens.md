@@ -59,7 +59,7 @@
 
 ## 画面が動き出した印
 
-- root の `App` は、画面が動き出したら（`useEffect`）、`<html>` に `data-hydrated` を付ける。
+- root の `Layout` の中の部品（`LoginFlowBridge`）は、画面が動き出したら（`useEffect`）、`<html>` に `data-hydrated` を付ける。`App` ではなく `Layout` に置くので、エラーページ（404・500）でも付く。
 - E2E は、ボタンやリンクを押す前に、いつもこの印を待つ（`e2e/helpers/login.ts` の待つ関数）。動き出す前に押すと、その場で始める処理の代わりに `/login` へのリンクとして動き、テストが揺れるため。
 - 見た目と読み上げには影響しない。
 

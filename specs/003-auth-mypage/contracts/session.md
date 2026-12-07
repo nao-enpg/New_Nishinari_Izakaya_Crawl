@@ -99,9 +99,10 @@
  ├─ ページのメモリの中の印がある（押した後）→ 何もしない（二重押し）
  └─ メモリの印を立て、ボタンを押せなくする → login.pending = { returnTo, startedAt } を書く → SDK を import() → signInWithRedirect（prompt: select_account）
        ↓ Google でアカウントを選ぶ（/__/auth/handler の中継を通る）
-[戻る]（始めた画面がもう一度開く。root の App の副作用）
+[戻る]（始めた画面がもう一度開く。root の `Layout` の中の部品 `LoginFlowBridge` の副作用。エラーページでも動く）
  ├─ login.pending が無い → 何もしない（SDK を読み込まない）
  ├─ login.pending が 10 分より古い → 消して何もしない
+ ├─ Firebase の設定が無い（別のタブでログイン済みになったなど）→ SDK を読み込めないので、sessionStorage の `firebase:` で始まる値だけを消し、そのあと login.pending を消して、何もしない
  └─ SDK を import() → getRedirectResult
        ├─ 結果がある（credential）→ POST <endpoint>?locale=<表示中の言語> { ...body, returnTo }
        │     ├─ 200 → location.replace(redirectTo)（成功の知らせは Cookie で次の画面に出る）
@@ -114,7 +115,7 @@
  └─ ボタンを押せる状態に戻し、メモリの印を消す → login.pending があれば [戻る] の処理（結果が無いので、消して終わる）
 ```
 
-- `returnTo` は、ヘッダーからは今の画面のパスとクエリ、`/login` からは `return_to` の値（どちらもブラウザで一度確かめ、サーバーでもう一度確かめる）。
+- `returnTo` は、ヘッダーからは今の画面のパスとクエリ（今の画面が `/login` のときは、その `return_to` の値。無ければ、その言語のトップ）、`/login` の画面の中のボタンからは `return_to` の値（どちらもブラウザで一度確かめ、サーバーでもう一度確かめる）。
 - 戻ってから移り直すまで、ボタンの場所に処理中の印を出し、押せなくする。
 - `login.pending` は「Google から戻ったか」の判定にだけ使う。二重押しはメモリの中の印で防ぐ（`login.pending` で防ぐと、bfcache で戻ったときや、取り消して戻ったときに、ボタンを押し直せなくなる）。
 - SDK は呼んだ画面の URL（`location.href`）に戻り、ハンドラの URL はいつも `https://<authDomain>/__/auth/handler`（Firebase 13.4.0 のソース）。

@@ -272,7 +272,7 @@ F3 で作って確かめた（`specs/003-auth-mypage/`。比較と理由は rese
 
 1. ボタン（ヘッダーか `/login`）を押す。ブラウザ側（`app/lib/auth/login-flow.client.ts`）が、アプリ内ブラウザなら案内を出して終わる。そうでなければ、メモリの印で二重押しを防ぎ、`sessionStorage` の `login.pending` に戻り先と時刻を書き、Firebase の SDK（`firebase/app`・`firebase/auth` だけ。押したときに `import()`）で `signInWithRedirect`（`prompt: select_account`、`authDomain` は自サイトのホスト、保存は `browserSessionPersistence`）。
 2. Google のアカウントの選択 → `/__/auth/handler`（同じオリジンの中継が `authDomain` へ中継）→ 始めた画面に戻る。
-3. root の `App` の副作用が、`login.pending` があれば `getRedirectResult` で ID トークンを得て、`POST /auth/session?locale=<言語>`（`{ idToken, returnTo }`）。200 なら `location.replace(redirectTo)`。どの場合も最後に SDK の `signOut` と `login.pending` の削除。失敗は知らせ（`oauth_login_failure`）を出す。取り消しは何も出さない。
+3. root の `Layout` の中の部品（`LoginFlowBridge`。エラーページでも動く）の副作用が、`login.pending` があれば `getRedirectResult` で ID トークンを得て、`POST /auth/session?locale=<言語>`（`{ idToken, returnTo }`）。200 なら `location.replace(redirectTo)`。どの場合も最後に SDK の `signOut` と `login.pending` の削除。失敗は知らせ（`oauth_login_failure`）を出す。取り消しは何も出さない。
 4. bfcache で Google の画面から戻ったとき（`pageshow` の `persisted`）は、ボタンを押せる状態に戻す。
 5. 戻り先（`returnTo`・`return_to`）は、ブラウザとサーバーの両方で確かめる（`app/lib/auth/return-to.ts`。R-10）。同じオリジンの、`/` で始まる（`//`・`\`・制御文字・`.data` で終わるパス・`/login`・`/logout`・`/auth/`・`/__/`・`/__e2e/` で始まるパスを除く）、2,048 文字までの値だけを、正規化した後のパスとクエリで受ける。受けなければトップ（`/?locale=<言語>`）。
 

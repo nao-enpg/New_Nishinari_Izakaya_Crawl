@@ -44,14 +44,30 @@ function contextWith(user: SessionUser | null): RouterContextProvider {
 
 type ActionOutcome = { kind: "returned"; value: unknown } | { kind: "thrown"; value: unknown };
 
-/** action を直接呼ぶ。投げられた応答（redirect・404）も控える */
+/**
+ * 本物の要求のように Content-Length を付ける（ブラウザのフォーム送信は必ず付く。new Request で作った要求には付かない）。
+ * 本文の大きさの上限（レビュー LOW-1）が、長さの分からない要求を 422 にするため
+ */
+async function withContentLength(request: Request): Promise<Request> {
+  const body = await request.clone().arrayBuffer();
+  const headers = new Headers(request.headers);
+  headers.set("Content-Length", String(body.byteLength));
+  return new Request(request.url, { method: request.method, headers, body });
+}
+
+/**
+ * action を直接呼ぶ。投げられた応答（redirect・404）も控える。
+ * 既定では Content-Length を付ける。付けずに渡したいとき（長さの分からない要求、長さを自分で決める要求）は raw を真にする
+ */
 async function runAction(
   request: Request,
   user: SessionUser | null,
+  options: { raw?: boolean } = {},
 ): Promise<ActionOutcome & { context: RouterContextProvider }> {
   const context = contextWith(user);
   try {
-    const value = await (action as (args: unknown) => unknown)({ request, context, params: {} });
+    const sent = options.raw ? request : await withContentLength(request);
+    const value = await (action as (args: unknown) => unknown)({ request: sent, context, params: {} });
     return { kind: "returned", value, context };
   } catch (thrown) {
     return { kind: "thrown", value: thrown, context };
@@ -306,6 +322,104 @@ describe("検証の失敗は 422（FR-016、C-020）", () => {
     expect(dataResult(await runAction(formRequest({ "user[name]": "", inline: "1" }), USER_2)).init.status).toBe(422);
     expect(dataResult(await runAction(formRequest({ "user[name]": "直した名前", inline: "1" }), USER_2)).data).toEqual({ ok: true });
     expect((await users()).find((u) => u.id === 2)!.name).toBe("直した名前");
+  });
+});
+
+describe("本文の大きさの上限（レビュー LOW-1、R-15）", () => {
+  const encoder = new TextEncoder();
+
+  /** 本文がちょうど bytes バイトの、名前は正しいフォーム（足りない分は別の値 pad で埋める。読まれない値） */
+  function formOfSize(bytes: number, extra: Record<string, string> = {}): URLSearchParams {
+    const base = new URLSearchParams({ "user[name]": "上限の確かめ", ...extra });
+    const room = bytes - encoder.encode(`${base.toString()}&pad=`).length;
+    base.set("pad", "x".repeat(room));
+    expect(encoder.encode(base.toString()).length).toBe(bytes);
+    return base;
+  }
+
+  /** Content-Length を自分で決めた要求（null なら付けない） */
+  function requestWithLength(body: URLSearchParams, contentLength: string | null): Request {
+    const headers = new Headers();
+    if (contentLength !== null) headers.set("Content-Length", contentLength);
+    return new Request(`${ORIGIN}/profile?locale=ja`, { method: "POST", body, headers });
+  }
+
+  it("8192 バイトちょうどなら、ふつうに更新できる", async () => {
+    const body = formOfSize(8192, { inline: "1" });
+    const outcome = await runAction(requestWithLength(body, "8192"), USER_2, { raw: true });
+    expect(dataResult(outcome).data).toEqual({ ok: true });
+    expect((await users()).find((u) => u.id === 2)!.name).toBe("上限の確かめ");
+  });
+
+  it("8193 バイトなら、本文を読まずに 422（値が無いのと同じ形）。D1 は変わらず、flashContext に失敗の知らせ", async () => {
+    const before = await users();
+    const request = requestWithLength(formOfSize(8193, { inline: "1" }), "8193");
+    const outcome = await runAction(request, USER_2, { raw: true });
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(422);
+    expect(data).toEqual({ error: "invalid_name", name: "" });
+    // 本文を読んでいないので inline も読めず、ふつうの POST と同じ扱い（値が無いときと同じ）
+    expect(outcome.context.get(flashContext)).toEqual({ type: "danger", key: "profiles_update_danger" } satisfies Flash);
+    expect(setCookieOf(init)).toBeNull();
+    expect(request.bodyUsed).toBe(false);
+    expect(await users()).toEqual(before);
+  });
+
+  it("Content-Length の無い要求でも、8192 バイト以内なら読んで更新できる（本番の経路でヘッダーが落ちても、名前の更新を壊さない）", async () => {
+    const request = requestWithLength(new URLSearchParams({ "user[name]": "長さの分からない要求", inline: "1" }), null);
+    expect(request.headers.get("Content-Length")).toBeNull();
+    const outcome = await runAction(request, USER_2, { raw: true });
+    expect(dataResult(outcome).data).toEqual({ ok: true });
+    expect((await users()).find((u) => u.id === 2)!.name).toBe("長さの分からない要求");
+  });
+
+  it("Content-Length の無い 8193 バイトの要求は、上限で読むのを止めて 422（値が無いのと同じ形）。D1 は変わらない", async () => {
+    const before = await users();
+    const request = requestWithLength(formOfSize(8193, { inline: "1" }), null);
+    expect(request.headers.get("Content-Length")).toBeNull();
+    const outcome = await runAction(request, USER_2, { raw: true });
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(422);
+    expect(data).toEqual({ error: "invalid_name", name: "" });
+    expect(outcome.context.get(flashContext)).toEqual({ type: "danger", key: "profiles_update_danger" } satisfies Flash);
+    expect(await users()).toEqual(before);
+  });
+
+  it("Content-Length が数でない要求も、本文を読まずに 422", async () => {
+    const before = await users();
+    const request = requestWithLength(new URLSearchParams({ "user[name]": "壊れた長さ" }), "abc");
+    const outcome = await runAction(request, USER_2, { raw: true });
+    expect(dataResult(outcome).init.status).toBe(422);
+    expect(request.bodyUsed).toBe(false);
+    expect(await users()).toEqual(before);
+  });
+
+  it("上限の確かめは、ログインの確かめの後（未ログインは、長さに関わらずログインへ誘導）", async () => {
+    const outcome = await runAction(requestWithLength(new URLSearchParams({ "user[name]": "x" }), null), null, { raw: true });
+    expect(thrownResponse(outcome).status).toBe(302);
+  });
+});
+
+describe("名前の UTF-16 の長さの上限（レビュー LOW-2、R-15）", () => {
+  const COMBINING_ACUTE = "\u0301";
+
+  it("結合文字を重ねて 50 書記素のまま 1001 単位の名前は 422（inline も同じ）。D1 は変わらない", async () => {
+    const before = await users();
+    const name = "a".repeat(50) + COMBINING_ACUTE.repeat(951);
+    expect(name.length).toBe(1001);
+    for (const fields of [{ "user[name]": name }, { "user[name]": name, inline: "1" }] as Record<string, string>[]) {
+      const { data, init } = dataResult(await runAction(formRequest(fields), USER_2));
+      expect(init.status).toBe(422);
+      expect(data).toEqual({ error: "invalid_name", name });
+    }
+    expect(await users()).toEqual(before);
+  });
+
+  it("1000 単位（50 書記素）なら更新できる", async () => {
+    const name = "a".repeat(50) + COMBINING_ACUTE.repeat(950);
+    const outcome = await runAction(formRequest({ "user[name]": name, inline: "1" }), USER_2);
+    expect(dataResult(outcome).data).toEqual({ ok: true });
+    expect((await users()).find((u) => u.id === 2)!.name).toBe(name);
   });
 });
 
