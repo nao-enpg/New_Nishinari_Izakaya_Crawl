@@ -424,7 +424,7 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 文書の写し、F1 の契約とテストの直し、画面の撮影、全部の検査、CI
 
-- [ ] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈中継先に無ければ `no-referrer`。憲法 v1.0.3〉も書く）。
+- [X] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈中継先に無ければ `no-referrer`。憲法 v1.0.3〉も書く）。
 - [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
 - [X] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [X] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
