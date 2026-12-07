@@ -69,6 +69,11 @@ export const ja = {
       clear_search: "検索解除",
       clear_narrow_down: "絞り込み解除",
     },
+    show: {
+      google_map: "Google Mapで見る",
+      direction_search: "行き方を調べる",
+      youtube_search: "YouTubeで検索",
+    },
     photo_alt: "居酒屋の写真",
   },
   footer: {

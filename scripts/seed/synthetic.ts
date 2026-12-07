@@ -184,7 +184,8 @@ export const SYNTHETIC_SEED_DATASET: Dataset = {
     izakaya(14, "cd ねなら", "合成の紹介文です。", SEED_STAMP(5)),
     izakaya(15, "Bar ABC むうゐ", "合成の紹介文です。半角の英字の店。", SEED_STAMP(6)),
     izakaya(16, "ＡＢＣ のおく", "合成の紹介文です。全角の英字の店。", SEED_STAMP(7)),
-    izakaya(17, "やまけ", "合成の紹介文です。", SEED_STAMP(8)),
+    // 紹介文の改行を保ち、HTML として解釈しないことの確かめに使う（F4 の詳細の E2E）
+    izakaya(17, "やまけ", "合成の紹介文です。\n2 行目です。<b>太字にしない</b>", SEED_STAMP(8)),
     izakaya(18, "ふこえ", null, SEED_STAMP(9)),
   ],
   izakayaTags: [

@@ -7,6 +7,7 @@
 // - 「0 件」の印（search.none）では D1 に問い合わせない
 // - 返す値は小さくする（S-08）: 店にはタグの番号だけを持たせ、タグの名前は tags に1回だけ。紹介文・表示順・取得日時は返さない
 // - お気に入りの番号は、渡した userId の分だけ（userId は loader が userContext から取る。要求の値から取らない）
+// - 詳細（getIzakayaDetail）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。紹介文は NULL のまま返す（空白の扱いは loader）
 import { isLocationValid } from "./izakaya-rules";
 import { likePattern, type IzakayaQuery, type IzakayaSearch } from "./izakaya-search";
 
@@ -118,4 +119,31 @@ function validLocation(row: ShopRow, now: Date): { lat: number; lng: number } | 
   if (row.lat === null || row.lng === null) return null;
   const fetchedAt = row.location_fetched_at === null ? null : new Date(row.location_fetched_at);
   return isLocationValid({ locationFetchedAt: fetchedAt }, now) ? { lat: row.lat, lng: row.lng } : null;
+}
+
+/** 詳細の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・座標は入れない。maps の Map ID も渡さない） */
+export type IzakayaDetailData = {
+  shop: { id: number; name: string; description: string | null; placeId: string; tags: { id: number; name: string }[] };
+  links: { googleMap: string; directions: string; youtube: string };
+  maps: { browserKey: string } | null;
+};
+
+type DetailRow = { id: number; name: string; description: string | null; place_id: string };
+
+/**
+ * 店の詳細を読む（data-model.md の 3「詳細」）。載せている店（hidden = 0 かつ place_id あり）だけ。
+ * 非表示・place_id の無い店・無い番号は null（呼ぶ側は同じ 404 にする）。タグは表示順（sort_order、同じなら番号）。
+ * `batch()` の1回（店・タグの2文）。値は bind で渡す。
+ */
+export async function getIzakayaDetail(db: Pick<D1Database, "prepare" | "batch">, id: number): Promise<IzakayaDetailData["shop"] | null> {
+  const [shopResult, tagResult] = await db.batch([
+    db.prepare(`SELECT id, name, description, place_id FROM izakayas WHERE id = ? AND hidden = 0 AND place_id IS NOT NULL`).bind(id),
+    db
+      .prepare(`SELECT t.id, t.name FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id WHERE it.izakaya_id = ? ORDER BY t.sort_order, t.id`)
+      .bind(id),
+  ]);
+  const row = (shopResult!.results as DetailRow[])[0];
+  if (row === undefined) return null;
+  const tags = (tagResult!.results as TagRow[]).map((tag) => ({ id: tag.id, name: tag.name }));
+  return { id: row.id, name: row.name, description: row.description, placeId: row.place_id, tags };
 }

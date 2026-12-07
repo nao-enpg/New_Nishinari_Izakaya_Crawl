@@ -67,6 +67,11 @@ export const en = {
       clear_search: "Clear Search",
       clear_narrow_down: "Clear Narrow Down",
     },
+    show: {
+      google_map: "View on Google Map",
+      direction_search: "Search Directions",
+      youtube_search: "Search on YouTube",
+    },
     photo_alt: "Izakaya photo",
   },
   footer: {

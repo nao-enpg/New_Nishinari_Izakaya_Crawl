@@ -216,10 +216,10 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T032 [P] [US2] ボタンの URL の単体テスト `test/izakaya-links.test.ts`（research.md R-08）。`izakayaLinks(shop)`:3つの URL の形、店名と place_id のエンコード（空白・`&`・`#`・日本語）、YouTube の語が「西成 」+ 店名。
-- [ ] T033 [P] [US2] 詳細の問い合わせの結合テスト `test/db/izakaya-detail.test.ts`（data-model.md の 3「詳細」、`izakayas.description`）。載せている店だけ（非表示・place_id の無い店・無い番号は `null`）、タグは表示順、紹介文は `NULL` のまま返る、`batch()` の1回。
-- [ ] T034 [P] [US2] 詳細の経路のテスト `test/izakaya-route.test.ts`（contracts/http.md の R06・R07）。`:id` が `0`・`01`・`1-x`・`favorites`・`1234567890` なら 404 を投げる。載せていない店も 404。紹介文が空白だけなら無いものとして返す。`links` と `maps` の値。経路の一覧のテスト `test/node/routes-config.test.ts` に `izakayas/:id` の `caseSensitive` を足す。
-- [ ] T035 [P] [US2] 詳細の E2E `e2e/izakaya-detail.spec.ts`（spec の US2、quickstart の 3）。
+- [X] T032 [P] [US2] ボタンの URL の単体テスト `test/izakaya-links.test.ts`（research.md R-08）。`izakayaLinks(shop)`:3つの URL の形、店名と place_id のエンコード（空白・`&`・`#`・日本語）、YouTube の語が「西成 」+ 店名。
+- [X] T033 [P] [US2] 詳細の問い合わせの結合テスト `test/db/izakaya-detail.test.ts`（data-model.md の 3「詳細」、`izakayas.description`）。載せている店だけ（非表示・place_id の無い店・無い番号は `null`）、タグは表示順、紹介文は `NULL` のまま返る、`batch()` の1回。
+- [X] T034 [P] [US2] 詳細の経路のテスト `test/izakaya-route.test.ts`（contracts/http.md の R06・R07）。`:id` が `0`・`01`・`1-x`・`favorites`・`1234567890` なら 404 を投げる。載せていない店も 404。紹介文が空白だけなら無いものとして返す。`links` と `maps` の値。経路の一覧のテスト `test/node/routes-config.test.ts` に `izakayas/:id` の `caseSensitive` を足す。
+- [X] T035 [P] [US2] 詳細の E2E `e2e/izakaya-detail.spec.ts`（spec の US2、quickstart の 3）。
   - 一覧の店名から移り、言語が残る。見出しは自前の店名、写真の場所、タグ、3つのボタン（`target="_blank"`・`rel="noopener noreferrer"`・URL の形）。
   - 紹介文の改行が保たれ、HTML として解釈されない。紹介文の無い店では紹介文の要素が無い。お気に入りと旅程表への追加が無い。
   - `/izakayas/999999`・`/izakayas/01`・`/izakayas/favorites`・非表示の店・place_id の無い店が、表示中の言語の 404 のエラーページ。
@@ -228,9 +228,9 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for User Story 2
 
-- [ ] T036 [P] [US2] `app/lib/izakaya-links.ts` を作り、T032 を通す。
-- [ ] T037 [US2] `app/lib/izakaya-list.server.ts` に `getIzakayaDetail(db, id)` を足し、T033 を通す。
-- [ ] T038 [US2] 詳細の画面を作る `app/routes/izakaya.tsx`（contracts/screens.md の「詳細」）と、`app/routes.ts` に `route("izakayas/:id", "routes/izakaya.tsx", { caseSensitive: true })` を足す。loader は `parseId` → `getIzakayaDetail` → 無ければ 404 を投げる。写真の場所は `PlacePhoto` に `href` を渡さない（代替の画像をリンクにしない）。紹介文は文字のまま（`white-space: pre-line`）。T034・T035 を通す。
+- [X] T036 [P] [US2] `app/lib/izakaya-links.ts` を作り、T032 を通す。
+- [X] T037 [US2] `app/lib/izakaya-list.server.ts` に `getIzakayaDetail(db, id)` を足し、T033 を通す。
+- [X] T038 [US2] 詳細の画面を作る `app/routes/izakaya.tsx`（contracts/screens.md の「詳細」）と、`app/routes.ts` に `route("izakayas/:id", "routes/izakaya.tsx", { caseSensitive: true })` を足す。loader は `parseId` → `getIzakayaDetail` → 無ければ 404 を投げる。写真の場所は `PlacePhoto` に `href` を渡さない（代替の画像をリンクにしない）。紹介文は文字のまま（`white-space: pre-line`）。T034・T035 を通す。
 
 **Checkpoint**: 一覧と詳細が動く。US1・US2 の E2E が通る
 
