@@ -438,7 +438,7 @@ description: "Task list for F3 認証とマイページ"
 - [X] T079 quickstart の 2・3 の検査を全部流す（`pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build`、`node scripts/check-build-artifacts.ts`）。
 - [X] T080 quickstart の 4 の E2E を全部流す（`pnpm db:reset` → `pnpm test:e2e` → `node scripts/check-build-artifacts.ts --expect-present`。Chromium のパスを付ける）。
 - [X] T081 [P] 進み具合を写す `docs/STATUS.md`・`ROADMAP.md`（F3 の実装が済んだこと、Nao の作業〈staging の secret、マージの後の確認、T26〉）。
-- [ ] T082 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く（起こせなければ Nao に頼む）。
+- [X] T082 （CI）gh で CI の手動の実行を起こし、流したコミットと結果を PR の説明に書く（起こせなければ Nao に頼む）。
 
 ---
 
