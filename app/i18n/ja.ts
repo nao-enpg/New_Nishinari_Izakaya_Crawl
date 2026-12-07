@@ -36,25 +36,20 @@ export const ja = {
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
   },
-  // /login の画面の文言（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T059）
+  // /login の画面の文言（新しい文言。2026-12-07 に Nao が承認。tasks.md T059）
   login: {
-    // 文案（Nao の承認待ち。tasks.md T059）
     heading: "ログイン",
-    // 文案（Nao の承認待ち。tasks.md T059）
-    description: "Googleアカウントでログインします。旧サイトで使っていたアカウントなら、そのまま引き継げます。",
-    // 文案（Nao の承認待ち。tasks.md T059）
+    description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
-  // アプリ内ブラウザの案内（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T070。契約: contracts/screens.md）
+  // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
   in_app_browser: {
-    // 文案（Nao の承認待ち。tasks.md T070）
     message: "このアプリの中のブラウザでは、Googleでログインできません。SafariやChromeなどの外部のブラウザで開き直してください。",
   },
-  // マイページ（/profile）と名前の編集の画面（/profile/edit）の文言（data-model.md の 5。name_label は新しい文言で、実装の中で出した文案）
+  // マイページ（/profile）と名前の編集の画面（/profile/edit）の文言（data-model.md の 5。name_label は新しい文言で、2026-12-07 に Nao が承認。tasks.md T072）
   profiles: {
     profile: "プロフィール",
     edit_name: "名前を編集",
-    // 文案（Nao の承認待ち。tasks.md T072）
     name_label: "名前",
     show: {
       back: "トップページに戻る",

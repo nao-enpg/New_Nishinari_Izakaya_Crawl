@@ -38,22 +38,17 @@ export const en = {
     locale_en: "EN",
   },
   login: {
-    // 文案（Nao の承認待ち。tasks.md T059）
     heading: "Log in",
-    // 文案（Nao の承認待ち。tasks.md T059）
-    description: "Log in with your Google account. If you used the previous version of this site, you can keep your account.",
-    // 文案（Nao の承認待ち。tasks.md T059）
+    description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
-  // アプリ内ブラウザの案内（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T070。契約: contracts/screens.md）
+  // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
   in_app_browser: {
-    // 文案（Nao の承認待ち。tasks.md T070）
     message: "You can't log in with Google in this app's built-in browser. Please open this page in an external browser such as Safari or Chrome.",
   },
   profiles: {
     profile: "Profile",
     edit_name: "Edit Name",
-    // 文案（Nao の承認待ち。tasks.md T072）
     name_label: "Name",
     show: {
       back: "Back to Top Page",

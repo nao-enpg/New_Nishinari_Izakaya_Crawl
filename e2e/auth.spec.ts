@@ -433,12 +433,12 @@ test.describe("ログアウト", () => {
 const LOGIN_PAGE: Record<Locale, { heading: string; description: string; noscript: string }> = {
   ja: {
     heading: "ログイン",
-    description: "Googleアカウントでログインします。旧サイトで使っていたアカウントなら、そのまま引き継げます。",
+    description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
   en: {
     heading: "Log in",
-    description: "Log in with your Google account. If you used the previous version of this site, you can keep your account.",
+    description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
 };
@@ -582,7 +582,7 @@ test.describe("/login の画面", () => {
 });
 
 // アプリ内ブラウザ（US5、FR-006、R-13、tasks.md T067）。利用者エージェントは X の合成の文字列。
-// 案内の文案は Nao の承認待ち（tasks.md T070）。文案が変わったら、ここの IN_APP_BROWSER を合わせる
+// 案内の文言は 2026-12-07 に Nao が承認した（tasks.md T070。URL をコピーするボタンは付けない）。文言を変えたら、ここの IN_APP_BROWSER を合わせる
 const X_USER_AGENT =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.0";
 

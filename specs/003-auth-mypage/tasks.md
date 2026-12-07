@@ -355,7 +355,7 @@ description: "Task list for F3 認証とマイページ"
 - [X] T057 [US3] `/login` と `/oauth/google` を作る `app/routes/login.tsx`・`app/routes/oauth-google.tsx`・`app/routes.ts`（T055 を通す。`caseSensitive: true`。contracts/screens.md の「ログインの画面」、research.md R-12）。
   - ボタンは画面が動き出すまで `disabled`。`<noscript>` の案内。押した後はヘッダーと同じ流れ（T039 の `login-button`）。
 - [X] T058 [US3] `/login` の文言の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `login.*`（見出し、短い説明、JavaScript が要る旨の案内、処理中の表示が要るならその文言）。日本語と英語の文案を報告に並べ、Nao の承認を待つ印をコメントに付ける。
-- [ ] T059 （Nao）T058 の `login.*` の文案を承認する（直すところがあれば、Claude が直す）。
+- [X] T059 （Nao）T058 の `login.*` の文案を承認する（直すところがあれば、Claude が直す）。（2026-12-07 承認。説明は「Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。」に直した〈旧サイトでメールとパスワードを使っていた人は引き継げないため〉。英語も合わせた）
 
 **Checkpoint**: ログインの画面と旧 URL がそろった
 
@@ -414,7 +414,7 @@ description: "Task list for F3 認証とマイページ"
 
 - [X] T068 [US5] 判定と案内を作る `app/lib/auth/in-app-browser.ts`・`app/components/in-app-browser-notice.tsx`（T066 を通す）。`app/lib/auth/login-flow.client.ts` の「始める」の最初で判定し、案内を出して止める（`role="status"`。表示中の言語）。
 - [X] T069 [US5] 案内の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `in_app_browser.*`（外部のブラウザ〈Safari・Chrome など〉で開き直す案内。URL を写すボタンを付けるかの案も）。日本語と英語の文案を報告に並べる。T067 を流して通ることを確かめる。
-- [ ] T070 （Nao）T069 の `in_app_browser.*` の文案（と、URL を写すボタンを付けるか）を承認する。
+- [X] T070 （Nao）T069 の `in_app_browser.*` の文案（と、URL を写すボタンを付けるか）を承認する。（2026-12-07 承認。URL を写すボタンは付けない）
 
 **Checkpoint**: すべてのユーザーストーリーがそろった
 
@@ -425,7 +425,7 @@ description: "Task list for F3 認証とマイページ"
 **Purpose**: 文書の写し、F1 の契約とテストの直し、画面の撮影、全部の検査、CI
 
 - [X] T071 [P] 全体の設計を v0.4 にする `docs/architecture.md`（research.md R-25 のテーブルの 1・2・3・4・5・7・8・9・10・11・12・13・14 節。7 節には、Firebase の Web API キーの制限〈リファラーと API の種類〉と、中継の応答の `Referrer-Policy`〈中継先に無ければ `no-referrer`。憲法 v1.0.3〉も書く）。
-- [ ] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。
+- [X] T072 （Nao）承認を待つ文言の残り（T065 の入力欄の読み上げの見出しが要るなら、その文言）を承認する。T059・T070 と合わせて、新しい文言がすべて承認済みであることを確かめる。（2026-12-07 承認。T059・T070 と合わせ、新しい文言はすべて承認済み）
 - [X] T073 [P] F1 の契約を直す `specs/001-foundation/contracts/http.md`（D-029 の行と、他のオリジンの要求の 400 の行を、入口の 403〈素の文字。C-013 の例外〉に。「F1 の画面への GET・HEAD 以外の要求は 404」の行に、`Origin` か `Sec-Fetch-Site: same-origin` があるときだけで、どちらも無ければ 403 であることを足す。research.md S-02）。
 - [X] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
 - [X] T075 [P] よく使うコマンドに `node scripts/check-build-artifacts.ts` を足す `CLAUDE.md`（`--expect-present` の使い方も1行で）。
