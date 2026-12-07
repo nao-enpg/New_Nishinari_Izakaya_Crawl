@@ -3,6 +3,7 @@
   "include": [
     "scripts/**/*.ts",
     "test/node/**/*.ts",
+    "app/routes.ts",
     "app/lib/izakaya-rules.ts",
     "app/lib/db-datetime.ts",
     "app/lib/google-places.ts"

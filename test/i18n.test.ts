@@ -89,8 +89,10 @@ const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**",
 /**
  * 画面のコードで道筋を省略せずに書かなくてよいキー（理由つき）。
  * - flash.types: フラッシュの種類（success など）で引く（t.flash.types[type]）。種類は4つに決まっている（data-model.md の Flash.type）
+ * - flash.messages: フラッシュのキー（oauth_login_success など）で引く（t.flash.messages[key]）。キーは Cookie の値や、workers/ のセッションを作る口が
+ *   `serializeFlash({ key })` で決めるので、画面のコードに道筋を省略せずに書かれない（F3 の data-model.md の 4）
  */
-const LOOKED_UP_BY_KEY = [/^flash\.types\./];
+const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./];
 
 describe("使われていない訳語が無い（FR-013）", () => {
   it("画面のコードが読み込めている", () => {

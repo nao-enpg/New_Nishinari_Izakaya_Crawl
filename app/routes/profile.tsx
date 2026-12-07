@@ -1,0 +1,153 @@
+// マイページ（`/profile`）と名前の更新（action）（specs/003-auth-mypage の contracts/http.md の「名前の更新」、contracts/screens.md の「マイページ」、
+// research.md R-15・R-16、data-model.md の 1・6、FR-013・FR-015〜FR-018、tasks.md T063）。
+// - loader: 要ログイン。名前だけを返す（番号・Google アカウントの ID・セッション ID は返さない）
+// - action: 要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。読む値は `user[name]` と `inline` だけ（番号などでユーザーを指定させない）。
+//   本文は 8192 バイトまで読む（Content-Length が上限を超える・数でないときは読まずに、無いときは読みながら上限で止めて、「値が無い」と同じ 422）。
+//   検証（app/lib/auth/name-rules.ts）→ ログイン中のユーザーの行だけを1文で更新（app/lib/auth/profile.server.ts）。0 行なら未ログインとして誘導する
+//   - 失敗（422）: inline=1 は { error, name }（ブラウザ側で失敗の知らせを出す）。ふつうの POST は同じ形を返し、flashContext に失敗の知らせを入れる（画面が入力した値のフォームを出す）
+//   - 成功: inline=1 は 200 の { ok: true }、ふつうの POST は 303 で /profile へ。どちらも成功のフラッシュの Cookie を付ける
+// - 画面: 「名前を編集」は、JavaScript が動いていれば、その場で入力欄を開く（useFetcher）。動いていなければ /profile/edit へのリンクとして動く。
+//   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
+// - 写真の上の枠には半透明の地を敷く（research.md R-06）
+import { env } from "cloudflare:workers";
+import { useEffect, useRef, useState } from "react";
+import { data, redirect, useFetcher, useLocation } from "react-router";
+
+import type { Route } from "./+types/profile";
+import { LocaleLink } from "~/components/locale-link";
+import { PhotoBackground } from "~/components/photo-background";
+import { ProfileNameForm } from "~/components/profile-name-form";
+import { Button } from "~/components/ui/button";
+import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { useClientFlash } from "~/lib/auth/client-flash";
+import { isNameFormBodySizeAcceptable, NAME_FORM_MAX_BYTES, validateNameUpdate } from "~/lib/auth/name-rules";
+import { updateProfileName } from "~/lib/auth/profile.server";
+import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
+import { flashContext } from "~/lib/flash-context";
+import { readLimitedBody } from "~/lib/read-limited-body";
+import { serializeFlash } from "~/lib/flash.server";
+
+const ACCEPTED_METHODS = ["POST", "PATCH", "PUT"];
+
+export function loader({ request, context }: Route.LoaderArgs) {
+  const user = requireUser(context, request);
+  return { name: user.name };
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  // 現行にルートが無い方法（DELETE など）は 404（ログインの確かめより前）
+  if (!ACCEPTED_METHODS.includes(request.method.toUpperCase())) throw new Response(null, { status: 404 });
+
+  const locale = getLocale(new URL(request.url));
+  const profilePath = withLocale("/profile", locale);
+  const user = requireUser(context, request, profilePath);
+
+  // 読む値は user[name] と inline だけ。フォームでない本文・ファイルは「値が無い」と同じ扱い。
+  // 本文は 8192 バイトまで読む（申告された長さが超える・数でない要求は読まない。長さが無い要求は、読みながら上限で止める。どちらも「値が無い」と同じ扱い。R-15）
+  let name: string | null = null;
+  let inline = false;
+  if (isNameFormBodySizeAcceptable(request.headers.get("Content-Length"))) {
+    try {
+      const bytes = await readLimitedBody(request, NAME_FORM_MAX_BYTES);
+      if (bytes !== null) {
+        const contentType = request.headers.get("Content-Type");
+        const form = await new Request(request.url, {
+          method: "POST",
+          headers: contentType === null ? {} : { "Content-Type": contentType },
+          body: bytes,
+        }).formData();
+        const value = form.get("user[name]");
+        if (typeof value === "string") name = value;
+        inline = form.get("inline") === "1";
+      }
+    } catch {
+      name = null;
+    }
+  }
+
+  const result = name === null ? null : validateNameUpdate(name);
+  if (result === null || !result.ok) {
+    // ふつうの POST は同じ応答の画面に失敗の知らせを出す。その場の編集（inline）は、ブラウザ側で出す（R-16）
+    if (!inline) context.set(flashContext, { type: "danger", key: "profiles_update_danger" });
+    return data({ error: "invalid_name" as const, name: name ?? "" }, { status: 422 });
+  }
+
+  const updated = await updateProfileName({ db: env.DB, userId: user.id, name: result.name, now: new Date() });
+  // ユーザーの行が無い（消えた）ときは、未ログインとして誘導する
+  if (!updated) throw loginRedirect(request, profilePath);
+
+  const flash = serializeFlash({ type: "success", key: "profiles_update_success" });
+  if (inline) return data({ ok: true as const }, { headers: { "Set-Cookie": flash } });
+  return redirect(profilePath, { status: 303, headers: { "Set-Cookie": flash } });
+}
+
+/** 修飾キーつき・主ボタンでないクリックは、ふつうのリンクとして動かす（新しいタブで開くなど） */
+function isPlainPrimaryClick(event: React.MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
+export default function Profile({ loaderData, actionData }: Route.ComponentProps) {
+  const t = useT();
+  const locale = useLocale();
+  const { show, clear } = useClientFlash();
+  const fetcher = useFetcher<typeof action>();
+  const [editing, setEditing] = useState(false);
+  // 画面を移ったら（location.key が変わったら）、編集中の状態を戻す
+  const { key: locationKey } = useLocation();
+  useEffect(() => setEditing(false), [locationKey]);
+
+  // その場の編集の結果は、送信ごとに1回だけ扱う（idle に戻ったときに見る。同じ形の結果が続いても、結果のオブジェクトは送信ごとに替わる）
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
+    handled.current = fetcher.data;
+    if ("ok" in fetcher.data) {
+      setEditing(false);
+      clear();
+    } else {
+      show({ type: "danger", key: "profiles_update_danger" });
+    }
+  }, [fetcher.state, fetcher.data, show, clear]);
+
+  // ふつうの POST の 422（JavaScript が無いとき、または名前の編集の画面から）: 入力した値の入ったフォームを出す
+  const plainFailure = actionData && "error" in actionData ? actionData : null;
+
+  return (
+    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+      <PhotoBackground />
+      <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
+        <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>
+        {plainFailure ? (
+          <ProfileNameForm defaultName={plainFailure.name} />
+        ) : (
+          <>
+            <p className="text-center text-xl font-bold break-words">{loaderData.name}</p>
+            {editing ? (
+              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus />
+            ) : (
+              <div className="flex justify-center">
+                <Button asChild variant="outline" size="lg">
+                  <LocaleLink
+                    to="/profile/edit"
+                    onClick={(event) => {
+                      if (!isPlainPrimaryClick(event)) return;
+                      event.preventDefault();
+                      setEditing(true);
+                    }}
+                  >
+                    {t.profiles.edit_name}
+                  </LocaleLink>
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+        <p className="text-center">
+          <LocaleLink to="/" className="underline underline-offset-4">
+            {t.profiles.show.back}
+          </LocaleLink>
+        </p>
+      </div>
+    </main>
+  );
+}

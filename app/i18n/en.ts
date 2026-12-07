@@ -32,8 +32,30 @@ export const en = {
   header: {
     title: "Nishinari Izakaya Crawl",
     login: "Google Login",
+    mypage: "My Page",
+    logout: "Logout",
     locale_ja: "JP",
     locale_en: "EN",
+  },
+  login: {
+    heading: "Log in",
+    description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
+    noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
+  },
+  // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
+  in_app_browser: {
+    message: "You can't log in with Google in this app's built-in browser. Please open this page in an external browser such as Safari or Chrome.",
+  },
+  profiles: {
+    profile: "Profile",
+    edit_name: "Edit Name",
+    name_label: "Name",
+    show: {
+      back: "Back to Top Page",
+    },
+    edit: {
+      submit: "Update",
+    },
   },
   footer: {
     title: "©Nishinari Izakaya Crawl",
@@ -61,6 +83,12 @@ export const en = {
       notice: "Notice",
       alert: "Warning",
     },
-    messages: {},
+    messages: {
+      oauth_login_success: "Logged in with Google account",
+      oauth_login_failure: "Failed to log in with Google account",
+      user_sessions_logout_success: "Logged out",
+      profiles_update_success: "Profile updated successfully",
+      profiles_update_danger: "Failed to update profile",
+    },
   },
 } satisfies Messages;

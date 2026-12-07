@@ -86,6 +86,38 @@ describe("wrangler.jsonc の環境ごとの値", () => {
   });
 });
 
+// Firebase の設定の置き場（specs/003-auth-mypage の research.md S-03、data-model.md の 8）。
+// - プロジェクト ID と認証ドメインは公開してよい値なので vars に置く（staging・e2e）。本番は T26 の後に足す
+// - API キーは Workers の secret にする。wrangler.jsonc には書かない（e2e の合成の値だけを置く）
+describe("Firebase の設定（vars と secret の置き場）", () => {
+  it("staging の vars に FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN があり、FIREBASE_API_KEY は無い（secret）", () => {
+    const vars = envConfig("staging").vars;
+    expect(vars?.FIREBASE_PROJECT_ID).toBeTruthy();
+    expect(vars?.FIREBASE_AUTH_DOMAIN).toBeTruthy();
+    expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
+  });
+
+  it.each(["local", "production"])("%s の vars には Firebase の設定を3つとも置かない", (name) => {
+    const vars = envConfig(name).vars ?? {};
+    expect(vars).not.toHaveProperty("FIREBASE_PROJECT_ID");
+    expect(vars).not.toHaveProperty("FIREBASE_AUTH_DOMAIN");
+    expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
+  });
+
+  it("e2e の vars の Firebase の設定3つは、合成の値", () => {
+    const vars = envConfig("e2e").vars;
+    expect(vars?.FIREBASE_PROJECT_ID).toBe("e2e-dummy");
+    expect(vars?.FIREBASE_AUTH_DOMAIN).toBe("e2e-dummy.invalid");
+    expect(vars?.FIREBASE_API_KEY).toBeTruthy();
+    expect(vars?.FIREBASE_API_KEY).not.toMatch(/^AIza/);
+  });
+
+  it("wrangler.jsonc のどこにも、API キーの形（AIza に英数字が続く文字列）が無い", () => {
+    const text = readFileSync(`${ROOT}wrangler.jsonc`, "utf8");
+    expect(text).not.toMatch(/AIza[0-9A-Za-z_-]/);
+  });
+});
+
 describe("scripts/deploy.sh", () => {
   const script = readFileSync(`${ROOT}scripts/deploy.sh`, "utf8");
 
@@ -108,6 +140,17 @@ describe("scripts/deploy.sh", () => {
     expect(deploy).toBeGreaterThan(check);
   });
 
+  // specs/003-auth-mypage の contracts/test-login.md の「検査の置き場」、tasks.md T041・T047
+  it("1/4 のビルドの直後、2/4 のマイグレーションの前に、pnpm check:build（ビルドの出力の検査）を流す。node で直に呼ばない", () => {
+    const build = script.indexOf('\nCLOUDFLARE_ENV="$target" pnpm build\n');
+    const check = script.indexOf("\npnpm check:build\n");
+    const migrate = script.indexOf('pnpm exec wrangler d1 migrations apply DB --env "$target" --remote');
+    expect(build).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(build);
+    expect(migrate).toBeGreaterThan(check);
+    expect(script).not.toContain("node scripts/check-build-artifacts.ts");
+  });
+
   // pnpm を偽物に替えて、本当に deploy.sh を流す（ビルドも wrangler も動かない）。bash が要るので Windows では流さない
   describe.skipIf(process.platform === "win32")("参照の確かめの結果で、デプロイを続けるか止まるか", () => {
     const dirs: string[] = [];
@@ -115,7 +158,7 @@ describe("scripts/deploy.sh", () => {
       for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
     });
 
-    function deployWith(fkJson: string): { status: number | null; output: string; calls: string[] } {
+    function deployWith(fkJson: string, failOn?: string): { status: number | null; output: string; calls: string[] } {
       const dir = mkdtempSync(join(tmpdir(), "deploy-test-"));
       dirs.push(dir);
       const log = join(dir, "calls.log");
@@ -125,6 +168,7 @@ describe("scripts/deploy.sh", () => {
           "#!/usr/bin/env bash",
           'echo "$*" >> "$FAKE_PNPM_LOG"',
           'case "$*" in *"d1 execute"*) printf "%s" "$FAKE_FK_JSON" ;; esac',
+          'if [ -n "${FAKE_PNPM_FAIL_ON:-}" ] && [ "$*" = "$FAKE_PNPM_FAIL_ON" ]; then exit 1; fi',
           "",
         ].join("\n"),
       );
@@ -133,7 +177,7 @@ describe("scripts/deploy.sh", () => {
       const r = spawnSync("bash", [`${ROOT}scripts/deploy.sh`, "staging"], {
         cwd: ROOT,
         encoding: "utf8",
-        env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}`, FAKE_PNPM_LOG: log, FAKE_FK_JSON: fkJson },
+        env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH ?? ""}`, FAKE_PNPM_LOG: log, FAKE_FK_JSON: fkJson, FAKE_PNPM_FAIL_ON: failOn ?? "" },
       });
       return {
         status: r.status,
@@ -141,6 +185,22 @@ describe("scripts/deploy.sh", () => {
         calls: readFileSync(log, "utf8").split("\n").filter(Boolean),
       };
     }
+
+    it("ビルドの直後、マイグレーションの前に pnpm check:build を流す", () => {
+      const r = deployWith(JSON.stringify([{ results: [], success: true, meta: {} }]));
+      expect(r.status).toBe(0);
+      const index = (prefix: string) => r.calls.findIndex((c) => c.startsWith(prefix));
+      expect(index("build")).toBeGreaterThan(-1);
+      expect(index("check:build")).toBe(index("build") + 1);
+      expect(index("exec wrangler d1 migrations apply")).toBeGreaterThan(index("check:build"));
+    });
+
+    it("pnpm check:build が失敗したら、マイグレーションもデプロイもせずに止まる", () => {
+      const r = deployWith(JSON.stringify([{ results: [], success: true, meta: {} }]), "check:build");
+      expect(r.status).not.toBe(0);
+      expect(r.calls.some((c) => c.startsWith("exec wrangler d1"))).toBe(false);
+      expect(r.calls.some((c) => c.startsWith("exec wrangler deploy"))).toBe(false);
+    });
 
     it("違反が無ければ、Worker をデプロイする", () => {
       const r = deployWith(JSON.stringify([{ results: [], success: true, meta: {} }]));

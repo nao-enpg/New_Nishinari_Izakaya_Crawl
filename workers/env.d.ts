@@ -9,3 +9,13 @@ interface PlacesServerKeyEnv {
   /** サーバー用の Places API キー（Places API (New) だけに制限したもの）。無い環境もある（FR-034） */
   PLACES_SERVER_KEY?: string;
 }
+
+/**
+ * Firebase の API キー（specs/003-auth-mypage の data-model.md の 8、research.md S-03）。Workers の secret
+ * - vars の `FIREBASE_PROJECT_ID` と `FIREBASE_AUTH_DOMAIN` は wrangler.jsonc にあり、`wrangler types` が型を作るので、ここでは宣言しない（生成された型とぶつかる）
+ * - e2e だけは wrangler.jsonc の vars に合成の値がある。ほかの環境では secret（staging はマージの後、本番は T26 の後に入れる）
+ */
+interface FirebaseSecretEnv {
+  /** Firebase の Web API キー。secret が無い環境（手元で入れていないときなど）もあるので、読む側で確かめる */
+  FIREBASE_API_KEY?: string;
+}

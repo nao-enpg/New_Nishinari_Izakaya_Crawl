@@ -1,4 +1,4 @@
-# 進捗（2026-12-06 時点）
+# 進捗（2026-12-07 時点）
 
 詳細な工程は [plan.md](plan.md)（v0.6.5）、機能の分け方と順番は [../ROADMAP.md](../ROADMAP.md)。このファイルは、作業を再開するときの入口。
 
@@ -10,7 +10,7 @@
 | P1 調査 | **完了（2026-12-05）**。Nao のレビュー（T1）は全部おすすめどおり。アカウントや実機が要る検証（T12〜T14）は、P1 の完了を待たずに後で行う（T12 と T13 の部品の確認は 2026-12-05 に済み） |
 | P2 データ移行の準備 | 実データでの書き出しと移行データの作成は済んだ（Nao の Windows PC、件数は旧 DB の調査と一致）。**place_id の付与（T16）と staging の D1 への取り込み（T17）も 2026-12-06 に済んだ**（突き合わせはすべて一致。place_id は 185 店のうち 155 店に付き、30 店は未定のまま取り込んだ。結果は [staging-checks.md](staging-checks.md) の F2）。保存済みリストとの突き合わせ（T15）は、今のテイクアウトに保存済みリストを書き出す機能が無いため、テイクアウトではできない（T4、2026-12-06）。代わりのやり方は 2026-12-06 の F2 の clarify で決めた（店の確認の表で Nao が非表示の印を付ける。C-012）。残りは F2 の中で行い、P2 の完了は F2 のマージの後（P3 で決定）。**P2 は完了**（未定の 30 店の place_id は、Nao がテーブルで選んで `--places` で反映する。本番〈P7〉の取り込みは P7 で行う） |
 | P3 憲法と ROADMAP | **完了（2026-12-05、PR #5 をマージ。16項目すべておすすめどおり）**。憲法 v1.0.0（`.specify/memory/constitution.md`）と [ROADMAP.md](../ROADMAP.md)。別のエージェントのレビュー（憲法、ROADMAP、5つの観点での整合性）とその反映も済み |
-| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 完了**（2026-12-06 に PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) をマージ。2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は 2026-12-06 に Nao が全部おすすめどおり承認した。checklist（22 項目）と tasks（71 件）も作り、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze は CRITICAL 0・HIGH 0 で、MEDIUM 5 件と LOW 4 件を直した。T13 の残り（候補の URL に CID が入るか）も確かめた（入る）。チェックリストの 22 項目を Nao が全部 ok にし、関門1を通った。実装（T004〜T070）も 2026-12-06 に済んだ（Phase ごとにコミット。全体の設計は [architecture.md](architecture.md) v0.3 に上げ、14 節「データ（D1）」を足した。quickstart の 1〜4 も手元で通った）。CI の手動の実行は成功し、converge は Converged（残り1件〈本番の流す順を README に書く〉を足して直した）。独立したコードのレビューは HIGH 0・MEDIUM 1・LOW 7 で、全部を直した（T073〜T079。テーブルに無い表示中の店があると取り込みを止め、非表示にしてよいときは `--places --hide-missing` を付ける、など）。関門2を Nao が承認し（`--hide-missing` の振る舞いを含む。spec の FR-050 に書いた）、同じ日にマージした。**残りはマージの後の staging での取り込みと確認（quickstart の 6）**。次の機能は F3 |
+| P4 機能ごとの開発 | **F1 完了**（2026-12-05 に PR [#6](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/6) をマージ。spec は [specs/001-foundation](../specs/001-foundation/spec.md)）。関門1・関門2を Nao が承認（文案、D-026〜D-029）。converge は Converged、独立したコードのレビューは HIGH 0、CI は成功。全体の設計は [architecture.md](architecture.md) v0.2.1。staging での確認（quickstart の5）も 2026-12-05 に済んだ（`poc/staging` で T12・T13 とまとめて出した。結果は [staging-checks.md](staging-checks.md)。ログの付加情報に要求の URL が残ると分かったので、F4 の C-015 は座標を URL に載せない）。**F2 完了**（2026-12-06 に PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) をマージ。2026-12-06 に specify。spec は [specs/002-data-migration](../specs/002-data-migration/spec.md)。clarify（5問）と plan も同じ日に済んだ。plan は独立したレビュー（別のサブエージェント。高 3・中 13・低 13）を受けて全部を反映した。関門1の選択 S-01〜S-08 は 2026-12-06 に Nao が全部おすすめどおり承認した。checklist（22 項目）と tasks（71 件）も作り、下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze は CRITICAL 0・HIGH 0 で、MEDIUM 5 件と LOW 4 件を直した。T13 の残り（候補の URL に CID が入るか）も確かめた（入る）。チェックリストの 22 項目を Nao が全部 ok にし、関門1を通った。実装（T004〜T070）も 2026-12-06 に済んだ（Phase ごとにコミット。全体の設計は [architecture.md](architecture.md) v0.3 に上げ、14 節「データ（D1）」を足した。quickstart の 1〜4 も手元で通った）。CI の手動の実行は成功し、converge は Converged（残り1件〈本番の流す順を README に書く〉を足して直した）。独立したコードのレビューは HIGH 0・MEDIUM 1・LOW 7 で、全部を直した（T073〜T079。テーブルに無い表示中の店があると取り込みを止め、非表示にしてよいときは `--places --hide-missing` を付ける、など）。関門2を Nao が承認し（`--hide-missing` の振る舞いを含む。spec の FR-050 に書いた）、同じ日にマージした。**残りはマージの後の staging での取り込みと確認（quickstart の 6）**。**F3 完了**（2026-12-07 に PR [#18](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/18) をマージ。2026-12-06 に specify。spec は [specs/003-auth-mypage](../specs/003-auth-mypage/spec.md)、ブランチは `feat/f3-auth-mypage`〈Nao が push を許可〉。D-029 を ROADMAP の F3 の差分台帳の欄に足した。clarify〈4問〉も同じ日に済んだ。plan も同じ日に書き、Opus のサブエージェントの独立したレビュー〈高 1・中 9・低 15〉を全部反映した。関門1の選択 S-01〜S-03 も同じ日に Nao が全部おすすめどおり承認した。checklist〈22 項目〉と tasks〈86 件〉も作り、下書きの PR [#18](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/18) を開いた。analyze〈2回目で CRITICAL 0・HIGH 0〉と tasks の独立したレビュー〈高 2・中 8・低 11〉の指摘を全部直し、同じ日に関門1を通った。**実装（tasks.md の T001〜T082 のうち、Nao の承認の T059・T070・T072 と CI の T082 を除く）も 2026-12-07 に済んだ**。最新の検査は全部通った〈`pnpm typecheck`、Vitest 927 件と 410 件、`pnpm check:forbidden`、マイグレーションの検査 6 項目、`CLOUDFLARE_ENV=production pnpm build` の後の `node scripts/check-build-artifacts.ts`、E2E 229 件〈`--expect-present` も〉〉。全体の設計は [architecture.md](architecture.md) v0.4 に上げた〈T071〉。2026-12-07 に、新しい文言の Nao の承認〈T059・T070・T072〉、CI の手動の実行〈成功〉、converge〈Converged〉、独立したコードのレビュー〈HIGH 0。MEDIUM 1・LOW 4 を直し、LOW 2 は見送り〉も済み、関門2を通ってマージした。最後の検査は Vitest 951 件と 410 件、E2E 235 件。残りはマージの後の staging での確認〈T083〜T086。下の「日付や外部を待つ」〉）。**次は F4** |
 | P5〜P8 | 未着手 |
 
 Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-05）「Deploy staging」を main の `2276b24` で初めて実行し、成功した（run 47520083670。check・deploy とも成功。D1 のマイグレーションは中身が無く「適用なし」。`env.DB` は `nishinari-staging` につながっている）。CI（検査）は、PR #1 のブランチの `b7577e4`（Node 26.14.0・pnpm 12.26.0・`ubuntu-26.04`）で成功し、そのまま main にマージした（`00986ba`）。
@@ -93,6 +93,11 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-06 | 作業の分担（トークンの節約）: メインの Opus（effort xhigh）が全体をまとめ、実装・画面の撮影・E2E は Sonnet のサブエージェント（effort high）に Phase ごとに渡す。機械的な文書の更新は Sonnet（effort medium）、plan とコードの独立したレビューは Opus のサブエージェント。Sonnet はコミットと push をせず、tasks に無い判断が要るときは止めて報告する。Opus は検査を自分で流し、差分の要所を読んでからコミットする。F3 の Phase 1・2 で試して、続けるかを決める。機能の区切りで、新しいセッションに替えることを勧める | CLAUDE.md の「作業の分担」、[plan.md](plan.md) 第2章 |
 | 2026-12-06 | F2 の関門2: Nao が PR #13 を承認した（converge は Converged、独立したコードのレビューの指摘〈HIGH 0・MEDIUM 1・LOW 7〉は全部直した、CI は成功）。テーブルに無い表示中の店を非表示にするのは、取り込みに `--hide-missing` を付けたときだけにする（付けないと止まる）変更も承認し、spec の FR-050 に書いた。同じ日にマージした | [PR #13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13)、`specs/002-data-migration/spec.md` |
 | 2026-12-06 | F2 の staging への取り込み: 要確認の 30 店は、place_id を未定のまま取り込み、後で Nao がテーブルで選ぶ（place_id の無い店は一覧・地図に出ないので、非表示の印は付けない）。移行のトークンは Account API Tokens で作る。Nao の PC の古い pnpm は 12.26.0 に切り替えられないので、当面 `npx pnpm@12.26.0` で動かす | [staging-checks.md](staging-checks.md) の F2、[scripts/migrate/README.md](../scripts/migrate/README.md) |
+| 2026-12-06 | F3 の clarify（4問、全部おすすめどおり）: セッションは最後に使ってから 30 日で切れる（使うたびに延ばす。C-009）。ログインの後は元の画面に戻す（戻り先はサイトの中だけ。Q-005 を C 表へ）。`/login` はログインの画面で、要ログインの誘導先にする。`/oauth/google` は `/login` へ移し、`/oauth/callback` は 404（C-002）。名前は 50 文字まで（C-020）。エラーの知らせに理由を出すことは Issue #17 で後で考える | `specs/003-auth-mypage/spec.md`、差分台帳 v0.10 |
+| 2026-12-06 | F3 の関門1の選択（S-01〜S-03、全部おすすめどおり）: ログインはリダイレクト方式。他のサイトからの送信と、`Origin`・`Sec-Fetch-Site` の無い送信は入口で 403（素の文字。C-013 の例外）、`.data` はそのまま（D-029 の決め直し）。Firebase の API キーは Workers の secret、プロジェクトの ID と authDomain は `vars` | `specs/003-auth-mypage/research.md`、差分台帳 v0.12 |
+| 2026-12-06 | F3 の関門1を通過: チェックリストの 22 項目を Nao が全部 ok にした（Claude が各項目を根拠と照らし合わせ、CHK022 の「外れたときの扱い」を quickstart の 6 に足してから写した）。憲法を v1.0.3 にする改定（`/__/auth/*` の中継の応答で、中継先に `Referrer-Policy` が無いときは `no-referrer` を付けてよい）も承認した。analyze は2回目で CRITICAL 0・HIGH 0 | [checklists/review.md](../specs/003-auth-mypage/checklists/review.md)、PR #18 |
+| 2026-12-07 | F3 の実装が済んだ（T001〜T082 のうち、Nao の承認の T059・T070・T072 と CI の T082 を除く）。T077 の撮影の確認で、ライトのときに写真の上の枠の中の outline のボタンが白地に白だったので、`app/components/ui/button.tsx` の outline に文字の色を足して直した。architecture.md を v0.4 にした（T071） | [specs/003-auth-mypage/tasks.md](../specs/003-auth-mypage/tasks.md)、PR #18 |
+| 2026-12-07 | F3 の関門2: Nao が PR #18 を承認した（新しい文言は、/login の説明を「旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。」に、アプリ内ブラウザの案内は URL を写すボタンを付けず、マイページの「名前」はそのまま。converge は Converged、独立したコードのレビューは HIGH 0〈MEDIUM 1・LOW 4 を直し、LOW 2 は理由を PR に書いて見送り〉、CI は成功）。同じ日にマージした。staging での確認（T083〜T086）は Nao が後で行う | [PR #18](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/18) |
 
 ## 終わっていないこと
 
@@ -102,10 +107,10 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
+| F4 の specify（次の一手） | Claude（新しいセッション） | Nao が新しいセッションを始め、ブランチ `feat/f4-<名前>`（名前は specify で決める）への push を許可する。Claude は `/speckit-specify` から始める（Input に `Parent roadmap: ROADMAP.md → entry F4`。台帳の項目と差分台帳の ID は ROADMAP の F4 の節、全体の設計は [architecture.md](architecture.md) v0.4）。clarify は ROADMAP の F4 の「clarify で聞く」を2回に分けて聞く（[#17](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/17)〈T29〉を F4 の clarify で扱うかも Nao に聞く）。plan の前に要る外部の準備は無い（Map ID〈T11〉は F4 のマージの後の staging の確認までに作る）。specify でディレクトリが決まったら `.specify/feature.json` を作る |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
-| F3 の specify | Claude（新しいセッション） | Nao が新しいセッションを始め、ブランチ `feat/f3-auth-mypage` への push を許可する。Claude は `/speckit-specify` から始める（作業の分担は CLAUDE.md。T12 の結果は F3 の plan で使う）。F2 の staging の確認と並べて進めてよい |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
 - T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。
@@ -116,6 +121,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | --- | --- | --- | --- |
 | T5 | Claude | @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0・@cloudflare/vitest-plugin 1.10.3 に上げ、`pnpm-workspace.yaml` の ws の `overrides` を消し、`pnpm audit` が 0件のままか確かめる | **2026-12-06 済み**。ws の置き換え無しで ws 8.23.1 になり、`pnpm audit` は 0件。型チェック・テスト・E2E も通った |
 | T6 | Claude | effect の `overrides` を消す | Prisma（`@prisma/config`）が effect を 3.22.1 以降に上げること |
+| F3 のマージの後（T083〜T086） | Nao、T086 は Claude | (1) staging の Worker に secret `FIREBASE_API_KEY` を入れる（T083。値はチャットに貼らない）。(2) F3 を main に入れてから「Deploy staging」を main で動かす（T084。マイグレーション `0002_sessions.sql` を含むため、ブランチからは出さない）。(3) quickstart の 6 の確かめを実機で行う（T085）。(4) その結果を [staging-checks.md](staging-checks.md) に書く（T086。Claude）。本番用の Firebase のプロジェクト（T26）は今のまま | F3 のマージ（関門2） |
 
 ### 外部サービスの準備（T7〜T10 で P0 が終わる。2026-12-05 に P0 完了）
 
@@ -182,19 +188,20 @@ T15 の手順（テイクアウトで保存済みリストの CSV を作り、`p
 | T26 | （Nao、P7 の前）本番の準備 | 本番用の Firebase のプロジェクトを作る（staging と分ける。2026-12-05）、本番用の Maps のキー（ブラウザ用・サーバー用。制限と日次クォータを付ける）を作る、キーが漏れたときの手順（Claude が書き、Nao が確かめる。キーの作り直しと入れ替え、古いキーの削除、使用量と課金の確認）、PC から本番の D1 に書く権限（T23 と同じやり方）、本番の Workers の secret（T24 と同じ。ブラウザ用の Maps キーも secret）、Firebase の同意画面の公開ステータスを「本番」にする、GA の管理画面で「データストリーム → 拡張計測機能 → ページビュー → 詳細設定 → ブラウザの履歴イベントに基づくページの変更」をオフにする（F1 の S-03） |
 | T27 | （Claude、Nao の承認）マイグレーションの SQL を作れるようにする | **2026-12-06 済み**: `binaries.prisma.sh` には、通信先を足さなくても届いていた（作業環境の設定は変えていない）。`prisma generate` と `prisma migrate diff` は、変数を付けずにこの作業環境で動き、SQL が出た。SQL が出なかった原因は、`prisma.config.ts` に `datasource` が無いことだった（Prisma 7 では、接続しない migrate diff でも要る。無いと schema engine が失敗し、CLI はエラーを出さずに空の出力で正常終了する）。F2 で `prisma.config.ts` に `datasource`（ローカルの SQLite のファイルでよい）を足す。F2 の CI の食い違いの検査（ROADMAP.md の F2）は、この空の出力で素通りしないように作る |
 | T28 | [#7](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/7) PWA の簡単な登録の導線 | 把握だけ（2026-12-06 Nao）。今は ROADMAP に足さない |
+| T29 | [#17](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/issues/17) エラーの知らせに理由を出す（エラーハンドリングとエラーの応答の使いやすさ） | 2026-12-06 の F3 の clarify で Nao が挙げた。いつ・どこで扱うかは Nao が決める（F4・F5 の clarify か、ROADMAP に新しい行）。F3 は現行の文言を引き継ぐ |
 
 ### まだ決まっていないこと（plan.md 第4章）
 
 機能ごとに、どこで決めるかは [ROADMAP.md](../ROADMAP.md) の各機能の「clarify で聞く」「plan で比べて、関門1で Nao が承認」に書いてある。
 
-- ログインをリダイレクト方式とポップアップ方式のどちらにするか（F3 の plan。T12 のあと）
+- ログインの方式: F3 の関門1でリダイレクト方式に決めた（S-01。2026-12-06 に承認）
 - ドラッグ＆ドロップのライブラリ（F5 の plan。T14 のあと）
 - 保存済みリストから外れた店と place_id の無い店のページの扱い（F4 の clarify。旅程表に入っているときの表示は F5）。店名の見せ方（DB の店名と Places UI Kit の表記の使い分け。F4 の clarify）
-- セッションの期間（F3 の clarify）
+- セッションの期間: F3 の clarify で決めた（最後に使ってから 30 日。C-009）
 - 外部キーの参照の動作と、親のテーブルの作り直しの手順: F2 の plan でローカルの D1 で試し、`NO ACTION` と「参照の検査」（と番号の記録を保つ文）を足す手順に決めた（S-01。2026-12-06 に関門1で承認）
 - 公開前に、確認済みのボットの例外を WAF に付けるか（P7 の前）
 
-**流れ**: 外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。T27 と T5 は 2026-12-06 に済んだ。F2 は 2026-12-06 に specify・clarify（5問）・plan を終え、同じ日に関門1の選択（S-01〜S-08）を承認され、checklist と tasks を作って下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze・チェックリストの印・T13 の残りを済ませて関門1を通り、同じ日に実装・CI・converge・独立したコードのレビュー（指摘は全部直した）まで済んだ。同じ日に関門2を通ってマージし、staging での取り込み（T24 → T23 → T16・T17）も済んだ（突き合わせはすべて一致。P2 も完了）。次は F3 の specify（新しいセッションで）と、F2 の staging の残り（定期の処理と CPU 時間の確認）。
+**流れ**: 外部の準備 T7〜T11 は 2026-12-05 に済み、P0 が終わった。F1 は 2026-12-05 に始め、関門1を通って実装まで済んだ（PR #6）。2026-12-05 に関門2を通ってマージした。staging での確認も同じ日に済んだ（T12・T13 とまとめて）。T27 と T5 は 2026-12-06 に済んだ。F2 は 2026-12-06 に specify・clarify（5問）・plan を終え、同じ日に関門1の選択（S-01〜S-08）を承認され、checklist と tasks を作って下書きの PR [#13](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/13) を開いた。analyze・チェックリストの印・T13 の残りを済ませて関門1を通り、同じ日に実装・CI・converge・独立したコードのレビュー（指摘は全部直した）まで済んだ。同じ日に関門2を通ってマージし、staging での取り込み（T24 → T23 → T16・T17）も済んだ（突き合わせはすべて一致。P2 も完了）。F3 は 2026-12-06 に新しいセッションで specify・clarify・plan を済ませた（plan は独立したレビューを反映した）。関門1の選択（S-01〜S-03）も同じ日に承認された。同じ日に checklist・tasks・analyze を済ませて関門1を通り、2026-12-07 に実装・新しい文言の承認・CI・converge・独立したコードのレビューまで済み、同じ日に関門2を通ってマージした（PR #18）。F3 の staging での確認（T083〜T086）は Nao が後で行う。次は F4 の specify（新しいセッション）。F2 の staging の残り（定期の処理と CPU 時間の確認）も残っている。
 
 ## 再開のしかた
 

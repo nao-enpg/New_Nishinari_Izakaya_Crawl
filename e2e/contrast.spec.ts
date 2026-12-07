@@ -1,9 +1,12 @@
 // 配色のコントラストの自動の検査（specs/001-foundation/spec.md の US1 シナリオ6、FR-005・FR-035、research.md R-13）。
 // F1 の画面を、ライトとダーク × 日本語と英語で開き、axe の color-contrast の違反が無いことを確かめる。
+// F3 の画面（ログインの画面・ログイン中のヘッダー・マイページの表示と編集中・名前の編集の画面）も、同じ検査をする（tasks.md T077。D-019 は白地に白だった）。
 // 写真の上の文字は axe が判定できない（「要確認」になる）ため、test/node/contrast.test.ts が地の色で確かめる。
 import AxeBuilder from "@axe-core/playwright";
 
 import { expect, F1_PAGES, open, test } from "./fixtures";
+import { openF3State, type F3State } from "./helpers/f3-screens";
+import { uniqueGoogleSub } from "./helpers/login";
 
 for (const target of F1_PAGES) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -11,6 +14,29 @@ for (const target of F1_PAGES) {
       test(`${target.name}（${target.path}）: ${colorScheme}・${locale}`, async ({ page }) => {
         const response = await open(page, target.path, { locale, colorScheme });
         expect(response?.status()).toBe(target.status);
+        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+        const summary = results.violations.flatMap((violation) =>
+          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
+        );
+        expect(summary).toEqual([]);
+      });
+    }
+  }
+}
+
+const F3_SCREENS: readonly { name: string; state: F3State }[] = [
+  { name: "ログインの画面（/login）", state: "login" },
+  { name: "ログイン中のトップ（ヘッダー）", state: "header-logged-in" },
+  { name: "マイページ（表示）", state: "profile" },
+  { name: "マイページ（その場の編集中）", state: "profile-inline-editing" },
+  { name: "名前の編集の画面（/profile/edit）", state: "profile-edit" },
+];
+
+for (const target of F3_SCREENS) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    for (const locale of ["ja", "en"] as const) {
+      test(`F3 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+        await openF3State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
         const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
         const summary = results.violations.flatMap((violation) =>
           violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
