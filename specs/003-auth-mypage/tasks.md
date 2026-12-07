@@ -430,10 +430,11 @@ description: "Task list for F3 認証とマイページ"
 - [X] T074 [P] 400 についてのコメントを 403 に直す `workers/request-log.ts`・`test/request-log.test.ts`（S-02）。
 - [X] T075 [P] よく使うコマンドに `node scripts/check-build-artifacts.ts` を足す `CLAUDE.md`（`--expect-present` の使い方も1行で）。
 - [X] T076 [P] 他のオリジンの POST の期待を 400 から 403 に直す `e2e/headers.spec.ts`（S-02）。あわせて、他のオリジンからの名前の更新とログアウトが 403 で、名前が変わらずログインが続くこと、`GET /logout`・`GET /auth/session` が 404 のエラーページであることを足す（quickstart の 4）。
-- [ ] T077 画面の撮影とコントラストの検査に F3 の画面を足す `e2e/screenshots.spec.ts`・`e2e/contrast.spec.ts`（合成データのユーザー、テスト用ログイン）。
+- [X] T077 画面の撮影とコントラストの検査に F3 の画面を足す `e2e/screenshots.spec.ts`・`e2e/contrast.spec.ts`（合成データのユーザー、テスト用ログイン）。
   - 撮影（contracts/screens.md の「画面の撮影」）: ログイン中のヘッダー（トップ）、`/login`、アプリ内ブラウザの案内、マイページ（表示・編集中・失敗）、`/profile/edit`、ログインの成功・ログアウト・名前の更新の成功の知らせ。
   - コントラスト（axe の `color-contrast`。F1 の `contrast.spec.ts` と同じく、ライト／ダーク × 日本語／英語）: `/login`、ログイン中のヘッダー（トップ）、マイページ（表示・編集中）、`/profile/edit`（D-019 はマイページの見出しと名前の入力欄が白地に白だった。architecture.md 11 節）。
-- [ ] T078 画面を撮る: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots`（ライト／ダーク × 日本語／英語。保存先は `specs/003-auth-mypage/screenshots/`）。合成データだけが写っていることを確かめる。
+  - 実装で見つけたこと: ライトで、写真の上の枠の中の outline のボタン（`/login` のボタン、マイページの「名前を編集」）が白地に白だった（比 1.01）。`app/components/ui/button.tsx` の outline に文字の色（`text-foreground`）を足して直した。撮影は `--grep @f3` で F3 の分だけを撮る（`e2e/screenshots.spec.ts` の冒頭）。
+- [X] T078 画面を撮る: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots`（ライト／ダーク × 日本語／英語。保存先は `specs/003-auth-mypage/screenshots/`）。合成データだけが写っていることを確かめる。
 - [ ] T079 quickstart の 2・3 の検査を全部流す（`pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build`、`node scripts/check-build-artifacts.ts`）。
 - [ ] T080 quickstart の 4 の E2E を全部流す（`pnpm db:reset` → `pnpm test:e2e` → `node scripts/check-build-artifacts.ts --expect-present`。Chromium のパスを付ける）。
 - [ ] T081 [P] 進み具合を写す `docs/STATUS.md`・`ROADMAP.md`（F3 の実装が済んだこと、Nao の作業〈staging の secret、マージの後の確認、T26〉）。
