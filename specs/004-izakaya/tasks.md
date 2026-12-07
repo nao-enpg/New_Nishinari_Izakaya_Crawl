@@ -70,32 +70,32 @@ description: "Task list for F4 居酒屋"
 
 **Purpose**: Maps の設定、読み込み口と E2E の偽物、ビルドの検査をそろえる
 
-- [ ] T001 [P] Maps の設定の約束のテストを先に足す `test/node/wrangler-config.test.ts`（data-model.md の 6 `MAPS_BROWSER_KEY`・`MAPS_MAP_ID`、research.md S-07）。
+- [X] T001 [P] Maps の設定の約束のテストを先に足す `test/node/wrangler-config.test.ts`（data-model.md の 6 `MAPS_BROWSER_KEY`・`MAPS_MAP_ID`、research.md S-07）。
   - 最上位の `vars` の `MAPS_MAP_ID` が `DEMO_MAP_ID`。最上位・staging・production の `vars` に `MAPS_BROWSER_KEY` が無い（secret）。
   - e2e の `vars` の `MAPS_BROWSER_KEY` が `e2e-dummy-maps-key`、`MAPS_MAP_ID` が `e2e-dummy-map-id`。
   - staging・production の `MAPS_MAP_ID` は、まだ無い（マージの後に T067 で足す）。
   - 実装（T002）の前に流し、失敗することを確かめる。`AIza` の形が無いことの既存のテストは残す。
-- [ ] T002 `wrangler.jsonc` に T001 の `vars` を足し、冒頭のコメントに「ブラウザ用キーは secret、Map ID は vars（秘密ではない）、手元は Google の開発用の値、e2e は合成の値」を足す。`pnpm exec wrangler types` で `worker-configuration.d.ts` を作り直し、T001 が通ることを確かめる。
-- [ ] T003 [P] secret の型と例を置く（data-model.md の 6 `MAPS_BROWSER_KEY`）。`workers/env.d.ts` に `MapsSecretEnv`（`MAPS_BROWSER_KEY?: string`）を、`FirebaseSecretEnv` と同じ形で足す。`.dev.vars.example` に `MAPS_BROWSER_KEY=` の行（値は空。リファラーを localhost に制限した開発用のキーを入れる、とコメント）を足す。
-- [ ] T004 [P] 設定の読み取りのテストを先に書く `test/maps-config.test.ts`（contracts/google.md の「設定」）。`readMapsConfig(env)`: キーが無い・空なら `null`。キーがあれば `{ browserKey, mapId }`（Map ID が無い・空なら `mapId: null`）。値をログに出さない。
-- [ ] T005 `app/lib/google/maps-config.server.ts` に `readMapsConfig` を作り、T004 を通す。
-- [ ] T006 [P] 使う所だけの型を置く `app/lib/google/maps-types.ts`（research.md R-07）。`google.maps.importLibrary`、`Map`、`AdvancedMarkerElement`（`map`・`position`・`title`・`gmp-click`）、写真の部品の要素。`@types/google.maps` は使わない。
-- [ ] T007 [P] 読み込みの URL を作る純粋な関数のテストを先に書く `test/maps-loader.test.ts`（contracts/google.md の「読み込み口」の「固定する値」）。`buildMapsScriptUrl({ browserKey, locale }, callbackName)` が、`https://maps.googleapis.com/maps/api/js` に `key`・`v=weekly`・`language`（`ja`・`en`）・`region=JP`・`loading=async`・`callback` を付けた URL を返す。キーは URL エンコードされる。
-- [ ] T008 `app/lib/google/maps-loader.ts` を作る（contracts/google.md の「読み込み口」、research.md R-07）。
+- [X] T002 `wrangler.jsonc` に T001 の `vars` を足し、冒頭のコメントに「ブラウザ用キーは secret、Map ID は vars（秘密ではない）、手元は Google の開発用の値、e2e は合成の値」を足す。`pnpm exec wrangler types` で `worker-configuration.d.ts` を作り直し、T001 が通ることを確かめる。
+- [X] T003 [P] secret の型と例を置く（data-model.md の 6 `MAPS_BROWSER_KEY`）。`workers/env.d.ts` に `MapsSecretEnv`（`MAPS_BROWSER_KEY?: string`）を、`FirebaseSecretEnv` と同じ形で足す。`.dev.vars.example` に `MAPS_BROWSER_KEY=` の行（値は空。リファラーを localhost に制限した開発用のキーを入れる、とコメント）を足す。
+- [X] T004 [P] 設定の読み取りのテストを先に書く `test/maps-config.test.ts`（contracts/google.md の「設定」）。`readMapsConfig(env)`: キーが無い・空なら `null`。キーがあれば `{ browserKey, mapId }`（Map ID が無い・空なら `mapId: null`）。値をログに出さない。
+- [X] T005 `app/lib/google/maps-config.server.ts` に `readMapsConfig` を作り、T004 を通す。
+- [X] T006 [P] 使う所だけの型を置く `app/lib/google/maps-types.ts`（research.md R-07）。`google.maps.importLibrary`、`Map`、`AdvancedMarkerElement`（`map`・`position`・`title`・`gmp-click`）、写真の部品の要素。`@types/google.maps` は使わない。
+- [X] T007 [P] 読み込みの URL を作る純粋な関数のテストを先に書く `test/maps-loader.test.ts`（contracts/google.md の「読み込み口」の「固定する値」）。`buildMapsScriptUrl({ browserKey, locale }, callbackName)` が、`https://maps.googleapis.com/maps/api/js` に `key`・`v=weekly`・`language`（`ja`・`en`）・`region=JP`・`loading=async`・`callback` を付けた URL を返す。キーは URL エンコードされる。
+- [X] T008 `app/lib/google/maps-loader.ts` を作る（contracts/google.md の「読み込み口」、research.md R-07）。
   - `buildMapsScriptUrl` と `loadGoogleLibraries(config, libraries)`。ページで1回だけ `<script>` を足し、`Promise` を1つだけ持つ（2回目からは同じ `Promise`）。`google.maps.importLibrary` で要るライブラリを読む。失敗（`<script>` の `error`・`importLibrary` の失敗）は `reject`。
   - ブラウザだけで呼ぶ（サーバーの描画で呼ばれたら `reject`）。T007 を通す。
   - 実装のときに、Places UI Kit の文書が Place Details Compact を `weekly` で使えると書いていることを確かめる。`alpha`・`beta` が要るなら、止めて報告する。
-- [ ] T009 [P] E2E のビルドだけの偽物を作る `app/lib/google/maps-loader.e2e.ts`（contracts/google.md の「E2E の差し替え」）。
+- [X] T009 [P] E2E のビルドだけの偽物を作る `app/lib/google/maps-loader.e2e.ts`（contracts/google.md の「E2E の差し替え」）。
   - `maps-loader.ts` と同じ名前の関数を出す。Google に通信しない。目印の値 `E2E_FAKE_GOOGLE_MAPS` を文字のまま置き、実行時に使う（`window.__e2eGoogle.marker` に入れる。使わない値はビルドで縮めるときに消えうる。F3 の `firebase-client.e2e.ts` に倣う）。
   - `window.__e2eGoogle`（`marker`・`loads`・`libraries`・`maps`・`mapOptions`・`markers`・`placeElements`。形は contracts/google.md）に記録する。`window.google.maps` も置く（T024 の言語の切り替えの判定に使う）。
   - 偽の `Map` は渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。`map` を `null` にすると外れ、`markers` から消える。
   - 偽の写真の部品（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。作るたびに `placeElements` に place_id を足す。
   - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`。`photo-error` なら、偽の写真の要素が `gmp-load` の代わりに `gmp-error` を出す。
   - 偽の `Map` は、作ったときの `center`・`zoom`・`mapId` を `mapOptions` に記録する。
-- [ ] T010 E2E の差し替えをつなぐ。
+- [X] T010 E2E の差し替えをつなぐ。
   - `vite.config.ts` の E2E の alias に、`~/lib/google/maps-loader` → `app/lib/google/maps-loader.e2e.ts` を足す（F3 の `firebase-client` と同じ形。読み込みの書き方は `~/lib/google/maps-loader` の1つだけ）。
   - `e2e/fixtures.ts` の自動のフィクスチャで、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を記録し（止めるのは今のまま）、テストの終わりに0件であることを確かめる（起きたらそのテストを失敗にする。contracts/google.md）。
-- [ ] T011 ビルドの検査を広げる（research.md R-15、contracts/google.md の「ビルドの検査」）。
+- [X] T011 ビルドの検査を広げる（research.md R-15、contracts/google.md の「ビルドの検査」）。
   - 先にテストを書く `scripts/test/check-build-artifacts.test.ts`: 既定では、`E2E_FAKE_GOOGLE_MAPS` が `.map` を含むどの文字のファイルにあっても 1。`--expect-present` では、F3 の目印と `__e2e/login` に加えて `E2E_FAKE_GOOGLE_MAPS` がどこかに無ければ 1。目印の値が `scripts/check-build-artifacts.ts` と `app/lib/google/maps-loader.e2e.ts` で同じであること（F3 の `MARKER_FILES` の一致のテストに倣う）。`--expect-present` の既にあるテスト（「目印の値と `__e2e/login` の両方があれば 0」など）は、新しい目印も入れた形に直す。失敗することを確かめる。
   - `scripts/check-build-artifacts.ts` に目印を足し、テストを通す。`CLOUDFLARE_ENV=production pnpm build` の後に流して 0 を確かめる。
   - E2E のビルドでの `--expect-present` の確かめは、偽物を読み込む画面ができた後（T028 の後）に流す。この時点では、偽物はまだどの画面からも読み込まれず、ビルドに入らない。

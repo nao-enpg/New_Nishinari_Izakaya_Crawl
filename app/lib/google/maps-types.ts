@@ -1,0 +1,77 @@
+// Maps JavaScript API の型のうち、使う所だけの自前の宣言（specs/004-izakaya の research.md R-07・R-20、contracts/google.md）。
+// `@types/google.maps` は使わない（使う所が少なく、Google の週ごとの版に型を追わせるより、使う所だけを宣言するほうが軽い）。
+// 写真の部品（Places UI Kit の Place Details Compact）は、`places` のライブラリを読み込むとカスタム要素として登録される。
+// 要素は `document.createElement` で作るので、ここに値の型は要らない（属性だけを使う）。
+
+/** 読み込むライブラリの名前（`google.maps.importLibrary` に渡す） */
+export type GoogleLibraryName = "maps" | "marker" | "places";
+
+/** 緯度経度（Maps の LatLngLiteral） */
+export interface LatLngLiteral {
+  lat: number;
+  lng: number;
+}
+
+/** `new Map(要素, 引数)` の引数のうち、使うもの */
+export interface MapOptions {
+  center: LatLngLiteral;
+  zoom: number;
+  /** Map ID。AdvancedMarkerElement に要る。無ければ地図の場所を出さない（呼ぶ側で確かめる） */
+  mapId?: string;
+}
+
+/** 地図。使うメソッドは無いので、中身の無い型にする（`AdvancedMarkerElement` の `map` に渡すだけ） */
+export type GoogleMap = object;
+
+export interface GoogleMapConstructor {
+  new (element: HTMLElement, options: MapOptions): GoogleMap;
+}
+
+/** `AdvancedMarkerElement` の引数のうち、使うもの */
+export interface AdvancedMarkerElementOptions {
+  map?: GoogleMap | null;
+  position?: LatLngLiteral | null;
+  title?: string;
+}
+
+/** ピン。`map` を `null` にすると地図から外れる。押すと `gmp-click` が出る */
+export interface AdvancedMarkerElement extends HTMLElement {
+  map: GoogleMap | null;
+  position: LatLngLiteral | null;
+  title: string;
+}
+
+export interface AdvancedMarkerElementConstructor {
+  new (options?: AdvancedMarkerElementOptions): AdvancedMarkerElement;
+}
+
+/** `importLibrary("maps")` の結果のうち、使うもの */
+export interface MapsLibrary {
+  Map: GoogleMapConstructor;
+}
+
+/** `importLibrary("marker")` の結果のうち、使うもの */
+export interface MarkerLibrary {
+  AdvancedMarkerElement: AdvancedMarkerElementConstructor;
+}
+
+/** `importLibrary("places")` の結果。使う値は無い（カスタム要素が登録されるだけ） */
+export type PlacesLibrary = object;
+
+export interface GoogleLibraryMap {
+  maps: MapsLibrary;
+  marker: MarkerLibrary;
+  places: PlacesLibrary;
+}
+
+/** `window.google.maps` のうち、使うもの */
+export interface GoogleMapsNamespace {
+  importLibrary<K extends GoogleLibraryName>(name: K): Promise<GoogleLibraryMap[K]>;
+}
+
+declare global {
+  interface Window {
+    /** Maps JavaScript API が `<script>` の読み込みの後に置く。読み込む前は無い */
+    google?: { maps: GoogleMapsNamespace };
+  }
+}

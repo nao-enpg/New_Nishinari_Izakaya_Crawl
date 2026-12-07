@@ -19,3 +19,14 @@ interface FirebaseSecretEnv {
   /** Firebase の Web API キー。secret が無い環境（手元で入れていないときなど）もあるので、読む側で確かめる */
   FIREBASE_API_KEY?: string;
 }
+
+/**
+ * Maps のブラウザ用キー（specs/004-izakaya の data-model.md の 6、research.md S-07）。Workers の secret
+ * - vars の `MAPS_MAP_ID` は wrangler.jsonc にあり、`wrangler types` が型を作るので、ここでは宣言しない（生成された型とぶつかる）
+ * - e2e だけは wrangler.jsonc の vars に合成の値がある。ほかの環境では secret（staging はマージの後に Nao が入れる）
+ * - ブラウザに渡るキーなので、守りはキーの制限（HTTP リファラー・API の種類）。秘密ではあるが `VITE_` の変数には入れない
+ */
+interface MapsSecretEnv {
+  /** Maps JavaScript API と Places UI Kit に使うブラウザ用キー。secret が無い環境（手元で入れていないときなど）もあるので、読む側で確かめる */
+  MAPS_BROWSER_KEY?: string;
+}

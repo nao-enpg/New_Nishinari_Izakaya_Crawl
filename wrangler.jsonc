@@ -13,6 +13,9 @@
  * - observability.logs.invocation_logs: false = Cloudflare の自動の要求のログ（URL とヘッダーを記録する）を切る。Worker が許可した項目だけを1行出す（憲法 III、specs/001-foundation/research.md S-07）
  * - Firebase の設定（specs/003-auth-mypage の research.md S-03）: FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN は公開してよい値なので vars に置く（staging と e2e。本番は T26 の後に足す）。
  *   FIREBASE_API_KEY は Workers の secret（staging はマージの後に Nao が入れる、本番は T26 の後）なので、ここには書かない。e2e の3つは合成の値（通信は E2E が止める）
+ * - Maps の設定（specs/004-izakaya の research.md S-07）: ブラウザ用キー MAPS_BROWSER_KEY は Workers の secret（手元は .dev.vars、staging はマージの後に Nao が入れる）なので、ここには書かない。
+ *   Map ID の MAPS_MAP_ID は秘密ではないので vars に置く。手元（最上位）は Google の開発用の値 DEMO_MAP_ID、e2e は合成の値（通信は E2E が止める）。
+ *   staging と production の MAPS_MAP_ID は、マージの後に足す
  * - GA_MEASUREMENT_ID は本番だけ（e2e は偽物で、通信は E2E が止める。research.md S-03・R-07）
  */
 {
@@ -27,7 +30,8 @@
 	},
 	"upload_source_maps": true,
 	"vars": {
-		"APP_ENV": "local"
+		"APP_ENV": "local",
+		"MAPS_MAP_ID": "DEMO_MAP_ID"
 	},
 	"d1_databases": [
 		{
@@ -49,7 +53,9 @@
 				"GA_MEASUREMENT_ID": "G-E2ETEST000",
 				"FIREBASE_PROJECT_ID": "e2e-dummy",
 				"FIREBASE_AUTH_DOMAIN": "e2e-dummy.invalid",
-				"FIREBASE_API_KEY": "e2e-dummy-api-key"
+				"FIREBASE_API_KEY": "e2e-dummy-api-key",
+				"MAPS_BROWSER_KEY": "e2e-dummy-maps-key",
+				"MAPS_MAP_ID": "e2e-dummy-map-id"
 			},
 			// 手元と同じ D1（最上位と同じ値）
 			"d1_databases": [

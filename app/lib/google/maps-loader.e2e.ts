@@ -1,0 +1,254 @@
+// maps-loader.ts の E2E のビルドだけの代わり（specs/004-izakaya の contracts/google.md の「E2E の差し替え」、research.md R-15、tasks.md T009）。
+// vite.config.ts が、CLOUDFLARE_ENV が e2e のときだけ、~/lib/google/maps-loader をこのファイルに替える。staging・本番・手元のビルドには入らない。
+// - Google に通信しない（`<script>` を足さない）。本物と同じ名前の関数（buildMapsScriptUrl・loadGoogleLibraries）と型を出す。
+// - 偽の Map・AdvancedMarkerElement・写真の部品の要素を用意し、`window.__e2eGoogle` に記録する（形は contracts/google.md）。`window.google.maps` も置く。
+// - 動きは、localStorage の e2e.google の指示に従う（Playwright が page.addInitScript で入れる）。
+//     fail        → loadGoogleLibraries が reject（失敗の表示の確かめ）
+//     photo-error → 読み込みは通り、偽の写真の要素が gmp-load の代わりに gmp-error を出す
+//     読めない・無い・知らない指示 → 通常（成功）
+// - 目印の値は、実行時に使う（window.__e2eGoogle.marker に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
+//   scripts/check-build-artifacts.ts の同じ値と、文字のまま合わせる（共有のモジュールにしない。scripts/test/check-build-artifacts.test.ts が一致を確かめる）。
+// - 写真の要素の place_id は、本物と同じく、子の gmp-place-details-place-request の place 属性から読む。
+import type { loadGoogleLibraries as RealLoadGoogleLibraries, MapsLoaderOptions } from "./maps-loader";
+import type {
+  AdvancedMarkerElement,
+  AdvancedMarkerElementOptions,
+  GoogleLibraryMap,
+  GoogleLibraryName,
+  GoogleMap,
+  GoogleMapsNamespace,
+  LatLngLiteral,
+  MapOptions,
+} from "~/lib/google/maps-types";
+
+// 本物と同じ純粋な関数と型をそのまま出す（相対パスなので alias の対象にならない）
+export { buildMapsScriptUrl } from "./maps-loader";
+export type { MapsLoaderOptions };
+
+const FAKE_GOOGLE_MAPS_MARKER = "E2E_FAKE_GOOGLE_MAPS";
+
+const INSTRUCTION_KEY = "e2e.google";
+
+/** window.__e2eGoogle の形（contracts/google.md） */
+interface E2eGoogleRecord {
+  marker: string;
+  loads: number;
+  libraries: string[];
+  maps: number;
+  mapOptions: { center: LatLngLiteral; zoom: number; mapId: string | null }[];
+  markers: { title: string; lat: number; lng: number }[];
+  placeElements: string[];
+}
+
+function createRecord(): E2eGoogleRecord {
+  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [] };
+}
+
+// ページごとに作り直す（ページを読み直せば 0 から数える）。サーバーの描画では window が無いので作らない
+const record: E2eGoogleRecord = createRecord();
+if (typeof window !== "undefined") {
+  (window as unknown as { __e2eGoogle: E2eGoogleRecord }).__e2eGoogle = record;
+}
+
+/** localStorage の指示。読めない・無いときは null */
+function readInstruction(): string | null {
+  try {
+    return window.localStorage.getItem(INSTRUCTION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// ---- 偽の Map とピン ----------------------------------------------------------------------------
+
+/** 今立っているピン（map が付いていて、position があるもの）を、記録に写す */
+const liveMarkers = new Set<FakeMarkerLike>();
+
+interface FakeMarkerLike {
+  title: string;
+  position: LatLngLiteral | null;
+  map: GoogleMap | null;
+}
+
+function syncMarkerRecord(): void {
+  record.markers = [...liveMarkers]
+    .filter((marker) => marker.map !== null && marker.position !== null)
+    .map((marker) => ({ title: marker.title, lat: marker.position!.lat, lng: marker.position!.lng }));
+}
+
+/** 偽の Map が持つ、ピンを入れる箱 */
+const mapBoxes = new WeakMap<object, HTMLElement>();
+
+function createFakeMapClass() {
+  return class FakeMap {
+    constructor(element: HTMLElement, options: MapOptions) {
+      record.maps += 1;
+      record.mapOptions.push({ center: options.center, zoom: options.zoom, mapId: options.mapId ?? null });
+      const box = document.createElement("div");
+      box.dataset.testid = "e2e-map";
+      box.style.minHeight = "100%";
+      const label = document.createElement("p");
+      label.textContent = "E2E 地図";
+      box.appendChild(label);
+      element.appendChild(box);
+      mapBoxes.set(this, box);
+    }
+  };
+}
+
+function createFakeMarkerClass() {
+  class FakeAdvancedMarkerElement extends HTMLElement implements AdvancedMarkerElement {
+    #map: GoogleMap | null = null;
+    #position: LatLngLiteral | null = null;
+    #title = "";
+    #button: HTMLButtonElement;
+
+    constructor(options?: AdvancedMarkerElementOptions) {
+      super();
+      this.#button = document.createElement("button");
+      this.#button.type = "button";
+      this.#button.dataset.testid = "e2e-marker";
+      this.#button.addEventListener("click", () => {
+        this.dispatchEvent(new Event("gmp-click"));
+      });
+      this.appendChild(this.#button);
+      if (options?.title !== undefined) this.#title = options.title;
+      this.#button.textContent = this.#title;
+      if (options?.position !== undefined) this.#position = options.position;
+      if (options?.map !== undefined) this.map = options.map;
+    }
+
+    get map(): GoogleMap | null {
+      return this.#map;
+    }
+
+    set map(value: GoogleMap | null) {
+      this.#map = value;
+      if (value) {
+        const box = mapBoxes.get(value);
+        if (box) box.appendChild(this);
+        liveMarkers.add(this);
+      } else {
+        this.remove();
+        liveMarkers.delete(this);
+      }
+      syncMarkerRecord();
+    }
+
+    get position(): LatLngLiteral | null {
+      return this.#position;
+    }
+
+    set position(value: LatLngLiteral | null) {
+      this.#position = value;
+      syncMarkerRecord();
+    }
+
+    // HTMLElement の title（ツールチップの属性）の代わりに、ボタンの名前にする
+    override get title(): string {
+      return this.#title;
+    }
+
+    override set title(value: string) {
+      this.#title = value;
+      this.#button.textContent = value;
+      syncMarkerRecord();
+    }
+  }
+  return FakeAdvancedMarkerElement;
+}
+
+// ---- 偽の写真の部品 -----------------------------------------------------------------------------
+
+function defineFakePlaceElements(): void {
+  if (customElements.get("gmp-place-details-compact")) return;
+  class FakePlaceDetailsCompact extends HTMLElement {
+    #done = false;
+    connectedCallback(): void {
+      // 本物と同じ組み立て方（子を足してから入れる）でも、あとから足す形でも読めるように、1回遅らせて子を見る
+      queueMicrotask(() => {
+        if (this.#done || !this.isConnected) return;
+        this.#done = true;
+        const placeId = this.querySelector("gmp-place-details-place-request")?.getAttribute("place") ?? "";
+        record.placeElements.push(placeId);
+        const box = document.createElement("div");
+        box.dataset.testid = "e2e-place-photo";
+        box.textContent = placeId;
+        this.appendChild(box);
+        const failed = readInstruction() === "photo-error";
+        setTimeout(() => {
+          this.dispatchEvent(new Event(failed ? "gmp-error" : "gmp-load"));
+        }, 0);
+      });
+    }
+  }
+  customElements.define("gmp-place-details-compact", FakePlaceDetailsCompact);
+  // 子の要素。place 属性を持つだけで、何も描かない（未登録の名前のままでも属性は読めるが、本物に合わせて登録する）
+  for (const name of [
+    "gmp-place-details-place-request",
+    "gmp-place-media",
+    "gmp-place-rating",
+    "gmp-place-type",
+    "gmp-place-price",
+    "gmp-place-open-now-status",
+    "gmp-place-attribution",
+  ]) {
+    if (!customElements.get(name)) customElements.define(name, class extends HTMLElement {});
+  }
+}
+
+// ---- 名前空間と読み込み口 -----------------------------------------------------------------------
+
+let libraryCache: Partial<GoogleLibraryMap> = {};
+
+const namespace: GoogleMapsNamespace = {
+  async importLibrary<K extends GoogleLibraryName>(name: K): Promise<GoogleLibraryMap[K]> {
+    record.libraries.push(name);
+    if (!libraryCache[name]) {
+      if (name === "maps") libraryCache.maps = { Map: createFakeMapClass() };
+      else if (name === "marker") {
+        const FakeMarker = createFakeMarkerClass();
+        if (!customElements.get("gmp-advanced-marker")) customElements.define("gmp-advanced-marker", FakeMarker);
+        libraryCache.marker = { AdvancedMarkerElement: FakeMarker };
+      } else {
+        defineFakePlaceElements();
+        libraryCache.places = {};
+      }
+    }
+    return libraryCache[name] as GoogleLibraryMap[K];
+  },
+};
+
+// 本物と同じく、ページで1回だけ「読み込む」。失敗したときは、次の呼び出しでやり直せるようにする
+let scriptLoading: Promise<void> | null = null;
+
+function loadScript(): Promise<void> {
+  if (scriptLoading) return scriptLoading;
+  record.loads += 1;
+  const loading = new Promise<void>((resolve, reject) => {
+    setTimeout(() => {
+      if (readInstruction() === "fail") {
+        reject(new Error("Maps JavaScript API の読み込みに失敗した"));
+        return;
+      }
+      window.google = { maps: namespace };
+      resolve();
+    }, 0);
+  });
+  scriptLoading = loading;
+  loading.catch(() => {
+    if (scriptLoading === loading) scriptLoading = null;
+  });
+  return loading;
+}
+
+/** 本物と同じ名前・同じ型。Google に通信せず、偽の名前空間を置いて、要るライブラリを「読み込む」 */
+export const loadGoogleLibraries: typeof RealLoadGoogleLibraries = async (_options, libraries) => {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    throw new Error("Maps JavaScript API はブラウザだけで読み込む");
+  }
+  await loadScript();
+  const maps = window.google?.maps;
+  if (!maps) throw new Error("Maps JavaScript API が使える状態にならなかった");
+  await Promise.all(libraries.map((library) => maps.importLibrary(library)));
+};

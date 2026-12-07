@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-// E2E のビルド（CLOUDFLARE_ENV=e2e）だけ、Firebase の SDK を使う部品を、テスト用ログインの部品に替える
+// E2E のビルド（CLOUDFLARE_ENV=e2e）だけ、Firebase の SDK を使う部品を、テスト用ログインの部品に替える。Google Maps の読み込み口も偽物に替える
 // （specs/003-auth-mypage の contracts/test-login.md、research.md R-21）。ほかの環境では alias を足さない。
 // 読み込みの書き方は `~/lib/auth/firebase-client` の1つだけにする（alias は書き方が合わないと効かない）。
 const e2eAliases =
@@ -13,6 +13,11 @@ const e2eAliases =
         {
           find: /^~\/lib\/auth\/firebase-client$/,
           replacement: fileURLToPath(new URL("./app/lib/auth/firebase-client.e2e.ts", import.meta.url)),
+        },
+        // Google Maps の読み込み口を偽物に替える（specs/004-izakaya の contracts/google.md の「E2E の差し替え」）。読み込みの書き方は `~/lib/google/maps-loader` の1つだけ
+        {
+          find: /^~\/lib\/google\/maps-loader$/,
+          replacement: fileURLToPath(new URL("./app/lib/google/maps-loader.e2e.ts", import.meta.url)),
         },
       ]
     : [];
