@@ -49,13 +49,16 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 
 `vite.config.ts` が、E2E のビルド（`CLOUDFLARE_ENV=e2e`）だけ `~/lib/google/maps-loader` をこれに替える。Google に通信しない。
 
-- 目印の値 `E2E_FAKE_GOOGLE_MAPS`（このファイルと `scripts/check-build-artifacts.ts` の2か所に文字のまま置く）。
+- 目印の値 `E2E_FAKE_GOOGLE_MAPS`（このファイルと `scripts/check-build-artifacts.ts` の2か所に文字のまま置く）。値は実行時に使う（`window.__e2eGoogle.marker` に入れる。使わない値は、ビルドで縮めるときに消えうるため。F3 の目印と同じ）。
 - `window.__e2eGoogle`:
 
 ```ts
 {
-  loads: number;          // loadGoogleLibraries が <script> の読み込みに当たる回数（ページで 0 か 1）
+  marker: string;         // 目印の値（実行時に使うため）
+  loads: number;          // loadGoogleLibraries が <script> の読み込みに当たる回数（ページで 0 か 1。写真が見えれば一覧を開いた時点で 1）
+  libraries: string[];    // importLibrary に渡したライブラリの名前（呼んだ順。"maps"・"marker"・"places"）
   maps: number;           // 地図を作った回数
+  mapOptions: { center: { lat: number; lng: number }; zoom: number; mapId: string | null }[]; // 地図を作ったときの引数
   markers: { title: string; lat: number; lng: number }[]; // 今立っているピン
   placeElements: string[]; // 作った写真の要素の place_id（作った順）
 }
@@ -63,8 +66,8 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 
 - 偽の `Map` は、渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は、箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。
 - 偽の写真の要素（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。
-- `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`（失敗の表示の確かめ）。
-- E2E は、`maps.googleapis.com` への要求を止め、起きたら失敗にする。
+- `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`（失敗の表示の確かめ）。`photo-error` なら、読み込みは通り、偽の写真の要素が `gmp-load` の代わりに `gmp-error` を出す（部品のエラーの確かめ）。
+- E2E は、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を止め、起きたら失敗にする（`e2e/fixtures.ts` の自動のフィクスチャで要求を記録し、テストの終わりに0件であることを確かめる）。
 - E2E は、一覧を開いた直後（スクロールの前）の `placeElements` の数が、スマホ（390×844）で 4 以下、パソコン（1280×800）で 12 以下であることを確かめる（遅れて作ることの確かめ。費用の要）。
 
 ## ビルドの検査

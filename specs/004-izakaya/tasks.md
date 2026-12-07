@@ -18,7 +18,9 @@ description: "Task list for F4 居酒屋"
 > - **済み**:
 >   - 2026-12-07 に Nao が plan の選択 **S-01〜S-09** を全部おすすめどおり承認した。差分台帳 v0.14 に写した（C-003・C-015・D-031・C-021）。
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 7・低 12）を受けて、全部を反映した（research.md の最後）。
-> - **残り**: tasks の独立したレビュー、`/speckit-analyze`（CRITICAL・HIGH が0）、下書きの PR、`checklists/review.md` の Nao の印。
+>   - tasks は、設計に関わっていないサブエージェントのレビュー（高 1・中 7・低 9）を受けて、全部を反映した（この文書の最後）。
+>   - `/speckit-analyze` の1回目（HIGH 1・MEDIUM 4・LOW 1）の指摘を直した。
+> - **残り**: `/speckit-analyze` の2回目（CRITICAL・HIGH が0）、下書きの PR、`checklists/review.md` の Nao の印。
 >
 > **共通の決まり**
 >
@@ -40,6 +42,7 @@ description: "Task list for F4 居酒屋"
 > - ログ・応答・テストの出力に、現在地の座標・メールアドレス・Google アカウントの ID・セッション ID・Cookie を出さない。新しいログの項目は足さない（research.md R-14）。
 > - テストとスクリーンショットは合成データだけを使う。実データの値（店名・place_id・API キー・Map ID）は、コード・テスト・コミット・PR に書かない。
 > - E2E のビルドだけのファイル（`app/lib/google/maps-loader.e2e.ts`）の目印の値 `E2E_FAKE_GOOGLE_MAPS` は、そのファイルと `scripts/check-build-artifacts.ts` の2か所だけに文字のまま置く。共有のコード（`app/`・`workers/` のほかのファイル）のコメントに書かない（`.map` も探すため。research.md R-15）。
+> - 関数の名前と型は data-model.md の 2「関数の名前と型」のとおりにする（Phase ごとに別のサブエージェントが作るため）。変える必要が出たら、止めて報告する。
 > - 文言は辞書のキー（data-model.md の 5）。T021 の案の文言は、下書きの PR で Nao が承認する（承認が変われば辞書だけを直す）。
 > - 本文とコメントは日本語で書き、「表」と言わず「テーブル」と言う。
 
@@ -82,15 +85,19 @@ description: "Task list for F4 居酒屋"
   - ブラウザだけで呼ぶ（サーバーの描画で呼ばれたら `reject`）。T007 を通す。
   - 実装のときに、Places UI Kit の文書が Place Details Compact を `weekly` で使えると書いていることを確かめる。`alpha`・`beta` が要るなら、止めて報告する。
 - [ ] T009 [P] E2E のビルドだけの偽物を作る `app/lib/google/maps-loader.e2e.ts`（contracts/google.md の「E2E の差し替え」）。
-  - `maps-loader.ts` と同じ名前の関数を出す。Google に通信しない。目印の値 `E2E_FAKE_GOOGLE_MAPS` を文字のまま置く。
-  - `window.__e2eGoogle`（`loads`・`maps`・`markers`・`placeElements`）に記録する。`window.google.maps` も置く（T024 の言語の切り替えの判定に使う）。
+  - `maps-loader.ts` と同じ名前の関数を出す。Google に通信しない。目印の値 `E2E_FAKE_GOOGLE_MAPS` を文字のまま置き、実行時に使う（`window.__e2eGoogle.marker` に入れる。使わない値はビルドで縮めるときに消えうる。F3 の `firebase-client.e2e.ts` に倣う）。
+  - `window.__e2eGoogle`（`marker`・`loads`・`libraries`・`maps`・`mapOptions`・`markers`・`placeElements`。形は contracts/google.md）に記録する。`window.google.maps` も置く（T024 の言語の切り替えの判定に使う）。
   - 偽の `Map` は渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。`map` を `null` にすると外れ、`markers` から消える。
   - 偽の写真の部品（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。作るたびに `placeElements` に place_id を足す。
-  - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`。
-- [ ] T010 `vite.config.ts` の E2E の alias に、`~/lib/google/maps-loader` → `app/lib/google/maps-loader.e2e.ts` を足す（F3 の `firebase-client` と同じ形。読み込みの書き方は `~/lib/google/maps-loader` の1つだけ）。
+  - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`。`photo-error` なら、偽の写真の要素が `gmp-load` の代わりに `gmp-error` を出す。
+  - 偽の `Map` は、作ったときの `center`・`zoom`・`mapId` を `mapOptions` に記録する。
+- [ ] T010 E2E の差し替えをつなぐ。
+  - `vite.config.ts` の E2E の alias に、`~/lib/google/maps-loader` → `app/lib/google/maps-loader.e2e.ts` を足す（F3 の `firebase-client` と同じ形。読み込みの書き方は `~/lib/google/maps-loader` の1つだけ）。
+  - `e2e/fixtures.ts` の自動のフィクスチャで、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を記録し（止めるのは今のまま）、テストの終わりに0件であることを確かめる（起きたらそのテストを失敗にする。contracts/google.md）。
 - [ ] T011 ビルドの検査を広げる（research.md R-15、contracts/google.md の「ビルドの検査」）。
-  - 先にテストを書く `scripts/test/check-build-artifacts.test.ts`: 既定では、`E2E_FAKE_GOOGLE_MAPS` が `.map` を含むどの文字のファイルにあっても 1。`--expect-present` では、F3 の目印と `__e2e/login` に加えて `E2E_FAKE_GOOGLE_MAPS` がどこかに無ければ 1。失敗することを確かめる。
+  - 先にテストを書く `scripts/test/check-build-artifacts.test.ts`: 既定では、`E2E_FAKE_GOOGLE_MAPS` が `.map` を含むどの文字のファイルにあっても 1。`--expect-present` では、F3 の目印と `__e2e/login` に加えて `E2E_FAKE_GOOGLE_MAPS` がどこかに無ければ 1。目印の値が `scripts/check-build-artifacts.ts` と `app/lib/google/maps-loader.e2e.ts` で同じであること（F3 の `MARKER_FILES` の一致のテストに倣う）。`--expect-present` の既にあるテスト（「目印の値と `__e2e/login` の両方があれば 0」など）は、新しい目印も入れた形に直す。失敗することを確かめる。
   - `scripts/check-build-artifacts.ts` に目印を足し、テストを通す。`CLOUDFLARE_ENV=production pnpm build` の後に流して 0 を確かめる。
+  - E2E のビルドでの `--expect-present` の確かめは、偽物を読み込む画面ができた後（T028 の後）に流す。この時点では、偽物はまだどの画面からも読み込まれず、ビルドに入らない。
 
 **Checkpoint**: 設定と読み込み口がそろい、`pnpm typecheck`・`pnpm test`・本番のビルドの検査が通る
 
@@ -110,17 +117,19 @@ description: "Task list for F4 居酒屋"
   - タグ: 空の値は除く。`^[1-9][0-9]{0,8}$` に合わない値（`abc`・`0`・`-1`・`01`・`1-x`）が1つでもあれば「0件」の印。重ねを除く。違う番号が 50 個を超えたら「0件」の印。存在しない番号は残す。
   - LIKE の語: `\`・`%`・`_` を逃がし、`%…%` で囲む。
   - 番号の読み取り `parseId`: `1`・`123456789` は数、`0`・`01`・`1-x`・`favorites`・`1234567890`・空は `null`。
-  - 一覧の URL の組み立て（Q-001、contracts/http.md の「一覧の画面の中の移動」）: タグを足す・外す（店名と言語を残し、タグは表示順に並べる）、検索解除（タグと言語を残す）、絞り込み解除（店名と言語を残す）、`locale` の扱いは F1 の決まりのまま。
+  - 一覧の URL の組み立て `toggleTag`・`izakayasHref`（Q-001、contracts/http.md の「一覧の画面の中の移動」）: タグを足す・外す（店名と言語を残し、タグは表示順に並べる）、検索解除（タグと言語を残す）、絞り込み解除（店名と言語を残す）、`locale` の扱いは F1 の決まりのまま。
 - [ ] T013 [P] 入口の 0 番の単体テスト `test/legacy-location.test.ts`（research.md R-13、contracts/http.md の「入口の 0 番」）。
-  - `stripLocationParams(request)`: GET・HEAD で `lat` か `lng` があれば 302。`Location` は2つ（すべての値）だけを外した、同じスキーム・ホスト・パス・ほかのクエリの順。
+  - `stripLocationParams(request)`: GET・HEAD で `lat` か `lng` があれば 302。`Location` は2つ（すべての値）だけを外した、同じスキーム・ホスト・パス・ほかのクエリの順。ほかのクエリは元の文字のまま残す（`URLSearchParams` で組み直さない。`+`・`%20`・`%5B` などの形を変えない）。例: `?q%5Bname_cont%5D=a+b&lat=1` → `?q%5Bname_cont%5D=a+b`。当たらなければ `null`。
   - 当てる: `/izakayas`、`/izakayas/`、`/Izakayas`、`/izakayas.data`、`/profile`。当てない: `/__/auth/handler?lat=…`、POST、`lat`・`lng` の無い URL。`http://localhost:5173/izakayas?lat=1` は `http://localhost:5173/izakayas` へ（HTTPS に変えない）。
   - `handleRequest` を通したとき、302 にセキュリティヘッダーが付き、`log` と `logError` が一度も呼ばれない（`test/handler.test.ts` に倣う）。
-- [ ] T014 [P] 計測の URL の単体テスト `test/analytics-location.test.ts`（research.md R-12、data-model.md の 2「計測の URL」）。`locale`・`q[name_cont]`・`q[tags_id_all][]` だけが元の順で残る。`lat`・`lng`・`q[s]`・`return_to` は落ちる。クエリが全部落ちたら `?` を付けない。
+- [ ] T014 [P] 計測の URL の単体テスト `test/analytics-location.test.ts`（research.md R-12、data-model.md の 2「計測の URL」）。`analyticsPageLocation(url)`:`locale`・`q[name_cont]`・`q[tags_id_all][]` だけが元の順で残る。`lat`・`lng`・`q[s]`・`return_to` は落ちる。クエリが全部落ちたら `?` を付けない。
 - [ ] T015 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（research.md R-16、data-model.md の 8）。
-  - 載せている店（`izakayas.hidden`・`izakayas.place_id`）で、有効な座標（`izakayas.location_fetched_at`）のある店が 11 以上。
+  - F2 の移行のテストが使う `SYNTHETIC_DATASET` と `SYNTHETIC_IZAKAYA_EXTRAS` は変えない（次の番号と件数を直に書いたテストが、`test/db/import.test.ts`・`test/db/places-import.test.ts`・`scripts/migrate/test/` の下にあるため。これらのテストは直さない）。
+  - 新しく足すのは、手元の D1 に入れる `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` と、それを使う `buildSeedStatements` のテスト。次の各項はこれについて確かめる。
+  - 載せている店（`izakayas.hidden`・`izakayas.place_id`）で、有効な座標（`izakayas.location_fetched_at`）のある店が 11 以上。タグの1つは、その店のうち 2〜9 店にだけ付く（data-model.md の 8「数の決まり」）。
   - 店名に `100%`・`a_b`・`c\d`・`Bar ABC`・`ＡＢＣ` を含む店がある。
   - 合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）が入り、作成日時（`favorites.created_at`）が並び順の確かめに使える違う値。
-  - 件数のテストを新しい件数に直す。実データの形（`ChIJ` など）が無い。
+  - `SYNTHETIC_DATASET` の件数と次の番号のテスト（`scripts/seed/test/synthetic.test.ts` の `nextIds` など）はそのまま通る。手元の D1 の件数のテスト（`test/db/seed.test.ts`）は、`SYNTHETIC_SEED_DATASET` の件数に直す。実データの形（`ChIJ` など）が無い。
 
 ### Implementation for Foundational
 
@@ -131,7 +140,7 @@ description: "Task list for F4 居酒屋"
   - `distanceKm(a, b)`: 半径 6378.137km の球の大円の距離。同じ点で 0、既知の2点で期待の値（小数第3位まで）。
   - `selectNearest(shops, position, 10)`: 座標が `null` の店を除き、近い順に 10 件、同じ距離なら元の順（表示順）。10 件に満たなければある分だけ。
   - `toMapMarkers(shops)`: 座標のある店だけを `{ id, title: 店名, lat, lng }` にする（地図に渡す値。research.md R-05）。
-- [ ] T020 `scripts/seed/synthetic.ts` に、有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き。座標は西成の範囲の合成の値。店名に T015 の文字）と、そのタグの組と、合成のユーザー1のお気に入り（非表示の店・place_id の無い店）を足す（research.md R-16、data-model.md の 8）。T015 を通す。`pnpm db:reset` の後、F3 の E2E（`e2e/profile.spec.ts` など）で件数を見ている所があれば直す。
+- [ ] T020 `scripts/seed/synthetic.ts` に `SYNTHETIC_SEED_DATASET`・`SYNTHETIC_SEED_EXTRAS` を作り、`scripts/seed/seed-sql.ts` の `buildSeedStatements` をそれに替える（`SYNTHETIC_DATASET` は変えない。data-model.md の 8）。足すのは、有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き。座標は西成の範囲の合成の値。店名に T015 の文字）と、そのタグの組（data-model.md の 8「数の決まり」）と、合成のユーザー1のお気に入り（非表示の店・place_id の無い店）（research.md R-16）。T015 を通し、F2 の移行のテスト（`pnpm test`）がそのまま通ることを確かめる。`pnpm db:reset` の後、F3 の E2E（`e2e/profile.spec.ts` など）で件数を見ている所があれば直す。
 - [ ] T021 辞書にキーを足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 5。現行の訳語はそのまま写す）。「実装の中で出す」文言は、次の案で入れる（**（Nao）下書きの PR で承認**。変われば辞書だけを直す）:
   - `flash.messages.favorites_not_found`: 日本語「お気に入りが見つかりませんでした」、英語「Favorite not found」（現行）
   - `flash.messages.geolocation_unsupported`: 日本語「このブラウザは位置情報に対応していません」、英語「Geolocation is not supported by this browser.」（現行）
@@ -145,7 +154,7 @@ description: "Task list for F4 居酒屋"
   - サーバーの描画では、最小 180px の枠だけを出す。画面が動き出した後、`IntersectionObserver`（`rootMargin: "200px"`）で枠が画面に入ったら、`loadGoogleLibraries(maps, ["places"])` を呼び、要素を1回だけ作って入れる（`gmp-place-name` を入れない。`lightbox-preferred` を付けない。`<a>` で囲まない。上に何も重ねない）。
   - 設定が無い・読み込みの `reject`・要素の `gmp-error` のときは、代替の画像（lucide のアイコン、`role="img"`、名前は `izakayas.photo_alt`）を `LocaleLink` で `href` へのリンクにする。
   - 写真の値や URL を保存しない。
-- [ ] T024 `app/components/locale-link.tsx` の `LocaleSwitcher` を直す（research.md R-07、contracts/screens.md の「言語の切り替え」）。`window.google?.maps` があれば、サイト内の移動でなく文書を読み込み直す（`reloadDocument`）。無ければ今のまま。
+- [ ] T024 `app/components/locale-link.tsx` の `LocaleSwitcher` を直す（research.md R-07、contracts/screens.md の「言語の切り替え」）。押したとき（`onClick`）に `window.google?.maps` を見て、あれば `event.preventDefault()` して `window.location.assign(リンク先)` で文書を読み込み直す。無ければ今のまま（サイト内の移動）。描画の時点では判定しない（Google の読み込みは描画の後に終わり、ヘッダーは一覧の中の移動で描き直されないため）。
 
 **Checkpoint**: 決まり・入口・計測・合成データ・文言・写真の部品がそろい、`pnpm typecheck`・`pnpm test` が通る。ユーザーストーリーを始められる
 
@@ -167,16 +176,18 @@ description: "Task list for F4 居酒屋"
   - 店の値は `tagIds` だけ（表示順）で、タグの名前は `tags` に1回だけ。紹介文・表示順・取得日時を返さない。
   - お気に入りの番号は、渡したユーザーの分だけ（ほかのユーザーの行は混ざらない）。未ログインでは問い合わせない。
   - D1 への往復は `batch()` の1回。
-- [ ] T026 [P] [US1] 一覧の経路のテスト `test/izakayas-route.test.ts`（contracts/http.md の R05、research.md R-04）。loader が `IzakayaListData` を返す（`isLoggedIn`、`maps` は設定が無ければ `null`）。許可していないパラメータを無視し、エラーにしない。`shouldRevalidate`: URL（パスとクエリ）が同じで `formMethod` が無いときは `false`、ほかは `defaultShouldRevalidate` を返す。
-- [ ] T027 [P] [US1] 経路の一覧のテストに足す `test/node/routes-config.test.ts`: `izakayas` が `caseSensitive`。
+- [ ] T026 [P] [US1] 一覧の経路のテスト `test/izakayas-route.test.ts`（contracts/http.md の R05、research.md R-04）。loader が `IzakayaListData` を返す（`isLoggedIn`、`maps` は設定が無ければ `null`）。`maps` は、env を上書きした文脈で、キーがある場合と無い場合の両方を確かめる（手元の `.dev.vars` に `MAPS_BROWSER_KEY` があっても結果が変わらないように）。許可していないパラメータを無視し、エラーにしない。`shouldRevalidate`: URL（パスとクエリ）が同じで `formMethod` が無いときは `false`、ほかは `defaultShouldRevalidate` を返す。
+- [ ] T027 [P] [US1] 経路の一覧のテストに足す `test/node/routes-config.test.ts`: `izakayas` が `caseSensitive`。あわせて、F1 の `e2e/errors.spec.ts` の 404 の一覧から `/izakayas` を外し、`/izakayas/999999` に替える（F4 で一覧を作るため）。
 - [ ] T028 [P] [US1] 一覧の E2E `e2e/izakayas.spec.ts`（spec の US1、quickstart の 3）。
   - 載せている店だけが表示順に出る（非表示の店・place_id の無い店が出ない）。0件ではカードも案内の文言も無い。
   - 店名検索（前後の空白、`100%`・`a_b`・`c\d`、`bar abc` で `Bar ABC` が当たり `ＡＢＣ` は当たらない）。
-  - タグの AND、店名との組み合わせ、選んだタグの `aria-current="true"` と印、「絞り込み解除」がタグを選んだときだけ出る。
+  - タグの AND、店名との組み合わせ、選んだタグの `aria-current="true"` と印、選んだタグをもう一度押すと外れる、「絞り込み解除」がタグを選んだときだけ出る。
   - 「検索解除」でタグが残り、入力欄が空になる。「絞り込み解除」で店名が残る。数でないタグの値（`q[tags_id_all][]=abc`）で0件。`q[s]` などは無視される。
   - 欄は一覧の中の移動で開いたまま、読み直すと閉じている。JavaScript を止めた文脈でも `<details>` が開閉でき、検索のフォームが送れる。
   - 英語の画面: 文言が英語、店名とタグ名に `lang="ja"`、移動で `locale=en` が残る。
-  - 写真: 開いた直後の `__e2eGoogle.placeElements` の数がスマホ（390×844）で 4 以下、パソコン（1280×800）で 12 以下。スクロールで増える。条件を変えても、残った店の要素は作り直さない。`localStorage` の `e2e.google=fail` で代替の画像が出て、詳細へのリンク。
+  - 写真: `test.use({ viewport })` で大きさを決め、開いた直後の `__e2eGoogle.placeElements` の数がスマホ（390×844）で 1 以上 4 以下、パソコン（1280×800）で 1 以上 12 以下。スクロールで増える。条件を変えても、残った店の要素は作り直さない。`localStorage` の `e2e.google=fail` と `photo-error` で代替の画像が出て、詳細へのリンク。
+  - 写真の要素の中に `gmp-place-name` が無く、`gmp-place-media` に `lightbox-preferred` が無く、写真の要素が `<a>` の中に無い（S-03・S-04）。
+  - この spec が通った後、E2E のビルドで `node scripts/check-build-artifacts.ts --expect-present` が 0（T011）。
   - `/izakayas/?lat=1&lng=2&locale=en` を開くと、`lat`・`lng` の無い URL に移る（`http://localhost` のまま）。
 
 ### Implementation for User Story 1
@@ -203,13 +214,14 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T032 [P] [US2] ボタンの URL の単体テスト `test/izakaya-links.test.ts`（research.md R-08）。3つの URL の形、店名と place_id のエンコード（空白・`&`・`#`・日本語）、YouTube の語が「西成 」+ 店名。
+- [ ] T032 [P] [US2] ボタンの URL の単体テスト `test/izakaya-links.test.ts`（research.md R-08）。`izakayaLinks(shop)`:3つの URL の形、店名と place_id のエンコード（空白・`&`・`#`・日本語）、YouTube の語が「西成 」+ 店名。
 - [ ] T033 [P] [US2] 詳細の問い合わせの結合テスト `test/db/izakaya-detail.test.ts`（data-model.md の 3「詳細」、`izakayas.description`）。載せている店だけ（非表示・place_id の無い店・無い番号は `null`）、タグは表示順、紹介文は `NULL` のまま返る、`batch()` の1回。
 - [ ] T034 [P] [US2] 詳細の経路のテスト `test/izakaya-route.test.ts`（contracts/http.md の R06・R07）。`:id` が `0`・`01`・`1-x`・`favorites`・`1234567890` なら 404 を投げる。載せていない店も 404。紹介文が空白だけなら無いものとして返す。`links` と `maps` の値。経路の一覧のテスト `test/node/routes-config.test.ts` に `izakayas/:id` の `caseSensitive` を足す。
 - [ ] T035 [P] [US2] 詳細の E2E `e2e/izakaya-detail.spec.ts`（spec の US2、quickstart の 3）。
   - 一覧の店名から移り、言語が残る。見出しは自前の店名、写真の場所、タグ、3つのボタン（`target="_blank"`・`rel="noopener noreferrer"`・URL の形）。
   - 紹介文の改行が保たれ、HTML として解釈されない。紹介文の無い店では紹介文の要素が無い。お気に入りと旅程表への追加が無い。
   - `/izakayas/999999`・`/izakayas/01`・`/izakayas/favorites`・非表示の店・place_id の無い店が、表示中の言語の 404 のエラーページ。
+  - 英語の画面（`?locale=en`）: 3つのボタンの文言が英語（data-model.md の 5）、店名・タグ・紹介文の要素に `lang="ja"`（spec の US2 の 7、FR-031）。
   - `localStorage` の `e2e.google=fail` で、写真の場所に代替の画像（リンクでない）が出て、店名・タグ・紹介文・3つのボタンはそのまま使える（SC-010）。
 
 ### Implementation for User Story 2
@@ -241,7 +253,9 @@ description: "Task list for F4 居酒屋"
   - 受けない方法（`/favorites` の DELETE・PUT・PATCH、`/favorites/:id` の PUT・PATCH）は 404 を投げる。`izakaya_id` が無い・誤った形・`:id` が誤った形は 404。
   - 本文に `inline=1`: 登録 200 `{ favoriteId }`、解除 200 `{ favoriteId: null }`、無い店の登録は 404 のデータ（投げない）、見つからない解除は 404 `{ favoriteId: null, notFound: true }`（投げない）。
   - `inline` なし: 303 で `/izakayas?locale=<言語>`。無い店の登録は 404 を投げる。見つからない解除は Cookie のフラッシュ（`alert`・`favorites_not_found`）付きの 303。本文が 1,024 バイトを超えたら `inline` なしとして扱う。
-  - 一覧と root の `shouldRevalidate` が、`formAction` が `/favorites` で始まるときに `false`。
+  - 方法の確かめを、ログインの確かめより先にする（受けない方法は、未ログインでも 404。F3 の `/profile` と同じ順）。
+  - 本文やクエリに `user_id` を入れても無視され、行の持ち主はログイン中のユーザー。
+  - `inline=1` の 404 は、action の戻り値の `data(…, { status: 404 })` の `init.status` と `data` で確かめる。
 - [ ] T041 [P] [US3] お気に入りの E2E `e2e/favorites.spec.ts`（spec の US3、quickstart の 3）。テストごとに `uniqueGoogleSub` の新しい人でログインする。
   - ハートで登録すると、URL が変わらず、`aria-pressed` が `true` になり、読み直しても残る。もう一度押すと外れる。
   - すばやく2回押しても1件（読み直しで確かめる）。送っている間はボタンが押せない。
@@ -258,7 +272,7 @@ description: "Task list for F4 居酒屋"
   - loader は 404 を投げ、部品は `null` を返す。action は方法を確かめ、`requireUser(context, request, "/izakayas?locale=<言語>")`、`parseId`、`readLimitedBody`（1,024 バイト）で `inline` を読む。応答は T040 のとおり（JavaScript があるときの 404 は `data(…, { status: 404 })`）。
   - `test/node/routes-config.test.ts` に2つの `caseSensitive` を足す。T040 を通す。
 - [ ] T044 [US3] ハートを作る `app/components/favorite-button.tsx`（contracts/screens.md の「ハート」、research.md S-06）。`<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`、名前は `izakayas.favorite`、lucide のハート（入っていれば塗り）。JavaScript が動いていれば `useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、送っている間は `disabled`、応答の `favoriteId` に合わせ、`notFound` なら `useClientFlash().show({ type: "alert", key: "favorites_not_found" })`。
-- [ ] T045 [US3] ハートを一覧に入れる。`app/components/izakaya-card.tsx` の差し込み口に、ログイン中だけ `FavoriteButton`（`favoriteId`）。`app/routes/izakayas.tsx` と `app/root.tsx` の `shouldRevalidate` に、`formAction` が `/favorites` で始まるときの `false` を足す（root は、ほかは `defaultShouldRevalidate`）。T041 を通す。
+- [ ] T045 [US3] ハートを一覧に入れる。先に、`test/favorites-route.test.ts` に「一覧と root の `shouldRevalidate` が、`formAction` が `/favorites` で始まるときに `false`、ほかは今のまま」のテストを足し、失敗することを確かめる（T043 の時点では、まだ通らないため T040 から分けた）。`app/components/izakaya-card.tsx` の差し込み口に、ログイン中だけ `FavoriteButton`（`favoriteId`）。`app/routes/izakayas.tsx` と `app/root.tsx` の `shouldRevalidate` に、`formAction` が `/favorites` で始まるときの `false` を足す（root は、ほかは `defaultShouldRevalidate`）。T041 を通す。
 
 **Checkpoint**: お気に入りが動く。US1〜US3 の E2E が通る
 
@@ -294,8 +308,8 @@ description: "Task list for F4 居酒屋"
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
 - [ ] T051 [P] [US5] 地図の E2E `e2e/map.spec.ts`（spec の US5、research.md R-05、contracts/google.md の「地図」）。
-  - 一覧を開いただけでは地図の読み込みが起きない（`maps` が 0。写真のための `places` の読み込みは別に数える）。ボタンは画面が動き出すまで `disabled`。
-  - 開くと `maps` が 1、ピンが有効な座標の店だけ（名前は自前の店名）。閉じて開いても `maps` が 1。文言が「隠す」に替わる。
+  - 一覧を開いただけでは地図を作らない（`maps` が 0 で、`libraries` に `maps`・`marker` が無い。写真のための `places` は別）。ボタンは画面が動き出すまで `disabled`。
+  - 開くと `maps` が 1、`mapOptions` が中心 34.6492213・135.5033723、ズーム 16、Map ID が `e2e-dummy-map-id`。ピンが有効な座標の店だけ（名前は自前の店名）。閉じて開いても `maps` が 1。文言が「隠す」に替わる。
   - タグや店名を変えると、ピンが新しい結果に合い、`maps` は 1 のまま。
   - ピンを押すと、その店の詳細へ、言語を保って移る。
   - `e2e.google=fail` では地図の場所が出ず、一覧はそのまま使える。
@@ -323,7 +337,9 @@ description: "Task list for F4 居酒屋"
   - 押してから、すべての要求の URL と本文に、合成の座標の値が無い。押したときに `.data` の要求が0件。
   - 条件（タグ・店名）を変えると、ふつうの一覧に戻る。「戻る」で近い10件の前の一覧に戻り、一覧の loader を含む要求（`_routes` に一覧の経路）が無い。読み直すとふつうの一覧。
   - 地図を開いていれば、ピンが10件に合う。
-  - 許可しないと `geolocation_failed` の警告の知らせ、`addInitScript` で `navigator.geolocation` を消すと `geolocation_unsupported` の知らせ。ページは移らない。英語の画面でも英語の知らせ。
+  - 条件なしで押すと、ちょうど 10 件に切られる（有効な座標の店は 11 以上。T020）。2〜9 店にだけ付いたタグで絞って押すと、その数だけ出る。
+  - 押した後に、`history.state`・`localStorage`・`sessionStorage` のどれにも、合成の座標の値（文字として）が無い（`page.evaluate` で読む）。
+  - 位置情報の権限を与えない文脈（`grantPermissions` を呼ばない。Chromium は拒否として失敗を返す）で押すと `geolocation_failed` の警告の知らせ、`addInitScript` で `navigator.geolocation` を消すと `geolocation_unsupported` の知らせ。ページは移らない。英語の画面でも英語の知らせ。
 
 ### Implementation for User Story 6
 
@@ -342,7 +358,7 @@ description: "Task list for F4 居酒屋"
 **Purpose**: 文書の写し、画面の撮影、全部の検査、レビュー、関門2
 
 - [ ] T056 [P] `docs/architecture.md` を v0.5 にする（research.md R-21 の 1・2・3・4・5・6・7・8・9・10・11・13・14 節。7 節の「日次クォータで守る」を「リファラーと API の種類の制限で守る。日次の上限は設けない」に）。変更の履歴に足す。
-- [ ] T057 [P] 画面の撮影を足す `e2e/screenshots.spec.ts`（必要なら `e2e/helpers/f4-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。ログイン中の画面は新しい人と合成のユーザー1（読むだけ）で撮る。
+- [ ] T057 [P] `e2e/contrast.spec.ts` に一覧（欄を開いた状態・ハート）・詳細・マイページのお気に入りを足す（C-008 の 4.5:1。F3 の T077 に倣う）。画面の撮影を足す `e2e/screenshots.spec.ts`（必要なら `e2e/helpers/f4-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。ログイン中の画面は新しい人と合成のユーザー1（読むだけ）で撮る。
 - [ ] T058 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/004-izakaya/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [ ] T059 `specs/004-izakaya/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T060 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F4 の行と「今すぐできる」、`ROADMAP.md` の F4 の状態。
@@ -445,3 +461,27 @@ Task: "一覧の E2E e2e/izakayas.spec.ts"
 - テストは実装の前に失敗することを確かめる
 - 各 Phase の後にコミットする（件名は `F4 Phase 1:`・`F4 US1:` のように）
 - 止めて報告する場面で、自分で決めない
+
+## tasks のレビューで直したこと（2026-12-07）
+
+設計に関わっていないサブエージェント（Opus）が、96f66ab の tasks を読んだ。指摘は高 1・中 7・低 9 で、次のとおり反映した。
+
+| # | 重さ | 指摘 | 直したこと |
+| --- | --- | --- | --- |
+| 1 | 高 | 合成データに店を足すと、次の番号と件数を直に書いた F2 の移行のテストが落ちる | `SYNTHETIC_DATASET` は変えず、手元の D1 に入れる分だけを `SYNTHETIC_SEED_DATASET` に足す（T015・T020、data-model.md の 8） |
+| 2 | 中 | F1 の `e2e/errors.spec.ts` が `/izakayas` を 404 と決めている | T027 で `/izakayas/999999` に替える |
+| 3 | 中 | T040 の `shouldRevalidate` のテストは T045 まで通らない | テストを T045 の頭に移した |
+| 4 | 中 | 言語の切り替えで `window.google?.maps` を描画の時点で見ると古い | 押したときに見て、文書を読み込み直す（T024） |
+| 5 | 中 | 目印の値を実行時に使うこと、ファイルの間の一致のテスト、`--expect-present` の既にあるテストの直し、偽物がビルドに入る時期 | T009・T011・T028、contracts/google.md |
+| 6 | 中 | 詳細の E2E に英語の確かめが無い | T035 |
+| 7 | 中 | 偽物の記録が、ライブラリごとに分かれていない（写真が見えれば一覧を開いた時点で読み込みが 1） | `libraries` を足し、T051 と quickstart の 3 をそろえた |
+| 8 | 中 | E2E が本物の Google への要求を失敗にしていない | T010（`e2e/fixtures.ts`） |
+| 9 | 低 | 選んだタグをもう一度押して外す確かめが無い | T028（「絞り込みの要約」は契約に無いので足さない） |
+| 10 | 低 | 近い10件の E2E の前提（11 店以上、タグで 10 店未満）、保存先に座標が無いこと、拒否の作り方 | data-model.md の 8、T015・T054 |
+| 11 | 低 | 関数の名前と型が tasks の間でそろっていない | data-model.md の 2「関数の名前と型」に1か所で書き、共通の決まりから引いた |
+| 12 | 低 | 部品のエラー、部品の中の DOM、地図の引数を確かめられない | 偽物に `photo-error` と `mapOptions`、T028・T051 に確かめ |
+| 13 | 低 | 手元の `.dev.vars` でテストの結果が変わる | T026 で env を上書きした文脈を使う |
+| 14 | 低 | お気に入りの経路のテストの細部（方法とログインの順、`user_id` の無視、`data()` の読み方） | T040 |
+| 15 | 低 | F4 の画面がコントラストの E2E に無い | T057 |
+| 16 | 低 | 画面の大きさを決めていない E2E が 0 でも通る | T028 で `viewport` と「1 以上」 |
+| 17 | 低 | クエリを組み直すとエンコードが変わる | T013 でほかのクエリを元の文字のまま残す |

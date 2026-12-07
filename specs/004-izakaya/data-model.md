@@ -30,6 +30,52 @@ F4 は**テーブルも列も足さない**（マイグレーションは無い�
 | ボタンの URL | research.md R-08 | `app/lib/izakaya-links.ts` |
 | 計測の URL | 許可したクエリ（`locale`・`q[name_cont]`・`q[tags_id_all][]`）だけ（FR-028） | `app/lib/analytics-location.ts` |
 
+### 関数の名前と型（tasks はこの名前を使う。Phase ごとに別のサブエージェントが作っても、名前がずれないように）
+
+```ts
+// app/lib/izakaya-search.ts（純粋。サーバーとブラウザの両方で使う）
+type IzakayaQuery = { name: string; tagIds: number[] };      // name は前後の空白を除いた語（条件なしは ""）。tagIds は重ねを除いた、読んだ順
+type IzakayaSearch = IzakayaQuery & { none: boolean };      // none: 「0件」の印（D1 に問い合わせない。長すぎる語・誤ったタグの値・50 個を超えるタグ）
+function parseIzakayaSearch(params: URLSearchParams): IzakayaSearch;
+function parseId(value: string | undefined | null): number | null;   // ^[1-9][0-9]{0,8}$ だけ
+function likePattern(name: string): string;                          // `\`・`%`・`_` を逃がし、`%…%` で囲む
+function toggleTag(tagIds: number[], tagId: number, orderedTagIds: number[]): number[]; // 足すか外し、表示順（orderedTagIds の順）に並べる
+function izakayasHref(query: IzakayaQuery, locale: Locale): string; // `/izakayas?…`。tagIds は渡した順。locale は F1 の決まり
+
+// app/lib/nearby.ts（純粋）
+type LatLng = { lat: number; lng: number };
+type MapMarker = { id: number; title: string; lat: number; lng: number };
+function distanceKm(a: LatLng, b: LatLng): number;
+function selectNearest<T extends { location: LatLng | null }>(shops: T[], position: LatLng, limit: number): T[];
+function toMapMarkers(shops: { id: number; name: string; location: LatLng | null }[]): MapMarker[];
+
+// app/lib/izakaya-links.ts（純粋）
+function izakayaLinks(shop: { name: string; placeId: string }): { googleMap: string; directions: string; youtube: string };
+
+// app/lib/analytics-location.ts（純粋）
+function analyticsPageLocation(url: string): string;   // 許可したクエリだけを元の順で残す
+
+// workers/legacy-location.ts
+function stripLocationParams(request: Request): Response | null; // 当たらなければ null。ほかのクエリは元の文字のまま（組み直さない）
+
+// app/lib/google/maps-config.server.ts
+type MapsConfig = { browserKey: string; mapId: string | null };
+function readMapsConfig(env: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string }): MapsConfig | null;
+
+// app/lib/google/maps-loader.ts（と maps-loader.e2e.ts。同じ名前で出す）
+function buildMapsScriptUrl(options: { browserKey: string; locale: Locale }, callbackName: string): string;
+function loadGoogleLibraries(options: { browserKey: string; locale: Locale }, libraries: ("maps" | "marker" | "places")[]): Promise<void>;
+
+// app/lib/izakaya-list.server.ts
+function listIzakayas(db: D1Database, search: IzakayaSearch, userId: number | null, now: Date): Promise<Pick<IzakayaListData, "shops" | "tags" | "query">>;
+function getIzakayaDetail(db: D1Database, id: number): Promise<IzakayaDetailData["shop"] | null>;
+
+// app/lib/favorites.server.ts
+function addFavorite(db: D1Database, userId: number, izakayaId: number, now: Date): Promise<number | null>;   // お気に入りの番号。作れなければ null
+function removeFavorite(db: D1Database, userId: number, favoriteId: number): Promise<number | null>;          // 消した行の店の番号。見つからなければ null
+function listProfileFavorites(db: D1Database, userId: number): Promise<ProfileData["favorites"]>;
+```
+
 ## 3. 文（`env.DB`。Prisma は要求の中で使わない。S-05）
 
 `?` の番号は引数の順。どれも `prepare().bind()` で値を渡す（文に値を埋め込まない）。
@@ -146,7 +192,10 @@ type FavoriteResult = { favoriteId: number | null; notFound?: true };
 
 ## 8. 合成データ（`scripts/seed/synthetic.ts`。R-16）
 
+- **F2 の移行のテストが使う `SYNTHETIC_DATASET` と `SYNTHETIC_IZAKAYA_EXTRAS` は変えない**。F2 の移行のテスト（`test/db/import.test.ts`・`test/db/places-import.test.ts`・`scripts/migrate/test/` の下）は、次の番号（`izakayas: 9` など）と件数を直に書いているため（tasks のレビューの 1）。
+- F4 の分は、手元の D1 に入れる合成データ（`pnpm db:seed`・`pnpm db:reset`。`scripts/seed/seed-sql.ts` の `buildSeedStatements`）だけに足す。`SYNTHETIC_SEED_DATASET`（`SYNTHETIC_DATASET` に F4 の店・店とタグの組・お気に入りを足したもの）と `SYNTHETIC_SEED_EXTRAS`（同じく店の place_id・座標）を作り、`buildSeedStatements` はこの2つと `syntheticDatasetReport(SYNTHETIC_SEED_DATASET)` を使う。`write-synthetic-dataset.ts` は `SYNTHETIC_DATASET` のまま。
 - 足すもの: 有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き、座標は西成の範囲の合成の値、店名に `100%`・`a_b`・`c\d`・`Bar ABC`・`ＡＢＣ` を含む）と、そのタグの組。合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）を足す。
+- 数の決まり（E2E の前提）: 有効な座標のある載せている店は 11 以上（条件なしの近い10件で、10 件に切ることを確かめる）。タグの1つ（例: 番号の小さいタグ）は、有効な座標のある載せている店のうち 2〜9 店にだけ付ける（タグで絞った近い10件が 10 件未満になる）。
 - 実データの値（店名・place_id・座標）は使わない（place_id は F2 の `placeId(n)` の合成の形）。
 - E2E は合成のユーザー1のお気に入りを変えない（読むだけ）。ハートのテストは、テストごとに一意の `googleSub` の新しい人で行う（research.md R-16）。
 - 件数を見ているテスト（合成データ・F3 の E2E）を直す。

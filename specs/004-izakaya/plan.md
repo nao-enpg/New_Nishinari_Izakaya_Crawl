@@ -197,7 +197,7 @@ wrangler.jsonc                        # 最上位の MAPS_MAP_ID（DEMO_MAP_ID�
 vite.config.ts                        # E2E の alias に maps-loader を足す
 scripts/
 ├── check-build-artifacts.ts          # E2E_FAKE_GOOGLE_MAPS の検査を足す
-└── seed/synthetic.ts                 # 店とお気に入りを足す（R-16）
+└── seed/synthetic.ts・seed-sql.ts   # 手元の D1 の分（SYNTHETIC_SEED_DATASET）に店とお気に入りを足す。F2 の SYNTHETIC_DATASET は変えない（R-16）
 
 test/                                 # 単体（izakaya-search・nearby・izakaya-links・analytics-location・legacy-location・経路）
 test/db/                              # 結合（izakaya-list・izakaya-detail・favorites・profile-favorites）

@@ -282,7 +282,7 @@ E2E の近い10件（11 店以上の有効な座標が要る）、店名検索�
 
 - 有効な座標のある、載せている店を 10 店ほど（西成の範囲の合成の座標。店名に `100%`・`a_b`・`c\d`・`Bar ABC`・`ＡＢＣ` などを含める）。タグの組も足す。
 - 合成のユーザー1のお気に入りに、非表示の店と place_id の無い店を足し、作成日時を並び順の確かめに使える値にする。
-- 件数が変わるので、合成データのテスト（`scripts/seed/test/`・`test/db/seed.test.ts`）と、F3 の E2E で件数を見ている所を直す。
+- F2 の移行のテストは、`SYNTHETIC_DATASET` の次の番号と件数を直に書いている。そのため `SYNTHETIC_DATASET` は変えず、手元の D1 に入れる合成データ（`SYNTHETIC_SEED_DATASET`）だけに足す（data-model.md の 8。tasks のレビューで直した）。手元の D1 の件数を見ているテスト（`test/db/seed.test.ts`）と、F3 の E2E で件数を見ている所を直す。
 - **E2E は合成データのお気に入りを変えない**。E2E は並べて動き（`fullyParallel`）、同じ D1 を使う。ハートで登録・解除をするテストは、テストごとに一意の `googleSub` で新しい人としてテスト用ログインする（F3 の `specs/003-auth-mypage/contracts/test-login.md` の決まりと同じ）。合成のユーザー1（旧ユーザー）は、マイページの並びと載せていない店を確かめるために読むだけにする。
 
 ### R-17 Workers Free の上限と CPU の見積もり（T7、S-08、憲法 Technology & Platform Constraints）
