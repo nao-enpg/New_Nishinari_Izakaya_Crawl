@@ -69,6 +69,7 @@ export const en = {
       clear_narrow_down: "Clear Narrow Down",
       show_map: "Show Google Map",
       hide_map: "Hide Google Map",
+      search_nearby: "Show 10 Nearby from Current Location",
     },
     show: {
       google_map: "View on Google Map",

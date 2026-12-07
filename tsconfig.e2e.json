@@ -5,7 +5,8 @@
     "playwright.config.ts",
     "scripts/seed/synthetic.ts",
     "scripts/migrate/lib/dataset-types.ts",
-    "app/lib/izakaya-rules.ts"
+    "app/lib/izakaya-rules.ts",
+    "app/lib/nearby.ts"
   ],
   "compilerOptions": {
     "composite": true,

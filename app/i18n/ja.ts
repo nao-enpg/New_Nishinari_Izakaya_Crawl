@@ -71,6 +71,7 @@ export const ja = {
       clear_narrow_down: "絞り込み解除",
       show_map: "Googleマップを表示",
       hide_map: "Googleマップを隠す",
+      search_nearby: "現在地から近い10件を表示",
     },
     show: {
       google_map: "Google Mapで見る",

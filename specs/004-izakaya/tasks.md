@@ -334,7 +334,7 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 6（先に書き、失敗することを確かめる）
 
-- [ ] T054 [P] [US6] 近い10件の E2E `e2e/nearby.spec.ts`（spec の US6、research.md R-04・S-02、contracts/http.md の「一覧の画面の中の移動」）。
+- [X] T054 [P] [US6] 近い10件の E2E `e2e/nearby.spec.ts`（spec の US6、research.md R-04・S-02、contracts/http.md の「一覧の画面の中の移動」）。
   - `context.setGeolocation`（合成の座標）と `grantPermissions` で、タグを選んだ状態から押すと、その条件の結果から近い10件だけが近い順に出る。ボタンは取っている間 `aria-busy="true"`。
   - 押してから、すべての要求の URL と本文に、合成の座標の値が無い。押したときに `.data` の要求が0件。
   - 条件（タグ・店名）を変えると、ふつうの一覧に戻る。「戻る」で近い10件の前の一覧に戻り、一覧の loader を含む要求（`_routes` に一覧の経路）が無い。読み直すとふつうの一覧。
@@ -345,7 +345,7 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for User Story 6
 
-- [ ] T055 [US6] `app/routes/izakayas.tsx` に近い10件を足す（research.md R-04、contracts/screens.md の「近い10件」）。
+- [X] T055 [US6] `app/routes/izakayas.tsx` に近い10件を足す（research.md R-04、contracts/screens.md の「近い10件」）。
   - ボタン（`useHydrated` で動き出すまで `disabled`、取っている間 `aria-busy`）。`navigator.geolocation` が無ければ `geolocation_unsupported` の知らせ。
   - `getCurrentPosition(成功, 失敗, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })`。失敗はどれも `geolocation_failed` の知らせ（`useClientFlash`、種類は `alert`）。
   - 取れたら座標を `useRef` にだけ置き、`navigate({ pathname, search }, { state: { nearby: true }, defaultShouldRevalidate: false })`。`location.state` の印と `useRef` の座標の両方があるときだけ、`selectNearest(shops, position, 10)` を出す。地図のピンも同じ店にする。

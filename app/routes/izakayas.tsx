@@ -8,11 +8,16 @@
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）
 // - 地図（US5）: 「Googleマップを表示」のボタンと地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
-//   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は loader の shops の座標から作る（結果が変わったときだけ作り直す）。近い10件のボタンは US6 で足す
+//   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は、今出している店（下の近い10件のときは、その10件）の座標から作る（結果が変わったときだけ作り直す）
+// - 近い10件（US6。research.md R-04・S-01・S-02）: 地図のボタンと同じ行のボタン。押すと getCurrentPosition で現在地を取り、座標は useRef にだけ置く
+//   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
+//   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
+//   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
+//   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Form, Link, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
 import { FavoriteButton } from "~/components/favorite-button";
@@ -22,11 +27,12 @@ import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
+import { useClientFlash } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
 import { izakayasHref, parseIzakayaSearch, toggleTag } from "~/lib/izakaya-search";
-import { toMapMarkers } from "~/lib/nearby";
+import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { cn } from "~/lib/utils";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -46,6 +52,11 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, formAction, 
   return defaultShouldRevalidate;
 }
 
+/** 近い順に出す件数 */
+const NEARBY_COUNT = 10;
+/** 現在地の取り方（contracts/google.md の「位置情報」。research.md R-04） */
+const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 } as const;
+
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
@@ -54,8 +65,58 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
   const [mapOpen, setMapOpen] = useState(false);
-  // 結果（loader の値）が変わったときだけ作り直す。地図のピンの立て直しの合図になる
-  const markers = useMemo(() => toMapMarkers(shops), [shops]);
+
+  // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { show } = useClientFlash();
+  const positionRef = useRef<LatLng | null>(null);
+  const [locating, setLocating] = useState(false);
+  const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
+  // 押すたびに location.key が変わるので、現在地が替わったときも選び直す
+  const visibleShops = useMemo(() => {
+    const position = positionRef.current;
+    return nearbyMarked && position !== null ? selectNearest(shops, position, NEARBY_COUNT) : shops;
+  }, [shops, nearbyMarked, location.key]);
+  // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない
+  const latest = useRef({ mounted: false, path: location.pathname + location.search });
+  useEffect(() => {
+    latest.current.mounted = true;
+    return () => {
+      latest.current.mounted = false;
+    };
+  }, []);
+  useEffect(() => {
+    latest.current.path = location.pathname + location.search;
+  }, [location.pathname, location.search]);
+
+  function showNearby() {
+    if (locating) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      show({ type: "alert", key: "geolocation_unsupported" });
+      return;
+    }
+    const startPath = location.pathname + location.search;
+    const pathname = location.pathname;
+    const search = location.search;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        if (!latest.current.mounted || latest.current.path !== startPath) return;
+        positionRef.current = { lat: position.coords.latitude, lng: position.coords.longitude };
+        void navigate({ pathname, search }, { state: { nearby: true }, defaultShouldRevalidate: false });
+      },
+      () => {
+        setLocating(false);
+        if (latest.current.mounted) show({ type: "alert", key: "geolocation_failed" });
+      },
+      GEOLOCATION_OPTIONS,
+    );
+  }
+
+  // 結果（今出している店）が変わったときだけ作り直す。地図のピンの立て直しの合図になる
+  const markers = useMemo(() => toMapMarkers(visibleShops), [visibleShops]);
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
@@ -113,6 +174,9 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
         <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => setMapOpen((open) => !open)}>
           {mapOpen ? t.izakayas.index.hide_map : t.izakayas.index.show_map}
         </Button>
+        <Button type="button" variant="outline" size="lg" disabled={!hydrated} aria-busy={locating ? "true" : undefined} onClick={showNearby}>
+          {t.izakayas.index.search_nearby}
+        </Button>
       </div>
 
       {query.tagIds.length > 0 && (
@@ -125,10 +189,10 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
       <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
-      {shops.length > 0 && (
+      {visibleShops.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* key は店の番号（一覧の中の移動で、残った店の写真の要素を作り直さない） */}
-          {shops.map((shop) => (
+          {visibleShops.map((shop) => (
             <IzakayaCard
               key={shop.id}
               id={shop.id}
