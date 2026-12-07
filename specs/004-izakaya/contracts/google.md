@@ -11,13 +11,15 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 ```
 
 - `<script src="https://maps.googleapis.com/maps/api/js?key=<キー>&v=weekly&language=<ja|en>&region=JP&loading=async&callback=<名前>">` を1回だけ足し、`google.maps.importLibrary` でライブラリを読む（Google の推奨の動的なライブラリの読み込み）。2回目からは同じ `Promise` を返す。
+- **固定する値**: 版の経路は `v=weekly`、`language` は表示中の言語、`region=JP`、`loading=async`。実装のときに、Places UI Kit の文書が Place Details Compact を `weekly` で使えると書いていることを確かめる。`alpha`・`beta` の経路が要るなら、止めて報告する（research.md R-07）。
+- Place Details Compact は pre-GA（Experimental）として扱う（予告なく変わりうる。SLA の外）。表示できないときは代替の画像に替わる（research.md R-06 のリスク）。
 - 呼ぶのはブラウザだけ（サーバーの描画では呼ばない）。
 - E2E のビルドでは `maps-loader.e2e.ts` に替わる（下）。
 
 ## 写真の部品（`app/components/place-photo.tsx`）
 
 - 入力: `placeId`、`href`（代替の画像のリンク先）、`maps`（設定。無ければ代替の画像）。
-- 枠が画面に入ったら（`IntersectionObserver`、`rootMargin: "200px"`）、`places` を読み込み、次の要素を作って入れる（1つの枠に1回だけ）:
+- 枠が画面に入ったら（`IntersectionObserver`、`rootMargin: "200px"`）、`places` を読み込み、次の要素を作って入れる（1つの枠に1回だけ）。**画面に入る前には作らない**（課金は要素ごと。全店で作ると無料枠を超える。research.md R-18）:
 
 ```html
 <gmp-place-details-compact orientation="vertical">
@@ -31,7 +33,7 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 </gmp-place-details-compact>
 ```
 
-- `gmp-place-name` は入れない（S-03）。部品は `<a>` で囲まない（S-04）。部品の上に何も重ねない（帰属を隠さない。FR-027）。明暗と帰属の色は部品の既定のまま。
+- `gmp-place-name` は入れない（S-03）。`gmp-place-media` に `lightbox-preferred` を付けない（S-04。写真の拡大をしない）。部品は `<a>` で囲まない（S-04）。部品の上に何も重ねない（帰属を隠さない。FR-027）。明暗と帰属の色は部品の既定のまま。
 - 代替の画像に替える: 設定が無い、読み込みの `reject`、要素の `gmp-error`。
 
 ## 地図（一覧の部品の中）
@@ -63,12 +65,14 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 - 偽の写真の要素（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。
 - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`（失敗の表示の確かめ）。
 - E2E は、`maps.googleapis.com` への要求を止め、起きたら失敗にする。
+- E2E は、一覧を開いた直後（スクロールの前）の `placeElements` の数が、スマホ（390×844）で 4 以下、パソコン（1280×800）で 12 以下であることを確かめる（遅れて作ることの確かめ。費用の要）。
 
 ## ビルドの検査
 
-- `scripts/check-build-artifacts.ts`: `E2E_FAKE_GOOGLE_MAPS` が、staging・本番・手元のビルドの出力（`.map` 以外）に無いこと。`--expect-present` では E2E のビルドにあること（F3 の目印と同じ扱い）。
+- `scripts/check-build-artifacts.ts`: `E2E_FAKE_GOOGLE_MAPS` が、staging・本番・手元のビルドの出力（`.map` を含むすべての文字のファイル）に無いこと。`--expect-present` では E2E のビルドにあること（F3 の目印と同じ扱い。目印は共有のコードのコメントに書かない）。
 
 ## 設定
 
-- `MAPS_BROWSER_KEY`（secret。e2e は `vars` の合成の値）、`MAPS_MAP_ID`（`vars`）。読むのは `app/lib/google/maps-config.server.ts` の1か所（無ければ `null`）。一覧・詳細・マイページの loader だけが返す。
+- `MAPS_BROWSER_KEY`（secret。e2e は `vars` の合成の値）、`MAPS_MAP_ID`（`vars`。手元〈最上位〉は `DEMO_MAP_ID`、e2e は合成の値）。読むのは `app/lib/google/maps-config.server.ts` の1か所（無ければ `null`）。一覧・詳細・マイページの loader だけが返す。
+- ブラウザ用キーはページに入ってブラウザに渡る。守るのはキーの制限（HTTP リファラーを staging と本番のホストだけに、API を Maps JavaScript API と Places UI Kit だけに）。Google Cloud で Places UI Kit を有効にする（quickstart の 7。Nao）。
 - `test/node/wrangler-config.test.ts`: e2e の2つが合成の値、どの環境の `vars` にも `AIza` の形が無い。

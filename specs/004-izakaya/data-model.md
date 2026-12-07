@@ -23,12 +23,12 @@ F4 は**テーブルも列も足さない**（マイグレーションは無い�
 | --- | --- | --- |
 | 載せている店 | `hidden = 0 AND place_id IS NOT NULL`（F2 の `isListed`） | `app/lib/izakaya-rules.ts`（既にある） |
 | 座標が有効 | `location_fetched_at` が今から 30 日前より新しい（F2 の `isLocationValid`） | 同上 |
-| 検索のパラメータ | `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ。店名は前後の空白を除き、空なら条件なし、200 文字を超えたら0件。タグは `^[1-9][0-9]{0,8}$` だけ、重ねを除き、20 個まで（R-01） | `app/lib/izakaya-search.ts` |
+| 検索のパラメータ | `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ。店名は前後の空白を除き、空なら条件なし、200 文字を超えたら0件。タグは空の値を除き、`^[1-9][0-9]{0,8}$` に合わない値が1つでもあれば0件、重ねを除き、50 個を超えたら0件（R-01・S-09） | `app/lib/izakaya-search.ts` |
 | LIKE の語 | `\` → `\\`、`%` → `\%`、`_` → `\_` にして `%…%` で囲み、`ESCAPE '\'` | 同上 |
-| 番号 | 店とお気に入りの番号は `^[1-9][0-9]{0,8}$` だけ（ほかは 404） | 同上 |
+| 番号 | 店とお気に入りの番号は `^[1-9][0-9]{0,8}$` だけ（`01`・`1-x` などほかは 404。S-09） | 同上 |
 | 近い10件 | 有効な座標のある店から、半径 6378.137km の球の大円の距離で近い順に10件（同じ距離なら表示順） | `app/lib/nearby.ts` |
 | ボタンの URL | research.md R-08 | `app/lib/izakaya-links.ts` |
-| 計測の URL | 許可したクエリ（`locale`・`q[name_cont]`・`q[tags_id_all][]`・`return_to`）だけ | `app/lib/analytics-location.ts` |
+| 計測の URL | 許可したクエリ（`locale`・`q[name_cont]`・`q[tags_id_all][]`）だけ（FR-028） | `app/lib/analytics-location.ts` |
 
 ## 3. 文（`env.DB`。Prisma は要求の中で使わない。S-05）
 
@@ -37,7 +37,7 @@ F4 は**テーブルも列も足さない**（マイグレーションは無い�
 ### 一覧（`app/lib/izakaya-list.server.ts`。1回の `batch()`）
 
 1. 店: `SELECT id, name, place_id, lat, lng, location_fetched_at FROM izakayas WHERE hidden = 0 AND place_id IS NOT NULL` ＋（店名があれば）`AND name LIKE ? ESCAPE '\'` ＋（タグがあれば）`AND id IN (SELECT izakaya_id FROM izakaya_tags WHERE tag_id IN (?, …) GROUP BY izakaya_id HAVING COUNT(*) = ?)` ＋ `ORDER BY sort_order, id`
-2. 載せている店のタグ: `SELECT it.izakaya_id, t.id, t.name FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id JOIN izakayas i ON i.id = it.izakaya_id WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY t.sort_order, t.id`
+2. 載せている店のタグ（番号だけ。名前は 3 から引く）: `SELECT it.izakaya_id, it.tag_id FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id JOIN izakayas i ON i.id = it.izakaya_id WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY t.sort_order, t.id`
 3. すべてのタグ: `SELECT id, name FROM tags ORDER BY sort_order, id`
 4. （ログイン中だけ）`SELECT id, izakaya_id FROM favorites WHERE user_id = ?`
 
@@ -49,9 +49,11 @@ F4 は**テーブルも列も足さない**（マイグレーションは無い�
 ### お気に入り（`app/lib/favorites.server.ts`）
 
 - 登録（1回の `batch()`）:
-  1. `INSERT INTO favorites (user_id, izakaya_id, created_at) SELECT ?1, id, ?2 FROM izakayas WHERE id = ?3 AND hidden = 0 AND place_id IS NOT NULL ON CONFLICT (user_id, izakaya_id) DO NOTHING`
+  1. `INSERT INTO favorites (user_id, izakaya_id, created_at) SELECT ?1, id, ?2 FROM izakayas WHERE id = ?3 AND hidden = 0 AND place_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM favorites WHERE user_id = ?1 AND izakaya_id = ?3) ON CONFLICT (user_id, izakaya_id) DO NOTHING`
   2. `SELECT f.id FROM favorites f JOIN izakayas i ON i.id = f.izakaya_id WHERE f.user_id = ?1 AND f.izakaya_id = ?3 AND i.hidden = 0 AND i.place_id IS NOT NULL`
   - 2 が空なら、存在しない店か載せていない店（404）。行は作っていない。
+  - `NOT EXISTS` で、既にあるときに番号の記録（`sqlite_sequence`）を進めない。同時の要求ですり抜けた分は `ON CONFLICT` が受ける（research.md R-09）。
+  - 書き込みは 1 の1文だけ（2 は読み取り）。途中で失敗しても、書きかけの状態は残らない。
 - 解除（1文）: `DELETE FROM favorites WHERE id = ?1 AND user_id = ?2 RETURNING izakaya_id`（返る行が無ければ「見つからない」）
 - マイページ（1文）: `SELECT f.id AS favorite_id, i.id, i.name, i.place_id FROM favorites f JOIN izakayas i ON i.id = f.izakaya_id WHERE f.user_id = ? AND i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY f.created_at DESC, f.id DESC`
 
@@ -68,11 +70,11 @@ type IzakayaListData = {
     id: number;
     name: string;                       // 自前の店名
     placeId: string;                    // 写真の部品に渡す
-    tags: { id: number; name: string }[]; // 表示順
+    tagIds: number[];                   // 表示順。名前は下の tags から引く（値を小さくする。R-02・S-08）
     location: { lat: number; lng: number } | null; // 有効な座標だけ（FR-019）
     favoriteId: number | null;          // ログイン中だけ意味がある
   }[];
-  tags: { id: number; name: string }[];   // すべてのタグ（表示順）
+  tags: { id: number; name: string }[];   // すべてのタグ（表示順。1回だけ）
   query: { name: string; tagIds: number[] }; // 今の条件（読み取った後の値）
   isLoggedIn: boolean;
   maps: { browserKey: string; mapId: string | null } | null; // S-07
@@ -92,8 +94,9 @@ type ProfileData = {
   maps: { browserKey: string } | null;
 };
 
-// お気に入りの action（JavaScript があるとき。inline=1）
+// お気に入りの action（JavaScript があるとき。inline=1）。404 も投げずに data() で返す（research.md R-09）
 type FavoriteResult = { favoriteId: number | null; notFound?: true };
+// お気に入りの loader（GET・HEAD）: いつも 404 を投げる（画面の経路。部品は null）
 ```
 
 ## 5. 辞書に足すキー（`app/i18n/ja.ts`・`en.ts`）
@@ -128,7 +131,7 @@ type FavoriteResult = { favoriteId: number | null; notFound?: true };
 | 名前 | 置き場 | 値 |
 | --- | --- | --- |
 | `MAPS_BROWSER_KEY` | Workers の secret（`workers/env.d.ts` に別の型 `MAPS_BROWSER_KEY?: string`。F3 の `FIREBASE_API_KEY` と同じ）。`e2e` は `vars` の合成の値 | staging はマージの後に Nao、本番は T26 |
-| `MAPS_MAP_ID` | `wrangler.jsonc` の `vars`（`staging`・`production`・`e2e`） | staging・本番は T11 で Nao が作った値。e2e は `e2e-dummy-map-id` |
+| `MAPS_MAP_ID` | `wrangler.jsonc` の `vars`（最上位〈手元〉・`staging`・`production`・`e2e`） | staging・本番は T11 で Nao が作った値。e2e は `e2e-dummy-map-id`。最上位（手元）は `DEMO_MAP_ID`（Google が開発用に用意した値。新しいピンが出る） |
 
 ## 7. ブラウザの中の状態
 
@@ -145,4 +148,5 @@ type FavoriteResult = { favoriteId: number | null; notFound?: true };
 
 - 足すもの: 有効な座標のある載せている店を 10 店ほど（番号は今の最大の続き、座標は西成の範囲の合成の値、店名に `100%`・`a_b`・`c\d`・`Bar ABC`・`ＡＢＣ` を含む）と、そのタグの組。合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）を足す。
 - 実データの値（店名・place_id・座標）は使わない（place_id は F2 の `placeId(n)` の合成の形）。
+- E2E は合成のユーザー1のお気に入りを変えない（読むだけ）。ハートのテストは、テストごとに一意の `googleSub` の新しい人で行う（research.md R-16）。
 - 件数を見ているテスト（合成データ・F3 の E2E）を直す。
