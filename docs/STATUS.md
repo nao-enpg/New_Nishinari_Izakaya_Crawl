@@ -106,7 +106,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| F3 の PR の仕上げ（次の一手） | Nao（文言の承認）→ Claude（CI・converge・レビュー）→ Nao（関門2） | (1) 新しい文言の承認: T059 の `login.*`、T070 の `in_app_browser.*` と「URL をコピー」のボタンを付けるか、T072 の `profiles.name_label`（案はチャットで出した。PR [#18](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/18)）。(2) Claude が gh で CI の手動の実行を起こす（T082）。(3) converge と、Opus のサブエージェントの独立したコードのレビュー。(4) 関門2（Nao が PR #18 を承認）。ブランチは `feat/f3-auth-mypage`。新しいセッションで続けるときは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/003-auth-mypage"}` の1行で作る |
+| F3 の関門2（次の一手） | Nao（PR #18 の承認とマージ）→ Nao（マージの後の T083〜T085） | 2026-12-07 に、新しい文言の承認（T059・T070・T072。アプリ内ブラウザの案内に URL を写すボタンは付けない）、converge（Converged）、独立したコードのレビュー（HIGH 0。MEDIUM 1・LOW 4 を直し、LOW 2 は見送り）、CI の手動の実行が済んだ。残りは関門2（Nao が PR [#18](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/18) の説明・CI の結果・画面の撮影を見て承認）とマージ。マージの PR で ROADMAP の F3 を「完了」にする。ブランチは `feat/f3-auth-mypage`。新しいセッションで続けるときは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/003-auth-mypage"}` の1行で作る |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
