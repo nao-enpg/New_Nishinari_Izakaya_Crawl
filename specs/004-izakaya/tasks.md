@@ -363,7 +363,7 @@ description: "Task list for F4 居酒屋"
 - [X] T057 [P] `e2e/contrast.spec.ts` に一覧（欄を開いた状態・ハート）・詳細・マイページのお気に入りを足す（C-008 の 4.5:1。F3 の T077 に倣う）。画面の撮影を足す `e2e/screenshots.spec.ts`（必要なら `e2e/helpers/f4-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。ログイン中の画面は新しい人と合成のユーザー1（読むだけ）で撮る。
 - [X] T058 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/004-izakaya/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [X] T059 `specs/004-izakaya/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
-- [ ] T060 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F4 の行と「今すぐできる」、`ROADMAP.md` の F4 の状態。
+- [X] T060 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F4 の行と「今すぐできる」、`ROADMAP.md` の F4 の状態。
 - [ ] T061 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認・Cookie・ログ・座標の扱い・入口の 0 番・偽の Google の混入・費用の要の遅延の作成）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T062 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T063 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
