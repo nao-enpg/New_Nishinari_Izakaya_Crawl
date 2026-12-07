@@ -6,7 +6,9 @@
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
-// - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）
+// - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
+//   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
+//   （loaderData の shops が替わったら捨てる）
 // - 地図（US5）: 「Googleマップを表示」のボタンと地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
 //   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は、今出している店（下の近い10件のときは、その10件）の座標から作る（結果が変わったときだけ作り直す）
 // - 近い10件（US6。research.md R-04・S-01・S-02）: 地図のボタンと同じ行のボタン。押すと getCurrentPosition で現在地を取り、座標は useRef にだけ置く
@@ -16,7 +18,7 @@
 //   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
@@ -65,6 +67,18 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
   const [mapOpen, setMapOpen] = useState(false);
+  // 店の番号ごとの、ハートの最後の応答（favoriteId）。shops が替わった（loader の呼び直し）ら空に戻す（新しい loader の値が正）
+  const [favoriteResults, setFavoriteResults] = useState<{ source: typeof shops; byShop: Map<number, number | null> }>({ source: shops, byShop: new Map() });
+  const resultsByShop = favoriteResults.source === shops ? favoriteResults.byShop : null;
+  const recordFavoriteResult = useCallback(
+    (izakayaId: number, favoriteId: number | null) => {
+      setFavoriteResults((previous) => {
+        const base = previous.source === shops ? previous.byShop : new Map<number, number | null>();
+        return { source: shops, byShop: new Map(base).set(izakayaId, favoriteId) };
+      });
+    },
+    [shops],
+  );
 
   // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
   const location = useLocation();
@@ -200,7 +214,15 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               placeId={shop.placeId}
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
               maps={maps}
-              action={isLoggedIn ? <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} /> : undefined}
+              action={
+                isLoggedIn ? (
+                  <FavoriteButton
+                    izakayaId={shop.id}
+                    favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
+                    onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
+                  />
+                ) : undefined
+              }
             />
           ))}
         </div>

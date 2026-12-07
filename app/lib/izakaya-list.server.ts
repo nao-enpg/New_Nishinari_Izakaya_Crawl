@@ -4,7 +4,8 @@
 // - 載せている店（hidden = 0 かつ place_id あり）の条件は SQL に書き、座標の有効（取得から 30 日以内）は関数の中で `isLocationValid` で決める
 //   （決まりを app/lib/izakaya-rules.ts の1か所に保つ）
 // - 店名は LIKE のワイルドカードを逃がす（likePattern + ESCAPE '\'）。タグの AND は GROUP BY … HAVING COUNT(*)
-// - 「0 件」の印（search.none）では D1 に問い合わせない
+// - 「0 件」の印（search.none）では、店・店のタグ・お気に入りは読まない（0 件のまま）。タグの欄は、ふつうの一覧と同じに、すべてのタグを表示順に読む
+//   （FR-004。タグを読む1文だけを batch() で流す。2026-12-07 T061 のレビュー）
 // - 返す値は小さくする（S-08）: 店にはタグの番号だけを持たせ、タグの名前は tags に1回だけ。紹介文・表示順・取得日時は返さない
 // - お気に入りの番号は、渡した userId の分だけ（userId は loader が userContext から取る。要求の値から取らない）
 // - 詳細（getIzakayaDetail）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。紹介文は NULL のまま返す（空白の扱いは loader）
@@ -76,15 +77,20 @@ export async function listIzakayas(
   now: Date,
 ): Promise<Pick<IzakayaListData, "shops" | "tags" | "query">> {
   const query: IzakayaQuery = { name: search.name, tagIds: search.tagIds };
-  // 「0 件」の印: どの店にも当たらない条件。D1 に問い合わせない
-  if (search.none) return { shops: [], tags: [], query };
+  const tagsStatement = db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`);
+  // 「0 件」の印: どの店にも当たらない条件。店・店のタグ・お気に入りは読まず、タグの欄のためにすべてのタグだけを読む
+  if (search.none) {
+    const [tagResult] = await db.batch([tagsStatement]);
+    const tagRows = tagResult!.results as TagRow[];
+    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name })), query };
+  }
 
   const statements = [
     buildShopsStatement(db, search),
     db.prepare(
       `SELECT it.izakaya_id, it.tag_id FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id JOIN izakayas i ON i.id = it.izakaya_id WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY t.sort_order, t.id`,
     ),
-    db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`),
+    tagsStatement,
   ];
   if (userId !== null) statements.push(db.prepare(`SELECT id, izakaya_id FROM favorites WHERE user_id = ?`).bind(userId));
 

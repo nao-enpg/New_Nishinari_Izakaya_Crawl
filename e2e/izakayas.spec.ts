@@ -218,6 +218,9 @@ test.describe("タグの絞り込み", () => {
   test("タグの番号が数でない（abc）と 0 件。存在しない番号も 0 件", async ({ page }) => {
     await openList(page, [["q[tags_id_all][]", "abc"]]);
     await expect(cards(page)).toHaveCount(0);
+    // 0 件でも、タグの欄にはすべてのタグが表示順に出る（FR-004。抜け道が「検索解除」だけにならない）
+    await openTags(page);
+    await expect(tagSearch(page).getByRole("link")).toHaveText(DATASET.tags.map((tag) => tag.name));
     await openList(page, [["q[tags_id_all][]", "999999"]]);
     await expect(cards(page)).toHaveCount(0);
   });

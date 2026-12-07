@@ -6,7 +6,8 @@ research.md の S-03・S-04・S-07、R-05〜R-07・R-15。Google の値は保存
 
 ```ts
 type MapsConfig = { browserKey: string; locale: "ja" | "en" };
-// ページで1回だけ <script> を足し、要るライブラリを読む。失敗は reject（呼ぶ側が表示を落とす）
+// ページで1回だけ <script> を足し、要るライブラリを読む。失敗は reject（呼ぶ側が表示を落とす）。
+// 失敗した後は、同じページでは <script> を足し直さず、以後の呼び出しもすぐに reject（2026-12-07、T061 のレビュー）
 function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" | "places")[]): Promise<GoogleLibraries>;
 ```
 
@@ -39,7 +40,7 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 ## 地図（一覧の部品の中）
 
 - 初めて開いたときに `maps` と `marker` を読み込み、`new Map(要素, { center: { lat: 34.6492213, lng: 135.5033723 }, zoom: 16, mapId })` を1回だけ作る。閉じても消さない。Map ID が無い・読み込みの失敗は、地図の場所を出さない。
-- ピン: 表示中の結果のうち `location` のある店ごとに `new AdvancedMarkerElement({ map, position, title: 自前の店名 })`。`gmp-click` で詳細へ（`navigate`、言語を保つ）。結果が変わったら、古いピンの `map` を `null` にして立て直す。
+- ピン: 表示中の結果のうち `location` のある店ごとに `new AdvancedMarkerElement({ map, position, title: 自前の店名, gmpClickable: true })`（`gmpClickable: true` が無いと、押せない・キーボードで選べないおそれがある。2026-12-07 T061 のレビュー）。`gmp-click` で詳細へ（`navigate`、言語を保つ）。結果が変わったら、古いピンの `map` を `null` にして立て直す。
 
 ## 位置情報
 
@@ -64,7 +65,7 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 }
 ```
 
-- 偽の `Map` は、渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は、箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。
+- 偽の `Map` は、渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は、箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。渡された `gmpClickable` は、ピンの要素の属性 `data-gmp-clickable` に出す（E2E が確かめる）。
 - 偽の写真の要素（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。
 - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`（失敗の表示の確かめ）。`photo-error` なら、読み込みは通り、偽の写真の要素が `gmp-load` の代わりに `gmp-error` を出す（部品のエラーの確かめ）。
 - E2E は、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を止め、起きたら失敗にする（`e2e/fixtures.ts` の自動のフィクスチャで要求を記録し、テストの終わりに0件であることを確かめる）。

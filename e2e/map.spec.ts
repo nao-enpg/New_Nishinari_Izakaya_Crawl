@@ -154,6 +154,16 @@ test.describe("地図を開く", () => {
     await expect(mapFrame(page).getByTestId("e2e-marker")).toHaveCount(names.length);
   });
 
+  test("ピンは gmpClickable: true で作る（押せて、キーボードで選べる。T061 のレビュー）", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    const count = markerIds(LISTED_IDS).length;
+    // 偽のピンは、渡された gmpClickable を属性 data-gmp-clickable に出す
+    await expect(mapFrame(page).locator("[data-gmp-clickable]")).toHaveCount(count);
+    await expect(mapFrame(page).locator('[data-gmp-clickable="true"]')).toHaveCount(count);
+  });
+
   test("閉じると欄が隠れ、開き直しても地図は1つのまま（作り直さない）", async ({ page }) => {
     await openList(page);
     await openMap(page);

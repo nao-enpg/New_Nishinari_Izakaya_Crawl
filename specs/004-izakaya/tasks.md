@@ -173,7 +173,7 @@ description: "Task list for F4 居酒屋"
 - [X] T025 [P] [US1] 一覧の問い合わせの結合テスト `test/db/izakaya-list.test.ts`（research.md R-01・R-02、data-model.md の 3「一覧」・4 `IzakayaListData`）。
   - 載せている店（`izakayas.hidden`・`izakayas.place_id`）だけ。並びは `izakayas.sort_order`、同じなら番号。
   - 店名の部分一致、`%`・`_`・`\` を文字どおりに扱う、前後の空白、Q-009（半角英字の大文字と小文字は同じ、全角英字は区別する）。
-  - タグの AND、店名とタグの組み合わせ、存在しないタグで0件、「0件」の印では D1 に問い合わせない。
+  - タグの AND、店名とタグの組み合わせ、存在しないタグで0件、「0件」の印では D1 に問い合わせない（T061 のレビューで、タグを読む1文だけは流すように直した。research.md R-01）。
   - 有効な座標（`izakayas.location_fetched_at`）の判定が `izakaya-rules.ts` の `isLocationValid` と同じ結果（期限切れ・無い店は `location: null`）。
   - 店の値は `tagIds` だけ（表示順）で、タグの名前は `tags` に1回だけ。紹介文・表示順・取得日時を返さない。
   - お気に入りの番号は、渡したユーザーの分だけ（ほかのユーザーの行は混ざらない）。未ログインでは問い合わせない。
@@ -273,7 +273,7 @@ description: "Task list for F4 居酒屋"
 - [X] T043 [US3] お気に入りの経路を作る `app/routes/favorites.tsx`・`app/routes/favorite.tsx`（research.md R-09）と、`app/routes.ts` に `favorites`・`favorites/:id`（`caseSensitive`）を足す。
   - loader は 404 を投げ、部品は `null` を返す。action は方法を確かめ、`requireUser(context, request, "/izakayas?locale=<言語>")`、`parseId`、`readLimitedBody`（1,024 バイト）で `inline` を読む。応答は T040 のとおり（JavaScript があるときの 404 は `data(…, { status: 404 })`）。
   - `test/node/routes-config.test.ts` に2つの `caseSensitive` を足す。T040 を通す。
-- [X] T044 [US3] ハートを作る `app/components/favorite-button.tsx`（contracts/screens.md の「ハート」、research.md S-06）。`<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`、名前は `izakayas.favorite`、lucide のハート（入っていれば塗り）。JavaScript が動いていれば `useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、送っている間は `disabled`、応答の `favoriteId` に合わせ、`notFound` なら `useClientFlash().show({ type: "alert", key: "favorites_not_found" })`。
+- [X] T044 [US3] ハートを作る `app/components/favorite-button.tsx`（contracts/screens.md の「ハート」、research.md S-06）。`<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`、名前は `izakayas.favorite`、lucide のハート（入っていれば塗り）。JavaScript が動いていれば `useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、送っている間は `disabled`（T061 のレビューで、フォーカスを失わないよう `aria-disabled="true"` に直した。contracts/screens.md）、応答の `favoriteId` に合わせ、`notFound` なら `useClientFlash().show({ type: "alert", key: "favorites_not_found" })`。
 - [X] T045 [US3] ハートを一覧に入れる。先に、`test/favorites-route.test.ts` に「一覧と root の `shouldRevalidate` が、`formAction` が `/favorites` で始まるときに `false`、ほかは今のまま」のテストを足し、失敗することを確かめる（T043 の時点では、まだ通らないため T040 から分けた）。`app/components/izakaya-card.tsx` の差し込み口に、ログイン中だけ `FavoriteButton`（`favoriteId`）。`app/routes/izakayas.tsx` と `app/root.tsx` の `shouldRevalidate` に、`formAction` が `/favorites` で始まるときの `false` を足す（root は、ほかは `defaultShouldRevalidate`）。T041 を通す。
 
 **Checkpoint**: お気に入りが動く。US1〜US3 の E2E が通る
@@ -364,8 +364,8 @@ description: "Task list for F4 居酒屋"
 - [X] T058 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/004-izakaya/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [X] T059 `specs/004-izakaya/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
 - [X] T060 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F4 の行と「今すぐできる」、`ROADMAP.md` の F4 の状態。
-- [ ] T061 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認・Cookie・ログ・座標の扱い・入口の 0 番・偽の Google の混入・費用の要の遅延の作成）。指摘を直す（直したことを、この文書の最後に足す）。
-- [ ] T062 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
+- [X] T061 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認・Cookie・ログ・座標の扱い・入口の 0 番・偽の Google の混入・費用の要の遅延の作成）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T062 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T063 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T064 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T065 （Nao）関門2: 下書きの PR で、画面の撮影と T021 の文案を見て承認し、PR を Ready にしてマージする。
@@ -487,3 +487,21 @@ Task: "一覧の E2E e2e/izakayas.spec.ts"
 | 15 | 低 | F4 の画面がコントラストの E2E に無い | T057 |
 | 16 | 低 | 画面の大きさを決めていない E2E が 0 でも通る | T028 で `viewport` と「1 以上」 |
 | 17 | 低 | クエリを組み直すとエンコードが変わる | T013 でほかのクエリを元の文字のまま残す |
+
+## コードのレビューで直したこと（2026-12-07。T061）
+
+設計と実装に関わっていないサブエージェント（Opus）が、F4 の差分（コミット ce9b694 まで）を読んだ。指摘は高 0・中 1・低 6・推測 4 で、次のとおりにした。安全に関わる観点（持ち主の確認、CSRF、Cookie、ログ、座標、入口の 0 番、偽の Google の混入、遅れて作ること、SQL、Google の規約、秘密情報）は、確かめた範囲で穴が無かった。
+
+| # | 重さ | 指摘 | したこと |
+| --- | --- | --- | --- |
+| 1 | 中 | 近い10件 →「戻る」でカードが作り直され、ハートが loader の古い値に戻る（data-model.md の 7 に反する） | 一覧が店ごとの最後の応答を持ち、カードの初期値にする（`onResult`）。E2E を2件（`e2e/nearby.spec.ts`） |
+| 2 | 低 | D1 の失敗のログが、architecture.md 8 節の書き方（メッセージを出さない行）と違う | 実装（F3 の名前の更新と同じ `handleError` の行。値は `bind` で渡すので、エラーの文に禁止の値は入らない）に合わせて architecture.md を直した |
+| 3 | 低 | 「0件」の印のときに、タグの欄が空になる（FR-004） | タグを読む1文だけを流す。結合テスト・経路のテスト・E2E を直した。research.md R-01・data-model.md・architecture.md 14 節 |
+| 4 | 低 | Maps の読み込みに失敗すると、カードごとに `<script>` を足し直す | 失敗した Promise を持ち続け、やり直さない。contracts/google.md |
+| 5 | 低 | 本物の読み込み口の動きのテストが無い | `test/node/maps-loader.test.ts`（偽の `window`・`document`。1回だけ足す・まとめる・callback・失敗の後に足さない・キーを含まない） |
+| 6 | 低 | 入口の 0 番が `/__/auth/` を外す範囲が、実際の中継より広い（エンコードした区切りや、Firebase の設定が無い環境で、`lat`・`lng` の付いた URL がログの行に付く） | **直さない**。古いブックマーク（現行の座標の付いた URL）は `/__/auth/` に向かないので、利用者の現在地がここに来ることは無い。わざと作った URL の値だけで、守る値が無い |
+| 7 | 低 | 写真の部品の失敗の状態が、place_id が変わっても戻らない | 詳細の `PlacePhoto` に `key={shop.placeId}` |
+| 8 | 推測 | 地図のピンに `gmpClickable` が無いと、本物では押せない・キーボードで選べないおそれ | `gmpClickable: true` を渡す。偽物が属性に出し、E2E で確かめる。staging でマウスとキーボードの両方を確かめる（quickstart の 7 の 2） |
+| 9 | 推測 | 近い10件の並べ替えで、写真の部品が問い合わせ直すおそれ（課金） | staging で、通信の欄で数える（quickstart の 7 の 8） |
+| 10 | 推測 | gtag.js の自動のイベントが、絞っていない URL を送るおそれ（FR-028） | page_view の前に `gtag("set", { page_location })`。E2E（`e2e/head-and-analytics.spec.ts`） |
+| 11 | 推測 | ハートを押した後、キーボードの位置が失われるおそれ | E2E で確かめたら、失われた（`disabled` で blur される）。送っている間を `aria-disabled="true"` にし、押しは送らない。contracts/screens.md。E2E を2件（Enter・Space） |

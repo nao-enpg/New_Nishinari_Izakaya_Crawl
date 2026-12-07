@@ -2,9 +2,11 @@
 // - `<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`。名前は `izakayas.favorite`（入っていても入っていなくても同じ。入っているかは aria-pressed で伝える）。
 //   中身は lucide のハート（入っていれば塗り。色だけに頼らず、塗りと白抜きの形の違いで伝える）
 // - 入っていないとき: `POST /favorites?izakaya_id=<番号>&locale=<言語>`。入っているとき: `POST /favorites/<お気に入りの番号>?locale=<言語>`（JavaScript が無いときの解除）
-// - JavaScript が動いていれば、送信を止めて `useFetcher` で送る（本文に inline=1、解除は method: "delete"）。ページを移らない。送っている間は disabled（続けて押しても1回）。
+// - JavaScript が動いていれば、送信を止めて `useFetcher` で送る（本文に inline=1、解除は method: "delete"）。ページを移らない。送っている間は aria-disabled="true"（disabled にしない。フォーカスを失わないため。押しは送らない＝続けて押しても1回。T061 のレビュー）。
 //   応答の favoriteId（サーバーの今の状態）にハートを合わせる。notFound（ほかのタブで外していた）なら、警告の知らせ（favorites_not_found）を画面の中で出す
 // - 一覧の loader の値（favoriteId）が変わったとき（条件を変えた・読み直した）は、その値に合わせ直す
+// - 応答を受けたら onResult(favoriteId) で親に知らせる。一覧は、店ごとの「最後の応答」を持ち、カードが作り直されたとき
+//   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
 import { Heart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
@@ -22,9 +24,11 @@ export type FavoriteButtonProps = {
   izakayaId: number;
   /** お気に入りの番号。入っていなければ null（loader の値） */
   favoriteId: number | null;
+  /** 応答でハートの状態が決まったときに呼ぶ（サーバーの今の状態。notFound のときは null） */
+  onResult?: (favoriteId: number | null) => void;
 };
 
-export function FavoriteButton({ izakayaId, favoriteId }: FavoriteButtonProps) {
+export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButtonProps) {
   const t = useT();
   const locale = useLocale();
   const fetcher = useFetcher<FavoriteResult>();
@@ -39,8 +43,9 @@ export function FavoriteButton({ izakayaId, favoriteId }: FavoriteButtonProps) {
     if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
     handled.current = fetcher.data;
     setShownId(fetcher.data.favoriteId);
+    onResult?.(fetcher.data.favoriteId);
     if (fetcher.data.notFound) show({ type: "alert", key: "favorites_not_found" });
-  }, [fetcher.state, fetcher.data, show]);
+  }, [fetcher.state, fetcher.data, show, onResult]);
 
   const pressed = shownId !== null;
   const sending = fetcher.state !== "idle";
@@ -59,7 +64,14 @@ export function FavoriteButton({ izakayaId, favoriteId }: FavoriteButtonProps) {
         void fetcher.submit({ inline: "1" }, { method: pressed ? "delete" : "post", action });
       }}
     >
-      <Button type="submit" variant="outline" size="icon-lg" aria-pressed={pressed} disabled={sending} className="size-10">
+      <Button
+        type="submit"
+        variant="outline"
+        size="icon-lg"
+        aria-pressed={pressed}
+        aria-disabled={sending ? "true" : undefined}
+        className="size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+      >
         <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-destructive text-destructive")} />
         <span className="sr-only">{t.izakayas.favorite}</span>
       </Button>

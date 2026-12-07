@@ -105,11 +105,12 @@ describe("loader の値（IzakayaListData）", () => {
     expect(result.shops.map((s) => s.id)).toEqual([1]);
   });
 
-  it("数でないタグの値は 0 件（shops も tags も空。D1 に問い合わせない）", async () => {
+  it("数でないタグの値は 0 件（shops は空。tags は、タグの欄のために、すべてのタグを表示順に出す。2026-12-07 T061 のレビュー）", async () => {
     setMapsEnv({});
     const result = await run("/izakayas?q[tags_id_all][]=abc");
     expect(result.shops).toEqual([]);
-    expect(result.tags).toEqual([]);
+    expect(result.tags).toEqual((await run("/izakayas")).tags);
+    expect(result.tags.length).toBeGreaterThan(0);
   });
 });
 

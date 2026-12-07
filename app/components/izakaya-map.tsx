@@ -2,7 +2,7 @@
 // - 初めて開いたとき（open が true になったとき）に、`maps` と `marker` のライブラリを読み込み、地図を1つだけ作る（Dynamic Maps の課金は地図を作るごとに1件）。
 //   地図は useRef に持ち、閉じても作り直さない（欄を隠すだけ）。一覧の中の移動でも、この部品が残るかぎり作り直さない。
 // - ピンは AdvancedMarkerElement（Map ID が要る）。表示中の結果のうち、有効な座標のある店に1本ずつ立て、title は自前の店名。
-//   gmp-click で、その店の詳細へ、表示中の言語のままサイト内の移動をする。結果が変わったら、古いピンの map を null にして外し、立て直す（ピンは課金されない）。
+//   gmpClickable: true を渡す（押せる・キーボードで選べる）。gmp-click で、その店の詳細へ、表示中の言語のままサイト内の移動をする。結果が変わったら、古いピンの map を null にして外し、立て直す（ピンは課金されない）。
 // - 設定（Map ID）が無い・読み込みの失敗は、地図の場所を出さない（新しい文言は足さない。ボタンと一覧はそのまま使える）。
 // - 地図の権利の表示と Google のロゴは、地図が出すまま（上に何も重ねない。FR-027）。店の座標はログに出さない。
 import { useEffect, useRef, useState } from "react";
@@ -81,7 +81,7 @@ export function IzakayaMap({ open, maps, markers }: IzakayaMapProps) {
     const PinClass = markerClassRef.current;
     if (status !== "ready" || !map || !PinClass) return;
     const pins = markers.map((marker) => {
-      const pin = new PinClass({ map, position: { lat: marker.lat, lng: marker.lng }, title: marker.title });
+      const pin = new PinClass({ map, position: { lat: marker.lat, lng: marker.lng }, title: marker.title, gmpClickable: true });
       pin.addEventListener("gmp-click", () => {
         void navigate(withLocale(`/izakayas/${marker.id}`, locale));
       });

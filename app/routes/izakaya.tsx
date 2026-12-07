@@ -46,7 +46,7 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
         {shop.name}
       </h1>
       {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-      <PlacePhoto placeId={shop.placeId} maps={maps} />
+      <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} />
       {shop.tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {shop.tags.map((tag) => (

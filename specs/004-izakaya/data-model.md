@@ -35,7 +35,7 @@ F4 は**テーブルも列も足さない**（マイグレーションは無い�
 ```ts
 // app/lib/izakaya-search.ts（純粋。サーバーとブラウザの両方で使う）
 type IzakayaQuery = { name: string; tagIds: number[] };      // name は前後の空白を除いた語（条件なしは ""）。tagIds は重ねを除いた、読んだ順
-type IzakayaSearch = IzakayaQuery & { none: boolean };      // none: 「0件」の印（D1 に問い合わせない。長すぎる語・誤ったタグの値・50 個を超えるタグ）
+type IzakayaSearch = IzakayaQuery & { none: boolean };      // none: 「0件」の印（長すぎる語・誤ったタグの値・50 個を超えるタグ。店・店のタグ・お気に入りは読まない。タグの欄のために、すべてのタグを表示順に読む1文だけは流す〈2026-12-07 T061 のレビュー〉）
 function parseIzakayaSearch(params: URLSearchParams): IzakayaSearch;
 function parseId(value: string | undefined | null): number | null;   // ^[1-9][0-9]{0,8}$ だけ
 function likePattern(name: string): string;                          // `\`・`%`・`_` を逃がし、`%…%` で囲む

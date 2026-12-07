@@ -10,7 +10,7 @@ import type { BrowserContext, ConsoleMessage, Page, Request } from "@playwright/
 import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, open, test, type Locale } from "./fixtures";
-import { waitForHydration } from "./helpers/login";
+import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
   Locale,
@@ -410,6 +410,65 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await waitForHydration(page);
     await expectCards(page, LISTED_IDS);
     await expectNoStoredCoordinates(page, context, true);
+  });
+});
+
+// ---- ハート（ログイン中）と「戻る」 ----------------------------------------------------------------
+
+test.describe("ハートの状態は、近い10件を出して「戻る」でも、最後の応答のまま", () => {
+  /** 近い10件に入らない載せている店（座標が無い・古い店か、遠い店） */
+  const OUTSIDE_ID = LISTED_IDS.find((id) => !nearestIds(LISTED_IDS).includes(id))!;
+  const heartOf = (page: Page, id: number) =>
+    page.getByRole("article", { name: nameOf(id), exact: true }).getByRole("button", { name: "お気に入り", exact: true });
+
+  /** 新しい人（お気に入りが無い）でログインして、一覧を開く */
+  async function openListAsNewUser(page: Page, testInfo: Parameters<typeof uniqueGoogleSub>[0]): Promise<void> {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のハート利用者" });
+    await open(page, "/", { locale: "ja" });
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+    await openList(page);
+  }
+
+  test("近い10件の外の店を登録して近い10件を出し、「戻る」と、その店のハートは入っている（aria-pressed が true）", async ({ page, context }, testInfo) => {
+    await allowGeolocation(context);
+    expect(nearestIds(LISTED_IDS)).not.toContain(OUTSIDE_ID);
+    await openListAsNewUser(page, testInfo);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await expect(page.getByRole("article", { name: nameOf(OUTSIDE_ID), exact: true })).toHaveCount(0);
+    await page.goBack();
+    await expectCards(page, LISTED_IDS);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("入っていた店を外して近い10件を出し、「戻る」と、その店のハートは入っていない（false）。続けて押すと登録できる", async ({ page, context }, testInfo) => {
+    await allowGeolocation(context);
+    await openListAsNewUser(page, testInfo);
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+    // 読み直して、一覧の loader の値を「入っている」にする
+    await page.reload();
+    await waitForHydration(page);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await page.goBack();
+    await expectCards(page, LISTED_IDS);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    // 古い番号で解除を送らない（登録の送信になり、入る）
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("alert").filter({ hasText: "お気に入りが見つかりませんでした" })).toHaveCount(0);
   });
 });
 

@@ -32,6 +32,8 @@ export interface AdvancedMarkerElementOptions {
   map?: GoogleMap | null;
   position?: LatLngLiteral | null;
   title?: string;
+  /** 押せる（`gmp-click` が出る。キーボードでも選べる）。ピンを押せるようにするには true を渡す */
+  gmpClickable?: boolean;
 }
 
 /** ピン。`map` を `null` にすると地図から外れる。押すと `gmp-click` が出る */

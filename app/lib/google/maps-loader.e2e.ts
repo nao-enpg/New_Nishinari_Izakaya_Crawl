@@ -115,6 +115,8 @@ function createFakeMarkerClass() {
       if (options?.title !== undefined) this.#title = options.title;
       this.#button.textContent = this.#title;
       if (options?.position !== undefined) this.#position = options.position;
+      // 渡された gmpClickable を、E2E が確かめられるように属性に出す
+      if (options?.gmpClickable !== undefined) this.dataset.gmpClickable = String(options.gmpClickable);
       if (options?.map !== undefined) this.map = options.map;
     }
 

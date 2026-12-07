@@ -27,7 +27,7 @@ E2E と撮影が確かめる、画面の約束。見た目の細部（色・余�
 
 - `<form>` の中の `<button type="submit" aria-pressed="true|false">`。名前は `izakayas.favorite`（「お気に入り」。S-06）。中身は lucide のハート（入っていれば塗り）。
 - 入っていないとき: `method="post" action="/favorites?izakaya_id=<番号>&locale=<言語>"`。入っているとき: `method="post" action="/favorites/<お気に入りの番号>?locale=<言語>"`。
-- JavaScript が動いていれば、`useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、ページを移らない。送っている間は `disabled`。応答でハートを合わせる。
+- JavaScript が動いていれば、`useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、ページを移らない。送っている間は `aria-disabled="true"`（`disabled` にしない。フォーカスを失わないため。押しは送らない。2026-12-07 T061 のレビュー）。応答でハートを合わせる。
 
 近い10件:
 

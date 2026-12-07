@@ -5,6 +5,7 @@
 //   Places UI Kit の文書が Place Details Compact を `weekly` で使えると書いていること（読み込みの例が `v: "weekly"`。Place Details の頁に alpha・beta の指定は無い）を、2026-12-07 に文書で確かめた。
 // - Place Details Compact は pre-GA（Experimental）。予告なく変わりうる（SLA の外）。表示できないときは、呼ぶ側が代替の画像に替える。
 // - 呼ぶのはブラウザだけ。サーバーの描画で呼ばれたら `reject` する。失敗（`<script>` の `error`・`importLibrary` の失敗）も `reject`（呼ぶ側が表示を落とす）。
+//   `<script>` の読み込みの失敗は、そのページの間は持ち続けて、やり直さない（以後の呼び出しは `<script>` を足さずに reject）。
 // - キーは URL に入るので、エラーの文言にもログにも出さない。
 // E2E のビルドでは、このファイルが maps-loader.e2e.ts に替わる。同じ名前の関数を出すこと。
 import type { Locale } from "~/i18n";
@@ -31,7 +32,7 @@ export function buildMapsScriptUrl(options: MapsLoaderOptions, callbackName: str
   return `${SCRIPT_BASE}?${params.toString()}`;
 }
 
-// ページで1回だけ足す。失敗したときは、次の呼び出しでやり直せるようにする
+// ページで1回だけ足す。失敗した Promise も持ち続け、やり直さない（広告ブロックなどで止められたとき、カードごとに `<script>` を足し直さない。以後の呼び出しもすぐに reject）
 let scriptLoading: Promise<void> | null = null;
 
 function loadScript(options: MapsLoaderOptions): Promise<void> {
@@ -53,9 +54,6 @@ function loadScript(options: MapsLoaderOptions): Promise<void> {
     document.head.appendChild(script);
   });
   scriptLoading = loading;
-  loading.catch(() => {
-    if (scriptLoading === loading) scriptLoading = null;
-  });
   return loading;
 }
 

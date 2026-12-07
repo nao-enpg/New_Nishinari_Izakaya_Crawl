@@ -157,7 +157,7 @@ test.describe("ハートで登録・解除する", () => {
     expect(dataRequests[1]).toMatch(/^DELETE \/favorites\/[1-9][0-9]*\.data$/);
   });
 
-  test("すばやく2回押しても1件。送っている間はボタンが押せない（disabled）", async ({ page }, testInfo) => {
+  test("すばやく2回押しても1件。送っている間はボタンが aria-disabled（disabled にしない。フォーカスを失わないため）で、押しは送らない", async ({ page }, testInfo) => {
     await openListAsNewUser(page, "ja", testInfo);
     const requests: string[] = [];
     // 応答を遅らせて、送っている間を作る
@@ -172,9 +172,11 @@ test.describe("ハートで登録・解除する", () => {
 
     const button = heart(page, SHOP);
     await button.click();
-    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).not.toHaveAttribute("disabled");
     // 送っている間の押しは、要求を増やさない
     await button.click({ force: true, noWaitAfter: true, timeout: 500 }).catch(() => {});
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
     await expect(button).toBeEnabled();
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(requests).toEqual(["POST /favorites.data"]);
@@ -183,6 +185,34 @@ test.describe("ハートで登録・解除する", () => {
     await waitForHydration(page);
     await expect(heart(page, SHOP)).toHaveAttribute("aria-pressed", "true");
   });
+
+  for (const key of ["Enter", "Space"]) {
+    test(`キーボード（${key}）で押した後も、応答の後に、フォーカスはそのハートのボタンに残る（T061 のレビュー）`, async ({ page }, testInfo) => {
+      await openListAsNewUser(page, "ja", testInfo);
+      // 応答を遅らせて、送っている間を作る
+      await page.route(
+        (url) => url.pathname.startsWith("/favorites"),
+        async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          await route.continue();
+        },
+      );
+      const button = heart(page, SHOP);
+      await button.focus();
+      await expect(button).toBeFocused();
+
+      await page.keyboard.press(key);
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      // 応答の後も、フォーカスはそのボタンにある（document.activeElement）
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-pressed") ?? null)).toBe("true");
+      await expect(button).toBeFocused();
+
+      // 続けて、同じキーでもう一度押せる（外れる）
+      await page.keyboard.press(key);
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await expect(button).toBeFocused();
+    });
+  }
 
   test("続けて同時に登録を送っても1件（登録は何度でも同じ。外すと、もう入っていない）", async ({ page }, testInfo) => {
     await openListAsNewUser(page, "ja", testInfo);

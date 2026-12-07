@@ -165,26 +165,50 @@ describe("タグの AND", () => {
   });
 });
 
-describe("「0件」の印では D1 に問い合わせない", () => {
-  it("none の条件は、batch() も prepare() も呼ばず、shops と tags を空で返す", async () => {
-    const batch = vi.fn();
-    const prepare = vi.fn();
-    const db = { prepare, batch };
-    for (const query of ["q[tags_id_all][]=abc", `q[name_cont]=${"あ".repeat(201)}`, "q[tags_id_all][]=0"]) {
+describe("「0件」の印では、店・店のタグ・お気に入りを読まず、タグだけをすべて表示順に読む", () => {
+  const NONE_QUERIES = [
+    "q[tags_id_all][]=abc",
+    `q[name_cont]=${"あ".repeat(201)}`,
+    "q[tags_id_all][]=0",
+    // 50 個を超えるタグ
+    Array.from({ length: 51 }, (_, i) => `q[tags_id_all][]=${i + 1}`).join("&"),
+  ];
+
+  it("none の条件は、タグを読む1文だけを batch() で流し（店・店のタグ・お気に入りの文は流さない）、shops は空、tags はすべて", async () => {
+    const statements: string[] = [];
+    const batch = vi.fn(async (list: unknown[]) => {
+      expect(list).toHaveLength(1);
+      return [{ results: [{ id: 3, name: "合成のタグ3" }, { id: 1, name: "合成のタグ1" }] }];
+    });
+    const prepare = vi.fn((sql: string) => {
+      statements.push(sql);
+      return { sql, bind: vi.fn() };
+    });
+    const db = { prepare, batch } as unknown as Parameters<typeof listIzakayas>[0];
+    for (const query of NONE_QUERIES) {
       const condition = search(query);
       expect(condition.none, query).toBe(true);
-      const result = await listIzakayas(db, condition, 1, NOW);
-      expect(result.shops, query).toEqual([]);
-      expect(result.tags, query).toEqual([]);
-      expect(result.query, query).toEqual({ name: condition.name, tagIds: condition.tagIds });
+      for (const userId of [1, null]) {
+        const result = await listIzakayas(db, condition, userId, NOW);
+        expect(result.shops, query).toEqual([]);
+        expect(result.tags, query).toEqual([{ id: 3, name: "合成のタグ3" }, { id: 1, name: "合成のタグ1" }]);
+        expect(result.query, query).toEqual({ name: condition.name, tagIds: condition.tagIds });
+      }
     }
-    // 50 個を超えるタグ
-    const many = Array.from({ length: 51 }, (_, i) => `q[tags_id_all][]=${i + 1}`).join("&");
-    const result = await listIzakayas(db, search(many), null, NOW);
-    expect(result.shops).toEqual([]);
-    expect(result.tags).toEqual([]);
-    expect(batch).not.toHaveBeenCalled();
-    expect(prepare).not.toHaveBeenCalled();
+    // 流した文は、タグを表示順に読む1文だけ（ふつうの一覧と同じ文）
+    expect(new Set(statements)).toEqual(new Set([`SELECT id, name FROM tags ORDER BY sort_order, id`]));
+    expect(statements.join("\n")).not.toMatch(/izakayas|izakaya_tags|favorites/);
+    expect(batch).toHaveBeenCalledTimes(NONE_QUERIES.length * 2);
+  });
+
+  it("本物の D1 で、none の tags は、ふつうの一覧の tags と同じ（すべてのタグ。表示順）", async () => {
+    const normal = await listIzakayas(env.DB, search(""), null, NOW);
+    expect(normal.tags.length).toBeGreaterThan(0);
+    for (const query of NONE_QUERIES) {
+      const result = await listIzakayas(env.DB, search(query), 1, NOW);
+      expect(result.shops, query).toEqual([]);
+      expect(result.tags, query).toEqual(normal.tags);
+    }
   });
 });
 
