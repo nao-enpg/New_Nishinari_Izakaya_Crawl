@@ -18,6 +18,8 @@ export default [
   route("privacy_policy", "routes/privacy-policy.tsx", { caseSensitive: true }),
   route("izakayas", "routes/izakayas.tsx", { caseSensitive: true }),
   route("izakayas/:id", "routes/izakaya.tsx", { caseSensitive: true }),
+  route("favorites", "routes/favorites.tsx", { caseSensitive: true }),
+  route("favorites/:id", "routes/favorite.tsx", { caseSensitive: true }),
   route("login", "routes/login.tsx", { caseSensitive: true }),
   route("profile", "routes/profile.tsx", { caseSensitive: true }),
   route("profile/edit", "routes/profile-edit.tsx", { caseSensitive: true }),

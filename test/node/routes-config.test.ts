@@ -90,3 +90,29 @@ describe("経路の一覧の izakayas/:id（F4。specs/004-izakaya の contracts
     expect(paths).not.toContain("izakayas/favorites");
   });
 });
+
+describe("経路の一覧の favorites・favorites/:id（F4。specs/004-izakaya の contracts/http.md の R08・R09、research.md R-09、tasks.md T043）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、favorites は routes/favorites.tsx、favorites/:id は routes/favorite.tsx で、どちらも caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      const add = routes.find((r) => r.path === "favorites");
+      expect(add).toBeDefined();
+      expect(add?.file).toBe("routes/favorites.tsx");
+      expect(add?.caseSensitive).toBe(true);
+      const remove = routes.find((r) => r.path === "favorites/:id");
+      expect(remove).toBeDefined();
+      expect(remove?.file).toBe("routes/favorite.tsx");
+      expect(remove?.caseSensitive).toBe(true);
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。izakayas の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("favorites")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("favorites")).toBeLessThan(paths.indexOf("*"));
+    expect(paths.indexOf("favorites/:id")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("favorites/:id")).toBeLessThan(paths.indexOf("*"));
+    expect(paths).toContain("izakayas");
+  });
+});

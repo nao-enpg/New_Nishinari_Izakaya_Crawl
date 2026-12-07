@@ -2,16 +2,18 @@
 // research.md R-01〜R-03・R-06・S-08、tasks.md T029〜T031）。
 // - loader: 検索のパラメータ（q[name_cont]・q[tags_id_all][]・locale だけ。ほかは読まない）→ 一覧の問い合わせ → Maps の設定。ログイン中かは root の middleware の userContext
 //   （要求の値から読まない）。ブラウザに渡る値は小さくする（タグの名前は1回だけ。秘密・ユーザーの番号・Google アカウントの ID・セッション ID は渡さない）
-// - shouldRevalidate: URL（パスとクエリ）が同じで送信が無いときは呼び直さない（近い10件〈US6〉の「戻る」「進む」で一覧の loader を呼ばない）
+// - shouldRevalidate: URL（パスとクエリ）が同じで送信が無いときは呼び直さない（近い10件〈US6〉の「戻る」「進む」で一覧の loader を呼ばない）。
+//   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
-// - 地図と近い10件のボタンは US5・US6 で足す。ハートは US3 で足す
+// - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。地図と近い10件のボタンは US5・US6 で足す
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Form, Link, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
+import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -29,8 +31,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return { ...list, isLoggedIn: user !== null, maps: getMapsConfig() };
 }
 
-/** URL（パスとクエリ）が同じで、送信（formMethod）が無いときは、loader を呼び直さない。ほかは React Router の既定のまま */
-export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+/**
+ * お気に入りの送信（formAction が /favorites で始まる。登録・解除）の後は、loader を呼び直さない（ハートの表示は応答で決まる。research.md R-09）。
+ * URL（パスとクエリ）が同じで、送信（formMethod）が無いときも、呼び直さない。ほかは React Router の既定のまま
+ */
+export function shouldRevalidate({ currentUrl, nextUrl, formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (formAction?.startsWith("/favorites")) return false;
   if (formMethod === undefined && currentUrl.pathname === nextUrl.pathname && currentUrl.search === nextUrl.search) return false;
   return defaultShouldRevalidate;
 }
@@ -38,7 +44,7 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, defaultShoul
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { shops, tags, query, maps } = loaderData;
+  const { shops, tags, query, maps, isLoggedIn } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
 
@@ -113,6 +119,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               placeId={shop.placeId}
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
               maps={maps}
+              action={isLoggedIn ? <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} /> : undefined}
             />
           ))}
         </div>

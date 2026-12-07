@@ -244,12 +244,12 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T039 [P] [US3] お気に入りの結合テスト `test/db/favorites.test.ts`（research.md R-09、data-model.md の 3「お気に入り」、`favorites.user_id`・`favorites.izakaya_id`〈組は一意〉・`favorites.created_at`〈`toDbDateTime`〉）。
+- [X] T039 [P] [US3] お気に入りの結合テスト `test/db/favorites.test.ts`（research.md R-09、data-model.md の 3「お気に入り」、`favorites.user_id`・`favorites.izakaya_id`〈組は一意〉・`favorites.created_at`〈`toDbDateTime`〉）。
   - 登録で1件でき、番号を返す。続けて登録すると同じ番号で、行が増えず、番号の記録（`sqlite_sequence` の `favorites`）が進まない。
   - 同時の登録（`Promise.all` で2つ）でも1件。
   - 非表示の店・place_id の無い店・無い店では行を作らず、`null`。
   - 解除は本人の行だけ（他人の番号では何も消えず、`null`）。載せていない店のお気に入りも消せる。
-- [ ] T040 [P] [US3] お気に入りの経路のテスト `test/favorites-route.test.ts`（contracts/http.md の「経路」「登録」「解除」、research.md R-09）。
+- [X] T040 [P] [US3] お気に入りの経路のテスト `test/favorites-route.test.ts`（contracts/http.md の「経路」「登録」「解除」、research.md R-09）。
   - 2つの経路の loader がいつも 404 を投げる。
   - 未ログイン: `/login?locale=…&return_to=/izakayas?locale=…` への転送で、行が変わらない。
   - 受けない方法（`/favorites` の DELETE・PUT・PATCH、`/favorites/:id` の PUT・PATCH）は 404 を投げる。`izakaya_id` が無い・誤った形・`:id` が誤った形は 404。
@@ -258,7 +258,7 @@ description: "Task list for F4 居酒屋"
   - 方法の確かめを、ログインの確かめより先にする（受けない方法は、未ログインでも 404。F3 の `/profile` と同じ順）。
   - 本文やクエリに `user_id` を入れても無視され、行の持ち主はログイン中のユーザー。
   - `inline=1` の 404 は、action の戻り値の `data(…, { status: 404 })` の `init.status` と `data` で確かめる。
-- [ ] T041 [P] [US3] お気に入りの E2E `e2e/favorites.spec.ts`（spec の US3、quickstart の 3）。テストごとに `uniqueGoogleSub` の新しい人でログインする。
+- [X] T041 [P] [US3] お気に入りの E2E `e2e/favorites.spec.ts`（spec の US3、quickstart の 3）。テストごとに `uniqueGoogleSub` の新しい人でログインする。
   - ハートで登録すると、URL が変わらず、`aria-pressed` が `true` になり、読み直しても残る。もう一度押すと外れる。
   - すばやく2回押しても1件（読み直しで確かめる）。送っている間はボタンが押せない。
   - ボタンの名前が「お気に入り」（英語は「Favorite」）。未ログインではハートが無い。
@@ -269,12 +269,12 @@ description: "Task list for F4 居酒屋"
 
 ### Implementation for User Story 3
 
-- [ ] T042 [US3] `app/lib/favorites.server.ts` に `addFavorite(db, userId, izakayaId, now)` と `removeFavorite(db, userId, favoriteId)` を作る（data-model.md の 3 の文のまま。`NOT EXISTS` と `ON CONFLICT` の両方）。T039 を通す。
-- [ ] T043 [US3] お気に入りの経路を作る `app/routes/favorites.tsx`・`app/routes/favorite.tsx`（research.md R-09）と、`app/routes.ts` に `favorites`・`favorites/:id`（`caseSensitive`）を足す。
+- [X] T042 [US3] `app/lib/favorites.server.ts` に `addFavorite(db, userId, izakayaId, now)` と `removeFavorite(db, userId, favoriteId)` を作る（data-model.md の 3 の文のまま。`NOT EXISTS` と `ON CONFLICT` の両方）。T039 を通す。
+- [X] T043 [US3] お気に入りの経路を作る `app/routes/favorites.tsx`・`app/routes/favorite.tsx`（research.md R-09）と、`app/routes.ts` に `favorites`・`favorites/:id`（`caseSensitive`）を足す。
   - loader は 404 を投げ、部品は `null` を返す。action は方法を確かめ、`requireUser(context, request, "/izakayas?locale=<言語>")`、`parseId`、`readLimitedBody`（1,024 バイト）で `inline` を読む。応答は T040 のとおり（JavaScript があるときの 404 は `data(…, { status: 404 })`）。
   - `test/node/routes-config.test.ts` に2つの `caseSensitive` を足す。T040 を通す。
-- [ ] T044 [US3] ハートを作る `app/components/favorite-button.tsx`（contracts/screens.md の「ハート」、research.md S-06）。`<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`、名前は `izakayas.favorite`、lucide のハート（入っていれば塗り）。JavaScript が動いていれば `useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、送っている間は `disabled`、応答の `favoriteId` に合わせ、`notFound` なら `useClientFlash().show({ type: "alert", key: "favorites_not_found" })`。
-- [ ] T045 [US3] ハートを一覧に入れる。先に、`test/favorites-route.test.ts` に「一覧と root の `shouldRevalidate` が、`formAction` が `/favorites` で始まるときに `false`、ほかは今のまま」のテストを足し、失敗することを確かめる（T043 の時点では、まだ通らないため T040 から分けた）。`app/components/izakaya-card.tsx` の差し込み口に、ログイン中だけ `FavoriteButton`（`favoriteId`）。`app/routes/izakayas.tsx` と `app/root.tsx` の `shouldRevalidate` に、`formAction` が `/favorites` で始まるときの `false` を足す（root は、ほかは `defaultShouldRevalidate`）。T041 を通す。
+- [X] T044 [US3] ハートを作る `app/components/favorite-button.tsx`（contracts/screens.md の「ハート」、research.md S-06）。`<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`、名前は `izakayas.favorite`、lucide のハート（入っていれば塗り）。JavaScript が動いていれば `useFetcher` で送り（本文に `inline=1`、解除は `method: "delete"`）、送っている間は `disabled`、応答の `favoriteId` に合わせ、`notFound` なら `useClientFlash().show({ type: "alert", key: "favorites_not_found" })`。
+- [X] T045 [US3] ハートを一覧に入れる。先に、`test/favorites-route.test.ts` に「一覧と root の `shouldRevalidate` が、`formAction` が `/favorites` で始まるときに `false`、ほかは今のまま」のテストを足し、失敗することを確かめる（T043 の時点では、まだ通らないため T040 から分けた）。`app/components/izakaya-card.tsx` の差し込み口に、ログイン中だけ `FavoriteButton`（`favoriteId`）。`app/routes/izakayas.tsx` と `app/root.tsx` の `shouldRevalidate` に、`formAction` が `/favorites` で始まるときの `false` を足す（root は、ほかは `defaultShouldRevalidate`）。T041 を通す。
 
 **Checkpoint**: お気に入りが動く。US1〜US3 の E2E が通る
 

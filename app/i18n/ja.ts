@@ -75,6 +75,8 @@ export const ja = {
       youtube_search: "YouTubeで検索",
     },
     photo_alt: "居酒屋の写真",
+    // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
+    favorite: "お気に入り",
   },
   footer: {
     title: "©西成泥酔旅行",

@@ -1,0 +1,68 @@
+// ハート（お気に入りの登録・解除のボタン。specs/004-izakaya の contracts/screens.md の「一覧」のハート、research.md S-06・R-09、tasks.md T044）。ログイン中だけ、一覧のカードの差し込み口に入れる。
+// - `<form method="post" action=…>` の中の `<button type="submit" aria-pressed>`。名前は `izakayas.favorite`（入っていても入っていなくても同じ。入っているかは aria-pressed で伝える）。
+//   中身は lucide のハート（入っていれば塗り。色だけに頼らず、塗りと白抜きの形の違いで伝える）
+// - 入っていないとき: `POST /favorites?izakaya_id=<番号>&locale=<言語>`。入っているとき: `POST /favorites/<お気に入りの番号>?locale=<言語>`（JavaScript が無いときの解除）
+// - JavaScript が動いていれば、送信を止めて `useFetcher` で送る（本文に inline=1、解除は method: "delete"）。ページを移らない。送っている間は disabled（続けて押しても1回）。
+//   応答の favoriteId（サーバーの今の状態）にハートを合わせる。notFound（ほかのタブで外していた）なら、警告の知らせ（favorites_not_found）を画面の中で出す
+// - 一覧の loader の値（favoriteId）が変わったとき（条件を変えた・読み直した）は、その値に合わせ直す
+import { Heart } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
+
+import { Button } from "~/components/ui/button";
+import { useLocale, useT, withLocale } from "~/i18n";
+import { useClientFlash } from "~/lib/auth/client-flash";
+import { cn } from "~/lib/utils";
+
+/** お気に入りの action の応答（JavaScript があるとき。inline=1。specs/004-izakaya の data-model.md の 4 `FavoriteResult`） */
+export type FavoriteResult = { favoriteId: number | null; notFound?: true };
+
+export type FavoriteButtonProps = {
+  /** 店の番号 */
+  izakayaId: number;
+  /** お気に入りの番号。入っていなければ null（loader の値） */
+  favoriteId: number | null;
+};
+
+export function FavoriteButton({ izakayaId, favoriteId }: FavoriteButtonProps) {
+  const t = useT();
+  const locale = useLocale();
+  const fetcher = useFetcher<FavoriteResult>();
+  const { show } = useClientFlash();
+  // 今見せている状態（お気に入りの番号。入っていなければ null）
+  const [shownId, setShownId] = useState<number | null>(favoriteId);
+  useEffect(() => setShownId(favoriteId), [favoriteId]);
+
+  // 応答は、送信ごとに1回だけ扱う（idle に戻ったときに見る。結果のオブジェクトは送信ごとに替わる）
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
+    handled.current = fetcher.data;
+    setShownId(fetcher.data.favoriteId);
+    if (fetcher.data.notFound) show({ type: "alert", key: "favorites_not_found" });
+  }, [fetcher.state, fetcher.data, show]);
+
+  const pressed = shownId !== null;
+  const sending = fetcher.state !== "idle";
+  const action = pressed
+    ? withLocale(`/favorites/${shownId}`, locale)
+    : withLocale(`/favorites?izakaya_id=${izakayaId}`, locale);
+
+  return (
+    <form
+      method="post"
+      action={action}
+      onSubmit={(event) => {
+        // JavaScript が動いているときは、ページを移らずに送る。送っている間の押しは、送らない
+        event.preventDefault();
+        if (sending) return;
+        void fetcher.submit({ inline: "1" }, { method: pressed ? "delete" : "post", action });
+      }}
+    >
+      <Button type="submit" variant="outline" size="icon-lg" aria-pressed={pressed} disabled={sending} className="size-10">
+        <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-destructive text-destructive")} />
+        <span className="sr-only">{t.izakayas.favorite}</span>
+      </Button>
+    </form>
+  );
+}

@@ -73,6 +73,8 @@ export const en = {
       youtube_search: "Search on YouTube",
     },
     photo_alt: "Izakaya photo",
+    // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
+    favorite: "Favorite",
   },
   footer: {
     title: "©Nishinari Izakaya Crawl",
