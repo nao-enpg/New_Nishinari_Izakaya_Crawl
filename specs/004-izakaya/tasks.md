@@ -288,14 +288,14 @@ description: "Task list for F4 居酒屋"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T046 [P] [US4] マイページのお気に入りの結合テスト `test/db/profile-favorites.test.ts`（research.md R-10、data-model.md の 3「マイページ」、`favorites.created_at`）。本人の分だけ、`favorites.created_at` の新しい順（同じなら番号の大きい順）、非表示の店・place_id の無い店は出さないが行は残る。
-- [ ] T047 [P] [US4] マイページの loader のテストに足す `test/db/profile-update.test.ts`: loader が `favorites` と `maps` を返す（data-model.md の 4 `ProfileData`）。名前の更新の action は変わらない。
-- [ ] T048 [P] [US4] マイページの E2E に足す `e2e/profile.spec.ts`（spec の US4）。合成のユーザー1で、見出し「お気に入り居酒屋」とカードの並び、非表示の店と place_id の無い店が出ない、カードの店名が詳細へのリンク、ハートが無い、「戻る」がカードの後。新しい人では見出しだけ。英語の画面。
+- [X] T046 [P] [US4] マイページのお気に入りの結合テスト `test/db/profile-favorites.test.ts`（research.md R-10、data-model.md の 3「マイページ」、`favorites.created_at`）。本人の分だけ、`favorites.created_at` の新しい順（同じなら番号の大きい順）、非表示の店・place_id の無い店は出さないが行は残る。
+- [X] T047 [P] [US4] マイページの loader のテストに足す `test/db/profile-update.test.ts`: loader が `favorites` と `maps` を返す（data-model.md の 4 `ProfileData`）。名前の更新の action は変わらない。
+- [X] T048 [P] [US4] マイページの E2E に足す `e2e/profile.spec.ts`（spec の US4）。合成のユーザー1で、見出し「お気に入り居酒屋」とカードの並び、非表示の店と place_id の無い店が出ない、カードの店名が詳細へのリンク、ハートが無い、「戻る」がカードの後。新しい人では見出しだけ。英語の画面。
 
 ### Implementation for User Story 4
 
-- [ ] T049 [US4] `app/lib/favorites.server.ts` に `listProfileFavorites(db, userId)` を足す（data-model.md の 3 の文のまま）。T046 を通す。
-- [ ] T050 [US4] `app/routes/profile.tsx` の loader に `favorites` と `maps` を足し、名前の枠の下に見出しとカード（`IzakayaCard`、ハート無し、1〜3列）を出し、「戻る」（`profiles.show.back`）を最後に移す（contracts/screens.md の「マイページ」、research.md S-04）。T047・T048 を通す。
+- [X] T049 [US4] `app/lib/favorites.server.ts` に `listProfileFavorites(db, userId)` を足す（data-model.md の 3 の文のまま）。T046 を通す。
+- [X] T050 [US4] `app/routes/profile.tsx` の loader に `favorites` と `maps` を足し、名前の枠の下に見出しとカード（`IzakayaCard`、ハート無し、1〜3列）を出し、「戻る」（`profiles.show.back`）を最後に移す（contracts/screens.md の「マイページ」、research.md S-04）。T047・T048 を通す。
 
 **Checkpoint**: マイページにお気に入りが出る。US1〜US4 の E2E が通る
 

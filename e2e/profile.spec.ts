@@ -5,8 +5,9 @@
 // JavaScript を切った context は、JavaScript の動く context でログインした後、その Cookie を新しい context に入れて使う。
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
+import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
   login: string;
@@ -19,6 +20,8 @@ interface Texts {
   success: string;
   failure: string;
   loginHeading: string;
+  favoriteIzakaya: string;
+  favorite: string;
 }
 
 const TEXTS: Record<Locale, Texts> = {
@@ -33,6 +36,8 @@ const TEXTS: Record<Locale, Texts> = {
     success: "プロフィールを更新しました",
     failure: "プロフィールの更新に失敗しました",
     loginHeading: "ログイン",
+    favoriteIzakaya: "お気に入り居酒屋",
+    favorite: "お気に入り",
   },
   en: {
     login: "Google Login",
@@ -45,6 +50,8 @@ const TEXTS: Record<Locale, Texts> = {
     success: "Profile updated successfully",
     failure: "Failed to update profile",
     loginHeading: "Log in",
+    favoriteIzakaya: "Favorite Izakayas",
+    favorite: "Favorite",
   },
 };
 
@@ -418,5 +425,125 @@ test.describe("未ログインの誘導", () => {
   test("DELETE /profile は 404 のエラーページ", async ({ request, baseURL }) => {
     const response = await request.delete("/profile?locale=ja", { headers: { Origin: new URL(baseURL!).origin } });
     expect(response.status()).toBe(404);
+  });
+});
+
+// ---- お気に入りの店（F4 US4。specs/004-izakaya の spec.md の US4、quickstart.md の 3「マイページ」、contracts/screens.md の「マイページ」、tasks.md T048） ----
+// 合成のユーザー1（LEGACY_GOOGLE_SUB。読むだけ）のお気に入りは、載せている店が作成日時の新しい順に 15・4・1・12。
+// 非表示の店（8）と place_id の無い店（7）の行もあるが、出さない。新しい人（uniqueGoogleSub）はお気に入りが無い。
+
+const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
+const FAVORITE_IDS_NEWEST_FIRST = [15, 4, 1, 12];
+const UNLISTED_FAVORITE_IDS = [8, 7];
+
+function favoriteHeading(page: Page, locale: Locale) {
+  return main(page).getByRole("heading", { level: 2, name: TEXTS[locale].favoriteIzakaya, exact: true });
+}
+
+function favoriteCards(page: Page) {
+  return main(page).getByRole("article");
+}
+
+test.describe("お気に入りの店（US4）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 合成のユーザー1は、見出し「${TEXTS[locale].favoriteIzakaya}」の下に、載せている店のカードが新しい順に並ぶ。載せていない店は出ない`, async ({ page }) => {
+      const texts = TEXTS[locale];
+      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      // 見出しは、名前の枠の後にある（h1 → 名前 → h2）
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
+      await expect(favoriteHeading(page, locale)).toBeVisible();
+      await expect(favoriteCards(page).getByRole("heading", { level: 2 })).toHaveText(FAVORITE_IDS_NEWEST_FIRST.map(nameOf));
+      await expect(favoriteCards(page)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
+      for (const id of UNLISTED_FAVORITE_IDS) await expect(main(page).getByText(nameOf(id), { exact: true })).toHaveCount(0);
+
+      // 見出しは名前より後、最初のカードより前
+      const order = await page.evaluate(
+        ({ nameText, headingText }) => {
+          const main = document.querySelector("main")!;
+          const nameEl = [...main.querySelectorAll("p")].find((el) => el.textContent === nameText)!;
+          const headingEl = [...main.querySelectorAll("h2")].find((el) => el.textContent === headingText && !el.closest("article"))!;
+          const firstCard = main.querySelector("article")!;
+          return {
+            nameBeforeHeading: !!(nameEl.compareDocumentPosition(headingEl) & Node.DOCUMENT_POSITION_FOLLOWING),
+            headingBeforeCard: !!(headingEl.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING),
+          };
+        },
+        { nameText: "合成ユーザー1", headingText: texts.favoriteIzakaya },
+      );
+      expect(order).toEqual({ nameBeforeHeading: true, headingBeforeCard: true });
+    });
+
+    test(`${locale}: カードの店名は詳細へのリンク（言語を保つ）。ハートが無い`, async ({ page }) => {
+      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      for (const id of FAVORITE_IDS_NEWEST_FIRST) {
+        const card = main(page).getByRole("article", { name: nameOf(id), exact: true });
+        await expect(card.getByRole("link", { name: nameOf(id), exact: true })).toHaveAttribute("href", `/izakayas/${id}?locale=${locale}`);
+      }
+      // ハート（お気に入りのボタン）も、送信のフォームも無い
+      await expect(favoriteCards(page).getByRole("button", { name: TEXTS[locale].favorite, exact: true })).toHaveCount(0);
+      await expect(favoriteCards(page).locator("form")).toHaveCount(0);
+
+      // 店名を押すと、詳細へ移る
+      await main(page).getByRole("link", { name: nameOf(15), exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas/15" && url.searchParams.get("locale") === locale);
+    });
+
+    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（画面の最後）にある`, async ({ page }) => {
+      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      const back = main(page).getByRole("link", { name: TEXTS[locale].back, exact: true });
+      await expect(back).toHaveAttribute("href", `/?locale=${locale}`);
+      const after = await page.evaluate((text) => {
+        const main = document.querySelector("main")!;
+        const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === text)!;
+        const cards = [...main.querySelectorAll("article")];
+        const focusable = [...main.querySelectorAll("a, button, input")];
+        return {
+          afterEveryCard: cards.every((card) => !!(card.compareDocumentPosition(backEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          lastFocusable: focusable[focusable.length - 1] === backEl,
+        };
+      }, TEXTS[locale].back);
+      expect(after).toEqual({ afterEveryCard: true, lastFocusable: true });
+    });
+
+    test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
+      await openProfile(page, locale, uniqueGoogleSub(testInfo));
+      await expect(favoriteHeading(page, locale)).toBeVisible();
+      await expect(favoriteCards(page)).toHaveCount(0);
+      await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toBeVisible();
+    });
+  }
+
+  test("新しい人がお気に入りに入れると、マイページの先頭に出る（一覧のハートから）", async ({ page }, testInfo) => {
+    await openProfile(page, "ja", uniqueGoogleSub(testInfo));
+    await expect(favoriteCards(page)).toHaveCount(0);
+
+    await page.goto(withLocaleParam("/izakayas", "ja"));
+    await waitForHydration(page);
+    for (const id of [2, 5]) {
+      const card = page.getByRole("article", { name: nameOf(id), exact: true });
+      await card.getByRole("button", { name: TEXTS.ja.favorite, exact: true }).click();
+      await expect(card.getByRole("button", { name: TEXTS.ja.favorite, exact: true })).toHaveAttribute("aria-pressed", "true");
+    }
+
+    await page.goto(withLocaleParam("/profile", "ja"));
+    await waitForHydration(page);
+    await expect(favoriteCards(page).getByRole("heading", { level: 2 })).toHaveText([nameOf(5), nameOf(2)]);
+  });
+
+  test("マイページの画面のデータ（/profile.data）に、googleSub と載せていない店が入っていない", async ({ page, context }) => {
+    await loginAs(page, "ja", LEGACY_GOOGLE_SUB, "合成ユーザー1");
+    const data = await (await context.request.get("/profile.data?locale=ja")).text();
+    expect(data).toContain(nameOf(15));
+    expect(data).not.toContain(LEGACY_GOOGLE_SUB);
+    for (const id of UNLISTED_FAVORITE_IDS) expect(data).not.toContain(nameOf(id));
   });
 });

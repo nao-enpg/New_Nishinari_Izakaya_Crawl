@@ -52,6 +52,7 @@ export const ja = {
     edit_name: "名前を編集",
     name_label: "名前",
     show: {
+      favorite_izakaya: "お気に入り居酒屋",
       back: "トップページに戻る",
     },
     edit: {

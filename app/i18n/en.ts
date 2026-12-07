@@ -51,6 +51,7 @@ export const en = {
     edit_name: "Edit Name",
     name_label: "Name",
     show: {
+      favorite_izakaya: "Favorite Izakayas",
       back: "Back to Top Page",
     },
     edit: {

@@ -4,7 +4,7 @@
 // 旧ユーザーは、合成データ（scripts/seed/synthetic.ts。synthetic-user-0001〜0003）を入れて使う。
 import { env } from "cloudflare:workers";
 import { RouterContextProvider } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { userContext, type SessionUser } from "../../app/lib/auth/user-context";
 import { toDbDateTime } from "../../app/lib/db-datetime";
@@ -12,6 +12,7 @@ import { flashContext } from "../../app/lib/flash-context";
 import { serializeFlash, type Flash } from "../../app/lib/flash.server";
 import { action, loader } from "../../app/routes/profile";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 
 const ORIGIN = "https://example.com";
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
@@ -440,23 +441,56 @@ describe("方法（R-15）", () => {
   });
 });
 
-describe("loader（SC-005）", () => {
+describe("loader（SC-005。F4 US4 で favorites と maps を足した）", () => {
+  // 一覧・詳細の loader のテストに倣い、MAPS_* を上書きして確かめる（手元の .dev.vars の値に左右されないように）
+  const mutableEnv = env as unknown as Record<string, string | undefined>;
+  const MAPS_KEYS = ["MAPS_BROWSER_KEY", "MAPS_MAP_ID"] as const;
+  const originalMaps = Object.fromEntries(MAPS_KEYS.map((k) => [k, mutableEnv[k]]));
+
+  function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string }): void {
+    for (const key of MAPS_KEYS) {
+      const value = values[key];
+      if (value === undefined) delete mutableEnv[key];
+      else mutableEnv[key] = value;
+    }
+  }
+
+  beforeEach(() => setMapsEnv({}));
+  afterEach(() => setMapsEnv(originalMaps as { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string }));
+
   function runLoader(path: string, user: SessionUser | null): unknown {
     return (loader as (args: unknown) => unknown)({ request: new Request(`${ORIGIN}${path}`), context: contextWith(user), params: {} });
   }
 
-  it("ログイン中は { name } だけを返す。番号・Google アカウントの ID・セッション ID を含まない", () => {
-    const data = runLoader("/profile?locale=ja", USER_2);
-    expect(data).toEqual({ name: "合成ユーザー2" });
-    expect(Object.keys(data as object)).toEqual(["name"]);
+  it("ログイン中は { name, favorites, maps } だけを返す。番号（ユーザー）・Google アカウントの ID・セッション ID を含まない", async () => {
+    const data = await runLoader("/profile?locale=ja", USER_2);
+    expect(data).toEqual({ name: "合成ユーザー2", favorites: [], maps: null });
+    expect(Object.keys(data as object)).toEqual(["name", "favorites", "maps"]);
     const text = JSON.stringify(data);
     expect(text).not.toContain("synthetic-user");
-    expect(text).not.toContain('"id"');
+    expect(text).not.toContain("user_id");
   });
 
-  it("未ログインは 302 で /login へ（戻り先は要求のパスとクエリ）", () => {
+  it("お気に入りは、本人の載せている店だけを、新しい順に { favoriteId, id, name, placeId } で返す（合成のユーザー1）", async () => {
+    const user1: SessionUser = { id: 1, name: "合成ユーザー1" };
+    const data = (await runLoader("/profile?locale=ja", user1)) as { favorites: { favoriteId: number; id: number; name: string; placeId: string }[] };
+    expect(data.favorites.map((f) => f.id)).toEqual([15, 4, 1, 12]);
+    expect(data.favorites[0]).toEqual({ favoriteId: 5, id: 15, name: SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === 15)!.name, placeId: "synthetic-place-0015" });
+    // 他人のお気に入りは入らない
+    const other = (await runLoader("/profile?locale=ja", USER_2)) as { favorites: unknown[] };
+    expect(other.favorites).toEqual([]);
+  });
+
+  it("maps は { browserKey } だけ（Map ID は返さない）。キーが無ければ null", async () => {
+    setMapsEnv({ MAPS_BROWSER_KEY: "synthetic-maps-key", MAPS_MAP_ID: "synthetic-map-id" });
+    expect(((await runLoader("/profile", USER_2)) as { maps: unknown }).maps).toEqual({ browserKey: "synthetic-maps-key" });
+    setMapsEnv({ MAPS_MAP_ID: "synthetic-map-id" });
+    expect(((await runLoader("/profile", USER_2)) as { maps: unknown }).maps).toBeNull();
+  });
+
+  it("未ログインは 302 で /login へ（戻り先は要求のパスとクエリ）。お気に入りは読まない", async () => {
     try {
-      runLoader("/profile?locale=en", null);
+      await runLoader("/profile?locale=en", null);
     } catch (thrown) {
       const response = thrown as Response;
       expect(response.status).toBe(302);
