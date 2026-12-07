@@ -36,6 +36,15 @@ export const ja = {
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
   },
+  // /login の画面の文言（新しい文言。実装の中で出した文案で、Nao の承認待ち。tasks.md T059）
+  login: {
+    // 文案（Nao の承認待ち。tasks.md T059）
+    heading: "ログイン",
+    // 文案（Nao の承認待ち。tasks.md T059）
+    description: "Googleアカウントでログインします。旧サイトで使っていたアカウントなら、そのまま引き継げます。",
+    // 文案（Nao の承認待ち。tasks.md T059）
+    noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
+  },
   footer: {
     title: "©西成泥酔旅行",
     contact: "お問い合わせ",

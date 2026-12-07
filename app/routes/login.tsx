@@ -1,0 +1,43 @@
+// ログインの画面（`/login`。specs/003-auth-mypage の contracts/screens.md の「ログインの画面」、contracts/http.md、research.md R-10・R-12、FR-004・FR-033、tasks.md T057）。
+// - ログイン済みなら、画面を出さずに戻り先（確かめた return_to か、その言語のトップ）へ 302 で移す
+// - 未ログインなら、見出し・短い説明・「Googleログイン」のボタン。ボタンは画面が動き出すまで押せない（disabled）。
+//   JavaScript が無いときは <noscript> で、JavaScript が要る旨を案内する
+// - 押した後はヘッダーと同じ流れ（app/components/login-button.tsx）。戻り先は loader が確かめた値。ここに action は無い（GET 以外は 404）
+// - 写真の上の枠には半透明の地を敷く（research.md R-06）
+import { redirect } from "react-router";
+
+import type { Route } from "./+types/login";
+import { LoginPageButton } from "~/components/login-button";
+import { PhotoBackground } from "~/components/photo-background";
+import { getLocale, useT } from "~/i18n";
+import { resolveReturnTo, sanitizeReturnTo, topPath } from "~/lib/auth/return-to";
+import { userContext } from "~/lib/auth/user-context";
+
+export function loader({ request, context }: Route.LoaderArgs) {
+  const url = new URL(request.url);
+  const locale = getLocale(url);
+  const returnTo = url.searchParams.get("return_to");
+  if (context.get(userContext) !== null) {
+    throw redirect(resolveReturnTo(returnTo, url.origin, locale), 302);
+  }
+  return { returnTo: sanitizeReturnTo(returnTo, url.origin) ?? topPath(locale) };
+}
+
+export default function Login({ loaderData }: Route.ComponentProps) {
+  const t = useT();
+  return (
+    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+      <PhotoBackground />
+      <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-center text-photo-foreground shadow-lg md:p-8">
+        <h1 className="text-2xl font-bold">{t.login.heading}</h1>
+        <p>{t.login.description}</p>
+        <div className="flex justify-center">
+          <LoginPageButton returnTo={loaderData.returnTo} />
+        </div>
+        <noscript>
+          <p className="font-bold">{t.login.noscript}</p>
+        </noscript>
+      </div>
+    </main>
+  );
+}

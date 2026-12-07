@@ -2,7 +2,7 @@
 // テスト用ログイン（E2E のビルドだけ）で、ヘッダーのボタンから、本物と同じ共有の流れを通ってログインする。Google にも Firebase にも届かない。
 // 旧ユーザーは合成データの synthetic-user-0001（読むだけ。名前を変えない）。新しい人は、テストごとに一意の googleSub を使う（並べて動くため）。
 // ボタンを押す前に、画面が動き出した印（<html data-hydrated>）を待つ。
-// ログアウト（US2、FR-008・FR-009、T051）は、末尾の「ログアウト」。マイページの E2E（T061）は、この後の Phase で足す。
+// ログアウト（US2、FR-008・FR-009、T051）は「ログアウト」、ログインの画面と旧 URL（US3、T056）は末尾の「/login の画面」ほか。マイページの E2E（T061）は、この後の Phase で足す。
 import type { Browser, Page } from "@playwright/test";
 
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
@@ -409,4 +409,144 @@ test.describe("ログアウト", () => {
     const response = await request.get("/logout");
     expect(response.status()).toBe(404);
   });
+});
+
+// ---- ログインの画面と旧 URL（US3。T056。contracts/http.md「経路の一覧」、contracts/screens.md「ログインの画面」、research.md R-11・R-12） ----
+
+const LOGIN_PAGE: Record<Locale, { heading: string; description: string; noscript: string }> = {
+  ja: {
+    heading: "ログイン",
+    description: "Googleアカウントでログインします。旧サイトで使っていたアカウントなら、そのまま引き継げます。",
+    noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
+  },
+  en: {
+    heading: "Log in",
+    description: "Log in with your Google account. If you used the previous version of this site, you can keep your account.",
+    noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
+  },
+};
+
+const NOT_FOUND_TITLE = "ページが見つかりません";
+const NOT_FOUND_TITLE_EN = "Page not found";
+
+/** /login の画面の中の「Googleログイン」のボタン（ヘッダーのリンクとは別） */
+function pageButton(page: Page, locale: Locale) {
+  return page.getByRole("main").getByRole("button", { name: TEXTS[locale].login });
+}
+
+function loginUrl(locale: Locale, returnTo: string): string {
+  return `/login?locale=${locale}&return_to=${encodeURIComponent(returnTo)}`;
+}
+
+test.describe("旧 URL /oauth/google", () => {
+  test("/oauth/google?locale=en は 302 で /login?locale=en（ほかのクエリは捨てる）", async ({ request }) => {
+    const response = await request.get("/oauth/google?locale=en&foo=1", { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers()["location"]).toBe("/login?locale=en");
+  });
+
+  test("言語が無ければ ja", async ({ request }) => {
+    const response = await request.get("/oauth/google", { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers()["location"]).toBe("/login?locale=ja");
+  });
+
+  test("ブラウザで開くと、英語のログインの画面になる", async ({ page }) => {
+    await page.goto("/oauth/google?locale=en");
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.search === "?locale=en");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(LOGIN_PAGE.en.heading);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+});
+
+test.describe("/login の画面", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 見出し・説明・ボタンが出る`, async ({ page }) => {
+      await open(page, "/login", { locale });
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(LOGIN_PAGE[locale].heading);
+      await expect(page.getByRole("main").getByText(LOGIN_PAGE[locale].description)).toBeVisible();
+      await waitForHydration(page);
+      await expect(pageButton(page, locale)).toBeEnabled();
+    });
+
+    test(`${locale}: ボタンを押すと、return_to の画面に戻り、ヘッダーが「${TEXTS[locale].mypage}」になる（旧ユーザー）`, async ({ page }) => {
+      await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+      const returnTo = withLocaleParam("/contact", locale);
+      await page.goto(loginUrl(locale, returnTo));
+      await waitForHydration(page);
+      await pageButton(page, locale).click();
+      await expectLoggedIn(page, locale);
+      expect(placeOf(page)).toBe(returnTo);
+    });
+  }
+
+  test("return_to が外のサイトなら、トップに戻る", async ({ page }) => {
+    await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await page.goto(loginUrl("ja", "https://evil.example/"));
+    await waitForHydration(page);
+    await pageButton(page, "ja").click();
+    await expectLoggedIn(page, "ja");
+    expect(placeOf(page)).toBe("/?locale=ja");
+  });
+
+  test("失敗（sdk_error）は失敗の知らせが出て、画面は /login のまま。もう一度押せる", async ({ page }) => {
+    await setE2eLogin(page, { result: "sdk_error" });
+    await page.goto(loginUrl("ja", "/contact?locale=ja"));
+    await waitForHydration(page);
+    const button = pageButton(page, "ja");
+    await button.click();
+    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+    await expect(button).toBeEnabled();
+    expect(new URL(page.url()).pathname).toBe("/login");
+  });
+
+  for (const locale of LOCALES) {
+    test(`${locale}: ログイン済みで開くと、画面を出さずに return_to へ移る`, async ({ page, context }) => {
+      await loginAs(page, context, "/", locale, LEGACY_GOOGLE_SUB);
+      const returnTo = withLocaleParam("/contact", locale);
+      await page.goto(loginUrl(locale, returnTo));
+      await expect(page).toHaveURL((url) => url.pathname + url.search === returnTo);
+      await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+    });
+  }
+
+  test("ログイン済みで return_to が無ければ、その言語のトップへ移る", async ({ page, context }) => {
+    await loginAs(page, context, "/contact", "en", LEGACY_GOOGLE_SUB);
+    await page.goto("/login?locale=en");
+    await expect(page).toHaveURL((url) => url.pathname + url.search === "/?locale=en");
+  });
+
+  test("JavaScript が無いと、ボタンは disabled で、<noscript> の案内が見える", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL: baseURL!, javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto("/login?locale=ja");
+      await expect(page.getByRole("main").getByRole("button", { name: TEXTS.ja.login })).toBeDisabled();
+      // getByText は <noscript> の中を読まないので、要素で指す
+      await expect(page.locator("noscript p")).toBeVisible();
+      await expect(page.locator("noscript p")).toHaveText(LOGIN_PAGE.ja.noscript);
+      await expect(page.locator("html[data-hydrated]")).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe("作らない旧 URL と、GET だけの経路（FR-027・FR-034）", () => {
+  for (const path of ["/oauth/callback", "/oauth/twitter", "/users/new", "/users", "/sessions"]) {
+    test(`GET ${path} は 404 のエラーページ`, async ({ page }) => {
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(404);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(NOT_FOUND_TITLE);
+    });
+  }
+
+  for (const path of ["/login", "/login?locale=en", "/oauth/google", "/users", "/sessions", "/oauth/callback"]) {
+    test(`POST ${path} は 404 のエラーページ`, async ({ request, baseURL }) => {
+      const response = await request.post(path, { form: { a: "1" }, headers: { Origin: new URL(baseURL!).origin }, maxRedirects: 0 });
+      expect(response.status()).toBe(404);
+      expect(await response.text()).toContain(path.includes("locale=en") ? NOT_FOUND_TITLE_EN : NOT_FOUND_TITLE);
+    });
+  }
 });

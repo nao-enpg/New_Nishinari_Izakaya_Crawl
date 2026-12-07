@@ -345,16 +345,16 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T055 [P] [US3] `/login` と旧 URL のテストを書く `test/login-route.test.ts`（contracts/http.md の「経路の一覧」、research.md R-11）。loader を直接呼ぶ。
+- [X] T055 [P] [US3] `/login` と旧 URL のテストを書く `test/login-route.test.ts`（contracts/http.md の「経路の一覧」、research.md R-11）。loader を直接呼ぶ。
   - ログインしていなければ 200 の画面。ログイン済みなら 302 で、確かめた `return_to` か `/?locale=<言語>`。
   - `/oauth/google?locale=en` は 302 で `/login?locale=en`（ほかのクエリは捨てる）。
-- [ ] T056 [P] [US3] E2E を足す `e2e/auth.spec.ts`。`/oauth/google?locale=en` → `/login?locale=en`。`/login` の画面から旧ユーザーでログインすると、`return_to` の画面に戻る。`/oauth/callback`・`/oauth/twitter`・`POST /login`・`/users/new`・`/users`・`/sessions` は 404 のエラーページ（FR-027・FR-034）。
+- [X] T056 [P] [US3] E2E を足す `e2e/auth.spec.ts`。`/oauth/google?locale=en` → `/login?locale=en`。`/login` の画面から旧ユーザーでログインすると、`return_to` の画面に戻る。`/oauth/callback`・`/oauth/twitter`・`POST /login`・`/users/new`・`/users`・`/sessions` は 404 のエラーページ（FR-027・FR-034）。
 
 ### Implementation for User Story 3
 
-- [ ] T057 [US3] `/login` と `/oauth/google` を作る `app/routes/login.tsx`・`app/routes/oauth-google.tsx`・`app/routes.ts`（T055 を通す。`caseSensitive: true`。contracts/screens.md の「ログインの画面」、research.md R-12）。
+- [X] T057 [US3] `/login` と `/oauth/google` を作る `app/routes/login.tsx`・`app/routes/oauth-google.tsx`・`app/routes.ts`（T055 を通す。`caseSensitive: true`。contracts/screens.md の「ログインの画面」、research.md R-12）。
   - ボタンは画面が動き出すまで `disabled`。`<noscript>` の案内。押した後はヘッダーと同じ流れ（T039 の `login-button`）。
-- [ ] T058 [US3] `/login` の文言の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `login.*`（見出し、短い説明、JavaScript が要る旨の案内、処理中の表示が要るならその文言）。日本語と英語の文案を報告に並べ、Nao の承認を待つ印をコメントに付ける。
+- [X] T058 [US3] `/login` の文言の文案を出す `app/i18n/ja.ts`・`app/i18n/en.ts` の `login.*`（見出し、短い説明、JavaScript が要る旨の案内、処理中の表示が要るならその文言）。日本語と英語の文案を報告に並べ、Nao の承認を待つ印をコメントに付ける。
 - [ ] T059 （Nao）T058 の `login.*` の文案を承認する（直すところがあれば、Claude が直す）。
 
 **Checkpoint**: ログインの画面と旧 URL がそろった

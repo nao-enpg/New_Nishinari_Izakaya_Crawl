@@ -16,6 +16,8 @@ export default [
   route("contact", "routes/contact.tsx", { caseSensitive: true }),
   route("terms", "routes/terms.tsx", { caseSensitive: true }),
   route("privacy_policy", "routes/privacy-policy.tsx", { caseSensitive: true }),
+  route("login", "routes/login.tsx", { caseSensitive: true }),
+  route("oauth/google", "routes/oauth-google.tsx", { caseSensitive: true }),
   route("__e2e/server-error", "routes/e2e-server-error.tsx", { caseSensitive: true }),
   ...e2eRoutes,
   route("*", "routes/not-found.tsx"),

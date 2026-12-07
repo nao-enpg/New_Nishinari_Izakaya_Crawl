@@ -37,6 +37,14 @@ export const en = {
     locale_ja: "JP",
     locale_en: "EN",
   },
+  login: {
+    // 文案（Nao の承認待ち。tasks.md T059）
+    heading: "Log in",
+    // 文案（Nao の承認待ち。tasks.md T059）
+    description: "Log in with your Google account. If you used the previous version of this site, you can keep your account.",
+    // 文案（Nao の承認待ち。tasks.md T059）
+    noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
+  },
   footer: {
     title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",

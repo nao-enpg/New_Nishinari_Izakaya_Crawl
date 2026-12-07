@@ -3,11 +3,13 @@
 // - JavaScript が動いていれば、押したときにその場で Google ログインを始める（app/lib/auth/login-flow.client.ts）。
 //   修飾キー（Ctrl・⌘・Shift・Alt）つきのクリックと、左以外のボタンは、ふつうのリンクのまま
 // - 処理中は、ロゴの代わりに回る印を出し、押せない状態にする（aria-busy・aria-disabled）。bfcache で戻ったときは、root の App が押せる状態に戻す
+// - /login の画面のボタン（LoginPageButton）は、同じ押す処理と処理中の状態を共有する（押す前に画面が動き出すのを待つ。tasks.md T057）
 // Google のロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 import { LoaderCircle } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
+import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useClientFlash } from "~/lib/auth/client-flash";
 import { getLoginFlow, type LoginFlowStatus } from "~/lib/auth/login-flow.client";
@@ -25,51 +27,92 @@ function getServerSnapshot(): LoginFlowStatus {
   return "idle";
 }
 
-export function LoginButton() {
-  const t = useT();
+/** 押す処理と処理中の状態（ヘッダーのリンクと /login のボタンが共有する） */
+function useLoginStart(): { busy: boolean; start: (returnTo: string) => void } {
   const locale = useLocale();
-  const { pathname, search } = useLocation();
   const data = useRouteLoaderData<typeof loader>("root");
   const firebase = data?.firebase ?? null;
   const { show } = useClientFlash();
   const status = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const busy = status === "busy";
+
+  function start(returnTo: string): void {
+    // 処理中の押し直しは無視する
+    if (busy) return;
+    void getLoginFlow().start({
+      config: firebase,
+      returnTo,
+      locale,
+      onFailure: () => show({ type: "danger", key: "oauth_login_failure" }),
+    });
+  }
+  return { busy, start };
+}
+
+// ロゴ（処理中は回る印）と「Googleログイン」の文字
+function LoginButtonContent({ busy }: { busy: boolean }) {
+  const t = useT();
+  return (
+    <>
+      {busy ? (
+        <LoaderCircle aria-hidden="true" className="size-6 animate-spin p-1 motion-reduce:animate-none" />
+      ) : (
+        <img src="/images/web_dark_rd_na.svg" alt="" width={24} height={24} className="size-6" />
+      )}
+      {t.header.login}
+    </>
+  );
+}
+
+const BUTTON_CLASS = "gap-1.5 pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+
+export function LoginButton() {
+  const locale = useLocale();
+  const { pathname, search } = useLocation();
+  const { busy, start } = useLoginStart();
   const place = pathname + search;
   const href = `/login?locale=${locale}&return_to=${encodeURIComponent(place)}`;
 
   function onClick(event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    // その場で始める。処理中の押し直しも、/login へ移さずに無視する
+    // その場で始める。処理中の押し直しも、/login へ移さずに無視する（start の中で見る）
     event.preventDefault();
-    if (busy) return;
-    void getLoginFlow().start({
-      config: firebase,
-      returnTo: place,
-      locale,
-      onFailure: () => show({ type: "danger", key: "oauth_login_failure" }),
-    });
+    start(place);
   }
 
   return (
-    <Button
-      asChild
-      variant="outline"
-      size="lg"
-      className="gap-1.5 pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50"
-    >
+    <Button asChild variant="outline" size="lg" className={BUTTON_CLASS}>
       <a
         href={href}
         onClick={onClick}
         aria-busy={busy ? "true" : undefined}
         aria-disabled={busy ? "true" : undefined}
       >
-        {busy ? (
-          <LoaderCircle aria-hidden="true" className="size-6 animate-spin p-1 motion-reduce:animate-none" />
-        ) : (
-          <img src="/images/web_dark_rd_na.svg" alt="" width={24} height={24} className="size-6" />
-        )}
-        {t.header.login}
+        <LoginButtonContent busy={busy} />
       </a>
+    </Button>
+  );
+}
+
+/**
+ * /login の画面のボタン（tasks.md T057、contracts/screens.md の「ログインの画面」）。
+ * 画面が動き出すまで押せない（disabled。動き出す前は何も起きないので）。押した後はヘッダーと同じ流れで、戻り先は returnTo（loader が確かめた値）。
+ */
+export function LoginPageButton({ returnTo }: { returnTo: string }) {
+  const hydrated = useHydrated();
+  const { busy, start } = useLoginStart();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      className={BUTTON_CLASS}
+      disabled={!hydrated}
+      onClick={() => start(returnTo)}
+      aria-busy={busy ? "true" : undefined}
+      aria-disabled={busy ? "true" : undefined}
+    >
+      <LoginButtonContent busy={busy} />
     </Button>
   );
 }

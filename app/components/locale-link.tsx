@@ -16,7 +16,7 @@ export function LocaleLink({ to, ...props }: LocaleLinkProps) {
 }
 
 /** ブラウザで動き出したか（最初の描画はサーバーと同じにし、その後で true にする） */
-function useHydrated(): boolean {
+export function useHydrated(): boolean {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   return hydrated;
