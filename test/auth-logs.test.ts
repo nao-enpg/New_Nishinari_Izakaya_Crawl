@@ -221,3 +221,45 @@ describe("中継の要求は、ログの関数を1回も呼ばない（R-18）",
     }
   });
 });
+
+describe("ログアウトの要求のログに、出してはいけない値が無い（FR-003・FR-026・SC-005、tasks.md T049）", () => {
+  const SESSION_ID = "B".repeat(43);
+
+  function logoutRequest(): Request {
+    return new Request(`${SITE}/logout?locale=ja`, {
+      method: "POST",
+      headers: { Origin: SITE, Cookie: `__Host-session=${SESSION_ID}; flash=success:x` },
+    });
+  }
+
+  it("成功: セッション ID・Cookie の値・Cookie の名前が出ず、auth の行は決まった形", async () => {
+    const { response, requestLogs, errorLogs, consoleLines } = await viaHandler(logoutRequest());
+    expect(response.status).toBe(303);
+    const all = [...requestLogs, ...errorLogs, ...consoleLines];
+    expectNoSecrets(all, [SESSION_ID]);
+    const parsed = all.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed.filter((l) => l["type"] === "request")).toHaveLength(1);
+    expect(parsed.find((l) => l["type"] === "request")).toMatchObject({ path: "/logout", status: 303 });
+    expect(parsed.filter((l) => l["type"] === "auth")).toEqual([{ type: "auth", event: "logout", hadSession: false }]);
+  });
+
+  it("D1 の失敗: 303 のまま。D1 のエラーの文（セッション ID を含みうる）は出ない", async () => {
+    const db = {
+      prepare: () => {
+        const fail = () => Promise.reject(new Error(`D1_ERROR: SECRET_D1_MESSAGE ${SESSION_ID}`));
+        const statement = { bind: () => statement, first: fail, run: fail, all: fail, raw: fail };
+        return statement;
+      },
+      batch: async () => {
+        throw new Error(`D1_ERROR: SECRET_D1_MESSAGE ${SESSION_ID}`);
+      },
+    } as unknown as HandleRequestOptions["env"]["DB"];
+    const { response, requestLogs, errorLogs, consoleLines } = await viaHandler(logoutRequest(), { db });
+    expect(response.status).toBe(303);
+    const all = [...requestLogs, ...errorLogs, ...consoleLines];
+    expectNoSecrets(all, [SESSION_ID]);
+    expect(all.join("\n")).not.toContain("SECRET_D1_MESSAGE");
+    expect(errorLogs).toHaveLength(1);
+    expect(JSON.parse(errorLogs[0]!)).toEqual({ type: "error", path: "/logout", status: 500, name: "Error" });
+  });
+});

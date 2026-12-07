@@ -316,22 +316,22 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T049 [P] [US2] ログアウトのテストを足す `test/session-routes.test.ts`（contracts/http.md の「ログアウト」、research.md R-14、FR-008・FR-009）。
+- [X] T049 [P] [US2] ログアウトのテストを足す `test/session-routes.test.ts`（contracts/http.md の「ログアウト」、research.md R-14、FR-008・FR-009）。
   - POST と DELETE: 303 で `/?locale=<言語>`、`__Host-session` を消す `Set-Cookie` と `flash=success:user_sessions_logout_success` が1つずつ。
   - その要求のセッションの行だけが消え、同じユーザーのほかの端末の行と、ほかのユーザーの行は残る。未ログインでも同じ応答。
   - 延長の要るセッションでログアウトしても、`__Host-session` の `Set-Cookie` は「消す」1つだけ。
   - `GET`・`PUT /logout` は React Router に渡る。`logout` の行の `hadSession`。
-- [ ] T050 [P] [US2] 期限切れのセッションの削除のテストを書く `test/db/session-cleanup.test.ts`（ローカルの D1。contracts/logs-and-jobs.md の「定期の処理」、research.md R-20）。
+- [X] T050 [P] [US2] 期限切れのセッションの削除のテストを書く `test/db/session-cleanup.test.ts`（ローカルの D1。contracts/logs-and-jobs.md の「定期の処理」、research.md R-20）。
   - 期限切れの行だけが消え、期限内の行が残る。1回に 1,000 行まで。
   - `job: "session-cleanup"` の行の形（`ok`・`deleted`・`ms`）。D1 のエラーの文を出さない。
   - `scheduled` で、座標の更新が例外を投げても削除が動き、逆も同じ。
-- [ ] T051 [P] [US2] ログアウトの E2E を足す `e2e/auth.spec.ts`。日本語と英語で、トップに移り「ログアウトしました」／「Logged out」が出る。前の Cookie を送っても未ログイン。ログアウトの後の「戻る」でログイン中の画面が出ない。
+- [X] T051 [P] [US2] ログアウトの E2E を足す `e2e/auth.spec.ts`。日本語と英語で、トップに移り「ログアウトしました」／「Logged out」が出る。前の Cookie を送っても未ログイン。ログアウトの後の「戻る」でログイン中の画面が出ない。
 
 ### Implementation for User Story 2
 
-- [ ] T052 [US2] ログアウトを作る `workers/session-routes.ts`（T049 を通す。POST と DELETE だけ。T025 の削除と T033 の行を使う）。
-- [ ] T053 [P] [US2] 期限切れのセッションの削除を作る `workers/session-cleanup.ts` と `workers/app.ts` の `scheduled`（T050 を通す。座標の更新と削除を順に呼び、それぞれ `try`/`catch`）。
-- [ ] T054 [P] [US2] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `user_sessions_logout_success`）。T051 を流して通ることを確かめる。
+- [X] T052 [US2] ログアウトを作る `workers/session-routes.ts`（T049 を通す。POST と DELETE だけ。T025 の削除と T033 の行を使う）。
+- [X] T053 [P] [US2] 期限切れのセッションの削除を作る `workers/session-cleanup.ts` と `workers/app.ts` の `scheduled`（T050 を通す。座標の更新と削除を順に呼び、それぞれ `try`/`catch`）。
+- [X] T054 [P] [US2] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `user_sessions_logout_success`）。T051 を流して通ることを確かめる。
 
 **Checkpoint**: ログインとログアウトがそろった
 

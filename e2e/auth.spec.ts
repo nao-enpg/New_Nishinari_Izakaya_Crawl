@@ -2,7 +2,7 @@
 // テスト用ログイン（E2E のビルドだけ）で、ヘッダーのボタンから、本物と同じ共有の流れを通ってログインする。Google にも Firebase にも届かない。
 // 旧ユーザーは合成データの synthetic-user-0001（読むだけ。名前を変えない）。新しい人は、テストごとに一意の googleSub を使う（並べて動くため）。
 // ボタンを押す前に、画面が動き出した印（<html data-hydrated>）を待つ。
-// ログアウトの E2E（T051）と、マイページの E2E（T061）は、この後の Phase で足す。
+// ログアウト（US2、FR-008・FR-009、T051）は、末尾の「ログアウト」。マイページの E2E（T061）は、この後の Phase で足す。
 import type { Browser, Page } from "@playwright/test";
 
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
@@ -24,6 +24,7 @@ interface Texts {
   siteName: string;
   success: string;
   failure: string;
+  loggedOut: string;
 }
 
 const TEXTS: Record<Locale, Texts> = {
@@ -34,6 +35,7 @@ const TEXTS: Record<Locale, Texts> = {
     siteName: "西成泥酔旅行",
     success: "Googleアカウントでログインしました",
     failure: "Googleアカウントでのログインに失敗しました",
+    loggedOut: "ログアウトしました",
   },
   en: {
     login: "Google Login",
@@ -42,6 +44,7 @@ const TEXTS: Record<Locale, Texts> = {
     siteName: "Nishinari Izakaya Crawl",
     success: "Logged in with Google account",
     failure: "Failed to log in with Google account",
+    loggedOut: "Logged out",
   },
 };
 
@@ -308,5 +311,102 @@ test.describe("テスト用ログインの口そのもの（E2E のビルド）"
   test("Origin が無い POST は、入口の CSRF の確かめで 403", async ({ request }) => {
     const response = await request.post("/__e2e/login", { data: { googleSub: LEGACY_GOOGLE_SUB, marker: "x" } });
     expect(response.status()).toBe(403);
+  });
+});
+
+// ---- ログアウト（T051。contracts/http.md「ログアウト」、research.md R-14） ----
+
+/** ログインして、ログイン中のヘッダーになるまで待つ。そのときのセッションの Cookie の値を返す */
+async function loginAs(page: Page, context: { cookies(): Promise<{ name: string; value: string }[]> }, path: string, locale: Locale, googleSub: string): Promise<string> {
+  const login = await openForLogin(page, path, locale, { result: "success", googleSub, name: "合成の名前" });
+  await login.click();
+  await expectLoggedIn(page, locale);
+  const session = (await context.cookies()).find((c) => c.name === SESSION_COOKIE);
+  expect(session).toBeDefined();
+  return session!.value;
+}
+
+test.describe("ログアウト", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 「${TEXTS[locale].logout}」でトップに移り、「${TEXTS[locale].loggedOut}」が出て、ヘッダーが「${TEXTS[locale].login}」に戻る。Cookie が消える`, async ({ page, context }) => {
+      await loginAs(page, context, "/contact", locale, LEGACY_GOOGLE_SUB);
+      await waitForHydration(page);
+      await page.getByRole("banner").getByRole("button", { name: TEXTS[locale].logout }).click();
+
+      await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+      await expect(page.getByRole("status").filter({ hasText: TEXTS[locale].loggedOut })).toBeVisible();
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("link", { name: TEXTS[locale].login })).toBeVisible();
+      await expect(header.getByRole("link", { name: TEXTS[locale].mypage })).toHaveCount(0);
+      await expect(header.getByRole("button", { name: TEXTS[locale].logout })).toHaveCount(0);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      expect((await context.cookies()).find((c) => c.name === SESSION_COOKIE)).toBeUndefined();
+    });
+  }
+
+  test("ログアウトした後の Cookie（前のセッション）を新しい context に入れて開いても、「Googleログイン」が出る", async ({ page, context, browser, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    const previous = await loginAs(page, context, "/", "ja", LEGACY_GOOGLE_SUB);
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("button", { name: TEXTS.ja.logout }).click();
+    await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.loggedOut })).toBeVisible();
+
+    const replay = await openIn(browser, origin, previous);
+    await replay.page.goto("/?locale=ja");
+    await expect(replay.page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
+    await expect(replay.page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toHaveCount(0);
+    await replay.context.close();
+  });
+
+  test("ほかの端末のセッションは、ログアウトしても続く", async ({ page, context, browser, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    await loginAs(page, context, "/", "ja", LEGACY_GOOGLE_SUB);
+
+    // 同じユーザーの2つ目の端末（別の context）でもログインする
+    const other = await browser.newContext({ baseURL: origin });
+    await other.route(
+      (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+      (route) => route.abort("blockedbyclient"),
+    );
+    const otherPage = await other.newPage();
+    await loginAs(otherPage, other, "/", "ja", LEGACY_GOOGLE_SUB);
+
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("button", { name: TEXTS.ja.logout }).click();
+    await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.loggedOut })).toBeVisible();
+
+    await otherPage.goto("/?locale=ja");
+    await expect(otherPage.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+    await other.close();
+  });
+
+  test("ログアウトの後に「戻る」で戻っても、ログイン中の画面は出ない（ヘッダーが「Googleログイン」のまま）", async ({ page, context }) => {
+    await loginAs(page, context, "/contact", "ja", LEGACY_GOOGLE_SUB);
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("button", { name: TEXTS.ja.logout }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === "/contact");
+    const header = page.getByRole("banner");
+    await expect(header.getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
+    await expect(header.getByRole("link", { name: TEXTS.ja.mypage })).toHaveCount(0);
+    await expect(header.getByRole("button", { name: TEXTS.ja.logout })).toHaveCount(0);
+  });
+
+  test("未ログインで POST /logout を送っても、303 でトップへ移り、Cookie の消去とフラッシュが付く", async ({ request, baseURL }) => {
+    const response = await request.post("/logout?locale=en", { headers: { Origin: new URL(baseURL!).origin }, maxRedirects: 0 });
+    expect(response.status()).toBe(303);
+    expect(response.headers()["location"]).toBe("/?locale=en");
+    const setCookies = (await response.headersArray()).filter((h) => h.name.toLowerCase() === "set-cookie").map((h) => h.value);
+    expect(setCookies).toHaveLength(2);
+    expect(setCookies[0]).toMatch(/^__Host-session=; .*Max-Age=0$/);
+    expect(setCookies[1]).toMatch(/^flash=success:user_sessions_logout_success;/);
+  });
+
+  test("GET /logout は 404 のエラーページ", async ({ request }) => {
+    const response = await request.get("/logout");
+    expect(response.status()).toBe(404);
   });
 });

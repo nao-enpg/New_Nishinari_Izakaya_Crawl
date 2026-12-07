@@ -413,3 +413,162 @@ describe("成功（200）", () => {
     expect(await sessionCount()).toBe(1);
   });
 });
+
+// ---- ログアウト（POST・DELETE /logout。contracts/http.md「ログアウト」、research.md R-14、FR-008・FR-009、tasks.md T049） ----
+
+const SESSION_COOKIE_CLEAR = "__Host-session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+const FLASH_LOGOUT = "flash=success:user_sessions_logout_success; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60";
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+
+function logoutRequest(init: { method?: string; path?: string; cookie?: string | null } = {}): Request {
+  const headers: Record<string, string> = {};
+  if (init.cookie !== null && init.cookie !== undefined) headers["Cookie"] = init.cookie;
+  return new Request(`${SITE}${init.path ?? "/logout?locale=ja"}`, { method: init.method ?? "POST", headers });
+}
+
+/** 合成のセッションを直接入れる。期限は「今からの差（ミリ秒）」で決める */
+async function insertSession(userId: number, expiresInMs: number): Promise<{ sessionId: string; idHash: string }> {
+  const sessionId = generateSessionId();
+  const idHash = await hashSessionId(sessionId);
+  await env.DB.prepare(`INSERT INTO "sessions" ("id_hash", "user_id", "created_at", "expires_at") VALUES (?, ?, ?, ?)`)
+    .bind(idHash, userId, toDbDateTime(NOW), toDbDateTime(new Date(NOW.getTime() + expiresInMs)))
+    .run();
+  return { sessionId, idHash };
+}
+
+async function remainingHashes(): Promise<string[]> {
+  return (await env.DB.prepare(`SELECT "id_hash" FROM "sessions" ORDER BY "id_hash"`).all<{ id_hash: string }>()).results.map((r) => r.id_hash);
+}
+
+describe("ログアウト（POST・DELETE /logout）", () => {
+  it.each(["POST", "DELETE"])("%s: 303 で /?locale=<言語>、Cookie を消す Set-Cookie とフラッシュが1つずつ、no-store、本文なし", async (method) => {
+    const { sessionId } = await insertSession(1, 20 * DAY);
+    const { response, logs, errors } = await call(logoutRequest({ method, cookie: `__Host-session=${sessionId}` }));
+    expect(response).not.toBeNull();
+    expect(response!.status).toBe(303);
+    expect(response!.headers.get("location")).toBe("/?locale=ja");
+    expect(response!.headers.get("cache-control")).toBe("no-store");
+    expect(response!.headers.getSetCookie()).toEqual([SESSION_COOKIE_CLEAR, FLASH_LOGOUT]);
+    expect(await response!.text()).toBe("");
+    expect(logs).toEqual([JSON.stringify({ type: "auth", event: "logout", hadSession: true })]);
+    expect(errors).toEqual([]);
+  });
+
+  it("言語: ?locale=en なら /?locale=en。無い・不正なら ja", async () => {
+    const en = await call(logoutRequest({ path: "/logout?locale=en" }));
+    expect(en.response!.headers.get("location")).toBe("/?locale=en");
+    const none = await call(logoutRequest({ path: "/logout" }));
+    expect(none.response!.headers.get("location")).toBe("/?locale=ja");
+    const bad = await call(logoutRequest({ path: "/logout?locale=fr" }));
+    expect(bad.response!.headers.get("location")).toBe("/?locale=ja");
+  });
+
+  it("その要求のセッションの行だけが消え、同じユーザーのほかの端末の行と、ほかのユーザーの行は残る", async () => {
+    const mine = await insertSession(1, 20 * DAY);
+    const otherDevice = await insertSession(1, 10 * DAY);
+    const otherUser = await insertSession(2, 10 * DAY);
+    const { response } = await call(logoutRequest({ cookie: `__Host-session=${mine.sessionId}` }));
+    expect(response!.status).toBe(303);
+    const hashes = await remainingHashes();
+    expect(hashes).toHaveLength(2);
+    expect(hashes).not.toContain(mine.idHash);
+    expect(hashes).toContain(otherDevice.idHash);
+    expect(hashes).toContain(otherUser.idHash);
+  });
+
+  it("未ログイン（Cookie が無い）でも同じ応答。D1 に触らず、hadSession: false", async () => {
+    await insertSession(1, 20 * DAY);
+    const statements: string[] = [];
+    const db = {
+      prepare: (query: string) => {
+        statements.push(query);
+        return env.DB.prepare(query);
+      },
+      batch: env.DB.batch.bind(env.DB),
+    } as unknown as SessionRouteOptions["db"];
+    const { response, logs } = await call(logoutRequest(), { db });
+    expect(response!.status).toBe(303);
+    expect(response!.headers.get("location")).toBe("/?locale=ja");
+    expect(response!.headers.getSetCookie()).toEqual([SESSION_COOKIE_CLEAR, FLASH_LOGOUT]);
+    expect(statements).toEqual([]);
+    expect(await sessionCount()).toBe(1);
+    expect(logs).toEqual([JSON.stringify({ type: "auth", event: "logout", hadSession: false })]);
+  });
+
+  it("形の違う Cookie・D1 に無いセッション ID でも同じ応答。D1 の行は変わらず、hadSession: false", async () => {
+    await insertSession(1, 20 * DAY);
+    for (const cookie of ["__Host-session=short", `__Host-session=${generateSessionId()}`]) {
+      const { response, logs } = await call(logoutRequest({ cookie }));
+      expect(response!.status).toBe(303);
+      expect(response!.headers.getSetCookie()).toEqual([SESSION_COOKIE_CLEAR, FLASH_LOGOUT]);
+      expect(logs).toEqual([JSON.stringify({ type: "auth", event: "logout", hadSession: false })]);
+    }
+    expect(await sessionCount()).toBe(1);
+  });
+
+  it("期限切れのセッションの行は消すが、hadSession: false", async () => {
+    const expired = await insertSession(1, -HOUR);
+    const { response, logs } = await call(logoutRequest({ cookie: `__Host-session=${expired.sessionId}` }));
+    expect(response!.status).toBe(303);
+    expect(await sessionCount()).toBe(0);
+    expect(logs).toEqual([JSON.stringify({ type: "auth", event: "logout", hadSession: false })]);
+  });
+
+  it("延長の要るセッション（残り 20 日未満）でログアウトしても、__Host-session の Set-Cookie は「消す」1つだけ", async () => {
+    const nearExpiry = await insertSession(1, 3 * DAY);
+    const { response } = await call(logoutRequest({ cookie: `__Host-session=${nearExpiry.sessionId}` }));
+    const sessionLines = response!.headers.getSetCookie().filter((line) => line.startsWith("__Host-session="));
+    expect(sessionLines).toEqual([SESSION_COOKIE_CLEAR]);
+    expect(await sessionCount()).toBe(0);
+  });
+
+  it("Firebase の設定が無い環境でもログアウトできる", async () => {
+    const { sessionId } = await insertSession(1, 20 * DAY);
+    const { response } = await call(logoutRequest({ cookie: `__Host-session=${sessionId}` }), { firebase: null });
+    expect(response!.status).toBe(303);
+    expect(response!.headers.getSetCookie()).toEqual([SESSION_COOKIE_CLEAR, FLASH_LOGOUT]);
+    expect(await sessionCount()).toBe(0);
+  });
+
+  it("GET・PUT・PATCH・HEAD /logout は null（React Router に渡る）。D1 の行は変わらない", async () => {
+    const { sessionId } = await insertSession(1, 20 * DAY);
+    for (const method of ["GET", "PUT", "PATCH", "HEAD"]) {
+      const { response, logs } = await call(logoutRequest({ method, cookie: `__Host-session=${sessionId}` }));
+      expect(response, method).toBeNull();
+      expect(logs, method).toEqual([]);
+    }
+    expect(await sessionCount()).toBe(1);
+  });
+
+  it("別の URL の POST は当たらない", async () => {
+    for (const path of ["/logout/x", "/logouts", "/auth/logout"]) {
+      const { response } = await call(logoutRequest({ path }));
+      expect(response, path).toBeNull();
+    }
+  });
+
+  it("D1 の失敗: 応答は成功と同じ（303 と2つの Cookie）。type: error の行を1行出し、D1 のエラーの文は出さず、auth の行は出さない", async () => {
+    const { sessionId } = await insertSession(1, 20 * DAY);
+    const message = `D1_ERROR: SECRET_D1_MESSAGE near ${sessionId}`;
+    const failingDb = {
+      prepare: () => {
+        const fail = () => Promise.reject(new Error(message));
+        const statement = { bind: () => statement, first: fail, run: fail, all: fail, raw: fail };
+        return statement;
+      },
+      batch: async () => {
+        throw new Error(message);
+      },
+    } as unknown as SessionRouteOptions["db"];
+    const { response, logs, errors } = await call(logoutRequest({ cookie: `__Host-session=${sessionId}` }), { db: failingDb });
+    expect(response!.status).toBe(303);
+    expect(response!.headers.get("location")).toBe("/?locale=ja");
+    expect(response!.headers.getSetCookie()).toEqual([SESSION_COOKIE_CLEAR, FLASH_LOGOUT]);
+    expect(logs).toEqual([]);
+    expect(errors).toHaveLength(1);
+    expect(JSON.parse(errors[0]!)).toEqual({ type: "error", path: "/logout", status: 500, name: "Error" });
+    expect(errors[0]).not.toContain("SECRET_D1_MESSAGE");
+    expect(errors[0]).not.toContain(sessionId);
+  });
+});

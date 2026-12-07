@@ -66,6 +66,7 @@ export const en = {
     messages: {
       oauth_login_success: "Logged in with Google account",
       oauth_login_failure: "Failed to log in with Google account",
+      user_sessions_logout_success: "Logged out",
     },
   },
 } satisfies Messages;

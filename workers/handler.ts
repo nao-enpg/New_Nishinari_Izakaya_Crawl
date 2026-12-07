@@ -49,8 +49,9 @@ export async function handleRequest(request: Request, options: HandleRequestOpti
   }
 
   if (!response) {
-    // 4. 入口の口（workers/session-routes.ts）。今は POST /auth/session（Firebase の設定があるとき）。当たらなければ null で、5 に渡す。
-    //    応答は 6 を通す。root の middleware は通らない（Cookie を重ねない）。POST・DELETE /logout は US2 で足す。
+    // 4. 入口の口（workers/session-routes.ts）。POST /auth/session（Firebase の設定があるとき）と、POST・DELETE /logout（設定が無くても）。
+    //    当たらなければ null で、5 に渡す（GET /logout などは経路が無く、404 のエラーページ）。
+    //    応答は 6 を通す。root の middleware は通らない（Cookie を重ねない）。
     //    口の中で失敗を捕まえているが、想定外の例外が出ても、D1 のエラーの文を出さない行（buildDetaillessErrorLog）で 500 にする。
     try {
       response = await handleSessionRoute(request, {

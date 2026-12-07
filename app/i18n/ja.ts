@@ -70,6 +70,7 @@ export const ja = {
     messages: {
       oauth_login_success: "Googleアカウントでログインしました",
       oauth_login_failure: "Googleアカウントでのログインに失敗しました",
+      user_sessions_logout_success: "ログアウトしました",
     },
   },
 } as const;
