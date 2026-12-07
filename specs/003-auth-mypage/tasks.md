@@ -369,31 +369,31 @@ description: "Task list for F3 認証とマイページ"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T060 [P] [US4] 名前の更新のテストを書く `test/db/profile-update.test.ts`（ローカルの D1。contracts/http.md の「名前の更新」のテーブル、research.md R-15、FR-015〜FR-018、SC-003）。action を直接呼ぶ。
+- [X] T060 [P] [US4] 名前の更新のテストを書く `test/db/profile-update.test.ts`（ローカルの D1。contracts/http.md の「名前の更新」のテーブル、research.md R-15、FR-015〜FR-018、SC-003）。action を直接呼ぶ。
   - 本人の行の `name` と `updated_at` だけが変わる。フォームに他人の番号を足しても、他人の行は変わらない。未ログインでは 302 で、D1 は変わらない。
   - 空・空白だけ・51 書記素・値が無いときは 422 で、D1 は変わらない（ふつうの POST と `inline=1` の両方の形）。
   - 成功: ふつうの POST は 303 で `/profile?locale=<言語>`、`inline=1` は 200 `{ ok: true }`。どちらも `flash=success:profiles_update_success`。
   - POST・PATCH・PUT は受け、DELETE は 404。
   - loader のデータは `{ name }` だけで、番号・Google アカウントの ID・セッション ID を含まない（SC-005）。
   - （読んでいないフラッシュのある要求で成功したときに `flash` の `Set-Cookie` が1つだけになることは、middleware を通るので T021 で確かめる。）
-- [ ] T061 [P] [US4] マイページの E2E を書く `e2e/profile.spec.ts`（quickstart の 4。テストごとに一意の `googleSub`）。
+- [X] T061 [P] [US4] マイページの E2E を書く `e2e/profile.spec.ts`（quickstart の 4。テストごとに一意の `googleSub`）。
   - その場の編集を3回続けて、3回とも名前が変わり、知らせが出て、履歴が増えない（SC-007）。
   - 空・51 書記素は失敗の知らせで、入力欄が入力した値のまま残る。失敗してから直して送ると、入力欄が閉じ、成功の知らせだけが出る。
   - JavaScript を切った `/profile/edit` から名前を変えると、`/profile` に移り、名前が変わり、知らせが出る。
   - JavaScript が動く `/profile/edit` で空の名前を送ると、422 で入力した値のフォームと失敗の知らせが出る（フォームは `reloadDocument`。T064）。
   - 日本語と英語の文言（`profiles.*`）。
   - マイページの `.data`（`/profile.data?locale=ja`）と HTML に、使った `googleSub` と `__Host-session` の値が入っていない（SC-005。T043 は、マイページができる前なのでトップの HTML と `/_.data` で確かめた）。
-- [ ] T062 [US4] 誘導の E2E を足す `e2e/profile.spec.ts`（US3 の受け入れシナリオ）。未ログインで `/profile?locale=en`・`/profile/edit?locale=en` を開くと英語の `/login` に移り、ログインすると開こうとした画面に戻る。
+- [X] T062 [US4] 誘導の E2E を足す `e2e/profile.spec.ts`（US3 の受け入れシナリオ）。未ログインで `/profile?locale=en`・`/profile/edit?locale=en` を開くと英語の `/login` に移り、ログインすると開こうとした画面に戻る。
 
 ### Implementation for User Story 4
 
-- [ ] T063 [US4] マイページと名前の更新を作る `app/routes/profile.tsx`（T060 を通す。contracts/screens.md の「マイページ」、research.md R-15）。
+- [X] T063 [US4] マイページと名前の更新を作る `app/routes/profile.tsx`（T060 を通す。contracts/screens.md の「マイページ」、research.md R-15）。
   - loader: `requireUser`。名前を返す。
   - action: `requireUser`（戻り先は `/profile?locale=<言語>`）。`user[name]` と `inline` だけを読む。T013 で検証し、`UPDATE users SET name = ?, updated_at = ? WHERE id = ?` の1文（`env.DB`。data-model.md の `users.name`・`users.updated_at`）。0 行なら未ログインとして誘導する。
   - 画面: 「名前を編集」で入力欄と「更新」を出す（`useFetcher`、隠しの値 `inline=1`、送信中は押せない）。`{ ok: true }` で閉じ、ブラウザ側の失敗の知らせを消す。422 でブラウザ側の失敗の知らせ。JavaScript が無いときは「名前を編集」が `/profile/edit?locale=<言語>` へのリンクとして動く。入力欄に `maxlength` を付けない。
   - ふつうの POST の 422 は、`flashContext` に失敗の知らせを入れ、入力した値の入ったフォームを出す。
-- [ ] T064 [US4] 名前の編集の画面を作る `app/routes/profile-edit.tsx` と `app/routes.ts`（`profile` と `profile/edit`、`caseSensitive: true`。contracts/screens.md の「名前の編集の画面」）。フォームは `<Form method="post" action="/profile?locale=<言語>" reloadDocument>`（JavaScript が動いていても、ふつうの POST で送り、422 の画面に失敗の知らせを出すため。`flashContext` はページ全体の要求でだけ画面に届く）。
-- [ ] T065 [P] [US4] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `profiles_update_success`・`profiles_update_danger`、5 の `profiles.profile`・`profiles.edit_name`・`profiles.show.back`・`profiles.edit.submit`）。名前の入力欄の読み上げの見出しが要るなら、その文案を報告に出す（Nao の承認は T072）。T061・T062 を流して通ることを確かめる。
+- [X] T064 [US4] 名前の編集の画面を作る `app/routes/profile-edit.tsx` と `app/routes.ts`（`profile` と `profile/edit`、`caseSensitive: true`。contracts/screens.md の「名前の編集の画面」）。フォームは `<Form method="post" action="/profile?locale=<言語>" reloadDocument>`（JavaScript が動いていても、ふつうの POST で送り、422 の画面に失敗の知らせを出すため。`flashContext` はページ全体の要求でだけ画面に届く）。
+- [X] T065 [P] [US4] 文言を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 4 の `profiles_update_success`・`profiles_update_danger`、5 の `profiles.profile`・`profiles.edit_name`・`profiles.show.back`・`profiles.edit.submit`）。名前の入力欄の読み上げの見出しが要るなら、その文案を報告に出す（Nao の承認は T072）。T061・T062 を流して通ることを確かめる。
 
 **Checkpoint**: マイページがそろい、誘導からログインして戻れる
 

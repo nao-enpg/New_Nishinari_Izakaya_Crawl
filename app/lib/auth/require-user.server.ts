@@ -27,13 +27,10 @@ function screenPathAndSearch(url: URL): string {
 }
 
 /**
- * ログイン中ならユーザーを返す。そうでなければ、ログインの画面への 302 を投げる（`throw` された Response を、React Router が応答にする）。
+ * ログインの画面への 302（`/login?locale=<言語>&return_to=<戻り先>`）を作る。未ログインの誘導と、ユーザーの行が無いときの誘導（名前の更新が 0 行）が使う。
  * returnTo は、状態を変える要求（POST など）で、ログインの後に戻る画面の URL（例 `/profile?locale=en`）。GET・HEAD で渡せば、それを使う。
  */
-export function requireUser(context: Readonly<RouterContextProvider>, request: Request, returnTo?: string): SessionUser {
-  const user = context.get(userContext);
-  if (user) return user;
-
+export function loginRedirect(request: Request, returnTo?: string): Response {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
   const candidate = returnTo ?? (method === "GET" || method === "HEAD" ? screenPathAndSearch(url) : null);
@@ -41,5 +38,15 @@ export function requireUser(context: Readonly<RouterContextProvider>, request: R
 
   let location = `/login?locale=${getLocale(url)}`;
   if (accepted !== null) location += `&return_to=${encodeURIComponent(accepted)}`;
-  throw redirect(location, 302);
+  return redirect(location, 302);
+}
+
+/**
+ * ログイン中ならユーザーを返す。そうでなければ、ログインの画面への 302 を投げる（`throw` された Response を、React Router が応答にする）。
+ * returnTo の意味は loginRedirect と同じ。
+ */
+export function requireUser(context: Readonly<RouterContextProvider>, request: Request, returnTo?: string): SessionUser {
+  const user = context.get(userContext);
+  if (user) return user;
+  throw loginRedirect(request, returnTo);
 }

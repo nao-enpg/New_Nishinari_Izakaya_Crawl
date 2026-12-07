@@ -45,6 +45,18 @@ export const en = {
     // 文案（Nao の承認待ち。tasks.md T059）
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
+  profiles: {
+    profile: "Profile",
+    edit_name: "Edit Name",
+    // 文案（Nao の承認待ち。tasks.md T072）
+    name_label: "Name",
+    show: {
+      back: "Back to Top Page",
+    },
+    edit: {
+      submit: "Update",
+    },
+  },
   footer: {
     title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",
@@ -75,6 +87,8 @@ export const en = {
       oauth_login_success: "Logged in with Google account",
       oauth_login_failure: "Failed to log in with Google account",
       user_sessions_logout_success: "Logged out",
+      profiles_update_success: "Profile updated successfully",
+      profiles_update_danger: "Failed to update profile",
     },
   },
 } satisfies Messages;

@@ -45,6 +45,19 @@ export const ja = {
     // 文案（Nao の承認待ち。tasks.md T059）
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
+  // マイページ（/profile）と名前の編集の画面（/profile/edit）の文言（data-model.md の 5。name_label は新しい文言で、実装の中で出した文案）
+  profiles: {
+    profile: "プロフィール",
+    edit_name: "名前を編集",
+    // 文案（Nao の承認待ち。tasks.md T072）
+    name_label: "名前",
+    show: {
+      back: "トップページに戻る",
+    },
+    edit: {
+      submit: "更新",
+    },
+  },
   footer: {
     title: "©西成泥酔旅行",
     contact: "お問い合わせ",
@@ -80,6 +93,8 @@ export const ja = {
       oauth_login_success: "Googleアカウントでログインしました",
       oauth_login_failure: "Googleアカウントでのログインに失敗しました",
       user_sessions_logout_success: "ログアウトしました",
+      profiles_update_success: "プロフィールを更新しました",
+      profiles_update_danger: "プロフィールの更新に失敗しました",
     },
   },
 } as const;

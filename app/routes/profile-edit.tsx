@@ -1,0 +1,27 @@
+// 名前の編集の画面（`/profile/edit`。specs/003-auth-mypage の contracts/screens.md の「名前の編集の画面」、research.md R-15、FR-014、tasks.md T064）。
+// JavaScript が無いとき用に、名前の入力欄と「更新」だけの画面を出す。送り先は /profile の action（ふつうのフォームの POST）。
+// ここに action は無い（GET 以外は 404）。要ログイン（未ログインは /login へ誘導し、ログインの後にここへ戻る）。
+// 写真の上の枠には半透明の地を敷く（research.md R-06）
+import type { Route } from "./+types/profile-edit";
+import { PhotoBackground } from "~/components/photo-background";
+import { ProfileNameForm } from "~/components/profile-name-form";
+import { useT } from "~/i18n";
+import { requireUser } from "~/lib/auth/require-user.server";
+
+export function loader({ request, context }: Route.LoaderArgs) {
+  const user = requireUser(context, request);
+  return { name: user.name };
+}
+
+export default function ProfileEdit({ loaderData }: Route.ComponentProps) {
+  const t = useT();
+  return (
+    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+      <PhotoBackground />
+      <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
+        <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>
+        <ProfileNameForm defaultName={loaderData.name} />
+      </div>
+    </main>
+  );
+}
