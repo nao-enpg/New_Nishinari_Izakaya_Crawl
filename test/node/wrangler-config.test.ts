@@ -121,7 +121,7 @@ describe("Firebase の設定（vars と secret の置き場）", () => {
 // Maps の設定の置き場（specs/004-izakaya の research.md S-07、data-model.md の 6）。
 // - ブラウザ用キー（MAPS_BROWSER_KEY）は Workers の secret。wrangler.jsonc には書かない（e2e の合成の値だけを置く）
 // - Map ID（MAPS_MAP_ID）は秘密ではないので vars に置く。手元（最上位）は Google の開発用の値、e2e は合成の値
-// - staging と production の MAPS_MAP_ID は、マージの後に足す（tasks.md T067）。今は無い
+// - staging の MAPS_MAP_ID は、Nao が Google Cloud で作った値（tasks.md T067）。production は本番の準備（STATUS.md の T26）で足す。今は無い
 describe("Maps の設定（vars と secret の置き場）", () => {
   it("手元（最上位）の vars の MAPS_MAP_ID は Google の開発用の値 DEMO_MAP_ID", () => {
     expect(envConfig("local").vars?.MAPS_MAP_ID).toBe("DEMO_MAP_ID");
@@ -137,8 +137,13 @@ describe("Maps の設定（vars と secret の置き場）", () => {
     expect(vars?.MAPS_MAP_ID).toBe("e2e-dummy-map-id");
   });
 
-  it.each(["staging", "production"])("%s の vars に MAPS_MAP_ID は、まだ無い（マージの後に足す）", (name) => {
-    expect(envConfig(name).vars ?? {}).not.toHaveProperty("MAPS_MAP_ID");
+  it("staging の vars の MAPS_MAP_ID は、Google Cloud で作った値（開発用の値でも合成の値でもない）", () => {
+    const mapId = envConfig("staging").vars?.MAPS_MAP_ID;
+    expect(mapId).toMatch(/^[0-9a-f]{16,}$/);
+  });
+
+  it("production の vars に MAPS_MAP_ID は、まだ無い（T26 で足す）", () => {
+    expect(envConfig("production").vars ?? {}).not.toHaveProperty("MAPS_MAP_ID");
   });
 });
 
