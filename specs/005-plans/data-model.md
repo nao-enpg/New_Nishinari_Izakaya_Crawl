@@ -17,20 +17,24 @@ F5 は**テーブルも列も足さない**（マイグレーションは無い�
 
 | 関数 | 入力 → 出力 | 決まり |
 | --- | --- | --- |
-| `validatePlanForm(input)` | `{ name, isPublic, description }`（フォームの文字列）→ `{ ok: true, value }` か `{ ok: false, reasons }` | 旅程タイトル: 前後の空白を除き、空なら `blank`、50 書記素を超えたら `name_too_long`（UTF-16 で 1,000 を超えても）。説明: 前後の空白を除き、空なら `null`、500 書記素を超えたら `description_too_long`（UTF-16 で 10,000 を超えても）。公開: `"1"` だけが公開（R-08）。書記素は F3 の `countGraphemes` |
+| `validatePlanForm(input)` | `{ name, isPublic, description }`（フォームの文字列。`isPublic` は `plan[public]` の最後の値）→ `{ ok: true, value }` か `{ ok: false, reasons }` | 旅程タイトル: 前後の空白を除いた値で判定し、空なら `blank`、50 書記素を超えたら `name_too_long`（UTF-16 で 1,000 を超えても）。保存する値は入力どおり（F3 の名前と同じ）。説明: 前後の空白を除いた値が空なら `null`、ほかは入力どおり。500 書記素を超えたら `description_too_long`（UTF-16 で 10,000 を超えても）。公開: `"1"` だけが公開（R-08）。書記素は F3 の `countGraphemes` |
 | `planDisplayName(name)` | `string \| null` → `{ text, untitled }` | `NULL`・空・空白だけ → 「名前なし」の訳語（`untitled: true`）。ほかはそのまま（R-09） |
 | `parseId(value)` | 文字列 → 番号か `null` | F4 の `app/lib/izakaya-search.ts` のものを使う（`^[1-9][0-9]{0,8}$`。S-10） |
-| `parseReorderBody(json, movedId)` | 本文の値 → `{ ok: true, order: number[] }` か `{ ok: false }` | `order` が配列、要素が `parseId` に通る数（JSON の数か数字だけの文字列）、重ならない、1〜200 件、`movedId` を含む（R-05） |
+| `parseReorderBody(json, movedId)` | 本文の値 → `{ ok: true, order: number[] }` か `{ ok: false }` | `order` が配列、要素が `parseId` に通る数（JSON の数か数字だけの文字列）、重ならない、1 件以上（件数の上限は無い。本文の大きさの上限だけ）、`movedId` を含む（R-05） |
 | `moveItem(order, itemId, direction)` | 番号の並び・番号・`"up" \| "down"` → 新しい並びか `null` | 隣と入れ替える。先頭の `up`・最後の `down`・無い番号は `null`（動かさない。D-032） |
 | `moveItemTo(order, activeId, overId)` | ドラッグの結果 → 新しい並び | dnd-kit の `arrayMove` と同じ（同じ番号・無い番号なら元のまま） |
-| `coverPlaceId(items)` | 並び順の店（`{ listed, placeId }`）→ place_id か `null` | 並べた順で、載せている店の1件目（D-016・C-012・C-019）。無ければ `null`（代替の画像。D-017） |
 | `buildXShareUrl({ origin, planId, locale, displayName, message })` | → URL の文字列 | `https://x.com/intent/tweet?text=<名前> <x_message> <origin>/plans/<番号>?locale=<言語>`（R-10） |
 
-- 失敗の種類の型（FR-031）: `PlanFailure = "validation" | "unauthenticated" | "not_found" | "conflict" | "invalid" | "network" | "server"`。サーバーは前の5つを応答や知らせに持ち、ブラウザは通信の失敗（`network`）とサーバーの失敗（`server`）を足して区別する。画面の文言は、今はどれも同じ（F7 で種類ごとにする）。
+- カードの写真の店（並べた順で載せている店の1件目。D-016・C-012・C-019）は、TS の関数にせず、一覧とマイページの文の副問い合わせだけで決める（決まりを二重に持たない）。結合テストで、並べた順・載せていない店を飛ばす・店が無いときの `null` を確かめる。
+- 失敗の種類の型（FR-031）: `PlanFailure = "validation" | "unauthenticated" | "not_found" | "conflict" | "invalid" | "network" | "server"`。サーバーは前の5つと `server` を応答や知らせに持ち（追加の失敗は、選んでいない・番号の形が合わない＝`validation` と、文が0行＝`not_found` を分けて持つ）、ブラウザの並べ替えは `clientAction` で通信の失敗（`network`）とサーバーの失敗（`server`）を区別する。画面の文言は、今はどれも同じ（F7 で種類ごとにする）。
 
 ## 3. 文（`app/lib/plans.server.ts` ほか。どれも `prepare().bind()`。値を文に埋め込まない）
 
+`?me`・`?plan` などの名前は、この文書で読みやすくするための書き方。**D1 は `?NNN`（番号つき）と `?`（番号なし）しか使えない**ので、実装では `?1`・`?2`… の番号にし、同じ値は同じ番号を何度使ってもよい。使う番号は 1 から飛ばさない（飛ばすと D1 が失敗する。F4 の `favorites.server.ts` の注意）。
+
 `?me` はログイン中のユーザーの番号（`requireUser` か userContext の結果だけ）。
+
+0/1 の扱い: 文が返す `mine`・`listed`・`is_public` は数（0 か 1）なので、loader で真偽に直す。公開は `1`・`0` で bind する（F2 の取り込みと同じ）。
 
 ### 一覧（R10。FR-001・FR-002）
 
@@ -76,7 +80,7 @@ WHERE id = ?id AND user_id = ?me
 ```
 
 - 変えた行が 0 なら 404（他人の旅程表・無い旅程表。存在を明かさない）。
-- 編集の画面（R14）と更新の前の確かめは `SELECT id, name, is_public, description FROM plans WHERE id = ?id AND user_id = ?me`（無ければ 404）。
+- 編集の画面（R14）と更新の前の確かめは `SELECT id, name, is_public, description FROM plans WHERE id = ?id AND user_id = ?me`（無ければ 404）。更新の前に読むのは、検証の失敗（422）より先に 404 を返すため（research.md R-01）。書く文も持ち主の条件を持つ（R-03）。
 
 ### 削除（R16。FR-020）
 
@@ -93,7 +97,7 @@ WHERE p.id = ?plan AND p.user_id = ?me AND i.id = ?izakaya AND i.hidden = 0 AND 
 RETURNING id
 ```
 
-- 1文。返った行が無ければ失敗（旅程表を選んでいない・他人の旅程表・無い旅程表・無い店・載せていない店。どれも同じ応答。S-05）。同じ店でも、もう1件として最後に入る。
+- 1文。返った行が無ければ失敗（他人の旅程表・無い旅程表・無い店・載せていない店。種類は `not_found`）。旅程表を選んでいない・番号の形が合わないときは、文を流さずに失敗（種類は `validation`）。どれも同じ応答（S-05）。同じ店でも、もう1件として最後に入る。
 
 ### 店を外す（R18。FR-014）
 
@@ -118,11 +122,12 @@ WHERE plan_id = (SELECT pi.plan_id FROM plan_items pi JOIN plans p ON p.id = pi.
 
 - `?order` は確かめた番号の配列を JSON にした文字列（`parseReorderBody` の結果を `JSON.stringify`）。
 - 変えた行の数が `order` の件数と同じなら成功。0 なら、続けて `SELECT 1 FROM plan_items pi JOIN plans p ON p.id = pi.plan_id WHERE pi.id = ?moved AND p.user_id = ?me` を読み、行が無ければ 404、あれば 409（組が合わない）。
-- 1文なので、途中で止まって一部だけ書き換わることは無い（`batch()` は要らない。巻き戻しのテストは、文が失敗したときに位置が変わらないことを確かめる）。
+- 1文なので、途中で止まって一部だけ書き換わることは無い（`batch()` は要らない。巻き戻しのテストは、一時的なトリガーで文を失敗させ、位置が変わらないことを確かめる。research.md R-04）。
+- D1 の失敗（例外）は action が捕まえ、500 `{ ok: false, error: "server" }` を返す（contracts/http.md）。
 
 ### マイページの旅程表（FR-023）
 
-F4 の `listProfileFavorites` と同じ `batch()` に、次の1文を足す:
+F4 の `listProfileFavorites`（今は1文）の文と、次の1文を1つの `batch()` にする（`favorites.server.ts` を、文を返す形にも使えるよう直す）:
 
 ```sql
 SELECT p.id, p.name, (…一覧と同じ cover_place_id の副問い合わせ…) AS cover_place_id
@@ -142,9 +147,11 @@ SELECT id, name FROM plans WHERE user_id = ?me ORDER BY created_at DESC, id DESC
 | 画面 | 値 |
 | --- | --- |
 | 旅程表一覧 `/plans` | `plans: { id, name: string \| null, mine: boolean, coverPlaceId: string \| null }[]`、`isLoggedIn`、`maps: { browserKey } \| null` |
-| 作成 `/plans/new` | なし（要ログインの確かめだけ）。action の失敗: `{ values: { name, isPublic, description }, reasons }` |
+| 作成 `/plans/new` | なし（要ログインの確かめだけ） |
+| 一覧 `/plans` の action の失敗（422） | `{ failure: "validation", values: { name, isPublic, description }, reasons }`。一覧の部品は、これがあるとき作成のフォームを描く（research.md R-01） |
 | 詳細 `/plans/:id` | `plan: { id, name, description, isPublic, mine }`、`items: { id, izakayaId, name, listed, placeId: string \| null }[]`、`maps` |
-| 編集 `/plans/:id/edit` | `plan: { id, name, isPublic, description }`。action の失敗は作成と同じ形 |
+| 詳細 `/plans/:id` の action の失敗（422） | 作成と同じ形。詳細の部品は、これがあるとき編集のフォームを描く |
+| 編集 `/plans/:id/edit` | `plan: { id, name, isPublic, description }` |
 | マイページ `/profile` | F4 の値に `plans: { id, name, coverPlaceId }[]` を足す |
 | 居酒屋一覧 `/izakayas` | F4 の値に `plans: { id, name }[]`（ログイン中だけ。未ログインは空の配列）を足す。店ごとには足さない |
 
@@ -184,7 +191,9 @@ SELECT id, name FROM plans WHERE user_id = ?me ORDER BY created_at DESC, id DESC
 | `plans_reorder_danger`（danger。ブラウザ側） | 案を出す（D-018） | 案を出す |
 | `plans_create_danger`・`plans_update_danger`（danger。画面の中） | 案を出す（D-015） | 案を出す |
 
-新しい文言（実装の中で日英の案を出し、Nao が承認。research.md R-14）: `plans.untitled`（「名前なし」）、`plans.show.unavailable`（「今は見られない店」）、`plans.show.move_up`・`move_down`（「上へ」「下へ」）、`plans.show.moved`（動かした知らせ。店名と位置を入れる関数の訳語）、`plans.form.name_hint`・`description_hint`（決まりの説明）。
+新しい文言（実装の中で日英の案を出し、Nao が承認。research.md R-14）: `plans.untitled`（「名前なし」）、`plans.show.unavailable`（「今は見られない店」）、`plans.show.move_up`・`move_down`（「上へ」「下へ」）、`plans.show.position`（「n 番目」。読み上げの名前だけに使う。関数の訳語）、`plans.show.moved`（動かした知らせ。店名と位置を入れる関数の訳語）、`plans.form.name_hint`・`description_hint`（決まりの説明）。
+
+- `plans.show.description` は、dnd-kit の `screenReaderInstructions.draggable` にも使う（research.md S-01）。
 
 - 現行の訳語の値は `docs/legacy/source/locales/` から写した。
 
@@ -195,9 +204,11 @@ SELECT id, name FROM plans WHERE user_id = ?me ORDER BY created_at DESC, id DESC
 | `order` | 部品の状態 | 画面の順（旅程表の店の番号の並び） |
 | `confirmed` | 部品の状態（`useRef`） | サーバーが受け付けた最後の順 |
 | `pending` | 部品の状態（`useRef`） | 保存中に並べ替えたときの、次に送る順（最後の1つだけ） |
-| 読み上げの知らせ | 部品の状態 | 動かした後の「店名を n 番目に…」 |
+| 読み上げの知らせ | 部品の状態 | 動かした後の「店名を n 番目に…」（同じ文が続いても読まれるよう、いったん空にしてから入れる） |
+| `source` | 部品の状態 | `order`・`confirmed` を作ったときの loader の `items`。描画の中で今の `items` と違えば、`order`・`confirmed` を作り直し、`pending` を捨てる（店を外した後・409 の読み直しの後。F4 の居酒屋一覧の `source === shops` の形。research.md R-06） |
 
 - ブラウザの保存（`localStorage` など）は使わない。
+- 保存の要求の結果（`fetcher.data`）は `{ ok: true }` か `{ ok: false, error: PlanFailure }`（`clientAction` が通信の失敗とサーバーの失敗も同じ形に直す）。
 
 ## 7. 合成データ（手元の D1。`scripts/seed`）
 
