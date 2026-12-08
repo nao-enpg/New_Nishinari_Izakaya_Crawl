@@ -13,57 +13,14 @@
 // レポート（DatasetReport）は件数と番号だけで、名前やメールアドレスを入れない（ログに出してよい）。
 
 import { extractCid } from "./google-maps-url.ts";
+import type { Dataset, DatasetReport, LegacySourceTable } from "./dataset-types.ts";
 import type { LegacyExport, LegacyTable } from "./legacy-export.ts";
 
-export type Dataset = {
-  users: {
-    id: number;
-    name: string;
-    email: string;
-    googleSub: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }[];
-  tags: { id: number; name: string; sortOrder: number; createdAt: string; updatedAt: string }[];
-  izakayas: {
-    id: number;
-    name: string;
-    description: string | null;
-    /** 旧「Google Mapで見る」の URL（残すかは C-004 で決める） */
-    legacyUrl: string | null;
-    /** 保存済みリストとの突き合わせ（match-takeout.ts）と、place_id の照合に使う */
-    cid: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }[];
-  izakayaTags: { izakayaId: number; tagId: number }[];
-  plans: {
-    id: number;
-    userId: number;
-    name: string | null;
-    isPublic: boolean;
-    description: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }[];
-  planItems: { id: number; planId: number; izakayaId: number; position: number; createdAt: string; updatedAt: string }[];
-  favorites: { id: number; userId: number; izakayaId: number; createdAt: string }[];
-};
+export type { Dataset, DatasetReport } from "./dataset-types.ts";
 
-type NextIdTable = "users" | "izakayas" | "tags" | "plans" | "planItems" | "favorites";
-
-export type DatasetReport = {
-  source: Record<Exclude<LegacyTable, "sequences">, number>;
-  output: Record<keyof Dataset, number>;
-  /** 移さなかった行の数（理由ごと） */
-  dropped: Record<string, number>;
-  /** 値を補ったり直したりした行の数（理由ごと） */
-  adjusted: Record<string, number>;
-  /** 新しい行の番号の振り始め（旧番号の最大値とシーケンスの値の大きい方 + 1） */
-  nextIds: Record<NextIdTable, number>;
-  /** 確認が要ること（番号だけ） */
-  warnings: string[];
-};
+// dataset-types.ts の旧 DB のテーブルの名前が、書き出しのテーブル（シーケンスを除く）と同じであることを型で確かめる
+type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export const LEGACY_SOURCE_TABLES_MATCH: SameKeys<Exclude<LegacyTable, "sequences">, LegacySourceTable> = true;
 
 export function buildDataset(src: LegacyExport): { dataset: Dataset; report: DatasetReport } {
   const dropped: Record<string, number> = {};
@@ -228,7 +185,7 @@ export function buildDataset(src: LegacyExport): { dataset: Dataset; report: Dat
   }
 
   const sequence = new Map(src.sequences.map((s) => [s.table_name, s.last_value ?? 0]));
-  const nextId = (table: Exclude<LegacyTable, "sequences">) =>
+  const nextId = (table: LegacySourceTable) =>
     Math.max(sequence.get(table) ?? 0, ...src[table].map((r) => r.id), 0) + 1;
 
   const dataset: Dataset = { users, tags, izakayas, izakayaTags, plans, planItems, favorites };

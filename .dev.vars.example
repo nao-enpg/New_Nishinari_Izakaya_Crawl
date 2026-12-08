@@ -1,0 +1,14 @@
+# 手元で `pnpm dev` を動かすときの secret の例。.dev.vars という名前で写して値を入れる（.dev.vars は git が無視する）。
+# 値は無くてよい（無ければ、座標の定期の更新は古い座標を消すだけで終わる）。
+PLACES_SERVER_KEY=
+
+# Firebase の Web API キー（Google ログインで使う。specs/003-auth-mypage の data-model.md の 8）。
+# staging と本番では Workers の secret として入れる（wrangler.jsonc には書かない）。
+# 手元（wrangler.jsonc の最上位）には FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN が無く、3つがそろわないので、
+# ここに入れてもログインは動かない（ログインの口と中継は 404、ボタンは失敗の知らせ）。値は空のままでよい。
+FIREBASE_API_KEY=
+
+# Maps のブラウザ用キー（一覧の地図と店の写真で使う。specs/004-izakaya の data-model.md の 6）。
+# HTTP リファラーを localhost だけに制限した、開発用のキーを入れる。staging と本番では Workers の secret として入れる（wrangler.jsonc には書かない）。
+# 値は空のままでよい（空なら、写真の部品と地図の場所が表示を落とすだけで、ページは動く）。
+MAPS_BROWSER_KEY=

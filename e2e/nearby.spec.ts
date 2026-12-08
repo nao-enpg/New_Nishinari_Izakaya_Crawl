@@ -1,0 +1,564 @@
+// 現在地から近い10件（specs/004-izakaya の spec.md の US6、research.md R-04・S-01・S-02、contracts/screens.md の「一覧」「近い10件」、
+// contracts/http.md の「一覧の画面の中の移動」、contracts/google.md の「位置情報」、quickstart.md の 3「近い10件」、tasks.md T054）。
+// - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
+// - 店名・タグ・座標は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに店の値を書かない）
+// - 現在地は合成の座標（POSITION）。Playwright の context.setGeolocation で渡す。この座標が、要求の URL・本文・履歴・保存・ログ・Cookie のどこにも無いことを確かめる
+// - 期待の店は、app/lib/nearby.ts の selectNearest（単体テスト済みの純粋な関数）で作る
+// - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
+import type { BrowserContext, ConsoleMessage, Page, Request } from "@playwright/test";
+
+import { selectNearest } from "../app/lib/nearby.ts";
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { countPageViews, expect, open, test, type Locale } from "./fixtures";
+import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+
+const TEXTS: Record<
+  Locale,
+  { nearby: string; showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string; unsupported: string; failed: string }
+> = {
+  ja: {
+    nearby: "現在地から近い10件を表示",
+    showMap: "Googleマップを表示",
+    hideMap: "Googleマップを隠す",
+    searchByTags: "タグで検索する",
+    searchByName: "店名で検索する",
+    search: "検索",
+    unsupported: "このブラウザは位置情報に対応していません",
+    failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
+  },
+  en: {
+    nearby: "Show 10 Nearby from Current Location",
+    showMap: "Show Google Map",
+    hideMap: "Hide Google Map",
+    searchByTags: "Search by Tags",
+    searchByName: "Search by Name",
+    search: "Search",
+    unsupported: "Geolocation is not supported by this browser.",
+    failed: "Could not get your current location. Please allow location access.",
+  },
+};
+
+/** 合成の現在地（実在の場所ではない。西成区のあたりの架空の点。ほかの値に紛れない桁数にする） */
+const POSITION = { lat: 34.64567, lng: 135.49876 };
+/** 要求・保存・ログのどこにも入ってはいけない文字（座標の値。URL エンコードしても同じ） */
+const FORBIDDEN_STRINGS = ["34.64567", "135.49876"];
+
+// ---- 合成データから決める期待の値 ------------------------------------------------------------
+
+const DATASET = SYNTHETIC_SEED_DATASET;
+const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
+  .map((e) => e.izakayaId)
+  .sort((a, b) => a - b);
+
+const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
+const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
+const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
+const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+
+/** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
+const hasValidLocation = (id: number): boolean => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)?.location;
+  return location !== null && location !== undefined && location.age !== "over30";
+};
+const locationOf = (id: number): { lat: number; lng: number } => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.location!;
+  return { lat: location.lat, lng: location.lng };
+};
+const markerIds = (ids: number[]): number[] => ids.filter(hasValidLocation);
+
+/** 表示中の結果（表示順の店の番号）から、近い順に 10 件の店の番号を選ぶ */
+const nearestIds = (ids: number[]): number[] =>
+  selectNearest(
+    markerIds(ids).map((id) => ({ id, location: locationOf(id) })),
+    POSITION,
+    10,
+  ).map((shop) => shop.id);
+
+/** 偽の Google が記録するピンの形（名前順にそろえる） */
+const expectedMarkers = (ids: number[]) =>
+  markerIds(ids)
+    .map((id) => ({ title: nameOf(id), ...locationOf(id) }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+// タグの確かめに使う 1 つ（合成データでは、タグ 1 は載せている店のうち 5 店。有効な座標のある店は 4 店だけ）
+const TAG_A = 1;
+const TAG_A_VALID_COUNT = 4;
+
+// ---- 画面と記録の部品 --------------------------------------------------------------------------
+
+type E2eGoogle = { maps: number; markers: { title: string; lat: number; lng: number }[] };
+
+/** 偽の Google の記録のコピー */
+function google(page: Page): Promise<E2eGoogle> {
+  return page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { __e2eGoogle: E2eGoogle }).__e2eGoogle)) as E2eGoogle);
+}
+const sortedMarkers = (record: E2eGoogle) => [...record.markers].sort((a, b) => a.title.localeCompare(b.title));
+
+const cards = (page: Page) => page.getByRole("article");
+const cardHeadings = (page: Page) => page.getByRole("article").getByRole("heading", { level: 2 });
+const nearbyButton = (page: Page, locale: Locale = "ja") => page.getByRole("button", { name: TEXTS[locale].nearby, exact: true });
+const mapButton = (page: Page, locale: Locale = "ja", state: "show" | "hide" = "show") =>
+  page.getByRole("button", { name: state === "show" ? TEXTS[locale].showMap : TEXTS[locale].hideMap, exact: true });
+const mapFrame = (page: Page) => page.getByTestId("map");
+
+function listPath(params: [string, string][] = [], locale: Locale = "ja"): string {
+  const query = new URLSearchParams(params);
+  query.set("locale", locale);
+  return `/izakayas?${query.toString()}`;
+}
+
+/** 一覧を開き、画面が動き出すのを待つ */
+async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
+  await open(page, listPath(params, locale));
+  await waitForHydration(page);
+}
+
+/** 位置情報の権限を与え、合成の現在地にする */
+async function allowGeolocation(context: BrowserContext): Promise<void> {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: POSITION.lat, longitude: POSITION.lng });
+}
+
+/** getCurrentPosition を遅らせ、渡された options を window.__geoOptions に記録する（取っている間の aria-busy を確かめるため） */
+async function delayGeolocation(page: Page, delayMs: number): Promise<void> {
+  await page.addInitScript((delay) => {
+    const geolocation = navigator.geolocation;
+    const original = geolocation.getCurrentPosition.bind(geolocation);
+    const calls: unknown[] = [];
+    (window as unknown as { __geoOptions: unknown[] }).__geoOptions = calls;
+    geolocation.getCurrentPosition = (success, failure, options) => {
+      calls.push(options ?? null);
+      setTimeout(() => original(success, failure, options), delay);
+    };
+  }, delayMs);
+}
+
+/** すべての要求（URL と本文）と、console の出力を記録する */
+function record(page: Page) {
+  const requests: { method: string; url: string; body: string }[] = [];
+  const consoleTexts: string[] = [];
+  const onRequest = (request: Request) => {
+    requests.push({ method: request.method(), url: request.url(), body: request.postData() ?? "" });
+  };
+  const onConsole = (message: ConsoleMessage) => {
+    consoleTexts.push(message.text());
+  };
+  page.on("request", onRequest);
+  page.on("console", onConsole);
+  return {
+    requests,
+    consoleTexts,
+    /** 記録を空にする（これ以降の分だけを見る） */
+    reset() {
+      requests.length = 0;
+    },
+    /** .data の要求（画面のデータの要求）だけ */
+    dataRequests: () => requests.filter((r) => new URL(r.url).pathname.endsWith(".data")),
+    /** 一覧の loader を含む .data の要求（`_routes` が無い〈全部〉か、一覧の経路を含む） */
+    listLoaderRequests: () =>
+      requests.filter((r) => {
+        const url = new URL(r.url);
+        if (!url.pathname.endsWith(".data")) return false;
+        const routes = url.searchParams.get("_routes");
+        return routes === null || routes.split(",").some((route) => route.includes("izakayas"));
+      }),
+  };
+}
+
+/** 現在地の値が、要求の URL・本文にも、console の出力にも無い */
+function expectNoCoordinates(recorded: ReturnType<typeof record>): void {
+  for (const request of recorded.requests) {
+    for (const value of FORBIDDEN_STRINGS) {
+      expect(request.url, `要求の URL に座標がある: ${request.method}`).not.toContain(value);
+      expect(request.body, `要求の本文に座標がある: ${request.method}`).not.toContain(value);
+    }
+  }
+  for (const text of recorded.consoleTexts) for (const value of FORBIDDEN_STRINGS) expect(text).not.toContain(value);
+}
+
+/** history.state・localStorage・sessionStorage・Cookie に、現在地の値が無い（history.state は「近い10件」の印だけ） */
+async function expectNoStoredCoordinates(page: Page, context: BrowserContext, expectNearbyMark: boolean): Promise<void> {
+  const stored = await page.evaluate(() => ({
+    history: JSON.stringify(window.history.state),
+    local: JSON.stringify({ ...window.localStorage }),
+    session: JSON.stringify({ ...window.sessionStorage }),
+    historyState: window.history.state as { usr?: unknown } | null,
+  }));
+  for (const value of FORBIDDEN_STRINGS) {
+    expect(stored.history).not.toContain(value);
+    expect(stored.local).not.toContain(value);
+    expect(stored.session).not.toContain(value);
+  }
+  // 履歴の状態に入るのは、「近い10件」の印だけ（React Router の usr に入る）
+  expect(stored.historyState?.usr ?? null).toEqual(expectNearbyMark ? { nearby: true } : null);
+  const cookies = JSON.stringify(await context.cookies());
+  for (const value of FORBIDDEN_STRINGS) expect(cookies).not.toContain(value);
+}
+
+/** 偽の Google が立てたピンが、今の期待に合う */
+async function expectMarkers(page: Page, ids: number[]): Promise<void> {
+  await expect.poll(async () => sortedMarkers(await google(page))).toEqual(expectedMarkers(ids));
+}
+
+async function expectCards(page: Page, ids: number[]): Promise<void> {
+  await expect(cardHeadings(page)).toHaveText(ids.map(nameOf));
+}
+
+/** 近い10件を押し、結果を待つ */
+async function pressNearby(page: Page, expectedIds: number[], locale: Locale = "ja"): Promise<void> {
+  await nearbyButton(page, locale).click();
+  await expectCards(page, expectedIds);
+}
+
+// ---- 前提 ---------------------------------------------------------------------------------------
+
+test.describe("合成データの前提", () => {
+  test("有効な座標の店は 11 以上、タグ 1 の有効な座標の店は 2〜9 店", () => {
+    expect(markerIds(LISTED_IDS).length).toBeGreaterThanOrEqual(11);
+    expect(markerIds(idsWithTags(TAG_A))).toHaveLength(TAG_A_VALID_COUNT);
+    expect(TAG_A_VALID_COUNT).toBeGreaterThanOrEqual(2);
+    expect(TAG_A_VALID_COUNT).toBeLessThanOrEqual(9);
+  });
+});
+
+// ---- 操作の列とボタン ---------------------------------------------------------------------------
+
+test.describe("ボタン", () => {
+  test("地図のボタンと同じ行にあり、画面が動き出した後に使える", async ({ page }) => {
+    await openList(page);
+    await expect(nearbyButton(page)).toBeEnabled();
+    // 同じ行（同じ親）に並ぶ
+    const row = page.locator("div").filter({ has: mapButton(page) }).filter({ has: nearbyButton(page) }).last();
+    await expect(row.getByRole("button")).toHaveCount(2);
+    await expect(nearbyButton(page)).not.toHaveAttribute("aria-busy", "true");
+  });
+
+  test("画面が動き出すまで（JavaScript を止めた画面）、ボタンは disabled", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL: baseURL!, javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto(listPath());
+      await expect(nearbyButton(page)).toBeDisabled();
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+// ---- 近い10件を出す -----------------------------------------------------------------------------
+
+test.describe("近い10件を出す", () => {
+  test("条件なしで押すと、ちょうど 10 件が近い順に出る。取っている間は aria-busy で、options は決まりのとおり", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await delayGeolocation(page, 600);
+    await openList(page);
+    await expectCards(page, LISTED_IDS);
+
+    await nearbyButton(page).click();
+    await expect(nearbyButton(page)).toHaveAttribute("aria-busy", "true");
+    // 取っている間の 2 回目の押しは、取り直さない
+    await nearbyButton(page).dispatchEvent("click");
+    await expectCards(page, nearestIds(LISTED_IDS));
+    await expect(nearbyButton(page)).not.toHaveAttribute("aria-busy", "true");
+
+    const expected = nearestIds(LISTED_IDS);
+    expect(expected).toHaveLength(10);
+    expect(markerIds(LISTED_IDS).length).toBeGreaterThan(10);
+    await expect(cards(page)).toHaveCount(10);
+    expect(await page.evaluate(() => (window as unknown as { __geoOptions: unknown[] }).__geoOptions)).toEqual([
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+    ]);
+    // 近い10件でも、ほかの条件の欄と選んだタグの印は残る（絞り込み解除は、タグを選んでいないので無い）
+    await expect(page.getByTestId("tag-search")).toBeVisible();
+    await expect(page.getByTestId("name-search")).toBeVisible();
+  });
+
+  test("タグで絞った状態から押すと、その結果の中から近い順に出る。2〜9 店にだけ付いたタグでは、その数だけ", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page, [["q[tags_id_all][]", String(TAG_A)]]);
+    await expectCards(page, idsWithTags(TAG_A));
+    await pressNearby(page, nearestIds(idsWithTags(TAG_A)));
+    await expect(cards(page)).toHaveCount(TAG_A_VALID_COUNT);
+    // 選んだタグの印は残る
+    await page.getByTestId("tag-search").locator("summary").click();
+    await expect(page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("link", { name: "絞り込み解除", exact: true })).toBeVisible();
+  });
+
+  test("タグを選んだ状態に、画面の中の移動で来ても、同じ（条件の結果から選ぶ）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_A));
+    await pressNearby(page, nearestIds(idsWithTags(TAG_A)));
+    await expect(cards(page)).toHaveCount(TAG_A_VALID_COUNT);
+  });
+
+  test("英語の画面でも出る", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page, [], "en");
+    await pressNearby(page, nearestIds(LISTED_IDS), "en");
+  });
+});
+
+// ---- 座標を外に出さない -------------------------------------------------------------------------
+
+test.describe("座標を外に出さない", () => {
+  test("押したときの要求は 0 件（.data も出ない）。URL・本文・履歴・保存・Cookie・console に座標が無い。page_view は増えない", async ({ page, context }) => {
+    await allowGeolocation(context);
+    const recorded = record(page);
+    await openList(page);
+    await expectCards(page, LISTED_IDS);
+    const urlBefore = page.url();
+    const pageViewsBefore = await countPageViews(page);
+    // 押す前の要求（写真のための読み込みなど）が落ち着くのを待ってから、記録を空にする
+    await page.waitForLoadState("networkidle");
+    recorded.reset();
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await page.waitForLoadState("networkidle");
+
+    // 近い10件を押したときの要求は 1 つも無い（サイト内の移動も、loader の呼び直しも無い）
+    expect(recorded.dataRequests()).toEqual([]);
+    expect(recorded.requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([]);
+    // URL は変わらない
+    expect(page.url()).toBe(urlBefore);
+    expect(await countPageViews(page)).toBe(pageViewsBefore);
+    expectNoCoordinates(recorded);
+    await expectNoStoredCoordinates(page, context, true);
+  });
+
+  test("条件の変更・読み直しを含めて、すべての要求の URL と本文に座標が無い", async ({ page, context }) => {
+    await allowGeolocation(context);
+    const recorded = record(page);
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_A));
+    await page.reload();
+    await waitForHydration(page);
+    await expectCards(page, idsWithTags(TAG_A));
+    expect(recorded.requests.length).toBeGreaterThan(0);
+    expectNoCoordinates(recorded);
+    await expectNoStoredCoordinates(page, context, false);
+  });
+});
+
+// ---- 条件の変更・戻る・読み直し ------------------------------------------------------------------
+
+test.describe("条件の変更・戻る・読み直し", () => {
+  test("タグを変えると、ふつうの一覧（表示順）に戻る。近い10件をもう一度出すには、押し直す", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").length === 1);
+    // 新しい条件の、ふつうの一覧（有効な座標の無い店も含めて、表示順）
+    await expectCards(page, idsWithTags(TAG_A));
+    expect(idsWithTags(TAG_A).length).toBeGreaterThan(TAG_A_VALID_COUNT);
+    await expectNoStoredCoordinates(page, context, false);
+
+    await pressNearby(page, nearestIds(idsWithTags(TAG_A)));
+    await expect(cards(page)).toHaveCount(TAG_A_VALID_COUNT);
+  });
+
+  test("店名を検索すると、ふつうの一覧に戻る", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+
+    const word = nameOf(markerIds(LISTED_IDS)[0]!);
+    await page.getByTestId("name-search").locator("summary").click();
+    await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
+    await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));
+    await expectCards(page, LISTED_IDS.filter((id) => nameOf(id).includes(word)));
+  });
+
+  test("「戻る」で近い10件の前の一覧に戻り、一覧の loader を呼ばない。「進む」で近い10件が出る（これも loader を呼ばない）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    const recorded = record(page);
+    await openList(page, [["q[tags_id_all][]", String(TAG_A)]]);
+    await expectCards(page, idsWithTags(TAG_A));
+    await pressNearby(page, nearestIds(idsWithTags(TAG_A)));
+    await page.waitForLoadState("networkidle");
+    recorded.reset();
+
+    await page.goBack();
+    // 近い10件を出す前の一覧（有効な座標の無い店も含む）
+    await expectCards(page, idsWithTags(TAG_A));
+    await page.waitForLoadState("networkidle");
+    expect(recorded.listLoaderRequests()).toEqual([]);
+    await expectNoStoredCoordinates(page, context, false);
+
+    await page.goForward();
+    await expectCards(page, nearestIds(idsWithTags(TAG_A)));
+    await page.waitForLoadState("networkidle");
+    expect(recorded.listLoaderRequests()).toEqual([]);
+    expectNoCoordinates(recorded);
+  });
+
+  test("読み直すと、ふつうの一覧（履歴に印は残っても、現在地はメモリにしか無い）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await page.reload();
+    await waitForHydration(page);
+    await expectCards(page, LISTED_IDS);
+    await expectNoStoredCoordinates(page, context, true);
+  });
+});
+
+// ---- ハート（ログイン中）と「戻る」 ----------------------------------------------------------------
+
+test.describe("ハートの状態は、近い10件を出して「戻る」でも、最後の応答のまま", () => {
+  /** 近い10件に入らない載せている店（座標が無い・古い店か、遠い店） */
+  const OUTSIDE_ID = LISTED_IDS.find((id) => !nearestIds(LISTED_IDS).includes(id))!;
+  const heartOf = (page: Page, id: number) =>
+    page.getByRole("article", { name: nameOf(id), exact: true }).getByRole("button", { name: "お気に入り", exact: true });
+
+  /** 新しい人（お気に入りが無い）でログインして、一覧を開く */
+  async function openListAsNewUser(page: Page, testInfo: Parameters<typeof uniqueGoogleSub>[0]): Promise<void> {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のハート利用者" });
+    await open(page, "/", { locale: "ja" });
+    await waitForHydration(page);
+    await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+    await openList(page);
+  }
+
+  test("近い10件の外の店を登録して近い10件を出し、「戻る」と、その店のハートは入っている（aria-pressed が true）", async ({ page, context }, testInfo) => {
+    await allowGeolocation(context);
+    expect(nearestIds(LISTED_IDS)).not.toContain(OUTSIDE_ID);
+    await openListAsNewUser(page, testInfo);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await expect(page.getByRole("article", { name: nameOf(OUTSIDE_ID), exact: true })).toHaveCount(0);
+    await page.goBack();
+    await expectCards(page, LISTED_IDS);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("入っていた店を外して近い10件を出し、「戻る」と、その店のハートは入っていない（false）。続けて押すと登録できる", async ({ page, context }, testInfo) => {
+    await allowGeolocation(context);
+    await openListAsNewUser(page, testInfo);
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+    // 読み直して、一覧の loader の値を「入っている」にする
+    await page.reload();
+    await waitForHydration(page);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await page.goBack();
+    await expectCards(page, LISTED_IDS);
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
+
+    // 古い番号で解除を送らない（登録の送信になり、入る）
+    await heartOf(page, OUTSIDE_ID).click();
+    await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("alert").filter({ hasText: "お気に入りが見つかりませんでした" })).toHaveCount(0);
+  });
+});
+
+// ---- 地図 ---------------------------------------------------------------------------------------
+
+test.describe("地図を開いているとき", () => {
+  test("ピンが近い10件に合い、地図は1つのまま。「戻る」でもとの結果に合う", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await mapButton(page).click();
+    await expect.poll(async () => (await google(page)).maps).toBe(1);
+    await expectMarkers(page, LISTED_IDS);
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await expectMarkers(page, nearestIds(LISTED_IDS));
+    expect((await google(page)).markers).toHaveLength(10);
+    await expect(mapFrame(page)).toBeVisible();
+    expect((await google(page)).maps).toBe(1);
+
+    await page.goBack();
+    await expectCards(page, LISTED_IDS);
+    await expectMarkers(page, LISTED_IDS);
+    expect((await google(page)).maps).toBe(1);
+  });
+
+  test("近い10件を出した後に地図を開いても、ピンは10件", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await mapButton(page).click();
+    await expect.poll(async () => (await google(page)).maps).toBe(1);
+    await expectMarkers(page, nearestIds(LISTED_IDS));
+  });
+});
+
+// ---- 失敗 ---------------------------------------------------------------------------------------
+
+for (const locale of ["ja", "en"] as const) {
+  test.describe(`失敗の知らせ（${locale}）`, () => {
+    test("位置情報の権限が無い（拒否される）と、geolocation_failed の警告が出て、ページは移らず、一覧もそのまま", async ({ page }) => {
+      // grantPermissions を呼ばない（Chromium は拒否として失敗を返す）
+      await openList(page, [], locale);
+      await expectCards(page, LISTED_IDS);
+      const urlBefore = page.url();
+      const historyBefore = await page.evaluate(() => window.history.length);
+      await page.evaluate(() => {
+        (window as unknown as { __stay?: number }).__stay = 1;
+      });
+
+      await nearbyButton(page, locale).click();
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].failed })).toBeVisible();
+      expect(page.url()).toBe(urlBefore);
+      expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
+      expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
+      await expectCards(page, LISTED_IDS);
+      await expect(nearbyButton(page, locale)).not.toHaveAttribute("aria-busy", "true");
+      await expect(nearbyButton(page, locale)).toBeEnabled();
+    });
+
+    test("navigator.geolocation が無いと、geolocation_unsupported の警告が出て、ページは移らない", async ({ page, context }) => {
+      await allowGeolocation(context);
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "geolocation", { value: undefined, configurable: true });
+      });
+      await openList(page, [], locale);
+      const urlBefore = page.url();
+      const historyBefore = await page.evaluate(() => window.history.length);
+
+      await nearbyButton(page, locale).click();
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].unsupported })).toBeVisible();
+      expect(page.url()).toBe(urlBefore);
+      expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
+      await expectCards(page, LISTED_IDS);
+      await expect(nearbyButton(page, locale)).not.toHaveAttribute("aria-busy", "true");
+    });
+  });
+}
+
+test.describe("失敗の後", () => {
+  test("失敗の知らせは、次にサイトの中で移動すると消える。その後、許可して押せば出る", async ({ page, context }) => {
+    await openList(page);
+    await nearbyButton(page).click();
+    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failed })).toBeVisible();
+
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_A));
+    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failed })).toHaveCount(0);
+
+    await allowGeolocation(context);
+    await pressNearby(page, nearestIds(idsWithTags(TAG_A)));
+  });
+});

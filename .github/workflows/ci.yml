@@ -30,11 +30,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-prisma-versions.mjs
       - run: pnpm exec prisma generate
-      - run: scripts/check-migrations.sh
+      - run: node scripts/check-migrations.ts
       - run: scripts/check-forbidden.sh
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
+      # staging・本番と同じ向きのビルドに、テスト用ログインが入っていないことを確かめる（specs/003-auth-mypage の contracts/test-login.md）
+      - run: CLOUDFLARE_ENV=production pnpm build
+      - run: node scripts/check-build-artifacts.ts
 
   # E2E（specs/001-foundation/research.md R-12）。E2E 用のビルド（CLOUDFLARE_ENV=e2e）を vite preview で動かし、Chromium で開く。
   # 外部（Google Fonts・GA・Google フォーム）への通信はテストの中で止めるか差し替える。失敗したら報告を artifact に残す。
@@ -55,7 +57,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # 手元の D1 にマイグレーションと合成データを入れる（E2E のログインが旧ユーザーを使うため）
+      - run: pnpm db:reset
       - run: pnpm test:e2e
+      # webServer が作った E2E のビルドに、目印の値と口があること（検査が素通りしないことの確かめ。ビルドを2回しない）
+      - run: node scripts/check-build-artifacts.ts --expect-present
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

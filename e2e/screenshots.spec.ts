@@ -4,11 +4,25 @@
 // - それぞれライト／ダーク × 日本語／英語。JPEG で保存する
 // - 保存先は SCREENSHOTS_DIR（既定は specs/001-foundation/screenshots/。後の機能でも使う）
 // - 見た目を正しく撮るため、Google Fonts だけは本物に届ける（届かなければ端末のフォントで撮れる）。GA などほかの外部は止めたまま
-// - 画面に出るのは、サイトの固定の文言だけ（利用者のデータは無い。CLAUDE.md「画面の撮影は合成データで行う」）
+// - F1 の画面に出るのは、サイトの固定の文言だけ（利用者のデータは無い。CLAUDE.md「画面の撮影は合成データで行う」）
+//
+// F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
+// F3 の分だけを F3 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
+//
+// F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
+// 合成データ（pnpm db:reset の後）と偽の Google（app/lib/google/maps-loader.e2e.ts）で撮る。ログイン中の画面は、新しい人（一覧のハート）と合成のユーザー1（マイページのお気に入り。読むだけ）。
+// F4 の分だけを F4 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/004-izakaya/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f4
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { expect, open, test } from "./fixtures";
+import { expect, open, test, type ColorScheme, type Locale } from "./fixtures";
+import { openF3State, type F3State } from "./helpers/f3-screens";
+import { openF4State, type F4State } from "./helpers/f4-screens";
+import { uniqueGoogleSub } from "./helpers/login";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -51,4 +65,115 @@ for (const [device, settings] of Object.entries(DEVICES)) {
       }
     }
   });
+}
+
+// ---- F3（@f3）----
+
+/** アプリ内ブラウザの合成の利用者エージェント（app/lib/auth/in-app-browser.ts の目印 "Twitter" を含む） */
+const IN_APP_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.0";
+
+interface F3Scene {
+  slug: string;
+  state: F3State;
+  /** PC 幅も撮るか（スマホ幅は全部撮る） */
+  desktop: boolean;
+  /** ページ全体でなく、画面の上の部分（ビューポート）だけ撮る（知らせの撮影） */
+  viewportOnly?: boolean;
+  userAgent?: string;
+}
+
+const F3_SCENES: readonly F3Scene[] = [
+  { slug: "header-logged-in", state: "header-logged-in", desktop: true },
+  { slug: "login", state: "login", desktop: false },
+  { slug: "in-app-browser", state: "in-app-browser", desktop: false, userAgent: IN_APP_USER_AGENT },
+  { slug: "in-app-browser-header", state: "in-app-browser-header", desktop: false, userAgent: IN_APP_USER_AGENT },
+  { slug: "profile", state: "profile", desktop: true },
+  { slug: "profile-inline-editing", state: "profile-inline-editing", desktop: false },
+  { slug: "profile-invalid", state: "profile-invalid", desktop: false },
+  { slug: "profile-edit", state: "profile-edit", desktop: false },
+  { slug: "flash-login-success", state: "flash-login-success", desktop: false, viewportOnly: true },
+  { slug: "flash-logout", state: "flash-logout", desktop: false, viewportOnly: true },
+  { slug: "flash-profile-updated", state: "flash-profile-updated", desktop: false, viewportOnly: true },
+];
+
+for (const [device, settings] of Object.entries(DEVICES)) {
+  for (const scene of F3_SCENES) {
+    if (device === "desktop" && !scene.desktop) continue;
+    test.describe(`${device} ${scene.slug}`, () => {
+      test.use({
+        viewport: settings.viewport,
+        deviceScaleFactor: settings.deviceScaleFactor,
+        ...(scene.userAgent ? { userAgent: scene.userAgent } : {}),
+      });
+
+      for (const colorScheme of ["light", "dark"] as const satisfies readonly ColorScheme[]) {
+        for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+          const name = `${scene.slug}-${device}-${colorScheme}-${locale}.jpg`;
+          test(`${name} @f3`, async ({ page }, testInfo) => {
+            await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+            await openF3State(page, scene.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+            await page.waitForLoadState("networkidle");
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({
+              path: join(OUT_DIR, name),
+              type: "jpeg",
+              quality: 70,
+              fullPage: settings.fullPage && !scene.viewportOnly,
+            });
+          });
+        }
+      }
+    });
+  }
+}
+
+// ---- F4（@f4）----
+
+interface F4Scene {
+  slug: string;
+  state: F4State;
+  /** PC 幅も撮るか（スマホ幅は全部撮る） */
+  desktop: boolean;
+  /** ページ全体でなく、画面の上の部分（ビューポート）だけ撮る（位置情報の失敗の知らせ） */
+  viewportOnly?: boolean;
+}
+
+const F4_SCENES: readonly F4Scene[] = [
+  { slug: "list", state: "list", desktop: true },
+  { slug: "list-search", state: "list-search", desktop: true },
+  { slug: "list-map", state: "list-map", desktop: false },
+  { slug: "list-logged-in", state: "list-logged-in", desktop: true },
+  { slug: "nearby", state: "nearby", desktop: false },
+  { slug: "nearby-failed", state: "nearby-failed", desktop: false, viewportOnly: true },
+  { slug: "detail", state: "detail", desktop: true },
+  { slug: "detail-no-description", state: "detail-no-description", desktop: false },
+  { slug: "profile-favorites", state: "profile-favorites", desktop: true },
+];
+
+for (const [device, settings] of Object.entries(DEVICES)) {
+  for (const scene of F4_SCENES) {
+    if (device === "desktop" && !scene.desktop) continue;
+    test.describe(`${device} ${scene.slug}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const colorScheme of ["light", "dark"] as const satisfies readonly ColorScheme[]) {
+        for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+          const name = `${scene.slug}-${device}-${colorScheme}-${locale}.jpg`;
+          test(`${name} @f4`, async ({ page }, testInfo) => {
+            await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+            await openF4State(page, scene.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+            await page.waitForLoadState("networkidle");
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({
+              path: join(OUT_DIR, name),
+              type: "jpeg",
+              quality: 70,
+              fullPage: settings.fullPage && !scene.viewportOnly,
+            });
+          });
+        }
+      }
+    });
+  }
 }

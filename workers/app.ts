@@ -1,8 +1,11 @@
-// Worker の入口。順序と中身は workers/handler.ts（specs/001-foundation/contracts/http.md）。
+// Worker の入口。要求の順序と中身は workers/handler.ts（specs/001-foundation/contracts/http.md）、
+// 定期の処理は workers/location-refresh.ts（座標の更新）と workers/session-cleanup.ts（期限切れのセッションの削除）。
 import { createRequestHandler } from "react-router";
-import { isAuthProxyPath, proxyFirebaseAuth } from "../app/lib/auth/auth-proxy.server";
 
 import { handleRequest } from "./handler";
+import { placesServerKey, refreshLocations } from "./location-refresh";
+import { runScheduledJobs } from "./scheduled";
+import { cleanupExpiredSessions } from "./session-cleanup";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -11,13 +14,14 @@ const requestHandler = createRequestHandler(
 
 export default {
   async fetch(request, env) {
-    // PoC d（poc/staging だけ。main に入れない）: /__/auth/* は React Router に渡さず、Firebase の authDomain へ中継する。
-    // F1 の入口（https への転送・セキュリティヘッダー・要求のログ）より前で返す（中継先のヘッダーを上書きしない。
-    // 中継の URL を要求のログに出さない）。F3 では workers/handler.ts の 2 に移す。
-    // Firebase の設定が無い環境（手元・e2e・本番）では中継せず、F1 と同じく React Router の 404 にする
-    if (env.FIREBASE_AUTH_DOMAIN && isAuthProxyPath(new URL(request.url).pathname)) {
-      return proxyFirebaseAuth(request, { authDomain: env.FIREBASE_AUTH_DOMAIN });
-    }
-    return handleRequest(request, { appEnv: env.APP_ENV, app: (req) => requestHandler(req) });
+    return handleRequest(request, { appEnv: env.APP_ENV, env, app: (req) => requestHandler(req) });
+  },
+  // 定期の処理（staging と本番の Cron。毎時 23 分 UTC）。座標の更新（specs/002-data-migration の contracts/location-refresh.md、research.md R-09）
+  // → 期限切れのセッションの削除（specs/003-auth-mypage の research.md R-20）の順に呼ぶ。片方が失敗しても、もう片方を動かす
+  async scheduled(_controller, env) {
+    await runScheduledJobs([
+      { job: "location-refresh", run: () => refreshLocations({ db: env.DB, apiKey: placesServerKey(env), now: new Date() }) },
+      { job: "session-cleanup", run: () => cleanupExpiredSessions({ db: env.DB, now: new Date() }) },
+    ]);
   },
 } satisfies ExportedHandler<Env>;

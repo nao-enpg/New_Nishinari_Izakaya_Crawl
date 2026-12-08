@@ -88,7 +88,9 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
 - アプリが返す応答に、次のヘッダーを **MUST** 付ける（現行と同じ。external.md「ホスティングと
   セキュリティヘッダー」）: HSTS（2年・サブドメイン込み）、X-Frame-Options: SAMEORIGIN、
   X-Content-Type-Options: nosniff、Referrer-Policy: strict-origin-when-cross-origin。ただし `/__/auth/*` の
-  中継の応答では、中継先のセキュリティヘッダーを上書きしない（技術検証 d）。
+  中継の応答では、中継先のセキュリティヘッダーを上書きしない（技術検証 d）。中継先に Referrer-Policy が
+  無いときは、strict-origin-when-cross-origin の代わりに `no-referrer` を付けてよい（中継の URL のクエリに
+  Google の認可の値が入り、戻った画面の referrer に残らないように。F3 の research.md R-18）。
 - サーバーだけが使う秘密情報（Cloudflare のトークン、旧 DB の接続情報、サーバー用の API キーなど）は、
   GitHub の environment の secret か Workers の secret（手元では、git が無視する `.dev.vars` など）に置く。
   `VITE_` で始まる変数とリポジトリに入れては **MUST NOT**。ブラウザ用の Maps API キーと Firebase の
@@ -236,4 +238,4 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
   plan の Complexity Tracking に理由を書き、関門1で Nao の承認を得る。
 - 守られているかは、plan の Constitution Check、analyze、converge、PR のレビューで確かめる。
 
-**Version**: 1.0.2 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.0.3 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-06

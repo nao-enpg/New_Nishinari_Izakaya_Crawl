@@ -1,0 +1,509 @@
+// 居酒屋の一覧（specs/004-izakaya の spec.md の US1、quickstart.md の 3「一覧」「写真の部品」、contracts/screens.md の「共通」「一覧」、
+// contracts/http.md の R05・「一覧の画面の中の移動」・「入口の 0 番」、contracts/google.md の「写真の部品」「E2E の差し替え」、tasks.md T028）。
+// - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
+// - 店名・タグ名・タグの組・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
+// - ログインはしない（ハートは US3）。合成のユーザー1のお気に入りは変えない
+// - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（サイト内の移動を確かめるため）。JavaScript を止めた context だけは待たない
+import type { Browser, Page } from "@playwright/test";
+
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { expect, open, test, type Locale } from "./fixtures";
+import { waitForHydration } from "./helpers/login";
+
+const TEXTS: Record<Locale, Record<"searchByName" | "hideSearchByName" | "searchByTags" | "hideSearchByTags" | "search" | "clearSearch" | "clearNarrowDown" | "photoAlt", string>> = {
+  ja: {
+    searchByName: "店名で検索する",
+    hideSearchByName: "店名検索を隠す",
+    searchByTags: "タグで検索する",
+    hideSearchByTags: "タグで検索を隠す",
+    search: "検索",
+    clearSearch: "検索解除",
+    clearNarrowDown: "絞り込み解除",
+    photoAlt: "居酒屋の写真",
+  },
+  en: {
+    searchByName: "Search by Name",
+    hideSearchByName: "Hide Name Search",
+    searchByTags: "Search by Tags",
+    hideSearchByTags: "Hide Tag Search",
+    search: "Search",
+    clearSearch: "Clear Search",
+    clearNarrowDown: "Clear Narrow Down",
+    photoAlt: "Izakaya photo",
+  },
+};
+
+// ---- 合成データから決める期待の値 ------------------------------------------------------------
+
+const DATASET = SYNTHETIC_SEED_DATASET;
+const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
+  .map((e) => e.izakayaId)
+  .sort((a, b) => a - b);
+const UNLISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
+
+const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
+const placeIdOf = (id: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId!;
+const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
+const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
+const namesOf = (ids: number[]): string[] => ids.map(nameOf);
+/** 載せている店のうち、指定したタグをすべて持つ店（表示順） */
+const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+
+// タグの確かめに使う2つ（合成データでは、タグ 1 が 5 店、タグ 2 が 8 店、両方を持つ店が 2 店）
+const TAG_A = 1;
+const TAG_B = 2;
+
+// ---- 画面の部品 --------------------------------------------------------------------------------
+
+const cards = (page: Page) => page.getByRole("article");
+const cardHeadings = (page: Page) => page.getByRole("article").getByRole("heading", { level: 2 });
+const nameSearch = (page: Page) => page.getByTestId("name-search");
+const tagSearch = (page: Page) => page.getByTestId("tag-search");
+
+function listPath(params: [string, string][] = [], locale: Locale = "ja"): string {
+  const query = new URLSearchParams(params);
+  query.set("locale", locale);
+  return `/izakayas?${query.toString()}`;
+}
+
+/** 一覧を開き、画面が動き出すのを待つ */
+async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
+  await open(page, listPath(params, locale));
+  await waitForHydration(page);
+}
+
+function currentParams(page: Page): URLSearchParams {
+  return new URL(page.url()).searchParams;
+}
+
+async function expectCards(page: Page, ids: number[]): Promise<void> {
+  await expect(cardHeadings(page)).toHaveText(namesOf(ids));
+}
+
+/** 店名検索の欄を開き、語を入れて「検索」を押す */
+async function searchByName(page: Page, locale: Locale, word: string): Promise<void> {
+  const details = nameSearch(page);
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+  await page.getByRole("textbox", { name: TEXTS[locale].searchByName }).fill(word);
+  await page.getByRole("button", { name: TEXTS[locale].search, exact: true }).click();
+}
+
+async function openTags(page: Page): Promise<void> {
+  const details = tagSearch(page);
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+}
+
+// ---- 一覧 --------------------------------------------------------------------------------------
+
+test.describe("一覧に出る店", () => {
+  test("載せている店だけが表示順に出る（非表示の店・place_id の無い店は出ない）", async ({ page }) => {
+    const response = await open(page, "/izakayas?locale=ja");
+    expect(response?.status()).toBe(200);
+    await expectCards(page, LISTED_IDS);
+    for (const id of UNLISTED_IDS) await expect(page.getByText(nameOf(id), { exact: true })).toHaveCount(0);
+  });
+
+  test("カードは見出し（h2）の中の店名が詳細へのリンクで、写真の場所とタグの一覧がある", async ({ page }) => {
+    await open(page, "/izakayas?locale=ja");
+    const first = cards(page).first();
+    const heading = first.getByRole("heading", { level: 2 });
+    await expect(heading).toHaveText(nameOf(LISTED_IDS[0]!));
+    await expect(heading.getByRole("link")).toHaveAttribute("href", `/izakayas/${LISTED_IDS[0]}?locale=ja`);
+    // article は見出しの id で名前が付く
+    await expect(first).toHaveAccessibleName(nameOf(LISTED_IDS[0]!));
+    await expect(first.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(LISTED_IDS[0]!));
+    // タグは表示順の ul（店 1 は 2 つ）
+    await expect(first.getByRole("list").getByRole("listitem")).toHaveText(tagIdsOf(LISTED_IDS[0]!).map(tagNameOf));
+    // タグの無い店には、タグの一覧を出さない
+    const noTags = LISTED_IDS.find((id) => tagIdsOf(id).length === 0);
+    if (noTags !== undefined) await expect(cards(page).filter({ hasText: nameOf(noTags) }).getByRole("list")).toHaveCount(0);
+  });
+
+  test("0 件のときは、カードも案内の文言も出ない", async ({ page }) => {
+    await openList(page, [["q[name_cont]", "存在しない店名zzz"]]);
+    await expect(cards(page)).toHaveCount(0);
+    // 画面の本文（main）に、案内の文言（status・alert）も見出しも無い（ヘッダーの下の知らせの場所は main の外）
+    const main = page.getByRole("main");
+    await expect(main.getByRole("status")).toHaveCount(0);
+    await expect(main.getByRole("alert")).toHaveCount(0);
+    await expect(main.getByRole("heading")).toHaveCount(0);
+    // 操作の列は残る
+    await expect(nameSearch(page)).toBeVisible();
+  });
+
+  test("許可していないパラメータは無視する（q[s]・lat・lng・ほかの q[…]）", async ({ page }) => {
+    const response = await open(page, "/izakayas?locale=ja&q[s]=name+desc&q[id_eq]=2&q[description_cont]=合成&foo=bar");
+    expect(response?.status()).toBe(200);
+    await expectCards(page, LISTED_IDS);
+  });
+});
+
+test.describe("店名の検索", () => {
+  const cases: { word: string; ids: number[]; note: string }[] = [
+    { word: "いろは", ids: [1], note: "部分一致" },
+    { word: "　いろは  ", ids: [1], note: "前後の空白（全角を含む）は除く" },
+    { word: "100%", ids: [9], note: "% は文字どおり（100円 に当たらない）" },
+    { word: "a_b", ids: [11], note: "_ は文字どおり（axb に当たらない）" },
+    { word: "c\\d", ids: [13], note: "\\ は文字どおり（cd に当たらない）" },
+    { word: "bar abc", ids: [15], note: "半角英字は大文字と小文字を区別しない" },
+    { word: "ＡＢＣ", ids: [16], note: "全角英字は区別する（半角の Bar ABC に当たらない）" },
+  ];
+  for (const { word, ids, note } of cases) {
+    test(`「${word}」: ${note}`, async ({ page }) => {
+      await openList(page);
+      await searchByName(page, "ja", word);
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.has("q[name_cont]"));
+      expect(currentParams(page).get("q[name_cont]")).toBe(word);
+      await expectCards(page, ids);
+      // 入力欄には、前後の空白を除いた語が入る
+      await expect(page.getByRole("textbox", { name: TEXTS.ja.searchByName })).toHaveValue(word.trim());
+    });
+  }
+
+  test("半角の abc は全角の ＡＢＣ に当たらない（Bar ABC だけ）", async ({ page }) => {
+    await openList(page, [["q[name_cont]", "abc"]]);
+    await expectCards(page, [15]);
+  });
+
+  test("空の語で検索すると、全店", async ({ page }) => {
+    await openList(page, [["q[name_cont]", "いろは"]]);
+    await expectCards(page, [1]);
+    await searchByName(page, "ja", "   ");
+    await expectCards(page, LISTED_IDS);
+  });
+});
+
+test.describe("タグの絞り込み", () => {
+  test("タグを押すと絞り込まれ、選んだタグには aria-current と印（アイコン）が付く。もう一度押すと外れる", async ({ page }) => {
+    await openList(page);
+    await openTags(page);
+    const tagA = tagSearch(page).getByRole("link", { name: tagNameOf(TAG_A), exact: true });
+    const tagB = tagSearch(page).getByRole("link", { name: tagNameOf(TAG_B), exact: true });
+    await expect(tagA).not.toHaveAttribute("aria-current");
+    await expect(tagA.locator("svg")).toHaveCount(0);
+
+    await tagA.click();
+    await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === String(TAG_A));
+    await expectCards(page, idsWithTags(TAG_A));
+    await expect(tagA).toHaveAttribute("aria-current", "true");
+    await expect(tagA.locator("svg")).toHaveCount(1);
+    await expect(tagB).not.toHaveAttribute("aria-current");
+
+    // 2つ目は AND
+    await tagB.click();
+    await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === `${TAG_A},${TAG_B}`);
+    await expectCards(page, idsWithTags(TAG_A, TAG_B));
+    await expect(tagB).toHaveAttribute("aria-current", "true");
+
+    // 選んだタグをもう一度押すと外れる
+    await tagB.click();
+    await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === String(TAG_A));
+    await expectCards(page, idsWithTags(TAG_A));
+    await expect(tagB).not.toHaveAttribute("aria-current");
+    await expect(tagB.locator("svg")).toHaveCount(0);
+  });
+
+  test("店名とタグの組み合わせ", async ({ page }) => {
+    await openList(page, [["q[tags_id_all][]", String(TAG_B)]]);
+    await searchByName(page, "ja", "bar");
+    await expectCards(page, [15]);
+    expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([String(TAG_B)]);
+    // タグを足しても店名は残る
+    await openTags(page);
+    await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expect(cards(page)).toHaveCount(0);
+    expect(currentParams(page).get("q[name_cont]")).toBe("bar");
+  });
+
+  test("タグの番号が数でない（abc）と 0 件。存在しない番号も 0 件", async ({ page }) => {
+    await openList(page, [["q[tags_id_all][]", "abc"]]);
+    await expect(cards(page)).toHaveCount(0);
+    // 0 件でも、タグの欄にはすべてのタグが表示順に出る（FR-004。抜け道が「検索解除」だけにならない）
+    await openTags(page);
+    await expect(tagSearch(page).getByRole("link")).toHaveText(DATASET.tags.map((tag) => tag.name));
+    await openList(page, [["q[tags_id_all][]", "999999"]]);
+    await expect(cards(page)).toHaveCount(0);
+  });
+
+  test("「絞り込み解除」はタグを選んでいるときだけ出る。押すとタグが外れ、店名と言語が残る", async ({ page }) => {
+    await openList(page, [["q[name_cont]", "架空酒場"]]);
+    const clear = page.getByRole("link", { name: TEXTS.ja.clearNarrowDown, exact: true });
+    await expect(clear).toHaveCount(0);
+
+    await openTags(page);
+    await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_B), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_B));
+    await expect(clear).toBeVisible();
+
+    await clear.click();
+    await expectCards(page, LISTED_IDS);
+    await expect(clear).toHaveCount(0);
+    expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([]);
+    expect(currentParams(page).get("q[name_cont]")).toBe("架空酒場");
+    expect(currentParams(page).get("locale")).toBe("ja");
+  });
+
+  test("「検索解除」は店名を外し、タグと言語が残る。入力欄が空になる", async ({ page }) => {
+    await openList(page, [
+      ["q[name_cont]", "架空酒場"],
+      ["q[tags_id_all][]", String(TAG_B)],
+    ]);
+    await nameSearch(page).locator("summary").click();
+    const input = page.getByRole("textbox", { name: TEXTS.ja.searchByName });
+    await expect(input).toHaveValue("架空酒場");
+
+    await page.getByRole("link", { name: TEXTS.ja.clearSearch, exact: true }).click();
+    await expect(page).toHaveURL((url) => !url.searchParams.has("q[name_cont]"));
+    expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([String(TAG_B)]);
+    expect(currentParams(page).get("locale")).toBe("ja");
+    await expect(input).toHaveValue("");
+    await expectCards(page, idsWithTags(TAG_B));
+  });
+});
+
+test.describe("欄の開閉", () => {
+  test("開くと文言が「隠す」に替わり、一覧の中の移動で開いたまま。読み直すと閉じる", async ({ page }) => {
+    await openList(page);
+    const name = nameSearch(page);
+    const tags = tagSearch(page);
+    await expect(name).not.toHaveAttribute("open");
+    await expect(name.getByText(TEXTS.ja.searchByName, { exact: true })).toBeVisible();
+    await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeHidden();
+    await expect(tags.getByText(TEXTS.ja.searchByTags, { exact: true })).toBeVisible();
+
+    await name.locator("summary").click();
+    await tags.locator("summary").click();
+    await expect(name).toHaveAttribute("open", "");
+    await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeVisible();
+    await expect(name.getByText(TEXTS.ja.searchByName, { exact: true })).toBeHidden();
+    await expect(tags.getByText(TEXTS.ja.hideSearchByTags, { exact: true })).toBeVisible();
+
+    // 条件を変えて移っても（サイト内の移動）、開いたまま
+    await tags.getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_A));
+    await expect(name).toHaveAttribute("open", "");
+    await expect(tags).toHaveAttribute("open", "");
+
+    // もう一度押すと閉じる
+    await name.locator("summary").click();
+    await expect(name).not.toHaveAttribute("open");
+
+    // 読み直すと閉じている
+    await page.reload();
+    await waitForHydration(page);
+    await expect(tags).not.toHaveAttribute("open");
+  });
+
+  test("JavaScript を止めても、<details> が開閉でき、検索のフォームが送れる", async ({ browser, baseURL }) => {
+    const context = await newContext(browser, baseURL!, false);
+    const page = await context.newPage();
+    try {
+      const response = await page.goto("/izakayas?locale=ja");
+      expect(response?.status()).toBe(200);
+      await expect(cards(page)).toHaveCount(LISTED_IDS.length);
+
+      const name = nameSearch(page);
+      await expect(name).not.toHaveAttribute("open");
+      await name.locator("summary").click();
+      await expect(name).toHaveAttribute("open", "");
+      await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeVisible();
+      await name.locator("summary").click();
+      await expect(name).not.toHaveAttribute("open");
+
+      await name.locator("summary").click();
+      await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill("いろは");
+      await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("q[name_cont]") === "いろは");
+      expect(currentParams(page).get("locale")).toBe("ja");
+      await expect(cardHeadings(page)).toHaveText([nameOf(1)]);
+
+      // タグのリンクは、JavaScript が無くても、ふつうのリンクとして動く（ページを読み直す）
+      await tagSearch(page).locator("summary").click();
+      await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_B), exact: true }).click();
+      await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === String(TAG_B));
+      // 店名「いろは」とタグ B の両方に当たるのは店 1 だけ
+      await expectCards(page, [1]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+/** 別の context（外部への通信は止める）。JavaScript を止めた画面の確かめに使う */
+async function newContext(browser: Browser, baseURL: string, javaScriptEnabled: boolean) {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled });
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort("blockedbyclient"),
+  );
+  return context;
+}
+
+test.describe("英語の画面", () => {
+  test("文言が英語で、店名とタグ名に lang=ja が付き、移動しても locale=en が残る", async ({ page }) => {
+    await openList(page, [], "en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(nameSearch(page).getByText(TEXTS.en.searchByName, { exact: true })).toBeVisible();
+    await expect(tagSearch(page).getByText(TEXTS.en.searchByTags, { exact: true })).toBeVisible();
+
+    // 店名とタグ名の要素に lang=ja（カード）
+    const first = cards(page).first();
+    await expect(first.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("lang", "ja");
+    await expect(first.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/izakayas/${LISTED_IDS[0]}?locale=en`);
+    await expect(first.getByRole("listitem").first()).toHaveAttribute("lang", "ja");
+
+    // タグの欄のタグ名にも lang=ja
+    await openTags(page);
+    const tagA = tagSearch(page).getByRole("link", { name: tagNameOf(TAG_A), exact: true });
+    await expect(tagA).toHaveAttribute("lang", "ja");
+
+    // 移動で locale=en が残る
+    await tagA.click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("locale") === "en" && url.searchParams.getAll("q[tags_id_all][]").length === 1);
+    await expectCards(page, idsWithTags(TAG_A));
+    await searchByName(page, "en", "bar");
+    await expect(page).toHaveURL((url) => url.searchParams.get("locale") === "en" && url.searchParams.get("q[name_cont]") === "bar");
+    expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([String(TAG_A)]);
+    await expect(page.getByRole("link", { name: TEXTS.en.clearNarrowDown, exact: true })).toHaveAttribute("href", /locale=en/);
+    await expect(page.getByRole("link", { name: TEXTS.en.clearSearch, exact: true })).toHaveAttribute("href", /locale=en/);
+    await expect(nameSearch(page).getByText(TEXTS.en.hideSearchByName, { exact: true })).toBeVisible();
+  });
+
+  test("日本語の画面では、店名とタグ名に lang を付けない", async ({ page }) => {
+    await openList(page);
+    await expect(cards(page).first().locator("[lang]")).toHaveCount(0);
+    await openTags(page);
+    await expect(tagSearch(page).locator("[lang]")).toHaveCount(0);
+  });
+});
+
+// ---- 写真の部品 --------------------------------------------------------------------------------
+
+/** 偽の Google が記録した、作った写真の要素の place_id */
+function placeElements(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __e2eGoogle: { placeElements: string[] } }).__e2eGoogle.placeElements.slice());
+}
+
+/** 1 つ以上できて、増えなくなる（読み込みの Promise と要素の組み立てが終わる）まで待ち、その数を返す */
+async function settledPlaceElements(page: Page): Promise<string[]> {
+  await expect.poll(async () => (await placeElements(page)).length).toBeGreaterThan(0);
+  let last = (await placeElements(page)).length;
+  for (let i = 0; i < 10; i += 1) {
+    await page.waitForTimeout(150);
+    const now = (await placeElements(page)).length;
+    if (now === last && i >= 2) break;
+    last = now;
+  }
+  return placeElements(page);
+}
+
+test.describe("写真の部品: スマホ（390×844）", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("開いた直後に作る写真の要素は 1 以上 4 以下（全店では作らない）。スクロールで増える", async ({ page }) => {
+    await openList(page);
+    const initial = await settledPlaceElements(page);
+    expect(initial.length).toBeGreaterThanOrEqual(1);
+    expect(initial.length).toBeLessThanOrEqual(4);
+    expect(initial.length).toBeLessThan(LISTED_IDS.length);
+    // 画面の上にある最初の店の要素は作られている
+    expect(initial).toContain(placeIdOf(LISTED_IDS[0]!));
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(async () => (await placeElements(page)).length).toBeGreaterThan(initial.length);
+    // 同じ店の要素を 2 回作らない
+    const all = await placeElements(page);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+test.describe("写真の部品: パソコン（1280×800）", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("開いた直後に作る写真の要素は 1 以上 12 以下。条件を変えても、残った店の要素は作り直さない", async ({ page }) => {
+    await openList(page);
+    const initial = await settledPlaceElements(page);
+    expect(initial.length).toBeGreaterThanOrEqual(1);
+    expect(initial.length).toBeLessThanOrEqual(12);
+
+    // 最初の店の要素に印を付ける（作り直されたら消える）
+    const firstId = LISTED_IDS[0]!;
+    await page.evaluate((placeId) => {
+      const element = document.querySelector(`[data-testid="place-photo"][data-place-id="${placeId}"] gmp-place-details-compact`);
+      (element as unknown as { __mark?: number }).__mark = 1;
+    }, placeIdOf(firstId));
+
+    // 最初の店を残す条件に変える（サイト内の移動）
+    await openTags(page);
+    await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expectCards(page, idsWithTags(TAG_A));
+    const after = await settledPlaceElements(page);
+    expect(after.slice(0, initial.length)).toEqual(initial);
+    expect(new Set(after).size).toBe(after.length);
+    const mark = await page.evaluate(
+      (placeId) =>
+        (document.querySelector(`[data-testid="place-photo"][data-place-id="${placeId}"] gmp-place-details-compact`) as unknown as { __mark?: number } | null)?.__mark,
+      placeIdOf(firstId),
+    );
+    expect(mark).toBe(1);
+  });
+
+  test("写真の要素の中に gmp-place-name・lightbox-preferred が無く、写真の要素は <a> の中に無い", async ({ page }) => {
+    await openList(page);
+    await settledPlaceElements(page);
+    const compact = page.locator("gmp-place-details-compact");
+    expect(await compact.count()).toBeGreaterThan(0);
+    await expect(page.locator("gmp-place-name")).toHaveCount(0);
+    await expect(page.locator("gmp-place-media[lightbox-preferred]")).toHaveCount(0);
+    await expect(page.locator("gmp-place-media").first()).toBeAttached();
+    await expect(page.locator("a gmp-place-details-compact")).toHaveCount(0);
+    await expect(page.locator("a:has(gmp-place-details-compact)")).toHaveCount(0);
+    // 要素は、自分の place_id を子の place-request に持つ
+    await expect(compact.first().locator("gmp-place-details-place-request")).toHaveAttribute("place", placeIdOf(LISTED_IDS[0]!));
+    // 正常なときは、代替の画像を出さない
+    await expect(page.getByRole("img", { name: TEXTS.ja.photoAlt })).toHaveCount(0);
+  });
+
+  test("読み込みに失敗すると（e2e.google=fail）、代替の画像が出て、詳細へのリンクになる", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
+    await openList(page);
+    const first = cards(page).first();
+    const image = first.getByRole("img", { name: TEXTS.ja.photoAlt });
+    await expect(image).toBeVisible();
+    await expect(first.getByRole("link", { name: TEXTS.ja.photoAlt })).toHaveAttribute("href", `/izakayas/${LISTED_IDS[0]}?locale=ja`);
+    expect(await placeElements(page)).toEqual([]);
+    // 店名・タグは使える
+    await expect(first.getByRole("heading", { level: 2 })).toHaveText(nameOf(LISTED_IDS[0]!));
+  });
+
+  test("部品がエラーを返すと（e2e.google=photo-error）、代替の画像に替わる", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("e2e.google", "photo-error"));
+    await openList(page);
+    const first = cards(page).first();
+    await expect(first.getByRole("img", { name: TEXTS.ja.photoAlt })).toBeVisible();
+    await expect(first.getByRole("link", { name: TEXTS.ja.photoAlt })).toHaveAttribute("href", `/izakayas/${LISTED_IDS[0]}?locale=ja`);
+    expect((await placeElements(page)).length).toBeGreaterThan(0);
+  });
+});
+
+// ---- 入口の 0 番 -------------------------------------------------------------------------------
+
+test.describe("URL の座標を外す（入口の 0 番。C-015）", () => {
+  test("/izakayas/?lat=1&lng=2&locale=en は、lat・lng の無い URL に移る（http://localhost のまま）", async ({ page, baseURL }) => {
+    const response = await page.goto("/izakayas/?lat=1&lng=2&locale=en");
+    expect(response?.status()).toBe(200);
+    const url = new URL(page.url());
+    expect(url.protocol).toBe("http:");
+    expect(url.hostname).toBe("localhost");
+    expect(url.origin).toBe(new URL(baseURL!).origin);
+    expect(url.pathname).toBe("/izakayas/");
+    expect(url.search).toBe("?locale=en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+
+  test("ほかのクエリは元の文字のまま残る（302 の Location）", async ({ request }) => {
+    const response = await request.get("/izakayas?q%5Bname_cont%5D=a+b&lat=1&lng=2", { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(new URL(response.headers().location!, "http://localhost").search).toBe("?q%5Bname_cont%5D=a+b");
+  });
+});

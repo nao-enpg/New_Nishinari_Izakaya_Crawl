@@ -8,7 +8,7 @@
 | 列 | 型 | 現行での使われ方 | 移行 |
 | --- | --- | --- | --- |
 | id | bigint | URL（`/izakayas/:id`）、並び順 | **そのまま引き継ぐ** |
-| name | string | 店名 | 引き継ぐ（Nao が確定した表記として。要確認）。空・前後の空白・同じ店名は無い |
+| name | string | 店名 | 引き継ぐ（旧 DB の値のまま。表記は決め直さず、画面での見せ方は Places UI Kit に任せる。2026-12-06 の F2 の clarify）。空・前後の空白・同じ店名は無い |
 | formatted_address | string | 未表示（Google） | 移さない |
 | lat / lng | float | 地図、近い10件、行き方リンク（Google） | 移さない。place_id から取り直し、30日ごとに更新 |
 | photo_reference | string | 未表示（Google） | 移さない |
@@ -31,7 +31,7 @@
 | --- | --- |
 | users.id | 引き継ぐ |
 | users.name | 引き継ぐ |
-| users.email | 一意制約あり。旧ユーザーとの紐付けの予備として一時的に持つか、要確認（F2 の clarify。ROADMAP.md の F2） |
+| users.email | 移さない（C-018。2026-12-06 の F2 の clarify）。新しくログインする人の分も D1 に保存しない |
 | users.crypted_password / salt | 移さない（使われていない） |
 | authentications.provider / uid | uid を `users.google_sub` として引き継ぐ。全 18 件が `google` で、数字だけの 21 桁（Google アカウントの ID）と確認した。`(provider, uid)` に一意制約は無く、`user_id` は integer で外部キーも無いが、重複と孤立は無い |
 

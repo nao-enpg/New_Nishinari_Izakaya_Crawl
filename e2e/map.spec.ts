@@ -1,0 +1,329 @@
+// 居酒屋の一覧の地図（specs/004-izakaya の spec.md の US5、quickstart.md の 3「地図」、contracts/google.md の「地図」「E2E の差し替え」、
+// contracts/screens.md の「一覧」、research.md R-05・R-07、tasks.md T051）。
+// - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
+// - 店名・タグ・座標は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
+// - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
+import type { Page } from "@playwright/test";
+
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { expect, open, test, type Locale } from "./fixtures";
+import { waitForHydration } from "./helpers/login";
+
+const TEXTS: Record<Locale, { showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string }> = {
+  ja: { showMap: "Googleマップを表示", hideMap: "Googleマップを隠す", searchByTags: "タグで検索する", searchByName: "店名で検索する", search: "検索" },
+  en: { showMap: "Show Google Map", hideMap: "Hide Google Map", searchByTags: "Search by Tags", searchByName: "Search by Name", search: "Search" },
+};
+
+/** contracts/google.md の「地図」で固定した値 */
+const MAP_CENTER = { lat: 34.6492213, lng: 135.5033723 };
+const MAP_ZOOM = 16;
+/** wrangler.jsonc の e2e の vars（合成の値） */
+const MAP_ID = "e2e-dummy-map-id";
+
+// ---- 合成データから決める期待の値 ------------------------------------------------------------
+
+const DATASET = SYNTHETIC_SEED_DATASET;
+const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
+  .map((e) => e.izakayaId)
+  .sort((a, b) => a - b);
+
+const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
+const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
+const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
+const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+
+/** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
+const hasValidLocation = (id: number): boolean => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)?.location;
+  return location !== null && location !== undefined && location.age !== "over30";
+};
+const markerIds = (ids: number[]): number[] => ids.filter(hasValidLocation);
+const locationOf = (id: number): { lat: number; lng: number } => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.location!;
+  return { lat: location.lat, lng: location.lng };
+};
+/** 偽の Google が記録するピンの形（名前順にそろえる） */
+const expectedMarkers = (ids: number[]) =>
+  markerIds(ids)
+    .map((id) => ({ title: nameOf(id), ...locationOf(id) }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+// タグの確かめに使う 1 つ（合成データでは、タグ 1 が 5 店）
+const TAG_A = 1;
+
+// ---- 画面と記録の部品 --------------------------------------------------------------------------
+
+type E2eGoogle = {
+  loads: number;
+  libraries: string[];
+  maps: number;
+  mapOptions: { center: { lat: number; lng: number }; zoom: number; mapId: string | null }[];
+  markers: { title: string; lat: number; lng: number }[];
+};
+
+/** 偽の Google の記録のコピー */
+function google(page: Page): Promise<E2eGoogle> {
+  return page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { __e2eGoogle: E2eGoogle }).__e2eGoogle)) as E2eGoogle);
+}
+
+const sortedMarkers = (record: E2eGoogle) => [...record.markers].sort((a, b) => a.title.localeCompare(b.title));
+
+const cards = (page: Page) => page.getByRole("article");
+const cardHeadings = (page: Page) => page.getByRole("article").getByRole("heading", { level: 2 });
+const mapFrame = (page: Page) => page.getByTestId("map");
+const mapButton = (page: Page, locale: Locale, state: "show" | "hide" = "show") =>
+  page.getByRole("button", { name: state === "show" ? TEXTS[locale].showMap : TEXTS[locale].hideMap, exact: true });
+
+function listPath(params: [string, string][] = [], locale: Locale = "ja"): string {
+  const query = new URLSearchParams(params);
+  query.set("locale", locale);
+  return `/izakayas?${query.toString()}`;
+}
+
+/** 一覧を開き、画面が動き出すのを待つ */
+async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
+  await open(page, listPath(params, locale));
+  await waitForHydration(page);
+}
+
+/** 地図を開く（ボタンを押し、地図が1つできてピンが立つまで待つ） */
+async function openMap(page: Page, locale: Locale = "ja"): Promise<void> {
+  await mapButton(page, locale).click();
+  await expect.poll(async () => (await google(page)).maps).toBe(1);
+}
+
+async function expectMarkers(page: Page, ids: number[]): Promise<void> {
+  await expect.poll(async () => sortedMarkers(await google(page))).toEqual(expectedMarkers(ids));
+}
+
+// ---- 初めて開くまで作らない ---------------------------------------------------------------------
+
+test.describe("地図を開く前", () => {
+  test("一覧を開いただけでは地図を作らず、maps・marker を読み込まない。ボタンは動き出した後に使える", async ({ page }) => {
+    await openList(page);
+    await expect(mapButton(page, "ja")).toBeEnabled();
+    await expect(mapFrame(page)).toHaveCount(0);
+    // 写真のための places の読み込みは別。写真が読み込まれるのを待ってから確かめる
+    await expect.poll(async () => (await google(page)).libraries).toContain("places");
+    const record = await google(page);
+    expect(record.maps).toBe(0);
+    expect(record.libraries).not.toContain("maps");
+    expect(record.libraries).not.toContain("marker");
+    expect(record.mapOptions).toEqual([]);
+    expect(record.markers).toEqual([]);
+  });
+
+  test("画面が動き出すまで（JavaScript を止めた画面）、ボタンは disabled", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL: baseURL!, javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto(listPath());
+      await expect(mapButton(page, "ja")).toBeDisabled();
+      await expect(mapFrame(page)).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+// ---- 開く・閉じる -------------------------------------------------------------------------------
+
+test.describe("地図を開く", () => {
+  test("開くと地図が1つでき（中心・ズーム・Map ID）、有効な座標の店だけにピンが立つ。文言が「隠す」に替わる", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    const record = await google(page);
+    expect(record.libraries).toEqual(expect.arrayContaining(["maps", "marker"]));
+    expect(record.mapOptions).toEqual([{ center: MAP_CENTER, zoom: MAP_ZOOM, mapId: MAP_ID }]);
+    expect(record.loads).toBe(1);
+    await expectMarkers(page, LISTED_IDS);
+    // 座標の無い店・古い座標の店のピンは無い（合成データに、載せている店で有効な座標が無い店がある）
+    expect(markerIds(LISTED_IDS).length).toBeLessThan(LISTED_IDS.length);
+    await expect(mapFrame(page)).toBeVisible();
+    await expect(mapFrame(page).getByText("E2E 地図")).toBeVisible();
+    await expect(mapButton(page, "ja", "hide")).toBeVisible();
+    await expect(mapButton(page, "ja", "show")).toHaveCount(0);
+  });
+
+  test("ピンの名前は自前の店名で、座標のある店の数だけ並ぶ", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    const names = markerIds(LISTED_IDS).map(nameOf);
+    for (const name of names) await expect(mapFrame(page).getByRole("button", { name, exact: true })).toHaveCount(1);
+    await expect(mapFrame(page).getByTestId("e2e-marker")).toHaveCount(names.length);
+  });
+
+  test("ピンは gmpClickable: true で作る（押せて、キーボードで選べる。T061 のレビュー）", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    const count = markerIds(LISTED_IDS).length;
+    // 偽のピンは、渡された gmpClickable を属性 data-gmp-clickable に出す
+    await expect(mapFrame(page).locator("[data-gmp-clickable]")).toHaveCount(count);
+    await expect(mapFrame(page).locator('[data-gmp-clickable="true"]')).toHaveCount(count);
+  });
+
+  test("閉じると欄が隠れ、開き直しても地図は1つのまま（作り直さない）", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+
+    await mapButton(page, "ja", "hide").click();
+    await expect(mapFrame(page)).toBeHidden();
+    await expect(mapButton(page, "ja", "show")).toBeVisible();
+    expect((await google(page)).maps).toBe(1);
+
+    await mapButton(page, "ja", "show").click();
+    await expect(mapFrame(page)).toBeVisible();
+    await expect(mapButton(page, "ja", "hide")).toBeVisible();
+    await expectMarkers(page, LISTED_IDS);
+    const record = await google(page);
+    expect(record.maps).toBe(1);
+    expect(record.mapOptions).toHaveLength(1);
+    expect(record.loads).toBe(1);
+  });
+
+  test("英語の画面では、文言が英語になる", async ({ page }) => {
+    await openList(page, [], "en");
+    await openMap(page, "en");
+    await expect(mapButton(page, "en", "hide")).toBeVisible();
+    await mapButton(page, "en", "hide").click();
+    await expect(mapButton(page, "en", "show")).toBeVisible();
+  });
+});
+
+// ---- 結果が変わったとき -------------------------------------------------------------------------
+
+test.describe("結果が変わったとき", () => {
+  test("タグを選ぶとピンが新しい結果に合い、地図は1つのまま。解除でもとに戻る", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    // 同じ地図の要素を使い続けることの印（作り直されたら消える）
+    await page.evaluate(() => {
+      (document.querySelector('[data-testid="map"]') as unknown as { __mark?: number }).__mark = 1;
+    });
+
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expect(cardHeadings(page)).toHaveText(idsWithTags(TAG_A).map(nameOf));
+    await expectMarkers(page, idsWithTags(TAG_A));
+    expect((await google(page)).maps).toBe(1);
+
+    await page.getByRole("link", { name: "絞り込み解除", exact: true }).click();
+    await expect(cardHeadings(page)).toHaveText(LISTED_IDS.map(nameOf));
+    await expectMarkers(page, LISTED_IDS);
+    const record = await google(page);
+    expect(record.maps).toBe(1);
+    expect(record.loads).toBe(1);
+    expect(await page.evaluate(() => (document.querySelector('[data-testid="map"]') as unknown as { __mark?: number } | null)?.__mark)).toBe(1);
+  });
+
+  test("店名を変えるとピンが新しい結果に合い、地図は1つのまま", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+
+    const target = markerIds(LISTED_IDS)[0]!;
+    const word = nameOf(target);
+    await page.getByTestId("name-search").locator("summary").click();
+    await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
+    await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));
+    const matched = LISTED_IDS.filter((id) => nameOf(id).includes(word));
+    await expect(cardHeadings(page)).toHaveText(matched.map(nameOf));
+    await expectMarkers(page, matched);
+    expect((await google(page)).maps).toBe(1);
+  });
+
+  test("0 件になるとピンは無くなる。地図は残る", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    await page.getByTestId("name-search").locator("summary").click();
+    await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill("存在しない店名zzz");
+    await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
+    await expect(cards(page)).toHaveCount(0);
+    await expectMarkers(page, []);
+    await expect(mapFrame(page)).toBeVisible();
+    expect((await google(page)).maps).toBe(1);
+  });
+});
+
+// ---- ピンから詳細へ -----------------------------------------------------------------------------
+
+for (const locale of ["ja", "en"] as const) {
+  test.describe(`ピンを押す（${locale}）`, () => {
+    test("その店の詳細へ、言語を保ってサイト内の移動で移る", async ({ page }) => {
+      await openList(page, [], locale);
+      await openMap(page, locale);
+      await expectMarkers(page, LISTED_IDS);
+      const id = markerIds(LISTED_IDS)[1]!;
+      // 文書の読み込み直しでなく、サイト内の移動であることの印
+      await page.evaluate(() => {
+        (window as unknown as { __stay?: number }).__stay = 1;
+      });
+      await mapFrame(page).getByRole("button", { name: nameOf(id), exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${id}` && url.searchParams.get("locale") === locale);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(nameOf(id));
+      expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
+    });
+  });
+}
+
+// ---- 失敗 ---------------------------------------------------------------------------------------
+
+test.describe("読み込みに失敗したとき", () => {
+  test("e2e.google=fail では地図の場所が出ず、一覧はそのまま使える", async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
+    await openList(page);
+    await mapButton(page, "ja").click();
+    // 失敗の扱いが終わるのを待つ（読み込みの結果は、次のタスクの後に決まる）
+    await page.waitForTimeout(500);
+    await expect(mapFrame(page)).toHaveCount(0);
+    await expect(page.getByTestId("e2e-map")).toHaveCount(0);
+    expect((await google(page)).maps).toBe(0);
+    // 一覧とボタンは使える
+    await expect(cardHeadings(page)).toHaveText(LISTED_IDS.map(nameOf));
+    await expect(mapButton(page, "ja", "hide")).toBeEnabled();
+    await page.getByTestId("tag-search").locator("summary").click();
+    await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
+    await expect(cardHeadings(page)).toHaveText(idsWithTags(TAG_A).map(nameOf));
+    await expect(mapFrame(page)).toHaveCount(0);
+  });
+});
+
+// ---- 言語の切り替え -----------------------------------------------------------------------------
+
+test.describe("Maps を読み込んだ後の JP / EN", () => {
+  test("地図を開いた後に EN を押すと、ページが読み込み直され、地図の欄が閉じ、表示が英語になる", async ({ page }) => {
+    await openList(page);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    await page.evaluate(() => {
+      (window as unknown as { __stay?: number }).__stay = 1;
+    });
+    await page.getByRole("banner").getByRole("link", { name: "EN", exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get("locale") === "en");
+    await waitForHydration(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBeUndefined();
+    await expect(mapFrame(page)).toHaveCount(0);
+    await expect(mapButton(page, "en", "show")).toBeVisible();
+    expect((await google(page)).maps).toBe(0);
+  });
+
+  test("写真だけを読み込んだ後でも、EN を押すとページが読み込み直される", async ({ page }) => {
+    await openList(page);
+    await expect.poll(async () => (await google(page)).libraries).toContain("places");
+    await page.evaluate(() => {
+      (window as unknown as { __stay?: number }).__stay = 1;
+    });
+    await page.getByRole("banner").getByRole("link", { name: "EN", exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get("locale") === "en");
+    await waitForHydration(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBeUndefined();
+  });
+});

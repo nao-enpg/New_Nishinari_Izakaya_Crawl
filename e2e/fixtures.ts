@@ -1,6 +1,7 @@
 // E2E の共通の部品（specs/001-foundation/research.md R-12）。
 // - 外部（Google Fonts・GA・Google フォームなど）への通信は止める。テストは手元の vite preview だけを相手にする
 // - 言語（?locale=）と配色（colorScheme）を切り替えて開く
+// - Google の地図と写真の部品の通信先（GOOGLE_MAPS_HOSTS）への要求は、止めたうえで記録し、テストの終わりに0件であることを確かめる（起きたらそのテストを失敗にする）
 // - GA の page_view を数える（dataLayer に積まれた記録を数える。Google には送らない）
 import { test as base, expect, type Page } from "@playwright/test";
 
@@ -19,6 +20,9 @@ export const F1_PAGES: readonly { name: string; path: string; status: number }[]
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
+/** Google の地図と写真の部品の通信先。E2E は偽の読み込み口を使うので、ここへの要求が起きたらそのテストを失敗にする（specs/004-izakaya の contracts/google.md） */
+const GOOGLE_MAPS_HOSTS = new Set(["maps.googleapis.com", "maps.gstatic.com", "places.googleapis.com"]);
+
 /** Google Fonts の CSS の代わりに返す、中身の無い CSS */
 export const EMPTY_CSS = "/* blocked in e2e */";
 
@@ -28,6 +32,8 @@ export const test = base.extend<{ blockExternal: void }>({
   // 個々のテストで page.route を足せば、そちらが先に効く。
   blockExternal: [
     async ({ context }, use) => {
+      // 個々のテストの page.route が先に引き受けた要求は、ここに来ない。ホスト名だけを記録する（パスとクエリのキーを残さない）
+      const googleMapsRequests: string[] = [];
       await context.route(
         (url) => !LOCAL_HOSTS.has(url.hostname),
         (route) => {
@@ -35,10 +41,12 @@ export const test = base.extend<{ blockExternal: void }>({
           if (url.hostname === "fonts.googleapis.com") {
             return route.fulfill({ status: 200, contentType: "text/css", body: EMPTY_CSS });
           }
+          if (GOOGLE_MAPS_HOSTS.has(url.hostname)) googleMapsRequests.push(url.hostname);
           return route.abort("blockedbyclient");
         },
       );
       await use();
+      expect(googleMapsRequests, "E2E で Google の地図・写真の部品の通信先に要求が出た（偽の読み込み口を通っていない）").toEqual([]);
     },
     { auto: true },
   ],

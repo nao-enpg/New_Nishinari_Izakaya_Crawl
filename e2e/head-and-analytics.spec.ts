@@ -132,6 +132,29 @@ test.describe("計測（GA4。e2e の環境）", () => {
     expect(event).toEqual({ page_location: new URL("/contact?locale=en", baseURL).toString(), page_title: SITE_NAME.en });
   });
 
+  test("page_view の前に、gtag(\"set\", { page_location }) で絞った URL を送る（gtag.js が自動で送るイベントも、許可していないクエリを送らない。T061 のレビュー）", async ({
+    page,
+    baseURL,
+  }) => {
+    // 許可していないクエリ（合成の値）が付いた URL で開く
+    await open(page, "/contact", { locale: "en" });
+    await page.goto("/contact?locale=en&utm_source=synthetic&lat=1.23&q[name_cont]=a");
+    await expect.poll(() => countPageViews(page)).toBeGreaterThanOrEqual(1);
+    const entries = await page.evaluate(() =>
+      Array.from((window as unknown as { dataLayer: ArrayLike<unknown>[] }).dataLayer).map((entry) => [entry[0], entry[1], entry[2]]),
+    );
+    const allowed = new URL("/contact?locale=en&q[name_cont]=a", baseURL).toString();
+    const setIndex = entries.findIndex((entry) => entry[0] === "set" && (entry[1] as { page_location?: string }).page_location !== undefined);
+    const viewIndex = entries.findIndex((entry) => entry[0] === "event" && entry[1] === "page_view");
+    expect(setIndex).toBeGreaterThanOrEqual(0);
+    expect(setIndex).toBeLessThan(viewIndex);
+    expect((entries[setIndex]![1] as { page_location: string }).page_location).toBe(allowed);
+    expect((entries[viewIndex]![2] as { page_location: string }).page_location).toBe(allowed);
+    // 許可していないクエリは、どの記録にも無い
+    expect(JSON.stringify(entries)).not.toContain("utm_source");
+    expect(JSON.stringify(entries)).not.toContain("lat=1.23");
+  });
+
   for (const path of ["/no-such-page", "/__e2e/server-error"]) {
     test(`エラーページ（${path}）では gtag.js を読み込まず、送らない`, async ({ page }) => {
       const gtagRequests = collectGtagRequests(page);

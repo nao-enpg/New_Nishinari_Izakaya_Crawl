@@ -1,18 +1,20 @@
-// Nao の PC で、旧 DB の書き出し → 保存済みリストとの突き合わせ → 移行データの作成を、まとめて行う（工程計画 P2）。
+// Nao の PC で、旧 DB の書き出し → 移行データの作成を、まとめて行う（工程計画 P2）。
 // Windows の PowerShell・Mac・Linux のどれでも、Node だけで動く（psql は要らない）。
 //
-//   pnpm migrate:local "<テイクアウトの 保存済み/リスト名.csv>"
+//   pnpm migrate:local
 //
 // - 旧 DB の接続文字列は、実行中に聞く（画面にも履歴にも残らない）。
 // - 出力はすべて .migration/ の下（git が無視する）。
 //     .migration/legacy-export/    旧 DB の書き出し（メールアドレスを含む。人に渡さない）
 //     .migration/dataset.json      移行データ（メールアドレスを含む。人に渡さない）
-//     .migration/izakaya-match.csv 突き合わせの表（個人データなし。Nao が確認し、Claude に渡してよい）
-// - 画面に出るのは件数・番号・店名だけ。この画面の内容は Claude に貼ってよい。
+// - 画面に出るのは件数・番号だけ。この画面の内容は Claude に貼ってよい。
+// - place_id の付与（pnpm migrate:places）と D1 への取り込み（pnpm migrate:import）は、この後に別に流す
+//   （scripts/migrate/README.md）。テイクアウトの保存済みリストとの突き合わせは、2026-12-06 にやめた
+//   （今のテイクアウトに書き出す機能が無い。research.md S-08）。
 
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -30,13 +32,10 @@ function runStep(script: string, args: string[]): void {
   if (r.status !== 0) fail(`止まりました（${script}）`);
 }
 
-const arg = process.argv[2];
-if (!arg) {
-  console.error('使い方: pnpm migrate:local "<テイクアウトの保存済みリストの CSV>"');
+if (process.argv.length > 2) {
+  console.error("使い方: pnpm migrate:local（引数は要りません）");
   process.exit(2);
 }
-const takeout = resolve(arg);
-if (!existsSync(takeout) || !statSync(takeout).isFile()) fail(`保存済みリストの CSV が見つかりません: ${arg}`);
 for (const pkg of ["pg", "pg-copy-streams", "zod"]) {
   if (!existsSync(join(root, "node_modules", pkg))) fail("先に pnpm install を実行してください");
 }
@@ -60,18 +59,8 @@ try {
   fail(`書き出せませんでした: ${error instanceof Error ? error.message : "不明なエラー"}`);
 }
 
-console.log("\n== 2. 保存済みリストと突き合わせる");
-runStep("scripts/migrate/match-takeout.ts", [
-  "--legacy",
-  exportDir,
-  "--takeout",
-  takeout,
-  "--out",
-  ".migration/izakaya-match.csv",
-]);
-
-console.log("\n== 3. 移行データを作る");
+console.log("\n== 2. 移行データを作る");
 runStep("scripts/migrate/build-dataset.ts", ["--legacy", exportDir, "--out", ".migration/dataset.json"]);
 
-console.log("\n終わりました。この画面の内容と、.migration/izakaya-match.csv を Claude に渡してください。");
+console.log("\n終わりました。この画面の内容は Claude に渡してかまいません。");
 console.log(".migration/legacy-export/ と .migration/dataset.json にはメールアドレスが入っているので、人に渡さないでください。");

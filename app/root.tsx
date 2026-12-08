@@ -1,18 +1,25 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
 // - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）
 // - ErrorBoundary: エラーページ（404・500）
-// - middleware: フラッシュの Cookie を読み、同じ応答で消す
-// - loader: オリジン・測定 ID・フラッシュ（data-model.md の RootLoaderData。秘密の値は返さない）
+// - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
+//   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
+// - loader: オリジン・測定 ID・フラッシュ・ログイン中か・Firebase の設定（ログインしていない環境だけ）（data-model.md の RootLoaderData。秘密の値と名前は返さない）
+// - フラッシュ: Cookie の知らせ（loader）とブラウザ側の知らせ（client-flash.tsx）を、ヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）
+// - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
+//   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
+// - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）の後は呼び直さない。ほかは既定のまま（F4 の US3）
+// - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
+import { useEffect, useRef } from "react";
 import {
-  createContext,
   isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useLoaderData,
   useRouteError,
   useRouteLoaderData,
@@ -25,28 +32,41 @@ import { ErrorPage } from "~/components/error-page";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale, useT } from "~/i18n";
-import { getGaMeasurementId } from "~/lib/env.server";
-import { consumeFlash, FLASH_MESSAGE_KEYS, type Flash } from "~/lib/flash.server";
+import { ClientFlashProvider, useClientFlash } from "~/lib/auth/client-flash";
+import { getLoginFlow } from "~/lib/auth/login-flow.client";
+import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
+import { userContext } from "~/lib/auth/user-context";
+import { getBrowserFirebaseConfig, getGaMeasurementId } from "~/lib/env.server";
+import { flashContext } from "~/lib/flash-context";
+import { flashMiddleware } from "~/lib/flash-middleware.server";
+import type { FlashKey, FlashType } from "~/lib/flash.server";
 import { buildMeta } from "~/lib/meta";
 
-const flashContext = createContext<Flash | null>(null);
-
-export const middleware: Route.MiddlewareFunction[] = [
-  async ({ request, context }, next) => {
-    const { flash, setCookie } = consumeFlash(request, FLASH_MESSAGE_KEYS);
-    context.set(flashContext, flash);
-    const response = await next();
-    if (setCookie) response.headers.append("Set-Cookie", setCookie);
-    return response;
-  },
-];
+// セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
+export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
 
 export function loader({ request, context }: Route.LoaderArgs) {
+  const flash = context.get(flashContext);
+  // ヘッダーの表示用。名前・番号は返さない（ブラウザに渡るデータに、必要のない値を入れない）
+  const isLoggedIn = context.get(userContext) !== null;
   return {
     origin: new URL(request.url).origin,
     gaMeasurementId: getGaMeasurementId(),
-    flash: context.get(flashContext),
+    // id は読んだ回ごとに変わる値。同じ文の知らせが続いても、出し直して読み上げ直すための key に使う（R-16）
+    flash: flash ? { type: flash.type, key: flash.key, id: crypto.randomUUID() } : null,
+    isLoggedIn,
+    // ログインしていなくて、設定がそろう環境だけ（プロジェクトの ID と API キー。ブラウザ向けの値）
+    firebase: isLoggedIn ? null : getBrowserFirebaseConfig(),
   };
+}
+
+/**
+ * お気に入りの送信（formAction が /favorites で始まる。登録・解除）の後は、root の loader を呼び直さない（ハートの表示は応答で決まるので、要求1回分の CPU を省く。
+ * specs/004-izakaya の research.md R-09）。ほかは React Router の既定のまま
+ */
+export function shouldRevalidate({ formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (formAction?.startsWith("/favorites")) return false;
+  return defaultShouldRevalidate;
 }
 
 // どの画面も同じ形（題名はサイト名だけ。現行どおり。contracts/head.md）。子の経路は meta を持たず、これを使う
@@ -72,7 +92,6 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const locale = useLocale();
-  const t = useT();
   // エラーページでは loader のデータが無いことがある
   const data = useRouteLoaderData<typeof loader>("root");
   const flash = data?.flash ?? null;
@@ -93,18 +112,71 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} />}
       </head>
       <body className="min-h-svh">
-        <SiteHeader />
-        {flash && (
-          <div className="mx-auto max-w-6xl px-4 pt-4">
-            <FlashMessage type={flash.type} message={t.flash.messages[flash.key]} />
-          </div>
-        )}
-        {children}
+        <ClientFlashProvider>
+          <LoginFlowBridge />
+          <SiteHeader />
+          <FlashArea serverFlash={flash} />
+          {children}
+        </ClientFlashProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
     </html>
   );
+}
+
+/** ヘッダーの下の知らせ。Cookie の知らせを先に、ブラウザ側の知らせをその後に出す。知らせごとに key を替えて、出し直す */
+function FlashArea({ serverFlash }: { serverFlash: { type: FlashType; key: FlashKey; id: string } | null }) {
+  const t = useT();
+  const client = useClientFlash();
+  if (!serverFlash && !client.flash) return null;
+  return (
+    <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4">
+      {serverFlash && (
+        <FlashMessage key={`server-${serverFlash.id}`} type={serverFlash.type} message={t.flash.messages[serverFlash.key]} />
+      )}
+      {client.flash && (
+        <FlashMessage key={`client-${client.id}`} type={client.flash.type} message={t.flash.messages[client.flash.key]} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 画面が動き出したら: <html> に印を付け（E2E が、動き出す前のリンクを押さないように待つ。contracts/screens.md）、
+ * Google から戻ったときの処理（login.pending があるときだけ）と、bfcache で戻ったときの pageshow をつなぐ。
+ * 何も描かない。Layout の中（ClientFlashProvider の内側）に置くので、エラーページ（404・500）でも動く。
+ * loader のデータが無いとき（root の loader が失敗したエラーページ）は、Firebase の設定が無い（null）ものとして扱う。
+ * そのとき Google から戻っていれば、知らせを出さずに login.pending と SDK の状態を消して終える（login-flow.client.ts の resume）。
+ */
+function LoginFlowBridge(): null {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const firebase = data?.firebase ?? null;
+  const locale = useLocale();
+  const { show } = useClientFlash();
+  // 動き出した後の呼び出し（pageshow）が、最新の値を読めるようにする
+  const latest = useRef({ firebase, locale, show });
+  useEffect(() => {
+    latest.current = { firebase, locale, show };
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-hydrated", "");
+    const flow = getLoginFlow();
+    const options = () => ({
+      config: latest.current.firebase,
+      locale: latest.current.locale,
+      onFailure: () => latest.current.show({ type: "danger", key: "oauth_login_failure" }),
+    });
+    if (flow.hasPending()) void flow.resume(options());
+    const onPageShow = (event: PageTransitionEvent) => {
+      void flow.onPageShow(event.persisted);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  return null;
 }
 
 export default function App() {

@@ -31,8 +31,56 @@ export const ja = {
   header: {
     title: "西成泥酔旅行",
     login: "Googleログイン",
+    mypage: "マイページ",
+    logout: "ログアウト",
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
+  },
+  // /login の画面の文言（新しい文言。2026-12-07 に Nao が承認。tasks.md T059）
+  login: {
+    heading: "ログイン",
+    description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
+    noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
+  },
+  // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
+  in_app_browser: {
+    message: "このアプリの中のブラウザでは、Googleでログインできません。SafariやChromeなどの外部のブラウザで開き直してください。",
+  },
+  // マイページ（/profile）と名前の編集の画面（/profile/edit）の文言（data-model.md の 5。name_label は新しい文言で、2026-12-07 に Nao が承認。tasks.md T072）
+  profiles: {
+    profile: "プロフィール",
+    edit_name: "名前を編集",
+    name_label: "名前",
+    show: {
+      favorite_izakaya: "お気に入り居酒屋",
+      back: "トップページに戻る",
+    },
+    edit: {
+      submit: "更新",
+    },
+  },
+  // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
+  izakayas: {
+    index: {
+      search_by_name: "店名で検索する",
+      hide_search_by_name: "店名検索を隠す",
+      search_by_tags: "タグで検索する",
+      hide_search_by_tags: "タグで検索を隠す",
+      search: "検索",
+      clear_search: "検索解除",
+      clear_narrow_down: "絞り込み解除",
+      show_map: "Googleマップを表示",
+      hide_map: "Googleマップを隠す",
+      search_nearby: "現在地から近い10件を表示",
+    },
+    show: {
+      google_map: "Google Mapで見る",
+      direction_search: "行き方を調べる",
+      youtube_search: "YouTubeで検索",
+    },
+    photo_alt: "居酒屋の写真",
+    // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
+    favorite: "お気に入り",
   },
   footer: {
     title: "©西成泥酔旅行",
@@ -64,7 +112,16 @@ export const ja = {
       notice: "お知らせ",
       alert: "注意",
     },
-    // 操作ごとの文言。使う機能（F3 以降）が足す
-    messages: {},
+    // 操作ごとの文言。使う機能（F3 以降）が足す。キーは現行の訳語のキーの `.` を `_` に替えた名前（F3 の data-model.md の 4）
+    messages: {
+      oauth_login_success: "Googleアカウントでログインしました",
+      oauth_login_failure: "Googleアカウントでのログインに失敗しました",
+      user_sessions_logout_success: "ログアウトしました",
+      profiles_update_success: "プロフィールを更新しました",
+      profiles_update_danger: "プロフィールの更新に失敗しました",
+      favorites_not_found: "お気に入りが見つかりませんでした",
+      geolocation_unsupported: "このブラウザは位置情報に対応していません",
+      geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
+    },
   },
 } as const;

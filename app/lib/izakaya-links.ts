@@ -1,0 +1,20 @@
+// 店の詳細の3つのボタンの URL（specs/004-izakaya の research.md R-08、data-model.md の 2）。純粋な関数。サーバーとブラウザの両方で使える。
+// - Google マップ: place_id があれば、その店を開く（C-004）。行き方: 行き先だけを渡し、出発は利用者の現在地（座標を使わない。C-005）
+// - YouTube: 現行と同じく、語は「西成 」+ 自前の店名
+// - 値はすべて encodeURIComponent でエンコードする（空白は %20。&・#・= などは値の中に閉じ込める）
+const MAPS_SEARCH = "https://www.google.com/maps/search/?api=1";
+const MAPS_DIRECTIONS = "https://www.google.com/maps/dir/?api=1";
+const YOUTUBE_RESULTS = "https://www.youtube.com/results";
+
+/** YouTube の検索語に足す、地域の語（現行と同じ） */
+const YOUTUBE_PREFIX = "西成 ";
+
+export function izakayaLinks(shop: { name: string; placeId: string }): { googleMap: string; directions: string; youtube: string } {
+  const name = encodeURIComponent(shop.name);
+  const placeId = encodeURIComponent(shop.placeId);
+  return {
+    googleMap: `${MAPS_SEARCH}&query=${name}&query_place_id=${placeId}`,
+    directions: `${MAPS_DIRECTIONS}&destination=${name}&destination_place_id=${placeId}`,
+    youtube: `${YOUTUBE_RESULTS}?search_query=${encodeURIComponent(`${YOUTUBE_PREFIX}${shop.name}`)}`,
+  };
+}

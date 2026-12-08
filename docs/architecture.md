@@ -1,12 +1,12 @@
 # システム全体の設計（architecture）
 
-**版**: 0.2（F1 の実装、2026-12-05） | **状態**: F1 で確かめ済み（F1 の実装と突き合わせた。スキーマ・認証・CSRF は方針だけで、F2・F3 で確かめる）
+**版**: 0.5（2026-12-07） | **状態**: F4 の実装（US1〜US6）と突き合わせ済み（F1・F2・F3 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7）など、マージの後に staging で確かめるものが残っている
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
-- F1 の plan（`specs/001-foundation/`）で決めたものを写した。中身の比較と理由は `specs/001-foundation/research.md`（S-xx・R-xx）を見る。
-- F2 以降の plan は、これを読んで合わせる。変えるときは、同じ PR でこの文書を直す。
-- 「方針だけ」の節（スキーマ・認証・CSRF）は、F2・F3 で確かめて書き足す。
+- F1 の plan（`specs/001-foundation/`）・F2 の plan（`specs/002-data-migration/`）・F3 の plan（`specs/003-auth-mypage/`）・F4 の plan（`specs/004-izakaya/`）で決めたものを写した。中身の比較と理由は、それぞれの `research.md`（S-xx・R-xx）を見る。
+- F5 以降の plan は、これを読んで合わせる。変えるときは、同じ PR でこの文書を直す。
+- 「方針だけ」だった節（認証・CSRF）は、F3 で確かめて書き足した（7 節・13 節）。F4 は、居酒屋の一覧・詳細・お気に入り・地図・近い10件と、Google の地図と写真の部品を足した（1〜11 節、13 節、14 節）。
 
 ## 1. 全体の構成
 
@@ -18,52 +18,69 @@ Cloudflare（nishinari-izakaya.net）
   ├─ WAF: 日本以外を止める（C-017。設定済み）
   ├─ 静的ファイル（public/ とビルドの /assets/*）: Worker を通らずに返す
   └─ Worker（workers/app.ts → workers/handler.ts）
-       ├─ /__/auth/* → Firebase Authentication の authDomain へ中継（F3）
+       ├─ lat・lng の付いた URL（GET・HEAD。中継する /__/auth/ を除く）→ 2つを外した URL へ 302（F4。入口の 0 番。要求のログの行を出さない。D1 にも React Router にも触れない）
+       ├─ /__/auth/* → Firebase Authentication の authDomain へ中継（F3。D1 にも React Router にも触れない）
+       ├─ CSRF の確かめ（GET・HEAD 以外。通らなければ 403。F3）
+       ├─ 入口の口（F3。React Router の経路にしない）
+       │    ├─ POST /auth/session: ID トークンを確かめ、D1 の sessions にセッションを作る
+       │    └─ POST・DELETE /logout: D1 の sessions の行を消す
        └─ React Router（SSR）
-            ├─ D1（F2 以降。Prisma と env.DB.batch()）
-            └─ 定期の処理（Cron。座標の取り直し。F2）
+            ├─ root の middleware: Cookie からセッションを読む（D1 の sessions。F3）
+            ├─ D1（F2 以降。Prisma と env.DB.batch()。F3・F4 は要求の中で env.DB の文だけ。F4 の一覧・詳細は誰にでも読み取り1回）
+            └─ 定期の処理（Cron。座標の取り直し〈F2〉と期限切れのセッションの削除〈F3〉）
 
+Worker から外へ: Google の公開鍵の置き場（ID トークンの確かめ。ログインのときだけ。F3）、Places API（Cron。F2）
 ブラウザから直接: Google アナリティクス（本番だけ）、Google Fonts、Google フォーム（問い合わせの送信）、
-                  Maps JavaScript API と Places UI Kit（F4）、Firebase Authentication（F3）
+                  Maps JavaScript API と Places UI Kit（F4。写真の部品は画面に入ったときに作り、地図は開いたときに読み込む。
+                  現在地は、ブラウザの中だけで使い、サーバーに送らない）、Firebase Authentication の SDK（F3。押したときに読み込む。
+                  Google のログインの画面からの戻りは、同じオリジンの /__/auth/* の中継を通る）
 ```
 
 - 構成の部品と版の正は、憲法と `package.json`。
+- **Places UI Kit（Place Details Compact の要素。写真の部品）は pre-GA（Experimental）**（F4。R-06）。予告なく変わりうる（SLA の外）。備え: 表示できないとき（キーが無い・読み込みの失敗・要素の `gmp-error`）は、代替の画像に替わり、ページは動く。要素の名前や属性が変わったら、F4 の後の小さな修正で直す。急ぐときは、secret の `MAPS_BROWSER_KEY` を外せば、写真は全部が代替の画像になる（地図も出なくなる）。Google が廃止したときに店名とタグだけのカードに戻すかは、その時点で Nao が決める（写真の保存とキャッシュは規約で使えないので、自前の写真には戻せない）。
 - Cloudflare のプラン: Workers Free（CPU 10ms／要求）。有料プランへの加入の時期は Nao が決める（STATUS.md T7）。Free の上限に当たりそうな機能は、その plan で Nao に知らせる。
 
 ## 2. ディレクトリ構成
 
 | 場所 | 中身 |
 | --- | --- |
-| `app/root.tsx` | 共通の枠（`<html lang>`・`<head>`・ヘッダー・フラッシュ）、root の loader と middleware、エラーページ |
+| `app/root.tsx` | 共通の枠（`<html lang>`・`<head>`・ヘッダー・フラッシュ）、root の loader と middleware（セッション → フラッシュ）、画面が動き出した印と Google から戻ったときの処理、エラーページ |
 | `app/entry.server.tsx` | サーバーの描画の入口。失敗のログ（`handleError`・`onError`）と、405 を 404 にする（3節・8節） |
-| `app/routes.ts`、`app/routes/` | 経路の表と各画面（React Router のフレームワークモード） |
-| `app/components/` | 画面の部品。`ui/` は shadcn/ui（style `radix-nova`、アイコンは lucide） |
+| `app/routes.ts`、`app/routes/` | 経路のテーブルと各画面（React Router のフレームワークモード）。F3: `login`・`oauth-google`・`profile`・`profile-edit`。F4: `izakayas`（一覧）・`izakaya`（詳細）・`favorites`（登録）・`favorite`（解除。この2つは画面の経路。13 節）。`e2e-login`（テスト用ログイン）は E2E のビルドの時だけ足す（11 節） |
+| `app/components/` | 画面の部品。`ui/` は shadcn/ui（style `radix-nova`、アイコンは lucide）。F4: 店のカード（`izakaya-card.tsx`）、写真の部品と代替の画像（`place-photo.tsx`）、ハート（`favorite-button.tsx`）、地図の欄（`izakaya-map.tsx`）。`locale-link.tsx` の `LocaleSwitcher` は、Maps を読み込んだページでは、言語の切り替えでページを読み込み直す（6 節） |
 | `app/i18n/` | 型付き辞書（`ja.ts` が正、`en.ts` は同じ形）と言語の関数 |
 | `app/content/` | 日本語だけの本文（利用規約・プライバシーポリシー） |
-| `app/lib/` | 共通の関数。サーバーだけのものは `*.server.ts` |
-| `workers/` | Worker の入口（`app.ts`。順序は `handler.ts` の `handleRequest`）と、その周り（ヘッダー、ログ、中継） |
+| `app/lib/` | 共通の関数。サーバーだけのものは `*.server.ts`。F2: 日時の形（`db-datetime.ts`）、店の表示と座標の決まり（`izakaya-rules.ts`）、Google の店の情報の呼び出し口（`google-places.ts`）、旅程表の削除（`plan-deletion.server.ts`）。14 節。F3: Set-Cookie を重ねない足し方（`set-cookie.server.ts`）、計測に送る referrer の決め方（`analytics-referrer.ts`。10 節）。F4: 一覧の検索のパラメータ・番号の読み方・URL（`izakaya-search.ts`）、一覧と詳細の読み取り（`izakaya-list.server.ts`）、詳細のボタンの URL（`izakaya-links.ts`）、近い10件の距離と地図に渡す値（`nearby.ts`）、お気に入りの登録・解除・マイページの読み取り（`favorites.server.ts`）、お気に入りの要求の本文の読み方（`favorites-request.server.ts`）、計測の URL の絞り込み（`analytics-location.ts`。10 節）。`env.server.ts` に Maps の設定を返す関数を足した（9 節） |
+| `app/lib/google/` | Google の地図と写真の部品の道具（F4。11 節・5 節）: Maps JavaScript API の読み込み口（`maps-loader.ts`。ページで `<script>` を1回だけ足す。失敗した後も、同じページでは足し直さない。E2E のビルドでは `maps-loader.e2e.ts` に替わる）、使う所だけの型の宣言（`maps-types.ts`）、設定を読む関数（`maps-config.server.ts`） |
+| `app/lib/auth/` | 認証（F3。13 節）。サーバーだけ: ID トークンの確かめ（`verify-id-token.server.ts`）、公開鍵の置き場（`firebase-keys.server.ts`）、紐付けとセッションの作成（`login.server.ts`）、セッションの読み取り・延長・削除（`session.server.ts`）、root の middleware（`session-middleware.server.ts`）、要ログイン（`require-user.server.ts`）、名前の更新の文（`profile.server.ts`）、Firebase の設定（`firebase-config.server.ts`）、ログの行（`auth-log.server.ts`）、テスト用ログイン（`test-login.server.ts`）。ブラウザ・共通: ログインの流れ（`login-flow.client.ts`）、Firebase SDK の部品（`firebase-client.ts`。E2E のビルドでは `firebase-client.e2e.ts` に替わる）、ブラウザ側の知らせ（`client-flash.tsx`）、アプリ内ブラウザの判定（`in-app-browser.ts`）、戻り先の確かめ（`return-to.ts`）、セッションの決まり（`session-rules.ts`）、名前の決まり（`name-rules.ts`）、`userContext`（`user-context.ts`） |
+| `workers/` | Worker の入口（`app.ts`。順序は `handler.ts` の `handleRequest`）と、その周り（ヘッダー〈`security-headers.ts`〉、ログ〈`request-log.ts`〉、中継〈`auth-proxy.ts`〉、CSRF の確かめ〈`csrf.ts`〉、セッションを作る口とログアウトの口〈`session-routes.ts`〉、URL の座標を外す入口の 0 番〈`legacy-location.ts`。F4〉）、定期の処理（座標の取り直し〈`location-refresh.ts`〉、期限切れのセッションの削除〈`session-cleanup.ts`〉、呼び方〈`scheduled.ts`〉。14 節） |
 | `public/` | 静的ファイル（`_headers`・`robots.txt`・favicon・画像） |
-| `prisma/`、`migrations/` | スキーマと D1 のマイグレーション（F2） |
-| `test/` | Vitest（Workers 上）。`test/node/` は Node 上（設定・配色） |
-| `e2e/` | Playwright（E2E と画面の撮影） |
-| `scripts/` | デプロイ・検査・移行の道具（Node） |
+| `prisma/`、`migrations/` | スキーマと D1 のマイグレーション（14 節） |
+| `test/` | Vitest（Workers 上）。`test/db/` は D1 に触るテスト（F4: 一覧・詳細・お気に入り・マイページ）、`test/auth/` は認証の決まり、`test/helpers/` はテストの道具（マイグレーションを途中の版まで当てる）。`test/node/` は Node 上（設定・配色・経路の設定） |
+| `e2e/` | Playwright（E2E と画面の撮影）。`e2e/helpers/login.ts` はテスト用ログインの道具 |
+| `scripts/` | デプロイ・検査（`check-migrations.ts`・`check-forbidden.sh`・`check-build-artifacts.ts`〈ビルドの出力にテスト用ログインが無いこと。11 節〉）・移行の道具（`legacy-db/`・`migrate/`）・合成データ（`seed/`）。どれも Node。14 節 |
 | `specs/` | 機能ごとの spec-kit の成果物と画面の撮影 |
 
 ## 3. 要求の流れ（Worker の入口）
 
 `workers/handler.ts` の `handleRequest` が、次の順に処理する（`workers/app.ts` は、`APP_ENV` と React Router をそれに渡すだけ）。
 
+0. **URL の `lat`・`lng` を外す**（F4。`workers/legacy-location.ts`。R-13・C-015）。方法が GET・HEAD で、2 番で実際に中継する `/__/auth/` の要求でなく（同じ判定を使う。中継しない `/__/auth/` の要求は外す。T071）、クエリに `lat` か `lng` のキーがあれば、その2つ（すべての値）だけを外した、要求と同じスキーム・ホスト・パスの URL へ 302 で移す（ほかのクエリは元の文字と順のまま）。**どのパスでも**当てる（経路の照合が末尾の `/` を許すので、パスで絞ると抜けが出る）。セキュリティヘッダーを付け、**要求のログの行も失敗のログも出さない**（現行の `/izakayas?lat=…&lng=…` の形の URL を Workers Logs に残さない。8 節）。HTTPS には変えない（HTTP なら、移った先の要求が 1 で転送される。`localhost`・`127.0.0.1` は HTTP のまま）。`/__/auth/*`（クエリに Google の認可の値が入る）と、GET・HEAD 以外の方法は扱わない。F4 から F7 まで、`lat`・`lng` を読む画面は無い。
 1. HTTP なら HTTPS へ。GET・HEAD は 301、それ以外は 308（現行の Rails 7.1 と同じ。`localhost`・`127.0.0.1` は除く）。ドメインの「Always Use HTTPS」でも転送する（P7 で確かめる。画像などの静的ファイルはこちらだけ）。
-2. `/__/auth/*` は中継へ渡す（F3 で作る。F1 には無く、`/__/auth/*` も 404）。
-3. 状態を変える要求（GET・HEAD 以外）は CSRF を確かめる（7 節。F3 で作る）。
-4. React Router に渡す（root の middleware → loader・action → 描画）。
-5. 応答（1 の転送、F3 の 403 を含む）にセキュリティヘッダーを付け（7 節）、要求のログを1行出す（8 節）。
+2. `/__/auth/*` は中継へ渡す（`workers/auth-proxy.ts`。Firebase の設定〈9 節の3つ〉がそろうときだけ。そろわない環境と、エンコードされた区切りを含むパスは React Router に渡り、404）。中継の応答はここで返し、6 を通さない（中継先のセキュリティヘッダーを上書きしない。7 節）。要求のログも失敗のログも出さない（8 節）。
+3. 状態を変える要求（GET・HEAD 以外）は CSRF を確かめる（`workers/csrf.ts`。7 節）。通らなければ 403（素の文字 `Forbidden`）。D1 にも React Router にも届かない。
+4. 入口の口（`workers/session-routes.ts`。React Router の経路にしない）。`POST /auth/session`（Firebase の設定があるとき）と、`POST`・`DELETE /logout`（設定が無くても）。当たらなければ 5 へ。応答は root の middleware を通らない（Cookie を重ねない）。
+5. React Router に渡す（root の middleware〈セッション → フラッシュ〉→ loader・action → 描画）。
+6. 応答（1 の転送、3 の 403、4 の応答を含む）にセキュリティヘッダーを付け（7 節）、要求のログを1行出す（8 節）。0 の 302 だけは、ヘッダーを付けて返し、ログを出さない。
 
 - 入口の関数は `APP_ENV` を引数で受ける（テストで環境ごとの値を渡すため）。
-- 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。他のオリジンからの GET・HEAD 以外の要求は、React Router が画面に渡す前に 400（素の文字）で拒む（D-029。F3 で入口の CSRF の確認と合わせて決め直す）。
+- 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。他のオリジンからの GET・HEAD 以外の要求は、入口の 3 で 403（素の文字）で拒む（D-029・C-013 の例外。F1 の 400 は 403 に置き換わった。React Router の自前の確かめは、入口を通った要求には働かない。`specs/003-auth-mypage/research.md` S-02）。`GET /logout`・`PUT /auth/session` など 4 に当たらない方法は 5 に渡り、経路が無いので 404 のエラーページ。
 
 - アプリの設定と束縛（D1 など）は `import { env } from "cloudflare:workers"` で読む。読むのはサーバーだけのコード（`*.server.ts` と `workers/`）。
-- F1 の画面は D1 にも外部にも問い合わせない。loader は root の1つ（オリジン・測定 ID・フラッシュ）と、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。
+- セッションの読み取りは、ログインしていない訪問者（セッションの Cookie が無い要求）には、D1 にも外部にも問い合わせない。ただし F4 の一覧（`/izakayas`）と詳細（`/izakayas/:id`）は、ログインしていなくても、D1 の読み取りが1回ある（`batch()`。ログイン中の一覧は、お気に入りの文が1つ加わる。14 節）。ログイン中は、root の middleware（`app/lib/auth/session-middleware.server.ts`）が、要求ごとにセッションを D1 から1回読む（Cookie の形が違えば読まない。期限が今 + 29 日より前なら、延長の1文が加わる〈1日に1回まで〉。13 節）。F3 の画面の loader は D1 に触れない（名前は middleware が context に入れた値を使う）。F4 の `/izakayas`・`/izakayas/:id`・`/profile`（お気に入り）の loader は D1 を読む（`env.DB` の文。要求の中で Prisma は使わない。14 節）。
+- loader は、root の1つ（オリジン・測定 ID・フラッシュ・ログイン中か・ブラウザ向けの Firebase の設定〈プロジェクトの ID と API キー。ログインしていないときだけ〉）、`/login`・`/oauth/google`・`/profile`・`/profile/edit`（F3）、`/izakayas`・`/izakayas/:id`（F4。Maps の設定も返す。root の loader には入れない）、いつも 404 を投げる `/favorites`・`/favorites/:id`（F4。13 節）、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。ユーザーの番号・Google アカウントの ID・セッション ID はブラウザに渡さない。F4 の一覧が返す店の値は小さくする（番号・自前の店名・place_id・タグの番号・**有効な座標**〈期限切れと無い店は `null`〉・ログイン中だけお気に入りの番号。紹介文・表示順・取得日時は返さない。タグの名前は1回だけ。CPU のため。R-02・S-08）。
+- **loader を呼び直さない決まり**（F4。`shouldRevalidate`。R-04・R-09）: お気に入りの送信（`formAction` が `/favorites` で始まる）の後は、root と一覧の loader を呼び直さない（ハートの表示は応答で決まる。要求1回分の CPU と D1 を省く）。一覧は、URL（パスとクエリ）が同じで送信が無いときも呼び直さない（近い10件の「戻る」「進む」）。近い10件を出す移動は、呼び出し側の `defaultShouldRevalidate: false` で、root も一覧も呼ばない（`.data` の要求が出ない）。ほかは React Router の既定のまま。
+- ログイン中の応答（画面・`.data`・転送）には `Cache-Control: private, no-store` を付ける（既に付いていれば変えない。共有の端末で、ログアウトの後に「戻る」で前の画面を出さないため。R-04）。ログインしていない訪問者の応答は F1 のまま。
 
 ## 4. URL の互換表
 
@@ -75,11 +92,12 @@ Cloudflare（nishinari-izakaya.net）
 | R02 | GET | `/contact` | 問い合わせ（送信は Google フォームへ直接） | F1 |
 | R03 | GET | `/terms` | 利用規約（本文は日本語だけ） | F1 |
 | R04 | GET | `/privacy_policy` | プライバシーポリシー（本文は日本語だけ） | F1 |
-| R05 | GET | `/izakayas` | 一覧・検索（店名・タグ・近い10件。許可したパラメータだけ） | F4 |
-| R06 | GET | `/izakayas/:id` | 詳細 | F4 |
-| R07 | GET | `/izakayas/favorites` | 作らない（D-X02） | — |
-| R08 | POST | `/favorites?izakaya_id=:id` | お気に入りの登録 | F4 |
-| R09 | DELETE | `/favorites/:id` | お気に入りの解除（本人だけ） | F4 |
+| R05 | GET | `/izakayas` | 一覧・検索。読むクエリは `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ（ほかは読まず、エラーにしない）。載せている店〈非表示でなく `place_id` がある〉を表示順に出す。地図と近い10件はブラウザの中で動く（現在地はサーバーに送らない。C-015）。ログインしていなくても D1 を読む | F4 |
+| R06 | GET | `/izakayas/:id` | 詳細。`:id` は `^[1-9][0-9]{0,8}$` だけを読み、ほか（`01`・`1-x`・`favorites`）と、無い店・載せていない店は、同じ 404 のエラーページ（C-021） | F4 |
+| R07 | GET | `/izakayas/favorites` | 作らない（D-X02）。R06 の番号の形に合わないので、404 のエラーページ | — |
+| R08 | POST | `/favorites?izakaya_id=:id` | お気に入りの登録（要ログイン。未ログインは何も変えずに 302 で `/login`〈戻り先は一覧〉）。JavaScript があるとき〈本文に `inline=1`〉は 200 の JSON、無いときは 303 で `/izakayas?locale=<言語>`。存在しない店・載せていない店は 404 | F4 |
+| R09 | DELETE・POST | `/favorites/:id` | お気に入りの解除（要ログイン。本人の行だけ。JavaScript が無いときのフォームは POST で、解除の意味）。見つからない解除は、JavaScript があるときは 404 の JSON、無いときは 303 と Cookie の知らせ | F4 |
+| — | GET・HEAD ほか | `/favorites`・`/favorites/:id` | いつも 404 のエラーページ（画面の経路で、loader が 404 を投げる。受けない方法は action が 404。13 節） | F4 |
 | R10 | GET | `/plans` | 旅程表の一覧 | F5 |
 | R11 | GET | `/plans/new` | 作成の画面 | F5 |
 | R12 | POST | `/plans` | 作成 | F5 |
@@ -90,30 +108,46 @@ Cloudflare（nishinari-izakaya.net）
 | R17 | POST | `/izakaya_plans` | 旅程表に店を追加（本人の旅程表だけ） | F5 |
 | R18 | DELETE | `/izakaya_plans/:id` | 旅程表から外す（本人だけ） | F5 |
 | R19 | PATCH | `/izakaya_plans/:id/reorder` | 並べ替え（本人だけ） | F5 |
-| R20 | GET | `/profile` | マイページ | F3 |
-| R21 | GET | `/profile/edit` | 名前の編集 | F3 |
-| R22 | PATCH/PUT | `/profile` | 名前の更新 | F3 |
-| R30 | GET | `/oauth/:provider` | Firebase の Google ログインに置き換え（C-001）。現行の URL を残すかは F3 で決める | F3 |
-| R31 | GET/POST | `/oauth/callback` | 同上 | F3 |
-| R32 | DELETE | `/logout` | ログアウト。303 で `/`、成功のフラッシュ「ログアウトしました」 | F3 |
-| R33 | GET | `/login` | ログインの画面か Google ログインの開始（C-002） | F3 |
+| R20 | GET | `/profile` | マイページ（要ログイン。未ログインは 302 で `/login?locale=<言語>&return_to=<戻り先>`。D-010） | F3 |
+| R21 | GET | `/profile/edit` | 名前の編集（JavaScript が無いとき用。要ログイン） | F3 |
+| R22 | PATCH/PUT | `/profile` | 名前の更新（要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。ログイン中のユーザーの行だけ） | F3 |
+| R30 | GET | `/oauth/:provider` | `/oauth/google` は 302 で `/login?locale=<言語>`（Firebase の Google ログインに置き換え。C-001）。ほかの `/oauth/<名前>` は 404 | F3 |
+| R31 | GET/POST | `/oauth/callback` | 作らない（404。Google から戻る口は `/__/auth/*` の中継） | F3 |
+| R32 | DELETE | `/logout` | ログアウト。POST・DELETE を受ける（ヘッダーのボタンはフォームの POST）。303 で `/?locale=<言語>`、Cookie を消し、成功のフラッシュ「ログアウトしました」。GET は 404 | F3 |
+| R33 | GET | `/login` | ログインの画面（未ログイン。C-002）。ログイン済みは 302 で戻り先（確かめた `return_to`）かトップ。GET 以外は 404 | F3 |
 | R34〜R36 | — | `/login`（POST）、`/users`、`/sessions` | 作らない（D-X01） | — |
 | R37 | GET | `/up` | 作らない（404。D-X07） | — |
 | — | GET | `/robots.txt`、`/favicon.ico`、`/apple-touch-icon.png`、`/images/*`、`/assets/*` | 静的ファイル | F1 |
+| — | GET・HEAD | 任意のパス（中継する `/__/auth/*` を除く）に `lat` か `lng` のクエリ | その2つを外した同じ URL へ 302（入口の 0 番。ログの行を出さない。3 節。C-015） | F4 |
 | — | GET | `/__e2e/server-error` | E2E の環境だけ 500、ほかは 404 | F1 |
-| — | GET | `/__/auth/*` | Google ログインの中継 | F3 |
+| — | POST | `/auth/session` | ログインの口（入口の口。ID トークンを受けて D1 にセッションを作る。FR-020）。POST 以外は 404 | F3 |
+| — | GET | `/__/auth/*` | Google ログインの中継（GET・HEAD だけ。ほかは 405。Firebase の設定が無い環境は 404） | F3 |
+| — | POST | `/__e2e/login` | テスト用ログイン。E2E のビルドだけ（ほかのビルドには経路が無く、404） | F3 |
 | — | — | そのほか | 404 のエラーページ | F1 |
 
-細かい根拠は `specs/001-foundation/contracts/routes.md`。各機能で作ったら、その機能の PR でこの表を直す。
+細かい根拠は `specs/001-foundation/contracts/routes.md`（F3 の経路は `specs/003-auth-mypage/contracts/http.md`、F4 は `specs/004-izakaya/contracts/http.md`）。各機能で作ったら、その機能の PR でこのテーブルを直す。
 
 ## 5. レイアウトとテーマ
 
 - 共通の枠: 上に固定のヘッダー（背景つき。サイト名・JP/EN・ログイン）、その下にフラッシュ、本文。フッターはトップだけ（Q-003）。
+- ヘッダーの右側（F3。`app/components/site-header.tsx`）: ログインしていなければ「Googleログイン」（`/login?locale=<言語>&return_to=<今の画面>` へのリンク。JavaScript が動いていれば、押したときにその場でログインを始める）。ログイン中は「マイページ」と「ログアウト」（名前は出さない。現行どおり）。ログアウトは、JavaScript が無くても動く、`/logout` へのふつうのフォームの POST（`reloadDocument` で画面全体を読み直す）。
+- ログインの画面（`/login`）・マイページ・名前の編集は、写真の背景の上に半透明の地の枠を敷く（トップ・問い合わせと同じ作り）。
+- アプリ内ブラウザ（X・LINE など）で「Googleログイン」を押したときは、ログインを始めず、ボタンの近くに外部のブラウザで開く案内を出す（`role="status"`。`app/components/in-app-browser-notice.tsx`。判定は押したときに利用者エージェントで行う）。
 - トップと問い合わせの写真は、画面に固定した層（`app/components/photo-background.tsx`）に敷き、ヘッダーの下にも続く。写真は AVIF と JPEG、トップは幅 1280 と 2560 を CSS の `image-set()` と画面の幅で選ぶ（`app/app.css`）。
 - 配色は「藍」（C-008）。shadcn/ui の CSS 変数（`--background`・`--primary` など）に値を入れ、ライト／ダークは OS の設定だけで切り替える（`prefers-color-scheme`。サイトの切り替えボタンは無い）。
 - どちらのモードでも、文字のコントラスト比は 4.5:1 以上（大きな文字は 3:1 以上）。写真の上の文字は半透明の地に載せ、写真が白でも黒でも足りる濃さにする。配色の計算（Node の Vitest）と axe（E2E）で確かめる。
 - フォントは BIZ UDPGothic（Google Fonts、`display=swap`。読めなければ端末の日本語フォント）。Google Fonts の CSS は描画を止めない読み方にする（小さなスクリプトで `<link>` を足し、`<noscript>` にも置く）。アイコンは lucide。X と Google のロゴは公式の画像。
 - フラッシュは4種類（success・danger・notice・alert）を、色・印・読み上げの役割で見分けられるようにする。
+- 知らせは2つの出どころで、ヘッダーの下に Cookie の知らせ（`flash`。移った先で出す）を先に、ブラウザ側の知らせ（`app/lib/auth/client-flash.tsx`。画面を移らずに出す。ログインの失敗・その場の名前の編集の失敗。F4: 現在地が使えない・取れなかった・解除しようとしたお気に入りが無い）をその後に出す。知らせごとに `key` を替えて出し直し、同じ文が続いても読み上げ直す。ブラウザ側の知らせは、サイト内で次に移動したら消す（R-16）。
+- 画面が動き出すと、`<html>` に `data-hydrated` が付く（E2E が、動き出す前のボタンを押さないための印）。
+- **居酒屋の画面（F4。`specs/004-izakaya/contracts/screens.md`）**:
+  - **店のカード**（`app/components/izakaya-card.tsx`。一覧とマイページで同じもの）: `<article aria-labelledby>`。見出し（`h2`）の中に、自前の店名の詳細へのリンク（`LocaleLink`）。その下に写真の場所、タグ（表示順の `ul`）。ログイン中の一覧だけ、ハートを差し込み口に入れる。マイページのお気に入りも同じカード（現行の「背景に写真を敷き、店名を重ねたカード」はやめた。部品の上に文字を重ねないため。C-003）。
+  - **写真の部品**（`app/components/place-photo.tsx`。S-03・S-04）: Google の Place Details Compact（pre-GA。1 節）を、**枠が画面に入ったときだけ**（`IntersectionObserver`、手前 200px から）作って入れる。課金は要素を作るごとに1件なので、全店で最初に作らない（月の無料枠を超える。費用の要。E2E で、スクロールの前に作る数がスマホ 4・パソコン 12 以下であることを確かめる）。サーバーの描画では最小 180px の空の枠だけ。子の要素は写真・評価・種類・価格帯・営業中かどうか・帰属で、**Google の表記の店名（`gmp-place-name`）は入れない**。部品は詳細へのリンクにせず、写真の拡大（`lightbox-preferred`）も付けず、上に何も重ねない（帰属を隠さない）。詳細へは店名の見出しで移る。明暗は部品の既定（OS の設定）。写真・URL は D1 にもブラウザの保存にも置かない。
+  - **代替の画像**: キーが無い・読み込みの失敗・要素の `gmp-error` のときは、同じ枠に、薄い地の上のアイコン（lucide）を置いた画像（`role="img"`、名前は辞書の `izakayas.photo_alt`）。一覧とマイページのカードでは詳細へのリンク、詳細の画面ではリンクにしない。
+  - **ハート**（`app/components/favorite-button.tsx`。ログイン中だけ）: `<form method="post">` の中の `<button type="submit" aria-pressed>`。名前は「お気に入り」（入っているかは `aria-pressed` で伝える。D-031）。JavaScript が無くてもフォームの送信で動き（13 節）、あれば `useFetcher` で送って画面を移らない。
+  - **地図の欄**（`app/components/izakaya-map.tsx`。C-006）: 「Googleマップを表示」を押して初めて Maps JavaScript API を読み込み、地図を1つだけ作る（閉じても作り直さない）。高さは 500px（スマホは画面の高さの 60% まで）。ピンは今出している店の座標から作り、押すと詳細へ移る。Map ID が無い・読み込みの失敗は、地図の場所を出さない。
+  - **開閉の欄**: 店名検索とタグの欄は、ブラウザ標準の `<details>`（React で `open` を指定しない。JavaScript が無くても開閉でき、一覧の中の移動で開いたまま。Q-002）。地図と近い10件のボタンは、画面が動き出すまで `disabled`。
+  - **ブラウザ側の知らせに足したもの**（F3 の `useClientFlash`。種類は `alert`）: 現在地が使えない（`geolocation_unsupported`）、取れなかった（`geolocation_failed`。D-030）、解除しようとしたお気に入りが無い（`favorites_not_found`）。
 
 ## 6. 多言語化（i18n）
 
@@ -122,6 +156,8 @@ Cloudflare（nishinari-izakaya.net）
 - 訳語は自前の型付き辞書（`app/i18n/`）。`ja.ts` が正、`en.ts` は `satisfies Messages` で、キーの欠けは型エラー。画面では `useT()` で `t.header.login` のように読む。キーは現行の訳語のキーを引き継ぐ。
 - 文言に値を差し込む必要が出たら、辞書の値に関数を許す（F3 以降で決める）。
 - 日本語だけのもの: 規約・プライバシーポリシーの本文（`app/content/`）。英語の画面では本文を囲む要素に `lang="ja"` を付ける（逆に、日本語の画面の英語だけの文言には `lang="en"`）。店名・タグ・紹介文などのデータの扱いは Q-006 の決定に従う（F4・F5）。
+- **居酒屋のデータ（F4。Q-006・R-11）**: 店名・タグ名・紹介文は、英語の画面でも日本語のまま、その要素に `lang="ja"` を付ける（日本語の画面では付けない。`<html lang="ja">` のため）。地図のピンの `title` も自前の店名のまま。リンクは `LocaleLink`、フォームには `locale` の隠し欄、転送の URL には `?locale=` を付けて、言語を保つ。
+- **Maps を読み込んだページの言語の切り替えは、読み込み直す**（F4。R-07）。Maps JavaScript API は、読み込んだ後に表示の言語を変えられないため。`LocaleSwitcher` は、押した時点で `window.google?.maps` があれば、サイト内の移動でなく `window.location.assign` で読み込み直す（修飾キー・中ボタンはブラウザに任せる）。写真の部品と地図の文言も新しい言語になる。読み込み直すので、開いていた欄は閉じ、近い10件はふつうの一覧に戻る（条件の URL は残る）。Maps を読み込んでいないページ（キーの無い環境など）は、サイト内の移動のまま。
 - 辞書のキーは、すべて画面のコードで使われていること（使わない訳語を置かない）をテストで確かめる。
 
 ## 7. セキュリティ
@@ -136,8 +172,9 @@ Cloudflare（nishinari-izakaya.net）
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | 同上 |
 | `X-Robots-Tag` | `noindex, nofollow` | staging の Worker の応答だけ |
 
-- 301・308 の転送と、F3 の 403 にも付ける。
-- `/__/auth/*` の中継の応答（F3）では、中継先のセキュリティヘッダーを上書きしない（憲法 III）。中継先に無いものを足すかは、F3 で技術検証 d を見て決める。F1 には中継が無く、`/__/auth/*` も 404（ヘッダーつき）。
+- 301・308 の転送と、F3 の 403、入口の口（`/auth/session`・`/logout`）の応答、F4 の入口の 0 番の 302（`lat`・`lng` を外す転送）にも付ける。
+- `/__/auth/*` の中継の応答（F3）は、中継先のセキュリティヘッダーを上書きしない（憲法 III。入口の 6 を通さない）。中継先に無いものだけを足す: `Strict-Transport-Security`・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`、staging は `X-Robots-Tag`。`Referrer-Policy` は自サイトのふだんの値でなく `no-referrer`（憲法 v1.0.3。中継の画面から戻った画面の `document.referrer` に、Google の認可の値を含む URL が入り、GA に送られるのを防ぐため。R-18）。中継の応答はいつも `Cache-Control: no-store` で、中継先の `Set-Cookie` は返さない。中継が自分で作る応答（405・502）は、自サイトのセキュリティヘッダーを付ける。
+- 設定が無い環境（Firebase の3つがそろわない。手元・secret を入れる前の staging）では、`/__/auth/*` は F1 と同じ 404（ヘッダーつき）。
 - CSP は付けない（現行に無い。付けるなら差分台帳に足して決める）。
 
 ### Cookie
@@ -145,41 +182,75 @@ Cloudflare（nishinari-izakaya.net）
 | 名前 | 用途 | 属性 | 機能 |
 | --- | --- | --- | --- |
 | `flash` | 操作の結果の知らせ（種類と文言のキーだけ） | `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60` | F1 |
-| `__Host-session` | ログインのセッション（D1 にはハッシュだけ） | `Path=/; HttpOnly; Secure; SameSite=Lax`、期間は F3 で決める（C-009） | F3 |
+| `__Host-session` | ログインのセッション（セッション ID は43文字の乱数。D1 には SHA-256 のハッシュだけ） | `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`（30 日。最後に使ってから。期限が今 + 29 日より前なら付け直して延ばす〈1日に1回まで〉。C-009。13 節）。ログアウトと、無効なセッションを読んだときは `Max-Age=0` で消す | F3 |
 | `_ga` など | 計測（本番だけ。GA が作る） | GA の既定 | F1 |
 
-### CSRF（方針。F3 で作って確かめる）
+- Cookie ではないブラウザの保存（F3）: `sessionStorage` の `login.pending`（戻り先と始めた時刻。Google から戻ったかの判定にだけ使い、10 分を過ぎたら無視して消す）と、Firebase の SDK の保存（タブのセッションだけ。ログインの直後に `signOut` で消す）。セッションは自前の Cookie だけが持つ。同じ名前の `Set-Cookie` は重ねない（root の middleware のセッションとフラッシュは、応答が既に持っていれば足さない。後ろの値が勝つため。R-04）。
 
-- 状態を変える要求（GET・HEAD 以外）は、Worker の入口で、`Origin` がサイトのオリジンと一致すること、`Origin` が無いときは `Sec-Fetch-Site: same-origin` であることを確かめる。どちらでもなければ 403。
-- セッションの Cookie の SameSite=Lax と合わせて二重に守る。セッションを作る口は、さらに JSON だけを受け、ログインから5分以内の ID トークンだけを受ける（技術検証 d）。
-- 状態を変える操作は GET で作らない。
+### CSRF（F3 で作って確かめた。`workers/csrf.ts`）
+
+- 状態を変える要求（GET・HEAD 以外のすべて。存在しない URL・`.data`・`/auth/session`・`/logout`・`/profile` を含む）は、Worker の入口の 3 で、`Origin` がある要求は要求の URL のオリジンと同じであること（`null`・URL でないものは拒む）、`Origin` が無い要求は `Sec-Fetch-Site: same-origin` であることを確かめる。どちらでもなければ 403（`text/plain` の素の文字 `Forbidden`。セキュリティヘッダーつき）。ルートの有無を見る前に確かめるので、ルートの無い URL への POST も 403（現行は 404）。D1 にも React Router にも届かない。
+- 現行は 422 のエラーページ。素の文字の 403 は C-013 の例外（S-02）。ブラウザでない道具（`curl`・Playwright の `request`）は `Origin` も `Sec-Fetch-Site` も付けないので、GET・HEAD 以外は 403 になる。テストで送るときは `Origin` にサイトのオリジンを付ける。
+- セッションの Cookie の SameSite=Lax と合わせて二重に守る。セッションを作る口（`POST /auth/session`）は、さらに JSON だけを受け（`Content-Type` が違えば 415。本文は 8,192 バイトまで、超えれば 413）、ログインから5分以内の ID トークンだけを受ける（13 節。技術検証 d）。
+- 状態を変える操作は GET で作らない。`/logout` は POST・DELETE だけ（GET は 404）。
 
 ### 秘密情報
 
 - サーバーだけが使う秘密は、Workers の secret（手元は git が無視する `.dev.vars`）か GitHub の environment の secret に置く。`VITE_` で始まる変数とリポジトリに入れない。
-- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。ブラウザ用の Maps API キーと Firebase の Web 設定は秘密ではなく、リファラーと API の種類の制限で守る。
+- 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。Firebase の Web 設定は秘密ではなく、`vars` に置く。
+- ブラウザ用の Maps API キーは、ブラウザに渡るので秘密ではないが、リポジトリに書かず Workers の secret（`MAPS_BROWSER_KEY`）に置き、サーバーが HTML に入れる（2026-12-05 の決定。セキュリティレビューの勧め。`VITE_` で始まる変数は使わない）。リファラーと API の種類の制限で守る。日次の上限は設けない（2026-11-14 の決定。C-003。月 500 PV の見込みでは、写真の部品を画面に入ったときだけ作ることで無料枠に収まる〈R-18〉。予算のアラートは `docs/STATUS.md` の T11）。制限の中身は、HTTP リファラーを staging と本番のホストだけに、API を Maps JavaScript API と Places UI Kit だけに（Google Cloud のコンソールで Nao が付ける。`specs/004-izakaya/quickstart.md` の 7）。Maps の設定を読むのは `app/lib/google/maps-config.server.ts` の1か所で、一覧・詳細・マイページの loader だけがブラウザに渡す（root の loader には入れない）。キーが無い環境では、写真の部品が代替の画像になり、地図の場所が出ないだけで、ページは動く。Map ID（`MAPS_MAP_ID`）は秘密ではなく、`vars` に置く（9 節）。
+- Firebase の Web API キーも同じ扱い（F3。S-03）。ブラウザの SDK に渡るので秘密ではないが、リポジトリに書かず Workers の secret（`FIREBASE_API_KEY`。手元は `.dev.vars`）に置き、root の loader がログインしていない訪問者にだけ返す。`VITE_` で始まる変数は使わない。Google Cloud のコンソールで、このキーに次の制限を付ける（憲法 III）: アプリケーションの制限は HTTP リファラー（その環境のホストだけ）、API の制限は Identity Toolkit API と Token Service API。staging は secret を入れるときに Nao が確かめ（`specs/003-auth-mypage/quickstart.md` の 6）、本番は本番用の Firebase のプロジェクトを作るとき（T26）に付ける。Firebase のプロジェクトの ID と authDomain も秘密ではなく、`vars` に置く（9 節）。authDomain はサーバー（中継先）だけが使い、ブラウザの SDK には自サイトのホストを渡す。
 
 ## 8. ログ（Workers Logs）
 
-- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。差分台帳 C-015（F4）の「呼び出しのログを止める」は、これで済む見込み（`console.log` の行の付加情報に要求の URL が付かないことを、F1 のマージの後に staging で確かめる。付くなら F4 の前に方式を決め直す）。
-- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない）、`colo`、`country` だけ。
-- サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の 4xx（405 など）と他のオリジンからの要求の拒否（400）は、サーバーの失敗ではないので出さない（状態コードは要求のログに残る）。React Router の内部のエラーで 5xx のものは、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
-- 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
+- Cloudflare の自動の要求のログ（invocation logs）は切る（`observability.logs.invocation_logs: false`。すべての環境）。要求の URL とヘッダー（Cookie を含みうる）が残るため。
+- **ただし、`console.log` で出した行にも、Cloudflare が付加情報（`$workers.event.request` の `url`・`search`）として要求の URL をクエリごと付ける**（2026-12-05 に staging で確かめた。`docs/staging-checks.md` の F1）。そのため、ログに残してはいけない値（下の「出さないもの」）は、URL（パスとクエリ）に載せない。差分台帳 C-015（F4）は「座標を URL に載せない」方式にした（近い10件の現在地はブラウザの中だけで使い、サーバーに送らない。URL にもログにも D1 にも届かない）。現行の形の URL（`/izakayas?lat=…&lng=…`）が届いたときだけは、入口の 0 番（3 節）が2つを外した URL へ 302 で移し、**要求のログの行も失敗のログも出さない**（ログの行を出さなければ、Workers Logs に URL が残らない見込み。マージの後に staging で確かめる。`specs/004-izakaya/quickstart.md` の 7）。移った先の要求には、ふつうにログの行が出るが、座標は無い。一覧の店名の語とタグ（クエリ）は、出してよい値（憲法 III の禁止に当たらない）なので、URL に残ってよい。行を出さない要求（`/__/auth/*` の中継）は、URL も残らない見込み（マージの後に staging で確かめる。`specs/003-auth-mypage/quickstart.md` の 6）。中継は `console` を一切呼ばず、例外の中身も持ち回らない（クエリに Google の認可の値が入るため）。
+- Worker が要求ごとに1行の JSON を出す。項目は `type`（`request`）、`method`、`path`（クエリを除く）、`locale`、`status`、`ms`（壁時計。CPU 時間ではない。Workers の時計は I/O の間しか進まないので、I/O の無い要求では 0 になる）、`colo`、`country` だけ。
+- サーバーの失敗は `type: "error"` の行で、`path`・`status` と、エラーの名前・メッセージ・スタック（`?` から後ろは `?…` に伏せる）を出す。React Router の 4xx（405 など）、入口の CSRF の 403、ID トークンの確かめの失敗（401・503）、本文の形の誤り（400・413・415）は、サーバーの失敗ではないので失敗のログを出さない（状態コードは要求のログに残る）。React Router の内部のエラーで 5xx のものは、メッセージに URL のクエリが入るので `status` だけ。出すのは `app/entry.server.tsx` の `handleError`・`onError` と Worker の入口。React Router の既定の `console.error` は使わない。
+- **D1 の失敗**（`/auth/session` の 500、ログアウトの失敗、セッションの読み取りの失敗）では、D1 のエラーの文が値（Google アカウントの ID など）を含みうるので、`type`・`path`・`status`・`name` だけの行を出す（`buildDetaillessErrorLog`。`message` と `stack` は出さない）。セッションの読み取りの失敗は、画面を失敗にせず、ログインしていない扱いで返す（`status` は「サーバーの失敗」の分類で、応答の状態コードではない）。
+- 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン、`/__/auth/*` の URL。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
+- F4 で足したログの項目は無い。お気に入りの登録・解除はログの行を足さない。F4 の経路（一覧・詳細・お気に入り・マイページ）は D1 の失敗を捕まえず、F3 の名前の更新と同じく、React Router の `handleError`（`app/entry.server.tsx`）が出す `type: "error"` の行（名前・メッセージ・スタック）になる。F4 の文は値をすべて `bind` で渡し、文に埋め込まないので、禁止の値はエラーの文に入らない（上の「D1 の失敗」の、メッセージを出さない行は、セッションと入口の口だけ。2026-12-07、T061 のレビューで、ここの書き方を実装に合わせて直した）。現在地の座標は、サーバーに届かないので、どのログにも出ない。
+- ログインとログアウトは、`type: "auth"` の1行（`app/lib/auth/auth-log.server.ts`）。項目は `event`（`login`・`login_failed`・`logout`）と、`newUser`・`reason`（ID トークンの確かめの失敗のコード、`keys_unavailable`、`no_name`）・`via`（`firebase` か `e2e`）・`hadSession` のうち、その `event` のものだけ。ユーザーやセッションの番号・名前は出さない（項目は1つずつ写す）。`/auth/session` の 500 では `auth` の行を出さず、上の `type: "error"` の行だけ。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
-- 定期の処理（F2）のログも同じ決まりに従う（件数と合否だけ。店名などの値は出さない）。
+- 定期の処理のログは、1回に1行の JSON（`type: "scheduled"`・`job: "location-refresh"`）。件数・合否・店の番号と `ms` だけで、座標・店名・place_id・キー・Google の応答の本文・D1 のエラーの文は出さない（14 節。項目は `specs/002-data-migration/contracts/location-refresh.md`）。
+- 期限切れのセッションの削除（F3）も、1回に1行（`job: "session-cleanup"`。項目は `ok`・`deleted`〈消した行の数〉・`ms` だけ。セッションの番号・ハッシュ・ユーザーの番号は出さない。14 節。項目は `specs/003-auth-mypage/contracts/logs-and-jobs.md`）。想定外の例外は `{"type":"scheduled","job":<仕事>,"ok":false}` の1行だけ（エラーの文は出さない）。
 
 ## 9. 環境と環境変数
 
 | 環境 | 用途 | Worker の名前 | `APP_ENV` | `GA_MEASUREMENT_ID` | D1 |
 | --- | --- | --- | --- | --- | --- |
-| 最上位 | 手元の開発・Vitest | `nishinari-next-local` | `local` | 無し | ローカル |
+| 最上位 | 手元の開発・Vitest | `nishinari-next-local` | `local` | 無し | ローカル（`.wrangler/state`。合成データは `pnpm db:seed`） |
 | `e2e` | E2E のビルド（デプロイしない） | — | `e2e` | 偽物（E2E は Google への通信を止める） | ローカル |
 | `staging` | 確認用 | `nishinari-next-staging` | `staging` | 無し | staging |
 | `production` | 本番 | `nishinari-next` | `production` | `G-9MPR30BKGN` | 本番 |
 
 - 環境はビルド時に `CLOUDFLARE_ENV` で決まる（`scripts/deploy.sh`）。wrangler の `env` は `vars` と `d1_databases` を引き継がないので、環境ごとに書く（`env.e2e` の D1 は最上位と同じ手元のもの）。`observability` は引き継ぐが、約束をテストで確かめやすいよう、すべての環境に明示する。
 - E2E の環境でだけ効くもの（偽の測定 ID、`/__e2e/server-error`）は、staging と本番で効かないことをテストで確かめる（憲法 VI）。
-- F3 以降で足す見込み: Firebase の設定（`vars`）、セッションの設定、Maps のキー（F4）。足したらこの表を直す。
+- 定期の処理（Cron。`triggers.crons` の `23 * * * *`。毎時 23 分、UTC。座標の取り直し〈F2〉→ 期限切れのセッションの削除〈F3〉の順に、同じ Cron で呼ぶ。14 節）は staging と本番だけに置く。`triggers` は `env` に引き継がれないので、環境ごとに書く（最上位と `e2e` には置かない。手元は `pnpm dev` の `/cdn-cgi/local/scheduled` で呼べる）。約束は `test/node/wrangler-config.test.ts`。
+- サーバー用の Places API キーは Workers の secret `PLACES_SERVER_KEY`（staging は STATUS.md の T24、本番は T26。手元は `.dev.vars`。無くてよい）。無い環境では、定期の処理は 30 日を過ぎた座標を消すだけで終える（14 節）。
+- Firebase の設定（F3。Firebase のプロジェクトは staging と本番で分ける。`app/lib/auth/firebase-config.server.ts` が読む）:
+
+| 名前 | 置き場 | 環境 |
+| --- | --- | --- |
+| `FIREBASE_PROJECT_ID` | `wrangler.jsonc` の `vars`（秘密ではない） | `e2e`（合成の値 `e2e-dummy`）、`staging`（入れてある）、`production`（本番用のプロジェクトを作るとき〈T26〉に足す）。最上位には置かない |
+| `FIREBASE_AUTH_DOMAIN` | 同上。中継先。サーバーだけが使う | `e2e`（合成の値 `e2e-dummy.invalid`）、`staging`、`production`（T26） |
+| `FIREBASE_API_KEY` | Workers の secret（手元は `.dev.vars`。7 節）。`e2e` だけは `vars` の合成の値（`e2e-dummy-api-key`） | `staging`（マージの後に Nao が入れる）、`production`（T26） |
+
+  - 3つがそろわない環境（手元・secret を入れる前の staging）では、中継（`/__/auth/*`）と `POST /auth/session` は React Router に渡り 404 になり、ログインのボタンを押すと失敗の知らせが出る。`/logout` は設定が無くても動く。
+  - 型: `vars` の2つは `wrangler types` が作る。secret は `workers/env.d.ts` に別の型（`FIREBASE_API_KEY?: string`）として宣言し、読む側で確かめる（F2 の `PLACES_SERVER_KEY` と同じ。生成された `Env` とぶつけない）。
+  - `test/node/wrangler-config.test.ts` が、`e2e` の3つが合成の値であることと、どの環境の `vars` にも `AIza` の形の値が無いことを確かめる。
+- セッションの期間（30 日・1日1回の延長・期限切れの削除の上限）は設定にせず、`app/lib/auth/session-rules.ts` の定数に置く。
+- `e2e` だけで効くもの（F3）: テスト用ログイン（`POST /__e2e/login`。ビルドの時に `CLOUDFLARE_ENV` が `e2e` のときだけ経路を足し、経路の中でも `APP_ENV` が `e2e` でなければ 404）と、Firebase の SDK の部品の差し替えと、Google の Maps の読み込み口の差し替え（F4。11 節）。staging・本番・手元のビルドには入らない。
+- Maps の設定（F4。S-07。`app/lib/google/maps-config.server.ts` が読む。一覧・詳細・マイページの loader だけが返す）:
+
+| 名前 | 置き場 | 環境 |
+| --- | --- | --- |
+| `MAPS_BROWSER_KEY` | Workers の secret（手元は `.dev.vars`。7 節）。`e2e` だけは `vars` の合成の値（`e2e-dummy-maps-key`） | `staging`（マージの後に Nao が入れる）、`production`（T26） |
+| `MAPS_MAP_ID` | `wrangler.jsonc` の `vars`（秘密ではない。地図のピン〈AdvancedMarker〉に要る） | 最上位（手元）は Google の開発用の値 `DEMO_MAP_ID`、`e2e` は合成の値 `e2e-dummy-map-id`。`staging`・`production` はマージの後に足す（Nao が作った Map ID。1つを両方に使ってよい。`specs/004-izakaya/tasks.md` の T067） |
+
+  - 型: `MAPS_MAP_ID` は `wrangler types` が作る。secret は `workers/env.d.ts` に別の型（`MAPS_BROWSER_KEY?: string`）として宣言し、読む側で確かめる（Firebase・Places のキーと同じ）。
+  - キーが無い・空白だけの環境では、設定は `null`。写真の部品が代替の画像になり、地図の場所が出ないだけで、ページは動く。Map ID が無いとき（staging・本番の、足す前など）は、地図の場所だけを出さない（写真の部品は動く）。
+  - `test/node/wrangler-config.test.ts` が、`e2e` の2つが合成の値であることと、手元・staging・本番の `vars` に `MAPS_BROWSER_KEY` が無いことを確かめる（どの環境の `vars` にも `AIza` の形の値が無いことは既にある）。
 
 ## 10. 計測
 
@@ -187,48 +258,172 @@ Cloudflare（nishinari-izakaya.net）
 - GA の管理画面の「ブラウザの履歴イベントに基づくページの変更」はオフにする（Nao。P7 の前）。
 - 読み込めなくても画面は止まらない。
 - 作り: `<head>` の `gtag.js` と設定は root の `Layout` が出し（エラーページでは出さない）、page_view は root の `App` の `Analytics`（`app/components/analytics.tsx`）が送る。最初に開いたのがエラーページでも、サイト内のリンクで移った先から送る（そのときは `Analytics` が gtag を用意する。React が足す `gtag.js` と重ならないよう、同じ `<script>` があれば足さない）。
-- **F4 以降への注意**: page_view の `page_location` には、URL のクエリ全体を入れて Google に送る。検索語や利用者の緯度経度を URL に載せる画面では、送る前に、許可したクエリだけに絞る（憲法 III）。
-- サイト内の移動のたびに、root の `loader` のために Worker への要求が1回ある（Free の1日 10 万件の枠に数える）。
+- **`page_location` の絞り込み（F4。`app/lib/analytics-location.ts`。R-12・FR-028）**: page_view の `page_location` は、許可したクエリだけに絞った URL を送る。許可するのは `locale`・`q[name_cont]`・`q[tags_id_all][]` の3つだけ（元の順・元の文字のまま。`#` 以降も送らない）。ほかのクエリ（`lat`・`lng`・`q[s]` など）は送らない。F3 の `/login` の `return_to` も、計測に要らないので送らなくなった。gtag の `config` は `send_page_view: false` のままで、最初の page_view も自前で送る。gtag.js が自動で送るイベント（`user_engagement` など）も絞った URL を使うように、page_view の前に `gtag("set", { page_location })` で絞った URL を置く（2026-12-07、T061 のレビューで足した）。入口の 0 番（3 節）が `lat`・`lng` を外すので、これらは画面にも届かないが、二重に守る。近い10件は URL を変えない（履歴の `state` に印を入れるだけ）ので、page_view は増えない。
+- サイト内の移動のたびに、root の `loader` のために Worker への要求が1回ある（Free の1日 10 万件の枠に数える）。ログイン中は、その要求ごとに D1 の読み取りが1回加わる（3 節）。F4 の近い10件と、お気に入りの送信の後は、root の loader を呼ばない（3 節）。
+- **ログインの page_view（F3）**: Google から戻った画面（`login.pending` の処理が動く画面）と、処理の後に `location.replace` で移った戻り先の画面で、page_view が2回になる（どちらも画面の読み込みなので、そのまま送る）。
+- Google から戻った画面の `document.referrer` が自サイトの `/__/auth/` の URL のときは、`app/lib/analytics-referrer.ts` が、送る referrer（`page_referrer`）を自サイトのオリジンだけにする（クエリにログインの途中の値が入りうるため。中継の応答の `Referrer-Policy: no-referrer`〈7 節〉に加えた二重の守り。R-18）。ほかの referrer はそのまま gtag.js に任せる。
 
 ## 11. テストの基盤
 
 | 種類 | 置き場 | 動く場所 | 何を確かめるか |
 | --- | --- | --- | --- |
-| Vitest | `test/` | workerd（`@cloudflare/vitest-plugin`）。D1 はローカル | 関数・部品・Worker の入口・D1 に触る処理（D1 はモックにしない） |
-| Vitest | `test/node/`、`scripts/**/test/` | Node | 設定ファイルの約束、配色の計算、移行の道具 |
-| Playwright | `e2e/` | E2E 用のビルドを `vite preview`（workerd）で動かし、Chromium | 受け入れシナリオ、HTTP の応答、コントラスト（axe） |
+| Vitest | `test/` | workerd（`@cloudflare/vitest-plugin`）。D1 はローカル（`DB` はマイグレーションを当て済み、`MIGRATION_TEST_DB` は当てていない） | 関数・部品・Worker の入口（中継・CSRF・入口の口）・D1 に触る処理（D1 はモックにしない）・取り込みと合成データの文・定期の処理（座標・セッションの削除）・マイグレーション・認証の決まり（`test/auth/`。ID トークンの確かめ・公開鍵・戻り先・セッション・ログインの流れ）・ログに出してはいけない値が無いこと。F4: 検索のパラメータと番号の読み方・LIKE のエスケープ・近い10件の距離・詳細のボタンの URL・計測の URL・入口の 0 番、一覧・詳細・お気に入り（登録と解除・持ち主・重なっても番号の記録が進まない）・マイページの D1 の読み取り、経路（お気に入りの経路の 404・`shouldRevalidate`） |
+| Vitest | `test/node/`、`scripts/**/test/`、`scripts/test/` | Node | 設定ファイルの約束（e2e の Firebase の合成の値を含む）、経路の設定（`/__e2e/login` が E2E のビルドだけにあること）、配色の計算、移行の道具、合成データのコマンド、マイグレーションの検査、ビルドの出力の検査（`check-build-artifacts.ts`。テスト用ログインの目印と、F4 の Google の偽物の目印） |
+| Playwright | `e2e/` | E2E 用のビルド（`pnpm build:e2e`。`CLOUDFLARE_ENV=e2e`）を `vite preview`（workerd）で動かし、Chromium | 受け入れシナリオ（ログイン・ログアウト・マイページ。F4: 一覧・検索・詳細・ハート・マイページのお気に入り・地図・近い10件）、HTTP の応答、コントラスト（axe） |
 | 画面の撮影 | `e2e/screenshots.spec.ts` | 同上（`pnpm screenshots`） | `specs/<機能>/screenshots/`（`SCREENSHOTS_DIR` で変える）に、ライト／ダーク × 日本語／英語 |
 
 - E2E では Google と Firebase への通信を止めるか差し替える。差し替えは e2e の環境だけで効かせる。
-- 撮影は合成データで行う（実データを使わない）。
-- CI: `check`（型・禁止パターン・Vitest・ビルド）、`legacy-sql`（移行の SQL の確認）、`e2e`（Playwright。F1 で足した。失敗したら報告を artifact に残す）のジョブ。どれも手動で動かす（デプロイの前には自動で呼ばれる）。
+- **Google の差し替え**（F4。`specs/004-izakaya/contracts/google.md`。R-15）: `vite.config.ts` が、E2E のビルドだけ `~/lib/google/maps-loader` を `app/lib/google/maps-loader.e2e.ts` に替える（読み込みの書き方は1つだけ。F3 の Firebase と同じやり方）。偽の読み込み口は、Google に通信せず、偽の `Map`・`AdvancedMarkerElement`・写真の部品の要素を用意し、`window.__e2eGoogle` に数（読み込みの回数・地図を作った回数・立てたピン・作った写真の要素の数）を記録する。`localStorage` の `e2e.google` で読み込みの失敗と部品のエラーも再現できる。目印の値 `E2E_FAKE_GOOGLE_MAPS` は、偽の部品と `scripts/check-build-artifacts.ts` の2か所に文字のまま置く。念のため、`e2e/fixtures.ts` の自動のフィクスチャが、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を止めて記録し、テストの終わりに0件であることを確かめる。位置情報は、Playwright の `setGeolocation`・`grantPermissions` と `addInitScript` で差し替える。
+- **テスト用ログイン**（F3。`specs/003-auth-mypage/contracts/test-login.md`）: 本物の Google ログインは E2E で通せないので、ID トークンの確かめだけを飛ばす口を E2E のビルドだけに足す。
+  - `POST /__e2e/login`（`app/routes/e2e-login.ts`。処理は `app/lib/auth/test-login.server.ts`）。経路はビルドの時に `CLOUDFLARE_ENV` が `e2e` のときだけ足す。本文の `marker` が目印の値（`E2E_TEST_LOGIN_MARKER`。値は経路・E2E 用の部品・検査の3か所に文字のまま置き、共有のコードに置かない）と違えば 400。ふつうのログインと同じ関数でセッションを作る（`auth` の行の `via` は `e2e`）。
+  - ブラウザ側は、`vite.config.ts` が E2E のビルドだけ `firebase-client.ts` を `firebase-client.e2e.ts` に替える。Firebase の SDK を読み込まず、`localStorage` の `e2e.login`（Playwright の `page.addInitScript` が入れる。道具は `e2e/helpers/login.ts`）の指示で結果を返す。ボタン・二重押し・`login.pending`・戻り先・移動・知らせは、本物と同じ流れ（`login-flow.client.ts`）を通る。
+  - 合成データの旧ユーザー（`synthetic-user-000N`）は読むだけにし、名前を変えるテストと新しい人のテストは、テストごとに一意の合成の `googleSub` を使う（E2E は並べて動き、同じ D1 を使うため）。E2E の前に `pnpm db:reset` で手元の D1 を作り直す。
+  - ビルドの出力の検査（`scripts/check-build-artifacts.ts`。`pnpm check:build`）: 目印の値と `__e2e/login`（`.map` 以外）、F4 の Google の偽物の目印の値（`.map` を含むすべての文字のファイル）が、staging・本番・手元のビルドに無いことを確かめる。`--expect-present` は逆に E2E のビルドにあることを確かめる（検査が素通りしないため）。
+- 撮影は合成データで行う（実データを使わない）。ログイン中の画面の撮影は、テスト用ログインで入る。F4 の撮影（一覧・検索とタグの欄・地図・ハート・近い10件と知らせ・詳細・マイページのお気に入り。`specs/004-izakaya/contracts/screens.md` の「撮影」）は、偽の Google の姿で撮る（関門2の前。T057・T058）。
+- お気に入りの登録・解除をするテストは、テストごとに一意の合成の `googleSub` で新しい人としてテスト用ログインする（E2E は並べて動き、同じ D1 を使うため。合成のユーザー1〈旧ユーザー〉のお気に入りは、マイページの並びと載せていない店を確かめるために読むだけ）。
+- CI: `check`（Prisma の版の確かめ・`prisma generate`・マイグレーションの検査〈`node scripts/check-migrations.ts`。14 節〉・禁止パターン・型・Vitest・`CLOUDFLARE_ENV=production pnpm build` の後にビルドの出力の検査〈`node scripts/check-build-artifacts.ts`〉）、`legacy-sql`（移行の SQL の確認）、`e2e`（Playwright。F1 で足した。`pnpm db:reset` → `pnpm test:e2e`〈webServer が E2E のビルドを作る〉→ `node scripts/check-build-artifacts.ts --expect-present`。ビルドは2回しない。失敗したら報告を artifact に残す）のジョブ。どれも手動で動かす（デプロイの前には自動で呼ばれる）。
 - 撮影では、見た目を正しく撮るため Google Fonts だけを本物に届ける（E2E では止める）。
 - テストを書く順: ドメインのロジックのテストを、その実装より前に書く（憲法 VI）。
 
 ## 12. デプロイ
 
-- staging も本番も、GitHub Actions の「Deploy staging」「Deploy production」を手動で動かす。中身は `scripts/deploy.sh`（ビルド → D1 のマイグレーション → デプロイ）。
+- staging も本番も、GitHub Actions の「Deploy staging」「Deploy production」を手動で動かす。中身は `scripts/deploy.sh`（ビルド → ビルドの出力の検査 → D1 のマイグレーション → 参照の確かめ → デプロイ）。
+- ビルドの出力の検査（F3）: ビルドの直後（マイグレーションの前）に `pnpm check:build`（`scripts/check-build-artifacts.ts`）を流し、テスト用ログインの目印の値か `__e2e/login`、F4 の Google の偽物の目印の値が入っていたら、D1 にも Worker にも触れずに止まる（11 節）。`node` で直に呼ばず `pnpm` を通す（deploy.sh の順序のテストが偽の `pnpm` で流すため）。
+- 参照の確かめ: マイグレーションを当てた後、コードを出す前に、遠隔の D1 で `PRAGMA foreign_key_check` を流し、1行でもあれば止まる（出すのはテーブルの名前と行の番号だけ）。
 - 本番は main からだけ。D1 のマイグレーションを含むブランチは、main に入れてから staging に出す。
 
-## 13. 方針だけのもの（後の機能で確かめる）
+## 13. 認証（F3）
 
-### スキーマ（F2）
+F3 で作って確かめた（`specs/003-auth-mypage/`。比較と理由は research.md の S-xx・R-xx、約束は `contracts/`）。CSRF は 7 節。Firebase の設定は 9 節。
 
-- Prisma 7（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）と D1。
-- 店・タグ・旅程表・ユーザーの番号は現行の番号を引き継ぐ。
-- `$transaction` と `onDelete: Cascade` を使わない。原子性が要る処理は `env.DB.batch([...])` か1本の SQL。削除は子から親の順。
-- Google の規約で保存してよいのは place_id、自前のデータ、取得から30日以内の座標だけ。写真・住所・営業時間は保存しない。
-- マイグレーションは `prisma migrate diff` で作り、`migrations/` に置いて `wrangler d1 migrations apply` で当てる。
+- Firebase Authentication の Google ログインだけ（Spark プランのまま）。方式はリダイレクト（S-01）。メールアドレスは持たない（C-018）。Google ログインには JavaScript が要る（C-001）。
 
-### 認証（F3）
+### ログインの流れ
 
-- Firebase Authentication の Google ログインだけ（Spark プランのまま）。`/__/auth/*` を同じオリジンで中継する（中継先は設定の authDomain に固定、GET・HEAD だけ、`Cache-Control: no-store`、Cookie と認証ヘッダーを渡さない、中継先の Set-Cookie を返さない）。
-- サーバーで ID トークンを `jose` と自前の確認で検証する（alg・kid・aud・iss・exp・iat・sub・auth_time・sign_in_provider）。
-- D1 に自前のセッションを作る（Cookie は `__Host-session`、D1 にはハッシュだけ）。旧ユーザーとは Google アカウントの ID で紐付ける。
+1. ボタン（ヘッダーか `/login`）を押す。ブラウザ側（`app/lib/auth/login-flow.client.ts`）が、アプリ内ブラウザなら案内を出して終わる。そうでなければ、メモリの印で二重押しを防ぎ、`sessionStorage` の `login.pending` に戻り先と時刻を書き、Firebase の SDK（`firebase/app`・`firebase/auth` だけ。押したときに `import()`）で `signInWithRedirect`（`prompt: select_account`、`authDomain` は自サイトのホスト、保存は `browserSessionPersistence`）。
+2. Google のアカウントの選択 → `/__/auth/handler`（同じオリジンの中継が `authDomain` へ中継）→ 始めた画面に戻る。
+3. root の `Layout` の中の部品（`LoginFlowBridge`。エラーページでも動く）の副作用が、`login.pending` があれば `getRedirectResult` で ID トークンを得て、`POST /auth/session?locale=<言語>`（`{ idToken, returnTo }`）。200 なら `location.replace(redirectTo)`。どの場合も最後に SDK の `signOut` と `login.pending` の削除。失敗は知らせ（`oauth_login_failure`）を出す。取り消しは何も出さない。
+4. bfcache で Google の画面から戻ったとき（`pageshow` の `persisted`）は、ボタンを押せる状態に戻す。
+5. 戻り先（`returnTo`・`return_to`）は、ブラウザとサーバーの両方で確かめる（`app/lib/auth/return-to.ts`。R-10）。同じオリジンの、`/` で始まる（`//`・`\`・制御文字・`.data` で終わるパス・`/login`・`/logout`・`/auth/`・`/__/`・`/__e2e/` で始まるパスを除く）、2,048 文字までの値だけを、正規化した後のパスとクエリで受ける。受けなければトップ（`/?locale=<言語>`）。
 
-### CSRF（F3）
+### 中継（`/__/auth/*`。`workers/auth-proxy.ts`）
 
-7 節のとおり。
+- Firebase Hosting 以外でリダイレクト方式を使うため、Safari などの第三者の保存領域の制限を避けて、同じオリジンで中継する（FR-025。R-18）。
+- 中継先は設定の `authDomain` に固定する（要求のホストから決めない）。パスは `/__/auth/` の下だけで、`%2e`・`%2f`・`%5c`・`\` を含むものは中継しない。GET・HEAD だけ（ほかは 405）。要求のヘッダーは `accept`・`accept-language`・`user-agent`・`if-none-match`・`if-modified-since` だけを送り、Cookie と認証ヘッダーは送らない。リダイレクトはたどらず、`authDomain` 自身への `Location` だけ自サイトに書き換える。時間切れは 10 秒（502）。
+- 応答は `Cache-Control: no-store`、中継先の `Set-Cookie` は返さず、セキュリティヘッダーは中継先のものを残す（7 節）。ログを出さない（8 節）。
+
+### ID トークンの確かめ（`app/lib/auth/verify-id-token.server.ts`。R-06）
+
+- `jose` の `jwtVerify`（`alg` は `RS256` だけ。`kid` で公開鍵を選ぶ）と、jose が確かめないものの自前の確かめ。項目は `aud`（文字列で、プロジェクトの ID と同じ。配列は拒む）・`iss`（`https://securetoken.google.com/<プロジェクトの ID>`）・`exp`・`iat`（未来を拒む）・`sub`（1〜128 文字）・`auth_time`（未来を拒み、セッションを作る口では5分以内）・`firebase.sign_in_provider`（`google.com`）・`firebase.identities["google.com"][0]`（数字の文字列）。時計のずれは 60 秒まで許す。
+- 結果は `googleSub` と `name`（前後の空白を除く）と `authTime` だけ。`email` は読まない。失敗は理由のコードだけを持つ（`malformed`・`unsupported_alg`・`unknown_kid`・`bad_signature`・`expired`・`claim_invalid`・`not_google`・`stale_login`・`keys_unavailable`）。トークンも jose のエラーも持ち回らない。
+- 口（`workers/session-routes.ts`）の応答は、確かめの失敗が 401（`keys_unavailable` は 503）、新しい人で名前が無いと 401 `no_name`、D1 の失敗が 500。どれも理由のコードだけの JSON で `Cache-Control: no-store`。
+
+### 公開鍵（`app/lib/auth/firebase-keys.server.ts`。R-07）
+
+- Google の X.509 の証明書の置き場（`securetoken@system.gserviceaccount.com`）から取り、isolate のメモリに持つ。`Cache-Control` の `max-age` の間は取り直さない（無ければ 1 時間）。同時の取得は1回にまとめる。知らない `kid` での取り直しは 60 秒に1回まで。取得の時間切れは 5 秒。取れないときは `keys_unavailable`。
+
+### 紐付けとセッション
+
+- 紐付けは Google アカウントの ID（`users.google_sub`）だけ（R-01）。旧ユーザーは同じ番号でログインし、名前は変えない。新しい人は、Google の名前の前後の空白を除いた先頭 50 書記素で作る（名前が無ければ 401 `no_name`）。
+- ユーザーの作成（`WHERE NOT EXISTS` つき。既にいる人では行を作らず、番号の記録も進めない）・セッションの作成・前のセッションの削除は、1つの `env.DB.batch()`（`app/lib/auth/login.server.ts`）。
+- セッション ID は 32 バイトの乱数（base64url、43 文字）。D1 の `sessions` には SHA-256 のハッシュだけを入れる（14 節。R-03）。Cookie は `__Host-session`（7 節）。有効期間は最後に使ってから 30 日で、期限が今 + 29 日より前の要求で延ばす（条件つきの `UPDATE` 1文なので、同時の要求でも書くのは1回）。
+- 読み取りは root の middleware（`app/lib/auth/session-middleware.server.ts`）が要求ごとに行い、ログイン中のユーザー（番号と名前）を `userContext` に入れる（`env.DB` の1文。Prisma は使わない。R-05）。Cookie が無いか形が違うときは D1 に問い合わせない（形が違えば Cookie を消す）。行が無い・期限切れなら未ログインとして扱い、Cookie を消す。D1 の読み取りの失敗は未ログインとして返し、Cookie は消さない。延長の失敗はログインしたまま扱う。
+- ログアウト（`POST`・`DELETE /logout`）は、その要求の Cookie のセッションの行だけを消し、Cookie を消し、成功のフラッシュを付けて 303 で `/?locale=<言語>`。未ログインでも、D1 の失敗でも同じ応答。
+
+### 要ログイン（`app/lib/auth/require-user.server.ts`）
+
+- `requireUser(context, request, returnTo?)`。ログイン中ならユーザーを返し、そうでなければ `/login?locale=<言語>&return_to=<戻り先>` への 302 を投げる（406 にしない。D-010）。戻り先は、GET・HEAD は要求のパスとクエリ（`.data` と `_routes` を外す）、状態を変える要求は呼ぶ側が渡した画面の URL。F4・F5 の要ログインの経路も、この関数を使う。
+- **お気に入りの経路（F4。R-09）**: `POST /favorites?izakaya_id=:id` と `DELETE`（JavaScript が無いときは `POST`）`/favorites/:id` は、`requireUser(context, request, "/izakayas?locale=<言語>")` を使う（未ログインは何も変えずに `/login` へ。戻り先は一覧。受けない方法は、ログインの確かめより前に 404）。他のオリジンからの要求は、その前に入口の CSRF の確かめで 403（7 節）。持ち主はログイン中のユーザーだけで、本文・クエリの値で指させない。読む本文の値は `inline` だけ（1,024 バイトまで）。
+- **画面の経路にする**（F4。R-09）: この2つの経路は、action だけの経路（リソースの経路）にせず、**画面の経路**（loader・action・`null` を返す部品）にする。loader はいつも 404 を投げる（`e2e-login` と同じ形）。action だけの経路にすると、GET に React Router が 400（JSON。「loader が無い」）を返し、`app/entry.server.tsx` の 405 → 404 の読み替えも通らず、F1 の 404 のエラーページが出ないため（差分台帳 C-013 の「受けない方法は 404」に合わない）。JavaScript があるときの失敗の 404 は、投げずに `data({ … }, { status: 404 })` で返す（fetcher に届く。ハートが応答で状態を合わせ、知らせを出す）。
+- 名前の更新（`POST`・`PATCH`・`PUT /profile`）の文は、ログイン中のユーザーの番号だけで行を指す（`UPDATE users SET name = ?, updated_at = ? WHERE id = ?`）。要求の値で番号を指定させない（FR-018）。名前は書記素で数え、空白だけと 50 書記素超えを 422 にする。
+
+## 14. データ（D1）
+
+F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は research.md の S-xx・R-xx）。F3 で `sessions` を足した（`specs/003-auth-mypage/`）。F4 はテーブルもマイグレーションも足さず、読み書きを足した（`specs/004-izakaya/`。下の「居酒屋の読み書き」）。テーブルと列の正は `prisma/schema.prisma` と `migrations/`、列ごとの根拠は `specs/002-data-migration/data-model.md` と `specs/003-auth-mypage/data-model.md`。
+
+### テーブルと参照
+
+| テーブル | 中身 |
+| --- | --- |
+| `izakayas` | 店（店名・紹介文・表示順・非表示・`place_id`・`sheet_place_id`・place_id の確認の結果・座標と取得日時・問い合わせ日時） |
+| `tags`・`izakaya_tags` | タグと、店とタグの組 |
+| `users` | ユーザー（名前・Google アカウントの ID）。メールアドレスは持たない（C-018） |
+| `sessions` | ログインのセッション（F3。`0002_sessions.sql`）。主キーは `id_hash`（セッション ID の SHA-256 の16進、64 文字。セッション ID そのものは持たない）、`user_id`（`users` への参照）、`created_at`、`expires_at`（最後に使ってから 30 日）。`user_id` と `expires_at` に索引。AUTOINCREMENT の番号は持たない |
+| `plans`・`plan_items` | 旅程表と、旅程表の店（並び順。同じ店を2回入れてよい） |
+| `favorites` | お気に入り（ユーザーと店の組は一意）。F4 が書く |
+| `db_meta` | DB の印（`dataset` が `migration`〈取り込み〉か `synthetic`〈合成データ〉）。相手の印のある DB には書かない |
+
+- 参照はすべて `ON DELETE NO ACTION ON UPDATE NO ACTION`。連鎖削除（`onDelete: Cascade`）は使わない（D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため）。消すときは、子から親の順に1つの `batch()` で消す。
+- `CHECK` の制約は使わない（Prisma のスキーマに書けず、作り直しで消えるため）。項目どうしの決まりは、書く処理とテストで守る。
+- Prisma 7（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）。`$transaction` とネストした書き込みは D1 では原子的でないので、原子性が要る処理（並べ替え・削除・取り込み・親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。定期の処理は Prisma を読み込まず `env.DB` を直接使う（CPU を抑える）。**F3 は、要求の中でも Prisma の client を使わない**（セッションの読み取りは画面のすべての要求で動くので、CPU と Worker の大きさを残す。ログイン・セッション・名前の更新は `env.DB` の文。Prisma のスキーマは、テーブルの正とマイグレーションを作るために使う。F4 も同じ: 一覧・詳細・マイページ・お気に入りは `env.DB` の文だけで、Worker の大きさは F3 と変わらない〈約 0.2MB〉。F5 以降が Prisma を使うときは、その plan で大きさを見積もる。R-05・R-22。F4 の S-05）。ユーザーを消す処理が出たら、`sessions` の行を先に消す（連鎖削除を使わないため。F3 には無い）。
+
+### 居酒屋の読み書き（F4。`specs/004-izakaya/`。R-01・R-09・R-10・S-05・S-08）
+
+- **一覧**（`app/lib/izakaya-list.server.ts` の `listIzakayas`）: `env.DB.batch()` の1回の往復で、店・載せている店のタグの組・すべてのタグ（ログイン中だけ、そのユーザーのお気に入りを足した4文）を読む。値は `bind` で渡し、文に埋め込まない。載せている店は SQL の `hidden = 0 AND place_id IS NOT NULL`、座標が有効かは関数の中で `isLocationValid` で決める（決まりを `izakaya-rules.ts` の1か所に保つ）。並びは表示順（`sort_order`、同じなら番号）。「0 件」の印（長すぎる語・誤ったタグの値・違うタグが 50 個を超える選び方）のときは、すべてのタグを読む1文だけを流し（タグの欄から選び直せるように。FR-004）、店・店のタグ・お気に入りは読まない（2026-12-07、T061 のレビューで、タグも読まなかったのを直した）。
+- **検索のパラメータ**（`app/lib/izakaya-search.ts`。純粋な関数）: 読むのは `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ。店名は前後の空白を除き、`\`・`%`・`_` を `\` で逃がして `%…%` で囲み、`LIKE ? ESCAPE '\'` で渡す（SQLite の LIKE は ASCII の英字の大文字と小文字だけを同じに扱う。Q-009）。タグは `GROUP BY izakaya_id HAVING COUNT(*) = <選んだ違うタグの数>` の AND。番号とタグの値は `^[1-9][0-9]{0,8}$` の形だけを数にし、合わない値は、どの店にも当たらない条件（0 件）にする（条件を黙って広げない。C-021）。
+- **詳細**（`getIzakayaDetail`）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。非表示・`place_id` の無い店・無い番号は、同じ `null`（呼ぶ側が同じ 404 にする）。
+- **お気に入りの登録**（`app/lib/favorites.server.ts` の `addFavorite`）: 1つの `batch()` に、`INSERT INTO favorites … SELECT ?, id, ? FROM izakayas WHERE id = ? AND hidden = 0 AND place_id IS NOT NULL AND NOT EXISTS (…) ON CONFLICT (user_id, izakaya_id) DO NOTHING` と、お気に入りの番号を返す `SELECT`。持ち主はログイン中のユーザーだけ。続けて押しても同時に届いても1件に限り、エラーにしない（冪等。D-013）。`NOT EXISTS` は、既にあるときに番号の記録（`sqlite_sequence`）を進めないため（F3 のユーザーの作成と同じ形。同時の要求ですり抜けた分は `ON CONFLICT` が受ける）。存在しない店・載せていない店では行を作らず、404。
+- **お気に入りの解除**（`removeFavorite`）: `DELETE FROM favorites WHERE id = ? AND user_id = ? RETURNING izakaya_id` の1文。本人の行だけ（他人の番号では何も消えず、見つからないのと同じ応答）。載せていない店のお気に入りも消せる。
+- **マイページ**（`listProfileFavorites`）: 1文。本人の行だけを、載せている店に絞って、入れた日時の新しい順（同じなら番号の大きい順）。載せていない店の行は出さないが消さない（店が表示に戻れば出る）。
+- **Workers Free の上限**（S-08・T7）: 一覧は約 185 店のカードをサーバーで描くので、F1〜F3 の画面より CPU を使う（Node での見積もりで、暖まった状態は中央値 4〜6ms、冷えた最初の1回は 22〜44ms。10ms への余裕が小さい）。loader の値を小さくした（3 節）うえで、staging で測って決める。合否の基準は、CPU の上限を超えたエラー（1102）が0件で、CPU 時間の中央値が 5ms 以下。1102 が1件でもあれば、本番に出す前に Nao が有料プランか一覧の作りの変更かを決める（結果は `docs/staging-checks.md` の F4）。D1 は一覧1回で約 1,000 行を読む（Free の1日 500 万行に対して余裕がある）。
+
+### 番号の振り方と日時の形
+
+- 番号は `INTEGER PRIMARY KEY AUTOINCREMENT`。旧 DB の行は旧番号のまま、新しい行は番号の記録（`sqlite_sequence`）の続き。消した番号は使わない。取り込みは、番号の記録を旧 DB の続き（移行データのレポートの「新しい番号の振り始め」）まで上げる（S-04）。
+- 日時は `+00:00` 付きの ISO 8601（ミリ秒まで。`app/lib/db-datetime.ts` の `toDbDateTime`。Prisma の D1 アダプターと同じ形）。同じ形なので、文字列の大小が時刻の前後と一致し、SQL の比べる条件に使える。旧 DB のマイクロ秒はミリ秒に切り捨てる。
+
+### 書く処理の決まり（F3〜F6 も従う）
+
+- **行を変える処理は、更新日時を今の時刻にする**（取り込みのやり直しが、新しいサイトで変えた行を上書きしないため。S-04）。例外は、取り込みが店の確認のテーブルから書く `place_id`・`sheet_place_id`・非表示と、定期の処理が書く自前の管理の値（座標・取得日時・問い合わせ日時・確認の結果）。
+- **利用者の操作で行を変える・消す文は、子の文にも持ち主の条件を付ける**（D1 の `batch()` は、0 行しか変えない文があっても巻き戻さないので、親の文だけに条件を付けると、他人の子の行が変わるため。憲法 III）。手本は `app/lib/plan-deletion.server.ts` の `deletePlan`（旅程表の店 → 旅程表を1つの `batch()` で。どちらの文にも `plans.user_id` の条件）。F3 の名前の更新は、ログイン中のユーザーの番号を `WHERE id = ?` に入れた1文（`app/lib/auth/profile.server.ts`）、ログアウトの削除は、その要求の Cookie のハッシュの行だけを消す1文。
+- 新しく作る行の持ち主は、ログイン中のユーザーにする。検索などのパラメータは許可したものだけを読む。店名検索は LIKE のワイルドカードをエスケープし、前後の空白を除く（CLAUDE.md）。
+- 座標と取得日時（`lat`・`lng`・`location_fetched_at`）は、3つとも有るか3つとも無い。いつも1つの文で書くか消す（FR-005）。
+
+### マイグレーション
+
+- 作り方は CLAUDE.md の「D1 のマイグレーション」（`prisma migrate diff` は、失敗しても空の出力で正常終了することがあるので、出力に `CREATE`・`ALTER` などがあることを確かめる）。
+- **テーブルの作り直し**（`DROP TABLE` を含むもの）には、`scripts/lib/redefine-guard.ts` の決まった文を付ける: 前に番号の記録を取っておく1文、後ろに番号の記録を戻す3文と、参照の壊れでマイグレーションごと失敗させる3文（R-04）。作り直しは番号の記録を「今ある最大の番号」に戻し、消した番号をもう一度使ってしまうため。
+- CI の検査（`node scripts/check-migrations.ts`。R-03）: 道具が動くか、`migrations/` が一時の DB に当たるか、スキーマとマイグレーションの食い違い、参照の動作が `NO ACTION` か、`DROP TABLE` を含むファイルに決まった文がそろっているか。`scripts/check-forbidden.sh` は `$transaction`・`onDelete: Cascade`・`ON DELETE CASCADE` などを見つける。
+- テスト: `test/helpers/migrate-to.ts` で作り直しの直前の版まで当て、合成の行（消した番号を含む）を入れてから残りを当て、行の数・子の行が指す親・`PRAGMA foreign_key_check`・番号の記録を確かめる（手本は `test/db/migrations.test.ts`）。
+- デプロイは、マイグレーションの後に参照を確かめてから、コードを出す（12 節）。
+
+### 店の表示と座標の決まり（`app/lib/izakaya-rules.ts`）
+
+| 決まり | 中身 | 使う機能 |
+| --- | --- | --- |
+| 一覧などに出す店 | 非表示でなく、`place_id` がある。一覧・詳細・お気に入りの登録・マイページの SQL の条件も同じ（F4） | F4（一覧・詳細・地図・近い10件・お気に入り・マイページ）、F5（旅程表に入った店の見せ方） |
+| 座標が有効 | 取得から 30 日まで（過ぎた座標は、消える前でも無いものとして扱う）。F4 の一覧の loader は、有効な座標だけをブラウザに渡す（期限切れは `null`。座標は表示のためで、ブラウザの保存には置かない） | F4（地図・近い10件）、定期の処理 |
+| 座標を取り直す店 | `place_id` があり、座標が無いか取得から 20 日を過ぎ、前の問い合わせから1日たった | 定期の処理 |
+
+- 日数と件数（30 日・20 日・1 日・1回 10 店）は、このファイルの1か所に置く。
+- Google の規約: 無期限に保存するのは place_id と自前のデータだけ。座標は取得から 30 日まで。写真・住所・営業時間・Google が返す店名は保存もキャッシュもしない。
+
+### `place_id` と `sheet_place_id`
+
+- `sheet_place_id`: 店の確認のテーブルで Nao が選んだ place_id。取り込みだけが書く。テーブルの値がこれと違うときだけ、取り込みが `place_id` を書き直す（そのとき座標と確認の結果も消す）。新しい店（旧 DB に無い店）は、これをキーに同じ店と見なす（S-05）。
+- `place_id`: 今使う ID。定期の処理が、Google が返す新しい ID に置き換える。ほかの店の `place_id` か `sheet_place_id` と同じになるときは置き換えず、`place_id_status` を `conflict` に、Google に無ければ `not_found` にする。Nao は `pnpm migrate:import <対象> --check` で、問題のある店の数と番号を見る。
+- どちらも一意（NULL は何件でもよい）。
+
+### 定期の処理（Cron）
+
+- staging と本番だけ、毎時 23 分（UTC）。`workers/app.ts` の `scheduled` が `workers/location-refresh.ts` の `refreshLocations` を呼ぶ（9 節）。
+- 1回の流れ: 座標の更新（F2。下）の後に、期限切れのセッションの削除（F3。`workers/session-cleanup.ts`）を呼ぶ（`workers/scheduled.ts` の `runScheduledJobs`。片方が失敗しても、もう片方を動かす）。座標の更新は、30 日を過ぎた座標を消す（キーが無くても）→ キーが無ければ終える → 取り直す店を 10 店まで選ぶ（座標の無い店 → 取得の古い順 → 番号の順）→ 店ごとに順に Place Details (New)（項目は `id,location` だけ）→ 店ごとに1つの `UPDATE` で書く（`batch()` にまとめない。1つの店の失敗で、ほかの店の結果と問い合わせ日時を消さないため）。上限（quota）とキーの拒否（denied）では、その店から先を書かずに終える。
+- 書く文は、選んだときの `place_id` のままの店だけに当たる（その間に取り込みが選び直した店に、前の店の座標を書かない）。
+- 期限切れのセッションの削除（F3）: 1文（`expires_at` が今以前の行を、期限の古い順に 1,000 行まで消す。残りは次の回）。D1 の失敗は `ok: false` で終え、例外を投げない（8 節）。R-20。
+- Workers Free の上限: 1回に外部への問い合わせ 23 まで（Google 10・D1 13。セッションの削除の1回を含む。上限は 50）、CPU は数 ms の見込み、Cron は2つ（R-11）。
+- Google の呼び出し口は `app/lib/google-places.ts`（`getPlace`・`searchText`。要る項目だけを頼み、時間切れは 5 秒、やり直さない。結果にキー・応答の本文・URL を入れない）。
+
+### 移行の道具と合成データ
+
+| 場所 | 中身 |
+| --- | --- |
+| `scripts/legacy-db/` | 旧 DB の調査と書き出し（Nao の PC） |
+| `scripts/migrate/` | 移行データを作る（`pnpm migrate:local`）、place_id の付与と店の確認のテーブル（`pnpm migrate:places`）、取り込み（`pnpm migrate:import <local\|staging\|production>`）。手順は `scripts/migrate/README.md` |
+| `scripts/seed/` | 合成データ（`pnpm db:seed`・`pnpm db:reset`。手元の D1 だけ） |
+
+- 取り込みは、Nao の PC で SQL のファイル（`.migration/` の下）を作り、`wrangler d1 execute --file` で1つのまとまりとして当てる（途中で失敗すれば何も残らない。S-02）。DB の状態に依る確かめは、同じファイルの中の検査のテーブル（`_import_guard`）で行う。staging と本番には、D1 の編集だけの期限つきの API トークンで書く（画面で入力し、保存しない。S-03）。
+- 移行データと、それから作ったファイルは `.migration/` の下だけに置き、使い終わったら消す。画面とログには件数・番号・合否・理由だけを出す。
+- 合成データは、取り込みと同じ関数で入れる（DB の印は `synthetic`）。F3〜F6 の E2E と画面の撮影の土台（S-07）。手元の D1 に入れるのは、F4 の分（有効な座標のある店・店名に `%`・`_`・`\`・全角英字を含む店・合成のユーザー1の載せていない店のお気に入り）を足した `SYNTHETIC_SEED_DATASET`。F2 の移行のテストが使う `SYNTHETIC_DATASET` は変えない（R-16）。
 
 ## 変更の履歴
 
@@ -236,3 +431,7 @@ Cloudflare（nishinari-izakaya.net）
 | --- | --- | --- |
 | 0.1 | 2026-12-05 | F1 の plan から作成 |
 | 0.2 | 2026-12-05 | F1 の実装と突き合わせた。入口の順序を `workers/handler.ts` に分けたこと、写真の背景の作り、計測の作り、CI の e2e、撮影の保存先を足した。独立したコードのレビューを受けて、他のオリジンからの要求の 400（D-029）、失敗のログに 4xx を出さないこと、言語の切り替えの `#`、計測の F4 への注意を足した |
+| 0.2.1 | 2026-12-05 | P0 の外部の準備で決まったことを写した: Maps のブラウザ用キーは secret からサーバーが HTML に入れる、Firebase のプロジェクトは staging と本番で分ける（7 節・9 節）。F1 の staging での確認の結果: `console.log` の行に要求の URL が付くので、ログに残してはいけない値を URL に載せない（8 節）|
+| 0.3 | 2026-12-06 | F2 の実装と突き合わせた。14 節（データ）を作り、13 節のスキーマを移した。2 節（ディレクトリ）、8 節（定期の処理のログ）、9 節（Cron と secret）、11 節（CI とテストの D1）、12 節（デプロイの参照の確かめ）を直した |
+| 0.4 | 2026-12-07 | F3 の実装と突き合わせた。認証と CSRF を「方針だけ」から作ったものにした（7 節の CSRF・Cookie・中継の応答のヘッダー〈`Referrer-Policy: no-referrer`。憲法 v1.0.3〉・Firebase の Web API キーの制限、13 節の認証）。1 節（図に入口の口と D1 のセッション）、2 節（`app/lib/auth/` と `workers/` の新しいファイル）、3 節（入口の順序を中継・CSRF・入口の口の6段にし、D-029 の 400 を 403 に置き換え、ログインしていない訪問者には問い合わせないこと）、4 節（R20〜R22・R30〜R33 と `/auth/session`・`/__e2e/login`・`/__/auth/*`）、5 節（ヘッダー・アプリ内ブラウザの案内・ブラウザ側の知らせ）、8 節（`auth` と `session-cleanup` の行、D1 の失敗の行）、9 節（Firebase の `vars` と secret、e2e のテスト用ログイン）、10 節（ログインの page_view と referrer）、11 節（テスト用ログインとビルドの出力の検査）、12 節（デプロイのビルドの検査）、14 節（`sessions`、要求の中で Prisma を使わないこと、Cron の外への問い合わせを 22 から 23 に）を直した |
+| 0.5 | 2026-12-07 | F4 の実装（US1〜US6）と突き合わせた。居酒屋の一覧・詳細・お気に入り・マイページのお気に入り・地図・近い10件を足した。1 節（Places UI Kit は pre-GA で、表示できないときは代替の画像）、2 節（F4 のファイルと `app/lib/google/`、`workers/legacy-location.ts`）、3 節（入口の 0 番〈`lat`・`lng` を外して 302。ログの行を出さない〉、ログインしていなくても一覧・詳細は D1 を読むこと、loader の一覧、`shouldRevalidate`）、4 節（R05〜R09 と `lat`・`lng` の行）、5 節（店のカード・写真の部品と代替の画像・ハート・地図・開閉の欄・ブラウザ側の知らせ）、6 節（店名・タグ・紹介文は `lang="ja"`、Maps を読み込んだページの言語の切り替えは読み込み直す）、7 節（Maps のキーの守りは、リファラーと API の種類の制限で、日次の上限は設けない）、8 節（座標を URL に載せない方式、入口の 0 番のログ）、9 節（`MAPS_BROWSER_KEY`・`MAPS_MAP_ID`）、10 節（`page_location` を `locale`・`q[name_cont]`・`q[tags_id_all][]` だけに絞る）、11 節（Google の差し替えとビルドの検査）、13 節（お気に入りの経路は要ログインで、loader が 404 を投げる画面の経路）、14 節（要求の中で Prisma を使わないこと、一覧・詳細・お気に入りの文、Workers Free の CPU の見積もり）を直した。差分台帳は C-015・C-003・D-031・C-021 を足した・書き足した（v0.14） |

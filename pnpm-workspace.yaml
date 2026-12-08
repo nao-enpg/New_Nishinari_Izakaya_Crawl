@@ -6,12 +6,13 @@ allowBuilds:
   esbuild: true
   prisma: true
   workerd: true
-  # PoC（T12）: firebase の依存。ビルドスクリプトは動かさない（不要）
+  # firebase（F3）の依存。どちらも動かさない（2026-12-06 に中身を確かめた）:
+  # - @firebase/util: Firebase App Hosting の自動初期化（FIREBASE_WEBAPP_CONFIG があるときだけ設定をファイルに書く）。使わない
+  # - protobufjs: 版の書き方の警告を出すだけ（Firestore の依存。F3 は firebase/app と firebase/auth だけを読み込む）
   "@firebase/util": false
   protobufjs: false
 
 # 依存の依存にある既知の脆弱性を、修正版に置き換える（pnpm audit。2026-12-04）。
-# 依存元が修正版を使うようになったら消す（ws は @cloudflare/vite-plugin 1.72.1・wrangler 4.171.0 以降、effect は Prisma が上げたら）。
+# 依存元が修正版を使うようになったら消す（effect は Prisma が上げたら。ws の置き換えは 2026-12-06 に消した。T5）。
 overrides:
-  "ws@>=8.0.0 <8.23.0": 8.23.1          # GHSA-37g9-w4hg-h9qr（miniflare と @cloudflare/vite-plugin が古い版を固定している）
   "effect@<3.22.1": 3.22.3              # GHSA-7589-6fvf-x4pw（@prisma/config 7.10.1 が 3.20.0 を固定している）

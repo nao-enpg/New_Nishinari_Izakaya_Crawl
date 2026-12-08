@@ -2,9 +2,15 @@
 // - 測定 ID があるのは本番（と E2E の偽物）だけ。staging と手元では何もしない
 // - <head> に gtag.js（async）と、自動の page_view を切った設定を出す（GaScripts。root の Layout が、エラーページでないときだけ出す）
 // - 場所（パスとクエリ）が変わるたびに、page_view を1回送る（Analytics。root の App に置くので、エラーページでは送らない）
+// - Google ログインから戻った直後の referrer（自サイトの /__/auth/ の URL）は、オリジンだけにして送る（app/lib/analytics-referrer.ts。F3 R-18）
+// - page_location は、許可したクエリだけに絞った URL（app/lib/analytics-location.ts。F4 R-12）。page_view の前に gtag("set", { page_location }) でも置く
+//   （gtag.js が自動で送るイベントが document.location の URL を送らないように。T061 のレビュー）
 // - gtag.js が読み込めなくても（広告ブロックなど）、gtag は dataLayer に積むだけなので、画面は止まらない（FR-028）
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
+
+import { analyticsPageLocation } from "~/lib/analytics-location";
+import { analyticsReferrer } from "~/lib/analytics-referrer";
 
 type Gtag = (...args: unknown[]) => void;
 
@@ -69,9 +75,19 @@ export function Analytics({ measurementId }: { measurementId: string | null }) {
     const place = pathname + search;
     if (lastSent.current === place) return;
     lastSent.current = place;
-    ensureGtag(measurementId)("event", "page_view", {
-      page_location: window.location.origin + place,
+    const gtag = ensureGtag(measurementId);
+    // 自サイトの中継の URL だったときだけ、referrer を置き換える（そうでなければ、今までどおり gtag.js に任せる）
+    const referrer = analyticsReferrer(document.referrer, window.location.origin);
+    const replaced = referrer !== document.referrer;
+    if (replaced) gtag("set", { page_referrer: referrer });
+    // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけにする（specs/004-izakaya R-12、FR-028）
+    const pageLocation = analyticsPageLocation(window.location.origin + place);
+    // gtag.js が自動で送るイベント（user_engagement など）は document.location を使うので、page_view の前に、絞った URL を共通の値として置く
+    gtag("set", { page_location: pageLocation });
+    gtag("event", "page_view", {
+      page_location: pageLocation,
       page_title: document.title,
+      ...(replaced ? { page_referrer: referrer } : {}),
     });
   }, [measurementId, pathname, search]);
   return null;

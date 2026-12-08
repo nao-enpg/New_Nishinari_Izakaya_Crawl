@@ -1,34 +1,14 @@
-import { decodeProtectedHeader, errors, jwtVerify, type JWTPayload } from "jose";
+// Firebase の ID トークンの確かめ（specs/003-auth-mypage の research.md R-06、contracts/session.md の「ID トークンの確かめ」、
+// FR-019・FR-020、憲法 III）。jose の `jwtVerify` で署名と主な項目を確かめ、jose が確かめないもの
+// （未来の `iat`・`auth_time`、`aud` が文字列、`sub` の長さ、`sign_in_provider`、`identities["google.com"][0]` の形、ログインからの経過）を足す。
+// 結果は `{ googleSub, name, authTime }` だけ（`email` は読まない）。失敗は理由のコードだけを持つ `IdTokenError`
+// （トークン・本文の値・jose のエラーを持ち回らない。R-19）。ログを出さない。時刻は引数で渡す。
+import { decodeProtectedHeader, errors, jwtVerify } from "jose";
+
 import type { KeyStore } from "./firebase-keys.server";
 
-/**
- * Firebase の ID トークンを、汎用の JWT ライブラリ（jose）で検証する。
- * Firebase の「サードパーティの JWT ライブラリでの検証」の手順にある項目を、すべて自前で確かめる。
- *   ヘッダー: alg = RS256、kid = 公開鍵のどれか
- *   本文: exp（未来）、iat（過去）、aud（プロジェクト ID）、iss（https://securetoken.google.com/<プロジェクト ID>）、
- *         sub（空でない文字列。uid）、auth_time（過去）
- * このサイトは Google ログインだけなので、firebase.sign_in_provider が google.com であることも確かめる。
- */
-
-export interface VerifyOptions {
-  projectId: string;
-  keys: KeyStore;
-  now?: () => number;
-  /** 時計のずれの許容（秒） */
-  clockSkewSeconds?: number;
-}
-
-export interface VerifiedIdToken {
-  /** Firebase の uid（= sub） */
-  uid: string;
-  /** Google アカウントの ID。旧ユーザー（authentications.uid）との紐付けに使う */
-  googleSub: string;
-  email: string | null;
-  emailVerified: boolean;
-  name: string | null;
-  /** ログインした時刻（UNIX 秒） */
-  authTime: number;
-}
+/** 時計のずれの許容（秒） */
+export const CLOCK_SKEW_SECONDS = 60;
 
 export type IdTokenErrorCode =
   | "malformed"
@@ -37,90 +17,111 @@ export type IdTokenErrorCode =
   | "bad_signature"
   | "expired"
   | "claim_invalid"
-  | "not_google";
+  | "not_google"
+  | "stale_login"
+  | "keys_unavailable";
 
+/** 確かめに失敗した。理由のコードだけを持つ（`message` も同じコード。`cause` を持たない） */
 export class IdTokenError extends Error {
-  constructor(
-    readonly code: IdTokenErrorCode,
-    message: string,
-  ) {
-    super(message);
+  constructor(readonly code: IdTokenErrorCode) {
+    super(code);
     this.name = "IdTokenError";
   }
 }
 
-interface FirebaseClaims extends JWTPayload {
-  auth_time?: unknown;
-  email?: unknown;
-  email_verified?: unknown;
-  name?: unknown;
-  firebase?: {
-    sign_in_provider?: unknown;
-    identities?: Record<string, unknown>;
-  };
+/** 確かめた結果（data-model.md の 6 の `GoogleIdentity`） */
+export interface GoogleIdentity {
+  /** Google アカウントの ID（`firebase.identities["google.com"][0]`） */
+  googleSub: string;
+  /** Google の名前（前後の空白を除いた値）。無い・空白だけなら `null` */
+  name: string | null;
+  /** ログインした時刻（UNIX 秒） */
+  authTime: number;
 }
 
-export async function verifyIdToken(token: string, options: VerifyOptions): Promise<VerifiedIdToken> {
-  const now = options.now ?? Date.now;
-  const skew = options.clockSkewSeconds ?? 60;
-  const nowSec = Math.floor(now() / 1000);
+export interface VerifyIdTokenOptions {
+  projectId: string;
+  keys: KeyStore;
+  /** 今の時刻 */
+  now: Date;
+  /** `auth_time` が「今 − この秒数」より後でなければ `stale_login`（セッションを作る口は 300） */
+  maxAuthAgeSeconds: number;
+}
 
+const GOOGLE_SUB_PATTERN = /^[0-9]{1,64}$/;
+const SUB_MAX_LENGTH = 128;
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function verifyIdToken(token: string, options: VerifyIdTokenOptions): Promise<GoogleIdentity> {
+  const { projectId, keys, now, maxAuthAgeSeconds } = options;
+  const nowSec = Math.floor(now.getTime() / 1000);
+
+  // 形: 3つの部分。kid を選ぶためにヘッダーを先に読む
+  if (typeof token !== "string" || token.split(".").length !== 3) throw new IdTokenError("malformed");
   let header;
   try {
     header = decodeProtectedHeader(token);
   } catch {
-    throw new IdTokenError("malformed", "JWT として読めない");
+    throw new IdTokenError("malformed");
   }
-  if (header.alg !== "RS256") throw new IdTokenError("unsupported_alg", `alg が RS256 でない: ${String(header.alg)}`);
-  if (typeof header.kid !== "string" || header.kid === "") throw new IdTokenError("malformed", "kid が無い");
+  if (header.alg !== "RS256") throw new IdTokenError("unsupported_alg");
+  if (typeof header.kid !== "string" || header.kid === "") throw new IdTokenError("unknown_kid");
 
-  const key = await options.keys.get(header.kid);
-  if (!key) throw new IdTokenError("unknown_kid", "kid に対応する公開鍵が無い");
-
-  let payload: FirebaseClaims;
+  let key: CryptoKey | null;
   try {
-    ({ payload } = await jwtVerify<FirebaseClaims>(token, key, {
+    key = await keys.get(header.kid);
+  } catch {
+    // 置き場のエラーの中身は持ち回らない
+    throw new IdTokenError("keys_unavailable");
+  }
+  if (key === null) throw new IdTokenError("unknown_kid");
+
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(token, key, {
       algorithms: ["RS256"],
-      audience: options.projectId,
-      issuer: `https://securetoken.google.com/${options.projectId}`,
+      audience: projectId,
+      issuer: `https://securetoken.google.com/${projectId}`,
       requiredClaims: ["exp", "iat", "sub", "auth_time"],
-      currentDate: new Date(now()),
-      clockTolerance: skew,
+      currentDate: now,
+      clockTolerance: CLOCK_SKEW_SECONDS,
     }));
   } catch (e) {
-    if (e instanceof errors.JWTExpired) throw new IdTokenError("expired", "期限切れ");
-    if (e instanceof errors.JWSSignatureVerificationFailed) throw new IdTokenError("bad_signature", "署名が正しくない");
-    if (e instanceof errors.JWTClaimValidationFailed) throw new IdTokenError("claim_invalid", e.message);
-    throw new IdTokenError("malformed", e instanceof Error ? e.message : String(e));
+    if (e instanceof errors.JWTExpired) throw new IdTokenError("expired");
+    if (e instanceof errors.JWSSignatureVerificationFailed) throw new IdTokenError("bad_signature");
+    if (e instanceof errors.JWTClaimValidationFailed) throw new IdTokenError("claim_invalid");
+    if (e instanceof errors.JOSEAlgNotAllowed) throw new IdTokenError("unsupported_alg");
+    throw new IdTokenError("malformed");
   }
 
-  // jose は iat が未来でも通すので、自分で確かめる
-  if (typeof payload.iat !== "number" || payload.iat > nowSec + skew) {
-    throw new IdTokenError("claim_invalid", "iat が未来");
-  }
-  if (typeof payload.auth_time !== "number" || payload.auth_time > nowSec + skew) {
-    throw new IdTokenError("claim_invalid", "auth_time が未来、または数値でない");
-  }
-  if (typeof payload.sub !== "string" || payload.sub.length === 0 || payload.sub.length > 128) {
-    throw new IdTokenError("claim_invalid", "sub が空、または長すぎる");
-  }
+  // jose が確かめないもの（jose 6.2.19 は、未来の iat を通し、aud は配列でもプロジェクトの ID を含めば通し、sub は項目の有無だけを見る）
+  if (typeof payload.aud !== "string" || payload.aud !== projectId) throw new IdTokenError("claim_invalid");
+  if (!isNumber(payload.iat) || payload.iat > nowSec + CLOCK_SKEW_SECONDS) throw new IdTokenError("claim_invalid");
+  const sub = payload.sub;
+  if (typeof sub !== "string" || sub.length < 1 || sub.length > SUB_MAX_LENGTH) throw new IdTokenError("claim_invalid");
+  const authTime = payload["auth_time"];
+  if (!isNumber(authTime) || authTime > nowSec + CLOCK_SKEW_SECONDS) throw new IdTokenError("claim_invalid");
 
-  // Google ログインだけを受け付ける（匿名・メールリンクなどは使わない）
-  if (payload.firebase?.sign_in_provider !== "google.com") {
-    throw new IdTokenError("not_google", "Google ログインではない");
-  }
-  const googleIds = payload.firebase.identities?.["google.com"];
+  // ログインから maxAuthAgeSeconds 以内（境目は「より後」）
+  if (authTime <= nowSec - maxAuthAgeSeconds) throw new IdTokenError("stale_login");
+
+  // Google ログインだけを受け付ける
+  const firebase = payload["firebase"];
+  if (!isRecord(firebase) || firebase["sign_in_provider"] !== "google.com") throw new IdTokenError("not_google");
+  const identities = firebase["identities"];
+  const googleIds = isRecord(identities) ? identities["google.com"] : undefined;
   const googleSub = Array.isArray(googleIds) ? googleIds[0] : undefined;
-  if (typeof googleSub !== "string" || !/^[0-9]{1,64}$/.test(googleSub)) {
-    throw new IdTokenError("not_google", "Google アカウントの ID が無い");
-  }
+  if (typeof googleSub !== "string" || !GOOGLE_SUB_PATTERN.test(googleSub)) throw new IdTokenError("not_google");
 
-  return {
-    uid: payload.sub,
-    googleSub,
-    email: typeof payload.email === "string" ? payload.email : null,
-    emailVerified: payload.email_verified === true,
-    name: typeof payload.name === "string" ? payload.name : null,
-    authTime: payload.auth_time,
-  };
+  const rawName = payload["name"];
+  const name = typeof rawName === "string" && rawName.trim() !== "" ? rawName.trim() : null;
+
+  return { googleSub, name, authTime };
 }
