@@ -63,7 +63,7 @@ F5 が足す経路。入口の順序・CSRF（他のオリジンの GET・HEAD �
 
 ## 並べ替え（`PATCH /izakaya_plans/:id/reorder?locale=<言語>`。research.md R-05）
 
-- 本文: `Content-Type: application/json`、`{ "order": [<旅程表の店の番号>, …] }`（65,536 バイトまで。件数の上限は設けない。research.md R-05）。`:id` は動かした店の行。読むのは `order` だけ。
+- 本文: `Content-Type: application/json`（`; charset=utf-8` などの付け足しは許す。種類が違えば 400）、`{ "order": [<旅程表の店の番号>, …] }`（65,536 バイトまで。件数の上限は設けない。research.md R-05）。`:id` は動かした店の行。読むのは `order` だけ。
 - 未ログインでも、ログインの画面へは移さない（画面の中の要求のため）。
 
 | 場合 | 応答 |
