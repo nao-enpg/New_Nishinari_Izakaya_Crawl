@@ -102,7 +102,7 @@ description: "Task list for F5 旅程表"
 
 ### 実装
 
-- [ ] T008 `app/lib/plans/rules.ts` を作る（data-model.md の 2。純粋な関数。サーバーとブラウザの両方で使う）。決まりの数は `PLAN_NAME_MAX_GRAPHEMES = 50`・`PLAN_NAME_MAX_CODE_UNITS = 1000`・`PLAN_DESCRIPTION_MAX_GRAPHEMES = 500`・`PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000` として書き出す。書記素は `app/lib/auth/name-rules.ts` の `countGraphemes`、番号は `app/lib/izakaya-search.ts` の `parseId` を使う。失敗の種類の型 `PlanFailure`（data-model.md の 2）もここに置く。T003 を通す。
+- [ ] T008 `app/lib/plans/rules.ts` を作る（data-model.md の 2。純粋な関数。サーバーとブラウザの両方で使う）。`validatePlanForm` は data-model.md の `plans.name`・`plans.description`・`plans.is_public` の決まり（NULL 可・長さの上限・`"1"` だけが公開）のとおりにする。決まりの数は `PLAN_NAME_MAX_GRAPHEMES = 50`・`PLAN_NAME_MAX_CODE_UNITS = 1000`・`PLAN_DESCRIPTION_MAX_GRAPHEMES = 500`・`PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000` として書き出す。書記素は `app/lib/auth/name-rules.ts` の `countGraphemes`、番号は `app/lib/izakaya-search.ts` の `parseId` を使う。失敗の種類の型 `PlanFailure`（data-model.md の 2）もここに置く。T003 を通す。
 - [ ] T009 `app/lib/plans-request.server.ts` を作る（`readLimitedBody` を使う。research.md R-05・R-08）。T004 を通す。
 - [ ] T010 [P] `app/i18n/fill.ts` に `fillMessage` を作る（純粋な関数）。T006 を通す。
 - [ ] T011 [P] `app/components/place-photo.tsx` の `placeId` を `string | null` にし、`null` なら部品を作らずに代替の画像（リンクにしない）を出す。T007 を通す。
@@ -154,7 +154,7 @@ description: "Task list for F5 旅程表"
 
 ### Implementation for User Story 1
 
-- [ ] T017 [US1] `app/lib/plans.server.ts` に `listPlans`・`getPlanDetail`・`createPlan` を作る（data-model.md の 3 の文のまま。`cover_place_id` は副問い合わせ。`listed`・`mine`・`is_public` は真偽に直す）。型 `PlanListItem`（`{ id, name, mine, coverPlaceId }`）と `PlanDetail`（`{ plan: { id, userId, name, description, isPublic }, items: { id, izakayaId, name, listed, placeId }[] }`。`userId` は loader の中だけで使い、ブラウザに渡さない）を書き出す。T014 を通す。
+- [ ] T017 [US1] `app/lib/plans.server.ts` に `listPlans`・`getPlanDetail`・`createPlan` を作る（data-model.md の 3 の文のまま。data-model.md の `plans.user_id`〈ログイン中のユーザー〉・`plans.is_public`〈1/0〉・`plans.created_at`・`plans.updated_at`〈`toDbDateTime`〉・`plan_items.position`〈並び〉のとおり。`cover_place_id` は副問い合わせ。`listed`・`mine`・`is_public` は真偽に直す）。型 `PlanListItem`（`{ id, name, mine, coverPlaceId }`）と `PlanDetail`（`{ plan: { id, userId, name, description, isPublic }, items: { id, izakayaId, name, listed, placeId }[] }`。`userId` は loader の中だけで使い、ブラウザに渡さない）を書き出す。T014 を通す。
 - [ ] T018 [P] [US1] 「旅程表を作成(Googleログイン)」を作る `app/components/login-button.tsx`（research.md S-04、contracts/screens.md の「旅程表一覧」の 1）。中の `useLoginStart` を使い、戻り先（`/plans/new?locale=<言語>`）を渡せるボタン（`LoginStartButton`。文言は呼ぶ側が渡す）を書き出す。JavaScript が動くまでは `/login?locale=<言語>&return_to=…` へのリンク（C-001）。アプリ内ブラウザの知らせ（`InAppBrowserNotice`）は `placement="inline"`。ヘッダーの `LoginButton` の動きは変えない。
 - [ ] T019 [P] [US1] 旅程表のカードを作る `app/components/plan-card.tsx`（contracts/screens.md の「旅程表一覧」、research.md S-09）。`<article aria-labelledby>`、見出し（`h2`。`planDisplayName` で「名前なし」は斜体）、`PlacePhoto`（`coverPlaceId`。`null` なら代替の画像）、操作の列（「見る」）。持ち主の操作（「編集」「削除」）の差し込み口は US4 で使う（`ownerActions?: boolean`。マイページは渡さない）。ボタンの読み上げの名前は「ボタンの文字 + 見出し」（`aria-labelledby`）。名前は `planDisplayName(name, t.plans.untitled)`。写真の代替の画像の文言は F4 の `PlacePhoto` のまま（店の写真）。
 - [ ] T020 [P] [US1] 作成と編集のフォームを作る `app/components/plan-form.tsx`（contracts/screens.md の「作成と編集」、research.md R-07・R-08）。欄は `plan[name]`（`<input>`、下に `plans.form.name_hint`）、`plan[public]`（ふつうの `<input type="checkbox" value="1">`。隠し欄なし）、`plan[description]`（作成は `<input>`、編集は4行の `<textarea>`、下に `plans.form.description_hint`）。`maxlength` を付けない。失敗の値（`values`・`reasons`）があれば、フォームの上に F1 の `FlashMessage`（`type="danger"`、文言は `plans_create_danger`・`plans_update_danger`。`app/components/ui/alert.tsx` には `danger` の形が無いので使わない）を `tabIndex={-1}` の枠で包んで出し、JavaScript があるときはその枠にフォーカス。通らなかった欄に `aria-invalid="true"`。フォームは `method="post"`、`action` は呼ぶ側が渡す。
@@ -180,7 +180,7 @@ description: "Task list for F5 旅程表"
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] `app/lib/plans.server.ts` に `addPlanItem` と、居酒屋一覧のプルダウンの文を返す `ownPlanOptionsStatement(db, userId)` を作る（data-model.md の 3 の文のまま。`RETURNING`）。T023 を通す。
+- [ ] T027 [US2] `app/lib/plans.server.ts` に `addPlanItem` と、居酒屋一覧のプルダウンの文を返す `ownPlanOptionsStatement(db, userId)` を作る（data-model.md の 3 の文のまま。`RETURNING`。data-model.md の `plan_items.plan_id`〈自分の旅程表だけ〉・`plan_items.izakaya_id`〈載せている店だけ〉・`plan_items.position`〈最大 + 1、無ければ 0〉・`plan_items.created_at`・`plan_items.updated_at` のとおり）。T023 を通す。
 - [ ] T028 [US2] `app/lib/izakaya-list.server.ts` の `listIzakayas` に、ログイン中だけ `ownPlanOptionsStatement` を `batch()` に足し、`plans: { id, name }[]` を返す（`IzakayaListData` に `plans` を足し、`listIzakayas` の戻り値の型の `Pick` にも `"plans"` を足す。0 件の条件のときは空の配列でよい）。T025 を通す。
 - [ ] T029 [P] [US2] `app/components/izakaya-card.tsx` の差し込み口に見出しの id を渡せるようにする（`action` に、ReactNode のほか `(headingId: string) => ReactNode` も受ける。今のハートの使い方は変えない）。`test/izakaya-page.test.tsx` などの今のテストが通ることを確かめる。
 - [ ] T030 [US2] 追加のフォームを作る `app/components/add-to-plan-form.tsx`（contracts/screens.md の「居酒屋一覧」）。`<form method="post" action="/izakaya_plans?locale=<言語>">`、隠し欄 `izakaya_plan[izakaya_id]`、`<select name="izakaya_plan[plan_id]">`（最初の項目は値が空の「旅程表を選択」、続けて旅程表。名前が無いものは `planDisplayName` の「名前なし」）、「追加」（`type="submit"`）。読み上げの名前は、見た目は隠した「旅程表を選択」の要素とカードの見出しを `aria-labelledby` で指す（`option` を指さない）。「追加」も見出しを指す。ふつうのフォームの送信（JavaScript が無くても動く）。
@@ -223,7 +223,7 @@ description: "Task list for F5 旅程表"
 
 ### Implementation for User Story 3
 
-- [ ] T038 [US3] `app/lib/plans.server.ts` に `removePlanItem`・`reorderPlanItems` を作る（data-model.md の 3 の文のまま。並べ替えの 0 行のときは、続けて読む1文で `not_found` と `conflict` を分ける）。T033 を通す。
+- [ ] T038 [US3] `app/lib/plans.server.ts` に `removePlanItem`・`reorderPlanItems` を作る（data-model.md の 3 の文のまま。data-model.md の `plan_items.position`〈0 からの連番に書き換える〉・`plan_items.updated_at`〈今〉のとおり。並べ替えの 0 行のときは、続けて読む1文で `not_found` と `conflict` を分ける）。T033 を通す。
 - [ ] T039 [P] [US3] 確認つきの削除のボタンを作る `app/components/delete-button.tsx`（research.md S-03、contracts/screens.md の「共通」）。React Router の `<Form method="delete" action=…>` の中の `<button type="submit">`。画面が動き出すまで `disabled`（`useHydrated`）。押すと `window.confirm(表示中の言語の確認の文言)`、取り消したら送らない。読み上げの名前は呼ぶ側が渡す `aria-labelledby`。
 - [ ] T040 [US3] 外すの経路を作る `app/routes/izakaya-plan.tsx`（画面の経路。action は DELETE だけ）と、並べ替えの経路を作る `app/routes/izakaya-plan-reorder.tsx`（画面の経路。action は PATCH。`requireUser` を使わず userContext を見て 401。D1 の例外を捕まえて、`logError(formatErrorLog(buildDetaillessErrorLog(request, error)))`〈`workers/request-log.ts`。F3 の `session.server.ts` と同じ〉を出し、500 の `data()`。`clientAction` で `serverAction()` を包む。research.md R-05）。`app/routes.ts` に `izakaya_plans/:id`・`izakaya_plans/:id/reorder`（`caseSensitive`）を足す。T034・T035 を通す。
 - [ ] T041 [US3] 並べ替えの並びを作る `app/components/plan-item-list.tsx`（research.md S-01・S-02・R-06、data-model.md の 6、contracts/screens.md の「並べ替え」）:
@@ -256,7 +256,7 @@ description: "Task list for F5 旅程表"
 
 ### Implementation for User Story 4
 
-- [ ] T046 [US4] `app/lib/plans.server.ts` に `getOwnPlan`・`updatePlan` を作る（data-model.md の 3「更新」の文のまま）。T043 を通す。
+- [ ] T046 [US4] `app/lib/plans.server.ts` に `getOwnPlan`・`updatePlan` を作る（data-model.md の 3「更新」の文のまま。data-model.md の `plans.name`・`plans.is_public`・`plans.description`・`plans.updated_at`〈今〉を変え、`plans.created_at` は変えない）。T043 を通す。
 - [ ] T047 [US4] 編集の画面を作る `app/routes/plan-edit.tsx`（`requireUser`。`getOwnPlan` で無ければ 404。`PlanForm` の編集の形、`action="/plans/<番号>?locale=<言語>"`）と、`app/routes.ts` に `plans/:id/edit`（`caseSensitive`）を足す。`app/routes/plan.tsx` に action（方法 → ログイン → 番号の形と持ち主 → 検証 → 書く文の順。更新は `updatePlan`、削除は F2 の `deletePlan`）と、actionData が失敗のときに編集のフォームを描く形を足す。`app/components/plan-card.tsx` の持ち主の操作（「編集」と `DeleteButton`。確認は `plans.index.confirm_delete`）を、一覧で `mine` のときに出す。この Phase で使う訳語（`plans.index.edit`・`delete`・`confirm_delete`、`plans.edit.submit`・`back`）を足す。T044・T045 を通す。
 
 **Checkpoint**: 持ち主が編集・削除でき、本人以外は何も変えられない。
@@ -295,7 +295,7 @@ description: "Task list for F5 旅程表"
 
 ### Implementation for User Story 6
 
-- [ ] T053 [US6] `app/lib/favorites.server.ts` を、お気に入りの文と値の直し方を分けて書き出す形にし（`listProfileFavorites` の振る舞いは変えない）、`app/lib/plans.server.ts` に `listProfileLists` を作る（お気に入りの文と旅程表の文を1つの `batch()`）。T050 を通す。
+- [ ] T053 [US6] `app/lib/favorites.server.ts` を、お気に入りの文と値の直し方を分けて書き出す形にし（`listProfileFavorites` の振る舞いは変えない）、`app/lib/plans.server.ts` に `listProfileLists` を作る（お気に入りの文と旅程表の文を1つの `batch()`。旅程表は data-model.md の `plans.user_id`〈自分だけ〉・`plans.created_at`〈新しい順〉のとおり）。T050 を通す。
 - [ ] T054 [US6] `app/routes/profile.tsx` の loader を `listProfileLists` にし、お気に入りの後・「戻る」の前に見出しと `PlanCard`（持ち主の操作なし、1〜3列）を出す（contracts/screens.md の「マイページ」）。お気に入りと旅程表を、それぞれ見出しを指す `section aria-labelledby` で分ける。訳語 `profiles.show.plan_list` を足す。T051・T052 を通す。
 
 **Checkpoint**: マイページで自分の旅程表を見られる。

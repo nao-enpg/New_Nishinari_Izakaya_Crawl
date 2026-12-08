@@ -161,7 +161,8 @@ app/
 │   ├── add-to-plan-form.tsx          # 居酒屋一覧のプルダウンと「追加」
 │   ├── delete-button.tsx             # 確認つきの削除のボタン（画面が動き出すまで disabled）
 │   └── login-button.tsx              # 戻り先を渡せる「ログインを始める」リンク（旅程表を作成(Googleログイン)）を足す
-├── i18n/ja.ts・en.ts                 # plans.*・activerecord.attributes.plan.*・izakayas.index.select_plan・add_izakaya・profiles.show.plan_list・flash.messages の足し
+├── i18n/ja.ts・en.ts                 # plans.*・activerecord.attributes.plan.*・izakayas.index.select_plan・add_izakaya・profiles.show.plan_list・flash.messages の足し（画面の訳語は使う Phase で足す）
+├── i18n/fill.ts                      # 訳語の差し込み口（{n}・{name}）を埋める fillMessage（辞書は文字列のまま）
 └── lib/
     ├── plans/rules.ts                # 検証・名前の表示・並べ替えの本文・上へ下へ・X の URL（純粋な関数）
     ├── plans.server.ts               # 文（一覧・詳細・作成・更新・追加・外す・並べ替え・マイページ・居酒屋一覧のプルダウン）
@@ -173,9 +174,9 @@ app/
 scripts/seed/synthetic.ts             # SYNTHETIC_SEED_DATASET に旅程表を足す（data-model.md の 7。F2 の SYNTHETIC_DATASET は変えない）
 test/                                 # 単体（plans/rules、経路の方法）
 test/db/                              # 結合（plans の文ごと、他人と未ログイン、巻き戻し）
-e2e/                                  # plans・plan-detail（並べ替え）・plan-form・izakayas（追加）・profile・screenshots に足す
-docs/architecture.md                  # 2 節・4 節（R10〜R19 の中身）
-docs/deviations.md                    # C-022・C-023 を足し、C-001・C-003・C-021・D-004・D-032・Q-005 に書き足す（関門1の承認の後）
+e2e/                                  # plans・plan-add・plan-reorder・plan-edit・plan-share・plan-journey・plans-csrf・plans-bundle を足し、errors・profile・contrast・screenshots に足す（tasks.md）
+docs/architecture.md                  # 2 節・4 節（R10〜R19 の中身）・14 節（旅程表の書く文）
+docs/deviations.md                    # C-022・C-023 を足し、C-001・C-003・C-021・D-004・D-032・Q-005 に書き足した（v0.16。2026-12-08 の S-01〜S-10 の承認の後）
 package.json・pnpm-lock.yaml          # dnd-kit の3つ
 ```
 

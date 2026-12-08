@@ -51,7 +51,7 @@ node scripts/check-build-artifacts.ts --expect-present
 - 通しの流れ（SC-009）: ログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 並べ替える → 公開にする → 「Xに投稿」のリンクの URL。
 - 並べ替え: マウスでドラッグして離す → 読み直しても同じ順。「上へ」「下へ」をキーボードだけ（Tab と Enter）で押せる → 同じ順。先頭の「上へ」は押せない。保存の失敗で、元の順に戻り、知らせが出て、**エラーページにならない**: 409（別のページで店を外してから並べ替える。画面の値を読み直し、外した店が消える）、401（Cookie を消してから並べ替える）、通信の失敗（`page.route` の `abort()`）、500（`page.route` で 500 を返す）。
 - 店を外した後に、画面の順が作り直され、外した店が出ない。並べ替えの後に、詳細と root の loader の要求が出ない。
-- 写真の部品の取り直し（research.md R-13）: 並べ替えの前後で、偽の Google への要求の数を数える（増えるなら記録して Nao に知らせる）。
+- 写真の部品の付け直し（research.md R-13）: 並べ替えで、部品の要素（`gmp-place-details-compact`）が DOM から外されて付け直された回数を `MutationObserver` で数える（偽の部品は作った回数しか数えないため。増えても失敗にせず、記録して Nao に知らせる。本物の部品が取り直すかは 7 で見る）。
 - dnd-kit の既定の英語の読み上げ（`Picked up draggable item` など）が DOM に無い。
 - 削除の確認: 取り消すと何も消えない。確かめると消えて知らせが出る。
 - 非公開の旅程表を他人・未ログインで開く → 一覧に移り「この旅程表は非公開です」。英語の画面は「This plan is private」。
@@ -69,7 +69,7 @@ CLOUDFLARE_ENV=production pnpm build
 node scripts/check-build-artifacts.ts
 ```
 
-期待: テスト用ログインと偽の Google が入っていない。dnd-kit が旅程表の詳細の経路の JavaScript にだけ入っている（ほかの経路のファイルに `@dnd-kit` の印が無い。tasks で確かめ方を決める）。
+期待: テスト用ログインと偽の Google が入っていない。dnd-kit が旅程表の詳細の経路の JavaScript にだけ入っている（`/`・`/izakayas`・`/plans`・`/profile` で読み込んだ JavaScript に dnd-kit の印の文字〈`DndLiveRegion`〉が無く、持ち主の `/plans/<番号>` では有る。`e2e/plans-bundle.spec.ts`。tasks.md の T056）。
 
 ## 5. CPU の見積もりの計り直し（research.md R-12。マージの前）
 
