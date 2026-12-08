@@ -446,11 +446,11 @@ description: "Task list for F3 認証とマイページ"
 
 **Purpose**: 本物の Google ログインと Workers Logs・CPU 時間を、staging で確かめる（quickstart の 6）。結果は `docs/staging-checks.md` の F3 に、合否と件数だけを書く
 
-- [ ] T083 （Nao）staging の Worker に secret `FIREBASE_API_KEY` を入れる（Cloudflare のダッシュボードか `wrangler secret put FIREBASE_API_KEY --env staging`。値はチャットに貼らない。S-03）。
+- [X] T083 （Nao）staging の Worker に secret `FIREBASE_API_KEY` を入れる（Cloudflare のダッシュボードか `wrangler secret put FIREBASE_API_KEY --env staging`。値はチャットに貼らない。S-03）。
   - あわせて、Google Cloud のコンソールで、その Web API キーに制限が付いていることを確かめる（憲法 III。quickstart の 6 の「出す前」）: アプリケーションの制限は HTTP リファラー（staging のホスト）、API の制限は Identity Toolkit API と Token Service API。
-- [ ] T084 （Nao）F3 を main に入れてから、Actions の「Deploy staging」を main で動かす（マイグレーション `0002_sessions.sql` を含むため。CLAUDE.md）。
-- [ ] T085 （Nao）quickstart の 6 の確かめ（1〜10、5a〜5c）を実機で行い、結果をチャットで伝える。
-- [ ] T086 結果を書く `docs/staging-checks.md` の F3（合否と件数だけ。名前・メールアドレス・ID は書かない）。CPU 時間が 10ms に当たるなど、外れたものがあれば Nao に知らせ、直す PR を出す。
+- [X] T084 （Nao）F3 を main に入れてから、Actions の「Deploy staging」を main で動かす（マイグレーション `0002_sessions.sql` を含むため。CLAUDE.md）。
+- [X] T085 （Nao）quickstart の 6 の確かめ（1〜10、5a〜5c）を実機で行い、結果をチャットで伝える。
+- [X] T086 結果を書く `docs/staging-checks.md` の F3（合否と件数だけ。名前・メールアドレス・ID は書かない）。CPU 時間が 10ms に当たるなど、外れたものがあれば Nao に知らせ、直す PR を出す。
 
 ---
 

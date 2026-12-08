@@ -50,11 +50,49 @@
 
 ## F3 認証とマイページ
 
-（未記入）
+**2026-12-09**（Nao が確かめ、Claude が記録）。出したもの: main の `8078a88`（F3 と F4 をまとめて出した）。確かめた点は `specs/003-auth-mypage/quickstart.md` の 6。
+
+- 出す前（T083）: staging の Worker に secret `FIREBASE_API_KEY` を入れた。その Web API キーに、HTTP リファラー（staging のホスト）と API（Identity Toolkit API・Token Service API）の制限を付けた。
+- マイグレーション `0002_sessions.sql` は、main から出したときに staging の D1 に当たった（T084）。
+
+| 番号 | 確かめたこと | 結果 |
+| --- | --- | --- |
+| 1 | iPhone の Safari と Android の Chrome で、トップと `/contact` から「Googleログイン」。押した画面に戻り、知らせが出て、ヘッダーが変わる | 合格 |
+| 2 | 旧サイトで使っていたアカウントでログインすると、マイページに旧サイトの名前が出る | 合格 |
+| 3 | ログアウトして `/profile?locale=en` を開くと英語の `/login` に移り、ログインの後に英語のマイページに戻る | 合格 |
+| 4 | マイページで名前を2回変えて元に戻す。2回とも変わり、知らせが出る | 合格 |
+| 5 | ログアウトしてブラウザの「戻る」を押しても、ログイン中の画面が出ない | 合格 |
+| 5a | Google の画面で取り消してサイトに戻ると、知らせが出ず、もう一度「Googleログイン」を押せる（FR-005） | 合格 |
+| 5b | Google の画面でブラウザの「戻る」を押すと、元の画面に戻り、ボタンを押せる（R-09） | 合格 |
+| 5c | パソコンの Chrome で、ログインの後の `document.referrer` が空かサイトのオリジンだけ（R-18） | 合格 |
+| 6 | Workers Logs に `/__/auth/` を含む行が無い。`type: "auth"` の行に番号・名前・ID・メールアドレスが無い | 合格 |
+| 7 | Workers Logs に、毎時 23 分の `job: "session-cleanup"` の行が `ok: true` で出る | 合格 |
+| 8 | CPU 時間が 10ms に収まる（`POST /auth/session`、`POST /profile`、ログイン中の画面。Workers の metrics） | 合格 |
+| 9 | X のアプリで staging の URL を開いて「Googleログイン」を押すと、外部のブラウザで開く案内が出る | 合格 |
+| 10 | iPhone の VoiceOver で、名前を2回続けて同じ名前に変えると、2回とも「プロフィールを更新しました」が読み上げられる（R-16） | 合格 |
+
+- Nao が「すべて OK」と伝えた。CPU 時間などの数値は記録しない（2026-12-09 Nao）。
+- F1 の「F3 への申し送り」（`/__/auth/*` の URL がログに残らないか）は、6 で確かめた。
 
 ## F4 居酒屋
 
-（未記入）
+**2026-12-09**（Nao が確かめ、Claude が記録）。出したもの: main の `8078a88`（F3 と F4 をまとめて出した）。確かめた点は `specs/004-izakaya/quickstart.md` の 7。
+
+- 出す前（T066〜T068）: Maps のプロジェクトで、Maps JavaScript API と Places UI Kit が有効なことを確かめた。Map ID（JavaScript・ベクター）を作り、PR [#21](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/21) で `wrangler.jsonc` の staging に入れた。ブラウザ用キーの制限（HTTP リファラーは staging のホストだけ、API は Maps JavaScript API と Places UI Kit だけ）と、staging の secret `MAPS_BROWSER_KEY` があることを確かめた。
+
+| 番号 | 確かめたこと | 結果 |
+| --- | --- | --- |
+| 1 | 一覧で本物の写真の部品が出る。部品の中に店名が出ない（S-03）。写真を押しても拡大も移動もしない（S-04）。ブラウザのコンソールに Google の読み込みのエラーが無い | 合格 |
+| 2 | 地図に本物の地図とピンが出て、ピンから詳細に移る。マウスとキーボード（Tab と Enter）の両方 | 合格 |
+| 3 | 旧ユーザーでログインすると、旧サイトのお気に入りがマイページに出る | 合格 |
+| 4 | スマホで近い10件が出る。位置情報を拒否したときに知らせが出る | 合格 |
+| 5 | Workers Logs の一覧の要求の行に現在地の座標が無い。`/izakayas?lat=1&lng=1` と `/izakayas/?lat=1&lng=1`（合成の値）が 302 で移り、その要求の行が無い（R-13） | 合格 |
+| 6 | CPU 時間（S-08）: デプロイの直後と暖まった後に一覧（条件なし・タグ3つ・ログイン中）を開き、CPU の上限を超えたエラー（1102）が0件で、中央値が 5ms 以下 | 合格 |
+| 7 | Google Cloud の Places UI Kit と Dynamic Maps の件数が見積もり（R-18）と大きく違わない | 合格 |
+| 8 | 「近い10件」と「戻る」の前後で、写真の部品の問い合わせが、新しく入ったカードの分だけ増える | 合格 |
+
+- Nao が「すべて OK」と伝えた。CPU 時間や件数などの数値は記録しない（2026-12-09 Nao）。
+- S-08 が合格なので、「有料プランに入る」か「一覧の作りを変える」かの決定は要らない（T070）。
 
 ## F5 旅程表
 
