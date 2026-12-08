@@ -113,7 +113,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| F5 の実装（次の一手） | Claude | 関門1は 2026-12-08 に通った。新しいセッションに替えてから始める（長いセッションを避けるため）。新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/005-plans"}` で作る。ブランチは `feat/f5-plans`（push は Nao の許可が要る）。[tasks.md](../specs/005-plans/tasks.md) の Phase 1 から、CLAUDE.md の「作業の分担」のとおり Sonnet に Phase を1つずつ渡す。US2 の T032（居酒屋一覧の CPU）は Opus が計り、止める基準を超えたら止めて Nao に相談する。F4 の Map ID（T066）は待たない |
+| F5 の実装（次の一手） | Claude | 関門1は 2026-12-08 に通った。**着手は 2026-12-12（土）12:00 以降**（Claude の週の利用の上限に当たりそうなため。2026-12-08 Nao）。新しいセッションに替えてから始める（長いセッションを避けるため）。新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/005-plans"}` で作る。ブランチは `feat/f5-plans`（push は Nao の許可が要る）。[tasks.md](../specs/005-plans/tasks.md) の Phase 1 から、CLAUDE.md の「作業の分担」のとおり Sonnet に Phase を1つずつ渡す。US2 の T032（居酒屋一覧の CPU）は Opus が計り、止める基準を超えたら止めて Nao に相談する。F4 の Map ID（T066）は待たない |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
