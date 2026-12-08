@@ -1,0 +1,155 @@
+// 一覧の問い合わせ（specs/004-izakaya の research.md R-01・R-02・S-05・S-08、data-model.md の 3「一覧」・4 `IzakayaListData`、tasks.md T029）。
+// 経路のファイル（app/routes/izakayas.tsx）に置かないのは、React Router が、経路のファイルの loader・action 以外の export が `.server` のモジュールに依ると、ビルドを止めるため。
+// - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文（prepare().bind()）を batch() の1回で読む。値は文に埋め込まない
+// - 載せている店（hidden = 0 かつ place_id あり）の条件は SQL に書き、座標の有効（取得から 30 日以内）は関数の中で `isLocationValid` で決める
+//   （決まりを app/lib/izakaya-rules.ts の1か所に保つ）
+// - 店名は LIKE のワイルドカードを逃がす（likePattern + ESCAPE '\'）。タグの AND は GROUP BY … HAVING COUNT(*)
+// - 「0 件」の印（search.none）では、店・店のタグ・お気に入りは読まない（0 件のまま）。タグの欄は、ふつうの一覧と同じに、すべてのタグを表示順に読む
+//   （FR-004。タグを読む1文だけを batch() で流す。2026-12-07 T061 のレビュー）
+// - 返す値は小さくする（S-08）: 店にはタグの番号だけを持たせ、タグの名前は tags に1回だけ。紹介文・表示順・取得日時は返さない
+// - お気に入りの番号は、渡した userId の分だけ（userId は loader が userContext から取る。要求の値から取らない）
+// - 詳細（getIzakayaDetail）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。紹介文は NULL のまま返す（空白の扱いは loader）
+import { isLocationValid } from "./izakaya-rules";
+import { likePattern, type IzakayaQuery, type IzakayaSearch } from "./izakaya-search";
+
+/** 一覧の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・Google アカウントの ID・セッション ID は入れない） */
+export type IzakayaListData = {
+  shops: {
+    id: number;
+    /** 自前の店名 */
+    name: string;
+    /** 写真の部品に渡す */
+    placeId: string;
+    /** 表示順。名前は tags から引く（値を小さくする） */
+    tagIds: number[];
+    /** 有効な座標だけ（FR-019） */
+    location: { lat: number; lng: number } | null;
+    /** ログイン中だけ意味がある */
+    favoriteId: number | null;
+  }[];
+  /** すべてのタグ（表示順。1回だけ） */
+  tags: { id: number; name: string }[];
+  /** 今の条件（読み取った後の値） */
+  query: IzakayaQuery;
+  isLoggedIn: boolean;
+  maps: { browserKey: string; mapId: string | null } | null;
+};
+
+type ShopRow = {
+  id: number;
+  name: string;
+  place_id: string;
+  lat: number | null;
+  lng: number | null;
+  location_fetched_at: string | null;
+};
+type TagLinkRow = { izakaya_id: number; tag_id: number };
+type TagRow = { id: number; name: string };
+type FavoriteRow = { id: number; izakaya_id: number };
+
+/** 店の文と、その引数（条件に応じて足す） */
+function buildShopsStatement(db: Pick<D1Database, "prepare">, search: IzakayaSearch): D1PreparedStatement {
+  let sql = `SELECT id, name, place_id, lat, lng, location_fetched_at FROM izakayas WHERE hidden = 0 AND place_id IS NOT NULL`;
+  const binds: (string | number)[] = [];
+  if (search.name !== "") {
+    sql += ` AND name LIKE ? ESCAPE '\\'`;
+    binds.push(likePattern(search.name));
+  }
+  // 重ねは除いて数える（HAVING COUNT(*) は、選んだ違うタグの数と合わせる）
+  const tagIds = [...new Set(search.tagIds)];
+  if (tagIds.length > 0) {
+    const marks = tagIds.map(() => "?").join(", ");
+    sql += ` AND id IN (SELECT izakaya_id FROM izakaya_tags WHERE tag_id IN (${marks}) GROUP BY izakaya_id HAVING COUNT(*) = ?)`;
+    binds.push(...tagIds, tagIds.length);
+  }
+  sql += ` ORDER BY sort_order, id`;
+  return db.prepare(sql).bind(...binds);
+}
+
+/**
+ * 一覧に出す店・タグ・今の条件を読む（loader が isLoggedIn と maps を足す）。
+ * `batch()` の1回（店・載せている店のタグ・すべてのタグ。ログイン中だけ、そのユーザーのお気に入りを足した4文）。
+ */
+export async function listIzakayas(
+  db: Pick<D1Database, "prepare" | "batch">,
+  search: IzakayaSearch,
+  userId: number | null,
+  now: Date,
+): Promise<Pick<IzakayaListData, "shops" | "tags" | "query">> {
+  const query: IzakayaQuery = { name: search.name, tagIds: search.tagIds };
+  const tagsStatement = db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`);
+  // 「0 件」の印: どの店にも当たらない条件。店・店のタグ・お気に入りは読まず、タグの欄のためにすべてのタグだけを読む
+  if (search.none) {
+    const [tagResult] = await db.batch([tagsStatement]);
+    const tagRows = tagResult!.results as TagRow[];
+    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name })), query };
+  }
+
+  const statements = [
+    buildShopsStatement(db, search),
+    db.prepare(
+      `SELECT it.izakaya_id, it.tag_id FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id JOIN izakayas i ON i.id = it.izakaya_id WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY t.sort_order, t.id`,
+    ),
+    tagsStatement,
+  ];
+  if (userId !== null) statements.push(db.prepare(`SELECT id, izakaya_id FROM favorites WHERE user_id = ?`).bind(userId));
+
+  const results = await db.batch(statements);
+  const shopRows = results[0]!.results as ShopRow[];
+  const tagLinkRows = results[1]!.results as TagLinkRow[];
+  const tags = results[2]!.results as TagRow[];
+  const favoriteRows = userId === null ? [] : (results[3]!.results as FavoriteRow[]);
+
+  // 店ごとのタグの番号（タグの表示順。文 2 の並びのまま）
+  const tagIdsByShop = new Map<number, number[]>();
+  for (const row of tagLinkRows) {
+    const list = tagIdsByShop.get(row.izakaya_id);
+    if (list) list.push(row.tag_id);
+    else tagIdsByShop.set(row.izakaya_id, [row.tag_id]);
+  }
+  const favoriteIdByShop = new Map(favoriteRows.map((row) => [row.izakaya_id, row.id]));
+
+  const shops = shopRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    placeId: row.place_id,
+    tagIds: tagIdsByShop.get(row.id) ?? [],
+    location: validLocation(row, now),
+    favoriteId: favoriteIdByShop.get(row.id) ?? null,
+  }));
+  return { shops, tags: tags.map((tag) => ({ id: tag.id, name: tag.name })), query };
+}
+
+/** 座標が有効（取得から 30 日以内。isLocationValid）で、緯度経度がそろうときだけ返す */
+function validLocation(row: ShopRow, now: Date): { lat: number; lng: number } | null {
+  if (row.lat === null || row.lng === null) return null;
+  const fetchedAt = row.location_fetched_at === null ? null : new Date(row.location_fetched_at);
+  return isLocationValid({ locationFetchedAt: fetchedAt }, now) ? { lat: row.lat, lng: row.lng } : null;
+}
+
+/** 詳細の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・座標は入れない。maps の Map ID も渡さない） */
+export type IzakayaDetailData = {
+  shop: { id: number; name: string; description: string | null; placeId: string; tags: { id: number; name: string }[] };
+  links: { googleMap: string; directions: string; youtube: string };
+  maps: { browserKey: string } | null;
+};
+
+type DetailRow = { id: number; name: string; description: string | null; place_id: string };
+
+/**
+ * 店の詳細を読む（data-model.md の 3「詳細」）。載せている店（hidden = 0 かつ place_id あり）だけ。
+ * 非表示・place_id の無い店・無い番号は null（呼ぶ側は同じ 404 にする）。タグは表示順（sort_order、同じなら番号）。
+ * `batch()` の1回（店・タグの2文）。値は bind で渡す。
+ */
+export async function getIzakayaDetail(db: Pick<D1Database, "prepare" | "batch">, id: number): Promise<IzakayaDetailData["shop"] | null> {
+  const [shopResult, tagResult] = await db.batch([
+    db.prepare(`SELECT id, name, description, place_id FROM izakayas WHERE id = ? AND hidden = 0 AND place_id IS NOT NULL`).bind(id),
+    db
+      .prepare(`SELECT t.id, t.name FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id WHERE it.izakaya_id = ? ORDER BY t.sort_order, t.id`)
+      .bind(id),
+  ]);
+  const row = (shopResult!.results as DetailRow[])[0];
+  if (row === undefined) return null;
+  const tags = (tagResult!.results as TagRow[]).map((tag) => ({ id: tag.id, name: tag.name }));
+  return { id: row.id, name: row.name, description: row.description, placeId: row.place_id, tags };
+}

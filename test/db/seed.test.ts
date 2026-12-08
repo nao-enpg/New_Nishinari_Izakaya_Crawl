@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { locationExpiryCutoff, locationRefreshCutoff } from "../../app/lib/izakaya-rules";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
-import { SYNTHETIC_DATASET, locationFetchedAt } from "../../scripts/seed/synthetic.ts";
+import { SYNTHETIC_SEED_DATASET, locationFetchedAt } from "../../scripts/seed/synthetic.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 const HOUR = 3_600_000;
@@ -71,7 +71,7 @@ beforeEach(async () => {
 describe("空の DB に入れる（シナリオ 1、SC-008）", () => {
   it("7つのテーブルに合成データの行が入り、DB の印は synthetic で、一時のテーブルは残らない", async () => {
     await seed();
-    const d = SYNTHETIC_DATASET;
+    const d = SYNTHETIC_SEED_DATASET;
     const expected: Record<(typeof DATA_TABLES)[number], number> = {
       tags: d.tags.length,
       izakayas: d.izakayas.length,
@@ -133,6 +133,27 @@ describe("空の DB に入れる（シナリオ 1、SC-008）", () => {
     // 同じ店を同じ旅程表に2回入れた行（D-014 の確かめ用。F5）
     const twice = await rows(`SELECT "plan_id", "izakaya_id" FROM "plan_items" GROUP BY "plan_id", "izakaya_id" HAVING count(*) >= 2`);
     expect(twice.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("F4 の確かめに使う値が入る（有効な座標のある載せている店 11 以上・タグの偏り・LIKE の店名・お気に入り）", async () => {
+    await seed();
+    const valid = toDbDateTime(locationExpiryCutoff(NOW));
+    const listed = await rows<{ id: number }>(
+      `SELECT "id" FROM "izakayas" WHERE "hidden" = 0 AND "place_id" IS NOT NULL AND "location_fetched_at" > '${valid}'`,
+    );
+    expect(listed.length).toBeGreaterThanOrEqual(11);
+    const [tag] = await rows<{ n: number }>(
+      `SELECT count(*) AS "n" FROM "izakaya_tags" WHERE "tag_id" = (SELECT min("id") FROM "tags") AND "izakaya_id" IN (` +
+        `SELECT "id" FROM "izakayas" WHERE "hidden" = 0 AND "place_id" IS NOT NULL AND "location_fetched_at" > '${valid}')`,
+    );
+    expect(tag!.n).toBeGreaterThanOrEqual(2);
+    expect(tag!.n).toBeLessThanOrEqual(9);
+    const names = (await shops()).map((s) => s.name);
+    for (const word of ["100%", "a_b", "c\\d", "Bar ABC", "ＡＢＣ"]) expect(names.some((n) => n.includes(word)), word).toBe(true);
+    // 合成のユーザー1のお気に入りに、非表示の店と place_id の無い店が入る。作成日時はどれも違う
+    const favorites = await rows<{ izakaya_id: number; created_at: string }>(`SELECT "izakaya_id", "created_at" FROM "favorites" WHERE "user_id" = 1`);
+    expect(favorites.map((f) => f.izakaya_id)).toEqual(expect.arrayContaining([7, 8]));
+    expect(new Set(favorites.map((f) => f.created_at)).size).toBe(favorites.length);
   });
 
   it("どの店も、緯度・経度・取得日時が3つとも有るか3つとも無い（FR-005）", async () => {

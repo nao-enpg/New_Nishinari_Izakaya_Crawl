@@ -51,11 +51,34 @@ export const en = {
     edit_name: "Edit Name",
     name_label: "Name",
     show: {
+      favorite_izakaya: "Favorite Izakayas",
       back: "Back to Top Page",
     },
     edit: {
       submit: "Update",
     },
+  },
+  izakayas: {
+    index: {
+      search_by_name: "Search by Name",
+      hide_search_by_name: "Hide Name Search",
+      search_by_tags: "Search by Tags",
+      hide_search_by_tags: "Hide Tag Search",
+      search: "Search",
+      clear_search: "Clear Search",
+      clear_narrow_down: "Clear Narrow Down",
+      show_map: "Show Google Map",
+      hide_map: "Hide Google Map",
+      search_nearby: "Show 10 Nearby from Current Location",
+    },
+    show: {
+      google_map: "View on Google Map",
+      direction_search: "Search Directions",
+      youtube_search: "Search on YouTube",
+    },
+    photo_alt: "Izakaya photo",
+    // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
+    favorite: "Favorite",
   },
   footer: {
     title: "©Nishinari Izakaya Crawl",
@@ -89,6 +112,9 @@ export const en = {
       user_sessions_logout_success: "Logged out",
       profiles_update_success: "Profile updated successfully",
       profiles_update_danger: "Failed to update profile",
+      favorites_not_found: "Favorite not found",
+      geolocation_unsupported: "Geolocation is not supported by this browser.",
+      geolocation_failed: "Could not get your current location. Please allow location access.",
     },
   },
 } satisfies Messages;

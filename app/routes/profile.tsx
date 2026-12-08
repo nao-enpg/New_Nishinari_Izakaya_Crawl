@@ -1,6 +1,7 @@
 // マイページ（`/profile`）と名前の更新（action）（specs/003-auth-mypage の contracts/http.md の「名前の更新」、contracts/screens.md の「マイページ」、
 // research.md R-15・R-16、data-model.md の 1・6、FR-013・FR-015〜FR-018、tasks.md T063）。
-// - loader: 要ログイン。名前だけを返す（番号・Google アカウントの ID・セッション ID は返さない）
+// - loader: 要ログイン。名前と、お気に入りの店（F4 US4。specs/004-izakaya の research.md R-10・S-04、data-model.md の 4 `ProfileData`）と、Maps の設定（写真の部品に要る
+//   ブラウザ用キーだけ。Map ID は返さない）を返す（ユーザーの番号・Google アカウントの ID・セッション ID は返さない）
 // - action: 要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。読む値は `user[name]` と `inline` だけ（番号などでユーザーを指定させない）。
 //   本文は 8192 バイトまで読む（Content-Length が上限を超える・数でないときは読まずに、無いときは読みながら上限で止めて、「値が無い」と同じ 422）。
 //   検証（app/lib/auth/name-rules.ts）→ ログイン中のユーザーの行だけを1文で更新（app/lib/auth/profile.server.ts）。0 行なら未ログインとして誘導する
@@ -9,6 +10,7 @@
 // - 画面: 「名前を編集」は、JavaScript が動いていれば、その場で入力欄を開く（useFetcher）。動いていなければ /profile/edit へのリンクとして動く。
 //   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
 // - 写真の上の枠には半透明の地を敷く（research.md R-06）
+// - 画面（上から）: 見出しと名前の枠 → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）→「戻る」（最後）
 import { env } from "cloudflare:workers";
 import { useEffect, useRef, useState } from "react";
 import { data, redirect, useFetcher, useLocation } from "react-router";
@@ -23,15 +25,20 @@ import { useClientFlash } from "~/lib/auth/client-flash";
 import { isNameFormBodySizeAcceptable, NAME_FORM_MAX_BYTES, validateNameUpdate } from "~/lib/auth/name-rules";
 import { updateProfileName } from "~/lib/auth/profile.server";
 import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
+import { IzakayaCard } from "~/components/izakaya-card";
+import { getMapsConfig } from "~/lib/env.server";
+import { listProfileFavorites } from "~/lib/favorites.server";
 import { flashContext } from "~/lib/flash-context";
 import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
 
 const ACCEPTED_METHODS = ["POST", "PATCH", "PUT"];
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context, request);
-  return { name: user.name };
+  const favorites = await listProfileFavorites(env.DB, user.id);
+  const maps = getMapsConfig();
+  return { name: user.name, favorites, maps: maps === null ? null : { browserKey: maps.browserKey } };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -113,7 +120,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const plainFailure = actionData && "error" in actionData ? actionData : null;
 
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+    <main className="flex min-h-[calc(100svh-3.5rem)] flex-col items-center justify-center gap-6 px-4 py-8">
       <PhotoBackground />
       <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
         <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>
@@ -142,12 +149,23 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
             )}
           </>
         )}
-        <p className="text-center">
-          <LocaleLink to="/" className="underline underline-offset-4">
-            {t.profiles.show.back}
-          </LocaleLink>
-        </p>
       </div>
+      <section className="w-full max-w-6xl space-y-4 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
+        <h2 className="text-center text-xl font-bold">{t.profiles.show.favorite_izakaya}</h2>
+        {loaderData.favorites.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* ハートは出さない（現行どおり）。key は店の番号（一覧と同じ） */}
+            {loaderData.favorites.map((shop) => (
+              <IzakayaCard key={shop.id} id={shop.id} name={shop.name} placeId={shop.placeId} tags={[]} maps={loaderData.maps} />
+            ))}
+          </div>
+        )}
+      </section>
+      <p className="w-full max-w-md rounded-lg bg-photo-scrim p-3 text-center text-photo-foreground shadow-lg">
+        <LocaleLink to="/" className="underline underline-offset-4">
+          {t.profiles.show.back}
+        </LocaleLink>
+      </p>
     </main>
   );
 }

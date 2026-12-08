@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 
 import { readFirebaseConfig, toBrowserFirebaseConfig, type FirebaseBrowserConfig } from "~/lib/auth/firebase-config.server";
+import { readMapsConfig, type MapsConfig } from "~/lib/google/maps-config.server";
 
 export type AppEnv = Env["APP_ENV"];
 
@@ -23,4 +24,12 @@ export function getGaMeasurementId(): string | null {
 export function getBrowserFirebaseConfig(): FirebaseBrowserConfig | null {
   const config = readFirebaseConfig(env);
   return config === null ? null : toBrowserFirebaseConfig(config);
+}
+
+/**
+ * ブラウザに渡す Maps の設定（ブラウザ用キーと Map ID。specs/004-izakaya の contracts/google.md の「設定」）。
+ * キーが無い環境では null（写真の部品は代替の画像、地図の場所は出さない）。一覧・詳細・マイページの loader だけが、この結果を返す
+ */
+export function getMapsConfig(): MapsConfig | null {
+  return readMapsConfig(env);
 }

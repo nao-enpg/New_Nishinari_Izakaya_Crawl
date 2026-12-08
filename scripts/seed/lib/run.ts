@@ -11,7 +11,7 @@ import { dirname } from "node:path";
 import { failureReason, wranglerCommand } from "../../migrate/lib/wrangler.ts";
 import { toSqlFile } from "../../migrate/lib/import-sql.ts";
 import { buildSeedStatements } from "../seed-sql.ts";
-import { SYNTHETIC_DATASET } from "../synthetic.ts";
+import { SYNTHETIC_SEED_DATASET } from "../synthetic.ts";
 import {
   LocalOnlyError,
   SEED_SQL_PATH,
@@ -64,7 +64,7 @@ export async function seedLocal(now: Date = new Date()): Promise<number> {
     console.error(seedFailureMessage(result.output));
     return 1;
   }
-  const d = SYNTHETIC_DATASET;
+  const d = SYNTHETIC_SEED_DATASET;
   console.log(
     `合成データを入れた: 店 ${d.izakayas.length}・タグ ${d.tags.length}・店とタグの組 ${d.izakayaTags.length}・ユーザー ${d.users.length}` +
       `・旅程表 ${d.plans.length}・旅程表の店 ${d.planItems.length}・お気に入り ${d.favorites.length}（2回目も同じ結果）`,

@@ -1,0 +1,123 @@
+// 写真の部品（specs/004-izakaya の research.md R-06・S-03・S-04・R-18、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」、FR-008・FR-027）。
+// Google の Place Details Compact（Places UI Kit。pre-GA）を、枠が画面に入ったときだけ作って入れる。
+// - 課金は要素を作るごとに1件。一覧を開いたときに全店で作ると無料枠を超えるので、画面に入る前には作らない（費用の要。憲法 IV）。
+// - 設定（maps）が無いときは、サーバーの描画から代替の画像。あるときは、サーバーの描画では最小 180px の空の枠だけ
+//   （読み込んだ後に高さがあまり変わらないように）。
+// - 読み込みの失敗（reject）と要素の gmp-error は、代替の画像に替える（部品は pre-GA。表示できなくてもページは動く）。
+// - 要素は1回だけ作る。親の描き直しでは作り直さず、外れるとき（unmount）は observer を外す。
+// - 写真・住所・営業時間・URL は、D1 にもブラウザの保存にも置かない（部品が自分で取って出す。FR-025）。
+// - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
+import { ImageOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { LocaleLink } from "~/components/locale-link";
+import { useLocale, useT } from "~/i18n";
+import { loadGoogleLibraries } from "~/lib/google/maps-loader";
+
+type PlacePhotoProps = {
+  placeId: string;
+  /** 代替の画像のリンク先（サイト内のパス）。省けば、代替の画像をリンクにしない（詳細の画面） */
+  href?: string;
+  /** 設定。null なら代替の画像。一覧の `{ browserKey, mapId }` もそのまま渡せる */
+  maps: { browserKey: string } | null;
+};
+
+/** 画面に入る少し手前から作り始める */
+const ROOT_MARGIN = "200px";
+
+/** 部品の子の要素（contracts/google.md。gmp-place-name は入れない） */
+const CHILD_TAGS = [
+  "gmp-place-media",
+  "gmp-place-rating",
+  "gmp-place-type",
+  "gmp-place-price",
+  "gmp-place-open-now-status",
+  "gmp-place-attribution",
+] as const;
+
+/** contracts/google.md の要素を作る。place_id は子の place 属性にだけ入れる */
+function createPlaceElement(placeId: string): HTMLElement {
+  const root = document.createElement("gmp-place-details-compact");
+  root.setAttribute("orientation", "vertical");
+  const request = document.createElement("gmp-place-details-place-request");
+  request.setAttribute("place", placeId);
+  root.appendChild(request);
+  for (const tag of CHILD_TAGS) root.appendChild(document.createElement(tag));
+  return root;
+}
+
+export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
+  const t = useT();
+  const locale = useLocale();
+  const [failed, setFailed] = useState(false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  // 要素を作った店（place_id）。同じ店では作り直さない
+  const createdFor = useRef<string | null>(null);
+  // 設定の値そのものを依存にする（親の描き直しで maps の入れ物が替わっても、効果を回し直さない）
+  const browserKey = maps?.browserKey ?? null;
+  const fallback = browserKey === null || failed;
+
+  useEffect(() => {
+    if (browserKey === null || failed) return;
+    const frame = frameRef.current;
+    if (!frame || createdFor.current === placeId) return;
+
+    let cancelled = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (cancelled || !entries.some((entry) => entry.isIntersecting)) return;
+        // 入ったら外す（作るのは1回だけ）
+        observer.disconnect();
+        loadGoogleLibraries({ browserKey, locale }, ["places"]).then(
+          () => {
+            if (cancelled || createdFor.current === placeId) return;
+            const element = createPlaceElement(placeId);
+            element.addEventListener("gmp-error", () => {
+              if (!cancelled) setFailed(true);
+            });
+            frame.replaceChildren(element);
+            createdFor.current = placeId;
+          },
+          () => {
+            if (!cancelled) setFailed(true);
+          },
+        );
+      },
+      { rootMargin: ROOT_MARGIN },
+    );
+    observer.observe(frame);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [browserKey, failed, locale, placeId]);
+
+  if (fallback) {
+    const image = (
+      <div
+        role="img"
+        aria-label={t.izakayas.photo_alt}
+        className="flex min-h-[180px] w-full items-center justify-center bg-muted text-muted-foreground"
+      >
+        <ImageOff aria-hidden="true" className="size-10" />
+      </div>
+    );
+    return (
+      <div data-testid="place-photo" data-place-id={placeId}>
+        {href === undefined ? (
+          image
+        ) : (
+          <LocaleLink to={href} className="block">
+            {image}
+          </LocaleLink>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div data-testid="place-photo" data-place-id={placeId}>
+      <div ref={frameRef} className="min-h-[180px] w-full" />
+    </div>
+  );
+}

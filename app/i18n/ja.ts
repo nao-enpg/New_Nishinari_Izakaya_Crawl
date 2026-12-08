@@ -52,11 +52,35 @@ export const ja = {
     edit_name: "名前を編集",
     name_label: "名前",
     show: {
+      favorite_izakaya: "お気に入り居酒屋",
       back: "トップページに戻る",
     },
     edit: {
       submit: "更新",
     },
+  },
+  // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
+  izakayas: {
+    index: {
+      search_by_name: "店名で検索する",
+      hide_search_by_name: "店名検索を隠す",
+      search_by_tags: "タグで検索する",
+      hide_search_by_tags: "タグで検索を隠す",
+      search: "検索",
+      clear_search: "検索解除",
+      clear_narrow_down: "絞り込み解除",
+      show_map: "Googleマップを表示",
+      hide_map: "Googleマップを隠す",
+      search_nearby: "現在地から近い10件を表示",
+    },
+    show: {
+      google_map: "Google Mapで見る",
+      direction_search: "行き方を調べる",
+      youtube_search: "YouTubeで検索",
+    },
+    photo_alt: "居酒屋の写真",
+    // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
+    favorite: "お気に入り",
   },
   footer: {
     title: "©西成泥酔旅行",
@@ -95,6 +119,9 @@ export const ja = {
       user_sessions_logout_success: "ログアウトしました",
       profiles_update_success: "プロフィールを更新しました",
       profiles_update_danger: "プロフィールの更新に失敗しました",
+      favorites_not_found: "お気に入りが見つかりませんでした",
+      geolocation_unsupported: "このブラウザは位置情報に対応していません",
+      geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
     },
   },
 } as const;
