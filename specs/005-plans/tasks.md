@@ -21,8 +21,7 @@ description: "Task list for F5 旅程表"
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 5・中 9・低 18）を受けて、全部を反映した（この文書の最後）。
 >   - `/speckit-analyze`: 1回目は CRITICAL 0・HIGH 1・MEDIUM 4・LOW 1。HIGH と MEDIUM を直し、直した後は CRITICAL 0・HIGH 0（LOW の見送りの理由は PR の本文）。
 >   - 下書きの PR [#20](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/20) を開いた（2026-12-08）。
-> - **まだ**:
->   - （Nao）PR #20 の本文で `checklists/review.md` の 23 項目に印を付ける。Claude が印をファイルに写し、そこで関門1を通る。
+>   - 2026-12-08 に Nao が `checklists/review.md` の 23 項目をすべて ok とした（チャットで「すべておけ」。Claude が印を写した）。**関門1を通った**。
 >
 > **共通の決まり**
 >
