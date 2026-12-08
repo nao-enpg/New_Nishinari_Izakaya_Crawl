@@ -26,5 +26,10 @@ export default [
   route("oauth/google", "routes/oauth-google.tsx", { caseSensitive: true }),
   route("__e2e/server-error", "routes/e2e-server-error.tsx", { caseSensitive: true }),
   ...e2eRoutes,
+  // T14 の試作。poc/staging だけ。main に入れない（ドラッグ＆ドロップのライブラリを実機で比べる。合成データだけ）
+  route("poc/dnd", "routes/poc-dnd.tsx", { caseSensitive: true }),
+  route("poc/dnd/dndkit", "routes/poc-dnd-dndkit.tsx", { caseSensitive: true }),
+  route("poc/dnd/sortable", "routes/poc-dnd-sortable.tsx", { caseSensitive: true }),
+  route("poc/dnd/pragmatic", "routes/poc-dnd-pragmatic.tsx", { caseSensitive: true }),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
