@@ -104,6 +104,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-08 | F4 の関門2: Nao が PR #19 を承認した（チャットで「マージお願い」。T021 の文案、実装の中で決めたこと〈ハートの送っている間は `aria-disabled`、「0件」の検索でもタグを読む、など〉、research.md の S-07 の予算のアラートを「必須」に直したことを含む。converge は Converged、独立したコードのレビューは高 0〈中 1・低 6・推測 4 を全部直した〉、CI は成功）。同じ日に Claude がマージした | [PR #19](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/19) |
 | 2026-12-08 | F4 の Map ID（T066）は Nao の都合で後にし、F5 を先に進める（Nao）。Map ID は F4 の staging の確認（Phase 10）にだけ要り、F5 の設計を止めない | ROADMAP.md の「外部の準備」 |
 | 2026-12-08 | T14 のライブラリは dnd-kit に決めた（つかみ方は F5 の plan で比べ、関門1で決める）。CI の `legacy-sql` と旧 DB の調査のワークフローは、P7 の最終移行まで残し、P7 の後に消す（Nao） | [staging-checks.md](staging-checks.md) の T14、[plan.md](plan.md) の P7 |
+| 2026-12-09 | Cloudflare CLI `cf` 1.0.0（2026-12-08 に GA）を、クラウドの environment のセットアップスクリプトで入れる（公開から1日を待たない例外。Nao）。このリポジトリの `dev`・`build`・`deploy` は Wrangler のまま。`cloudflare.config.ts` へ移す時期は後で決める | CLAUDE.md の「この作業環境での注意」 |
 
 ## 終わっていないこと
 
@@ -117,6 +118,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
+| cf への移行を決める | Nao → Claude（比べる材料） | Cloudflare が cf 1.0 を既定の CLI とした（2026-12-08）。移すと `wrangler.jsonc` が `cloudflare.config.ts` になり、`@cloudflare/vite-plugin` 2.0 が要る（今は 1.72.1）。`scripts/deploy.sh`・CI・設定のテスト（`test/node/wrangler-config.test.ts`）・マイグレーションの手順も変わる。F5 の途中では行わない。急がない |
 
 - T2（PC を main の最新にする）と T3（マージ済みのブランチを消す）は、Nao が言われなくても行うので、タスクに挙げない（2026-12-06 Nao）。
 - T4 は 2026-12-06 に済んだ: テイクアウトで保存済みリストの CSV が作れなかったのは、今のテイクアウトに保存済みリストを書き出す機能が無いため（T15 の行）。
