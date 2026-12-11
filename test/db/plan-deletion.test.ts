@@ -13,7 +13,7 @@ import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 const TABLES = ["tags", "izakayas", "users", "plans", "izakaya_tags", "plan_items", "favorites"] as const;
 
-/** 合成データ（scripts/seed/synthetic.ts）: 旅程表 1（ユーザー 1、店 3 つ）・3（ユーザー 1、店なし）・4（ユーザー 2、店 2 つ） */
+/** 合成データ（scripts/seed/synthetic.ts）: 旅程表 1（ユーザー 1、店 3 つ）・3（ユーザー 1、店なし）・4（ユーザー 2、店 2 つ）。F5 の合成データで、番号の続きに旅程表が増えている */
 const PLAN_OF_USER1 = 1;
 const EMPTY_PLAN_OF_USER1 = 3;
 const PLAN_OF_USER2 = 4;
@@ -49,7 +49,11 @@ describe("持ち主が消す", () => {
 
     expect(await deletePlan(env.DB, { planId: PLAN_OF_USER1, userId: 1 })).toEqual({ deleted: true });
 
-    expect(await planIds()).toEqual([EMPTY_PLAN_OF_USER1, PLAN_OF_USER2]);
+    // 合成データの旅程表が増えても通るよう、番号を書き並べず、「消す前の番号から消した旅程表だけが無くなった」を確かめる
+    const remaining = await planIds();
+    expect(remaining).not.toContain(PLAN_OF_USER1);
+    expect(remaining).toEqual(expect.arrayContaining([EMPTY_PLAN_OF_USER1, PLAN_OF_USER2]));
+    expect(remaining).toEqual((before.plans as { id: number }[]).map((r) => r.id).filter((id) => id !== PLAN_OF_USER1));
     expect(await itemsOf(PLAN_OF_USER1)).toBe(0);
     const after = await dump();
     const keptItems = (before.plan_items as { plan_id: number }[]).filter((r) => r.plan_id !== PLAN_OF_USER1);
@@ -59,8 +63,12 @@ describe("持ち主が消す", () => {
   });
 
   it("店の無い旅程表も消える", async () => {
+    const beforeIds = await planIds();
     expect(await deletePlan(env.DB, { planId: EMPTY_PLAN_OF_USER1, userId: 1 })).toEqual({ deleted: true });
-    expect(await planIds()).toEqual([PLAN_OF_USER1, PLAN_OF_USER2]);
+    const remaining = await planIds();
+    expect(remaining).not.toContain(EMPTY_PLAN_OF_USER1);
+    expect(remaining).toEqual(expect.arrayContaining([PLAN_OF_USER1, PLAN_OF_USER2]));
+    expect(remaining).toEqual(beforeIds.filter((id) => id !== EMPTY_PLAN_OF_USER1));
   });
 });
 

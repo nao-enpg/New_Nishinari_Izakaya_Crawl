@@ -156,6 +156,31 @@ describe("空の DB に入れる（シナリオ 1、SC-008）", () => {
     expect(new Set(favorites.map((f) => f.created_at)).size).toBe(favorites.length);
   });
 
+  it("F5 の確かめに使う旅程表が入る（他人の公開の旅程表・載せていない店の入った旅程表・店が 6 件以上の旅程表）", async () => {
+    await seed();
+    const listedSql = `"i"."hidden" = 0 AND "i"."place_id" IS NOT NULL`;
+    // 合成のユーザー2の公開中の旅程表（店 1 件以上）
+    const others = await rows<{ id: number }>(
+      `SELECT "p"."id" FROM "plans" AS "p" WHERE "p"."user_id" = 2 AND "p"."is_public" = 1 AND EXISTS (SELECT 1 FROM "plan_items" WHERE "plan_id" = "p"."id")`,
+    );
+    expect(others.length).toBeGreaterThanOrEqual(1);
+    // 合成のユーザー1の、先頭が載せていない店で、載せている店も入った旅程表
+    const withUnlisted = await rows<{ id: number }>(
+      `SELECT "p"."id" FROM "plans" AS "p" WHERE "p"."user_id" = 1` +
+        ` AND (SELECT NOT (${listedSql}) FROM "plan_items" AS "x" JOIN "izakayas" AS "i" ON "i"."id" = "x"."izakaya_id" WHERE "x"."plan_id" = "p"."id" ORDER BY "x"."position" LIMIT 1)` +
+        ` AND EXISTS (SELECT 1 FROM "plan_items" AS "x" JOIN "izakayas" AS "i" ON "i"."id" = "x"."izakaya_id" WHERE "x"."plan_id" = "p"."id" AND ${listedSql})`,
+    );
+    expect(withUnlisted.length).toBeGreaterThanOrEqual(1);
+    // 合成のユーザー1の、店が 6 件以上の旅程表
+    const many = await rows<{ id: number }>(
+      `SELECT "plan_id" AS "id" FROM "plan_items" WHERE "plan_id" IN (SELECT "id" FROM "plans" WHERE "user_id" = 1) GROUP BY "plan_id" HAVING count(*) >= 6`,
+    );
+    expect(many.length).toBeGreaterThanOrEqual(1);
+    // 作成日時の新しい順に並べて、番号の大きい順と同じになる（一覧の並びが分かる）
+    const byDate = await rows<{ id: number }>(`SELECT "id" FROM "plans" ORDER BY "created_at" DESC, "id" DESC`);
+    expect(byDate.map((r) => r.id)).toEqual(byDate.map((r) => r.id).sort((a, b) => b - a));
+  });
+
   it("どの店も、緯度・経度・取得日時が3つとも有るか3つとも無い（FR-005）", async () => {
     await seed();
     for (const s of await shops()) {

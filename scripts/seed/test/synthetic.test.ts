@@ -227,7 +227,10 @@ describe("手元の D1 に入れる合成データ（SYNTHETIC_SEED_DATASET・SY
   }
 
   it("F2 の移行のテストが使う SYNTHETIC_DATASET の行は、そのまま含む（店・タグ・お気に入りの先頭）", () => {
-    for (const key of ["users", "tags", "plans", "planItems"] as const) expect(seed[key]).toEqual(SYNTHETIC_DATASET[key]);
+    for (const key of ["users", "tags"] as const) expect(seed[key]).toEqual(SYNTHETIC_DATASET[key]);
+    // 旅程表と旅程表の店は、F5 が後ろに足す（先頭は SYNTHETIC_DATASET のまま）
+    expect(seed.plans.slice(0, SYNTHETIC_DATASET.plans.length)).toEqual(SYNTHETIC_DATASET.plans);
+    expect(seed.planItems.slice(0, SYNTHETIC_DATASET.planItems.length)).toEqual(SYNTHETIC_DATASET.planItems);
     expect(seed.izakayas.slice(0, SYNTHETIC_DATASET.izakayas.length)).toEqual(SYNTHETIC_DATASET.izakayas);
     expect(seed.izakayaTags.slice(0, SYNTHETIC_DATASET.izakayaTags.length)).toEqual(SYNTHETIC_DATASET.izakayaTags);
     expect(seed.favorites.slice(0, SYNTHETIC_DATASET.favorites.length)).toEqual(SYNTHETIC_DATASET.favorites);
@@ -329,5 +332,71 @@ describe("手元の D1 に入れる合成データ（SYNTHETIC_SEED_DATASET・SY
     const text = JSON.stringify([seed, extras]);
     expect(text).not.toMatch(/ChIJ|AIza/);
     expect(text.match(/@[^"]*/g)?.every((m) => m.startsWith("@example.invalid"))).toBe(true);
+  });
+});
+
+// 手元の D1 に入れる旅程表の合成データ（F5。specs/005-plans の data-model.md の 7）。SYNTHETIC_DATASET（F2）は変えない
+describe("旅程表の合成データ（SYNTHETIC_SEED_DATASET。F5）", () => {
+  const seed = SYNTHETIC_SEED_DATASET;
+  const extras = SYNTHETIC_SEED_EXTRAS;
+  /** F5 が足した旅程表（F2 の SYNTHETIC_DATASET に無い番号） */
+  const added = seed.plans.filter((p) => !SYNTHETIC_DATASET.plans.some((q) => q.id === p.id));
+  const itemsOf = (planId: number) => seed.planItems.filter((i) => i.planId === planId).sort((a, b) => a.position - b.position);
+  const listed = (izakayaId: number) => isListed(extras.find((e) => e.izakayaId === izakayaId)!);
+
+  it("F5 の旅程表を足し、番号は今の最大の続き。作った日時はどれも違い、F2 の旅程表より新しい", () => {
+    expect(added.length).toBeGreaterThanOrEqual(3);
+    const maxF2 = Math.max(...SYNTHETIC_DATASET.plans.map((p) => p.id));
+    for (const p of added) expect(p.id).toBeGreaterThan(maxF2);
+    const stamps = seed.plans.map((p) => p.createdAt);
+    expect(new Set(stamps).size).toBe(stamps.length);
+    const newestF2 = SYNTHETIC_DATASET.plans.map((p) => p.createdAt).sort().at(-1)!;
+    for (const p of added) expect(p.createdAt > newestF2, `旅程表 ${p.id}`).toBe(true);
+    const maxItemF2 = Math.max(...SYNTHETIC_DATASET.planItems.map((i) => i.id));
+    for (const i of seed.planItems.filter((i) => added.some((p) => p.id === i.planId))) expect(i.id).toBeGreaterThan(maxItemF2);
+  });
+
+  it("旅程表の店の位置は、旅程表ごとに 0 からの連番", () => {
+    for (const p of seed.plans) {
+      const positions = itemsOf(p.id).map((i) => i.position);
+      expect(positions, `旅程表 ${p.id}`).toEqual(positions.map((_, i) => i));
+    }
+  });
+
+  it("合成のユーザー2の公開中の旅程表がある（店が 1 件以上）", () => {
+    const found = added.filter((p) => p.userId === 2 && p.isPublic && itemsOf(p.id).length >= 1);
+    expect(found.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("合成のユーザー1の、載せていない店（非表示の店 8 と place_id の無い店 7）と載せている店が入った旅程表がある。先頭は載せていない店", () => {
+    const found = added.filter((p) => {
+      if (p.userId !== 1) return false;
+      const ids = itemsOf(p.id).map((i) => i.izakayaId);
+      return ids.includes(8) && ids.includes(7) && ids.some(listed) && !listed(ids[0]!);
+    });
+    expect(found.length).toBeGreaterThanOrEqual(1);
+    // 店 8 は非表示、店 7 は place_id が無い（載せていない理由が両方ある）
+    expect(extras.find((e) => e.izakayaId === 8)!.hidden).toBe(true);
+    expect(extras.find((e) => e.izakayaId === 7)!.placeId).toBeNull();
+  });
+
+  it("合成のユーザー1の、店が 6 件以上の旅程表がある（載せている店が 6 件以上）", () => {
+    const found = added.filter((p) => p.userId === 1 && itemsOf(p.id).filter((i) => listed(i.izakayaId)).length >= 6);
+    expect(found.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("F5 の旅程表の名前・説明は「合成の旅程表」の形で、実在の店名・人名が無い", () => {
+    for (const p of added) {
+      expect(p.name, `旅程表 ${p.id}`).toMatch(/^合成の旅程表/);
+      if (p.description !== null) expect(p.description).toMatch(/^合成の/);
+    }
+    // 載せている店は架空酒場だけ（旅程表の店は、合成の店を指す）
+    for (const i of seed.planItems) expect(seed.izakayas.some((z) => z.id === i.izakayaId), `店 ${i.izakayaId}`).toBe(true);
+  });
+
+  it("移行データと同じ整い方で、取り込みの書く前の確かめを通る。実データの形が無い", () => {
+    expect(validateDataInput(seed, syntheticDatasetReport(seed)).ok).toBe(true);
+    for (const stamp of added.flatMap((p) => [p.createdAt, p.updatedAt])) expect(stamp).toMatch(LEGACY_TIMESTAMP);
+    expect(JSON.stringify(seed.plans) + JSON.stringify(seed.planItems)).not.toMatch(/ChIJ|AIza|@/);
   });
 });

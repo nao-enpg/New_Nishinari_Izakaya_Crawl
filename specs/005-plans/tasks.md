@@ -84,30 +84,30 @@ description: "Task list for F5 旅程表"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T003 [P] 決まりの単体テスト `test/plans-rules.test.ts`（data-model.md の 2、research.md R-05・R-08・R-09・R-10、D-032）:
+- [X] T003 [P] 決まりの単体テスト `test/plans-rules.test.ts`（data-model.md の 2、research.md R-05・R-08・R-09・R-10、D-032）:
   - `validatePlanForm`（`plans.name`・`plans.description`・`plans.is_public` の決まり。data-model.md の 2）: 空・空白だけ（全角の空白を含む）の名前は `blank`。50 書記素はよく 51 は `name_too_long`（家族の絵文字などの合字を1つと数える）。UTF-16 で 1,000 を超えても `name_too_long`。保存する名前は入力どおり（前後の空白を残す）。説明は前後の空白を除いて空なら `null`、ほかは入力どおり（改行を残す）。500 書記素はよく 501 は `description_too_long`。公開は `"1"` だけが真。理由は複数を返せる（名前と説明の両方が通らないとき）。
   - `planDisplayName(name, untitledLabel)`: `null`・`""`・空白だけは `{ text: untitledLabel, untitled: true }`、ほかは `{ text: name, untitled: false }`（訳語は呼ぶ側が渡す。data-model.md の 2）。
   - `parseAddItem({ planId, izakayaId })`（本文の2つの文字列か `null`）: どちらも `parseId` に通れば `{ ok: true, planId, izakayaId }`、ほかは `{ ok: false, failure: "validation" }`（旅程表を選んでいない＝空を含む。FR-031）。
   - `parseReorderBody(json, movedId)`: `order` が配列で、要素が JSON の数か数字だけの文字列で `parseId` に通り、重ならず、1 件以上で、`movedId` を含むときだけ `ok`。`order` が無い・配列でない・`0`・`01`・`1.5`・負の数・重なり・空・`movedId` を含まないは `ok: false`。7,000 件の並びも通る（件数の上限は無い）。
   - `moveItem`: 隣と入れ替える。先頭の `up`・最後の `down`・無い番号は `null`。`moveItemTo`: 前へ・後ろへ・同じ番号・無い番号。
   - `buildXShareUrl`: `https://x.com/intent/tweet?text=` に「<名前> <x_message> <origin>/plans/<番号>?locale=<言語>」をエンコードして付ける（空白・`&`・`#`・日本語・改行）。名前が無いときは「名前なし」の訳語を渡す形。
-- [ ] T004 [P] 本文の読み取りのテスト `test/plans-request.test.ts`（research.md R-05・R-08、contracts/http.md の「作成」「店の追加」「並べ替え」）:
+- [X] T004 [P] 本文の読み取りのテスト `test/plans-request.test.ts`（research.md R-05・R-08、contracts/http.md の「作成」「店の追加」「並べ替え」）:
   - `readPlanForm(request)`: `application/x-www-form-urlencoded` と `multipart/form-data` から `plan[name]`・`plan[public]`（最後の値）・`plan[description]` だけを読む。ほかの項目（`plan[user_id]` など）は無視。131,072 バイト（`PLAN_FORM_MAX_BYTES`）を超えたら、どれも値が無い（空の文字列）として返す。日本語 10,000 文字の説明（URL エンコードで約 90,000 バイト）は読める。
   - `readAddItemForm(request)`: `izakaya_plan[plan_id]`・`izakaya_plan[izakaya_id]` だけを文字列か `null` で返す。1,024 バイト（`ADD_ITEM_FORM_MAX_BYTES`）を超えたら両方 `null`。
   - `readReorderJson(request)`: `Content-Type` の種類が `application/json`（`; charset=utf-8` などの付け足しは許す）で、65,536 バイト（`REORDER_BODY_MAX_BYTES`）以内の JSON なら値を返す。ほかは `null`。
   - 戻り値の型: `readPlanForm` は `{ name: string; isPublic: string | null; description: string }`（無い・大きすぎるときは `""` と `null`）、`readAddItemForm` は `{ planId: string | null; izakayaId: string | null }`、`readReorderJson` は `unknown | null`。
-- [ ] T005 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（data-model.md の 7）: `SYNTHETIC_SEED_DATASET` に、合成のユーザー2の公開中の旅程表（店 1 件以上）、合成のユーザー1の「載せていない店（非表示の店 8 と place_id の無い店 7）と載せている店が入った旅程表」（先頭は載せていない店）、合成のユーザー1の「店が 6 件以上の旅程表」がある。`SYNTHETIC_DATASET`（F2）は変わらない。旅程表名・説明は合成の文字（「合成の旅程表」の形）で、実在の店名・人名が無い。何度入れても同じ結果。
-- [ ] T006 [P] 訳語の差し込みのテスト `test/i18n-fill.test.ts`（data-model.md の 5。`plans.show.position`・`plans.show.moved` は差し込み口 `{n}`・`{name}` を持つ文字の訳語にする。辞書は文字列だけのまま〈`Shape` と `leafPaths` を変えない〉）: `fillMessage(template, values)` が `{name}`・`{n}` を値で置き換え、同じ差し込み口が2回あれば両方、値の無い差し込み口はそのまま、値の中の `{` は置き換えない。
-- [ ] T007 [P] 写真の部品のテストに足す `test/place-photo.test.tsx`（plan.md の Source Code、contracts/screens.md の「詳細」）: `placeId` が `null` のとき、部品の要素を作らず、代替の画像を出し、リンクにしない。今までの `placeId` が文字列のときの動きは変わらない。
+- [X] T005 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`（data-model.md の 7）: `SYNTHETIC_SEED_DATASET` に、合成のユーザー2の公開中の旅程表（店 1 件以上）、合成のユーザー1の「載せていない店（非表示の店 8 と place_id の無い店 7）と載せている店が入った旅程表」（先頭は載せていない店）、合成のユーザー1の「店が 6 件以上の旅程表」がある。`SYNTHETIC_DATASET`（F2）は変わらない。旅程表名・説明は合成の文字（「合成の旅程表」の形）で、実在の店名・人名が無い。何度入れても同じ結果。
+- [X] T006 [P] 訳語の差し込みのテスト `test/i18n-fill.test.ts`（data-model.md の 5。`plans.show.position`・`plans.show.moved` は差し込み口 `{n}`・`{name}` を持つ文字の訳語にする。辞書は文字列だけのまま〈`Shape` と `leafPaths` を変えない〉）: `fillMessage(template, values)` が `{name}`・`{n}` を値で置き換え、同じ差し込み口が2回あれば両方、値の無い差し込み口はそのまま、値の中の `{` は置き換えない。
+- [X] T007 [P] 写真の部品のテストに足す `test/place-photo.test.tsx`（plan.md の Source Code、contracts/screens.md の「詳細」）: `placeId` が `null` のとき、部品の要素を作らず、代替の画像を出し、リンクにしない。今までの `placeId` が文字列のときの動きは変わらない。
 
 ### 実装
 
-- [ ] T008 `app/lib/plans/rules.ts` を作る（data-model.md の 2。純粋な関数。サーバーとブラウザの両方で使う）。`validatePlanForm` は data-model.md の `plans.name`・`plans.description`・`plans.is_public` の決まり（NULL 可・長さの上限・`"1"` だけが公開）のとおりにする。決まりの数は `PLAN_NAME_MAX_GRAPHEMES = 50`・`PLAN_NAME_MAX_CODE_UNITS = 1000`・`PLAN_DESCRIPTION_MAX_GRAPHEMES = 500`・`PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000` として書き出す。書記素は `app/lib/auth/name-rules.ts` の `countGraphemes`、番号は `app/lib/izakaya-search.ts` の `parseId` を使う。失敗の種類の型 `PlanFailure`（data-model.md の 2）もここに置く。T003 を通す。
-- [ ] T009 `app/lib/plans-request.server.ts` を作る（`readLimitedBody` を使う。research.md R-05・R-08）。T004 を通す。
-- [ ] T010 [P] `app/i18n/fill.ts` に `fillMessage` を作る（純粋な関数）。T006 を通す。
-- [ ] T011 [P] `app/components/place-photo.tsx` の `placeId` を `string | null` にし、`null` なら部品を作らずに代替の画像（リンクにしない）を出す。T007 を通す。
-- [ ] T012 `scripts/seed/synthetic.ts` の `SYNTHETIC_SEED_DATASET` に T005 の旅程表と旅程表の店を足す（番号は今の最大の続き。位置は 0 からの順。作った日時は一覧の並びが分かるようにずらす）。T005 を通し、F2 の移行のテストと F4 のテスト（`pnpm test`）が通ることを確かめる。旅程表の番号の全体を比べている `test/db/plan-deletion.test.ts`（`expect(await planIds()).toEqual([…])` の2か所）は、合成データの旅程表が増えると通らなくなるので、「消した旅程表が無く、残すはずの旅程表が有る」を確かめる形に直す（確かめる中身は変えない）。`pnpm db:reset` の後、F3・F4 の E2E（`e2e/profile.spec.ts`・`e2e/izakayas.spec.ts` など）で件数を見ている所があれば直す。
-- [ ] T013 フラッシュの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 5 のフラッシュのテーブル。`flash.messages` の下。フラッシュは「使われていない訳語」のテストの外〈`test/i18n.test.ts` の `LOOKED_UP_BY_KEY`〉なので、ここで全部足せる）。**画面の訳語（`plans.*`・`activerecord.attributes.plan.*`・`izakayas.index.select_plan`・`add_izakaya`・`profiles.show.plan_list`）は、使う Phase のタスクで足す**（使う前に足すと、使われていない訳語のテストが通らないため。現行の訳語はそのまま写し、使わない現行の訳語〈`plans.index.title` など〉は足さない。research.md R-14）。「実装の中で出す」文言は、次の案で入れる（**（Nao）下書きの PR で承認**。変われば辞書だけを直す）:
+- [X] T008 `app/lib/plans/rules.ts` を作る（data-model.md の 2。純粋な関数。サーバーとブラウザの両方で使う）。`validatePlanForm` は data-model.md の `plans.name`・`plans.description`・`plans.is_public` の決まり（NULL 可・長さの上限・`"1"` だけが公開）のとおりにする。決まりの数は `PLAN_NAME_MAX_GRAPHEMES = 50`・`PLAN_NAME_MAX_CODE_UNITS = 1000`・`PLAN_DESCRIPTION_MAX_GRAPHEMES = 500`・`PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000` として書き出す。書記素は `app/lib/auth/name-rules.ts` の `countGraphemes`、番号は `app/lib/izakaya-search.ts` の `parseId` を使う。失敗の種類の型 `PlanFailure`（data-model.md の 2）もここに置く。T003 を通す。
+- [X] T009 `app/lib/plans-request.server.ts` を作る（`readLimitedBody` を使う。research.md R-05・R-08）。T004 を通す。
+- [X] T010 [P] `app/i18n/fill.ts` に `fillMessage` を作る（純粋な関数）。T006 を通す。
+- [X] T011 [P] `app/components/place-photo.tsx` の `placeId` を `string | null` にし、`null` なら部品を作らずに代替の画像（リンクにしない）を出す。T007 を通す。
+- [X] T012 `scripts/seed/synthetic.ts` の `SYNTHETIC_SEED_DATASET` に T005 の旅程表と旅程表の店を足す（番号は今の最大の続き。位置は 0 からの順。作った日時は一覧の並びが分かるようにずらす）。T005 を通し、F2 の移行のテストと F4 のテスト（`pnpm test`）が通ることを確かめる。旅程表の番号の全体を比べている `test/db/plan-deletion.test.ts`（`expect(await planIds()).toEqual([…])` の2か所）は、合成データの旅程表が増えると通らなくなるので、「消した旅程表が無く、残すはずの旅程表が有る」を確かめる形に直す（確かめる中身は変えない）。`pnpm db:reset` の後、F3・F4 の E2E（`e2e/profile.spec.ts`・`e2e/izakayas.spec.ts` など）で件数を見ている所があれば直す。
+- [X] T013 フラッシュの訳語を足す `app/i18n/ja.ts`・`app/i18n/en.ts`（data-model.md の 5 のフラッシュのテーブル。`flash.messages` の下。フラッシュは「使われていない訳語」のテストの外〈`test/i18n.test.ts` の `LOOKED_UP_BY_KEY`〉なので、ここで全部足せる）。**画面の訳語（`plans.*`・`activerecord.attributes.plan.*`・`izakayas.index.select_plan`・`add_izakaya`・`profiles.show.plan_list`）は、使う Phase のタスクで足す**（使う前に足すと、使われていない訳語のテストが通らないため。現行の訳語はそのまま写し、使わない現行の訳語〈`plans.index.title` など〉は足さない。research.md R-14）。「実装の中で出す」文言は、次の案で入れる（**（Nao）下書きの PR で承認**。変われば辞書だけを直す）:
   - `plans.show.description`（en）: Press and hold a card, then drag it into the order you want to visit.
   - `izakaya_plans_create_success`（en）: Added to the itinerary. / `izakaya_plans_create_failure`（en）: Failed to add. / `izakaya_plans_destroy_success`（en）: Removed from the itinerary.
   - `plans_reorder_danger`: 並び順を保存できませんでした。元の順に戻しました。 / Could not save the order. The previous order has been restored.
