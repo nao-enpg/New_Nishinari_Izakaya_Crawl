@@ -1,6 +1,6 @@
 // 旅程表の読み書き（specs/005-plans の research.md R-02・R-03・R-04・R-11、data-model.md の 3・4、tasks.md T017）。
 // 経路のファイル（app/routes/plans.tsx・plan.tsx）に置かないのは、React Router が、経路のファイルの loader・action 以外の export が `.server` のモジュールに依ると、
-// ビルドを止めるため。この Phase（US1）は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。更新・店の追加・並べ替えなどは後の Phase で足す。
+// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。更新・並べ替えなどは後の Phase で足す。
 // - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文（prepare().bind()）で読み書きする。`$transaction`・ネストした書き込みは使わない。値は文に埋め込まない
 // - 文の番号は `?1` から飛ばさずに使う（D1 は、使っていない番号があると引数の数を確かめて失敗する。app/lib/favorites.server.ts の注意）
 // - 持ち主は、呼ぶ側が渡す userId（ログイン中のユーザー。requireUser か userContext の結果）だけ。要求の本文・クエリの値で持ち主を指させない（憲法 III）
@@ -93,4 +93,38 @@ export async function createPlan(db: Pick<D1Database, "prepare">, userId: number
   const created = result.results[0];
   if (created === undefined) throw new Error("旅程表の作成の結果が空");
   return created.id;
+}
+
+/**
+ * 旅程表に店を最後に足す（R17。FR-012、D-014）。1文（INSERT … SELECT … RETURNING）で、文の中に次の条件を持つ（先に読んで確かめてから書く形にしない）:
+ * - 持ち主: 旅程表の user_id がログイン中のユーザー（userId。requireUser の結果）
+ * - 載せている店: hidden = 0 かつ place_id あり（app/lib/izakaya-rules.ts の isListed と同じ決まり）
+ * 位置は今の最大 + 1（店が無ければ 0）。外した後の間の空いた位置でも最後に入る。同じ店でも、もう1件として入る。
+ * 足せたら旅程表の番号を返す。他人の旅程表・無い旅程表・無い店・載せていない店は、行が1つも作られず null（種類は分けない。呼ぶ側が not_found として扱う）
+ */
+export async function addPlanItem(
+  db: Pick<D1Database, "prepare">,
+  userId: number,
+  planId: number,
+  izakayaId: number,
+  now: Date,
+): Promise<number | null> {
+  const result = await db
+    .prepare(
+      `INSERT INTO plan_items (plan_id, izakaya_id, position, created_at, updated_at) ` +
+        `SELECT p.id, i.id, COALESCE((SELECT MAX(position) + 1 FROM plan_items WHERE plan_id = p.id), 0), ?4, ?4 ` +
+        `FROM plans p, izakayas i ` +
+        `WHERE p.id = ?2 AND p.user_id = ?1 AND i.id = ?3 AND i.hidden = 0 AND i.place_id IS NOT NULL RETURNING id`,
+    )
+    .bind(userId, planId, izakayaId, toDbDateTime(now))
+    .all<IdRow>();
+  return result.results.length > 0 ? planId : null;
+}
+
+/**
+ * 居酒屋一覧のプルダウンの文（data-model.md の 3「居酒屋一覧のプルダウン」）。ログイン中のユーザーの旅程表の番号と名前を、作った日時の新しい順（同じなら番号の大きい順）に読む。
+ * 一覧の batch() に足す（往復は1回のまま。app/lib/izakaya-list.server.ts）。持ち主は userId だけ
+ */
+export function ownPlanOptionsStatement(db: Pick<D1Database, "prepare">, userId: number): D1PreparedStatement {
+  return db.prepare(`SELECT id, name FROM plans WHERE user_id = ?1 ORDER BY created_at DESC, id DESC`).bind(userId);
 }

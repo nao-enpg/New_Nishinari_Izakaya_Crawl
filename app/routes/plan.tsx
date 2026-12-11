@@ -1,19 +1,21 @@
 // 旅程表の詳細（`/plans/:id`）（specs/005-plans の spec.md の US1、contracts/http.md の R13、contracts/screens.md の「共通」「詳細」、
-// research.md R-01・R-03・S-07・S-09・S-10・R-16、data-model.md の 3「詳細」・4、tasks.md T022）。この Phase（US1）は loader だけ（更新・削除の action は US4 で足す）。
+// research.md R-01・R-03・S-07・S-09・S-10・R-16、data-model.md の 3「詳細」・4、tasks.md T022）。US1 は loader だけ（更新・削除の action は US4 で足す）。
 // - loader: `:id` を `parseId` で読み（`^[1-9][0-9]{0,8}$` だけ）→ null なら 404 → `getPlanDetail` → 無ければ 404。
 //   非公開で持ち主でない人（未ログインを含む）は、中身を返さずに 302 `/plans?locale=<言語>` と Cookie の知らせ（alert・plans_public_false。S-07）。
 //   持ち主かは、旅程表の user_id とログイン中のユーザー（root の middleware の userContext）で決める（要求の値から読まない）。
 //   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items・maps（ブラウザ用キーだけ）。持ち主の番号（user_id）は渡さない。
 //   載せていない店の place_id も渡さない（getPlanDetail が null にする）
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
-//   店のカードの並び（`<ol>`。PlanItemCard）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
+//   持ち主には「居酒屋を追加」（US2。居酒屋一覧へのリンク）。店のカードの並び（`<ol>`。PlanItemCard）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
 import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
 
 import type { Route } from "./+types/plan";
+import { LocaleLink } from "~/components/locale-link";
 import { PlanItemCard } from "~/components/plan-item-card";
 import { PlanName } from "~/components/plan-name";
-import { getLocale, withLocale } from "~/i18n";
+import { Button } from "~/components/ui/button";
+import { getLocale, useT, withLocale } from "~/i18n";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { serializeFlash } from "~/lib/flash.server";
@@ -46,6 +48,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 export default function Plan({ loaderData }: Route.ComponentProps) {
+  const t = useT();
   const { plan, items, maps } = loaderData;
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
@@ -56,6 +59,14 @@ export default function Plan({ loaderData }: Route.ComponentProps) {
         <p data-testid="plan-description" className="break-words whitespace-pre-line">
           {plan.description}
         </p>
+      )}
+      {/* 持ち主の欄（US2）。「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線）。ほかの操作は US3 以降で足す */}
+      {plan.mine && (
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="lg">
+            <LocaleLink to="/izakayas">{t.plans.show.add_izakaya}</LocaleLink>
+          </Button>
+        </div>
       )}
       {items.length > 0 && (
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

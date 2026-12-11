@@ -70,6 +70,8 @@ export const en = {
       show_map: "Show Google Map",
       hide_map: "Hide Google Map",
       search_nearby: "Show 10 Nearby from Current Location",
+      select_plan: "Select Itinerary",
+      add_izakaya: "Add",
     },
     show: {
       google_map: "View on Google Map",
@@ -97,6 +99,7 @@ export const en = {
     },
     show: {
       show: "Details",
+      add_izakaya: "Add Izakaya",
       unavailable: "Currently unavailable",
       position: "No. {n}",
     },

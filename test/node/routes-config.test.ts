@@ -158,3 +158,31 @@ describe("経路の一覧の plans・plans/new・plans/:id（F5。specs/005-plan
     expect(matchRoutes(routes, "/Plans")?.at(-1)?.route.path).toBe("*");
   });
 });
+
+describe("経路の一覧の izakaya_plans（F5。specs/005-plans の contracts/http.md の R17、research.md R-01、tasks.md T024・T031）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、izakaya_plans は routes/izakaya-plans.tsx で、caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      const entry = routes.find((r) => r.path === "izakaya_plans");
+      expect(entry).toBeDefined();
+      expect(entry?.file).toBe("routes/izakaya-plans.tsx");
+      expect(entry?.caseSensitive).toBe(true);
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。izakayas・plans の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("izakaya_plans")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("izakaya_plans")).toBeLessThan(paths.indexOf("*"));
+    expect(paths).toContain("izakayas");
+    expect(paths).toContain("plans");
+  });
+
+  it("経路の照合で、/izakaya_plans は izakaya_plans に当たる（大文字小文字を区別する）", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/izakaya_plans")?.at(-1)?.route.id).toBe("routes/izakaya-plans.tsx");
+    expect(matchRoutes(routes, "/Izakaya_plans")?.at(-1)?.route.path).toBe("*");
+  });
+});

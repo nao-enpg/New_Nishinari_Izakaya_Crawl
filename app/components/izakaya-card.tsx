@@ -2,7 +2,8 @@
 // - `<article aria-labelledby>`。見出し（h2）の中に、自前の店名の詳細へのリンク（言語を保つ）
 // - 写真の場所（PlacePhoto）。部品は詳細へのリンクにせず、上に何も重ねない（S-04・FR-027）。部品が表示できないときの代替の画像だけが、詳細へのリンクになる
 // - タグは表示順の ul。英語の画面では、店名とタグ名の要素に lang="ja"（日本語の画面では付けない）
-// - ハートの差し込み口（action。US3 で使う）。一覧に固有の値（loader の形・条件）には依存しない
+// - 差し込み口（action。ハート〈F4 US3〉と旅程表のプルダウン〈F5 US2〉）。ReactNode のほか、見出しの id を受けて作る関数も渡せる（プルダウンと「追加」の読み上げの名前が、見出しを指すため）。
+//   一覧に固有の値（loader の形・条件）には依存しない
 // 一覧の中の移動で写真の要素を作り直さないよう、呼ぶ側でカードの key を店の番号にする。
 import { useId, type ReactNode } from "react";
 
@@ -20,8 +21,8 @@ export type IzakayaCardProps = {
   tags: { id: number; name: string }[];
   /** Maps の設定。null なら代替の画像 */
   maps: { browserKey: string } | null;
-  /** ハートの差し込み口（US3）。無ければ何も出さない */
-  action?: ReactNode;
+  /** 差し込み口（ハート・旅程表のプルダウン）。無ければ何も出さない。関数なら、カードの見出しの id を渡して呼ぶ */
+  action?: ReactNode | ((headingId: string) => ReactNode);
 };
 
 export function IzakayaCard({ id, name, placeId, tags, maps, action }: IzakayaCardProps) {
@@ -51,7 +52,7 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action }: IzakayaCa
           ))}
         </ul>
       )}
-      {action}
+      {typeof action === "function" ? action(headingId) : action}
     </article>
   );
 }

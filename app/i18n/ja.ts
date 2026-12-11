@@ -72,6 +72,9 @@ export const ja = {
       show_map: "Googleマップを表示",
       hide_map: "Googleマップを隠す",
       search_nearby: "現在地から近い10件を表示",
+      // 各カードの旅程表のプルダウンと追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
+      select_plan: "旅程表を選択",
+      add_izakaya: "追加",
     },
     show: {
       google_map: "Google Mapで見る",
@@ -101,6 +104,7 @@ export const ja = {
     },
     show: {
       show: "詳細",
+      add_izakaya: "居酒屋を追加",
       unavailable: "今は見られない店",
       // 旅程表の店の位置（読み上げの名前だけに使う。`{n}` は fillMessage で埋める）
       position: "{n} 番目",

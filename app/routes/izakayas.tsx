@@ -6,6 +6,7 @@
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
+// - 旅程表のプルダウン（AddToPlanForm。F5 US2）は、ログイン中で loader の plans が1つ以上あるときだけ、ハートの後に置く（見出しの id を IzakayaCard から受ける）
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
@@ -22,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
+import { AddToPlanForm } from "~/components/add-to-plan-form";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaMap } from "~/components/izakaya-map";
@@ -62,7 +64,7 @@ const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximum
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { shops, tags, query, maps, isLoggedIn } = loaderData;
+  const { shops, tags, query, maps, isLoggedIn, plans } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
@@ -215,13 +217,19 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
               maps={maps}
               action={
-                isLoggedIn ? (
-                  <FavoriteButton
-                    izakayaId={shop.id}
-                    favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
-                    onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
-                  />
-                ) : undefined
+                isLoggedIn
+                  ? (headingId) => (
+                      <>
+                        <FavoriteButton
+                          izakayaId={shop.id}
+                          favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
+                          onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
+                        />
+                        {/* 旅程表のプルダウン（F5 US2）。ログイン中で旅程表が1つ以上あるときだけ、ハートの後に置く */}
+                        {plans.length > 0 && <AddToPlanForm izakayaId={shop.id} headingId={headingId} plans={plans} />}
+                      </>
+                    )
+                  : undefined
               }
             />
           ))}
