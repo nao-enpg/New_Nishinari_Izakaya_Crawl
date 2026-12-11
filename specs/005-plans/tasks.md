@@ -71,8 +71,8 @@ description: "Task list for F5 旅程表"
 
 **Purpose**: 依存を足し、F1 の 404 の一覧を直す（経路の一覧のテストは、経路を足す Phase ごとに足す。各 Phase の終わりに `pnpm test` が通るように）。
 
-- [ ] T001 dnd-kit の3つを足す: `pnpm add @dnd-kit/core@6.3.1 @dnd-kit/sortable@10.0.0 @dnd-kit/utilities@3.2.2`。`package.json` の版に `^` が付いていないこと（完全固定）と、`pnpm-lock.yaml` が変わったことを確かめる。`pnpm install` の警告（公開からの日数〈`minimumReleaseAge`〉など）が出たら、止めて報告する（research.md R-15）。
-- [ ] T002 [P] F1 の 404 の一覧を直す `e2e/errors.spec.ts`: `/plans` と `/plans/1` を外し、存在しない旅程表の `/plans/999999` に替える（F5 で作るため。コメントも直す）。
+- [X] T001 dnd-kit の3つを足す: `pnpm add @dnd-kit/core@6.3.1 @dnd-kit/sortable@10.0.0 @dnd-kit/utilities@3.2.2`。`package.json` の版に `^` が付いていないこと（完全固定）と、`pnpm-lock.yaml` が変わったことを確かめる。`pnpm install` の警告（公開からの日数〈`minimumReleaseAge`〉など）が出たら、止めて報告する（research.md R-15）。
+- [X] T002 [P] F1 の 404 の一覧を直す `e2e/errors.spec.ts`: `/plans` と `/plans/1` を外し、存在しない旅程表の `/plans/999999` に替える（F5 で作るため。コメントも直す）。
 
 ---
 
