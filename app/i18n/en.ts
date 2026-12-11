@@ -80,6 +80,36 @@ export const en = {
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
     favorite: "Favorite",
   },
+  plans: {
+    untitled: "Untitled",
+    index: {
+      create_plan: "Create Itinerary",
+      create_plan_login: "Create Itinerary (Google Login)",
+      show: "View",
+    },
+    new: {
+      submit: "Create",
+      back: "Back",
+    },
+    form: {
+      name_hint: "Required. Up to 50 characters.",
+      description_hint: "Up to 500 characters.",
+    },
+    show: {
+      show: "Details",
+      unavailable: "Currently unavailable",
+      position: "No. {n}",
+    },
+  },
+  activerecord: {
+    attributes: {
+      plan: {
+        name: "Plan Title",
+        public: "Public Status",
+        description: "Plan Description",
+      },
+    },
+  },
   footer: {
     title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",

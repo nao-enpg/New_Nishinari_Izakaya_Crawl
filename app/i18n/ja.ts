@@ -82,6 +82,40 @@ export const ja = {
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
     favorite: "お気に入り",
   },
+  // 旅程表の画面の文言（specs/005-plans の data-model.md の 5、tasks.md T013・T022。現行の訳語は docs/legacy/source/locales/ から。
+  // 新しい文言〈untitled・form.*・show.unavailable・show.position〉の案は、下書きの PR で Nao が承認する）。ほかのキーは使う US の Phase で足す
+  plans: {
+    untitled: "名前なし",
+    index: {
+      create_plan: "旅程表を作成",
+      create_plan_login: "旅程表を作成(Googleログイン)",
+      show: "見る",
+    },
+    new: {
+      submit: "作成",
+      back: "戻る",
+    },
+    form: {
+      name_hint: "必須・50 文字まで",
+      description_hint: "500 文字まで",
+    },
+    show: {
+      show: "詳細",
+      unavailable: "今は見られない店",
+      // 旅程表の店の位置（読み上げの名前だけに使う。`{n}` は fillMessage で埋める）
+      position: "{n} 番目",
+    },
+  },
+  // モデルの属性名（現行の activerecord の訳語。フォームの欄のラベル）
+  activerecord: {
+    attributes: {
+      plan: {
+        name: "旅程タイトル",
+        public: "他の人に公開する",
+        description: "旅程の説明",
+      },
+    },
+  },
   footer: {
     title: "©西成泥酔旅行",
     contact: "お問い合わせ",

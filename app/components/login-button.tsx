@@ -6,6 +6,8 @@
 // - アプリ内ブラウザなら、始めずに案内を出す（in-app-browser-notice.tsx。ページを移ったら消す。tasks.md T068）
 // - 処理中は、ロゴの代わりに回る印を出し、押せない状態にする（aria-busy・aria-disabled）。bfcache で戻ったときは、root の Layout の中の部品（LoginFlowBridge）が押せる状態に戻す
 // - /login の画面のボタン（LoginPageButton）は、同じ押す処理と処理中の状態を共有する（押す前に画面が動き出すのを待つ。tasks.md T057）
+// - 画面の中のボタン（LoginStartButton。F5 の旅程表一覧の「旅程表を作成(Googleログイン)」。specs/005-plans の research.md S-04、tasks.md T018）は、
+//   同じ押す処理で、戻り先を呼ぶ側が渡す（ログインの後に作成の画面へ移る）。文言も呼ぶ側が渡す
 // Google のロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -129,6 +131,36 @@ export function LoginPageButton({ returnTo }: { returnTo: string }) {
         aria-disabled={busy ? "true" : undefined}
       >
         <LoginButtonContent busy={busy} />
+      </Button>
+      <InAppBrowserNotice show={showNotice} placement="inline" />
+    </div>
+  );
+}
+
+/**
+ * 画面の中の「ログインしてから、この画面へ進む」ボタン（旅程表一覧の「旅程表を作成(Googleログイン)」。S-04）。
+ * ヘッダーの「Googleログイン」と同じ流れで、ログインの後は returnTo（サイトの中のパスとクエリ。言語を含む。例 `/plans/new?locale=en`）に移る。
+ * JavaScript が動いていないときは `/login?locale=<言語>&return_to=<returnTo>` へのリンク（C-001）。修飾キーつき・左以外のクリックは、ふつうのリンクのまま。
+ * 処理中は回る印を出して押せない状態にする。アプリ内ブラウザの案内はボタンのすぐ下（inline）。見た目は、ボタンの文字（children）だけ（ロゴは付けない）
+ */
+export function LoginStartButton({ returnTo, children }: { returnTo: string; children: string }) {
+  const locale = useLocale();
+  const { busy, showNotice, start } = useLoginStart();
+  const href = `/login?locale=${locale}&return_to=${encodeURIComponent(returnTo)}`;
+
+  function onClick(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    start(returnTo);
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button asChild size="lg" className="aria-disabled:pointer-events-none aria-disabled:opacity-50">
+        <a href={href} onClick={onClick} aria-busy={busy ? "true" : undefined} aria-disabled={busy ? "true" : undefined}>
+          {busy && <LoaderCircle aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />}
+          {children}
+        </a>
       </Button>
       <InAppBrowserNotice show={showNotice} placement="inline" />
     </div>
