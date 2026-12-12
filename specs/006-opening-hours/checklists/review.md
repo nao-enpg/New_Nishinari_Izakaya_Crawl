@@ -8,6 +8,8 @@
 **Review Ownership**: This checklist is a reviewer-owned requirements-quality review artifact. Mark an item `[x]` only when the reviewer determines the requirements-quality criterion is satisfied.
 **Marker Semantics**: `[x]` means the criterion has been reviewed and satisfied for requirements quality. It does not mean implementation work is complete.
 
+**判定**: 2026-12-12 に Nao が、21 項目すべてを OK とした（チャット。下書きの PR #29）。
+
 **読み方**:
 
 - どの項目も「作ったものが動くか」ではなく、「要件と設計が、迷わず作れて確かめられる書き方になっているか」を問う。
@@ -16,65 +18,65 @@
 
 ## Legacy Parity（現行との対応）
 
-- [ ] CHK001 F6 の台帳の項目と差分（A-001、C-003 の (5)・(1)・(2)、C-011）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
+- [x] CHK001 F6 の台帳の項目と差分（A-001、C-003 の (5)・(1)・(2)、C-011）が、どれも要件の番号に対応づけられていて、漏れが無いか？ [Completeness, Spec §Legacy Coverage]
   - 根拠: spec の「Legacy Coverage（台帳との対応表）」、ROADMAP の F6 の「差分台帳」、差分台帳 v0.18 の A-001・C-003、plan の Constitution Check の I。
-- [ ] CHK002 F4 の spec の FR-008（評価・種類・価格帯を出す）を、F4 の spec を直さずに F6 の FR-009 で置き換えることと、置き換える範囲（評価・種類・価格帯だけ。店名を出さない・リンクにしない・拡大しないは保つ）が、はっきり書かれているか？ [Clarity, Spec §FR-009・FR-006]
+- [x] CHK002 F4 の spec の FR-008（評価・種類・価格帯を出す）を、F4 の spec を直さずに F6 の FR-009 で置き換えることと、置き換える範囲（評価・種類・価格帯だけ。店名を出さない・リンクにしない・拡大しないは保つ）が、はっきり書かれているか？ [Clarity, Spec §FR-009・FR-006]
   - 根拠: spec の FR-006・FR-009、差分台帳の C-003 の (5) と (1)。
-- [ ] CHK003 関門1の承認の後に、差分台帳の A-001 の文（「Places API、費用の上限つき」）を選んだ方式（Places UI Kit の詳しい版、P2、上限は新しく付けない）に直すことと、その中身が決まっているか？ [Completeness, Plan §Selections for Gate 1]
+- [x] CHK003 関門1の承認の後に、差分台帳の A-001 の文（「Places API、費用の上限つき」）を選んだ方式（Places UI Kit の詳しい版、P2、上限は新しく付けない）に直すことと、その中身が決まっているか？ [Completeness, Plan §Selections for Gate 1]
   - 根拠: plan の「Selections for Gate 1」の「台帳」の列、spec の Assumptions の「plan で比べて、関門1で Nao が承認」。
-- [ ] CHK004 C-011（Places API (New) で取るなら営業時間にも帰属を出す）が、B を採らないことで対象外になったことと、部品の帰属（FR-008）とのつながりが、食い違わずに書かれているか？ [Consistency, Spec §FR-008]
+- [x] CHK004 C-011（Places API (New) で取るなら営業時間にも帰属を出す）が、B を採らないことで対象外になったことと、部品の帰属（FR-008）とのつながりが、食い違わずに書かれているか？ [Consistency, Spec §FR-008]
   - 根拠: research.md の R-03（B の列）、plan の S-01、spec の FR-008。
 
 ## Security & Privacy（安全とプライバシー）
 
-- [ ] CHK005 ブラウザに渡す値が今までどおり（ブラウザ用のキーと、載せている店の place_id だけ）で、loader の戻り値・サーバーの口・ログの項目を変えないことが書かれているか？ [Completeness, Spec §FR-007, Plan §Constitution Check III]
+- [x] CHK005 ブラウザに渡す値が今までどおり（ブラウザ用のキーと、載せている店の place_id だけ）で、loader の戻り値・サーバーの口・ログの項目を変えないことが書かれているか？ [Completeness, Spec §FR-007, Plan §Constitution Check III]
   - 根拠: research.md の R-09、data-model.md の冒頭と 2、plan の Constitution Check の III。
-- [ ] CHK006 営業時間・閉業・営業中かどうかの値を D1・サーバー・ブラウザの保存（キャッシュを含む）に置かないことが、測れる形（0件）で書かれ、確かめ方（E2E でブラウザの保存のキーを見る）が決まっているか？ [Measurability, Spec §FR-007・FR-014, SC-005]
+- [x] CHK006 営業時間・閉業・営業中かどうかの値を D1・サーバー・ブラウザの保存（キャッシュを含む）に置かないことが、測れる形（0件）で書かれ、確かめ方（E2E でブラウザの保存のキーを見る）が決まっているか？ [Measurability, Spec §FR-007・FR-014, SC-005]
   - 根拠: spec の SC-005 と FR-014、research.md の R-05、quickstart の 3。
-- [ ] CHK007 試作のページ（`poc/staging` の `/poc/hours`）で守ること（載せている店だけを読む、`noindex`、place_id をログに出さない、画面の撮影をコミットと PR に載せない、本線に入れない）が書かれているか？ [Completeness, Plan §Constitution Check III]
+- [x] CHK007 試作のページ（`poc/staging` の `/poc/hours`）で守ること（載せている店だけを読む、`noindex`、place_id をログに出さない、画面の撮影をコミットと PR に載せない、本線に入れない）が書かれているか？ [Completeness, Plan §Constitution Check III]
   - 根拠: research.md の R-06、contracts/google.md の「試作」、quickstart の 0。
 
 ## i18n（日本語と英語）
 
-- [ ] CHK008 自前の文言を足さないこと（営業時間・閉業・情報が無いことの知らせ・見出し）と、足すことになったときの扱い（日英の両方、Nao の承認）が、はっきり書かれているか？ [Clarity, Spec §FR-012・FR-003・FR-004]
+- [x] CHK008 自前の文言を足さないこと（営業時間・閉業・情報が無いことの知らせ・見出し）と、足すことになったときの扱い（日英の両方、Nao の承認）が、はっきり書かれているか？ [Clarity, Spec §FR-012・FR-003・FR-004]
   - 根拠: spec の FR-012、plan の「実装の中で文案を出し、Nao が承認するもの」。
-- [ ] CHK009 詳細の詳しい版の部品の言語（表示中の言語）と、言語を切り替えたときに作り直すこと（Maps の読み込み直し、`key={placeId}` と `locale` の依存）が書かれ、E2E で確かめる形になっているか？ [Coverage, Spec §US1 の6・FR-014]
+- [x] CHK009 詳細の詳しい版の部品の言語（表示中の言語）と、言語を切り替えたときに作り直すこと（Maps の読み込み直し、`key={placeId}` と `locale` の依存）が書かれ、E2E で確かめる形になっているか？ [Coverage, Spec §US1 の6・FR-014]
   - 根拠: research.md の R-07・R-08、contracts/google.md の「写真の部品」、quickstart の 3。
 
 ## Google Terms & Cost（Google の規約と費用）
 
-- [ ] CHK010 帰属を隠さないこと（上に重ねない、リンクにしない、どの組にも `gmp-place-attribution` を入れる）が、カードと詳細の両方について書かれているか？ [Completeness, Spec §FR-006・FR-008]
+- [x] CHK010 帰属を隠さないこと（上に重ねない、リンクにしない、どの組にも `gmp-place-attribution` を入れる）が、カードと詳細の両方について書かれているか？ [Completeness, Spec §FR-006・FR-008]
   - 根拠: data-model.md の 1、contracts/google.md、research.md の R-01（子を省いても帰属は出る）。
-- [ ] CHK011 費用の見積もり（P2 は件数が増えない。月 500 PV で Places UI Kit 約 3,425 件、無料枠 10,000）と、詳細以外の画面の件数が増えないことが、画面の割合の前提とともに書かれ、staging での確かめ方が決まっているか？ [Measurability, Spec §FR-011, SC-004]
+- [x] CHK011 費用の見積もり（P2 は件数が増えない。月 500 PV で Places UI Kit 約 3,425 件、無料枠 10,000）と、詳細以外の画面の件数が増えないことが、画面の割合の前提とともに書かれ、staging での確かめ方が決まっているか？ [Measurability, Spec §FR-011, SC-004]
   - 根拠: research.md の R-02、plan の「Nao に知らせること」、quickstart の 6 の5。
-- [ ] CHK012 使う部品の版（`gmp-place-details-compact` と `gmp-place-details` だけ、読み込み口は `v=weekly` のまま、Advanced 版〈Pro の SKU〉を使わない）が書かれているか？ [Clarity]
+- [x] CHK012 使う部品の版（`gmp-place-details-compact` と `gmp-place-details` だけ、読み込み口は `v=weekly` のまま、Advanced 版〈Pro の SKU〉を使わない）が書かれているか？ [Clarity]
   - 根拠: research.md の R-01、contracts/google.md の「写真の部品」。
-- [ ] CHK013 Places UI Kit が pre-GA であることへの備え（表示できないときは代替の画像。詳細では写真と営業時間が一緒に落ち、知らせは出さない）が、FR-005 と SC-003 にそろって書かれているか？ [Consistency, Spec §FR-005, SC-003]
+- [x] CHK013 Places UI Kit が pre-GA であることへの備え（表示できないときは代替の画像。詳細では写真と営業時間が一緒に落ち、知らせは出さない）が、FR-005 と SC-003 にそろって書かれているか？ [Consistency, Spec §FR-005, SC-003]
   - 根拠: research.md の R-07、contracts/google.md の「写真の部品」、spec の Assumptions の「F7 の範囲」。
 
 ## P2 の見た目（詳細の部品）
 
-- [ ] CHK014 詳細の部品の中身（写真・曜日ごとの営業時間・帰属。営業中かどうかの子を入れない）が、US1 の2、US2 の4、FR-002、FR-009、data-model、contracts で食い違わずに書かれているか？ [Consistency, Spec §FR-002・FR-009]
+- [x] CHK014 詳細の部品の中身（写真・曜日ごとの営業時間・帰属。営業中かどうかの子を入れない）が、US1 の2、US2 の4、FR-002、FR-009、data-model、contracts で食い違わずに書かれているか？ [Consistency, Spec §FR-002・FR-009]
   - 根拠: spec の US1 の2・US2 の4・FR-002・FR-009、data-model.md の 1、contracts/google.md の「詳細」。
-- [ ] CHK015 「今が営業中かどうかは、営業時間の部品が出すものに任せる」という要件が、確かめられる形（営業中かどうかの子が無い、自前では足さない）で書かれ、部品がそれを出さなかったときの扱い（何も足さない）がはっきりしているか？ [Measurability, Ambiguity, Spec §FR-002]
+- [x] CHK015 「今が営業中かどうかは、営業時間の部品が出すものに任せる」という要件が、確かめられる形（営業中かどうかの子が無い、自前では足さない）で書かれ、部品がそれを出さなかったときの扱い（何も足さない）がはっきりしているか？ [Measurability, Ambiguity, Spec §FR-002]
   - 根拠: spec の FR-002、research.md の R-04、quickstart の 3。
-- [ ] CHK016 詳細の部品の置き場所と大きさ（写真の場所。幅は詳細の列のまま。サーバーの描画は最小 180px の空の枠。中の並び順は Google が決める）が、試作の結果とともに書かれているか？ [Clarity, Plan §S-02・S-03]
+- [x] CHK016 詳細の部品の置き場所と大きさ（写真の場所。幅は詳細の列のまま。サーバーの描画は最小 180px の空の枠。中の並び順は Google が決める）が、試作の結果とともに書かれているか？ [Clarity, Plan §S-02・S-03]
   - 根拠: plan の S-02・S-03、contracts/google.md の「写真の部品」、research.md の R-06。
-- [ ] CHK017 営業時間の情報が無い店・閉業の店・24 時間営業や2回営業の店で、自前では何もしないこと（FR-003・FR-004、Edge Cases）が、詳細の詳しい版について矛盾なく書かれているか？ [Coverage, Edge Case, Spec §FR-003・FR-004]
+- [x] CHK017 営業時間の情報が無い店・閉業の店・24 時間営業や2回営業の店で、自前では何もしないこと（FR-003・FR-004、Edge Cases）が、詳細の詳しい版について矛盾なく書かれているか？ [Coverage, Edge Case, Spec §FR-003・FR-004]
   - 根拠: spec の Edge Cases と FR-003・FR-004、research.md の R-07。
 
 ## E2E の差し替えの部品の変え方
 
-- [ ] CHK018 偽の部品の変え方（`gmp-place-details` と `gmp-place-opening-hours` を足す、箱の印 `e2e-place-details`、子を消さない、`placeElements` を「作った部品すべて（課金の件数）」とし、種類は `placeElementKinds` に持つ）が、F4・F5 の E2E の数の意味を変えないことと一緒に書かれているか？ [Clarity, Spec §FR-014・FR-015]
+- [x] CHK018 偽の部品の変え方（`gmp-place-details` と `gmp-place-opening-hours` を足す、箱の印 `e2e-place-details`、子を消さない、`placeElements` を「作った部品すべて（課金の件数）」とし、種類は `placeElementKinds` に持つ）が、F4・F5 の E2E の数の意味を変えないことと一緒に書かれているか？ [Clarity, Spec §FR-014・FR-015]
   - 根拠: contracts/google.md の「E2E の差し替え」、research.md の R-05。
-- [ ] CHK019 直す既存の E2E と撮影の道具（`e2e/izakaya-detail.spec.ts` の部品の種類、`e2e/helpers/f4-screens.ts` の `settlePhotos`、`e2e/screenshots.spec.ts` の `@f6`）が、直し方とともに挙げられているか？ [Completeness, Plan §Source Code]
+- [x] CHK019 直す既存の E2E と撮影の道具（`e2e/izakaya-detail.spec.ts` の部品の種類、`e2e/helpers/f4-screens.ts` の `settlePhotos`、`e2e/screenshots.spec.ts` の `@f6`）が、直し方とともに挙げられているか？ [Completeness, Plan §Source Code]
   - 根拠: plan の「Source Code」、research.md の R-05、quickstart の 5。
-- [ ] CHK020 単体テストと E2E で確かめる中身（6つの画面の子の組、Compact に置けない子が無いこと、失敗のとき〈`photo-error`・`fail`〉、自前の文言や要素が無いこと〈US1 の3・4〉、ブラウザの保存〈SC-005〉、日本語と英語）が、受け入れシナリオごとに対応づけられているか？ [Coverage, Spec §FR-013・FR-014]
+- [x] CHK020 単体テストと E2E で確かめる中身（6つの画面の子の組、Compact に置けない子が無いこと、失敗のとき〈`photo-error`・`fail`〉、自前の文言や要素が無いこと〈US1 の3・4〉、ブラウザの保存〈SC-005〉、日本語と英語）が、受け入れシナリオごとに対応づけられているか？ [Coverage, Spec §FR-013・FR-014]
   - 根拠: spec の FR-013・FR-014、research.md の R-04・R-05、quickstart の 1 と 3。
 
 ## 確かめられていない前提
 
-- [ ] CHK021 staging と実機でしか確かめられない前提（本物の曜日ごとの営業時間の出方、営業時間の部品が今が営業中かどうかを出すか、閉業と情報が無い店で部品が出すもの、Places UI Kit の件数）が挙げられ、外れたときの扱い（記録だけか、合否にするか）が決まっているか？ [Assumption]
+- [x] CHK021 staging と実機でしか確かめられない前提（本物の曜日ごとの営業時間の出方、営業時間の部品が今が営業中かどうかを出すか、閉業と情報が無い店で部品が出すもの、Places UI Kit の件数）が挙げられ、外れたときの扱い（記録だけか、合否にするか）が決まっているか？ [Assumption]
   - 根拠: quickstart の 6、spec の Assumptions の「（マージの後）」、research.md の R-06。
 
 ## Notes

@@ -75,7 +75,7 @@
 中身と比べた案は [research.md](research.md)。
 
 - **試作の直後（checklist の前）**: S-02 の結果（P2）に合わせて、plan・research・data-model・contracts・quickstart と spec（US1 の2、US2 の4、FR-009 の詳細の中身）を直した。直したところの独立したレビューは、Nao の判断で飛ばした（2026-12-12。research.md の R-06）。
-- **関門1の承認を受けたら**: 下の「台帳」の列のとおり差分台帳を直し、spec の Assumptions の該当箇所に決定を写す。
+- **関門1の承認を受けたら**: 下の「台帳」の列のとおり差分台帳を直し、spec の Assumptions の該当箇所に決定を写す。→ 2026-12-12 に Nao が S-01〜S-03 を承認した（下書きの PR #29）。差分台帳 v0.19 と spec に写した（tasks の T001）。
 
 | ID | 選択 | おすすめ | 台帳 |
 | --- | --- | --- | --- |

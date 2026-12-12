@@ -21,7 +21,7 @@ description: "Task list for F6 営業時間と閉業"
 >   - `checklists/review.md`（21 項目）を作った。
 >   - `/speckit-analyze`（CRITICAL 0・HIGH 0。MEDIUM 2・LOW 1 を直した）。
 >   - tasks の独立したレビュー（高 0・中 3・低 9）を受けて、全部を反映した（2026-12-12）。
-> - **これから**: 下書きの PR、Nao の S-01〜S-03 の承認とチェックリストの印。
+>   - 下書きの PR #29 を開いた。Nao が S-01〜S-03 を承認し、チェックリストの 21 項目を全部 OK にした（2026-12-12。関門1を通った）。staging は main で出し直した。
 >
 > **共通の決まり**
 >
@@ -65,7 +65,7 @@ description: "Task list for F6 営業時間と閉業"
 
 **Purpose**: 関門1の決定を台帳に写し、作業の土台を確かめる
 
-- [ ] T001 （関門1の後）差分台帳と spec に、Nao が承認した S-01〜S-03 を写す。`docs/deviations.md` の A-001 の「（Places API、費用の上限つき）」を「Places UI Kit の詳しい版〈Place Details〉。詳細の写真の場所の部品を替え、写真・曜日ごとの営業時間・帰属を出す。営業中かどうかの子は入れない〈P2〉。費用の上限は新しく付けない」の趣旨に直す。C-003 の冒頭の「Places UI Kit（Place Details Compact 要素）」に、詳細の写真の場所は詳しい版（Place Details 要素）を使うことを書き足す。C-003 の (5) の「部品が出すのは、写真・営業中かどうか…・帰属だけにする（詳細ページは A-001 の1週間の営業時間も出す）」を、カードと詳細に分けて直す（カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属で、営業中かどうかの子は入れない〈P2〉）。版と変更の履歴を上げる。`specs/006-opening-hours/spec.md` の Assumptions の「plan で比べて、関門1で Nao が承認」に、承認の日付を書き足す（plan の「Selections for Gate 1」の「台帳」の列）。
+- [X] T001 （関門1の後）差分台帳と spec に、Nao が承認した S-01〜S-03 を写す。`docs/deviations.md` の A-001 の「（Places API、費用の上限つき）」を「Places UI Kit の詳しい版〈Place Details〉。詳細の写真の場所の部品を替え、写真・曜日ごとの営業時間・帰属を出す。営業中かどうかの子は入れない〈P2〉。費用の上限は新しく付けない」の趣旨に直す。C-003 の冒頭の「Places UI Kit（Place Details Compact 要素）」に、詳細の写真の場所は詳しい版（Place Details 要素）を使うことを書き足す。C-003 の (5) の「部品が出すのは、写真・営業中かどうか…・帰属だけにする（詳細ページは A-001 の1週間の営業時間も出す）」を、カードと詳細に分けて直す（カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属で、営業中かどうかの子は入れない〈P2〉）。版と変更の履歴を上げる。`specs/006-opening-hours/spec.md` の Assumptions の「plan で比べて、関門1で Nao が承認」に、承認の日付を書き足す（plan の「Selections for Gate 1」の「台帳」の列）。
 - [ ] T002 作業の土台を確かめる: `.specify/feature.json` を `{"feature_directory":"specs/006-opening-hours"}` で作り（無ければ）、`pnpm install`、`pnpm exec prisma generate`、`pnpm db:reset`、`pnpm typecheck`、`pnpm test` が、変更の前に通ることを確かめる（quickstart の 1）。
 
 ---
