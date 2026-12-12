@@ -53,13 +53,14 @@ export const ja = {
     name_label: "名前",
     show: {
       favorite_izakaya: "お気に入り居酒屋",
+      plan_list: "作成した旅程表",
       back: "トップページに戻る",
     },
     edit: {
       submit: "更新",
     },
   },
-  // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
+  // 居酒屋の画面の文言（data-model.md の 5。F4。tasks.md T021。キーは出そろっている）
   izakayas: {
     index: {
       search_by_name: "店名で検索する",
@@ -72,6 +73,9 @@ export const ja = {
       show_map: "Googleマップを表示",
       hide_map: "Googleマップを隠す",
       search_nearby: "現在地から近い10件を表示",
+      // 旅程表のプルダウン（一覧の上に1つ。差分台帳 C-024）と、各カードの追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
+      select_plan: "旅程表を選択",
+      add_izakaya: "追加",
     },
     show: {
       google_map: "Google Mapで見る",
@@ -81,6 +85,62 @@ export const ja = {
     photo_alt: "居酒屋の写真",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
     favorite: "お気に入り",
+  },
+  // 旅程表の画面の文言（specs/005-plans の data-model.md の 5、tasks.md T013・T022。現行の訳語は docs/legacy/source/locales/ から。
+  // 新しい文言〈untitled・form.*・show.unavailable・show.position〉の案は、下書きの PR で Nao が承認する。キーは出そろっている）
+  plans: {
+    untitled: "名前なし",
+    index: {
+      create_plan: "旅程表を作成",
+      create_plan_login: "旅程表を作成(Googleログイン)",
+      show: "見る",
+      edit: "編集",
+      delete: "削除",
+      confirm_delete: "削除しますか？",
+    },
+    new: {
+      submit: "作成",
+      back: "戻る",
+    },
+    edit: {
+      submit: "更新",
+      back: "戻る",
+    },
+    form: {
+      name_hint: "必須・50 文字まで",
+      description_hint: "500 文字まで",
+    },
+    show: {
+      show: "詳細",
+      add_izakaya: "居酒屋を追加",
+      // 公開設定（持ち主だけに出す。「<public>: <public_true か public_false>」）と、公開中の旅程表を X で共有するリンクの文言（x_message は X の投稿の本文の中ほど）
+      public: "他の人に公開する",
+      public_true: "公開",
+      public_false: "非公開",
+      x_share: "Xに投稿",
+      x_message: "を企画しました！ #西成泥酔旅行",
+      unavailable: "今は見られない店",
+      delete: "削除",
+      confirm_delete: "削除しますか？",
+      move_up: "上へ",
+      move_down: "下へ",
+      // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
+      description: "カードを長押しして、行きたい順に動かせます",
+      // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
+      moved: "{name}を {n} 番目に動かしました",
+      // 旅程表の店の位置（読み上げの名前だけに使う。`{n}` は fillMessage で埋める）
+      position: "{n} 番目",
+    },
+  },
+  // モデルの属性名（現行の activerecord の訳語。フォームの欄のラベル）
+  activerecord: {
+    attributes: {
+      plan: {
+        name: "旅程タイトル",
+        public: "他の人に公開する",
+        description: "旅程の説明",
+      },
+    },
   },
   footer: {
     title: "©西成泥酔旅行",
@@ -122,6 +182,16 @@ export const ja = {
       favorites_not_found: "お気に入りが見つかりませんでした",
       geolocation_unsupported: "このブラウザは位置情報に対応していません",
       geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
+      plans_create_success: "旅程表を作成しました",
+      plans_update_success: "更新しました",
+      plans_destroy_success: "削除しました",
+      plans_public_false: "この旅程表は非公開です",
+      plans_create_danger: "旅程表を作成できませんでした。",
+      plans_update_danger: "旅程表を更新できませんでした。",
+      plans_reorder_danger: "並び順を保存できませんでした。元の順に戻しました。",
+      izakaya_plans_create_success: "旅程表に追加しました。",
+      izakaya_plans_create_failure: "追加に失敗しました。",
+      izakaya_plans_destroy_success: "旅程表から削除しました。",
     },
   },
 } as const;

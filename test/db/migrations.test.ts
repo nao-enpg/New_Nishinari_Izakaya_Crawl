@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { REDEFINE_GUARD_HEAD, REDEFINE_GUARD_TAIL_FK, REDEFINE_GUARD_TAIL_SEQ } from "../../scripts/lib/redefine-guard.ts";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
-import { SYNTHETIC_DATASET, SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
+import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 import { migrateRest, migrateTo, resetMigrationTestDb } from "../helpers/migrate-to";
 
 const db = env.MIGRATION_TEST_DB;
@@ -171,7 +171,7 @@ describe("テーブルの作り直しの決まった文（シナリオ 5、FR-01
     await migrateRest(db);
     await seed();
     const deleted = await createAndDeletePlan();
-    const maxExisting = Math.max(...SYNTHETIC_DATASET.plans.map((p) => p.id));
+    const maxExisting = Math.max(...SYNTHETIC_SEED_DATASET.plans.map((p) => p.id));
     expect(deleted).toBeGreaterThan(maxExisting);
 
     await migrateRest(db, withTrial(await redefinePlans()));

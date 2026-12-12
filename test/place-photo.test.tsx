@@ -50,3 +50,31 @@ describe("設定があるとき（maps がある）は、サーバーの描画�
     expect(html).not.toContain("dummy-key");
   });
 });
+
+describe("placeId が null のとき（載せていない店。specs/005-plans の contracts/screens.md の「詳細」）", () => {
+  it("設定が無くても、代替の画像を出し、リンクにしない", () => {
+    const html = render("/plans/1", <PlacePhoto placeId={null} maps={null} />);
+    expect(html).toContain('data-testid="place-photo"');
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="居酒屋の写真"');
+    expect(html).not.toContain("<a");
+    expect(html).not.toContain("gmp-");
+    // 店の place_id が無いので、data-place-id は出さない
+    expect(html).not.toContain("data-place-id");
+  });
+
+  it("設定があっても、部品の枠（最小 180px の空の枠）を作らず、代替の画像を出す", () => {
+    const html = render("/plans/1", <PlacePhoto placeId={null} maps={{ browserKey: "dummy-key" }} />);
+    expect(html).toContain('role="img"');
+    expect(html).not.toContain("data-place-id");
+    expect(html).not.toContain("dummy-key");
+    // 枠は部品が入るところ。代替の画像の min-h は付くが、部品を入れる枠（ref の付く div）は無い
+    expect(html.match(/<div/g)?.length).toBe(2);
+  });
+
+  it("href を渡されてもリンクにしない（載せていない店は詳細に行けない）", () => {
+    const html = render("/plans/1?locale=en", <PlacePhoto placeId={null} href="/izakayas/3" maps={null} />);
+    expect(html).not.toContain("<a");
+    expect(html).toContain('aria-label="Izakaya photo"');
+  });
+});

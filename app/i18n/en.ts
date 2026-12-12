@@ -52,6 +52,7 @@ export const en = {
     name_label: "Name",
     show: {
       favorite_izakaya: "Favorite Izakayas",
+      plan_list: "Created Itineraries",
       back: "Back to Top Page",
     },
     edit: {
@@ -70,6 +71,8 @@ export const en = {
       show_map: "Show Google Map",
       hide_map: "Hide Google Map",
       search_nearby: "Show 10 Nearby from Current Location",
+      select_plan: "Select Itinerary",
+      add_izakaya: "Add",
     },
     show: {
       google_map: "View on Google Map",
@@ -79,6 +82,57 @@ export const en = {
     photo_alt: "Izakaya photo",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
     favorite: "Favorite",
+  },
+  plans: {
+    untitled: "Untitled",
+    index: {
+      create_plan: "Create Itinerary",
+      create_plan_login: "Create Itinerary (Google Login)",
+      show: "View",
+      edit: "Edit",
+      delete: "Delete",
+      confirm_delete: "Are you sure you want to delete?",
+    },
+    new: {
+      submit: "Create",
+      back: "Back",
+    },
+    edit: {
+      submit: "Update",
+      back: "Back",
+    },
+    form: {
+      name_hint: "Required. Up to 50 characters.",
+      description_hint: "Up to 500 characters.",
+    },
+    show: {
+      show: "Details",
+      add_izakaya: "Add Izakaya",
+      public: "Public Status",
+      public_true: "Public",
+      public_false: "Private",
+      x_share: "Post on X",
+      x_message: "Planned! #Nishinari_Izakaya_Crawl",
+      unavailable: "Currently unavailable",
+      delete: "Delete",
+      confirm_delete: "Are you sure you want to delete?",
+      move_up: "Move up",
+      move_down: "Move down",
+      // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
+      description: "Press and hold a card, then drag it into the order you want to visit.",
+      // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
+      moved: "Moved {name} to position {n}",
+      position: "No. {n}",
+    },
+  },
+  activerecord: {
+    attributes: {
+      plan: {
+        name: "Plan Title",
+        public: "Public Status",
+        description: "Plan Description",
+      },
+    },
   },
   footer: {
     title: "©Nishinari Izakaya Crawl",
@@ -115,6 +169,16 @@ export const en = {
       favorites_not_found: "Favorite not found",
       geolocation_unsupported: "Geolocation is not supported by this browser.",
       geolocation_failed: "Could not get your current location. Please allow location access.",
+      plans_create_success: "Plan created successfully",
+      plans_update_success: "Updated successfully",
+      plans_destroy_success: "Deleted successfully",
+      plans_public_false: "This plan is private",
+      plans_create_danger: "Could not create the itinerary.",
+      plans_update_danger: "Could not update the itinerary.",
+      plans_reorder_danger: "Could not save the order. The previous order has been restored.",
+      izakaya_plans_create_success: "Added to the itinerary.",
+      izakaya_plans_create_failure: "Failed to add.",
+      izakaya_plans_destroy_success: "Removed from the itinerary.",
     },
   },
 } satisfies Messages;

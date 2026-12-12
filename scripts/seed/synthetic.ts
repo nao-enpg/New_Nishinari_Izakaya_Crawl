@@ -172,6 +172,14 @@ export const SYNTHETIC_IZAKAYA_EXTRAS: readonly SyntheticIzakayaExtra[] = [
 
 const SEED_STAMP = (n: number) => `2024-06-${String(10 + n).padStart(2, "0")}T11:00:00.000000Z`;
 
+/** 旅程表の店の行。firstId から連番の番号、位置は 0 からの順。作った日時は 1 分ずつずらす */
+function planItemRows(planId: number, firstId: number, izakayaIds: number[]): Dataset["planItems"] {
+  return izakayaIds.map((izakayaId, position) => {
+    const stamp = `2024-07-${String(planId).padStart(2, "0")}T10:${String(position + 1).padStart(2, "0")}:00.000000Z`;
+    return { id: firstId + position, planId, izakayaId, position, createdAt: stamp, updatedAt: stamp };
+  });
+}
+
 export const SYNTHETIC_SEED_DATASET: Dataset = {
   ...SYNTHETIC_DATASET,
   izakayas: [
@@ -204,6 +212,47 @@ export const SYNTHETIC_SEED_DATASET: Dataset = {
     { izakayaId: 16, tagId: 4 },
     { izakayaId: 17, tagId: 5 },
     { izakayaId: 18, tagId: 5 },
+  ],
+  // F5 の確かめ用の旅程表（specs/005-plans の data-model.md の 7）。番号は F2 の最大（旅程表 4・旅程表の店 6）の続き。
+  // 作った日時は、一覧（新しい順）の並びが分かるよう、F2 の旅程表より新しく、1 日ずつずらす（新しい順: 7・6・5・4・3・1）
+  // - 旅程表 5: 合成のユーザー2の公開中（他人の公開の旅程表を見る・操作できないことの確かめ。店 2 件）
+  // - 旅程表 6: 合成のユーザー1の非公開。先頭が載せていない店（非表示の店 8）、次が place_id の無い店 7、続けて載せている店 1・2（C-012・C-019）
+  // - 旅程表 7: 合成のユーザー1の公開中。載せている店が 7 件（並べ替えとスクロールの確かめ・撮影）。同じ店を 2 回入れない
+  plans: [
+    ...SYNTHETIC_DATASET.plans,
+    {
+      id: 5,
+      userId: 2,
+      name: "合成の旅程表（他人の公開）",
+      isPublic: true,
+      description: "合成の説明です。他人の公開の旅程表。",
+      createdAt: "2024-07-05T10:00:00.000000Z",
+      updatedAt: "2024-07-05T10:00:00.000000Z",
+    },
+    {
+      id: 6,
+      userId: 1,
+      name: "合成の旅程表（載せていない店入り）",
+      isPublic: false,
+      description: "合成の説明です。\n載せていない店が先頭に入った旅程表。",
+      createdAt: "2024-07-06T10:00:00.000000Z",
+      updatedAt: "2024-07-06T10:00:00.000000Z",
+    },
+    {
+      id: 7,
+      userId: 1,
+      name: "合成の旅程表（店が多い）",
+      isPublic: true,
+      description: "合成の説明です。店が 7 件の旅程表。",
+      createdAt: "2024-07-07T10:00:00.000000Z",
+      updatedAt: "2024-07-07T10:00:00.000000Z",
+    },
+  ],
+  planItems: [
+    ...SYNTHETIC_DATASET.planItems,
+    ...planItemRows(5, 7, [1, 9]),
+    ...planItemRows(6, 9, [8, 7, 1, 2]),
+    ...planItemRows(7, 13, [1, 2, 4, 5, 6, 9, 10]),
   ],
   favorites: [
     ...SYNTHETIC_DATASET.favorites,
