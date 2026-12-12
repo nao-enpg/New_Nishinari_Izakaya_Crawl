@@ -165,7 +165,7 @@ description: "Task list for F6 営業時間と閉業"
 - [X] T016 [P] 設計の文書を写す `docs/architecture.md`（research.md R-10）: 2 節（`app/lib/google/` の行に `place-elements.ts`〈画面ごとの子の組〉を足す）、1 節（Places UI Kit の詳しい版〈Place Details〉を詳細の写真の場所で使う。pre-GA のまま。Advanced 版は使わない）、5 節（写真の部品の子の組〈カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属〉と `app/lib/google/place-elements.ts`、失敗の扱い）、11 節（偽の部品の `gmp-place-details`・`gmp-place-opening-hours`、`placeElements` の意味と `placeElementKinds`、箱の文字）。版を 0.7 に上げ、変更の履歴に1行足す。
 - [X] T017 `specs/006-opening-hours/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
   - （2026-12-12）1（検査）・3（E2E。Phase ごと）・4（本番のビルドの検査）・5（撮影）は、上のとおり通った。2 は `pnpm dev` で、一覧・詳細（日英）が 200 で、キーが無いのでサーバーの描画に `gmp-` の要素が無いことを確かめた。食い違いは無かった。
-- [ ] T018 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）: `docs/STATUS.md` の P4 の行の F6 と「今すぐできる」、`ROADMAP.md` の F6 の行（「取り方は F6 の plan で比べる」を、決まった方式に）。
+- [X] T018 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）: `docs/STATUS.md` の P4 の行の F6 と「今すぐできる」、`ROADMAP.md` の F6 の行（「取り方は F6 の plan で比べる」を、決まった方式に）。
 - [X] T019 Opus のサブエージェントに、コードの独立したレビューを頼む（写真の部品の作る時期と回数〈課金〉と、作る時期の処理を `variant` で分けていないこと、子の組と F4 の決まり〈店名・リンク・拡大・重ねない〉、帰属、偽の Google の混入〈staging・本番のビルド〉、ブラウザの保存、ログに出す値、テストが実装の前に失敗したこと）。指摘を直す（直したことを、この文書の最後に足す）。
   - （2026-12-12）レビューの結果は高 0・中 0・低 5。全部を直した。
     - L1: `e2e/opening-hours.spec.ts` の photo-error・fail の確かめに、タグが出ることを足した。
@@ -176,7 +176,8 @@ description: "Task list for F6 営業時間と閉業"
     - 確かめて問題が無かった観点: 作る時期と回数（`variant` で分けていない。key の直しで課金は増えない）、子の組と F4 の決まり、帰属、偽の Google がビルドに入らないこと（alias は e2e だけ。`place-elements` は型だけ読む）、保存とログ、テストが実装の前に失敗すること（各コミットの直前のコードで確かめた）、守りの確かめが空振りしないこと。
 - [ ] T020 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T021 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
-- [ ] T022 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+- [X] T022 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+  - （2026-12-12）1回目で Converged（FR 15・SC 5・受け入れシナリオ 11・Edge Cases 8・plan の決定・憲法 I〜VI を確かめ、残りの作業は無かった。SC-001 と本物の営業時間の出方は、マージの後の staging〈T024〉）。
 - [ ] T023 （Nao）関門2: 下書きの PR で、画面の撮影と CI の結果を見て承認し、PR を Ready にしてマージする。
 
 ---
