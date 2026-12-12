@@ -174,8 +174,10 @@ description: "Task list for F6 営業時間と閉業"
     - L4: 作った後に `variant` が変わっても作り直さないこと（どの画面も決まった値を渡す）を、`place-photo.tsx` のコメントに書いた。
     - L5: `place-elements.ts` の組を `Object.freeze` で凍らせた。
     - 確かめて問題が無かった観点: 作る時期と回数（`variant` で分けていない。key の直しで課金は増えない）、子の組と F4 の決まり、帰属、偽の Google がビルドに入らないこと（alias は e2e だけ。`place-elements` は型だけ読む）、保存とログ、テストが実装の前に失敗すること（各コミットの直前のコードで確かめた）、守りの確かめが空振りしないこと。
-- [ ] T020 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
-- [ ] T021 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [X] T020 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
+  - （2026-12-12）最後のコード（d577bc2）で全部が通った（Node 26.14.0）。`pnpm test` は Workers 上 1,788 件・Node 上 493 件、E2E は 638 件。本番のビルドに目印の値・偽の Google・`__e2e/login` が無く（81 個のファイル）、E2E のビルドにはあった。実データの形は、コミットごとに差分に無いことを確かめた。
+- [X] T021 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+  - （2026-12-12）d577bc2 で実行 48985113905。`check`・`e2e`（638 件）・`legacy-sql` の3つとも成功。PR #29 の本文の A に書いた。
 - [X] T022 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
   - （2026-12-12）1回目で Converged（FR 15・SC 5・受け入れシナリオ 11・Edge Cases 8・plan の決定・憲法 I〜VI を確かめ、残りの作業は無かった。SC-001 と本物の営業時間の出方は、マージの後の staging〈T024〉）。
 - [ ] T023 （Nao）関門2: 下書きの PR で、画面の撮影と CI の結果を見て承認し、PR を Ready にしてマージする。
