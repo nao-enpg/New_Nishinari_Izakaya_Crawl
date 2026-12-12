@@ -230,7 +230,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [X] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。
 - [X] T032 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [X] T033 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
-- [ ] T034 （Nao）関門2: 下書きの PR で、画面の撮影と T027 の CPU の結果を見て承認し、PR を Ready にしてマージする。
+- [X] T034 （Nao）関門2: 下書きの PR で、画面の撮影と T027 の CPU の結果を見て承認し、PR を Ready にしてマージする。
+  - 2026-12-12: Nao が PR #31 を Ready にし、マージした（`44849e2`）。関門2の前に、差分台帳の C-003 を日次クォータの設定に合わせて直すことも承認した（v0.21）。
 
 ---
 
@@ -239,7 +240,9 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 **Purpose**: 実機と本物の Google で確かめる（quickstart の 6、spec の Assumptions）。
 
 - [ ] T035 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome での「次の10件を表示」・詳細から「戻る」の位置と件数・読み直し・言語の切り替え、写真の要素の数、Places UI Kit の件数、一覧の CPU〈F4 の S-08 の基準〉）。
+  - （2026-12-12）Nao が「Deploy staging」を main（`44849e2`。run 48997796009）で動かし、実機の操作・読み上げ・写真の部品の数と Places UI Kit の件数は合格（Nao）。一覧の CPU は、まだ確かめていない。
 - [ ] T036 結果を `docs/staging-checks.md` の F8 に書く（件数と合否だけ。実データの値は書かない）。
+  - （2026-12-12）1〜5 の結果を `docs/staging-checks.md` の F8 に書いた。6（一覧の CPU）の結果をもらったら書き足し、T035 とこのタスクに印を付ける。
 
 ---
 
