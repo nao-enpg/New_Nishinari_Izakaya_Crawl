@@ -169,6 +169,15 @@ export const SYNTHETIC_IZAKAYA_EXTRAS: readonly SyntheticIzakayaExtra[] = [
 //   タグ 2 は 8 店、タグ 3 は 3 店、タグ 4 は 2 店、タグ 5 は 3 店。店 9・11・15・16・17 は2つ以上のタグをもつ（AND の確かめ）
 // - 合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）と足した店（15・12）を入れる。作成日時はどれも違い、
 //   マイページの並び（作成日時の新しい順）の確かめに使える
+//
+// F8（一覧の段階表示。specs/008-izakaya-list-more の data-model.md の 6、research.md S-02）で足した店（番号 19〜28）
+// - すべて載せている店で、座標とタグが無い（location: null。店とタグの組を足さない）。載せている店は 15 → 25 店になり、
+//   「次の10件を表示」→「残りの5件を表示」→ ボタンが消える、を確かめられる（表示順では 19〜28 が最後）
+// - 座標とタグが無いので、有効な座標のある載せている店（13 店）とタグの件数（F4 の近い10件とタグの E2E の前提）は変わらない
+// - 店名は、店名検索のテストの語（E2E の 100・a_b・c\d・abc、単体の いろは・にほへ・とちり・ぬるを・たれそ・つねな・bar・%・_・\）に当たらない
+
+/** F8 で足す店（番号 19〜28）の店名の後ろ。店名検索のテストの語に当たらないもの */
+const F8_SHOP_NAMES = ["あさき", "ゆめみ", "しゑひ", "もせす", "うたげ", "ゆうげ", "よいどれ", "はしご", "ちどり", "なごり"] as const;
 
 const SEED_STAMP = (n: number) => `2024-06-${String(10 + n).padStart(2, "0")}T11:00:00.000000Z`;
 
@@ -195,6 +204,8 @@ export const SYNTHETIC_SEED_DATASET: Dataset = {
     // 紹介文の改行を保ち、HTML として解釈しないことの確かめに使う（F4 の詳細の E2E）
     izakaya(17, "やまけ", "合成の紹介文です。\n2 行目です。<b>太字にしない</b>", SEED_STAMP(8)),
     izakaya(18, "ふこえ", null, SEED_STAMP(9)),
+    // F8: 一覧の段階表示の確かめ用（座標とタグが無い。上の注）
+    ...F8_SHOP_NAMES.map((name, i) => izakaya(19 + i, name, "合成の紹介文です。", SEED_STAMP(10 + i))),
   ],
   izakayaTags: [
     ...SYNTHETIC_DATASET.izakayaTags,
@@ -264,7 +275,10 @@ export const SYNTHETIC_SEED_DATASET: Dataset = {
   ],
 };
 
-/** 手元の D1 に入れる合成データ専用の値。足した店は、西成区のあたりの架空の点で、どれも新しい座標 */
+/**
+ * 手元の D1 に入れる合成データ専用の値。F4 で足した店（9〜18）は、西成区のあたりの架空の点で、どれも新しい座標。
+ * F8 で足した店（19〜28）は、載せている店（place_id あり・非表示でない）で、座標が無い
+ */
 export const SYNTHETIC_SEED_EXTRAS: readonly SyntheticIzakayaExtra[] = [
   ...SYNTHETIC_IZAKAYA_EXTRAS,
   { izakayaId: 9, placeId: placeId(9), hidden: false, location: { lat: 34.6491, lng: 135.4993, age: "fresh" } },
@@ -277,6 +291,7 @@ export const SYNTHETIC_SEED_EXTRAS: readonly SyntheticIzakayaExtra[] = [
   { izakayaId: 16, placeId: placeId(16), hidden: false, location: { lat: 34.6399, lng: 135.5002, age: "fresh" } },
   { izakayaId: 17, placeId: placeId(17), hidden: false, location: { lat: 34.6382, lng: 135.4957, age: "fresh" } },
   { izakayaId: 18, placeId: placeId(18), hidden: false, location: { lat: 34.6559, lng: 135.5021, age: "fresh" } },
+  ...F8_SHOP_NAMES.map((_, i): SyntheticIzakayaExtra => ({ izakayaId: 19 + i, placeId: placeId(19 + i), hidden: false, location: null })),
 ];
 
 /**

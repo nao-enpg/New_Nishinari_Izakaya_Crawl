@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f8"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -27,6 +27,18 @@
 // 状態は F4・F5 の部品（openF4State・openF5State）を使い回す。居酒屋一覧・居酒屋の詳細はスマホと PC、ほかはスマホだけ。
 // F6 の分だけを F6 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/006-opening-hours/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f6
+//
+// F8（居酒屋一覧の段階表示。specs/008-izakaya-list-more/contracts/screens.md の「撮影」、tasks.md T022・T024）の撮影は、テストの名前に `@f8` を付けて分けてある。
+// 合成データ（pnpm db:reset の後。載せている店は 25 店）と偽の Google で撮る。未ログイン。状態は e2e/helpers/f8-screens.ts（openF8State）で開く:
+// 最初の10件（/izakayas）、1回押した後（shown=20。「残りの5件を表示」）、全店（/izakayas?shown=30。ボタンなし）。
+// スマホ（390×844）とパソコン（1280×800）× ライト／ダーク × 日本語／英語。名前は契約のとおり `izakayas-<more|remaining|all>-<sp|pc>-<ja|en>-<light|dark>.jpg`。
+// パソコンの幅は画面の上の部分だけを撮るので、件数の文とボタンを画面のまんなかに入れてから撮る（scrollToListMore）。
+// F8 の分だけを F8 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8
+//
+// 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
+// 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
+// 流すときは、保存先を scratchpad などの別の場所にする。
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -34,6 +46,7 @@ import { expect, open, test, type ColorScheme, type Locale } from "./fixtures";
 import { openF3State, type F3State } from "./helpers/f3-screens";
 import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
+import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
 import { uniqueGoogleSub } from "./helpers/login";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
@@ -276,6 +289,45 @@ for (const [device, settings] of Object.entries(DEVICES)) {
             else await openF5State(page, scene.state as F5State, options);
             await page.waitForLoadState("networkidle");
             await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({
+              path: join(OUT_DIR, name),
+              type: "jpeg",
+              quality: 70,
+              fullPage: settings.fullPage,
+            });
+          });
+        }
+      }
+    });
+  }
+}
+
+// ---- F8（@f8）----
+
+/** 契約（specs/008-izakaya-list-more/contracts/screens.md の「撮影」）の名前の中の、端末の呼び方 */
+const F8_DEVICE_NAMES: Record<keyof typeof DEVICES, string> = { phone: "sp", desktop: "pc" };
+
+const F8_SCENES: readonly { slug: string; state: F8State }[] = [
+  { slug: "izakayas-more", state: "more" },
+  { slug: "izakayas-remaining", state: "remaining" },
+  { slug: "izakayas-all", state: "all" },
+];
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const scene of F8_SCENES) {
+    test.describe(`${device} ${scene.slug}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const colorScheme of ["light", "dark"] as const satisfies readonly ColorScheme[]) {
+        for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+          const name = `${scene.slug}-${F8_DEVICE_NAMES[device]}-${locale}-${colorScheme}.jpg`;
+          test(`${name} @f8`, async ({ page }) => {
+            await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+            await openF8State(page, scene.state, { locale, colorScheme });
+            await page.waitForLoadState("networkidle");
+            await page.evaluate(() => document.fonts.ready);
+            // パソコンの幅（画面の上の部分だけを撮る）は、件数の文とボタンを画面に入れる。スマホの幅はページ全体を撮るので、先頭のまま
+            if (!settings.fullPage) await scrollToListMore(page);
             await page.screenshot({
               path: join(OUT_DIR, name),
               type: "jpeg",

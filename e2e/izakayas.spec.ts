@@ -40,6 +40,10 @@ const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !=
   .map((e) => e.izakayaId)
   .sort((a, b) => a - b);
 const UNLISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
+/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001） */
+const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
+/** 全店を1ページに出す shown（F8。10 の倍数に切り上げた、載せている店の数以上の値） */
+const SHOW_ALL = String(Math.ceil(LISTED_IDS.length / 10) * 10);
 
 const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
 const placeIdOf = (id: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId!;
@@ -97,7 +101,8 @@ async function openTags(page: Page): Promise<void> {
 
 test.describe("一覧に出る店", () => {
   test("載せている店だけが表示順に出る（非表示の店・place_id の無い店は出ない）", async ({ page }) => {
-    const response = await open(page, "/izakayas?locale=ja");
+    // F8 から最初は10件なので、shown で全店を1ページに出して確かめる
+    const response = await open(page, `/izakayas?locale=ja&shown=${SHOW_ALL}`);
     expect(response?.status()).toBe(200);
     await expectCards(page, LISTED_IDS);
     for (const id of UNLISTED_IDS) await expect(page.getByText(nameOf(id), { exact: true })).toHaveCount(0);
@@ -114,8 +119,8 @@ test.describe("一覧に出る店", () => {
     await expect(first.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(LISTED_IDS[0]!));
     // タグは表示順の ul（店 1 は 2 つ）
     await expect(first.getByRole("list").getByRole("listitem")).toHaveText(tagIdsOf(LISTED_IDS[0]!).map(tagNameOf));
-    // タグの無い店には、タグの一覧を出さない
-    const noTags = LISTED_IDS.find((id) => tagIdsOf(id).length === 0);
+    // タグの無い店には、タグの一覧を出さない（最初の10件の中から選ぶ。F8）
+    const noTags = FIRST_PAGE_IDS.find((id) => tagIdsOf(id).length === 0);
     if (noTags !== undefined) await expect(cards(page).filter({ hasText: nameOf(noTags) }).getByRole("list")).toHaveCount(0);
   });
 
@@ -134,7 +139,8 @@ test.describe("一覧に出る店", () => {
   test("許可していないパラメータは無視する（q[s]・lat・lng・ほかの q[…]）", async ({ page }) => {
     const response = await open(page, "/izakayas?locale=ja&q[s]=name+desc&q[id_eq]=2&q[description_cont]=合成&foo=bar");
     expect(response?.status()).toBe(200);
-    await expectCards(page, LISTED_IDS);
+    // 条件の無い一覧と同じ（表示順の先頭10件。F8）
+    await expectCards(page, FIRST_PAGE_IDS);
   });
 });
 
@@ -165,11 +171,11 @@ test.describe("店名の検索", () => {
     await expectCards(page, [15]);
   });
 
-  test("空の語で検索すると、全店", async ({ page }) => {
+  test("空の語で検索すると、全店（表示順の先頭10件から。F8）", async ({ page }) => {
     await openList(page, [["q[name_cont]", "いろは"]]);
     await expectCards(page, [1]);
     await searchByName(page, "ja", "   ");
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
   });
 });
 
@@ -236,7 +242,8 @@ test.describe("タグの絞り込み", () => {
     await expect(clear).toBeVisible();
 
     await clear.click();
-    await expectCards(page, LISTED_IDS);
+    // 店名「架空酒場」はどの店にも当たるので、全店の表示順の先頭10件（F8）
+    await expectCards(page, FIRST_PAGE_IDS);
     await expect(clear).toHaveCount(0);
     expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([]);
     expect(currentParams(page).get("q[name_cont]")).toBe("架空酒場");
@@ -300,7 +307,8 @@ test.describe("欄の開閉", () => {
     try {
       const response = await page.goto("/izakayas?locale=ja");
       expect(response?.status()).toBe(200);
-      await expect(cards(page)).toHaveCount(LISTED_IDS.length);
+      // 最初は表示順の先頭10件（F8）
+      await expect(cards(page)).toHaveCount(FIRST_PAGE_IDS.length);
 
       const name = nameSearch(page);
       await expect(name).not.toHaveAttribute("open");

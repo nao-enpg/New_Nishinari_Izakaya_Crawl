@@ -64,7 +64,8 @@ describe("loader の値（IzakayaListData）", () => {
     expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "shops", "tags"]);
     expect(result.isLoggedIn).toBe(false);
     expect(result.plans).toEqual([]);
-    expect(result.shops.map((s) => s.id)).toEqual([1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    // 19〜28 は F8 で足した座標とタグの無い店（scripts/seed/synthetic.ts）
+    expect(result.shops.map((s) => s.id)).toEqual([1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
     expect(result.shops.every((s) => s.favoriteId === null)).toBe(true);
     expect(result.tags).toHaveLength(5);
     expect(result.query).toEqual({ name: "", tagIds: [] });

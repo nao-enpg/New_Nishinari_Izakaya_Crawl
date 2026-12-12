@@ -12,21 +12,31 @@
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
 // - 地図（US5）: 「Googleマップを表示」のボタンと地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
-//   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は、今出している店（下の近い10件のときは、その10件）の座標から作る（結果が変わったときだけ作り直す）
+//   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は、条件に合う全店（下の近い10件のときは、その10件）の座標から作る
+//   （結果が変わったときだけ作り直す。F8 の段階表示で出していないカードの店もピンにする）
 // - 近い10件（US6。research.md R-04・S-01・S-02）: 地図のボタンと同じ行のボタン。押すと getCurrentPosition で現在地を取り、座標は useRef にだけ置く
 //   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
 //   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
+// - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
+//   近い10件でないとき、カードは条件に合う店（loader の shops。全店）の表示順の先頭から、URL の shown（parseShown。loader では読まない）までに切る。
+//   カードの並びの直後に件数の文とボタン（IzakayaListMore。listMoreState に従う）。近い10件のときは出さない。
+//   地図のピンは、近い10件でないとき、出す件数によらず全店から作る（useMemo の依存は shops だけ。押しても同じ配列を渡し、ピンを立て直さない）。
+//   ボタンはふつうの <a>（href は今の URL の shown だけを置き換え、足す最初の店のカードの # を付けたもの。JavaScript が無いときはそのまま移る）。
+//   JavaScript が動いていれば、修飾キー・中ボタンでない押下の既定の動きを止め、navigate（# なし、replace、preventScrollReset、defaultShouldRevalidate: false）で
+//   shown だけを置き換えた URL に移る（root と一覧の loader を呼ばない。.data の要求が出ない。shouldRevalidate は変えない）。
+//   素早く2回押したとき（描画の前の2回目）は、頼んだ件数（useRef）から10件を足す。足した最初の店の番号を useRef に置き、そのカードが出た後に見出しのリンクへ focus()
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
+import { IzakayaListMore } from "~/components/izakaya-list-more";
 import { IzakayaMap } from "~/components/izakaya-map";
 import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
@@ -36,7 +46,8 @@ import { useClientFlash } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
-import { izakayasHref, parseIzakayaSearch, toggleTag } from "~/lib/izakaya-search";
+import { LIST_MORE_STEP as SHOW_MORE_STEP, listMoreState } from "~/lib/izakaya-list-more";
+import { izakayasHref, izakayasMoreHref, parseIzakayaSearch, parseShown, toggleTag, withoutShown, withShown } from "~/lib/izakaya-search";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { cn } from "~/lib/utils";
 
@@ -59,6 +70,8 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, formAction, 
 
 /** 近い順に出す件数 */
 const NEARBY_COUNT = 10;
+/** 一覧のカードの id（`<article id>`。「次の10件を表示」の # と、押した後のフォーカスの先） */
+const cardAnchorId = (id: number): string => `izakaya-${id}`;
 /** 現在地の取り方（contracts/google.md の「位置情報」。research.md R-04） */
 const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 } as const;
 
@@ -91,13 +104,19 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
-  // 押すたびに location.key が変わるので、現在地が替わったときも選び直す
-  const visibleShops = useMemo(() => {
+  // 近い10件（出していないときは null）。押すたびに location.key が変わるので、現在地が替わったときも選び直す
+  const nearbyShops = useMemo(() => {
     const position = positionRef.current;
-    return nearbyMarked && position !== null ? selectNearest(shops, position, NEARBY_COUNT) : shops;
+    return nearbyMarked && position !== null ? selectNearest(shops, position, NEARBY_COUNT) : null;
   }, [shops, nearbyMarked, location.key]);
-  // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない
-  const latest = useRef({ mounted: false, path: location.pathname + location.search });
+  // 段階表示（F8）。出す件数は URL の shown（loader では読まない）。近い10件のときは使わない
+  const shown = parseShown(new URLSearchParams(location.search));
+  const listMore = nearbyShops === null ? listMoreState(shops.length, shown) : null;
+  const visibleCount = listMore?.visible ?? 0;
+  // カードにする店。近い10件のときはその10件、ほかは表示順の先頭から出す件数まで（key は店の番号なので、足しても前のカードは作り直さない）
+  const visibleShops = useMemo(() => nearbyShops ?? shops.slice(0, visibleCount), [nearbyShops, shops, visibleCount]);
+  // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない。出す件数 shown だけの違い（取っている間の「次の10件を表示」）は、条件の変更とみなさない（F8。FR-010）
+  const latest = useRef({ mounted: false, path: location.pathname + withoutShown(location.search), search: location.search });
   useEffect(() => {
     latest.current.mounted = true;
     return () => {
@@ -105,7 +124,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     };
   }, []);
   useEffect(() => {
-    latest.current.path = location.pathname + location.search;
+    latest.current.path = location.pathname + withoutShown(location.search);
+    latest.current.search = location.search;
   }, [location.pathname, location.search]);
 
   function showNearby() {
@@ -114,16 +134,16 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
     }
-    const startPath = location.pathname + location.search;
+    const startPath = location.pathname + withoutShown(location.search);
     const pathname = location.pathname;
-    const search = location.search;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
         if (!latest.current.mounted || latest.current.path !== startPath) return;
         positionRef.current = { lat: position.coords.latitude, lng: position.coords.longitude };
-        void navigate({ pathname, search }, { state: { nearby: true }, defaultShouldRevalidate: false });
+        // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）
+        void navigate({ pathname, search: latest.current.search }, { state: { nearby: true }, defaultShouldRevalidate: false });
       },
       () => {
         setLocating(false);
@@ -136,8 +156,53 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 旅程表に足せるのは、ログイン中で自分の旅程表があり、出しているカードが1件以上あるとき
   const showAddToPlan = isLoggedIn && plans.length > 0 && visibleShops.length > 0;
 
-  // 結果（今出している店）が変わったときだけ作り直す。地図のピンの立て直しの合図になる
-  const markers = useMemo(() => toMapMarkers(visibleShops), [visibleShops]);
+  // 地図のピン。配列が替わるとピンを立て直すので、結果が変わったときだけ作り直す。
+  // 近い10件でないときは、出す件数によらず全店（shops だけに頼る。押しても同じ配列）。近い10件のときは、その10件
+  const allMarkers = useMemo(() => toMapMarkers(shops), [shops]);
+  const nearbyMarkers = useMemo(() => (nearbyShops === null ? null : toMapMarkers(nearbyShops)), [nearbyShops]);
+  const markers = nearbyMarkers ?? allMarkers;
+
+  // 「次の10件を表示」（F8。research.md R-03）。頼んだ件数は、押したときの「shown 以外のクエリ」と組で持つ（ほかの移動の後に古い値を使わない）
+  const requestedShownRef = useRef<{ rest: string; shown: number } | null>(null);
+  // 最後の押下で足した最初の店の番号。そのカードが出た後に、見出しのリンクへフォーカスを移す
+  const focusShopRef = useRef<number | null>(null);
+  // URL の shown が頼んだ件数に追いついた・条件が変わったら、頼んだ件数を空にする。条件が変わったときは、フォーカスの先も空にする
+  // （後の検索の結果にその店が入っても、フォーカスを急に動かさない）
+  useEffect(() => {
+    const requested = requestedShownRef.current;
+    if (requested === null) return;
+    if (requested.rest !== withoutShown(location.search)) {
+      requestedShownRef.current = null;
+      focusShopRef.current = null;
+    } else if (shown >= requested.shown) {
+      requestedShownRef.current = null;
+    }
+  }, [location.search, shown]);
+  useEffect(() => {
+    const id = focusShopRef.current;
+    if (id === null || !visibleShops.some((shop) => shop.id === id)) return;
+    focusShopRef.current = null;
+    document.getElementById(cardAnchorId(id))?.querySelector<HTMLElement>("h2 a")?.focus();
+  }, [visibleShops]);
+
+  function showMore(event: MouseEvent<HTMLAnchorElement>) {
+    // 別のタブで開く操作（修飾キー・中ボタン）は、ブラウザに任せる（# 付きの URL のまま）
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (listMore === null) return;
+    const rest = withoutShown(location.search);
+    const requested = requestedShownRef.current;
+    // 描画の前の2回目の押下は、1回目で頼んだ件数から足す（同じ10件を2回足さない）
+    const base = requested !== null && requested.rest === rest && requested.shown > listMore.visible ? requested.shown : listMore.visible;
+    if (base >= shops.length) return;
+    const next = base + SHOW_MORE_STEP;
+    requestedShownRef.current = { rest, shown: next };
+    focusShopRef.current = shops[base]!.id;
+    void navigate(
+      { pathname: location.pathname, search: withShown(location.search, next) },
+      { replace: true, preventScrollReset: true, defaultShouldRevalidate: false },
+    );
+  }
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
@@ -220,6 +285,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
             <IzakayaCard
               key={shop.id}
               id={shop.id}
+              anchorId={cardAnchorId(shop.id)}
               name={shop.name}
               placeId={shop.placeId}
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
@@ -242,6 +308,16 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
             />
           ))}
         </div>
+      )}
+
+      {/* 件数の文と「次の10件を表示」（F8）。近い10件のときは出さない。0 件・10 件以下のときは部品が何も描かない */}
+      {listMore !== null && (
+        <IzakayaListMore
+          total={shops.length}
+          state={listMore}
+          href={listMore.showButton ? izakayasMoreHref(location.pathname, location.search, listMore.next, cardAnchorId(shops[listMore.visible]!.id)) : ""}
+          onClick={showMore}
+        />
       )}
     </main>
   );

@@ -12,8 +12,8 @@ import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 
-/** 載せている店（hidden = 0 かつ place_id あり）の番号。合成データでは 8 が非表示、7 が place_id なし */
-const LISTED_IDS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+/** 載せている店（hidden = 0 かつ place_id あり）の番号。合成データでは 8 が非表示、7 が place_id なし。19〜28 は F8 で足した座標とタグの無い店 */
+const LISTED_IDS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28];
 
 beforeEach(async () => {
   await env.DB.batch(

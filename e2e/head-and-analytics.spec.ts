@@ -2,9 +2,15 @@
 // FR-019〜FR-025・FR-028、D-021・D-022）。
 // - HTTP の応答の HTML を読み、要素が <head> の中に1つずつあり、<body> に無いことを確かめる
 // - e2e の環境には偽の測定 ID があり、gtag.js への通信は止まる（e2e/fixtures.ts）。dataLayer に積まれた page_view を数える
+// F8（specs/008-izakaya-list-more の spec.md の US4〈受け入れシナリオ 1〜3〉、FR-011・FR-012、SC-002、contracts/head.md、
+// research.md R-06・R-07、tasks.md T018）: 一覧の「次の10件を表示」（shown だけが変わる移動）では page_view を送らず、
+// タグ（許可したクエリが変わる移動）では1回送る。canonical と og:url から shown を除く。
+// - 合成データ（pnpm db:reset の後。載せている店は 25 店）だけを使う。タグの名前は scripts/seed/synthetic.ts から読む
 import type { Page, Request } from "@playwright/test";
 
+import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, F1_PAGES, open, test, withLocaleParam, type Locale } from "./fixtures";
+import { waitForHydration } from "./helpers/login";
 
 const SITE_NAME: Record<Locale, string> = { ja: "西成泥酔旅行", en: "Nishinari Izakaya Crawl" };
 const GA_ID = "G-E2ETEST000"; // wrangler.jsonc の env.e2e
@@ -180,6 +186,89 @@ test.describe("計測（GA4。e2e の環境）", () => {
     await open(page, "/");
     await page.getByRole("contentinfo").getByRole("link", { name: "利用規約", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("利用規約");
+  });
+});
+
+// ---- F8: 一覧の段階表示と計測・canonical（US4） ------------------------------------------------------
+
+/** 一覧のタグの確かめに使うタグ（合成データの番号 1。e2e/izakaya-list-more.spec.ts の TAG_A と同じ） */
+const LIST_TAG_ID = 1;
+const LIST_TAG_NAME = SYNTHETIC_SEED_DATASET.tags.find((t) => t.id === LIST_TAG_ID)!.name;
+
+/** dataLayer に積まれた page_view の page_location を、送った順に並べる */
+function pageViewLocations(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from((window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? [])
+      .filter((entry) => entry?.[0] === "event" && entry?.[1] === "page_view")
+      .map((entry) => (entry[2] as { page_location: string }).page_location),
+  );
+}
+
+test.describe("一覧の「次の10件を表示」と計測（F8 の US4 の 1・2、FR-011、SC-002）", () => {
+  test("押しても page_view は増えない（2回押す）。その後タグを押すと1回増える。どの page_view にも shown は無い", async ({ page, baseURL }) => {
+    await open(page, "/izakayas?locale=ja");
+    await waitForHydration(page);
+    await expect.poll(() => countPageViews(page)).toBe(1);
+    const more = page.getByTestId("izakaya-list-more");
+
+    // 1回目（10件 → 20件）
+    await more.click();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("shown") === "20");
+    await expect(page.getByRole("main").getByRole("article")).toHaveCount(20);
+    await page.waitForTimeout(300);
+    expect(await countPageViews(page)).toBe(1);
+
+    // 2回目（20件 → 残りの5件）
+    await more.click();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("shown") === "30");
+    await expect(page.getByRole("main").getByRole("article")).toHaveCount(25);
+    await page.waitForTimeout(300);
+    expect(await countPageViews(page)).toBe(1);
+
+    // タグを押す（許可したクエリ q[tags_id_all][] が変わる）と、今までどおり1回送る
+    const tagSearch = page.getByTestId("tag-search");
+    if ((await tagSearch.getAttribute("open")) === null) await tagSearch.locator("summary").click();
+    await expect(tagSearch).toHaveAttribute("open", "");
+    await tagSearch.getByRole("link", { name: LIST_TAG_NAME, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === String(LIST_TAG_ID));
+    await expect.poll(() => countPageViews(page)).toBe(2);
+    await page.waitForTimeout(300);
+    expect(await countPageViews(page)).toBe(2);
+
+    const locations = await pageViewLocations(page);
+    expect(locations[0]).toBe(new URL("/izakayas?locale=ja", baseURL).toString());
+    for (const location of locations) expect(new URL(location).searchParams.has("shown"), location).toBe(false);
+  });
+});
+
+test.describe("一覧の canonical と og:url（F8 の US4 の 3、FR-012）", () => {
+  for (const path of ["/izakayas?shown=20&locale=ja", "/izakayas?locale=ja&shown=20"]) {
+    test(`HTTP の応答の HTML（${path}）では、shown を除いた URL`, async ({ request, baseURL }) => {
+      const response = await request.get(path);
+      expect(response.status()).toBe(200);
+      const { head } = splitHtml(await response.text());
+      const expected = new URL("/izakayas?locale=ja", baseURL).toString();
+      expect(
+        tags(head, "link")
+          .filter((l) => l.rel === "canonical")
+          .map((l) => l.href),
+      ).toEqual([expected]);
+      expect(
+        tags(head, "meta")
+          .filter((m) => m.property === "og:url")
+          .map((m) => m.content),
+      ).toEqual([expected]);
+    });
+  }
+
+  test("押した後（JavaScript あり）も、<head> の canonical と og:url に shown は入らない", async ({ page, baseURL }) => {
+    await open(page, "/izakayas?locale=ja");
+    await waitForHydration(page);
+    await page.getByTestId("izakaya-list-more").click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("shown") === "20");
+    const expected = new URL("/izakayas?locale=ja", baseURL).toString();
+    await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", expected);
+    await expect(page.locator('head meta[property="og:url"]')).toHaveAttribute("content", expected);
   });
 });
 

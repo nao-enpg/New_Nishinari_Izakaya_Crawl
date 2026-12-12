@@ -1,6 +1,9 @@
 // 一覧の検索のパラメータと URL（specs/004-izakaya の research.md R-01・S-09、data-model.md の 2）。
 // 純粋な関数だけ。サーバー（loader）とブラウザ（一覧の画面の移動）の両方で使うので、外の部品は型以外を読み込まない。
 // 読むのは q[name_cont]（最後の値）と q[tags_id_all][] だけ。ほかのパラメータ（q[s]・ほかの q[…]・lat・lng）は読まない（現行の ransack の全列検索のバグを再現しない）。
+// F8（specs/008-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05）: 一覧の部品が、出す件数 shown（最後の値）を parseShown で読む。
+// 検索の条件（parseIzakayaSearch）と izakayasHref は shown を読まず、付けない（検索・タグ・解除で 10 件に戻る。FR-008）。
+// 「次の10件を表示」の移る先は、今の URL の shown だけを置き換えて作る（withShown。ほかのクエリは元の文字と順のまま）。
 import type { Locale } from "~/i18n";
 
 /** 店名の語の長さの上限（コードポイント）。これを超える語は、どの店名にも含まれえないので、D1 に問い合わせずに 0 件とする */
@@ -10,6 +13,10 @@ const TAG_MAX_COUNT = 50;
 
 /** 店とお気に入りとタグの番号の形（先頭に 0 を付けない 1〜9 桁） */
 const ID_PATTERN = /^[1-9][0-9]{0,8}$/;
+
+/** 一覧に出す件数の最小（shown が無い・形に合わない・小さいとき）と、刻み（10 の倍数に切り上げる） */
+const SHOWN_STEP = 10;
+const SHOWN_KEY = "shown";
 
 const NAME_KEY = "q[name_cont]";
 const TAG_KEY = "q[tags_id_all][]";
@@ -73,4 +80,51 @@ export function izakayasHref(query: IzakayaQuery, locale: Locale): string {
   for (const id of query.tagIds) params.append(TAG_KEY, String(id));
   params.append("locale", locale);
   return `/izakayas?${params.toString()}`;
+}
+
+// ---- F8: 一覧に出す件数 shown（data-model.md の 1・2） ----
+
+/**
+ * 出す件数を読む（R-01、FR-005）。shown の最後の値を番号と同じ形（`^[1-9][0-9]{0,8}$`）で読み、合わない・無いときは 10。
+ * 10 未満は 10、10 の倍数でなければ 10 の倍数に切り上げる。全件の数は見ない（表示で min(shown, 全件) に切る）
+ */
+export function parseShown(params: URLSearchParams): number {
+  const value = parseId(params.getAll(SHOWN_KEY).at(-1));
+  if (value === null) return SHOWN_STEP;
+  return Math.max(SHOWN_STEP, Math.ceil(value / SHOWN_STEP) * SHOWN_STEP);
+}
+
+/** クエリの1つ（`key=value` か `key`）のキーが shown か。キーは decodeURIComponent で戻して比べる。戻せないキーは shown でない */
+function isShownPart(part: string): boolean {
+  const rawKey = part.split("=", 1)[0]!;
+  try {
+    return decodeURIComponent(rawKey) === SHOWN_KEY;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * クエリの文字（location.search の形。`?` は無くてもよい）から shown をすべて除く。ほかは元の文字と順のまま（作り直さない）。
+ * 残りが無ければ ""、あれば `?` で始まる文字
+ */
+export function withoutShown(search: string): string {
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  if (query === "") return "";
+  const rest = query
+    .split("&")
+    .filter((part) => !isShownPart(part))
+    .join("&");
+  return rest === "" ? "" : `?${rest}`;
+}
+
+/** クエリの文字の shown だけを n に置き換える（withoutShown の後ろに shown=<n>）。言語の指定などは足さない */
+export function withShown(search: string, n: number): string {
+  const rest = withoutShown(search);
+  return rest === "" ? `?${SHOWN_KEY}=${n}` : `${rest}&${SHOWN_KEY}=${n}`;
+}
+
+/** 「次の10件を表示」のリンク。今の URL の shown だけを置き換え、足す最初の店のカードの id を # に付ける（R-05） */
+export function izakayasMoreHref(pathname: string, search: string, nextShown: number, anchorId: string): string {
+  return `${pathname}${withShown(search, nextShown)}#${anchorId}`;
 }

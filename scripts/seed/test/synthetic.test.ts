@@ -278,9 +278,10 @@ describe("手元の D1 に入れる合成データ（SYNTHETIC_SEED_DATASET・SY
     }
   });
 
-  it("新しい店はどれも新しい座標（fresh）で、座標は西成のあたりの合成の値", () => {
-    const added = extras.slice(SYNTHETIC_IZAKAYA_EXTRAS.length);
-    expect(added.length).toBeGreaterThanOrEqual(10);
+  it("F4 で足した店（座標のある 9〜18）はどれも新しい座標（fresh）で、座標は西成のあたりの合成の値", () => {
+    // F8 で足した 19〜28 は座標を持たない（下の F8 の describe）ので、座標のある F4 の店に絞る
+    const added = extras.filter((e) => e.izakayaId >= 9 && e.izakayaId <= 18);
+    expect(added).toHaveLength(10);
     for (const e of added) {
       expect(e.location?.age).toBe("fresh");
       expect(e.location!.lat).toBeGreaterThan(34.62);
@@ -398,5 +399,63 @@ describe("旅程表の合成データ（SYNTHETIC_SEED_DATASET。F5）", () => {
     expect(validateDataInput(seed, syntheticDatasetReport(seed)).ok).toBe(true);
     for (const stamp of added.flatMap((p) => [p.createdAt, p.updatedAt])) expect(stamp).toMatch(LEGACY_TIMESTAMP);
     expect(JSON.stringify(seed.plans) + JSON.stringify(seed.planItems)).not.toMatch(/ChIJ|AIza|@/);
+  });
+});
+
+// 一覧の段階表示（F8。specs/008-izakaya-list-more の data-model.md の 6、research.md S-02）の確かめ用に足した店。
+// 「次の10件を表示」→「残りの5件を表示」→ ボタンが消える、を確かめられるよう、載せている店を 25 にする。
+// 足した店は座標とタグを持たないので、近い10件とタグの件数（F4 の E2E の前提）は変わらない
+describe("一覧の段階表示の合成データ（SYNTHETIC_SEED_DATASET・SYNTHETIC_SEED_EXTRAS。F8）", () => {
+  const seed = SYNTHETIC_SEED_DATASET;
+  const extras = SYNTHETIC_SEED_EXTRAS;
+  const F8_IDS = [19, 20, 21, 22, 23, 24, 25, 26, 27, 28];
+
+  /** 載せている店で、有効な座標のある店の番号（入れる時刻から見て） */
+  function listedWithLocationIds(): number[] {
+    return extras
+      .filter((e) => isListed(e) && e.location !== null && isLocationValid({ locationFetchedAt: locationFetchedAt(e.location.age, NOW) }, NOW))
+      .map((e) => e.izakayaId);
+  }
+
+  it("載せている店は 25 店", () => {
+    expect(extras.filter((e) => isListed(e))).toHaveLength(25);
+  });
+
+  it("番号 19〜28 の店があり、どれも載せている店（place_id は合成の形、非表示でない）で、座標が無い", () => {
+    for (const id of F8_IDS) {
+      expect(seed.izakayas.some((r) => r.id === id), `店 ${id}`).toBe(true);
+      const extra = extras.find((e) => e.izakayaId === id);
+      expect(extra, `店 ${id}`).toBeDefined();
+      expect(isListed(extra!), `店 ${id}`).toBe(true);
+      expect(extra!.placeId).toMatch(/^synthetic-place-\d{4}$/);
+      expect(extra!.location, `店 ${id}`).toBeNull();
+    }
+  });
+
+  it("番号 19〜28 の店にはタグが無い（店とタグの組を足さない）", () => {
+    expect(seed.izakayaTags.filter((r) => F8_IDS.includes(r.izakayaId))).toEqual([]);
+  });
+
+  it("番号 19〜28 の店名は、店名検索のテストの語に当たらない", () => {
+    // E2E の語（100・a_b・c\d・abc）と、単体（test/db/izakaya-list.test.ts）の語。大文字小文字を区別しない語（abc・bar）は小文字にして比べる
+    const words = ["100", "a_b", "c\\d", "abc", "いろは", "にほへ", "とちり", "ぬるを", "たれそ", "つねな", "bar", "%", "_", "\\"];
+    for (const id of F8_IDS) {
+      const name = seed.izakayas.find((r) => r.id === id)!.name;
+      for (const word of words) expect(name.toLowerCase().includes(word), `店 ${id} と「${word}」`).toBe(false);
+    }
+  });
+
+  it("座標のある載せている店の数と、その店のタグごとの件数は F4 のまま（近い10件とタグの件数の前提）", () => {
+    const valid = listedWithLocationIds();
+    expect(valid.sort((a, b) => a - b)).toEqual([1, 2, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    const validSet = new Set(valid);
+    const counts = seed.tags.map((t) => seed.izakayaTags.filter((r) => r.tagId === t.id && validSet.has(r.izakayaId)).length);
+    expect(counts).toEqual([4, 8, 3, 2, 3]);
+  });
+
+  it("載せている店のタグごとの件数も F4 のまま（タグで絞った一覧の件数）", () => {
+    const listed = new Set(extras.filter((e) => isListed(e)).map((e) => e.izakayaId));
+    const counts = seed.tags.map((t) => seed.izakayaTags.filter((r) => r.tagId === t.id && listed.has(r.izakayaId)).length);
+    expect(counts).toEqual([5, 8, 3, 2, 3]);
   });
 });
