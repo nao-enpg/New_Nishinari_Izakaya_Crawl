@@ -28,8 +28,9 @@ import {
 import { rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type SyntheticEvent, type TouchEvent } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type SyntheticEvent, type TouchEvent } from "react";
+import { createPortal } from "react-dom";
+import { Form, UNSAFE_DataRouterContext, UNSAFE_DataRouterStateContext, UNSAFE_FrameworkContext, useFetcher, useRevalidator } from "react-router";
 
 import { DeleteButton } from "~/components/delete-button";
 import { useHydrated } from "~/components/locale-link";
@@ -51,6 +52,9 @@ export type PlanItemListProps = {
   /** 旅程表の持ち主か（持ち主だけが、並べ替え・外すを使える） */
   mine: boolean;
 };
+
+/** 並べ替えの経路の番号（app/routes.ts のファイル名から React Router が付ける） */
+const REORDER_ROUTE_ID = "routes/izakaya-plan-reorder";
 
 const LIST_CLASS = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
@@ -232,8 +236,26 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
     buttonRefs.current.get(target.key)?.focus();
   }, [order]);
 
+  // 並べ替えの経路（clientAction がある）を、画面が動き出した後に先に読んでおく（T075・FR-016）。
+  // React Router は経路の情報と JavaScript を必要になったときに取りに行くので、最初の並べ替えの送信で通信が切れると、
+  // clientAction が動く前に止まり、画面全体がエラーページになる（/__manifest の失敗）か、ページが読み直される（経路の JavaScript の失敗）。
+  // 先に読んでおけば、最初の並べ替えも、2回目からと同じく「元の順に戻して知らせを出す」になる。
+  // - 経路の情報: 見えない <Form>（data-discover）を置くと、画面が動き出した後に /__manifest をまとめて取る
+  // - 経路の JavaScript: ReorderRoutePreload の <link rel="modulepreload">（経路の情報が届くと出る。PrefetchPageLinks は使わない。下を見る）
+  // 見えない <Form> と <link> は body の直下へ出す（本文の中に、行の操作でない form を増やさない。本文の form の数を数えるテスト・読み上げのため）。
+  // 並べ替えの経路は、番号が何でも同じ経路なので、最初の行の番号を使う（この部品は店が1件以上のときだけ描かれる）
+  const prefetchAction = hydrated && items[0] !== undefined ? withLocale(`/izakaya_plans/${items[0].id}/reorder`, locale) : null;
+
   return (
     <>
+      {prefetchAction !== null &&
+        createPortal(
+          <>
+            <Form method="patch" action={prefetchAction} hidden aria-hidden="true" />
+            <ReorderRoutePreload page={prefetchAction} />
+          </>,
+          document.body,
+        )}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
@@ -342,5 +364,36 @@ function MoveButton({ direction, label, disabled, atEnd, labelledBy, onMove, but
       <Icon aria-hidden="true" />
       <span id={labelId}>{label}</span>
     </Button>
+  );
+}
+
+/**
+ * 並べ替えの経路の JavaScript（経路本体・clientAction・取り込む部品）を <link rel="modulepreload"> で先に読む（T075・FR-016）。
+ * React Router の PrefetchPageLinks は使わない: これは経路の loader のデータ（`GET …/reorder.data`。経路の loader は 404 を返すだけで、
+ * 経路の情報が届く前は「すべてに当たる経路」の loader も）まで先読みし、要求ごとに session の middleware が動くため。
+ * 経路の情報（/__manifest）は、親が置く見えない <Form>（data-discover）で取る。届くと routes が差し替わり、状態が更新されて、ここが描き直される
+ *
+ * React Router の UNSAFE_ の文脈（DataRouterContext・DataRouterStateContext・FrameworkContext）を使う。版は package.json で固定している。
+ * 版を上げて形が変わっても、例外を投げずに何も描かない（先読みが無くなるだけ）ようにした。先読みが無くなったことは、
+ * e2e/plan-reorder.spec.ts の T075 のテスト（先読みが済むのを待つ）で分かる
+ */
+function ReorderRoutePreload({ page }: { page: string }) {
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  const manifest = useContext(UNSAFE_FrameworkContext)?.manifest;
+  useContext(UNSAFE_DataRouterStateContext); // 経路の情報が届いた後の更新で、描き直すため
+  if (typeof router?.match !== "function" || manifest?.routes === undefined) return null;
+  const hrefs = new Set<string>();
+  for (const match of router.match(page) ?? []) {
+    if (match.route.id !== REORDER_ROUTE_ID) continue; // 経路の情報が届く前は、すべてに当たる経路に当たる。それは読まない
+    const route = manifest.routes[match.route.id];
+    if (route === undefined) continue;
+    for (const href of [route.module, route.clientActionModule, ...(route.imports ?? [])]) if (typeof href === "string" && href !== "") hrefs.add(href);
+  }
+  return (
+    <>
+      {[...hrefs].map((href) => (
+        <link key={href} rel="modulepreload" href={href} />
+      ))}
+    </>
   );
 }

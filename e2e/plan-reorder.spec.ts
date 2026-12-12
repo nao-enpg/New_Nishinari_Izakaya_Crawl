@@ -147,6 +147,21 @@ async function openDetail(page: Page, locale: Locale, planId: number): Promise<v
 /** 並べ替えの要求（PATCH /izakaya_plans/<番号>/reorder.data）か */
 const isReorderRequest = (url: URL): boolean => /^\/izakaya_plans\/[1-9][0-9]*\/reorder\.data$/.test(url.pathname);
 
+/** 並べ替えの経路の先読みが済んだか（ページの読み込みの記録から。`/__manifest` のうち並べ替えの経路を含むものと、経路の JavaScript が、どちらも終わった） */
+async function reorderRouteLoads(page: Page): Promise<{ manifest: boolean; script: boolean }> {
+  return page.evaluate(() => {
+    const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+    const done = (entry: PerformanceResourceTiming): boolean => entry.responseEnd > 0;
+    return {
+      manifest: entries.some((entry) => {
+        const url = new URL(entry.name);
+        return url.pathname === "/__manifest" && (url.searchParams.get("paths") ?? "").includes("/reorder") && done(entry);
+      }),
+      script: entries.some((entry) => new URL(entry.name).pathname.includes("izakaya-plan-reorder") && entry.name.includes(".js") && done(entry)),
+    };
+  });
+}
+
 /** 並べ替えの保存の要求を追う（呼んだ後の要求だけ）。数・終わった数・同時に動いた最大の数 */
 type ReorderTracker = {
   /** 出た要求の数 */
@@ -515,6 +530,55 @@ test.describe("保存に失敗したとき", () => {
     );
     await buttonOf(page, "ja", "down", A, 1).click();
     await expectRestored(page, "ja", [A, B, C, D]);
+  });
+
+  test("詳細を開いた後、最初の並べ替えの前に通信が切れても（経路の一覧・経路の JavaScript・保存の要求）、エラーページや読み直しにならず、元の順に戻して知らせを出す（T075・FR-016）", async ({ page, baseURL }, testInfo) => {
+    await openOwnPlan(page, baseURL!, "ja", "最初の並べ替えの前の通信の失敗", uniqueGoogleSub(testInfo));
+    // 画面が動き出した後に、並べ替えの経路の情報（/__manifest）と JavaScript の先読みが済むのを待つ
+    await expect
+      .poll(() => reorderRouteLoads(page), { message: "並べ替えの経路の情報と JavaScript の先読み" })
+      .toEqual({ manifest: true, script: true });
+    // 通信が切れた状態にする（経路の一覧・並べ替えの経路の JavaScript・保存の要求）
+    await page.route(
+      (url) => url.pathname === "/__manifest" || (url.pathname.endsWith(".js") && url.pathname.includes("izakaya-plan-reorder")) || isReorderRequest(url),
+      (route) => route.abort("failed"),
+    );
+    // 読み直し（window.location.reload）を見分ける印
+    await page.evaluate(() => {
+      (window as unknown as { __e2eMarker: number }).__e2eMarker = 1;
+    });
+    await buttonOf(page, "ja", "down", A, 1).click();
+    await expectRestored(page, "ja", [A, B, C, D]);
+    expect(await page.evaluate(() => (window as unknown as { __e2eMarker?: number }).__e2eMarker)).toBe(1);
+  });
+
+  test("持ち主の詳細を開いても、並べ替えの経路のデータ（GET …/reorder.data）の要求は出ない（先読みで root の loader を無駄に動かさない）", async ({ page, baseURL }, testInfo) => {
+    const dataRequests: string[] = [];
+    page.on("request", (request) => {
+      if (isReorderRequest(new URL(request.url()))) dataRequests.push(`${request.method()} ${request.url()}`);
+    });
+    await openOwnPlan(page, baseURL!, "ja", "データの先読みが無い", uniqueGoogleSub(testInfo));
+    await expect
+      .poll(() => reorderRouteLoads(page), { message: "並べ替えの経路の情報と JavaScript の先読み" })
+      .toEqual({ manifest: true, script: true });
+    // 先読みの後、少し待っても出ない
+    await page.waitForTimeout(500);
+    expect(dataRequests).toEqual([]);
+  });
+
+  test("持ち主でない人が公開中の旅程表の詳細を開いても、並べ替えの経路の JavaScript も経路の情報も読まない", async ({ page }) => {
+    const loaded: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname.includes("izakaya-plan-reorder") || (url.pathname === "/__manifest" && (url.searchParams.get("paths") ?? "").includes("/reorder"))) {
+        loaded.push(request.url());
+      }
+    });
+    await page.goto(`/plans/${OTHER_PUBLIC_PLAN.id}?locale=ja`);
+    await waitForHydration(page);
+    await expect(main(page).getByRole("article").first()).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(loaded).toEqual([]);
   });
 
   test("500（要求に状態 500 を返す）は、元の順に戻って知らせが出る。エラーページにならない。ドラッグでも同じ", async ({ page, baseURL }, testInfo) => {

@@ -182,6 +182,14 @@ T14（2026-12-08、`poc/staging` の `cf0b33c`）で、dnd-kit はカード全�
 - **loader の値が替わったら、状態を作り直す**。`order`・`confirmed` は loader の `items` から作るが、一度だけ作ると、店を外した後や 409 の読み直しの後に古い順が残る。部品の描画の中で「前に作ったときの `items` と今の `items` が違えば作り直す」（F4 の居酒屋一覧の `source === shops` の形）。そのとき `pending` は捨てる。
 - 送り方は React Router の `useFetcher`（`encType: "application/json"`、`method: "patch"`）。入口の CSRF の確かめ（同じオリジン）を通る（F3）。
 - E2E での失敗の再現: 409 は、別のページ（同じログイン）で店を外してから、元のページで並べ替える。401 は、Cookie を消してから並べ替える。通信の失敗は `page.route` の `abort()`。500 は `page.route` で 500 を返す（`clientAction` が包むので、どれも元の順に戻って知らせが出る）。
+- **最初の並べ替えの前の先読み**（2026-12-12、tasks.md の T075。独立したレビューの中-1。関門2で Nao が案 B に決めた）:
+  - 何が起きていたか: React Router は、経路の情報（`/__manifest`）と経路の JavaScript を、初めて使うときに取りに行く（`react-router.config.ts` は既定の lazy）。そのため、詳細を開いてから最初の並べ替えでそれが通信の失敗になると、`clientAction` の前に止まる。経路の情報の失敗ではエラーページ、JavaScript の失敗では読み直しになっていた。
+  - 直し方: 持ち主の詳細（`plan-item-list.tsx`）で、画面が動き出した後に2つを置く。
+    - (1) 並べ替えの経路を `action` にした、見えない React Router の `<Form>`（`data-discover`）。React Router が経路の情報を取りに行く。
+    - (2) 経路の `module`・`clientActionModule`・`imports` を指す `<link rel="modulepreload">`。
+    - どちらも `document.body` の直下に出す（本文の中の `form` の数を変えない）。持ち主でない人には置かない。サーバーの HTML は変わらない（CPU は増えない）。持ち主の詳細を開くたびに、`/__manifest` の要求が1つ増える。
+  - `PrefetchPageLinks` は使わない: 経路の loader（GET は 404）と、経路の情報が届く前に当たる「すべてに当たる経路」の loader のデータまで先読みし（`GET …/reorder.data` が2つ）、要求ごとに session の middleware が動くため。代わりに、React Router の `UNSAFE_` の文脈（`DataRouterContext`・`DataRouterStateContext`・`FrameworkContext`）で、経路の情報から JavaScript の URL を取る。
+  - 版は package.json で固定している。版を上げて形が変わっても、例外を投げずに先読みが無くなるだけにした。先読みが無くなれば、E2E（`e2e/plan-reorder.spec.ts` の T075 のテスト。先読みが済むのを待つ）で分かる。
 
 ### R-07 JavaScript が無いとき
 
