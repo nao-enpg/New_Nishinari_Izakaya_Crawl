@@ -300,14 +300,14 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 
 ### Tests for User Story 6（先に書き、失敗することを確かめる）
 
-- [ ] T050 [P] [US6] マイページの一覧の結合テスト `test/db/profile-plans.test.ts`（data-model.md の 3「マイページの旅程表」、`plans.user_id`・`plans.created_at`）: `listProfileLists(db, userId)` が `{ favorites, plans }` を `batch()` の1回で返す。`favorites` は F4 の `listProfileFavorites` と同じ値（`test/db/profile-favorites.test.ts` がそのまま通る）。`plans` は自分の旅程表だけ（公開・非公開とも。他人の公開中は入らない）を新しい順で、`coverPlaceId` は一覧と同じ決まり。
-- [ ] T051 [P] [US6] マイページの loader のテストに足す `test/db/profile-update.test.ts`: loader が `plans`（`{ id, name, coverPlaceId }[]`）を返す（data-model.md の 4）。今の期待「`{ name, favorites, maps }` だけを返す」（`toEqual` とキーの順）を `{ name, favorites, plans, maps }` に直す（番号・Google アカウントの ID を含まないことの確かめは残す）。名前の更新の action は変わらない。
-- [ ] T052 [P] [US6] マイページの E2E に足す `e2e/profile.spec.ts`（spec の US6）: 合成のユーザー1で、お気に入りの後に見出し「作成した旅程表」（`h2`）と自分の旅程表のカード（名前の無い旅程表は「名前なし」、載せている店の無い旅程表は代替の画像〈US6 の 3〉）、カードに「見る」だけで「編集」「削除」が無い、「戻る」が最後。新しい人では見出しだけ。英語の画面（Created Itineraries）。今の `favoriteCards`（`main` の中の `article` を全部数える）は旅程表のカードも数えてしまうので、お気に入りの見出しの節に絞る（お気に入りの節と旅程表の節を `section aria-labelledby` で分ける。T054）。
+- [X] T050 [P] [US6] マイページの一覧の結合テスト `test/db/profile-plans.test.ts`（data-model.md の 3「マイページの旅程表」、`plans.user_id`・`plans.created_at`）: `listProfileLists(db, userId)` が `{ favorites, plans }` を `batch()` の1回で返す。`favorites` は F4 の `listProfileFavorites` と同じ値（`test/db/profile-favorites.test.ts` がそのまま通る）。`plans` は自分の旅程表だけ（公開・非公開とも。他人の公開中は入らない）を新しい順で、`coverPlaceId` は一覧と同じ決まり。
+- [X] T051 [P] [US6] マイページの loader のテストに足す `test/db/profile-update.test.ts`: loader が `plans`（`{ id, name, coverPlaceId }[]`）を返す（data-model.md の 4）。今の期待「`{ name, favorites, maps }` だけを返す」（`toEqual` とキーの順）を `{ name, favorites, plans, maps }` に直す（番号・Google アカウントの ID を含まないことの確かめは残す）。名前の更新の action は変わらない。
+- [X] T052 [P] [US6] マイページの E2E に足す `e2e/profile.spec.ts`（spec の US6）: 合成のユーザー1で、お気に入りの後に見出し「作成した旅程表」（`h2`）と自分の旅程表のカード（名前の無い旅程表は「名前なし」、載せている店の無い旅程表は代替の画像〈US6 の 3〉）、カードに「見る」だけで「編集」「削除」が無い、「戻る」が最後。新しい人では見出しだけ。英語の画面（Created Itineraries）。今の `favoriteCards`（`main` の中の `article` を全部数える）は旅程表のカードも数えてしまうので、お気に入りの見出しの節に絞る（お気に入りの節と旅程表の節を `section aria-labelledby` で分ける。T054）。
 
 ### Implementation for User Story 6
 
-- [ ] T053 [US6] `app/lib/favorites.server.ts` を、お気に入りの文と値の直し方を分けて書き出す形にし（`listProfileFavorites` の振る舞いは変えない）、`app/lib/plans.server.ts` に `listProfileLists` を作る（お気に入りの文と旅程表の文を1つの `batch()`。旅程表は data-model.md の `plans.user_id`〈自分だけ〉・`plans.created_at`〈新しい順〉のとおり）。T050 を通す。
-- [ ] T054 [US6] `app/routes/profile.tsx` の loader を `listProfileLists` にし、お気に入りの後・「戻る」の前に見出しと `PlanCard`（持ち主の操作なし、1〜3列）を出す（contracts/screens.md の「マイページ」）。お気に入りと旅程表を、それぞれ見出しを指す `section aria-labelledby` で分ける。訳語 `profiles.show.plan_list` を足す。T051・T052 を通す。
+- [X] T053 [US6] `app/lib/favorites.server.ts` を、お気に入りの文と値の直し方を分けて書き出す形にし（`listProfileFavorites` の振る舞いは変えない）、`app/lib/plans.server.ts` に `listProfileLists` を作る（お気に入りの文と旅程表の文を1つの `batch()`。旅程表は data-model.md の `plans.user_id`〈自分だけ〉・`plans.created_at`〈新しい順〉のとおり）。T050 を通す。
+- [X] T054 [US6] `app/routes/profile.tsx` の loader を `listProfileLists` にし、お気に入りの後・「戻る」の前に見出しと `PlanCard`（持ち主の操作なし、1〜3列）を出す（contracts/screens.md の「マイページ」）。お気に入りと旅程表を、それぞれ見出しを指す `section aria-labelledby` で分ける。訳語 `profiles.show.plan_list` を足す。T051・T052 を通す。
 
 **Checkpoint**: マイページで自分の旅程表を見られる。
 

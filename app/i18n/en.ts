@@ -52,6 +52,7 @@ export const en = {
     name_label: "Name",
     show: {
       favorite_izakaya: "Favorite Izakayas",
+      plan_list: "Created Itineraries",
       back: "Back to Top Page",
     },
     edit: {

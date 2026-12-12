@@ -17,6 +17,7 @@ import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 const ORIGIN = "https://example.com";
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
 const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
+const USER_3: SessionUser = { id: 3, name: "合成ユーザー3" };
 const SUCCESS_COOKIE = serializeFlash({ type: "success", key: "profiles_update_success" });
 
 type UserRow = { id: number; name: string; google_sub: string; created_at: string; updated_at: string };
@@ -441,7 +442,7 @@ describe("方法（R-15）", () => {
   });
 });
 
-describe("loader（SC-005。F4 US4 で favorites と maps を足した）", () => {
+describe("loader（SC-005。F4 US4 で favorites と maps を、F5 US6 で plans を足した）", () => {
   // 一覧・詳細の loader のテストに倣い、MAPS_* を上書きして確かめる（手元の .dev.vars の値に左右されないように）
   const mutableEnv = env as unknown as Record<string, string | undefined>;
   const MAPS_KEYS = ["MAPS_BROWSER_KEY", "MAPS_MAP_ID"] as const;
@@ -462,13 +463,28 @@ describe("loader（SC-005。F4 US4 で favorites と maps を足した）", () =
     return (loader as (args: unknown) => unknown)({ request: new Request(`${ORIGIN}${path}`), context: contextWith(user), params: {} });
   }
 
-  it("ログイン中は { name, favorites, maps } だけを返す。番号（ユーザー）・Google アカウントの ID・セッション ID を含まない", async () => {
-    const data = await runLoader("/profile?locale=ja", USER_2);
-    expect(data).toEqual({ name: "合成ユーザー2", favorites: [], maps: null });
-    expect(Object.keys(data as object)).toEqual(["name", "favorites", "maps"]);
+  it("ログイン中は { name, favorites, plans, maps } だけを返す。番号（ユーザー）・Google アカウントの ID・セッション ID・旅程表の持ち主の番号を含まない", async () => {
+    // ユーザー3: お気に入りも旅程表も無い
+    const data = await runLoader("/profile?locale=ja", USER_3);
+    expect(data).toEqual({ name: "合成ユーザー3", favorites: [], plans: [], maps: null });
+    expect(Object.keys(data as object)).toEqual(["name", "favorites", "plans", "maps"]);
     const text = JSON.stringify(data);
     expect(text).not.toContain("synthetic-user");
     expect(text).not.toContain("user_id");
+    expect(text).not.toContain("userId");
+  });
+
+  it("旅程表は、自分のものだけを { id, name, coverPlaceId } で、作った日時の新しい順に返す（合成のユーザー1。公開・非公開とも。他人の公開中は入らない）", async () => {
+    const user1: SessionUser = { id: 1, name: "合成ユーザー1" };
+    const data = (await runLoader("/profile?locale=ja", user1)) as { plans: { id: number; name: string | null; coverPlaceId: string | null }[] };
+    expect(data.plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
+    for (const plan of data.plans) expect(Object.keys(plan).sort()).toEqual(["coverPlaceId", "id", "name"]);
+    expect(data.plans.find((p) => p.id === 3)).toEqual({ id: 3, name: null, coverPlaceId: null });
+    expect(JSON.stringify(data)).not.toContain("userId");
+    expect(JSON.stringify(data)).not.toContain("user_id");
+    // ユーザー2は自分の旅程表（4・5）だけ
+    const other = (await runLoader("/profile?locale=ja", USER_2)) as { plans: { id: number }[]; favorites: unknown[] };
+    expect(other.plans.map((p) => p.id)).toEqual([5, 4]);
   });
 
   it("お気に入りは、本人の載せている店だけを、新しい順に { favoriteId, id, name, placeId } で返す（合成のユーザー1）", async () => {

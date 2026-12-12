@@ -5,7 +5,7 @@
 // JavaScript を切った context は、JavaScript の動く context でログインした後、その Cookie を新しい context に入れて使う。
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
-import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
@@ -22,6 +22,12 @@ interface Texts {
   loginHeading: string;
   favoriteIzakaya: string;
   favorite: string;
+  planList: string;
+  untitled: string;
+  show: string;
+  edit: string;
+  del: string;
+  photoAlt: string;
 }
 
 const TEXTS: Record<Locale, Texts> = {
@@ -38,6 +44,12 @@ const TEXTS: Record<Locale, Texts> = {
     loginHeading: "ログイン",
     favoriteIzakaya: "お気に入り居酒屋",
     favorite: "お気に入り",
+    planList: "作成した旅程表",
+    untitled: "名前なし",
+    show: "見る",
+    edit: "編集",
+    del: "削除",
+    photoAlt: "居酒屋の写真",
   },
   en: {
     login: "Google Login",
@@ -52,6 +64,12 @@ const TEXTS: Record<Locale, Texts> = {
     loginHeading: "Log in",
     favoriteIzakaya: "Favorite Izakayas",
     favorite: "Favorite",
+    planList: "Created Itineraries",
+    untitled: "Untitled",
+    show: "View",
+    edit: "Edit",
+    del: "Delete",
+    photoAlt: "Izakaya photo",
   },
 };
 
@@ -440,8 +458,13 @@ function favoriteHeading(page: Page, locale: Locale) {
   return main(page).getByRole("heading", { level: 2, name: TEXTS[locale].favoriteIzakaya, exact: true });
 }
 
-function favoriteCards(page: Page) {
-  return main(page).getByRole("article");
+/** お気に入りの節（旅程表の節のカードを数えないよう、見出しを指す section に絞る。F5 T054） */
+function favoriteSection(page: Page, locale: Locale) {
+  return main(page).getByRole("region", { name: TEXTS[locale].favoriteIzakaya, exact: true });
+}
+
+function favoriteCards(page: Page, locale: Locale) {
+  return favoriteSection(page, locale).getByRole("article");
 }
 
 test.describe("お気に入りの店（US4）", () => {
@@ -455,8 +478,8 @@ test.describe("お気に入りの店（US4）", () => {
       // 見出しは、名前の枠の後にある（h1 → 名前 → h2）
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
       await expect(favoriteHeading(page, locale)).toBeVisible();
-      await expect(favoriteCards(page).getByRole("heading", { level: 2 })).toHaveText(FAVORITE_IDS_NEWEST_FIRST.map(nameOf));
-      await expect(favoriteCards(page)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
+      await expect(favoriteCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(FAVORITE_IDS_NEWEST_FIRST.map(nameOf));
+      await expect(favoriteCards(page, locale)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
       for (const id of UNLISTED_FAVORITE_IDS) await expect(main(page).getByText(nameOf(id), { exact: true })).toHaveCount(0);
 
       // 見出しは名前より後、最初のカードより前
@@ -486,8 +509,8 @@ test.describe("お気に入りの店（US4）", () => {
         await expect(card.getByRole("link", { name: nameOf(id), exact: true })).toHaveAttribute("href", `/izakayas/${id}?locale=${locale}`);
       }
       // ハート（お気に入りのボタン）も、送信のフォームも無い
-      await expect(favoriteCards(page).getByRole("button", { name: TEXTS[locale].favorite, exact: true })).toHaveCount(0);
-      await expect(favoriteCards(page).locator("form")).toHaveCount(0);
+      await expect(favoriteCards(page, locale).getByRole("button", { name: TEXTS[locale].favorite, exact: true })).toHaveCount(0);
+      await expect(favoriteCards(page, locale).locator("form")).toHaveCount(0);
 
       // 店名を押すと、詳細へ移る
       await main(page).getByRole("link", { name: nameOf(15), exact: true }).click();
@@ -517,14 +540,14 @@ test.describe("お気に入りの店（US4）", () => {
     test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await expect(favoriteHeading(page, locale)).toBeVisible();
-      await expect(favoriteCards(page)).toHaveCount(0);
+      await expect(favoriteCards(page, locale)).toHaveCount(0);
       await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toBeVisible();
     });
   }
 
   test("新しい人がお気に入りに入れると、マイページの先頭に出る（一覧のハートから）", async ({ page }, testInfo) => {
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
-    await expect(favoriteCards(page)).toHaveCount(0);
+    await expect(favoriteCards(page, "ja")).toHaveCount(0);
 
     await page.goto(withLocaleParam("/izakayas", "ja"));
     await waitForHydration(page);
@@ -536,7 +559,7 @@ test.describe("お気に入りの店（US4）", () => {
 
     await page.goto(withLocaleParam("/profile", "ja"));
     await waitForHydration(page);
-    await expect(favoriteCards(page).getByRole("heading", { level: 2 })).toHaveText([nameOf(5), nameOf(2)]);
+    await expect(favoriteCards(page, "ja").getByRole("heading", { level: 2 })).toHaveText([nameOf(5), nameOf(2)]);
   });
 
   test("マイページの画面のデータ（/profile.data）に、googleSub と載せていない店が入っていない", async ({ page, context }) => {
@@ -545,5 +568,122 @@ test.describe("お気に入りの店（US4）", () => {
     expect(data).toContain(nameOf(15));
     expect(data).not.toContain(LEGACY_GOOGLE_SUB);
     for (const id of UNLISTED_FAVORITE_IDS) expect(data).not.toContain(nameOf(id));
+  });
+});
+
+// ---- 作成した旅程表（F5 US6。specs/005-plans の spec.md の US6、contracts/screens.md の「マイページ」、FR-023、tasks.md T052） ----
+// 合成のユーザー1（読むだけ）の旅程表は、作った日時の新しい順に 7（公開・店 7 件）・6（非公開・先頭が載せていない店）・3（非公開・名前なし・店なし）・1（公開）。
+// 他人（ユーザー2）の公開中の旅程表 5 は出ない。新しい人は旅程表が無い。
+
+const PLAN_IDS_NEWEST_FIRST = [7, 6, 3, 1];
+const OTHER_USERS_PLAN_IDS = [4, 5];
+const planOf = (id: number) => SYNTHETIC_SEED_DATASET.plans.find((p) => p.id === id)!;
+const placeIdOf = (izakayaId: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === izakayaId)!.placeId!;
+const firstListedIzakayaOf = (planId: number): number | null => {
+  const items = SYNTHETIC_SEED_DATASET.planItems.filter((i) => i.planId === planId).sort((a, b) => a.position - b.position);
+  for (const item of items) {
+    const extra = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === item.izakayaId);
+    if (extra !== undefined && !extra.hidden && extra.placeId) return item.izakayaId;
+  }
+  return null;
+};
+
+function planSection(page: Page, locale: Locale) {
+  return main(page).getByRole("region", { name: TEXTS[locale].planList, exact: true });
+}
+
+function planCards(page: Page, locale: Locale) {
+  return planSection(page, locale).getByRole("article");
+}
+
+/** 旅程表のカードの見出し（名前なしの旅程表は訳語） */
+const planTitle = (locale: Locale, id: number): string => planOf(id).name ?? TEXTS[locale].untitled;
+
+test.describe("作成した旅程表（US6）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 合成のユーザー1は、お気に入りの後に見出し「${TEXTS[locale].planList}」（h2）と、自分の旅程表のカードが新しい順に並ぶ（公開・非公開とも）。他人の公開中は出ない`, async ({ page }) => {
+      const texts = TEXTS[locale];
+      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      await expect(main(page).getByRole("heading", { level: 2, name: texts.planList, exact: true })).toBeVisible();
+      await expect(planCards(page, locale)).toHaveCount(PLAN_IDS_NEWEST_FIRST.length);
+      await expect(planCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(PLAN_IDS_NEWEST_FIRST.map((id) => planTitle(locale, id)));
+      for (const id of OTHER_USERS_PLAN_IDS) await expect(main(page).getByText(planOf(id).name!, { exact: true })).toHaveCount(0);
+      // お気に入りの節のカードは、旅程表のカードを数えない
+      await expect(favoriteCards(page, locale)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
+
+      // 見出しの並び: 名前 → お気に入り → 作成した旅程表 → 「戻る」
+      const order = await page.evaluate(
+        ({ favoriteText, planText, backText }) => {
+          const main = document.querySelector("main")!;
+          const headings = [...main.querySelectorAll("h2")].filter((el) => !el.closest("article"));
+          const favoriteEl = headings.find((el) => el.textContent === favoriteText)!;
+          const planEl = headings.find((el) => el.textContent === planText)!;
+          const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === backText)!;
+          const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+          return { favoriteBeforePlans: follows(favoriteEl, planEl), plansBeforeBack: follows(planEl, backEl), lastFocusable: [...main.querySelectorAll("a, button, input")].at(-1) === backEl };
+        },
+        { favoriteText: texts.favoriteIzakaya, planText: texts.planList, backText: texts.back },
+      );
+      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastFocusable: true });
+    });
+
+    test(`${locale}: カードは「${TEXTS[locale].show}」だけ（「${TEXTS[locale].edit}」「${TEXTS[locale].del}」・フォームが無い）。見出しはリンクにしない。写真の場所は並べた順の載せている店の1件目`, async ({ page }) => {
+      const texts = TEXTS[locale];
+      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      for (const id of PLAN_IDS_NEWEST_FIRST) {
+        const title = planTitle(locale, id);
+        const card = planCards(page, locale).filter({ has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
+        await expect(card).toHaveCount(1);
+        await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
+        await expect(card.getByRole("link", { name: `${texts.show} ${title}`, exact: true })).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+        await expect(card.getByRole("link")).toHaveCount(1);
+        await expect(card.getByRole("button")).toHaveCount(0);
+        await expect(card.getByRole("link", { name: texts.edit })).toHaveCount(0);
+        await expect(card.getByRole("button", { name: texts.del })).toHaveCount(0);
+        await expect(card.locator("form")).toHaveCount(0);
+
+        const cover = firstListedIzakayaOf(id);
+        if (cover === null) {
+          // 載せている店が無い旅程表（名前なしの 3）は、代替の画像
+          await expect(card.getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
+          await expect(card.getByRole("img", { name: texts.photoAlt })).toBeVisible();
+        } else {
+          await expect(card.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(cover));
+        }
+      }
+      // 名前の無い旅程表は「${texts.untitled}」（斜体）で出る
+      await expect(planCards(page, locale).getByRole("heading", { level: 2, name: texts.untitled, exact: true })).toHaveCount(1);
+    });
+
+    test(`${locale}: 旅程表の無い新しい人は、見出し「${TEXTS[locale].planList}」だけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
+      await openProfile(page, locale, uniqueGoogleSub(testInfo));
+      await expect(main(page).getByRole("heading", { level: 2, name: TEXTS[locale].planList, exact: true })).toBeVisible();
+      await expect(planCards(page, locale)).toHaveCount(0);
+      await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toBeVisible();
+    });
+  }
+
+  test("「見る」を押すと、旅程表の詳細へ移る", async ({ page }) => {
+    await loginAs(page, "ja", LEGACY_GOOGLE_SUB, "合成ユーザー1");
+    await page.goto(withLocaleParam("/profile", "ja"));
+    await waitForHydration(page);
+    await planCards(page, "ja").first().getByRole("link", { name: `${TEXTS.ja.show} ${planTitle("ja", 7)}`, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/plans/7" && url.searchParams.get("locale") === "ja");
+  });
+
+  test("画面のデータ（/profile.data）に、自分の旅程表の名前は入り、他人の旅程表の名前・googleSub・持ち主の番号は入らない", async ({ page, context }) => {
+    await loginAs(page, "ja", LEGACY_GOOGLE_SUB, "合成ユーザー1");
+    const data = await (await context.request.get("/profile.data?locale=ja")).text();
+    for (const id of [7, 6, 1]) expect(data).toContain(planOf(id).name!);
+    for (const id of OTHER_USERS_PLAN_IDS) expect(data).not.toContain(planOf(id).name!);
+    expect(data).not.toContain(LEGACY_GOOGLE_SUB);
+    expect(data).not.toContain("userId");
+    expect(data).not.toContain("user_id");
   });
 });

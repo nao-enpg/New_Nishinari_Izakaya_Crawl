@@ -1,12 +1,13 @@
 // 旅程表の読み書き（specs/005-plans の research.md R-02・R-03・R-04・R-11、data-model.md の 3・4、tasks.md T017）。
 // 経路のファイル（app/routes/plans.tsx・plan.tsx）に置かないのは、React Router が、経路のファイルの loader・action 以外の export が `.server` のモジュールに依ると、
-// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。US3 は、店を外す（removePlanItem）・並べ替え（reorderPlanItems）。US4 は、編集の前の確かめ（getOwnPlan）・更新（updatePlan。削除は F2 の plan-deletion.server.ts の deletePlan）。
+// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。US3 は、店を外す（removePlanItem）・並べ替え（reorderPlanItems）。US4 は、編集の前の確かめ（getOwnPlan）・更新（updatePlan。削除は F2 の plan-deletion.server.ts の deletePlan）。US6 は、マイページの一覧（listProfileLists）。
 // - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文（prepare().bind()）で読み書きする。`$transaction`・ネストした書き込みは使わない。値は文に埋め込まない
 // - 文の番号は `?1` から飛ばさずに使う（D1 は、使っていない番号があると引数の数を確かめて失敗する。app/lib/favorites.server.ts の注意）
 // - 持ち主は、呼ぶ側が渡す userId（ログイン中のユーザー。requireUser か userContext の結果）だけ。要求の本文・クエリの値で持ち主を指させない（憲法 III）
 // - 載せている店 = `hidden = 0 AND place_id IS NOT NULL`（app/lib/izakaya-rules.ts の isListed と同じ決まり。C-012・C-019）。載せていない店の place_id は返さない
 // - 0/1 の列（mine・listed・is_public）は数で返るので、ここで真偽に直す
 import { toDbDateTime } from "./db-datetime";
+import { listProfileFavoritesStatement, toProfileFavorites, type ProfileFavorite, type ProfileFavoriteRow } from "./favorites.server";
 import type { PlanFormValue } from "./plans/rules";
 
 /** 旅程表一覧の1行（data-model.md の 4。持ち主の番号は返さない） */
@@ -36,6 +37,14 @@ type PlanItemRow = { id: number; izakaya_id: number; name: string; listed: numbe
 type IdRow = { id: number };
 
 /**
+ * カードの写真の店の place_id を決める副問い合わせ（並べた順で載せている店の1件目。D-016・C-012・C-019）。
+ * 外側の文は、旅程表を `p` の別名で読む。一覧（listPlans）とマイページ（listProfileLists）が同じものを使う（決まりを二重に持たない）
+ */
+const COVER_PLACE_ID_SUBQUERY =
+  `(SELECT i.place_id FROM plan_items pi JOIN izakayas i ON i.id = pi.izakaya_id ` +
+  `WHERE pi.plan_id = p.id AND i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY pi.position, pi.id LIMIT 1)`;
+
+/**
  * 旅程表一覧（R10。FR-001・FR-002）。公開中と、ログイン中なら自分の旅程表を、作った日時の新しい順（同じなら番号の大きい順）に返す。
  * userId が null（未ログイン）なら公開中だけ（どのユーザーにも当たらない番号 0 で比べる。番号は 1 から）。
  * カードの写真の place_id は、同じ文の副問い合わせで決める（並べた順で載せている店の1件目。決まりを二重に持たない）
@@ -44,8 +53,7 @@ export async function listPlans(db: Pick<D1Database, "prepare">, userId: number 
   const result = await db
     .prepare(
       `SELECT p.id, p.name, p.user_id = ?1 AS mine, ` +
-        `(SELECT i.place_id FROM plan_items pi JOIN izakayas i ON i.id = pi.izakaya_id ` +
-        `WHERE pi.plan_id = p.id AND i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY pi.position, pi.id LIMIT 1) AS cover_place_id ` +
+        `${COVER_PLACE_ID_SUBQUERY} AS cover_place_id ` +
         `FROM plans p WHERE p.is_public = 1 OR p.user_id = ?1 ORDER BY p.created_at DESC, p.id DESC`,
     )
     .bind(userId ?? 0)
@@ -213,4 +221,33 @@ export async function updatePlan(
     .bind(planId, userId, value.name, value.isPublic ? 1 : 0, value.description, toDbDateTime(now))
     .run();
   return result.meta.changes > 0;
+}
+
+/** マイページの旅程表の1行（data-model.md の 4。持ち主の番号は返さない） */
+export type ProfilePlan = { id: number; name: string | null; coverPlaceId: string | null };
+
+type ProfilePlanRow = { id: number; name: string | null; cover_place_id: string | null };
+
+/**
+ * マイページの一覧（FR-023。data-model.md の 3「マイページの旅程表」）。お気に入り（F4 の listProfileFavorites と同じ文）と、ログイン中のユーザーの旅程表を、1回の batch() で読む。
+ * 旅程表は、`user_id` が渡した userId のものだけ（公開・非公開とも。他人の公開中は入らない）を、作った日時の新しい順（同じなら番号の大きい順）に返す。
+ * 写真の店の place_id は、一覧と同じ副問い合わせ（COVER_PLACE_ID_SUBQUERY）。番号は ?1 だけを使う（欠番を作らない）
+ */
+export async function listProfileLists(
+  db: Pick<D1Database, "prepare" | "batch">,
+  userId: number,
+): Promise<{ favorites: ProfileFavorite[]; plans: ProfilePlan[] }> {
+  const [favorites, plans] = await db.batch<ProfileFavoriteRow | ProfilePlanRow>([
+    listProfileFavoritesStatement(db, userId),
+    db
+      .prepare(
+        `SELECT p.id, p.name, ${COVER_PLACE_ID_SUBQUERY} AS cover_place_id ` +
+          `FROM plans p WHERE p.user_id = ?1 ORDER BY p.created_at DESC, p.id DESC`,
+      )
+      .bind(userId),
+  ]);
+  return {
+    favorites: toProfileFavorites((favorites?.results ?? []) as ProfileFavoriteRow[]),
+    plans: ((plans?.results ?? []) as ProfilePlanRow[]).map((row) => ({ id: row.id, name: row.name, coverPlaceId: row.cover_place_id })),
+  };
 }

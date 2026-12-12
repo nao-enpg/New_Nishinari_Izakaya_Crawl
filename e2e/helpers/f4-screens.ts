@@ -118,8 +118,9 @@ async function settlePhotos(page: Page, fallback: boolean): Promise<void> {
   if (fallback) {
     await expect(frames.getByRole("img")).toHaveCount(count);
   } else {
-    // 偽の写真の部品は、place_id を文字にした箱を入れる（app/lib/google/maps-loader.e2e.ts）
-    await expect(page.getByTestId("e2e-place-photo")).toHaveCount(count);
+    // 偽の写真の部品は、place_id を文字にした箱を入れる（app/lib/google/maps-loader.e2e.ts）。
+    // place_id の無い枠（載せている店が無い旅程表のカード。F5 のマイページ）は、設定があっても代替の画像で、箱は入らない
+    await expect(page.getByTestId("e2e-place-photo")).toHaveCount(await page.locator('[data-testid="place-photo"][data-place-id]').count());
   }
   await page.evaluate(() => window.scrollTo(0, 0));
 }
@@ -257,7 +258,9 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
       // 合成のユーザー1（読むだけ）。お気に入りは、載せている店が入れた日時の新しい順（e2e/profile.spec.ts の FAVORITE_IDS_NEWEST_FIRST）
       await loginAtTop(page, locale, colorScheme, LEGACY_GOOGLE_SUB, LEGACY_NAME);
       await gotoAndHydrate(page, "/profile", locale);
-      await expect(main(page).getByRole("article")).toHaveCount(4);
+      // お気に入りの節（先頭の section）のカードだけを数える（F5 US6 で、その後に旅程表の節が増えた）。全体は、お気に入り 4 + 旅程表 4（合成のユーザー1。e2e/profile.spec.ts の PLAN_IDS_NEWEST_FIRST）
+      await expect(main(page).getByRole("region").first().getByRole("article")).toHaveCount(4);
+      await expect(main(page).getByRole("article")).toHaveCount(8);
       await settlePhotos(page, fallback);
       break;
     }
