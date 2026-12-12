@@ -118,7 +118,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| F6 の試作と関門1 | Nao → Claude | F6 の plan（[specs/006-opening-hours/plan.md](../specs/006-opening-hours/plan.md)）は 2026-12-12 に書いた。**Nao**: `poc/staging` と `feat/f6-opening-hours` への push を許可する。Claude が `poc/staging` に試作の `/poc/hours` を足したら、「Deploy staging」を `poc/staging` で実行し、スマホとパソコンで P1〜P4 を見比べて選ぶ（[quickstart の 0](../specs/006-opening-hours/quickstart.md)）。見た後に main で出し直す。**Claude**: 結果を S-02 に写し、checklist・tasks・analyze・下書きの PR に進む |
+| F6 の試作と関門1 | Nao → Claude | F6 の plan（[specs/006-opening-hours/plan.md](../specs/006-opening-hours/plan.md)）は 2026-12-12 に書き、独立したレビュー（高 0・中 5・低 9）の指摘を直した。**Nao**: `poc/staging` と `feat/f6-opening-hours` への push を許可する。Claude が `poc/staging` に試作の `/poc/hours` を足したら、「Deploy staging」を `poc/staging` で実行し、スマホとパソコンで P1〜P4 を見比べて選ぶ（営業時間の情報が無い店を必ず1つ含める。[quickstart の 0](../specs/006-opening-hours/quickstart.md)）。見た後に main で出し直す。**Claude**: 結果を S-02 に写し、選んだ形に plan・research・data-model・contracts（A2 なら spec の「写真の場所に」の文も）を直して、直したところだけ独立したレビューを受け、checklist・tasks・analyze・下書きの PR に進む |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
