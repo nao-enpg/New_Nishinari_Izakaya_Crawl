@@ -221,7 +221,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [X] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [X] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
-- [ ] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
+- [X] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
 - [ ] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
 - [ ] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
