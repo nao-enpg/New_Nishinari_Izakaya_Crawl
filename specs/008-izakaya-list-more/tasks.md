@@ -224,7 +224,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [X] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
 - [ ] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
-- [ ] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。
 - [ ] T032 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T033 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
@@ -302,3 +302,14 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - **中**: US3 を US2 の後、US4 を US3 の後にした（同じファイル、1つずつ渡す決まり）。
 - **中**: 撮影（T022）を先、コントラスト（T023）を後にした。F1 の撮影の命令に `@f8` を足す。
 - **低**: 押す前に `waitForHydration`。「進む」・Enter・中ボタン・足したカードのハート・`shown=abc`・`shown=200`・入口の 0 番を足した。近い10件が全店から選ぶことを `shown` なしで確かめる。`parseShown` の引数をそろえた。ボタンはふつうの `<a>`。貼り付くヘッダーに隠れないよう `scroll-margin-top`。
+
+2026-12-12、実装のコードを別のエージェント（Opus）が読んで確かめた（読むだけ）。高 0・中 2・低 6。直したこと:
+
+- **中**: 現在地の取得を待つ間に「次の10件を表示」を押すと、URL の `shown` だけが変わったのに条件の変更とみなし、近い10件を捨てていた。比べる URL から `shown` を除き、近い10件へ移るときは今の URL（`shown` を含む）を使うようにした。E2E を足した（`e2e/izakaya-list-more.spec.ts` の US3 の 2・3）。
+- **中**: 2回押しの決まりの書き方が、`shown` の無い URL（最初の10件）から押す場合にずれていた。contracts/http.md と research.md R-03 を直し、`?locale=ja` から `&shown=30` になる単体テストを足した。
+- **低**: 条件が変わったとき、2回押しの件数とフォーカスの行き先を両方とも捨てる。
+- **低**: quickstart の 6 に、スクリーンリーダー（VoiceOver・NVDA）で件数の読み上げを確かめる行を足した。
+- **低**: Ctrl の E2E で、Shift と中ボタンも新しいページで開き、この一覧の件数が変わらないことを確かめる。
+- **低**: research.md R-03 に、Space では `<a>` が押されないことを書いた。
+- **低**: analytics-location.ts の ALLOWED_KEYS の近くに、画面の中身を変えるクエリを後で足すときはここにも足すこと（足さないと page_view が出ない）を書いた。
+- **低**: 10 件という数を `LIST_MORE_STEP` 1つにまとめた。

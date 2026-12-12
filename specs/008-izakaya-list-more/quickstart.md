@@ -61,4 +61,5 @@ SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots pnpm screenshots --grep 
 ## 6. マージの後（staging。Nao）
 
 - 実機（iPhone の Safari、Android の Chrome）で、「次の10件を表示」、詳細から「戻る」で位置と件数が戻ること、読み直し、言語の切り替え。
+- 読み上げ（iPhone の VoiceOver。できれば NVDA も）で、押した後に件数の文の変化（「25件中20件を表示」など）が読まれること。フォーカスの移動の読み上げに飲まれて読まれなければ、フォーカスを1フレーム遅らせる修正の PR を出す（コードのレビューの低-2）。
 - F4 の S-08 と同じ基準で CPU を測る（1102 が0件、中央値 5ms 以下）。

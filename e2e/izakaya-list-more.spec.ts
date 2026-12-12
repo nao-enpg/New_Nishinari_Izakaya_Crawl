@@ -374,7 +374,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     expect(new URL(page.url()).search).toBe("?locale=ja&shown=20");
   });
 
-  test("Ctrl（macOS は ⌘）を押しながら押すと、新しいページで shown=20 と # 付きの URL が開き、元のページは変わらない。中ボタンの押下も止めない", async ({ page, context }) => {
+  test("Ctrl（macOS は ⌘）を押しながら押すと、新しいページで shown=20 と # 付きの URL が開き、元のページは変わらない。Shift と中ボタンの押下も止めない", async ({ page, context }) => {
     await openList(page);
     const urlBefore = page.url();
     const button = moreButton(page, TEXTS.ja.showMore);
@@ -387,6 +387,12 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await expect(cardHeadings(opened)).toHaveCount(20);
     await opened.close();
     // 元のページは 10 件のまま
+    expect(page.url()).toBe(urlBefore);
+    await expectCards(page, FIRST_10);
+
+    // Shift を押しながら押すと、新しい窓で開く（既定の動きを止めない。元のページは変わらない）
+    const [shiftOpened] = await Promise.all([context.waitForEvent("page"), button.click({ modifiers: ["Shift"] })]);
+    await shiftOpened.close();
     expect(page.url()).toBe(urlBefore);
     await expectCards(page, FIRST_10);
 
@@ -960,5 +966,34 @@ test.describe("近い10件は、出している件数によらず全店から選
     await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toBeVisible();
     await expectMarkers(page, LISTED_IDS);
     expect((await googleMaps(page)).maps).toBe(1);
+  });
+
+  test("現在地の取得を待つ間に「次の10件を表示」を押しても、取れた後に近い10件が出る（shown だけが変わった URL は、条件の変更とみなさない）。「戻る」で shown=20 の20件", async ({ page, context }) => {
+    await allowGeolocation(context);
+    // getCurrentPosition を 2 秒遅らせる（F4 の e2e/nearby.spec.ts の delayGeolocation と同じやり方）
+    await page.addInitScript(() => {
+      const geolocation = navigator.geolocation;
+      const original = geolocation.getCurrentPosition.bind(geolocation);
+      geolocation.getCurrentPosition = (success, failure, options) => {
+        setTimeout(() => original(success, failure, options), 2000);
+      };
+    });
+    await openList(page);
+
+    await nearbyButton(page).click();
+    await moreButton(page, TEXTS.ja.showMore).click();
+    await expectCards(page, FIRST_20);
+    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+
+    // 取れた後: 全店から選んだ近い10件（押した件数の URL のまま）
+    await expectCards(page, NEAREST_ALL);
+    await expect(shownCount(page)).toHaveCount(0);
+    await expect(anyMoreButton(page)).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expectCards(page, FIRST_20);
+    await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
   });
 });

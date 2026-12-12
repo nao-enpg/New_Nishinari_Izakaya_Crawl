@@ -1,8 +1,9 @@
 // 一覧の段階表示の件数の決まり（specs/008-izakaya-list-more の data-model.md の 2、research.md S-03・R-03、spec の FR-002）。
 // 純粋な関数だけ。サーバーの描画とブラウザの両方で使う。
 
-/** 押すたびに足す件数 */
-const STEP = 10;
+/** 押すたびに足す件数（一覧の部品・件数の文とボタンの部品もこれを使う） */
+export const LIST_MORE_STEP = 10;
+const STEP = LIST_MORE_STEP;
 
 export type ListMoreState = {
   /** 出すカードの数（min(shown, total)） */

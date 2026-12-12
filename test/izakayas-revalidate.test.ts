@@ -41,9 +41,13 @@ describe.each(targets)("%s の shouldRevalidate（F8。shown だけが変わっ�
     expect(shouldRevalidate(args(current, next, false))).toBe(false);
   });
 
-  it("描画の前の2回目の押下（同じ URL への移動）も、defaultShouldRevalidate が false なら false", () => {
+  it("描画の前の2回目の押下（古い location から、頼んだ件数 + 10 の URL への移動）も、defaultShouldRevalidate が false なら false", () => {
+    expect(shouldRevalidate(args("/izakayas?locale=ja", "/izakayas?locale=ja&shown=30", false))).toBe(false);
+    expect(shouldRevalidate(args("/izakayas?shown=20", "/izakayas?shown=30", false))).toBe(false);
+  });
+
+  it("同じ URL への移動も、defaultShouldRevalidate が false なら false", () => {
     expect(shouldRevalidate(args("/izakayas?locale=ja&shown=20", "/izakayas?locale=ja&shown=20", false))).toBe(false);
-    expect(shouldRevalidate(args("/izakayas?shown=30", "/izakayas?shown=30", false))).toBe(false);
   });
 });
 

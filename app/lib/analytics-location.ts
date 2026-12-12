@@ -4,6 +4,7 @@
 // F8（specs/008-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、この絞った URL が
 // 前に送ったものから変わったときだけ送る（shouldSendPageView）。shown は許可リストに無いので、「次の10件を表示」では送らない。
 
+// 画面の中身を変えるクエリを後で足すときは、ここにも足す（足さないと、そのクエリだけが変わる移動で page_view が出なくなる。F8 の R-06）
 const ALLOWED_KEYS = new Set(["locale", "q[name_cont]", "q[tags_id_all][]"]);
 
 function isAllowed(segment: string): boolean {

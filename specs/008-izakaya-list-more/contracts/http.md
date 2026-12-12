@@ -29,5 +29,5 @@ F4 の `specs/004-izakaya/contracts/http.md` の R05 に、`shown` を足す。�
 ## loader を呼ばない仕組み（S-01）
 
 - 押下の `navigate` に `defaultShouldRevalidate: false` を渡す（F4 の近い10件と同じ）。root と一覧の `shouldRevalidate` は、どちらも最後に `defaultShouldRevalidate` を返すので、`false` になる。**root と一覧の `shouldRevalidate` は変えない**。
-- 同じ URL への2回目の押下（描画の前に押した場合）も、同じ指定なので loader を呼ばない。描画の前の2回目の押下は、1回目で頼んだ件数から10件を足す（spec の Edge Cases、research.md R-03、contracts/screens.md）。
+- 描画の前の2回目の押下は、1回目で頼んだ件数から10件を足した URL（例: `?locale=ja` から `?locale=ja&shown=30`）に移る。これも同じ指定なので loader を呼ばない（spec の Edge Cases、research.md R-03、contracts/screens.md）。
 - 押した後にログアウトしていた等で root の値が古くなっても、次の移動で読み直す。押下はサーバーの値を変えない。

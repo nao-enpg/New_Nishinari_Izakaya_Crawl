@@ -11,10 +11,8 @@ import type { MouseEvent } from "react";
 import { Button } from "~/components/ui/button";
 import { useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
-import type { ListMoreState } from "~/lib/izakaya-list-more";
+import { LIST_MORE_STEP as STEP, type ListMoreState } from "~/lib/izakaya-list-more";
 
-/** 押すたびに足す件数（これ以上残っていれば「次の10件を表示」） */
-const STEP = 10;
 
 export type IzakayaListMoreProps = {
   /** 条件に合う店の数 */

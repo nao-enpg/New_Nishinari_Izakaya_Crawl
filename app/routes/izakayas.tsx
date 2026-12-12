@@ -46,7 +46,7 @@ import { useClientFlash } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
-import { listMoreState } from "~/lib/izakaya-list-more";
+import { LIST_MORE_STEP as SHOW_MORE_STEP, listMoreState } from "~/lib/izakaya-list-more";
 import { izakayasHref, izakayasMoreHref, parseIzakayaSearch, parseShown, toggleTag, withoutShown, withShown } from "~/lib/izakaya-search";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { cn } from "~/lib/utils";
@@ -70,8 +70,6 @@ export function shouldRevalidate({ currentUrl, nextUrl, formMethod, formAction, 
 
 /** 近い順に出す件数 */
 const NEARBY_COUNT = 10;
-/** 押すたびに足す件数（F8） */
-const SHOW_MORE_STEP = 10;
 /** 一覧のカードの id（`<article id>`。「次の10件を表示」の # と、押した後のフォーカスの先） */
 const cardAnchorId = (id: number): string => `izakaya-${id}`;
 /** 現在地の取り方（contracts/google.md の「位置情報」。research.md R-04） */
@@ -117,8 +115,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const visibleCount = listMore?.visible ?? 0;
   // カードにする店。近い10件のときはその10件、ほかは表示順の先頭から出す件数まで（key は店の番号なので、足しても前のカードは作り直さない）
   const visibleShops = useMemo(() => nearbyShops ?? shops.slice(0, visibleCount), [nearbyShops, shops, visibleCount]);
-  // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない
-  const latest = useRef({ mounted: false, path: location.pathname + location.search });
+  // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない。出す件数 shown だけの違い（取っている間の「次の10件を表示」）は、条件の変更とみなさない（F8。FR-010）
+  const latest = useRef({ mounted: false, path: location.pathname + withoutShown(location.search), search: location.search });
   useEffect(() => {
     latest.current.mounted = true;
     return () => {
@@ -126,7 +124,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     };
   }, []);
   useEffect(() => {
-    latest.current.path = location.pathname + location.search;
+    latest.current.path = location.pathname + withoutShown(location.search);
+    latest.current.search = location.search;
   }, [location.pathname, location.search]);
 
   function showNearby() {
@@ -135,16 +134,16 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
     }
-    const startPath = location.pathname + location.search;
+    const startPath = location.pathname + withoutShown(location.search);
     const pathname = location.pathname;
-    const search = location.search;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
         if (!latest.current.mounted || latest.current.path !== startPath) return;
         positionRef.current = { lat: position.coords.latitude, lng: position.coords.longitude };
-        void navigate({ pathname, search }, { state: { nearby: true }, defaultShouldRevalidate: false });
+        // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）
+        void navigate({ pathname, search: latest.current.search }, { state: { nearby: true }, defaultShouldRevalidate: false });
       },
       () => {
         setLocating(false);
@@ -167,10 +166,17 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const requestedShownRef = useRef<{ rest: string; shown: number } | null>(null);
   // 最後の押下で足した最初の店の番号。そのカードが出た後に、見出しのリンクへフォーカスを移す
   const focusShopRef = useRef<number | null>(null);
-  // URL の shown が頼んだ件数に追いついた・条件が変わったら、頼んだ件数を空にする
+  // URL の shown が頼んだ件数に追いついた・条件が変わったら、頼んだ件数を空にする。条件が変わったときは、フォーカスの先も空にする
+  // （後の検索の結果にその店が入っても、フォーカスを急に動かさない）
   useEffect(() => {
     const requested = requestedShownRef.current;
-    if (requested !== null && (requested.rest !== withoutShown(location.search) || shown >= requested.shown)) requestedShownRef.current = null;
+    if (requested === null) return;
+    if (requested.rest !== withoutShown(location.search)) {
+      requestedShownRef.current = null;
+      focusShopRef.current = null;
+    } else if (shown >= requested.shown) {
+      requestedShownRef.current = null;
+    }
   }, [location.search, shown]);
   useEffect(() => {
     const id = focusShopRef.current;
