@@ -330,8 +330,10 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 - [X] T063 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認〈すべての書く文〉・Cookie・ログに出す値・許可した項目だけを読むこと・並べ替えの失敗の扱い・dnd-kit の読み上げと入れ子・偽の Google の混入・写真の部品の作る時期）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T064 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
   - 2026-12-12（3a87019。Node 26.14.0）: 全部通った。マイグレーションの検査 6 項目、Vitest 1775 件と 493 件、ビルドの出力の検査（本番用・E2E 用の両方）、E2E 587 件。
-- [ ] T065 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [X] T065 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+  - 2026-12-12: 3a87019 で実行 48950497748。`check`・`e2e`・`legacy-sql` の3つとも成功。PR の本文の A に書いた。
 - [ ] T066 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+  - 2026-12-12 の1回目: 残りが1件（FR-016 の一部。独立したレビューの中-1）。Phase 11 の T075 に足した。直し方は関門2で Nao が決める。T075 を済ませてから、もう一度回す。
 - [ ] T067 （Nao）関門2: 下書きの PR で、画面の撮影と T013 の文案と T032・T074 の CPU の結果（と C-024）を見て承認し、PR を Ready にしてマージする。
 
 ---
