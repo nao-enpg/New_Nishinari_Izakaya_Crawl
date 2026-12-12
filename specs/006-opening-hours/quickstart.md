@@ -43,8 +43,8 @@ node scripts/check-build-artifacts.ts --expect-present
 - 詳細だけに `gmp-place-opening-hours` を持つ部品がある。詳細以外の画面には無く、`gmp-place-details` も作らない（FR-010）。詳細の `gmp-place-details-compact` は0。
 - 詳細で、部品が失敗したとき（`photo-error`・`fail`）、写真の場所は代替の画像になり（営業時間も出ない）、店名・タグ・3つのボタン・紹介文が出る。知らせは出ない（FR-005）。
 - どの画面でも、`gmp-place-details-compact` の直下に `gmp-place-opening-hours` が無い。
-- 詳細の写真の枠の中が、Google の要素（`gmp-` で始まる要素）と偽の箱だけで、自前の文言や要素が無い（US1 の3・4）。
-- 詳細を開いて部品ができた後に、`localStorage`・`sessionStorage` に、E2E の指示（`e2e.` で始まるキー）とアプリが今まで使っているキーのほかに、何も無い（SC-005）。
+- 写真の場所の中が、自前の枠の div 1つと、Google の要素（`gmp-` で始まる要素とその子孫）と偽の箱だけで、自前の文言や要素が無い（詳細は US1 の3・4、カードは US1 の3）。
+- 詳細を開いて部品ができた後に、`localStorage`・`sessionStorage` のキーが、E2E の指示（`e2e.` で始まるキー）だけ（SC-005）。最初に開いたページで、移動や読み込み直しの前に確かめる（アプリが今まで使っているキーのうち、`ScrollRestoration` の `react-router-scroll-positions` はページを離れるときに `sessionStorage` に書かれ、ログインの途中の `firebase:` で始まる値はログインのときだけ書かれる）。
 - 日本語と英語で同じ。言語を切り替えると、詳細を読み込み直して部品を作り直す（US1 の6）。
 - 一覧のスクロールの前に作る部品の数（スマホ 4・パソコン 12 以下）は、今までどおり。
 - Google の3つのホストへの要求が0件。
