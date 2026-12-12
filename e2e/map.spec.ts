@@ -31,6 +31,8 @@ const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
 const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+/** 一覧を開いたときにカードで出る、表示順の先頭10件（F8 の段階表示。specs/006-izakaya-list-more の FR-001）。ピンは、これによらず全店（FR-009） */
+const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
 
 /** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
 const hasValidLocation = (id: number): boolean => {
@@ -212,7 +214,7 @@ test.describe("結果が変わったとき", () => {
     expect((await google(page)).maps).toBe(1);
 
     await page.getByRole("link", { name: "絞り込み解除", exact: true }).click();
-    await expect(cardHeadings(page)).toHaveText(LISTED_IDS.map(nameOf));
+    await expect(cardHeadings(page)).toHaveText(FIRST_PAGE_IDS.map(nameOf));
     await expectMarkers(page, LISTED_IDS);
     const record = await google(page);
     expect(record.maps).toBe(1);
@@ -285,7 +287,7 @@ test.describe("読み込みに失敗したとき", () => {
     await expect(page.getByTestId("e2e-map")).toHaveCount(0);
     expect((await google(page)).maps).toBe(0);
     // 一覧とボタンは使える
-    await expect(cardHeadings(page)).toHaveText(LISTED_IDS.map(nameOf));
+    await expect(cardHeadings(page)).toHaveText(FIRST_PAGE_IDS.map(nameOf));
     await expect(mapButton(page, "ja", "hide")).toBeEnabled();
     await page.getByTestId("tag-search").locator("summary").click();
     await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();

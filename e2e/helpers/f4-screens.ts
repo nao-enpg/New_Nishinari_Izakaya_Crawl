@@ -64,6 +64,8 @@ const DATASET = SYNTHETIC_SEED_DATASET;
 const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
   .map((e) => e.izakayaId)
   .sort((a, b) => a - b);
+/** 一覧を開いたときに出るカードの数（F8 の段階表示で、表示順の先頭10件まで。specs/006-izakaya-list-more の FR-001） */
+const FIRST_PAGE_COUNT = Math.min(10, LISTED_IDS.length);
 const shopOf = (id: number) => DATASET.izakayas.find((i) => i.id === id)!;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
 const tagNamesOf = (id: number): string[] => tagIdsOf(id).map((tagId) => DATASET.tags.find((t) => t.id === tagId)!.name);
@@ -173,7 +175,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
     case "list": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
-      await expect(main(page).getByRole("article")).toHaveCount(LISTED_IDS.length);
+      await expect(main(page).getByRole("article")).toHaveCount(FIRST_PAGE_COUNT);
       await settlePhotos(page, fallback);
       break;
     }
@@ -199,7 +201,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
     case "list-logged-in": {
       await loginAtTop(page, locale, colorScheme, googleSub, SYNTHETIC_NAME[locale]);
       await gotoAndHydrate(page, "/izakayas", locale);
-      await expect(main(page).getByRole("article")).toHaveCount(LISTED_IDS.length);
+      await expect(main(page).getByRole("article")).toHaveCount(FIRST_PAGE_COUNT);
       await pressFirstHearts(page, locale);
       await settlePhotos(page, fallback);
       break;

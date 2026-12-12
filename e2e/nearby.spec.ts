@@ -54,6 +54,8 @@ const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
 const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/006-izakaya-list-more の FR-001）。近い10件は、これによらず全店から選ぶ */
+const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
 
 /** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
 const hasValidLocation = (id: number): boolean => {
@@ -252,7 +254,7 @@ test.describe("近い10件を出す", () => {
     await allowGeolocation(context);
     await delayGeolocation(page, 600);
     await openList(page);
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
 
     await nearbyButton(page).click();
     await expect(nearbyButton(page)).toHaveAttribute("aria-busy", "true");
@@ -309,7 +311,7 @@ test.describe("座標を外に出さない", () => {
     await allowGeolocation(context);
     const recorded = record(page);
     await openList(page);
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
     const urlBefore = page.url();
     const pageViewsBefore = await countPageViews(page);
     // 押す前の要求（写真のための読み込みなど）が落ち着くのを待ってから、記録を空にする
@@ -408,7 +410,7 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await pressNearby(page, nearestIds(LISTED_IDS));
     await page.reload();
     await waitForHydration(page);
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
     await expectNoStoredCoordinates(page, context, true);
   });
 });
@@ -416,8 +418,8 @@ test.describe("条件の変更・戻る・読み直し", () => {
 // ---- ハート（ログイン中）と「戻る」 ----------------------------------------------------------------
 
 test.describe("ハートの状態は、近い10件を出して「戻る」でも、最後の応答のまま", () => {
-  /** 近い10件に入らない載せている店（座標が無い・古い店か、遠い店） */
-  const OUTSIDE_ID = LISTED_IDS.find((id) => !nearestIds(LISTED_IDS).includes(id))!;
+  /** 近い10件に入らない載せている店（座標が無い・古い店か、遠い店）。最初の10件の中から選ぶ（ハートを押すため。F8） */
+  const OUTSIDE_ID = FIRST_PAGE_IDS.find((id) => !nearestIds(LISTED_IDS).includes(id))!;
   const heartOf = (page: Page, id: number) =>
     page.getByRole("article", { name: nameOf(id), exact: true }).getByRole("button", { name: "お気に入り", exact: true });
 
@@ -443,7 +445,7 @@ test.describe("ハートの状態は、近い10件を出して「戻る」でも
     await pressNearby(page, nearestIds(LISTED_IDS));
     await expect(page.getByRole("article", { name: nameOf(OUTSIDE_ID), exact: true })).toHaveCount(0);
     await page.goBack();
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
     await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -462,7 +464,7 @@ test.describe("ハートの状態は、近い10件を出して「戻る」でも
 
     await pressNearby(page, nearestIds(LISTED_IDS));
     await page.goBack();
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
     await expect(heartOf(page, OUTSIDE_ID)).toHaveAttribute("aria-pressed", "false");
 
     // 古い番号で解除を送らない（登録の送信になり、入る）
@@ -489,7 +491,7 @@ test.describe("地図を開いているとき", () => {
     expect((await google(page)).maps).toBe(1);
 
     await page.goBack();
-    await expectCards(page, LISTED_IDS);
+    await expectCards(page, FIRST_PAGE_IDS);
     await expectMarkers(page, LISTED_IDS);
     expect((await google(page)).maps).toBe(1);
   });
@@ -511,7 +513,7 @@ for (const locale of ["ja", "en"] as const) {
     test("位置情報の権限が無い（拒否される）と、geolocation_failed の警告が出て、ページは移らず、一覧もそのまま", async ({ page }) => {
       // grantPermissions を呼ばない（Chromium は拒否として失敗を返す）
       await openList(page, [], locale);
-      await expectCards(page, LISTED_IDS);
+      await expectCards(page, FIRST_PAGE_IDS);
       const urlBefore = page.url();
       const historyBefore = await page.evaluate(() => window.history.length);
       await page.evaluate(() => {
@@ -523,7 +525,7 @@ for (const locale of ["ja", "en"] as const) {
       expect(page.url()).toBe(urlBefore);
       expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
       expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
-      await expectCards(page, LISTED_IDS);
+      await expectCards(page, FIRST_PAGE_IDS);
       await expect(nearbyButton(page, locale)).not.toHaveAttribute("aria-busy", "true");
       await expect(nearbyButton(page, locale)).toBeEnabled();
     });
@@ -541,7 +543,7 @@ for (const locale of ["ja", "en"] as const) {
       await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].unsupported })).toBeVisible();
       expect(page.url()).toBe(urlBefore);
       expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
-      await expectCards(page, LISTED_IDS);
+      await expectCards(page, FIRST_PAGE_IDS);
       await expect(nearbyButton(page, locale)).not.toHaveAttribute("aria-busy", "true");
     });
   });

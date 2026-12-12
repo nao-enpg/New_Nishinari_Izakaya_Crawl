@@ -5,11 +5,14 @@
 // - 差し込み口（action。ハート〈F4 US3〉と旅程表の「追加」〈F5 US2〉）。ReactNode のほか、見出しの id を受けて作る関数も渡せる（「追加」の読み上げの名前が、見出しを指すため）。
 //   一覧に固有の値（loader の形・条件）には依存しない
 // 一覧の中の移動で写真の要素を作り直さないよう、呼ぶ側でカードの key を店の番号にする。
+// - 任意の anchorId（F8。specs/006-izakaya-list-more の data-model.md の 4）: 一覧のカードだけが渡す。`<article id>` にし、「次の10件を表示」の # と
+//   押した後のフォーカスの先に使う。貼り付くヘッダー（site-header.tsx の sticky）に隠れないよう scroll-margin-top を付ける。マイページのカードは渡さない
 import { useId, type ReactNode } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
 import { useLocale } from "~/i18n";
+import { cn } from "~/lib/utils";
 
 export type IzakayaCardProps = {
   id: number;
@@ -23,16 +26,23 @@ export type IzakayaCardProps = {
   maps: { browserKey: string } | null;
   /** 差し込み口（ハート・旅程表のプルダウン）。無ければ何も出さない。関数なら、カードの見出しの id を渡して呼ぶ */
   action?: ReactNode | ((headingId: string) => ReactNode);
+  /** `<article>` の id（一覧のカードだけ。`izakaya-<番号>`）。付けたときは scroll-margin-top も付ける */
+  anchorId?: string;
 };
 
-export function IzakayaCard({ id, name, placeId, tags, maps, action }: IzakayaCardProps) {
+export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }: IzakayaCardProps) {
   const headingId = useId();
   const locale = useLocale();
   // 店名とタグ名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
   const detailPath = `/izakayas/${id}`;
   return (
-    <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-sm">
+    <article
+      id={anchorId}
+      aria-labelledby={headingId}
+      // ヘッダーの高さ（最小 3.5rem と余白）より大きい余白を、# とフォーカスで動いたときの上に取る
+      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-sm", anchorId !== undefined && "scroll-mt-24")}
+    >
       <h2 id={headingId} className="text-lg leading-snug font-bold break-words">
         <LocaleLink
           to={detailPath}

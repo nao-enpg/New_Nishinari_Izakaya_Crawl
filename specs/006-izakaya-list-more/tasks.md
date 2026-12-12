@@ -109,7 +109,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T007 [US1] E2E `e2e/izakaya-list-more.spec.ts`（新しい。spec の US1 の 1〜6、FR-001〜FR-003・FR-005・FR-006・FR-013〜FR-015、SC-001・SC-004・SC-005、contracts/screens.md）:
+- [X] T007 [US1] E2E `e2e/izakaya-list-more.spec.ts`（新しい。spec の US1 の 1〜6、FR-001〜FR-003・FR-005・FR-006・FR-013〜FR-015、SC-001・SC-004・SC-005、contracts/screens.md）:
   - 開くと番号 1・2・4・5・6・9〜13 の10件、件数の文「25件中10件を表示」、ボタン「次の10件を表示」。サーバーの HTML のカードも10件（`request` で取った本文を数える）。
   - 押すと 14〜23 が下に足され、URL が `shown=20`（`#` なし）、`history.length` が変わらない、`.data` の要求が無い、件数の文が「25件中20件を表示」、ボタンが「残りの5件を表示」、`window.scrollY` が 0 に戻らない。前の10件の `<article>` と写真の要素が同じ要素のまま（押す前に印の属性を付けて確かめる）。ハートの最後の応答（F4 の E2E の形）が残る。
   - 押した後のフォーカスが番号 14 のカードの見出しのリンク。件数の文が `role="status"`。
@@ -128,16 +128,16 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] カードに任意の `anchorId` を足す `app/components/izakaya-card.tsx`（`<article id>` と、貼り付くヘッダーに隠れないための `scroll-margin-top`。data-model.md の 4。マイページのカードは渡さない）。
-- [ ] T009 [P] [US1] 件数の文とボタンの部品 `app/components/izakaya-list-more.tsx`（新しい。contracts/screens.md の「件数の文とボタン」）と、辞書のキー `izakayas.index.show_more`・`show_remaining`・`shown_count` を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す（data-model.md の 5。`fillMessage` で差し込む）。押下の扱いは T010 から受け取る（部品はリンクを描くだけ）。リンクは React Router の `<Link>` でなく、ふつうの `<a>`（research.md R-03）。
-- [ ] T010 [US1] 一覧の部品を直す `app/routes/izakayas.tsx`（research.md R-02・R-03）:
+- [X] T008 [P] [US1] カードに任意の `anchorId` を足す `app/components/izakaya-card.tsx`（`<article id>` と、貼り付くヘッダーに隠れないための `scroll-margin-top`。data-model.md の 4。マイページのカードは渡さない）。
+- [X] T009 [P] [US1] 件数の文とボタンの部品 `app/components/izakaya-list-more.tsx`（新しい。contracts/screens.md の「件数の文とボタン」）と、辞書のキー `izakayas.index.show_more`・`show_remaining`・`shown_count` を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す（data-model.md の 5。`fillMessage` で差し込む）。押下の扱いは T010 から受け取る（部品はリンクを描くだけ）。リンクは React Router の `<Link>` でなく、ふつうの `<a>`（research.md R-03）。
+- [X] T010 [US1] 一覧の部品を直す `app/routes/izakayas.tsx`（research.md R-02・R-03）:
   - `useLocation().search` から `parseShown`。近い10件でないとき、カードは `shops.slice(0, visible)`。
   - 近い10件でないとき、カードの並びの直後に T009 の部品（`listMoreState`）。
   - 押下: 修飾キー・中ボタンでなければ `preventDefault` し、`navigate(withShown(今の search, 次の件数), { replace: true, preventScrollReset: true, defaultShouldRevalidate: false })`。次の件数は「頼んだ件数」の `useRef`（無ければ今出している件数）+ 10。`location.search` の `shown` が頼んだ件数に追いついたら ref を空にする（research.md R-03）。
   - フォーカス: 最後の押下で足した最初の店の番号を `useRef` に持ち、その店のカードが出た後の `useEffect` で見出しのリンクに `focus()`。移したら ref を空にする。
   - 地図のピン: 近い10件でないときは `useMemo(() => toMapMarkers(shops), [shops])`（全店。出す件数に頼らない）。近い10件のときは今のまま（research.md R-02。今は `visibleShops` から作っているので、カードを切ると同時に直さないと `e2e/map.spec.ts` の `expectMarkers(page, LISTED_IDS)` が落ちる）。
   - `shouldRevalidate` と loader は変えない。
-- [ ] T011 [US1] 全店が1ページに出ることを前提にしていた E2E を直す（research.md R-10）。まず `e2e/` の全体で `expectCards(page, LISTED_IDS)`・`LISTED_IDS.length`・カードと写真の要素の数を grep し、残らず直す。見つかっている箇所: `e2e/izakayas.spec.ts`（102・172・239 行のあたり、写真の要素の数、JavaScript を止めたとき、許可していないパラメータ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492・514・526・544 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたりの `toHaveCount(LISTED_IDS.length)`）。確かめたいことを変えずに、最初の10件か、`shown=30` で全店を開く形にする。**地図のピンの確かめ（`expectMarkers(page, LISTED_IDS)`）は直さない**（ピンは全店のまま。T010）。直したファイルの E2E を流す。
+- [X] T011 [US1] 全店が1ページに出ることを前提にしていた E2E を直す（research.md R-10）。まず `e2e/` の全体で `expectCards(page, LISTED_IDS)`・`LISTED_IDS.length`・カードと写真の要素の数を grep し、残らず直す。見つかっている箇所: `e2e/izakayas.spec.ts`（102・172・239 行のあたり、写真の要素の数、JavaScript を止めたとき、許可していないパラメータ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492・514・526・544 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたりの `toHaveCount(LISTED_IDS.length)`）。確かめたいことを変えずに、最初の10件か、`shown=30` で全店を開く形にする。**地図のピンの確かめ（`expectMarkers(page, LISTED_IDS)`）は直さない**（ピンは全店のまま。T010）。直したファイルの E2E を流す。
 - [ ] T012 [US1] T007 と T011 の E2E を流し、通ることを確かめる。`pnpm test` も通ること。
 
 **Checkpoint**: US1 だけで、写真の部品の件数が10件に収まる（MVP）。
