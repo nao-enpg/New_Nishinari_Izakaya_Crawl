@@ -220,10 +220,11 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [X] T023 `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライト／ダーク × 日本語／英語で足す（C-008 の 4.5:1。research.md R-10。T022 の部品を使う）。
 - [X] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
   - 記録（2026-12-12）: 24 枚（3 画面 × pc・sp × ja・en × light・dark）を撮った。代表の 6 枚を見て、崩れ・重なり・文字のはみ出しは無く、件数の文とボタン（「次の10件を表示」「残りの5件を表示」、全件では無し）も正しい。`ChIJ|AIza|@gmail` の形は画像のバイト列に無い（JPEG なので文字列の検索は参考）。カードの空白は合成データの写真・営業中・帰属の部品の文字。
+  - 確認（2026-12-12、Opus）: 24 枚すべてを見た（パソコンは画面ごと、スマホは上・件数の文とボタンの周り・全件の画像の全体）。崩れ・重なり・はみ出しは無く、件数の文とボタンの文字は日本語・英語とも正しく、ライトとダークで読める。店名と place_id は合成の値だけ。
 - [X] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [X] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
 - [X] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
-- [ ] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
+- [X] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
 - [X] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。
