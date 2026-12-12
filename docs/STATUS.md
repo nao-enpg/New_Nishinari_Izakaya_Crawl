@@ -127,7 +127,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
 | F8 の staging の残り | Nao → Claude | **Nao**: staging の居酒屋一覧の CPU を、F4 の S-08 と同じ基準（1102 が0件、中央値 5ms 以下）で見て、結果を伝える。**Claude**: [staging-checks.md](staging-checks.md) の F8 の 6 に書き、[tasks](../specs/008-izakaya-list-more/tasks.md) の T035・T036 に印を付ける。ほかの確かめ（実機の操作・読み上げ・写真の部品の数）は 2026-12-12 に合格した |
-| F7 の関門1 | Nao → Claude | F7（エラーの知らせ）は 2026-12-13 に specify・clarify（5問）・plan（独立したレビューを反映）・checklist・tasks（独立したレビューを反映）・analyze（CRITICAL 0・HIGH 0）まで済んだ。同じ日に Nao が S-01〜S-04 を承認し（4つともおすすめ。差分台帳 v0.23 に写した。T001）、ブランチ `feat/f7-error-notices` を push して下書きの PR を開いた。次は、Nao が PR の本文で `checklists/review.md` の 21 項目に印を付ける。その後、tasks の T002 から始める（Node 26 と依存を入れるのも Nao の許可が要る。T002） |
+| F7 の実装 | Claude | F7（エラーの知らせ）は 2026-12-13 に specify・clarify（5問）・plan（独立したレビューを反映）・checklist・tasks（独立したレビューを反映）・analyze（CRITICAL 0・HIGH 0）まで済んだ。同じ日に Nao が S-01〜S-04 を承認し（4つともおすすめ。差分台帳 v0.23 に写した。T001）、ブランチ `feat/f7-error-notices` を push して下書きの PR を開いた。同じ日に、チェックリストの 21 項目を Nao が承認し（今回に限り Claude が代理で印を付けた）、関門1を通った（下書きの PR #35）。次は、新しいセッションで tasks の T002 から実装を始める（Node 26 と依存を入れることは Nao が許可済み） |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |

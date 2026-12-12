@@ -15,9 +15,9 @@ description: "Task list for F7 エラーの知らせ"
 
 > **始める条件（憲法の関門1）**
 >
-> - **まだ**:
->   - Nao が下書きの PR の本文で `checklists/review.md` の 21 項目に印を付ける。
+> - **関門1は 2026-12-13 に通った。**
 > - **済み**:
+>   - チェックリスト（`checklists/review.md`）の 21 項目: 2026-12-13 Nao がチャットで承認し、今回に限り Claude が代理で印を付けた（PR #35）。
 >   - 2026-12-13 Nao が plan の選択 **S-01〜S-04** を承認した（4つともおすすめ）。差分台帳 v0.23 の C-026〜C-028 と spec の Assumptions・FR-007 に写した（T001）。
 >   - `/speckit-analyze`（2026-12-13）: CRITICAL 0・HIGH 0・MEDIUM 2・LOW 3。MEDIUM の1つ（plan の部品の置き場所の古い書き方）と LOW 3 を直した。残りの MEDIUM（spec の FR-007 に S-04 がまだ無い）は、関門1の承認の後に T001 で spec に写した。
 >   - tasks は、設計に関わっていない Opus のサブエージェントのレビュー（高 5・中 8・低 5）を受けて、全部を反映した（この文書の最後）。
