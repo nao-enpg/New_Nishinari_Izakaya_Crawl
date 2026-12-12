@@ -18,11 +18,11 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 > - **済み**:
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 4・低 6）を受けて、全部を反映した（research.md の最後）。
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 5・低 5）を受けて、全部を反映した（この文書の最後）。
+>   - `/speckit-analyze`（2026-12-12）: CRITICAL 0・HIGH 0・MEDIUM 2・LOW 1。MEDIUM の2つ（タスクから FR-002・FR-005・FR-013・SC-003〜SC-005 への参照が無い、撮影の組み合わせが spec〈ライト／ダーク × 日本語／英語〉と contracts〈スマホ／パソコン × 日本語／英語〉で違う）を直した。LOW の1つ（architecture.md の直す節が spec は 4・5・7・10、plan は 3 も足す）は、plan のほうが広く、食い違いではないので直さない。
 > - **まだ**（ここで止まる）:
 >   - （Nao）ブランチ `feat/f8-izakaya-list-more` の push と、下書きの PR を開くことの許可（CLAUDE.md。`claude/` で始まらないブランチ）。
 >   - （Nao）plan の選択 **S-01〜S-03** の承認（plan.md の「Selections for Gate 1」）。
 >   - （Nao）`checklists/review.md` の 20 項目の印。
->   - `/speckit-analyze`（CRITICAL・HIGH が無い）。
 >
 > **共通の決まり**
 >
@@ -84,7 +84,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 ### テスト（先に書き、失敗することを確かめる）
 
 - [ ] T002 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`（data-model.md の 6）: 載せている店が 25、番号 19〜28 が載せている店で座標とタグが無いこと、座標のある載せている店の数とタグごとの件数が今と同じこと。「新しい店はどれも fresh」を、座標のある 9〜18 に絞る。`SYNTHETIC_DATASET`・`SYNTHETIC_IZAKAYA_EXTRAS` の件数のテストは変えない。
-- [ ] T003 [P] 決まりの関数の単体テスト `test/izakaya-search.test.ts`（足す）と `test/izakaya-list-more.test.ts`（新しい）:
+- [ ] T003 [P] 決まりの関数の単体テスト（FR-002・FR-005・FR-008・FR-015） `test/izakaya-search.test.ts`（足す）と `test/izakaya-list-more.test.ts`（新しい）:
   - `parseShown`: 無い・`abc`・`0`・`-1`・`1e3`・`010`・10 桁・`5`・`10`・`11`・`15`・`20`・複数（最後の値）・`%31%30`（data-model.md の 1、spec の Edge Cases）。
   - `withoutShown`・`withShown`・`izakayasMoreHref`: `shown` だけが変わり、ほかのクエリは元の文字と順のまま。言語の指定なし（`""`）、旧サイトの `utf8=%E2%9C%93&commit=…`、`q%5Bname_cont%5D=+a+`、空の `q%5Btags_id_all%5D%5B%5D=`、`shown` が2つ、`shown` のキーを %-エンコードしたもの（`sh%6Fwn`）。
   - `izakayasHref`: 検索・検索解除・タグ・絞り込み解除の出力に `shown` が無い（今の URL に `shown` があっても。FR-008・FR-015）。
@@ -109,7 +109,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T007 [US1] E2E `e2e/izakaya-list-more.spec.ts`（新しい。spec の US1 の 1〜6、FR-001〜FR-003・FR-006・FR-014・FR-015、contracts/screens.md）:
+- [ ] T007 [US1] E2E `e2e/izakaya-list-more.spec.ts`（新しい。spec の US1 の 1〜6、FR-001〜FR-003・FR-005・FR-006・FR-013〜FR-015、SC-001・SC-004・SC-005、contracts/screens.md）:
   - 開くと番号 1・2・4・5・6・9〜13 の10件、件数の文「25件中10件を表示」、ボタン「次の10件を表示」。サーバーの HTML のカードも10件（`request` で取った本文を数える）。
   - 押すと 14〜23 が下に足され、URL が `shown=20`（`#` なし）、`history.length` が変わらない、`.data` の要求が無い、件数の文が「25件中20件を表示」、ボタンが「残りの5件を表示」、`window.scrollY` が 0 に戻らない。前の10件の `<article>` と写真の要素が同じ要素のまま（押す前に印の属性を付けて確かめる）。ハートの最後の応答（F4 の E2E の形）が残る。
   - 押した後のフォーカスが番号 14 のカードの見出しのリンク。件数の文が `role="status"`。
@@ -152,7 +152,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T013 [US2] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US2 の 1〜5、FR-004・FR-007・FR-008、contracts/http.md の「一覧の中の移り方」）:
+- [ ] T013 [US2] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US2 の 1〜5、FR-004・FR-007・FR-008、SC-003、contracts/http.md の「一覧の中の移り方」）:
   - スマホの幅で、押して20件にし、番号 20 のカードまでスクロールして店名のリンクで詳細へ移り、「戻る」で20件と、スクロールの位置（`window.scrollY` が前の値の ±100px）が戻る。
   - 「戻る」の後に「進む」で詳細へ、もう一度「戻る」で20件（FR-007）。
   - `shown=20` で読み直すと20件。
@@ -221,7 +221,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [ ] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [ ] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
-- [ ] T027 一覧の CPU を手元で計る（research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
+- [ ] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
 - [ ] T028 `specs/006-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
 - [ ] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
