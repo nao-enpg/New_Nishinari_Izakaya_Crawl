@@ -50,7 +50,7 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 
 ### R-01 `shown` の読み方（FR-005、Clarifications の2）
 
-- `app/lib/izakaya-search.ts` に `parseShown(params, total)` を足す。`params.getAll("shown").at(-1)` を、F4 の `parseId` と同じ形（`^[1-9][0-9]{0,8}$`）で読み、合わなければ 10。10 未満は 10。10 の倍数でなければ `Math.ceil(n / 10) * 10`。返すのは「出す件数」（`total` を超えてよい。表示では `min(shown, total)` に切る）。
+- `app/lib/izakaya-search.ts` に `parseShown(params)` を足す。`params.getAll("shown").at(-1)` を、F4 の `parseId` と同じ形（`^[1-9][0-9]{0,8}$`）で読み、合わなければ 10。10 未満は 10。10 の倍数でなければ `Math.ceil(n / 10) * 10`。返すのは「出す件数」（`total` を超えてよい。表示では `min(shown, total)` に切る）。
 - `parseIzakayaSearch` は変えない（検索の条件と出す件数を分ける。`izakayasHref` も `shown` を付けない。FR-008）。
 - 許可したクエリ（`locale`・`q[name_cont]`・`q[tags_id_all][]`）に `shown` を足す。計測の許可リスト（`analytics-location.ts`）には足さない（`shown` は計測に送らない）。
 
@@ -65,9 +65,10 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 
 - カードの並びの直後に、ボタン（見た目は今の「Googleマップを表示」と同じ outline の `Button` を `asChild` にした `<a>`）と、件数の文（`<p role="status">`）を置く。件数の文は、ボタンの直前に置く（読み上げで「25件中10件を表示」「次の10件を表示」の順）。
 - ボタンの `href` は、今の `pathname` と `location.search` の `shown` だけを置き換え、`#izakaya-<番号>` を足したもの（R-05 の `izakayasMoreHref`）。ほかのクエリ（言語を含む）は元の文字と順のまま。
-- 各カードの `<article>` に `id="izakaya-<番号>"` を付ける（`IzakayaCard` に任意の `anchorId` を足す。マイページのカードには付けない）。番号は数字だけなので、ページの中で重ならない。
+- 各カードの `<article>` に `id="izakaya-<番号>"` を付ける（`IzakayaCard` に任意の `anchorId` を足す。マイページのカードには付けない）。番号は数字だけなので、ページの中で重ならない。ヘッダーは画面の上に貼り付く（`sticky`）ので、`#` で移ったときとフォーカスで動いたときにカードの上が隠れないよう、`scroll-margin-top`（ヘッダーの高さより大きい値）を付ける。
+- ボタンは React Router の `<Link>` でなく、ふつうの `<a>` で描く（`<Link>` は自分で `#` 付きの URL に移って履歴を足すため）。
 - JavaScript が動いていれば、押したときに `event.preventDefault()` して `navigate(href の # の前, { replace: true, preventScrollReset: true, defaultShouldRevalidate: false })`。ただし、修飾キー（Ctrl・⌘・Shift・Alt）か中ボタンの押下は止めない（新しいタブで開く操作をブラウザに任せる。`app/components/locale-link.tsx` と同じ条件）。
-- 続けて押したときに同じ10件を2回足さないよう、`href` は描画のたびに今の `location.search` から作る。押した後、`location.search` が変わるまでの押下は無視する（`useRef` に押した時の `search` を持つ。loader を呼ばない移動は `useNavigation().state` が `loading` にならないので、それには頼らない）。
+- 素早く2回押したとき（1回目の描画の前の2回目）は、spec の Edge Cases のとおり、1回目で増えた件数から10件を足す（同じ10件を2回足さない）。押したときに「頼んだ件数」を `useRef` に持ち、次の押下はそこから10件を足す（描画の後の `href` に頼らない）。`location.search` の `shown` が頼んだ件数に追いついたら ref を空にする。loader を呼ばない移動は `useNavigation().state` が `loading` にならないので、それには頼らない。
 - 押した後のフォーカス: 押したときに「足した最初の店の番号」を `useRef` に置き、移動の後の描画（その店のカードが出た後）の `useEffect` で、そのカードの見出しのリンク（`#izakaya-<番号> h2 a`）に `focus()` する。`focus()` は既定のまま（見出しが画面の外なら、ブラウザが見出しの位置までスクロールする）。フォーカスを移したら `useRef` を空にし、ほかの移動（「戻る」・読み直し・検索）ではフォーカスを動かさない。
 - 読み上げ: 件数の文は `role="status"`（`aria-live="polite"` 相当）。押した後に文字が変わるので読み上げられる。最初の描画では読み上げない（中身が変わったときだけ）。
 
@@ -129,4 +130,5 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 - **ボタンの文言の境目（MEDIUM）**: spec（FR-002）は「残りが10件以上なら次の10件」。data-model は「10件を超えるとき」だった。spec にそろえた。
 - **修飾キーと中ボタン（MEDIUM）**: 押下を止めない条件を足した（R-03）。
 - **コントラスト（MEDIUM）**: ボタンと件数の文の状態を、色のコントラストの E2E に足した（R-10）。
+- **tasks のレビュー（2026-12-12）で直したこと**は tasks.md の最後。研究の文書に関わるもの: 素早い2回押しは spec の Edge Cases（2回目は1回目で増えた件数から足す）にそろえ、contracts/screens.md の「無視する」を直した（R-03）。`scroll-margin-top` とふつうの `<a>`（R-03）。`parseShown` の引数をそろえた（R-01）。
 - **小さなこと**: ピンの配列は近い10件でないとき `shops` だけに頼る（R-02）。`focus()` の書き方。architecture.md の直す節を文書の間でそろえた（3・4・5・7・10 節）。Node のバージョン。

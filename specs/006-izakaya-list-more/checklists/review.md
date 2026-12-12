@@ -33,7 +33,7 @@
   - 根拠: contracts/http.md の「一覧の中の移り方」、research.md の R-05（`withShown`）、data-model.md の 1。
 - [ ] CHK007 押してもサーバーに要求しない（一覧と root の loader を呼ばない）ことの仕組みと、それを E2E で確かめる方法（`.data` の要求が出ない）が書かれているか？ [Measurability, Spec §FR-003]
   - 根拠: research.md の S-01、contracts/http.md の「loader を呼ばない仕組み」、quickstart の 2。
-- [ ] CHK008 素早い2回押し・新しいタブで開く操作（修飾キー・中ボタン）・移動の途中の押下で、同じ店を2回足したり件数が飛んだりしないことが書かれているか？ [Edge Case, Spec §Edge Cases]
+- [ ] CHK008 素早い2回押し・新しいタブで開く操作（修飾キー・中ボタン）・移動の途中の押下で、同じ店を2回足したり、押した数と件数が合わなくなったりしないことが書かれているか？ [Edge Case, Spec §Edge Cases]
   - 根拠: research.md の R-03、contracts/screens.md の「押したとき」。
 - [ ] CHK009 JavaScript が無いときに、ボタンがリンクとして動き、足した店の位置（`#`）で開くこと、JavaScript があるときは `#` の無い URL になることが書かれているか？ [Coverage, Spec §FR-004, Clarifications の5]
   - 根拠: contracts/screens.md の「押したとき（JavaScript なし）」、contracts/http.md、plan の Complexity Tracking。

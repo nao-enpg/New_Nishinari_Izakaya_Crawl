@@ -17,11 +17,12 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 >
 > - **済み**:
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 4・低 6）を受けて、全部を反映した（research.md の最後）。
+>   - tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 5・低 5）を受けて、全部を反映した（この文書の最後）。
 > - **まだ**（ここで止まる）:
 >   - （Nao）ブランチ `feat/f8-izakaya-list-more` の push と、下書きの PR を開くことの許可（CLAUDE.md。`claude/` で始まらないブランチ）。
 >   - （Nao）plan の選択 **S-01〜S-03** の承認（plan.md の「Selections for Gate 1」）。
 >   - （Nao）`checklists/review.md` の 20 項目の印。
->   - tasks の独立したレビューと `/speckit-analyze`（CRITICAL・HIGH が無い）。
+>   - `/speckit-analyze`（CRITICAL・HIGH が無い）。
 >
 > **共通の決まり**
 >
@@ -86,10 +87,12 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [ ] T003 [P] 決まりの関数の単体テスト `test/izakaya-search.test.ts`（足す）と `test/izakaya-list-more.test.ts`（新しい）:
   - `parseShown`: 無い・`abc`・`0`・`-1`・`1e3`・`010`・10 桁・`5`・`10`・`11`・`15`・`20`・複数（最後の値）・`%31%30`（data-model.md の 1、spec の Edge Cases）。
   - `withoutShown`・`withShown`・`izakayasMoreHref`: `shown` だけが変わり、ほかのクエリは元の文字と順のまま。言語の指定なし（`""`）、旧サイトの `utf8=%E2%9C%93&commit=…`、`q%5Bname_cont%5D=+a+`、空の `q%5Btags_id_all%5D%5B%5D=`、`shown` が2つ、`shown` のキーを %-エンコードしたもの（`sh%6Fwn`）。
+  - `izakayasHref`: 検索・検索解除・タグ・絞り込み解除の出力に `shown` が無い（今の URL に `shown` があっても。FR-008・FR-015）。
   - `listMoreState`: 全件 0・9・10・11・20・25 と `shown` 10・20・30・40（残りがちょうど10件で「次の10件」、9件で「残りの9件」、全件10で件数の文なし、全件11で件数の文あり、全部を出した後もある）。
 
 ### 実装
 
+- [ ] T003a [P] loader を呼ばない条件の単体テスト `test/izakayas-revalidate.test.ts`（新しい。`test/plans-revalidate.test.ts` の形。FR-015）: `shown` だけが変わった送信の無い移動で、`defaultShouldRevalidate: false` のとき、root と一覧の `shouldRevalidate` がどちらも `false` を返す（S-01。経路の関数は変えないので、今のコードで通るはず。通らなければ止めて報告する）。
 - [ ] T004 合成データを足す `scripts/seed/synthetic.ts`（data-model.md の 6）: `SYNTHETIC_SEED_DATASET.izakayas` に番号 19〜28、`SYNTHETIC_SEED_EXTRAS` に同じ10店（`placeId(n)`・`hidden: false`・`location: null`）。店名は、店名検索のテストの語（data-model.md の 6）に当たらないもの。注（`SYNTHETIC_SEED_EXTRAS` の説明など）を直す。T002 が通ることを確かめる。
 - [ ] T005 合成データの並びを直に持つ単体テストを直す `test/izakayas-route.test.ts`・`test/db/izakaya-list.test.ts`（番号 1〜18 の並び。research.md R-10）。`pnpm test` が通ることを確かめる。
 - [ ] T006 決まりの関数を作る `app/lib/izakaya-search.ts`（`parseShown`・`withoutShown`・`withShown`・`izakayasMoreHref`）と `app/lib/izakaya-list-more.ts`（`listMoreState`）。`parseIzakayaSearch`・`izakayasHref` は変えない。T003 が通ることを確かめる。
@@ -111,8 +114,12 @@ description: "Task list for F8 居酒屋一覧の段階表示"
   - 押すと 14〜23 が下に足され、URL が `shown=20`（`#` なし）、`history.length` が変わらない、`.data` の要求が無い、件数の文が「25件中20件を表示」、ボタンが「残りの5件を表示」、`window.scrollY` が 0 に戻らない。前の10件の `<article>` と写真の要素が同じ要素のまま（押す前に印の属性を付けて確かめる）。ハートの最後の応答（F4 の E2E の形）が残る。
   - 押した後のフォーカスが番号 14 のカードの見出しのリンク。件数の文が `role="status"`。
   - もう一度押すと 24〜28、ボタンが消え、件数の文が「25件中25件を表示」、フォーカスが番号 24 の見出しのリンク。
-  - 素早く2回押す（1回目の描画の前に2回目。`dblclick` で再現）と、2回目は無視されて20件・`shown=20` になる（同じ10件を2回足さない。`.data` の要求も無い）。
-  - Ctrl（macOS は ⌘）を押しながら押すと、新しいページが開き（`context.waitForEvent("page")`）、元のページの件数は変わらない。
+  - 素早く2回押す（`locator.evaluate((a) => { a.click(); a.click(); })` で、描画の前に2回）と、30件・`shown=30` になり、同じ店が重ならない（spec の Edge Cases。`.data` の要求も無い）。20件が出るのを待ってから押すと30件になる、も確かめる。
+  - キーボード（Tab でボタンに移り Enter）でも押せる。
+  - Ctrl（macOS は ⌘）を押しながら押すと、新しいページが開き（`context.waitForEvent("page")`）、元のページの件数は変わらない。中ボタンの押下も止めない（`click({ button: "middle" })` の後に元のページの URL と件数が変わらない）。
+  - `shown=abc`・`shown=200` で応答が 200、URL が変わらない（`abc` は10件、`200` は25件でボタンが無い）。
+  - 足したカード（番号 14）のハートを押すと、F4 のとおり動く。
+  - どの押下も、画面が動き出すのを待ってから（`e2e/helpers/login.ts` の `waitForHydration`）。
   - 言語の指定の無い `/izakayas` で開いて押しても、URL は `/izakayas?shown=20` で、`.data` の要求が無い。
   - 10 件以下（タグで絞った一覧）ではボタンも件数の文も無い。0 件（店名で当たらない検索）ではカードもボタンも無い。
   - 英語（`?locale=en`）で "Showing 10 of 25"・"Show next 10"・"Show remaining 5"。
@@ -121,15 +128,16 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Implementation for User Story 1
 
-- [ ] T008 [P] [US1] カードに任意の `anchorId` を足す `app/components/izakaya-card.tsx`（`<article id>`。data-model.md の 4。マイページのカードは渡さない）。
-- [ ] T009 [P] [US1] 件数の文とボタンの部品 `app/components/izakaya-list-more.tsx`（新しい。contracts/screens.md の「件数の文とボタン」）と、辞書のキー `izakayas.index.show_more`・`show_remaining`・`shown_count` を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す（data-model.md の 5。`fillMessage` で差し込む）。押下の扱いは T010 から受け取る（部品はリンクを描くだけ）。
+- [ ] T008 [P] [US1] カードに任意の `anchorId` を足す `app/components/izakaya-card.tsx`（`<article id>` と、貼り付くヘッダーに隠れないための `scroll-margin-top`。data-model.md の 4。マイページのカードは渡さない）。
+- [ ] T009 [P] [US1] 件数の文とボタンの部品 `app/components/izakaya-list-more.tsx`（新しい。contracts/screens.md の「件数の文とボタン」）と、辞書のキー `izakayas.index.show_more`・`show_remaining`・`shown_count` を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す（data-model.md の 5。`fillMessage` で差し込む）。押下の扱いは T010 から受け取る（部品はリンクを描くだけ）。リンクは React Router の `<Link>` でなく、ふつうの `<a>`（research.md R-03）。
 - [ ] T010 [US1] 一覧の部品を直す `app/routes/izakayas.tsx`（research.md R-02・R-03）:
   - `useLocation().search` から `parseShown`。近い10件でないとき、カードは `shops.slice(0, visible)`。
   - 近い10件でないとき、カードの並びの直後に T009 の部品（`listMoreState`）。
-  - 押下: 修飾キー・中ボタンでなければ `preventDefault` し、`navigate(#の前, { replace: true, preventScrollReset: true, defaultShouldRevalidate: false })`。押した時の `search` を `useRef` に持ち、`location.search` が変わるまでの押下は無視する。
-  - フォーカス: 足した最初の店の番号を `useRef` に持ち、その店のカードが出た後の `useEffect` で見出しのリンクに `focus()`。移したら ref を空にする。
+  - 押下: 修飾キー・中ボタンでなければ `preventDefault` し、`navigate(withShown(今の search, 次の件数), { replace: true, preventScrollReset: true, defaultShouldRevalidate: false })`。次の件数は「頼んだ件数」の `useRef`（無ければ今出している件数）+ 10。`location.search` の `shown` が頼んだ件数に追いついたら ref を空にする（research.md R-03）。
+  - フォーカス: 最後の押下で足した最初の店の番号を `useRef` に持ち、その店のカードが出た後の `useEffect` で見出しのリンクに `focus()`。移したら ref を空にする。
+  - 地図のピン: 近い10件でないときは `useMemo(() => toMapMarkers(shops), [shops])`（全店。出す件数に頼らない）。近い10件のときは今のまま（research.md R-02。今は `visibleShops` から作っているので、カードを切ると同時に直さないと `e2e/map.spec.ts` の `expectMarkers(page, LISTED_IDS)` が落ちる）。
   - `shouldRevalidate` と loader は変えない。
-- [ ] T011 [US1] 全店が1ページに出ることを前提にしていた E2E を直す（research.md R-10）: `e2e/izakayas.spec.ts`（172・239 行のあたり、写真の要素の数、JavaScript を止めたとき、許可していないパラメータ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492 行のあたりの `expectCards(page, LISTED_IDS)`）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたりの `toHaveCount(LISTED_IDS.length)`）。確かめたいことを変えずに、最初の10件か、`shown=30` で全店を開く形にする。直したファイルの E2E を流す。
+- [ ] T011 [US1] 全店が1ページに出ることを前提にしていた E2E を直す（research.md R-10）。まず `e2e/` の全体で `expectCards(page, LISTED_IDS)`・`LISTED_IDS.length`・カードと写真の要素の数を grep し、残らず直す。見つかっている箇所: `e2e/izakayas.spec.ts`（102・172・239 行のあたり、写真の要素の数、JavaScript を止めたとき、許可していないパラメータ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492・514・526・544 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたりの `toHaveCount(LISTED_IDS.length)`）。確かめたいことを変えずに、最初の10件か、`shown=30` で全店を開く形にする。**地図のピンの確かめ（`expectMarkers(page, LISTED_IDS)`）は直さない**（ピンは全店のまま。T010）。直したファイルの E2E を流す。
 - [ ] T012 [US1] T007 と T011 の E2E を流し、通ることを確かめる。`pnpm test` も通ること。
 
 **Checkpoint**: US1 だけで、写真の部品の件数が10件に収まる（MVP）。
@@ -146,10 +154,12 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 - [ ] T013 [US2] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US2 の 1〜5、FR-004・FR-007・FR-008、contracts/http.md の「一覧の中の移り方」）:
   - スマホの幅で、押して20件にし、番号 20 のカードまでスクロールして店名のリンクで詳細へ移り、「戻る」で20件と、スクロールの位置（`window.scrollY` が前の値の ±100px）が戻る。
+  - 「戻る」の後に「進む」で詳細へ、もう一度「戻る」で20件（FR-007）。
   - `shown=20` で読み直すと20件。
   - `shown=20` から、店名の検索・検索解除・タグ・絞り込み解除で移った先の URL に `shown` が無く、10件。
   - `shown=20` から JP / EN で、`shown=20` が残り、20件（地図を開く前と、地図を開いた後〈文書の読み込み直し〉の両方）。
-  - JavaScript を止めた一覧（`javaScriptEnabled: false` の新しい context）で押すと、URL が `shown=20#izakaya-14` になり、番号 14 のカードが画面に入っている。
+  - JavaScript を止めた一覧（`javaScriptEnabled: false` の新しい context）で押すと、URL が `shown=20#izakaya-14` になり、番号 14 のカードの見出しが画面に入っていて、貼り付くヘッダーに隠れていない。
+- [ ] T013a [P] [US2] 入口の 0 番（`lat`・`lng` を外す 302）で `shown` が残る単体テストを `test/legacy-location.test.ts` に1件足す（contracts/http.md の R05）。
 
 ### Implementation for User Story 2
 
@@ -168,13 +178,14 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
 - [ ] T015 [US3] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US3 の 1〜3、FR-009・FR-010。偽の地図は F4 の `e2e/map.spec.ts` の形）:
-  - 10件の一覧で地図を開くと、座標のある載せている店すべてのピン（`shown` によらない）。押して20件にしても、ピンの数が同じで、ピンを立て直さない（偽の地図が数えるピンの作り直しの回数が増えない）。
-  - `shown=20` で「現在地から近い10件」を押すと、全店から近い順の10件、ボタンと件数の文が無い、ピンはその10件。
+  - 10件の一覧で地図を開くと、座標のある載せている店すべてのピン（`shown` によらない）。押して20件にしても、ピンを立て直さない（押す前に `[data-testid="e2e-marker"]` の要素に JS の印を付け、押した後も同じ要素が残っていること。`e2e/izakayas.spec.ts` の写真の印と同じ形。偽の地図〈`app/lib/google/maps-loader.e2e.ts`〉は変えない）。
+  - `shown` なし（10件）で「現在地から近い10件」を押すと、最初の10件に入っていない店（14〜18 のどれか）を含む、全店から近い順の10件が出る。
+  - `shown=20` で「現在地から近い10件」を押すと、ボタンと件数の文が無い、ピンはその10件。
   - 近い10件から「戻る」で、`shown=20` の20件に戻る。
 
 ### Implementation for User Story 3
 
-- [ ] T016 [US3] ピンを全店から作る `app/routes/izakayas.tsx`（research.md R-02、data-model.md の 3）: 近い10件でないとき `useMemo(() => toMapMarkers(shops), [shops])`。近い10件のときは今のまま。T015 と `e2e/map.spec.ts`・`e2e/nearby.spec.ts` が通ることを確かめる。
+- [ ] T016 [US3] T015 と `e2e/map.spec.ts`・`e2e/nearby.spec.ts` が通ることを確かめる（ピンを全店から作る実装は T010 で済んでいる）。落ちたら原因を調べて直す。
 
 **Checkpoint**: 地図と近い10件は F4 のまま。
 
@@ -193,8 +204,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Implementation for User Story 4
 
-- [ ] T019 [P] [US4] `shouldSendPageView` を足す `app/lib/analytics-location.ts`、`Analytics` の比べ方を替える `app/components/analytics.tsx`（research.md R-06。許可リストは変えない）。
-- [ ] T020 [P] [US4] canonical と og:url から `shown` を除く `app/lib/meta.ts`（`withoutShown`。research.md R-07）。
+- [ ] T019 [US4] T017 が失敗することを確かめた後に、`shouldSendPageView` を足す `app/lib/analytics-location.ts`、`Analytics` の比べ方を替える `app/components/analytics.tsx`（research.md R-06。許可リストは変えない）。
+- [ ] T020 [US4] T017 が失敗することを確かめた後に、canonical と og:url から `shown` を除く `app/lib/meta.ts`（`withoutShown`。research.md R-07）。
 - [ ] T021 [US4] T017・T018 が通ることを確かめる。
 
 **Checkpoint**: すべてのユーザーストーリーがそろった。
@@ -205,9 +216,9 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 **Purpose**: 文書・撮影・コントラスト・CPU・レビュー・全部の検査。
 
-- [ ] T022 [P] `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライト／ダーク × 日本語／英語で足す（C-008 の 4.5:1。research.md R-10）。
-- [ ] T023 [P] 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f8-screens.ts`（`@f8`。contracts/screens.md の「撮影」）。F4・F5 の撮影のテストは、F8 の画面を撮ることになっても、その画像をコミットしない（flow-forward）。
-- [ ] T024 `pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
+- [ ] T022 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f8-screens.ts`（`@f8`。contracts/screens.md の「撮影」。ボタンの出た状態を開く部品は T023 も使う）。冒頭の注の F1 の撮影の命令 `--grep-invert "@f3|@f4|@f5"` に `@f8` を足し、F8 の撮影の命令を書く。F4・F5 の撮影のテストは、F8 の画面を撮ることになっても、その画像をコミットしない（flow-forward）。
+- [ ] T023 `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライト／ダーク × 日本語／英語で足す（C-008 の 4.5:1。research.md R-10。T022 の部品を使う）。
+- [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [ ] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [ ] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
 - [ ] T027 一覧の CPU を手元で計る（research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
@@ -238,8 +249,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - **Foundational（Phase 2）**: Setup の後。すべてのストーリーを止める。
 - **US1（Phase 3）**: Phase 2 の後。MVP。
 - **US2（Phase 4）**: US1 の後（ボタンと `shown` を使う）。
-- **US3（Phase 5）**: US1 の後（US2 と並べてよい）。
-- **US4（Phase 6）**: Phase 2 の後（US1〜US3 と並べてよい。E2E の押下の確かめは US1 の後）。
+- **US3（Phase 5）**: US2 の後（T013 と T015 が同じ E2E のファイルを触るため）。
+- **US4（Phase 6）**: US3 の後（サブエージェントに Phase を1つずつ渡すため。T017・T019・T020 は Phase 2 の後ならいつでも書けるが、順に行う）。
 - **Polish（Phase 7）**: 全ストーリーの後。
 - **マージの後（Phase 8）**: 関門2とマージの後。
 
@@ -250,7 +261,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Parallel Opportunities
 
-- T002 と T003。T008 と T009。T017・T018・T019・T020。T022・T023・T025・T026・T029。
+- T002・T003・T003a。T008 と T009。T013 と T013a。T017 と T018（その後に T019 と T020）。T025・T026・T029。
 
 ---
 
@@ -275,3 +286,19 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - Verify tests fail before implementing
 - Commit after each task or logical group（件名は `F8: …`）
 - Stop at any checkpoint to validate story independently
+
+---
+
+## 独立したレビューで直したこと
+
+2026-12-12、tasks を別のエージェントが読んで確かめた（読むだけ。テストは流していない）。直したこと:
+
+- **高**: ピンを全店から作る実装を T016 から T010 に移した（カードを切ると同時に直さないと、地図の E2E が落ち、テストのほうを直してしまうおそれ）。T011 に「ピンの確かめは直さない」と書いた。
+- **高**: 素早い2回押しの決まりが spec（2回目は1回目で増えた件数から足す）と contracts（無視する）で違った。spec にそろえ、research.md R-03・contracts/screens.md・T007・T010 を直した。E2E は結果が決まる形（描画の前の2回は `evaluate` の中で2回押す）。
+- **高**: 実装（T019・T020）の [P] を外し、テストの後に行うと書いた。
+- **中**: T011 の直す E2E に漏れ（`e2e/izakayas.spec.ts` の 102 行、`e2e/nearby.spec.ts` の 514・526・544 行）。grep で残らず直すと書いた。
+- **中**: 偽の地図にピンの作り直しの数え方が無い。要素に印を付けて確かめる形にした（T015）。
+- **中**: FR-015 の単体テスト2つ（loader を呼ばない条件、検索・タグ・解除の URL に `shown` が無い）を T003a・T003 に足した。
+- **中**: US3 を US2 の後、US4 を US3 の後にした（同じファイル、1つずつ渡す決まり）。
+- **中**: 撮影（T022）を先、コントラスト（T023）を後にした。F1 の撮影の命令に `@f8` を足す。
+- **低**: 押す前に `waitForHydration`。「進む」・Enter・中ボタン・足したカードのハート・`shown=abc`・`shown=200`・入口の 0 番を足した。近い10件が全店から選ぶことを `shown` なしで確かめる。`parseShown` の引数をそろえた。ボタンはふつうの `<a>`。貼り付くヘッダーに隠れないよう `scroll-margin-top`。
