@@ -34,5 +34,7 @@ export default [
   route("oauth/google", "routes/oauth-google.tsx", { caseSensitive: true }),
   route("__e2e/server-error", "routes/e2e-server-error.tsx", { caseSensitive: true }),
   ...e2eRoutes,
+  // F6 の試作。poc/staging だけ。main に入れない（営業時間の部品の出し方 P1〜P4 を実機で比べる）
+  route("poc/hours", "routes/poc-hours.tsx", { caseSensitive: true }),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
