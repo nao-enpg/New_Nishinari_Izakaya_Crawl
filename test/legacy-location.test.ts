@@ -81,6 +81,11 @@ describe("stripLocationParams: ほかのクエリは元の文字のまま、順�
     expect(location(get(`${SITE}/izakayas?${query}`))).toBe(`${SITE}/izakayas${expected}`);
   });
 
+  // F8（specs/006-izakaya-list-more の contracts/http.md の R05「入口の 0 番」、tasks.md T013a）: 出す件数 shown は座標でないので残す
+  it("一覧の出す件数（shown）は外さず、元の文字と順のまま残す", () => {
+    expect(location(get(`${SITE}/izakayas?locale=ja&lat=1&shown=20&lng=2`))).toBe(`${SITE}/izakayas?locale=ja&shown=20`);
+  });
+
   it("残るクエリが無ければ ? を付けない", () => {
     expect(location(get(`${SITE}/izakayas?lat=1&lng=2`))).toBe(`${SITE}/izakayas`);
   });

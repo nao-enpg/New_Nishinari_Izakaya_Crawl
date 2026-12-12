@@ -152,14 +152,14 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T013 [US2] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US2 の 1〜5、FR-004・FR-007・FR-008、SC-003、contracts/http.md の「一覧の中の移り方」）:
+- [X] T013 [US2] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US2 の 1〜5、FR-004・FR-007・FR-008、SC-003、contracts/http.md の「一覧の中の移り方」）:
   - スマホの幅で、押して20件にし、番号 20 のカードまでスクロールして店名のリンクで詳細へ移り、「戻る」で20件と、スクロールの位置（`window.scrollY` が前の値の ±100px）が戻る。
   - 「戻る」の後に「進む」で詳細へ、もう一度「戻る」で20件（FR-007）。
   - `shown=20` で読み直すと20件。
   - `shown=20` から、店名の検索・検索解除・タグ・絞り込み解除で移った先の URL に `shown` が無く、10件。
   - `shown=20` から JP / EN で、`shown=20` が残り、20件（地図を開く前と、地図を開いた後〈文書の読み込み直し〉の両方）。
   - JavaScript を止めた一覧（`javaScriptEnabled: false` の新しい context）で押すと、URL が `shown=20#izakaya-14` になり、番号 14 のカードの見出しが画面に入っていて、貼り付くヘッダーに隠れていない。
-- [ ] T013a [P] [US2] 入口の 0 番（`lat`・`lng` を外す 302）で `shown` が残る単体テストを `test/legacy-location.test.ts` に1件足す（contracts/http.md の R05）。
+- [X] T013a [P] [US2] 入口の 0 番（`lat`・`lng` を外す 302）で `shown` が残る単体テストを `test/legacy-location.test.ts` に1件足す（contracts/http.md の R05）。
 
 ### Implementation for User Story 2
 
