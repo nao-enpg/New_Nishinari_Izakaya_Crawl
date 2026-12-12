@@ -316,6 +316,7 @@ F4 の R-17 の、レビューの後の計り直しの値（Node 22・本番用�
 - 足すのは **`@dnd-kit/core` 6.3.1・`@dnd-kit/sortable` 10.0.0・`@dnd-kit/utilities` 3.2.2**（`package.json` で完全固定。どれも公開から1日以上たっている。T14 で実機の確認済み）。`@dnd-kit/utilities` は `@dnd-kit/sortable` の依存でもあり、移動の `transform` の文字列に使う。
 - 比べた案: SortableJS 1.15.7（現行と同じ。React の描画とぶつからないよう DOM を戻す工夫が要る。キーボードは無い）、Pragmatic drag and drop 4.0.0（ブラウザ標準のドラッグ。タッチの長押しの時間が端末任せ）、`@dnd-kit/react` 0.5.3（新しい API。0.x で、T14 では試していない）。T14 で Nao が dnd-kit を選んだ。
 - dnd-kit は旅程表の詳細の部品からだけ読み込み、ほかの画面の JavaScript に入らないことを、ビルドの出力で確かめる（tasks）。持ち主でない人にも詳細の経路の JavaScript として届くが、遅れて読み込む仕組み（`React.lazy`）は足さない（簡単さを優先。大きさは gzip で 20KB 前後の見込みで、実装の中で測る）。
+- **2026-12-12 に測った**（tasks.md の T056。`CLOUDFLARE_ENV=production pnpm build` の出力）: dnd-kit の印の文字（`DndLiveRegion`）を含むのは、旅程表の詳細の経路の JavaScript の1つだけ（50,951 バイト、gzip で **17,025 バイト**）。dnd-kit は別のファイルにならず、詳細の経路の部品と一緒に入っている（この大きさは、詳細の経路の部品を含む全体）。`/`・`/izakayas`・`/plans`・`/profile` で読み込む JavaScript には入らないことを E2E（`e2e/plans-bundle.spec.ts`）で確かめた。
 - shadcn/ui の部品は足さない（`Button`・`Card`・`Alert`・`Label`・`Input`・`Textarea` の有無を実装の前に確かめ、無いものだけ CI か手元の PC で足す。CLAUDE.md）。公開のチェックボックスは shadcn/ui の `Checkbox` を使わず、ふつうの `<input type="checkbox">`（R-07）。
 
 ### R-16 ページの見出しと `<head>`（FR-010、D-007）

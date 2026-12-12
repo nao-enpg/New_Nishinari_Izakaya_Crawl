@@ -317,10 +317,10 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 
 **Purpose**: 文書・撮影・束の確かめ・レビュー・全部の検査。
 
-- [ ] T055 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform）: 2 節に `app/lib/plans/`・`plans.server.ts`・`plans-request.server.ts`、4 節に R10〜R19 の中身（方法・応答・画面の経路・`clientAction`）、14 節に旅程表の書く文（追加・外す・並べ替えの1文と持ち主の条件、削除の `batch()`）。変更の履歴に足す。
-- [ ] T056 [P] dnd-kit が旅程表の詳細の経路にだけ入ることを確かめる E2E `e2e/plans-bundle.spec.ts`（quickstart の 4、research.md R-15）: `/`・`/izakayas`・`/plans`・`/profile` で読み込んだ JavaScript の応答の本文に dnd-kit の印の文字（`DndLiveRegion`。束に残らなければ、dnd-kit の別の文字の値を選んで報告する。推測: 最小化の後も文字の値は残る）が無く、持ち主の `/plans/<番号>` では有る。あわせて、ビルドの出力（`build/client/assets/`）の dnd-kit の入ったファイルの gzip の大きさを記録し、research.md の R-15 に書く（Opus）。
-- [ ] T057 [P] 通しの流れの E2E `e2e/plan-journey.spec.ts`（SC-009、quickstart の 3）: 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 「Xに投稿」のリンクの `href`。画面の案内（ボタンとリンク）だけで進める（URL を直接開かない）。
-- [ ] T058 [P] 他のオリジンからの書き込みの E2E `e2e/plans-csrf.spec.ts`（US2 の 8、SC-001、F3 の入口の CSRF）: `request` で、他のサイトの `Origin` を付けた POST `/plans`・PATCH と DELETE `/plans/<番号>`・POST `/izakaya_plans`・DELETE `/izakaya_plans/<番号>`・PATCH `/izakaya_plans/<番号>/reorder` が、どれも 403 で、D1 の行が変わらない（F3・F4 の E2E の形に倣う）。
+- [X] T055 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform）: 2 節に `app/lib/plans/`・`plans.server.ts`・`plans-request.server.ts`、4 節に R10〜R19 の中身（方法・応答・画面の経路・`clientAction`）、14 節に旅程表の書く文（追加・外す・並べ替えの1文と持ち主の条件、削除の `batch()`）。変更の履歴に足す。
+- [X] T056 [P] dnd-kit が旅程表の詳細の経路にだけ入ることを確かめる E2E `e2e/plans-bundle.spec.ts`（quickstart の 4、research.md R-15）: `/`・`/izakayas`・`/plans`・`/profile` で読み込んだ JavaScript の応答の本文に dnd-kit の印の文字（`DndLiveRegion`。束に残らなければ、dnd-kit の別の文字の値を選んで報告する。推測: 最小化の後も文字の値は残る）が無く、持ち主の `/plans/<番号>` では有る。あわせて、ビルドの出力（`build/client/assets/`）の dnd-kit の入ったファイルの gzip の大きさを記録し、research.md の R-15 に書く（Opus）。
+- [X] T057 [P] 通しの流れの E2E `e2e/plan-journey.spec.ts`（SC-009、quickstart の 3）: 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 「Xに投稿」のリンクの `href`。画面の案内（ボタンとリンク）だけで進める（URL を直接開かない）。
+- [X] T058 [P] 他のオリジンからの書き込みの E2E `e2e/plans-csrf.spec.ts`（US2 の 8、SC-001、F3 の入口の CSRF）: `request` で、他のサイトの `Origin` を付けた POST `/plans`・PATCH と DELETE `/plans/<番号>`・POST `/izakaya_plans`・DELETE `/izakaya_plans/<番号>`・PATCH `/izakaya_plans/<番号>/reorder` が、どれも 403 で、D1 の行が変わらない（F3・F4 の E2E の形に倣う）。
 - [ ] T059 [P] `e2e/contrast.spec.ts` に旅程表一覧・作成（失敗の知らせ）・詳細（持ち主・載せていない店の印・並べ替えの失敗の知らせ）・居酒屋一覧のプルダウン・マイページの旅程表を足す（C-008 の 4.5:1。F4 の T057 に倣う）。画面の撮影を足す `e2e/screenshots.spec.ts`（`e2e/helpers/f5-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。持ち主の画面は新しい人（旅程表を作ってから）と合成のユーザー1（読むだけ）で撮る。
 - [ ] T060 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/005-plans/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・部品の上の文字・実データの形が無いことを確かめる。
 - [ ] T061 `specs/005-plans/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
