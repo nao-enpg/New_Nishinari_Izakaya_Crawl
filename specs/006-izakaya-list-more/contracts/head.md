@@ -16,7 +16,7 @@ F1 の `specs/001-foundation/contracts/head.md` の canonical・og:url と page_
 
 | 項目 | F1・F4 | F8 |
 | --- | --- | --- |
-| 送る時 | 最初の描画と、パスかクエリが変わった移動のたび | 最初の描画と、**計測に送る URL**（`analyticsPageLocation` で許可したクエリだけに絞った URL）が前に送ったものから変わった移動のたび |
+| 送る時 | 最初の描画と、パスかクエリが変わった移動のたび | 最初の描画と、**計測に送る URL**（`analyticsPageLocation` で許可したクエリだけに絞った URL）が前に送ったものから変わった移動のたび（`shouldSendPageView`） |
 | `page_location` | 絞った URL | 変えない |
 | 計測の許可リスト | `locale`・`q[name_cont]`・`q[tags_id_all][]` | 変えない（`shown` を足さない） |
 

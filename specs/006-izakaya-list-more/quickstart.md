@@ -17,7 +17,7 @@ pnpm db:reset        # 手元の D1 を作り直し、合成データ（F8 で�
 
 ```sh
 pnpm typecheck
-pnpm test                  # 単体（parseShown・withoutShown・isShownOnlyChange・izakayasMoreHref・listMoreState・shouldRevalidate・buildMeta・analyticsPageLocation）
+pnpm test                  # 単体（parseShown・withShown・withoutShown・izakayasMoreHref・listMoreState・buildMeta・shouldSendPageView）
 pnpm test:scripts          # 合成データ（載せている店 25、座標とタグの前提）
 pnpm check:forbidden
 node scripts/check-migrations.ts
@@ -32,7 +32,9 @@ pnpm build:e2e && pnpm test:e2e
 期待（`e2e/izakaya-list-more.spec.ts` と直した既存の E2E）:
 
 - 最初は10件と「25件中10件を表示」「次の10件を表示」。押すと20件、「残りの5件を表示」。押すと25件、ボタンが消え、「25件中25件を表示」。
-- 押しても `.data` の要求が出ず、page_view の数が増えない。URL は `shown=20` → `shown=30`（`#` なし）で、履歴の数が増えない。
+- 押しても `.data` の要求が出ず、page_view の数が増えない。URL は `shown=20` → `shown=30`（`#` なし）で、履歴の数が増えない。言語の指定の無い `/izakayas` で開いて押しても同じ（変わるのは `shown` だけ）。素早く2回押しても20件ずつ飛ばない。
+- 押しても地図のピンを立て直さない。
+- ボタンと件数の文の色のコントラスト（ライトとダーク、日本語と英語）。
 - 押した後のフォーカスは、足した最初の店の見出しのリンク。
 - 写真の部品: スマホの幅で最後までスクロールしても 10 個以下、押した後も 20 個以下。前の部品は作り直さない。
 - 読み直し・詳細から「戻る」・言語の切り替えで件数が残り、検索・タグ・解除で10件に戻る。
@@ -54,7 +56,7 @@ SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots pnpm screenshots --grep 
 
 ## 5. 文書
 
-- `docs/architecture.md` の 4 節（R05 の `shown`）・3 節（root の loader を呼ばない移動）・7 節（日次の上限）・10 節（page_view を送る時、canonical）、`docs/poc/2026-11-14-cost-estimate.md`（一覧の写真の部品）を直したこと。
+- `docs/architecture.md` の 3 節（loader を呼ばない移動に「次の10件を表示」を足す）・4 節（R05 の `shown`）・5 節（一覧のカードと写真の要素の数）・7 節（日次の上限）・10 節（page_view を送る時、canonical）、`docs/poc/2026-11-14-cost-estimate.md`（一覧の写真の部品）を直したこと。
 
 ## 6. マージの後（staging。Nao）
 

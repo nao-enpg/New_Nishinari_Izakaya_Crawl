@@ -13,12 +13,12 @@ Issue #30 の「決めた仕様」と、2026-12-12 に Nao が決めた「決め
 
 | 案 | 中身 | 良い点 | 悪い点 |
 | --- | --- | --- | --- |
-| **A（おすすめ）** | ボタンは `<a href="/izakayas?…&shown=20#izakaya-<足した最初の店の番号>">`。JavaScript が動いていれば、押したときに既定の動きを止め、React Router の `navigate`（`#` の無い URL、`replace: true`、`preventScrollReset: true`）で移る。**一覧と root の両方の `shouldRevalidate`** で、`shown` だけが変わった移動は `false` を返す（どの loader も呼ばない＝`.data` の要求が出ない） | URL・`useLocation`・言語の切り替え・近い10件が同じ URL を見る。読み直しと「戻る」で件数が戻る。サーバーに要求しないので CPU と Workers の要求の数が増えない | root の `shouldRevalidate` にも条件が1つ増える |
+| **A（おすすめ）** | ボタンは `<a href="<今の URL の shown だけを置き換えたもの>#izakaya-<足した最初の店の番号>">`。JavaScript が動いていれば、押したときに既定の動きを止め、React Router の `navigate`（`#` の無い URL、`replace: true`、`preventScrollReset: true`、**`defaultShouldRevalidate: false`**）で移る。最後の指定で、root と一覧の両方の `shouldRevalidate` が既定の値として `false` を受け取り、どの loader も呼ばない（`.data` の要求が出ない）。F4 の近い10件と同じやり方（`app/routes/izakayas.tsx` の近い10件の `navigate`。`e2e/nearby.spec.ts` が「`.data` も出ない」ことを確かめている） | URL・`useLocation`・言語の切り替え・近い10件が同じ URL を見る。読み直しと「戻る」で件数が戻る。サーバーに要求しないので CPU と Workers の要求の数が増えない。root と一覧の `shouldRevalidate` を変えない | 押下の部品が `navigate` の指定を1つ多く持つ |
 | B | `history.replaceState` を直に呼んで URL だけを替え、件数は一覧の部品の状態で持つ | 実装が短い | `useLocation` が変わらず、言語の切り替えと近い10件が古い URL を使う（Issue #30 で退けた） |
-| C | A と同じだが、root の `shouldRevalidate` は直さない | 直すところが少ない | 押すたびに root の loader の `.data` の要求が1回出る（Worker の要求と、ログイン中は D1 のセッションの読み取りが1回ずつ増える）。spec の FR-003「サーバーに要求しない」を満たさない |
+| C | A の `defaultShouldRevalidate: false` の代わりに、一覧と root の `shouldRevalidate` に「`shown` だけが変わった移動」の条件を足す（Issue #30 の書き方を root にも広げる） | 押下でない移動（手で URL を変える等）にも効く | 2つの経路の関数に条件が増える。同じ URL への2回目の押下は「`shown` が違う」に当たらず、root の loader を呼ぶ。Issue #30 のとおり一覧だけに足すと、押すたびに root の loader の `.data` が1回出る（FR-003 を満たさない） |
 
-- **見つけたこと**: Issue #30 は一覧の `shouldRevalidate` だけを書いていたが、React Router は、URL のクエリが変わった移動では root の loader も呼び直す（root の `shouldRevalidate` は、お気に入りと並べ替えの送信のときだけ `false`）。一覧だけを止めても `.data` の要求は出る。A は root にも同じ条件を足す。
-- `shown` だけが変わった、の判定は両方で同じ関数（`app/lib/izakaya-search.ts` の `isShownOnlyChange(currentUrl, nextUrl)`。パスが `/izakayas`〈末尾の `/` を含む〉で同じ、送信が無い、`shown` のキーを除いたクエリが文字と順まで同じ）を使う。
+- **見つけたこと**: Issue #30 は一覧の `shouldRevalidate` だけを書いていたが、React Router は、URL のクエリが変わった移動では root の loader も呼び直す（root の `shouldRevalidate` は、お気に入りと並べ替えの送信のときだけ `false`）。一覧だけを止めても `.data` の要求は出る。A は `navigate` の `defaultShouldRevalidate: false` で両方を止める（独立したレビューで、C より簡単で漏れが無いと分かった）。
+- 移る先は、**今の `location.search` の `shown` だけを置き換えて**作る（`withShown(search, n)`。R-05）。整えた検索の条件（`izakayasHref`）から作り直すと、`locale` の無い URL・旧サイトの `utf8`・前後に空白のある店名などで `shown` 以外も変わり、page_view が出て、ハートの結果が捨てられる。
 - 台帳: C-025（承認済み）のまま。足すものは無い。
 
 ### S-02 合成データの足し方（FR-015）
@@ -31,7 +31,7 @@ Issue #30 の「決めた仕様」と、2026-12-12 に Nao が決めた「決め
 | B | 6 店足して 21 店にする（Issue #30 の最小） | 足すのが少ない | 2回目の押下が「残りの1件を表示」だけになり、「残りの◯件」の数の差し込みを1件でしか確かめられない |
 
 - 足すのは `SYNTHETIC_SEED_DATASET` と `SYNTHETIC_SEED_EXTRAS`（手元の D1 用）だけ。F2 の移行のテストが件数を直に書いている `SYNTHETIC_DATASET`・`SYNTHETIC_IZAKAYA_EXTRAS` は変えない（`scripts/seed/synthetic.ts` の注のとおり）。
-- 店名は今の合成の店と同じ `架空酒場 ` で始め、後ろは店名検索の E2E の語（`100`・`a_b`・`c\d`・`abc` など）に当たらない名前にする。
+- 店名は今の合成の店と同じ `架空酒場 ` で始め、後ろは店名検索のテストの語に当たらない名前にする。E2E の語（`100`・`a_b`・`c\d`・`abc`）と、単体の語（`test/db/izakaya-list.test.ts` の いろは・にほへ・とちり・ぬるを・たれそ・つねな・`bar`・`%`・`_`・`\`）。
 - 台帳: 無し（テストのデータ）。
 
 ### S-03 件数の文を出す条件（FR-002、Clarifications の4）
@@ -57,17 +57,18 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 ### R-02 表示する店の切り出しと地図のピン（FR-001・FR-009・FR-010）
 
 - loader は今のまま、条件に合う全店を返す（`listIzakayas` を変えない。spec の「データは今どおり」）。`shown` は loader では読まず、画面の部品が `useLocation().search` から `parseShown` で読む（`shown` だけが変わった移動で loader を呼ばないため。読み直し・「戻る」では、サーバーの描画も同じ値を `useLocation` で読むので、最初の描画で件数がそろう）。
-- 一覧の部品は、`nearbyMarked` でないとき `shownShops = shops.slice(0, shown)` をカードにし、`markers = toMapMarkers(shops)`（全店）にする。近い10件のときは今どおり、`selectNearest(shops, …)` をカードとピンの両方に使う。ピンの配列は `shops` が替わったときだけ作り直す（押しても地図のピンを立て直さない）。
+- 一覧の部品は、`nearbyMarked` でないとき `shownShops = shops.slice(0, shown)` をカードにし、`markers = toMapMarkers(shops)`（全店）にする。近い10件のときは今どおり、`selectNearest(shops, …)` をカードとピンの両方に使う。ピンの配列は、近い10件でないとき `useMemo(() => toMapMarkers(shops), [shops])` で作る（`location.key` や出す件数に頼らない。地図の部品は配列が替わるとピンを立て直すため、押しても同じ配列を渡す）。
 - カードの `key` は今どおり店の番号。`shops` の先頭からの切り出しなので、押しても前の10件の要素はそのまま残り、写真の部品を作り直さない（F4 の R-06）。
 - ハートの最後の応答（`favoriteResults`）は `shops` が替わったときだけ捨てるので、押しても残る（`shops` は loader を呼ばない限り同じ配列）。
 
 ### R-03 ボタンと件数の文の作り（FR-002・FR-004・FR-006、S-03）
 
 - カードの並びの直後に、ボタン（見た目は今の「Googleマップを表示」と同じ outline の `Button` を `asChild` にした `<a>`）と、件数の文（`<p role="status">`）を置く。件数の文は、ボタンの直前に置く（読み上げで「25件中10件を表示」「次の10件を表示」の順）。
-- ボタンの `href` は `izakayasHref` に `shown` と `#izakaya-<番号>` を足したもの（R-05 の `izakayasMoreHref`）。言語の指定は今の画面の言語。
+- ボタンの `href` は、今の `pathname` と `location.search` の `shown` だけを置き換え、`#izakaya-<番号>` を足したもの（R-05 の `izakayasMoreHref`）。ほかのクエリ（言語を含む）は元の文字と順のまま。
 - 各カードの `<article>` に `id="izakaya-<番号>"` を付ける（`IzakayaCard` に任意の `anchorId` を足す。マイページのカードには付けない）。番号は数字だけなので、ページの中で重ならない。
-- JavaScript が動いていれば、押したときに `event.preventDefault()` して `navigate(href の # の前, { replace: true, preventScrollReset: true })`。続けて押したときに同じ10件を2回足さないよう、`href` は描画のたびに今の `location.search` から作る（2回目の押下は、1回目の移動の後の描画の `href`）。移動の途中の押下（`navigation.state !== "idle"`）は無視する。
-- 押した後のフォーカス: 押したときに「足した最初の店の番号」を `useRef` に置き、移動の後の描画（その店のカードが出た後）の `useEffect` で、そのカードの見出しのリンク（`#izakaya-<番号> h2 a`）に `focus()` する。ブラウザが勝手にスクロールしないよう `focus({ preventScroll: false })`（見出しが画面に入るように、既定のスクロールは許す）。
+- JavaScript が動いていれば、押したときに `event.preventDefault()` して `navigate(href の # の前, { replace: true, preventScrollReset: true, defaultShouldRevalidate: false })`。ただし、修飾キー（Ctrl・⌘・Shift・Alt）か中ボタンの押下は止めない（新しいタブで開く操作をブラウザに任せる。`app/components/locale-link.tsx` と同じ条件）。
+- 続けて押したときに同じ10件を2回足さないよう、`href` は描画のたびに今の `location.search` から作る。押した後、`location.search` が変わるまでの押下は無視する（`useRef` に押した時の `search` を持つ。loader を呼ばない移動は `useNavigation().state` が `loading` にならないので、それには頼らない）。
+- 押した後のフォーカス: 押したときに「足した最初の店の番号」を `useRef` に置き、移動の後の描画（その店のカードが出た後）の `useEffect` で、そのカードの見出しのリンク（`#izakaya-<番号> h2 a`）に `focus()` する。`focus()` は既定のまま（見出しが画面の外なら、ブラウザが見出しの位置までスクロールする）。フォーカスを移したら `useRef` を空にし、ほかの移動（「戻る」・読み直し・検索）ではフォーカスを動かさない。
 - 読み上げ: 件数の文は `role="status"`（`aria-live="polite"` 相当）。押した後に文字が変わるので読み上げられる。最初の描画では読み上げない（中身が変わったときだけ）。
 
 ### R-04 戻る・読み直し・スクロールの位置（FR-007）
@@ -79,13 +80,14 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 ### R-05 URL の作り（FR-004・FR-008）
 
 - `izakayasHref` は変えない（検索・検索解除・タグ・絞り込み解除は `shown` を付けない。F4 の GET のフォームも `shown` を送らない）。
-- ボタン用に `izakayasMoreHref(query, locale, nextShown, anchorId)` を足す（`izakayasHref` の後ろに `&shown=<n>` と `#<anchorId>`）。`navigate` には `#` の前を渡す。
+- `withShown(search, n)` を足す（`withoutShown(search)` の後ろに `shown=<n>`。ほかのクエリは元の文字と順のまま）。ボタン用の `izakayasMoreHref(pathname, search, nextShown, anchorId)` は `pathname + withShown(search, nextShown) + "#" + anchorId`。`navigate` には `#` の前を渡す。
+- これで、`/izakayas`（言語の指定なし）・旧サイトの `utf8`・`commit`・前後に空白のある店名・空のタグの値の URL でも、押下で変わるのは `shown` だけになる（page_view を送らない。`shops` が作り直されない）。
 - 言語の切り替え（`LocaleSwitcher`）は今もクエリを残すので、直さない（`shown` が残る）。
 - 近い10件は今の `pathname`・`search`（`shown` を含む）に印を付けて移るので、「戻る」で元の件数に戻る（直さない）。
 
 ### R-06 page_view を送る時（FR-011、Clarifications の1）
 
-- `app/components/analytics.tsx` の `Analytics` で、前に送った値の比べ方を「パス＋クエリ」から「`analyticsPageLocation` で絞った URL」に替える。`shown` は許可リストに無いので、`shown` だけが変わっても page_view を送らない。
+- `app/components/analytics.tsx` の `Analytics` で、前に送った値の比べ方を「パス＋クエリ」から「`analyticsPageLocation` で絞った URL」に替える（判定は `app/lib/analytics-location.ts` の純粋な関数 `shouldSendPageView(前に送った URL, 今の URL)` にして単体テストする）。`shown` は許可リストに無いので、`shown` だけが変わっても page_view を送らない。
 - サイトのほかの画面にも当たる。違いが出るのは、続けて移った2つの URL が、許可していないクエリだけ違うとき（例: `/login?return_to=…` の値だけが違う移動）。どれも計測に送る URL が同じで、同じページの page_view が続かなくなるだけ（数えすぎを防ぐ方向）。
 - F1 の `specs/001-foundation/contracts/head.md`（42・51 行。パスかクエリが変わるたびに送る）は直さない（flow-forward）。この feature の `contracts/head.md` と `docs/architecture.md` の 10 節を正にする。
 
@@ -108,12 +110,23 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 
 ### R-10 テストの作り（FR-015、憲法 VI）
 
-- 単体（Vitest。`test/izakaya-search.test.ts`・`test/meta.test.ts`・`test/izakayas-route.test.ts`・root の `shouldRevalidate` のテスト・`test/analytics*.test.ts`）: `parseShown`（spec の Edge Cases の値）、`izakayasMoreHref`、`withoutShown`、`isShownOnlyChange`、一覧と root の `shouldRevalidate`（`shown` だけが変わった移動で `false`、ほかは今のまま）、`buildMeta` の canonical・og:url、`Analytics` の送る時。ボタンの文字と件数の文を決める純粋な関数（`moreButtonLabel` など）。
+- 単体（Vitest。`test/izakaya-search.test.ts`・`test/meta.test.ts`・`test/analytics-location.test.ts`・新しい `test/izakaya-list-more.test.ts`）: `parseShown`（spec の Edge Cases の値）、`withShown`・`withoutShown`・`izakayasMoreHref`（言語の指定なし・`utf8`・前後に空白のある店名・空のタグの値でも `shown` だけが変わる）、`buildMeta` の canonical・og:url、page_view を送るかの判定（`shouldSendPageView(前に送った URL, 今の URL)` を純粋な関数にする）、`listMoreState`（残りがちょうど10件で「次の10件」、9件で「残りの9件」、全件10・11・20・25）。
+- 既にある単体のうち直すもの: 合成データの番号の並び（1〜18）を直に持つ `test/izakayas-route.test.ts`（67 行のあたり）と `test/db/izakaya-list.test.ts`（16 行のあたり）、`scripts/seed/test/synthetic.test.ts` の「新しい店はどれも fresh」（座標のある 9〜18 に絞る）。`scripts/seed/synthetic.ts` の注も直す。
 - 合成データ（`scripts/seed/test/synthetic.test.ts`）: 載せている店が 25、座標とタグの無い店が10店増え、近い10件とタグの件数の前提が変わらないこと。
 - E2E（Playwright）: spec の US1〜US4。写真の要素の数（スマホの幅で最後までスクロールして 10 以下、1回押して 20 以下。パソコンの幅で押しても残った要素が作り直されない）、`.data` の要求が出ないこと、page_view の数、canonical、フォーカス、件数の文、JavaScript を止めたときのリンクと `#`、戻る・読み直し・言語の切り替え・検索とタグでの件数、近い10件と地図のピン、F5 の「追加」が足したカードで動くこと。
-- 既にある E2E のうち、全店が1ページに出ることを前提にしているもの（`e2e/izakayas.spec.ts` の「載せている店が表示順に出る」「許可していないパラメータ」「JavaScript を止めたとき」「スマホでスクロールすると写真が増える」「パソコンで残った店を作り直さない」、`e2e/map.spec.ts` のピン、`e2e/screenshots.spec.ts`・`e2e/contrast.spec.ts` の一覧）を、10件で始まる形に直す。
+- 既にある E2E のうち、全店が1ページに出ることを前提にしているもの（`expectCards(page, LISTED_IDS)` や `toHaveCount(LISTED_IDS.length)` を使うもの）を、10件で始まる形に直す。独立したレビューで見つけた箇所: `e2e/izakayas.spec.ts`（172・239 行のあたりと、写真の要素の数の確かめ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたり。`e2e/contrast.spec.ts`・`e2e/screenshots.spec.ts` の一覧が使う）。
+- 色のコントラスト（C-008）: `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライトとダーク、日本語と英語で足す。
+- 押してもピンを立て直さないこと（地図に付けた印が残ること）と、言語の指定の無い `/izakayas` で開いて押しても `.data` と page_view が出ないことを E2E で確かめる。
 - 画面の撮影（関門2）: F8 の撮影を `specs/006-izakaya-list-more/screenshots/` に撮る。F4・F5 の撮影のファイルは撮り直さない（flow-forward）。`e2e/screenshots.spec.ts` の F4・F5 の一覧の撮影は、手元で流すと今の画面（10件）を撮るが、コミットしない。
 
 ## 独立したレビューで直したこと
 
-（plan の独立したレビューの後に書く）
+2026-12-12、plan を別のエージェントが読んで確かめた（読むだけ。手元に依存が入っていないので、React Router の中身とテストの実行は確かめていない）。直したこと:
+
+- **S-01（HIGH）**: 移る先を整えた検索の条件から作ると、言語の指定の無い URL などで `shown` 以外も変わり、loader と page_view が出る。今の `location.search` の `shown` だけを置き換える形にした（R-05 の `withShown`）。
+- **S-01（MEDIUM）**: 経路の `shouldRevalidate` に条件を足す案は、同じ URL への2回目の押下で root の loader を呼ぶ。近い10件と同じ `defaultShouldRevalidate: false` に替え、root と一覧の `shouldRevalidate` は変えないことにした。押した後、`location.search` が変わるまでの押下は無視する（R-03）。
+- **S-02（HIGH）**: 直す既存のテストの一覧が足りなかった。R-10 に足した。店名に当たってはいけない語に、単体テストの語を足した。
+- **ボタンの文言の境目（MEDIUM）**: spec（FR-002）は「残りが10件以上なら次の10件」。data-model は「10件を超えるとき」だった。spec にそろえた。
+- **修飾キーと中ボタン（MEDIUM）**: 押下を止めない条件を足した（R-03）。
+- **コントラスト（MEDIUM）**: ボタンと件数の文の状態を、色のコントラストの E2E に足した（R-10）。
+- **小さなこと**: ピンの配列は近い10件でないとき `shops` だけに頼る（R-02）。`focus()` の書き方。architecture.md の直す節を文書の間でそろえた（3・4・5・7・10 節）。Node のバージョン。

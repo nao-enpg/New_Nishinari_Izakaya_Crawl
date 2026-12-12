@@ -19,19 +19,15 @@ F4 の `specs/004-izakaya/contracts/http.md` の R05 に、`shown` を足す。�
 
 | 操作 | URL | 履歴 | loader（一覧・root） | page_view |
 | --- | --- | --- | --- | --- |
-| 「次の10件を表示」（JavaScript あり） | 今の URL の `shown` を `次の件数` にしたもの（`#` なし） | 置き換え（`replace`） | **呼ばない**（`.data` の要求 0） | 送らない |
+| 「次の10件を表示」（JavaScript あり） | 今の URL の `shown` だけを `次の件数` にしたもの（`#` なし。ほかのクエリは元の文字と順のまま） | 置き換え（`replace`） | **呼ばない**（`.data` の要求 0） | 送らない |
 | 「次の10件を表示」（JavaScript なし） | 同じ URL に `#izakaya-<足した最初の店の番号>` | 足す（ふつうのリンク） | ページの読み込み（Worker への要求 1） | 送れない（JavaScript が無いので計測が動かない） |
 | 検索・検索解除・タグ・絞り込み解除 | `shown` なし | 足す | 呼ぶ（F4 のまま） | 送る |
 | 言語の切り替え | `shown` を残す | 足す | 呼ぶ（Maps を読み込んだ後はページの読み込み。F4 のまま） | 送る |
 | 近い10件 | 今の URL（`shown` を含む）に履歴の印 | 足す | 呼ばない（F4 のまま） | 送らない |
 | 読み直し・「戻る」 | そのまま | — | F4 のまま | F1 のまま |
 
-## `shouldRevalidate`（S-01）
+## loader を呼ばない仕組み（S-01）
 
-一覧（`app/routes/izakayas.tsx`）と root（`app/root.tsx`）の両方で、F4・F5 の条件の**前に**次を足す:
-
-- 送信が無く（`formMethod` が無い）、`isShownOnlyChange(currentUrl, nextUrl)` が真のとき → `false`。
-
-ほかの移動は今のまま（一覧: 同じパスとクエリの送信の無い移動は `false`、`/favorites` の送信は `false`、ほかは既定。root: `/favorites` と並べ替えの送信は `false`、ほかは既定）。
-
-- 押した後にログアウトしていた等で root の値が古くなっても、次の移動（`shown` 以外の違い）で読み直す。押下はサーバーの値を変えない。
+- 押下の `navigate` に `defaultShouldRevalidate: false` を渡す（F4 の近い10件と同じ）。root と一覧の `shouldRevalidate` は、どちらも最後に `defaultShouldRevalidate` を返すので、`false` になる。**root と一覧の `shouldRevalidate` は変えない**。
+- 同じ URL への2回目の押下（描画の前に押した場合）も、同じ指定なので loader を呼ばない。押した後、`location.search` が変わるまでの押下は無視する（contracts/screens.md）。
+- 押した後にログアウトしていた等で root の値が古くなっても、次の移動で読み直す。押下はサーバーの値を変えない。
