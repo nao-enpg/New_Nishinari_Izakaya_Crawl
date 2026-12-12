@@ -1,0 +1,158 @@
+// F6 営業時間と閉業（specs/006-opening-hours の spec.md の US1・US2、contracts/google.md の「写真の部品」「E2E の差し替え」、tasks.md T008）。
+// - ここは Phase 3（US1）の「詳細」の describe。カードの describe は Phase 4（US2）で足す
+// - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
+// - ログインしない（詳細にお気に入りと旅程表への追加は無い）。合成のユーザー1のデータは読みもしない
+// - 「実装の前に失敗するもの」（部品の種類・placeElementKinds・直下の子・言語の切り替えの後の作り直し）と、
+//   「守りの確かめ」（実装の前後どちらでも通る。代替の画像・自前の文字が無いこと・ブラウザの保存など）を、テストの名前の頭で分けた
+import type { Locator, Page } from "@playwright/test";
+
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { expect, open, test, type Locale } from "./fixtures";
+import { WITH_DESCRIPTION_ID } from "./helpers/f4-screens";
+import { reloadedBy, waitForHydration } from "./helpers/login";
+
+const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string }> = {
+  ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "行き方を調べる", youtube: "YouTubeで検索" },
+  en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Search Directions", youtube: "Search on YouTube" },
+};
+
+const shop = SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === WITH_DESCRIPTION_ID)!;
+const PLACE_ID = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === WITH_DESCRIPTION_ID)!.placeId!;
+
+/** 詳細の写真の場所の部品の、直下の子の名前（gmp- で始まるもの）。偽の箱は gmp- で始まらないので除かれる */
+const DETAIL_CHILDREN = ["gmp-place-details-place-request", "gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"];
+
+async function openDetail(page: Page, locale: Locale): Promise<void> {
+  const response = await open(page, `/izakayas/${WITH_DESCRIPTION_ID}`, { locale });
+  expect(response?.status()).toBe(200);
+  await waitForHydration(page);
+}
+
+const photo = (page: Page) => page.getByTestId("place-photo");
+
+type Kinds = { tag: string; placeId: string }[];
+function placeElementKinds(page: Page): Promise<Kinds> {
+  return page.evaluate(() => (window as unknown as { __e2eGoogle: { placeElementKinds: Kinds } }).__e2eGoogle.placeElementKinds.slice());
+}
+
+/** 部品の直下の子のうち、名前が gmp- で始まるもの（偽の箱は除く） */
+function directChildNames(element: Locator): Promise<string[]> {
+  return element.evaluate((node) => [...node.children].map((child) => child.localName).filter((name) => name.startsWith("gmp-")));
+}
+
+for (const locale of ["ja", "en"] as const) {
+  test.describe(`詳細の写真の場所（US1。${locale}）`, () => {
+    test("[実装の前に失敗] 写真の場所に gmp-place-details が1つ、gmp-place-details-compact が0。種類の記録は詳しい版が1件", async ({ page }) => {
+      await openDetail(page, locale);
+      await expect(photo(page).locator("gmp-place-details")).toHaveCount(1);
+      await expect(photo(page).locator("gmp-place-details-compact")).toHaveCount(0);
+      await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+      expect(await placeElementKinds(page)).toEqual([{ tag: "gmp-place-details", placeId: PLACE_ID }]);
+    });
+
+    test("[実装の前に失敗] 部品の直下の子は、place-request・media・opening-hours・attribution だけ（営業中かどうか・評価・種類・価格帯・店名が無い）", async ({ page }) => {
+      await openDetail(page, locale);
+      const element = photo(page).locator("gmp-place-details");
+      await expect(element).toHaveCount(1);
+      expect(await directChildNames(element)).toEqual(DETAIL_CHILDREN);
+      for (const tag of ["open-now-status", "rating", "type", "price", "name"]) {
+        await expect(page.locator(`gmp-place-${tag}`)).toHaveCount(0);
+      }
+      // 部品は属性に place_id を持つ子から読む。偽の箱にも、子の名前が出る
+      await expect(photo(page).getByTestId("e2e-place-details")).toHaveText(`${PLACE_ID}・media・opening-hours・attribution`);
+    });
+
+    test("[守りの確かめ] media に lightbox-preferred が無く、部品は <a> の中に無い", async ({ page }) => {
+      await openDetail(page, locale);
+      await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+      await expect(page.locator("gmp-place-media[lightbox-preferred]")).toHaveCount(0);
+      await expect(page.locator("a gmp-place-details")).toHaveCount(0);
+      await expect(page.locator("a gmp-place-details-compact")).toHaveCount(0);
+    });
+
+    test("[守りの確かめ] 写真の場所には、自前の枠・部品（gmp-）・偽の箱のほかに要素が無く、文字は偽の箱の中にだけある（自前の営業時間・閉業の表示を足さない）", async ({ page }) => {
+      await openDetail(page, locale);
+      await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+      const { strays, outsideText } = await photo(page).evaluate((root) => {
+        const frame = root.firstElementChild;
+        const strays: string[] = [];
+        for (const element of root.querySelectorAll("*")) {
+          if (element === frame) continue;
+          // gmp- で始まる要素か、その子孫（偽の箱とその中身を含む）は、部品のもの
+          let inPart = false;
+          for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+            if (node.localName.startsWith("gmp-")) inPart = true;
+          }
+          if (!inPart) strays.push(element.localName);
+        }
+        // 自前の枠の div は、root の直下に1つだけ
+        if (root.children.length !== 1) strays.push(`children:${root.children.length}`);
+        const outsideText: string[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if ((node.textContent ?? "").trim() === "") continue;
+          if (!node.parentElement?.closest('[data-testid^="e2e-place-"]')) outsideText.push(node.textContent!.trim());
+        }
+        return { strays, outsideText };
+      });
+      expect(strays).toEqual([]);
+      expect(outsideText).toEqual([]);
+    });
+
+    test("[守りの確かめ] 部品ができた後も、ブラウザの保存（localStorage・sessionStorage）に e2e. で始まるキーしか無い（SC-005）", async ({ page }) => {
+      await openDetail(page, locale);
+      await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+      // 最初に開いたページで確かめる（ScrollRestoration は、ページを離れるときに sessionStorage へ書くため）
+      const keys = await page.evaluate(() => ({
+        local: Object.keys(window.localStorage),
+        session: Object.keys(window.sessionStorage),
+      }));
+      expect(keys.local.filter((key) => !key.startsWith("e2e."))).toEqual([]);
+      expect(keys.session.filter((key) => !key.startsWith("e2e."))).toEqual([]);
+    });
+
+    for (const instruction of ["photo-error", "fail"] as const) {
+      test(`[守りの確かめ] e2e.google=${instruction} のとき、写真の場所が代替の画像になり、ほかは出て、失敗の知らせが無い`, async ({ page }) => {
+        await page.addInitScript((value) => window.localStorage.setItem("e2e.google", value), instruction);
+        await openDetail(page, locale);
+        const image = photo(page).getByRole("img", { name: TEXTS[locale].photoAlt });
+        await expect(image).toBeVisible();
+        await expect(photo(page).getByRole("link")).toHaveCount(0);
+        // 読み込みの失敗（fail）では、部品を作らない。photo-error は、作った後に gmp-error を受けて代替の画像に替わる。
+        // どちらも、写真の場所に部品の要素を残さない（代替の画像の中に、失敗した部品が残らない。FR-005）
+        if (instruction === "photo-error") await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+        await expect(photo(page).locator("gmp-place-details, gmp-place-details-compact")).toHaveCount(0);
+        await expect(photo(page).getByTestId("e2e-place-details")).toHaveCount(0);
+        // 店名・タグ・3つのボタン・紹介文は、そのまま出る
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(shop.name);
+        await expect(page.getByTestId("shop-description")).toHaveText(shop.description!);
+        for (const name of [TEXTS[locale].googleMap, TEXTS[locale].directions, TEXTS[locale].youtube]) {
+          await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+        }
+        // 本文（main）に、失敗の知らせ（status・alert）が無い（ヘッダーの下の案内の場所は main の外）
+        const main = page.getByRole("main");
+        await expect(main.getByRole("status")).toHaveCount(0);
+        await expect(main.getByRole("alert")).toHaveCount(0);
+      });
+    }
+  });
+}
+
+test.describe("言語の切り替え（US1 の6）", () => {
+  for (const [from, to, linkName] of [
+    ["en", "ja", "JP"],
+    ["ja", "en", "EN"],
+  ] as const) {
+    test(`[実装の前に失敗] ${from} の画面で ${linkName} を押すと、画面が読み直され、gmp-place-details がまた1つ作られる`, async ({ page }) => {
+      await openDetail(page, from);
+      await expect(photo(page).locator("gmp-place-details")).toHaveCount(1);
+      await reloadedBy(page, () => page.getByRole("banner").getByRole("link", { name: linkName, exact: true }).click());
+      await expect(page.locator("html")).toHaveAttribute("lang", to);
+      await expect(photo(page).locator("gmp-place-details")).toHaveCount(1);
+      await expect(photo(page).locator("gmp-place-details-compact")).toHaveCount(0);
+      // 読み直したページの記録（ページごとに0から数える）に、詳しい版が1件
+      await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
+      expect(await placeElementKinds(page)).toEqual([{ tag: "gmp-place-details", placeId: PLACE_ID }]);
+    });
+  }
+});

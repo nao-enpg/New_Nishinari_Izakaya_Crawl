@@ -206,8 +206,10 @@ test.describe("詳細の中身（日本語）", () => {
     await openDetail(page, id);
     await expect.poll(async () => (await placeElements(page)).length).toBe(1);
     expect(await placeElements(page)).toEqual([placeIdOf(id)]);
-    await expect(page.locator("gmp-place-details-compact")).toHaveCount(1);
-    await expect(page.locator("a gmp-place-details-compact")).toHaveCount(0);
+    // 詳細は詳しい版（F6）。Compact は使わない
+    await expect(page.locator("gmp-place-details")).toHaveCount(1);
+    await expect(page.locator("gmp-place-details-compact")).toHaveCount(0);
+    await expect(page.locator("a gmp-place-details")).toHaveCount(0);
     await expect(page.locator("gmp-place-name")).toHaveCount(0);
     await expect(page.locator("gmp-place-media[lightbox-preferred]")).toHaveCount(0);
     await expect(page.getByRole("img", { name: TEXTS.ja.photoAlt })).toHaveCount(0);

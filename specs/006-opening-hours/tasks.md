@@ -106,8 +106,8 @@ description: "Task list for F6 営業時間と閉業"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T007 [P] [US1] 写真の部品のサーバーの描画の単体テストを足す `test/place-photo.test.tsx`（contracts/google.md の「写真の部品」）: `variant="detail"` を渡しても、設定が無ければ今と同じ代替の画像（リンクにしない）、設定があれば最小 180px の空の枠だけで、キーと `gmp-` で始まる要素を出さない。`variant` を省いたときは今のテストのまま。描画は `card` と同じなので Vitest だけでは失敗しない。実装の前に、`variant` の属性が無いために `pnpm typecheck` が失敗することを確かめる。
-- [ ] T008 [P] [US1] E2E を書く `e2e/opening-hours.spec.ts` の「詳細」の describe（spec の US1 の1〜6、US2 の4、FR-001〜FR-008〈FR-002 の詳細の側〉、FR-014、SC-003・SC-005）。店は、合成データの載せている店で紹介文のある店（`e2e/helpers/f4-screens.ts` の `WITH_DESCRIPTION_ID`）。日本語と英語の両方。
+- [X] T007 [P] [US1] 写真の部品のサーバーの描画の単体テストを足す `test/place-photo.test.tsx`（contracts/google.md の「写真の部品」）: `variant="detail"` を渡しても、設定が無ければ今と同じ代替の画像（リンクにしない）、設定があれば最小 180px の空の枠だけで、キーと `gmp-` で始まる要素を出さない。`variant` を省いたときは今のテストのまま。描画は `card` と同じなので Vitest だけでは失敗しない。実装の前に、`variant` の属性が無いために `pnpm typecheck` が失敗することを確かめる。
+- [X] T008 [P] [US1] E2E を書く `e2e/opening-hours.spec.ts` の「詳細」の describe（spec の US1 の1〜6、US2 の4、FR-001〜FR-008〈FR-002 の詳細の側〉、FR-014、SC-003・SC-005）。店は、合成データの載せている店で紹介文のある店（`e2e/helpers/f4-screens.ts` の `WITH_DESCRIPTION_ID`）。日本語と英語の両方。
   - **実装の前に失敗するもの**（詳細がまだ Compact なので）:
     - 写真の場所（`[data-testid="place-photo"]`）の中に `gmp-place-details` が1つ、`gmp-place-details-compact` が0。`window.__e2eGoogle.placeElementKinds` が `[{ tag: "gmp-place-details", placeId }]`。
     - 部品の直下の子のうち、名前が `gmp-` で始まるもの（偽の箱は除く）が、ちょうど `gmp-place-details-place-request`・`gmp-place-media`・`gmp-place-opening-hours`・`gmp-place-attribution`（`gmp-place-open-now-status`・`gmp-place-rating`・`gmp-place-type`・`gmp-place-price`・`gmp-place-name` が無い）。
@@ -117,12 +117,13 @@ description: "Task list for F6 営業時間と閉業"
     - 写真の場所の中に、自前の枠の div 1つと、`gmp-` で始まる要素とその子孫と、偽の箱（`e2e-place-details` か `e2e-place-photo`）とその中身のほかに要素が無く、文字は偽の箱の中にだけある（US1 の3・4。FR-003・FR-004）。
     - `e2e.google=photo-error` と `fail` のとき、写真の場所が代替の画像（`role="img"`、リンクにしない）になり、店名・タグ・3つのボタン・紹介文が出て、失敗の知らせが無い（本文の `main` の中の `role="alert"` と `role="status"` が0。`e2e/izakayas.spec.ts` に倣う。ヘッダーの下の案内の場所は `main` の外）（US1 の5。FR-005、SC-003）。
     - 部品ができた後、`localStorage`・`sessionStorage` のキーが、`e2e.` で始まるものだけ（SC-005）。最初に開いたページで、移動や読み込み直しの前に確かめる（`ScrollRestoration` が、ページを離れるときに `sessionStorage` に `react-router-scroll-positions` を書くため）。
-- [ ] T009 [P] [US1] 既にある E2E を直す `e2e/izakaya-detail.spec.ts` の「写真の部品は、画面に入ると作られ、<a> の中に入らない。代替の画像は出さない」（contracts/google.md の「直す既存の E2E」）: `placeElements` が1件のまま、`gmp-place-details` が1つで `gmp-place-details-compact` が0、`a gmp-place-details` が0。ほかの確かめ（`gmp-place-name` が0、`lightbox-preferred` が0、代替の画像が0）はそのまま。実装の前に失敗することを確かめる。
+- [X] T009 [P] [US1] 既にある E2E を直す `e2e/izakaya-detail.spec.ts` の「写真の部品は、画面に入ると作られ、<a> の中に入らない。代替の画像は出さない」（contracts/google.md の「直す既存の E2E」）: `placeElements` が1件のまま、`gmp-place-details` が1つで `gmp-place-details-compact` が0、`a gmp-place-details` が0。ほかの確かめ（`gmp-place-name` が0、`lightbox-preferred` が0、代替の画像が0）はそのまま。実装の前に失敗することを確かめる。
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] 写真の部品に組の名前を足す `app/components/place-photo.tsx`（T007 を通す。contracts/google.md の「写真の部品」）: 属性 `variant?: PlaceVariant`（省けば `"card"`）を足す。`variant === "detail"` のときは、要素を `placeElementSpec("detail")` から作る（`tag` の要素、`orientation` があるときだけ付ける、先頭に `gmp-place-details-place-request`、続けて `children` の順）。**`"card"` のときは、この Phase では今の F4 の子（`CHILD_TAGS`）のまま**（US2 で替える。コメントにそう書く）。画面に入ったときに1回だけ作る・`gmp-error` と読み込みの失敗で代替の画像・効果の依存（`browserKey`・`failed`・`locale`・`placeId`）は今のまま（`variant` も依存に足す）。作る時期の処理（IntersectionObserver・`createdFor`）は `variant` で分けない（分けるのは、作る要素の名前と子だけ）。冒頭のコメントを F6 の決まりに直す。
-- [ ] T011 [US1] 詳細で詳しい版を使う `app/routes/izakaya.tsx`: `<PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />`。冒頭のコメントに、写真の場所の部品が詳しい版で営業時間を出すこと（F6 の S-02）を足す。T008・T009 と、`e2e/izakaya-detail.spec.ts` の残り（`fail`・`photo-error` など）と、詳細を撮る `e2e/contrast.spec.ts` を通す。
+- [X] T010 [US1] 写真の部品に組の名前を足す `app/components/place-photo.tsx`（T007 を通す。contracts/google.md の「写真の部品」）: 属性 `variant?: PlaceVariant`（省けば `"card"`）を足す。`variant === "detail"` のときは、要素を `placeElementSpec("detail")` から作る（`tag` の要素、`orientation` があるときだけ付ける、先頭に `gmp-place-details-place-request`、続けて `children` の順）。**`"card"` のときは、この Phase では今の F4 の子（`CHILD_TAGS`）のまま**（US2 で替える。コメントにそう書く）。画面に入ったときに1回だけ作る・`gmp-error` と読み込みの失敗で代替の画像・効果の依存（`browserKey`・`failed`・`locale`・`placeId`）は今のまま（`variant` も依存に足す）。作る時期の処理（IntersectionObserver・`createdFor`）は `variant` で分けない（分けるのは、作る要素の名前と子だけ）。冒頭のコメントを F6 の決まりに直す。
+  - （Opus の補足、2026-12-12）実装の中で、リンクにしない代替の画像（詳細など）では、`gmp-error` の後も失敗した部品の要素が代替の画像の中に残ることが分かった（F4 から。枠と代替の画像が同じ `div` で、React が使い回すため）。T008 の `photo-error` の確かめに「写真の場所に部品の要素と偽の箱が残らない」を足し、直す前に失敗する（日英 2 件）ことを確かめてから、枠と代替の画像の `key` を分けて直した（FR-005。contracts/google.md の「写真の部品」に書いた）。
+- [X] T011 [US1] 詳細で詳しい版を使う `app/routes/izakaya.tsx`: `<PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />`。冒頭のコメントに、写真の場所の部品が詳しい版で営業時間を出すこと（F6 の S-02）を足す。T008・T009 と、`e2e/izakaya-detail.spec.ts` の残り（`fail`・`photo-error` など）と、詳細を撮る `e2e/contrast.spec.ts` を通す。
 
 **Checkpoint**: 詳細の E2E（日英）が通る。カードの画面はまだ F4 のまま
 
