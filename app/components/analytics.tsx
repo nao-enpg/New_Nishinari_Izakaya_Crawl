@@ -2,7 +2,7 @@
 // - 測定 ID があるのは本番（と E2E の偽物）だけ。staging と手元では何もしない
 // - <head> に gtag.js（async）と、自動の page_view を切った設定を出す（GaScripts。root の Layout が、エラーページでないときだけ出す）
 // - 計測に送る URL（下の page_location）が前に送ったものから変わるたびに、page_view を1回送る（Analytics。root の App に置くので、エラーページでは送らない）
-//   許可していないクエリ（F8 の shown、/login の return_to など）だけが変わる移動では送らない（specs/006-izakaya-list-more の R-06、FR-011）
+//   許可していないクエリ（F8 の shown、/login の return_to など）だけが変わる移動では送らない（specs/008-izakaya-list-more の R-06、FR-011）
 // - Google ログインから戻った直後の referrer（自サイトの /__/auth/ の URL）は、オリジンだけにして送る（app/lib/analytics-referrer.ts。F3 R-18）
 // - page_location は、許可したクエリだけに絞った URL（app/lib/analytics-location.ts。F4 R-12）。page_view の前に gtag("set", { page_location }) でも置く
 //   （gtag.js が自動で送るイベントが document.location の URL を送らないように。T061 のレビュー）
@@ -74,7 +74,7 @@ export function Analytics({ measurementId }: { measurementId: string | null }) {
   useEffect(() => {
     if (!measurementId) return;
     const url = window.location.origin + pathname + search;
-    // 前に送った絞った URL と比べる（パスとクエリの文字ではなく。specs/006-izakaya-list-more の R-06）
+    // 前に送った絞った URL と比べる（パスとクエリの文字ではなく。specs/008-izakaya-list-more の R-06）
     if (!shouldSendPageView(lastSent.current, url)) return;
     // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけにする（specs/004-izakaya R-12、FR-028）
     const pageLocation = analyticsPageLocation(url);

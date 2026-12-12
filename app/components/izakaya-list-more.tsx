@@ -1,4 +1,4 @@
-// 一覧の件数の文と「次の10件を表示」のボタン（specs/006-izakaya-list-more の contracts/screens.md の「件数の文とボタン」、data-model.md の 2・5、
+// 一覧の件数の文と「次の10件を表示」のボタン（specs/008-izakaya-list-more の contracts/screens.md の「件数の文とボタン」、data-model.md の 2・5、
 // research.md S-03・R-03、spec の FR-002・FR-004・FR-006、tasks.md T009）。
 // - カードの並びの直後に置く。上から、件数の文（`<p role="status">`。条件に合う店が10件を超えるときだけ。全部を出した後も残す）、ボタン（残りがあるときだけ）
 // - 件数の文は状態の知らせ（role="status"）。押した後に文字が変わると読み上げられる。最初の描画では読み上げない

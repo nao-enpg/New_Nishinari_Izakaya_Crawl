@@ -402,7 +402,7 @@ describe("旅程表の合成データ（SYNTHETIC_SEED_DATASET。F5）", () => {
   });
 });
 
-// 一覧の段階表示（F8。specs/006-izakaya-list-more の data-model.md の 6、research.md S-02）の確かめ用に足した店。
+// 一覧の段階表示（F8。specs/008-izakaya-list-more の data-model.md の 6、research.md S-02）の確かめ用に足した店。
 // 「次の10件を表示」→「残りの5件を表示」→ ボタンが消える、を確かめられるよう、載せている店を 25 にする。
 // 足した店は座標とタグを持たないので、近い10件とタグの件数（F4 の E2E の前提）は変わらない
 describe("一覧の段階表示の合成データ（SYNTHETIC_SEED_DATASET・SYNTHETIC_SEED_EXTRAS。F8）", () => {

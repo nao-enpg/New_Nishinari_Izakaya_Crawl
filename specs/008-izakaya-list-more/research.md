@@ -118,7 +118,7 @@ Issue #30 は「ボタンの近くに『155件中20件を表示』の文を出�
 - 既にある E2E のうち、全店が1ページに出ることを前提にしているもの（`expectCards(page, LISTED_IDS)` や `toHaveCount(LISTED_IDS.length)` を使うもの）を、10件で始まる形に直す。独立したレビューで見つけた箇所: `e2e/izakayas.spec.ts`（172・239 行のあたりと、写真の要素の数の確かめ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたり。`e2e/contrast.spec.ts`・`e2e/screenshots.spec.ts` の一覧が使う）。
 - 色のコントラスト（C-008）: `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライトとダーク、日本語と英語で足す。
 - 押してもピンを立て直さないこと（地図に付けた印が残ること）と、言語の指定の無い `/izakayas` で開いて押しても `.data` と page_view が出ないことを E2E で確かめる。
-- 画面の撮影（関門2）: F8 の撮影を `specs/006-izakaya-list-more/screenshots/` に撮る。F4・F5 の撮影のファイルは撮り直さない（flow-forward）。`e2e/screenshots.spec.ts` の F4・F5 の一覧の撮影は、手元で流すと今の画面（10件）を撮るが、コミットしない。
+- 画面の撮影（関門2）: F8 の撮影を `specs/008-izakaya-list-more/screenshots/` に撮る。F4・F5 の撮影のファイルは撮り直さない（flow-forward）。`e2e/screenshots.spec.ts` の F4・F5 の一覧の撮影は、手元で流すと今の画面（10件）を撮るが、コミットしない。
 
 ## 独立したレビューで直したこと
 

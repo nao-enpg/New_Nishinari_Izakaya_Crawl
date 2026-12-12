@@ -170,7 +170,7 @@ export const SYNTHETIC_IZAKAYA_EXTRAS: readonly SyntheticIzakayaExtra[] = [
 // - 合成のユーザー1のお気に入りに、非表示の店（8）と place_id の無い店（7）と足した店（15・12）を入れる。作成日時はどれも違い、
 //   マイページの並び（作成日時の新しい順）の確かめに使える
 //
-// F8（一覧の段階表示。specs/006-izakaya-list-more の data-model.md の 6、research.md S-02）で足した店（番号 19〜28）
+// F8（一覧の段階表示。specs/008-izakaya-list-more の data-model.md の 6、research.md S-02）で足した店（番号 19〜28）
 // - すべて載せている店で、座標とタグが無い（location: null。店とタグの組を足さない）。載せている店は 15 → 25 店になり、
 //   「次の10件を表示」→「残りの5件を表示」→ ボタンが消える、を確かめられる（表示順では 19〜28 が最後）
 // - 座標とタグが無いので、有効な座標のある載せている店（13 店）とタグの件数（F4 の近い10件とタグの E2E の前提）は変わらない

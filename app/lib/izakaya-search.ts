@@ -1,7 +1,7 @@
 // 一覧の検索のパラメータと URL（specs/004-izakaya の research.md R-01・S-09、data-model.md の 2）。
 // 純粋な関数だけ。サーバー（loader）とブラウザ（一覧の画面の移動）の両方で使うので、外の部品は型以外を読み込まない。
 // 読むのは q[name_cont]（最後の値）と q[tags_id_all][] だけ。ほかのパラメータ（q[s]・ほかの q[…]・lat・lng）は読まない（現行の ransack の全列検索のバグを再現しない）。
-// F8（specs/006-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05）: 一覧の部品が、出す件数 shown（最後の値）を parseShown で読む。
+// F8（specs/008-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05）: 一覧の部品が、出す件数 shown（最後の値）を parseShown で読む。
 // 検索の条件（parseIzakayaSearch）と izakayasHref は shown を読まず、付けない（検索・タグ・解除で 10 件に戻る。FR-008）。
 // 「次の10件を表示」の移る先は、今の URL の shown だけを置き換えて作る（withShown。ほかのクエリは元の文字と順のまま）。
 import type { Locale } from "~/i18n";

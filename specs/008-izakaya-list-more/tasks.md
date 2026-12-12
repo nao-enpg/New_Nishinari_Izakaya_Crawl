@@ -5,7 +5,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 # Tasks: 居酒屋一覧の段階表示（F8）
 
-**Input**: Design documents from `specs/006-izakaya-list-more/`
+**Input**: Design documents from `specs/008-izakaya-list-more/`
 
 **Prerequisites**: plan.md, spec.md, research.md（S-01〜S-03、R-01〜R-10）, data-model.md, contracts/（http・screens・head）, quickstart.md
 
@@ -71,7 +71,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 **Purpose**: 始める前の検査が通ることを確かめる。
 
-- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/006-izakaya-list-more"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
+- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/008-izakaya-list-more"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
 
 ---
 
@@ -218,11 +218,11 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 - [ ] T022 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f8-screens.ts`（`@f8`。contracts/screens.md の「撮影」。ボタンの出た状態を開く部品は T023 も使う）。冒頭の注の F1 の撮影の命令 `--grep-invert "@f3|@f4|@f5"` に `@f8` を足し、F8 の撮影の命令を書く。F4・F5 の撮影のテストは、F8 の画面を撮ることになっても、その画像をコミットしない（flow-forward）。
 - [ ] T023 `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライト／ダーク × 日本語／英語で足す（C-008 の 4.5:1。research.md R-10。T022 の部品を使う）。
-- [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
+- [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
 - [ ] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [ ] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
 - [ ] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
-- [ ] T028 `specs/006-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
+- [ ] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
 - [ ] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。

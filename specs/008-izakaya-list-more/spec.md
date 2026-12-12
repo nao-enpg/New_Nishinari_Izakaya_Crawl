@@ -1,6 +1,6 @@
 # Feature Specification: 居酒屋一覧の段階表示（F8）
 
-**Feature Branch**: `feat/f8-izakaya-list-more`（spec のディレクトリは `specs/006-izakaya-list-more`。このブランチへの push を Nao が許可するまでは、手元の同じ名前のブランチで作業する）
+**Feature Branch**: `feat/f8-izakaya-list-more`（spec のディレクトリは `specs/008-izakaya-list-more`。このブランチへの push を Nao が許可するまでは、手元の同じ名前のブランチで作業する）
 
 **Created**: 2026-12-12
 

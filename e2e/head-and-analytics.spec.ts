@@ -2,7 +2,7 @@
 // FR-019〜FR-025・FR-028、D-021・D-022）。
 // - HTTP の応答の HTML を読み、要素が <head> の中に1つずつあり、<body> に無いことを確かめる
 // - e2e の環境には偽の測定 ID があり、gtag.js への通信は止まる（e2e/fixtures.ts）。dataLayer に積まれた page_view を数える
-// F8（specs/006-izakaya-list-more の spec.md の US4〈受け入れシナリオ 1〜3〉、FR-011・FR-012、SC-002、contracts/head.md、
+// F8（specs/008-izakaya-list-more の spec.md の US4〈受け入れシナリオ 1〜3〉、FR-011・FR-012、SC-002、contracts/head.md、
 // research.md R-06・R-07、tasks.md T018）: 一覧の「次の10件を表示」（shown だけが変わる移動）では page_view を送らず、
 // タグ（許可したクエリが変わる移動）では1回送る。canonical と og:url から shown を除く。
 // - 合成データ（pnpm db:reset の後。載せている店は 25 店）だけを使う。タグの名前は scripts/seed/synthetic.ts から読む

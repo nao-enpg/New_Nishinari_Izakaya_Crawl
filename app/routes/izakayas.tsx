@@ -19,7 +19,7 @@
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
 //   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
-// - 段階表示（F8。specs/006-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
+// - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
 //   近い10件でないとき、カードは条件に合う店（loader の shops。全店）の表示順の先頭から、URL の shown（parseShown。loader では読まない）までに切る。
 //   カードの並びの直後に件数の文とボタン（IzakayaListMore。listMoreState に従う）。近い10件のときは出さない。
 //   地図のピンは、近い10件でないとき、出す件数によらず全店から作る（useMemo の依存は shops だけ。押しても同じ配列を渡し、ピンを立て直さない）。

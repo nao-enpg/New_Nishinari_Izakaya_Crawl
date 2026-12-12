@@ -1,6 +1,6 @@
 // 計測に送る URL（app/lib/analytics-location.ts。specs/004-izakaya の research.md R-12、data-model.md の 2「計測の URL」、FR-028）。
 // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけを元の順で残す。合成の値だけを使う。
-// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、計測に送る URL（絞った URL）が
+// F8（specs/008-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、計測に送る URL（絞った URL）が
 // 前に送ったものから変わったときだけ送る（shouldSendPageView）。
 import { describe, expect, it } from "vitest";
 

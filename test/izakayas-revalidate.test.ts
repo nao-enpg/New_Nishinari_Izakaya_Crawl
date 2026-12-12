@@ -1,5 +1,5 @@
 // 「次の10件を表示」の押下（shown だけが変わる、送信の無い移動）で、一覧と root の loader を呼ばない条件のテスト
-// （app/routes/izakayas.tsx と app/root.tsx の shouldRevalidate。specs/006-izakaya-list-more の research.md S-01、
+// （app/routes/izakayas.tsx と app/root.tsx の shouldRevalidate。specs/008-izakaya-list-more の research.md S-01、
 // contracts/http.md の「loader を呼ばない仕組み」、spec の FR-003・FR-015、tasks.md T003a）。
 // 押下の navigate は defaultShouldRevalidate: false を渡す。root と一覧の shouldRevalidate は、送信の無い移動では
 // 最後に defaultShouldRevalidate を返すので false になる。経路の関数は F8 で変えない（今のコードのまま通る）。

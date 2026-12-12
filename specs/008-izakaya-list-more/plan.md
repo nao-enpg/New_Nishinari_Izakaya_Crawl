@@ -2,7 +2,7 @@
 
 **Branch**: `feat/f8-izakaya-list-more` | **Date**: 2026-12-12 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/006-izakaya-list-more/spec.md`（Parent roadmap: ROADMAP.md → entry F8。Issue #30）
+**Input**: Feature specification from `specs/008-izakaya-list-more/spec.md`（Parent roadmap: ROADMAP.md → entry F8。Issue #30）
 
 **Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
 
@@ -97,7 +97,7 @@
 - **順番**: F8 を F6・F7 の前にした（Issue #30 で今やると決めたため）。
 - **Issue に無かったこと**（S-01）: Issue のとおり一覧の `shouldRevalidate` だけを止めると、押すたびに root の loader の `.data` の要求が出る。近い10件と同じ `defaultShouldRevalidate: false` で両方を止め、経路の `shouldRevalidate` は変えない。
 - **page_view を送る時の変更はサイト全体**（R-06）: 許可していないクエリだけが違う移動（例: ログインの戻り先の値だけが違う移動）では、page_view を送らなくなる。数えすぎを防ぐ方向で、計測に送る URL は今と同じ。
-- **F4・F5 の画面の撮影は撮り直さない**（flow-forward）。F8 の撮影を `specs/006-izakaya-list-more/screenshots/` に撮る。
+- **F4・F5 の画面の撮影は撮り直さない**（flow-forward）。F8 の撮影を `specs/008-izakaya-list-more/screenshots/` に撮る。
 - **Nao の作業**: マージの後に staging で、実機の「次の10件を表示」・戻る・読み直し、CPU の測定（quickstart の 6）。新しい設定や secret は無い。日次クォータ（T11）は F8 と別。
 
 ## Project Structure
@@ -105,7 +105,7 @@
 ### Documentation (this feature)
 
 ```text
-specs/006-izakaya-list-more/
+specs/008-izakaya-list-more/
 ├── spec.md
 ├── plan.md              # この文書
 ├── research.md          # 比較と決定（S-01〜S-03、R-01〜R-10）、レビューで直したこと

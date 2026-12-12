@@ -1,4 +1,4 @@
-// 一覧の段階表示の件数の決まり（app/lib/izakaya-list-more.ts の listMoreState。specs/006-izakaya-list-more の data-model.md の 2、
+// 一覧の段階表示の件数の決まり（app/lib/izakaya-list-more.ts の listMoreState。specs/008-izakaya-list-more の data-model.md の 2、
 // research.md S-03・R-10、spec の FR-002・FR-015 と Edge Cases）。
 // 入力は、条件に合う店の数（total）と、parseShown の値（shown。10 以上の 10 の倍数）。
 // - visible: 出すカードの数（min(shown, total)）

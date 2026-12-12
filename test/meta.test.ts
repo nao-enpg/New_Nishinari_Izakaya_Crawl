@@ -1,5 +1,5 @@
 // 各画面の <head> の中身（specs/001-foundation/contracts/head.md、FR-019〜FR-025、D-021・D-022）。
-// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-07、FR-012）: canonical と og:url から shown だけを除く。合成の値だけを使う。
+// F8（specs/008-izakaya-list-more の contracts/head.md、research.md R-07、FR-012）: canonical と og:url から shown だけを除く。合成の値だけを使う。
 import type { MetaDescriptor } from "react-router";
 import { describe, expect, it } from "vitest";
 

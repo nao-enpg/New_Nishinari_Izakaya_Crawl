@@ -10,7 +10,7 @@ pnpm exec prisma generate
 pnpm db:reset        # 手元の D1 を作り直し、合成データ（F8 で足した10店を含む。data-model.md の 6）を入れる
 ```
 
-- 新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/006-izakaya-list-more"}` で作る。
+- 新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/008-izakaya-list-more"}` で作る。
 - マイグレーションは無い（`node scripts/check-migrations.ts` は変わらず通ること）。
 
 ## 1. 検査
@@ -47,7 +47,7 @@ Chromium を取れない環境では E2E を流さず、GitHub Actions の CI �
 ## 3. 撮影
 
 ```sh
-SCREENSHOTS_DIR=specs/006-izakaya-list-more/screenshots pnpm screenshots --grep @f8
+SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots pnpm screenshots --grep @f8
 ```
 
 ## 4. CPU（手元）

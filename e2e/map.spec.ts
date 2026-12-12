@@ -31,7 +31,7 @@ const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
 const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
-/** 一覧を開いたときにカードで出る、表示順の先頭10件（F8 の段階表示。specs/006-izakaya-list-more の FR-001）。ピンは、これによらず全店（FR-009） */
+/** 一覧を開いたときにカードで出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001）。ピンは、これによらず全店（FR-009） */
 const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
 
 /** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */

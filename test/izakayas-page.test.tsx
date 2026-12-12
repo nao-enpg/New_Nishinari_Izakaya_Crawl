@@ -1,5 +1,5 @@
 // 一覧の画面のサーバーの描画（app/routes/izakayas.tsx の既定の export、app/components/izakaya-list-more.tsx、izakaya-card.tsx の anchorId）。
-// specs/006-izakaya-list-more の contracts/screens.md の「カードの並び」「件数の文とボタン」、data-model.md の 3・4・5、research.md R-02・R-03、
+// specs/008-izakaya-list-more の contracts/screens.md の「カードの並び」「件数の文とボタン」、data-model.md の 3・4・5、research.md R-02・R-03、
 // spec の FR-001・FR-002・FR-004・FR-005、tasks.md T008〜T010。
 // workerd には DOM が無いので、確かめるのはサーバーの描画だけ（test/izakaya-page.test.tsx に倣う）。押下・フォーカス・地図のピンは E2E（e2e/izakaya-list-more.spec.ts）。
 // 店は合成の値だけ（番号 101〜125。place_id は synthetic-place-…）。

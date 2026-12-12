@@ -1,6 +1,6 @@
 // 一覧の検索のパラメータと URL（app/lib/izakaya-search.ts。specs/004-izakaya の research.md R-01・S-09、data-model.md の 2、contracts/http.md「一覧の画面の中の移動」）。
 // 読むのは locale・q[name_cont]（最後の値）・q[tags_id_all][] だけ。合成の値だけを使う。
-// F8（specs/006-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05、spec の FR-005・FR-008・FR-015 と Edge Cases）の
+// F8（specs/008-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05、spec の FR-005・FR-008・FR-015 と Edge Cases）の
 // 出す件数 shown の読み方と、shown だけを置き換える URL の作りも、ここで確かめる。
 import { describe, expect, it } from "vitest";
 

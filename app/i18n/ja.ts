@@ -76,7 +76,7 @@ export const ja = {
       // 旅程表のプルダウン（一覧の上に1つ。差分台帳 C-024）と、各カードの追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
       select_plan: "旅程表を選択",
       add_izakaya: "追加",
-      // 段階表示（F8。specs/006-izakaya-list-more の data-model.md の 5。2026-12-12 Nao 承認）。`{n}`・`{total}`・`{shown}` は fillMessage で埋める
+      // 段階表示（F8。specs/008-izakaya-list-more の data-model.md の 5。2026-12-12 Nao 承認）。`{n}`・`{total}`・`{shown}` は fillMessage で埋める
       show_more: "次の10件を表示",
       show_remaining: "残りの{n}件を表示",
       shown_count: "{total}件中{shown}件を表示",

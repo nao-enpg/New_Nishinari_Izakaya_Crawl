@@ -47,7 +47,7 @@ E2E と撮影が確かめる、居酒屋一覧（`/izakayas`）の約束。F4 �
 - 言語の切り替え: `shown` が残り、同じ件数で出る。
 - 検索・検索解除・タグ・絞り込み解除: `shown` が外れ、10 件で出る。
 
-## 撮影（関門2。`@f8`、保存先 `specs/006-izakaya-list-more/screenshots/`）
+## 撮影（関門2。`@f8`、保存先 `specs/008-izakaya-list-more/screenshots/`）
 
 | 名前 | 画面 | 状態 |
 | --- | --- | --- |

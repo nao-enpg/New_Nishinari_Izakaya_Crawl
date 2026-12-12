@@ -40,7 +40,7 @@ const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !=
   .map((e) => e.izakayaId)
   .sort((a, b) => a - b);
 const UNLISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
-/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/006-izakaya-list-more の FR-001） */
+/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001） */
 const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
 /** 全店を1ページに出す shown（F8。10 の倍数に切り上げた、載せている店の数以上の値） */
 const SHOW_ALL = String(Math.ceil(LISTED_IDS.length / 10) * 10);

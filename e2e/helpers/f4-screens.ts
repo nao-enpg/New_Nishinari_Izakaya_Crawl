@@ -64,7 +64,7 @@ const DATASET = SYNTHETIC_SEED_DATASET;
 const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
   .map((e) => e.izakayaId)
   .sort((a, b) => a - b);
-/** 一覧を開いたときに出るカードの数（F8 の段階表示で、表示順の先頭10件まで。specs/006-izakaya-list-more の FR-001） */
+/** 一覧を開いたときに出るカードの数（F8 の段階表示で、表示順の先頭10件まで。specs/008-izakaya-list-more の FR-001） */
 const FIRST_PAGE_COUNT = Math.min(10, LISTED_IDS.length);
 const shopOf = (id: number) => DATASET.izakayas.find((i) => i.id === id)!;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);

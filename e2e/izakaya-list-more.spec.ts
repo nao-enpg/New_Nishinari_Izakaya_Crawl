@@ -1,4 +1,4 @@
-// 居酒屋一覧の段階表示（specs/006-izakaya-list-more の spec.md の US1〈受け入れシナリオ 1〜6〉、FR-001〜FR-003・FR-005・FR-006・FR-013〜FR-015、
+// 居酒屋一覧の段階表示（specs/008-izakaya-list-more の spec.md の US1〈受け入れシナリオ 1〜6〉、FR-001〜FR-003・FR-005・FR-006・FR-013〜FR-015、
 // SC-001・SC-004・SC-005、contracts/screens.md の「カードの並び」「件数の文とボタン」「押したとき（JavaScript あり）」、contracts/http.md の R05・
 // 「一覧の中の移り方」、research.md S-01・R-02・R-03・R-05、tasks.md T007）。
 // US2（受け入れシナリオ 1〜5。FR-004・FR-007・FR-008、SC-003、research.md R-04・R-05、tasks.md T013）: 詳細から「戻る」「進む」、読み直し、

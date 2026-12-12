@@ -1,7 +1,7 @@
 // 計測に送る URL（specs/004-izakaya の research.md R-12、data-model.md の 2「計測の URL」、FR-028）。
 // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけを元の順・元の文字のまま残し、ほかは全部落とす
 // （lat・lng・q[s]・/login の return_to など）。# 以降も送らない。外の部品を読み込まない。
-// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、この絞った URL が
+// F8（specs/008-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、この絞った URL が
 // 前に送ったものから変わったときだけ送る（shouldSendPageView）。shown は許可リストに無いので、「次の10件を表示」では送らない。
 
 const ALLOWED_KEYS = new Set(["locale", "q[name_cont]", "q[tags_id_all][]"]);
