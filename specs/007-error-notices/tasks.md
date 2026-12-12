@@ -43,7 +43,9 @@ description: "Task list for F7 エラーの知らせ"
 > - 他人のもの・無いもの・載せていないものを区別しない（FR-004）。
 > - テストとスクリーンショットは合成データだけを使う。
 > - 関数・部品・型の名前は data-model.md と、この文書の各タスクに書いた名前のとおりにする（Phase ごとに別のサブエージェントが作るため）。変える必要が出たら、止めて報告する。
-> - 辞書のキーは data-model.md の 5。`test/i18n.test.ts` の「使われていない訳語が無い」が各 Phase の終わりに通るよう、キーは使う Phase のタスクで足す（F5 の H1）。文言は案で、関門2で Nao が承認する（T055）。
+> - 辞書のキーは data-model.md の 5。各 Phase の終わりに `pnpm typecheck` と `test/i18n.test.ts`（「使われていない訳語が無い」）の両方が通るようにする（F5 の H1）。そのため、決まりの関数が返すキー（`flash.messages.*` の新しいキー、`field_errors.*`）は、その関数を作る Phase 2 のタスクで足し、`field_errors.*` は `test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に理由つきで足す（キーで引くため）。画面のコードが道筋で書くキー（`char_count.*`・`action_notice.*`・`profiles.name_hint`・`errors.network_error.*`）は、その部品を作るタスクで足す。文言は案で、関門2で Nao が承認する。
+> - 失敗の値の形は1つ: `clientAction`（`runServerAction`）が作る失敗は、どの経路も `{ ok: false, error: "network" | "server" }`。サーバーが返す 401 は contracts/http.md の 2 の形。部品の成功の判定は、`ok` が `true` か（名前・並べ替え）、`favoriteId` があるか（ハート）、で書き、`"ok" in data` の形の判定を使わない（data-model.md の 7）。
+> - ブラウザで読み込む部品から `.server` のモジュールを値として読み込まない（ビルドが落ちる）。ブラウザでも使う定数と型は `app/lib/flash.ts` に置く。
 > - 本文とコメントは日本語で書き、「表」と言わず「テーブル」と言う。
 
 ## Format: `[ID] [P?] [Story] Description`
@@ -84,7 +86,7 @@ description: "Task list for F7 エラーの知らせ"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T004 [P] `test/action-failure.test.ts`: `classifyThrown`（リダイレクトの `Response`〈302・303〉と T003 で見たリダイレクトの値 → `rethrow`、404 のエラーの応答 → `rethrow`、500・503 → `server`、`new TypeError("Failed to fetch")` → `network`、`AbortError` の `DOMException` → `rethrow`、`new Error("Unexpected Server Error")` → `server`）、`runServerAction`（返した値はそのまま、投げた値は分けて `{ ok: false, error }` の形、`rethrow` は投げ直す）、`isFailedActionResult`（`network`・`server`・`unauthenticated` の値の形〈並べ替え・お気に入り・名前・旅程表の各形〉で真、成功・422・409 で偽、`undefined` で偽）。
+- [ ] T004 [P] `test/action-failure.test.ts`: `classifyThrown`（T003 で見た値の形を使う。リダイレクトの `Response`〈302・303〉と T003 で見たリダイレクトの値 → `rethrow`、404 のエラーの応答 → `rethrow`、500・503 → `server`、`new TypeError("Failed to fetch")` → `network`、`AbortError` の `DOMException` → `rethrow`、`new Error("Unexpected Server Error")` → `server`）、`runServerAction`（型は `runServerAction<T>(serverAction: () => Promise<T>): Promise<T | { ok: false; error: "network" | "server" }>`。返した値はそのまま、投げた値は分けて `{ ok: false, error }`、`rethrow` は投げ直す）、`isFailedActionResult`（`error` が `network`・`server`・`unauthenticated` の値〈`clientAction` の形、並べ替えの 401、お気に入りと名前の 401〉で真、成功・422・409 で偽、`undefined` で偽）。
 - [ ] T005 [P] `test/action-notice.test.ts`: `noticeKeyFor` の、research.md R-02 のテーブルのすべての組（`ActionOperation` × `ActionFailure`）。`not_found` と `invalid` が同じ値。`favorite_add` の `not_found`・`validation`・ページを移る送信の `unauthenticated` は `null`。`unauthenticated` は `login: true`。種類が S-03 のとおり（失敗は `danger`、ログインが切れたは `alert`、並べ替えの `conflict` は `notice`）。
 - [ ] T006 [P] `test/field-errors.test.ts`: `fieldErrorKey(form, reason)`（data-model.md の 3 のすべての組）と `firstInvalidField(form, reasons)`（旅程表は `name` → `description`、問い合わせは `email` → `message` の順。誤りが無ければ `null`）。
 - [ ] T007 [P] `test/char-count.test.ts`: `charCount`（空、50 ちょうど、51、家族の絵文字・結合文字を1つと数える〈F3・F5 と同じ例〉、`remaining` が負、`over`）。
@@ -94,11 +96,11 @@ description: "Task list for F7 エラーの知らせ"
 ### 実装
 
 - [ ] T010 `app/lib/action-failure.ts`: `ActionFailure`・`classifyThrown`・`runServerAction`・`isFailedActionResult`（data-model.md の 1）。`app/lib/plans/rules.ts` の `PlanFailure` を `ActionFailure` の別名にする（F5 のテストがそのまま通ること）。T004 を通す。
-- [ ] T011 [P] `app/lib/action-notice.ts`: `ActionOperation`・`NoticeSpec`・`noticeKeyFor`（data-model.md の 2）。T005 を通す。キーの型は `FlashKey`（`app/lib/flash.server.ts` から型だけを読む。ブラウザに server のコードを入れないため、型を `app/lib/flash.ts` などに分ける必要があれば分け、止めずに research.md R-02 に1行書く）。
-- [ ] T012 [P] `app/lib/field-errors.ts`・`app/lib/char-count.ts`（data-model.md の 3・4）。T006・T007 を通す。
-- [ ] T013 `app/lib/auth/client-flash.tsx` を `ActionNoticeProvider`（`show({ type, key, login? })`・`clear()`・`returnFocusTo`。data-model.md の 6）に作り替え、`app/components/action-notice-bar.tsx` を作る（research.md R-01・contracts/screens.md の 2: 下に貼り付く、`env(safe-area-inset-bottom)`、帯の高さを `ResizeObserver` で測って本文の最後の空きと `<html>` の `scroll-padding-bottom` に使う、44×44 の閉じるボタン）。`app/root.tsx` に置き、今の `useClientFlash` の呼び出し（ログインの流れ・名前・ハート・並べ替え・現在地）を `useActionNotice` に替える（この時点では文と種類は今のまま。場所だけ帯へ）。辞書に `action_notice.close`・`action_notice.login` を足す。T008 を通す。
-- [ ] T014 [P] `app/components/field-error.tsx`・`app/components/char-counter.tsx`（research.md R-06・R-09）。T009 を通す。辞書のキー（`field_errors.*`・`char_count.*`）は、使う US1 のタスクで足す。
-- [ ] T015 `app/components/action-route-preload.tsx`: `plan-item-list.tsx` の `ReorderRoutePreload` と見えない `<Form>` を、送り先の URL を受ける共通の部品にし、並べ替えはこれを使うように替える（research.md R-03。`e2e/plan-reorder.spec.ts` の T075 の3つの E2E がそのまま通ること）。
+- [ ] T011 [P] `app/lib/action-notice.ts`: `ActionOperation`・`NoticeSpec`・`noticeKeyFor`（data-model.md の 2）。T005 を通す。`FlashKey`・`FlashType` と許すキーの一覧を `app/lib/flash.ts`（server 以外）に移し、`app/lib/flash.server.ts` はそこから読む（Cookie の読み書きは server に残す）。`noticeKeyFor` が返す新しいキー（`action_network_failure`・`action_server_failure`・`session_expired`・`plans_reorder_conflict`・`map_load_failure`）を、ここで `FlashKey` と辞書（日英。案）に足す。
+- [ ] T012 [P] `app/lib/field-errors.ts`・`app/lib/char-count.ts`（data-model.md の 3・4）。T006・T007 を通す。`fieldErrorKey` が返す `field_errors.*` のキーを辞書（日英。案）に足し、`test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に `/^field_errors\./` を理由つきで足す。
+- [ ] T013 `app/lib/auth/client-flash.tsx` を `ActionNoticeProvider`（`show({ type, key, login? })`・`clear()`・`returnFocusTo`。data-model.md の 6）に作り替え、`app/components/action-notice-bar.tsx` を作る（research.md R-01・contracts/screens.md の 2: 下に貼り付く、`env(safe-area-inset-bottom)`、帯の高さを `ResizeObserver` で測って本文の最後の空きと `<html>` の `scroll-padding-bottom` に使う、44×44 の閉じるボタン）。`app/root.tsx` に置き、今の `useClientFlash` の呼び出し（`login-button.tsx`・`profile.tsx`・`favorite-button.tsx`・`plan-item-list.tsx`・`izakayas.tsx`）を `useActionNotice` に替える（この時点では文と種類は今のまま。場所だけ帯へ）。辞書に `action_notice.close`・`action_notice.login` を足す。T008 を通す。
+- [ ] T014 [P] `app/components/field-error.tsx`・`app/components/char-counter.tsx`（research.md R-06・R-09）。T009 を通す。辞書に `char_count.*` を足す（案）。
+- [ ] T015 `app/components/action-route-preload.tsx`: `plan-item-list.tsx` の `ReorderRoutePreload` と見えない `<Form>` を、共通の部品 `ActionRoutePreload({ action, method, routeId })`（送り先の URL、見えないフォームの方法、経路の情報で当たったときに読む経路の ID。今の `REORDER_ROUTE_ID` と `method="patch"` を引数にする）にし、並べ替えはこれを使うように替える（research.md R-03。`e2e/plan-reorder.spec.ts` の T075 の3つの E2E がそのまま通ること）。
 - [ ] T016 E2E を流して、場所を帯に移したことで落ちる今の E2E（`profile`・`plan-reorder`・`izakayas`・`nearby`・`auth`・`favorites`）を、帯の場所で確かめるように直す（文言は今のまま）。`e2e/helpers/` に帯を探す部品（`actionNotice(page)`）を足す。
 
 **Checkpoint**: 決まりと部品ができ、ブラウザ側の知らせはすべて帯に出る（S-01 の A）。今のテストと E2E が通る。
@@ -113,19 +115,19 @@ description: "Task list for F7 エラーの知らせ"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T017 [P] [US1] `test/profile-route.test.ts`（無ければ作る。今の名前の経路のテスト〈`test/db/profile-update.test.ts` など〉に足してもよい）: 422 に `reason`（`blank`・`too_long`）が入る。本文に名前が無いとき `reason: "blank"`・`name: ""`。ふつうの POST の失敗で `flashContext` に知らせを入れない（contracts/http.md の 3）。
-- [ ] T018 [P] [US1] `test/plans-request.test.ts`・`test/izakaya-plans-route.test.ts`: `parseAddItem` が旅程表の空で `reason: "plan_required"`、形の誤りで `reason: "invalid"`。経路は、旅程表が空のときだけ `flash=alert:izakaya_plans_plan_required`、ほか（形の誤り・無い・他人の・載せていない）はどれも同じ 303 と `flash=danger:izakaya_plans_create_failure`（contracts/http.md の 4、FR-004）。`test/flash.test.tsx`: `readFlash` が `izakaya_plans_plan_required` を許し、`FlashArea` がこれを出さない（`FIELD_FLASH_KEYS`）。
+- [ ] T017 [P] [US1] `test/db/profile-update.test.ts`: 422 に `reason`（`blank`・`too_long`）が入る。本文に名前が無いとき `reason: "blank"`・`name: ""`。ふつうの POST の失敗で `flashContext` に知らせを入れない（contracts/http.md の 3）。今の期待（`toEqual({ error, name })` と `flashContext` の知らせ）を直す。
+- [ ] T018 [P] [US1] `test/plans-rules.test.ts`・`test/izakaya-plans-route.test.ts`: `parseAddItem`（`app/lib/plans/rules.ts`）が旅程表の空で `reason: "plan_required"`、形の誤りで `reason: "invalid"`。経路は、旅程表が空のときだけ `flash=alert:izakaya_plans_plan_required`、ほか（形の誤り・無い・他人の・載せていない）はどれも同じ 303 と `flash=danger:izakaya_plans_create_failure`（contracts/http.md の 4、FR-004）。今の期待（`parseAddItem` の戻り値、`alert` の Cookie、選んでいないも同じ Cookie）を直す。`test/flash.test.tsx`: `readFlash` が `izakaya_plans_plan_required` を許し、`FlashArea`（T024 で部品のファイルに出して export する）がこれを出さない（`FIELD_FLASH_KEYS`）。
 - [ ] T019 [P] [US1] `test/add-to-plan-form.test.tsx` に足す: 旅程表が空で「追加」を押すと送らず、旅程表を選ぶ欄の下に理由、欄に `aria-invalid` とフォーカス。選ぶと理由が消える。サーバーから `izakaya_plans_plan_required` が来たとき、欄の下に理由と `autoFocus`。
-- [ ] T020 [P] [US1] `e2e/error-notices.spec.ts` を作り、US1 の E2E を書く（日本語・英語、JavaScript がある・無い〈`javaScriptEnabled: false` のコンテキスト〉）: 名前のその場の編集と `/profile/edit`（空・51 文字）、旅程表の作成と編集（空・51・501・両方。両方の欄に理由、フォーカスは旅程タイトル）、店の追加（選んでいない）、問い合わせ（空、前後の空白だけ。JavaScript があるときだけ欄の下。無いときはブラウザ標準の確かめで送られないことだけ）。それぞれ欄の下の理由、`aria-invalid`、`aria-describedby` が理由と説明の id をこの順で指す、フォーカスの移り先、欄がヘッダーに隠れない（欄の上の端がヘッダーの下の端より下）、入れた値が残る、フォームの上の知らせが無い。残りの文字数（51 文字で超過の文と印、送れてサーバーの理由が出る、JavaScript が無いときは決まりの説明）。
+- [ ] T020 [P] [US1] `e2e/error-notices.spec.ts` を作り、US1 の E2E を書く（日本語・英語、JavaScript がある・無い〈`javaScriptEnabled: false` のコンテキスト〉）: 名前のその場の編集と `/profile/edit`（空・51 文字）、旅程表の作成と編集（空・51・501・両方。両方の欄に理由、フォーカスは旅程タイトル）、店の追加（選んでいない）、問い合わせ（空、前後の空白だけ。JavaScript があるときだけ欄の下。無いときはブラウザ標準の確かめで送られないことだけ）。それぞれ欄の下の理由、`aria-invalid`、`aria-describedby` が理由と説明の id をこの順で指す、フォーカスの移り先、欄がヘッダーに隠れない（欄の上の端がヘッダーの下の端より下）、入れた値が残る、フォームの上の知らせが無い。旅程表の公開の印が残る（US1 のシナリオ 3）。理由を見て直し、1回の送り直しで保存できる（SC-003）。残りの文字数（51 文字で超過の文と印、送れてサーバーの理由が出る、JavaScript が無いときは決まりの説明）。
 
 ### Implementation for User Story 1
 
 - [ ] T021 [US1] `app/routes/profile.tsx`: 422 に `reason`（`validateNameUpdate` の値。名前が無いときは `blank`）。ふつうの POST の失敗の `flashContext` をやめる。T017 を通す。
-- [ ] T022 [US1] `app/components/profile-name-form.tsx`（その場）と `app/routes/profile-edit.tsx`（画面）: `FieldError`・`CharCounter`・`aria-invalid`・`aria-describedby`、JavaScript があるときは結果が届いたら欄に `focus()`、無いときは `autoFocus`、欄に `scroll-margin-top`。`profiles_update_danger` の知らせを出さない。辞書に `field_errors.name_blank`・`field_errors.name_too_long`・`char_count.*`・`profiles.name_hint` を足す（案）。
-- [ ] T023 [US1] `app/components/plan-form.tsx`: フォームの上の `failureMessage` の枠をやめ、欄ごとの `FieldError`・`CharCounter`（タイトル 50・説明 500）、`firstInvalidField` の欄へフォーカス（JavaScript が無いときは `autoFocus`）。辞書に `field_errors.plan_*` を足し、`plans_create_danger`・`plans_update_danger` の使う所が無くなったら消す。
-- [ ] T024 [US1] `app/lib/plans-request.server.ts`（`parseAddItem` の `reason`）・`app/routes/izakaya-plans.tsx`（`plan_required` のときだけ `izakaya_plans_plan_required`、ほかは `danger:izakaya_plans_create_failure`）・`app/lib/flash.server.ts`（キーと `FIELD_FLASH_KEYS`）・`app/root.tsx`（`FlashArea` が除く）・`app/components/add-to-plan-form.tsx`（`onSubmit` の確かめ、欄の下の理由、フォーカス、サーバーからのキーで `autoFocus`）。辞書に `izakaya_plans_plan_required`・`field_errors.plan_required` を足す。T018・T019 を通す。
+- [ ] T022 [US1] `app/components/profile-name-form.tsx`（その場）と `app/routes/profile-edit.tsx`（画面）と、`app/routes/profile.tsx` の 422 の画面を描く分岐（ふつうの POST の失敗）: `FieldError`・`CharCounter`・`aria-invalid`・`aria-describedby`、JavaScript があるときは結果が届いたら欄に `focus()`、無いときは `autoFocus`、欄に `scroll-margin-top`。`profiles_update_danger` の知らせを出さない。辞書に `profiles.name_hint` を足す（案）。
+- [ ] T023 [US1] `app/components/plan-form.tsx` と、`failureMessage` を渡している `app/routes/plans.tsx`・`app/routes/plan.tsx`: フォームの上の `failureMessage` の枠と引数をやめ、欄ごとの `FieldError`・`CharCounter`（タイトル 50・説明 500）、`firstInvalidField` の欄へフォーカス（JavaScript が無いときは `autoFocus`）。`plans_create_danger`・`plans_update_danger` の使う所が無くなったら消す。
+- [ ] T024 [US1] `app/lib/plans/rules.ts`（`parseAddItem` の `reason`）・`app/routes/izakaya-plans.tsx`（`plan_required` のときだけ `izakaya_plans_plan_required`、ほかは `danger:izakaya_plans_create_failure`）・`app/lib/flash.ts`（キーと `FIELD_FLASH_KEYS`）・`app/root.tsx`（`FlashArea` を `app/components/flash-area.tsx` に出して export し、`FIELD_FLASH_KEYS` を除く）・`app/components/add-to-plan-form.tsx`（`onSubmit` の確かめ、欄の下の理由、フォーカス、サーバーからのキーで `autoFocus`）。欄の下の文は、ブラウザの確かめもサーバーからも `flash.messages.izakaya_plans_plan_required` の1つ（`field_errors.plan_required` は作らない）。辞書に `izakaya_plans_plan_required` を足す。T018・T019 を通す。
 - [ ] T025 [US1] `app/routes/contact.tsx`: 画面が動き出したら `noValidate`、送るときに空の欄を確かめ、欄の下の理由とフォーカス。通れば今どおり送る。無いときは `required` のまま（research.md R-07）。辞書に `field_errors.contact_*` を足す。
-- [ ] T026 [US1] T020 を通す。今の `e2e/profile.spec.ts`・`e2e/plans.spec.ts`・`e2e/plan-edit.spec.ts`・`e2e/plan-add.spec.ts`・`e2e/static-pages.spec.ts`（問い合わせ）で、フォームの上の知らせを確かめているところを、欄の下の理由に直す。
+- [ ] T026 [US1] T020 を通す。今の `e2e/profile.spec.ts`・`e2e/plans.spec.ts`・`e2e/plan-edit.spec.ts`・`e2e/plan-add.spec.ts`・`e2e/static-pages.spec.ts`（問い合わせ）で、フォームの上の知らせを確かめているところを、欄の下の理由に直す。撮影とコントラストの部品 `e2e/helpers/f3-screens.ts`・`e2e/helpers/f5-screens.ts` の、フォームの上の知らせを使うところも直す。
 
 **Checkpoint**: 入力の誤りの出し方が4つのフォームでそろう。
 
@@ -140,11 +142,11 @@ description: "Task list for F7 エラーの知らせ"
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
 - [ ] T027 [P] [US2] `test/require-user.test.ts`: `shouldExplainLogin`（POST・PATCH・PUT・DELETE で真、GET・HEAD で偽）。`loginRedirect` が状態を変える要求で `Set-Cookie: flash=alert:session_expired; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60` を付け、GET では付けない。戻り先は今のまま。
-- [ ] T028 [P] [US2] フラッシュの middleware（`app/lib/flash-middleware.server.ts`）のテスト（今あるテストのファイルに足す。無ければ `test/flash-middleware.test.ts` を作る）: 経路が投げた 302 の `session_expired` の Set-Cookie が、フラッシュの middleware の消す Cookie で上書きされない。ふつうの POST と `.data` の要求の両方（contracts/http.md の 5）。
-- [ ] T029 [P] [US2] `test/favorites-route.test.ts`: `inline=1` の未ログインは 401 `{ favoriteId: null, error: "unauthenticated" }`（`POST /favorites`、`POST|DELETE /favorites/:id`）。番号の形が合わなくても 401（番号の確かめより前）。`inline` でない未ログインは 302 と `session_expired`。本文が上限を超える未ログインは 302。受けない方法は今どおり 404。ログイン中の今のテストがそのまま通る。
-- [ ] T030 [P] [US2] `test/profile-route.test.ts`: `inline=1` の未ログインは 401 `{ error: "unauthenticated" }`。`inline=1` で行が無い（`!updated`）も 401。`inline` でないときは 302 と `session_expired`。
-- [ ] T031 [P] [US2] `test/plans-revalidate.test.ts`・`test/izakayas-revalidate.test.ts` に足す（無い経路は新しく作る）: root と送った経路の `shouldRevalidate` が、`actionResult` が失敗の値のとき `false`、成功・422 のとき今の値（research.md R-03）。
-- [ ] T032 [P] [US2] `test/plan-form.test.tsx`・`test/delete-button.test.tsx`（作る）: 動き出した後は `fetcher.Form` で送る。`fetcher.data` が `network`・`server` のとき、入れた値が欄に残り、帯に知らせ（`noticeKeyFor` の値）。動き出す前は今の `<Form>`。
+- [ ] T028 [P] [US2] `test/session-middleware.test.ts`（フラッシュの middleware のテストがある所）: 経路が投げた 302 の `session_expired` の Set-Cookie が、フラッシュの middleware の消す Cookie で上書きされない。ふつうの POST と `.data` の要求の両方（contracts/http.md の 5）。
+- [ ] T029 [P] [US2] `test/favorites-route.test.ts`: `inline=1` の未ログインは 401 `{ favoriteId: null, error: "unauthenticated" }`（`POST /favorites`、`POST|DELETE /favorites/:id`）。番号の形が合わなくても 401（番号の確かめより前）。`inline` でない未ログインは 302 と `session_expired`。本文が上限を超える未ログインは 302。受けない方法は今どおり 404。ログイン中の今のテストがそのまま通る。今の `inline` の未ログインの 302 の期待を直す。
+- [ ] T030 [P] [US2] `test/db/profile-update.test.ts`: `inline=1` の未ログインは 401 `{ error: "unauthenticated" }`。`inline=1` で行が無い（`!updated`）も 401。`inline` でないときは 302 と `session_expired`。未ログインで本文が上限を超えるときは 302 で、本文の名前を使わない。今の `inline` の未ログインの 302 の期待と、「ログインの確かめの後」の題名を直す。
+- [ ] T031 [P] [US2] `test/plans-revalidate.test.ts`・`test/izakayas-revalidate.test.ts` に足す（無い経路は `test/profile-revalidate.test.ts` などを作る）: 経路ごとに（`root.tsx`・`plan-new.tsx`・`plan-edit.tsx`・`plans.tsx`〈削除の後の旅程表一覧〉・`plan.tsx`〈店を外す〉・`profile.tsx`）、`shouldRevalidate` が、`actionResult` が失敗の値のとき `false`、成功・422 のとき今の値（research.md R-03）。
+- [ ] T032 [P] [US2] `test/plan-form.test.tsx`・`test/delete-button.test.tsx`（作る）: 動き出した後は `fetcher.Form` で送る。`fetcher.data` が `{ ok: false, error }` のとき、入れた値が欄に残り、帯に知らせ（`noticeKeyFor` の値）。`PlanForm` は動き出す前は今の `<Form>`（削除のボタンは今も動き出すまで押せない。C-022）。
 - [ ] T033 [US2] `e2e/error-notices.spec.ts` に US2 の E2E を足す（日本語・英語、幅 390 px と 1280 px）:
   - ハート（入れる・外す）、名前のその場、並べ替え（上へ・下へ）、旅程表の作成と編集、削除（旅程表一覧のカード）、店を外す（詳細）のそれぞれで、通信の失敗（`setOffline`）とサーバーの失敗（500）: エラーページにならない、帯の文、ハートの形と並びが戻る、入れた値が残る、通信を戻してもう一度押すと通る。
   - 画面を開いて最初の送信で通信が切れても同じ（経路の先読み。ハート・名前・作成・削除・店を外す）。
@@ -158,62 +160,62 @@ description: "Task list for F7 エラーの知らせ"
 
 - [ ] T034 [US2] `app/lib/auth/require-user.server.ts`: `shouldExplainLogin` と、`loginRedirect` の状態を変える要求の Set-Cookie。`app/lib/flash.server.ts` に `session_expired`（`alert`）。辞書に `session_expired` を足す（案）。T027・T028 を通す。
 - [ ] T035 [US2] `app/routes/favorites.tsx`・`app/routes/favorite.tsx`・`app/lib/favorites-request.server.ts`: 確かめの順を「方法 → 本文 → ログイン → 番号 → 書く」にし、`inline` の未ログインは 401（contracts/http.md の 2）。`app/routes/profile.tsx`: 同じ順と 401、`!updated` の `inline` も 401。読む項目と上限は変えない。T029・T030 を通す。
-- [ ] T036 [US2] `app/routes/favorites.tsx`・`favorite.tsx`・`profile.tsx`・`plans.tsx`・`plan.tsx`・`izakaya-plan.tsx` に `clientAction`（`runServerAction`）を置き、`izakaya-plan-reorder.tsx` の `clientAction` を `runServerAction` に替える。root と送る経路（`profile.tsx`・`plans.tsx`・`plan.tsx`・`izakaya-plan.tsx` と、今の画面の経路）の `shouldRevalidate` に `isFailedActionResult` を足す。T031 を通す。
-- [ ] T037 [US2] `app/components/favorite-button.tsx`・`app/components/profile-name-form.tsx`（その場）・`app/components/plan-item-list.tsx`: 失敗の値を `noticeKeyFor` で帯に出す（`unauthenticated` はログインのリンク付き）。ハートは押す前の形に戻す（FR-008）。並べ替えの `conflict` は `notice` の `plans_reorder_conflict`。辞書に `action_network_failure`・`action_server_failure`・`plans_reorder_conflict` を足す（案）。帯を出す操作の開始で `clear()`。
-- [ ] T038 [US2] `app/components/plan-form.tsx`・`app/components/delete-button.tsx`: 動き出した後は `useFetcher` の `fetcher.Form` で送り（成功の 303 は移る）、`network`・`server` は帯に、422 は欄の下に（T023 と同じ部品）。動き出す前は今の `<Form>`。T032 を通す。
-- [ ] T039 [US2] `ActionRoutePreload`（T015）を、ハート（居酒屋一覧・詳細）、マイページの名前、作成と編集の画面、旅程表一覧（削除）、詳細（店を外す）に置く（ログインしているときだけ。research.md R-03）。
-- [ ] T040 [P] [US2] `app/components/izakaya-map.tsx`: 部品の読み込みの失敗を帯に（`map_load_failure`）。読み直しのボタンは付けない。辞書に `map_load_failure` を足す（案）。現在地（`app/routes/izakayas.tsx` の近い10件）は文と種類を変えず帯に出ていることを確かめる。
-- [ ] T041 [US2] S-03: `izakaya_plans_create_failure`・`favorites_not_found` を使う所で種類を `danger` に替える（`geolocation_*` は `alert` のまま）。`e2e/contrast.spec.ts` に帯の色（ライト・ダーク、種類ごと）を足す。
-- [ ] T042 [US2] T033 を通す。今の `e2e/plan-reorder.spec.ts`・`e2e/favorites.spec.ts`・`e2e/izakayas.spec.ts`・`e2e/map.spec.ts`・`e2e/nearby.spec.ts`・`e2e/plan-edit.spec.ts`・`e2e/plans.spec.ts` で、エラーページになることや、ログインの画面へ移ることを確かめていたところを直す。
+- [ ] T036 [US2] `app/routes/favorites.tsx`・`favorite.tsx`・`profile.tsx`・`plans.tsx`・`plan.tsx`・`izakaya-plan.tsx` に `clientAction`（`runServerAction`）を置き、`izakaya-plan-reorder.tsx` の `clientAction` を `runServerAction` に替える（`test/izakaya-plan-reorder-route.test.ts` の、`Error` と 404 を `network` と期待しているところを、`server` と投げ直しに直す）。T031 で挙げた経路の `shouldRevalidate` に `isFailedActionResult` を足す。T031 を通す。
+- [ ] T037 [US2] `app/components/favorite-button.tsx`・`app/components/profile-name-form.tsx`（その場）・`app/components/plan-item-list.tsx`: 失敗の値を `noticeKeyFor` で帯に出す（`unauthenticated` はログインのリンク付き）。ハートは押す前の形に戻す（FR-008）。成功の判定を直す: 名前は `data.ok === true`（今の `"ok" in data` だと通信の失敗で編集が閉じる）、ハートは `"favoriteId" in data` のときだけ `setShownId`。並べ替えの `conflict` は `notice` の `plans_reorder_conflict`。帯を出す操作の開始で `clear()`。
+- [ ] T038 [US2] `app/components/plan-form.tsx`・`app/components/delete-button.tsx`: 動き出した後は `useFetcher` の `fetcher.Form` で送り（成功の 303 は移る）、`network`・`server` は帯に、422 は欄の下に（T023 と同じ部品）。`PlanForm` は動き出す前は今の `<Form>`。T032 を通す。
+- [ ] T039 [US2] `ActionRoutePreload`（T015）を、居酒屋一覧（ハートの送り先 `/favorites`・`/favorites/<番号>`）、作成と編集の画面（`/plans`・`/plans/<番号>`）、旅程表一覧（削除の `/plans/<番号>`）、詳細（店を外す `/izakaya_plans/<番号>`）に置く（ログインしているときだけ。research.md R-03）。マイページの名前は送り先が今の画面の経路（`/profile`）なので置かない。
+- [ ] T040 [P] [US2] `app/components/izakaya-map.tsx`: 部品の読み込みの失敗を帯に（`map_load_failure`）。読み直しのボタンは付けない。現在地（`app/routes/izakayas.tsx` の近い10件）は文と種類を変えず帯に出ていることを確かめる。
+- [ ] T041 [US2] S-03: `izakaya_plans_create_failure`・`favorites_not_found` を使う所で種類を `danger` に替える（`geolocation_*` は `alert` のまま）。`app/routes/favorite.tsx` の 303 の Set-Cookie も `danger` にする（contracts/http.md の 4）。今の `test/favorites-route.test.ts`・`e2e/favorites.spec.ts` の `alert:favorites_not_found` の期待を直す。`e2e/contrast.spec.ts` に帯の色（ライト・ダーク、種類ごと）と、欄の理由・残りの文字数の超過の色を足す。
+- [ ] T042 [US2] T033 を通す。今の `e2e/plan-reorder.spec.ts`・`e2e/favorites.spec.ts`・`e2e/izakayas.spec.ts`・`e2e/map.spec.ts`・`e2e/nearby.spec.ts`・`e2e/plan-edit.spec.ts`・`e2e/plans.spec.ts` で、エラーページになることや、ログインの画面へ移ることを確かめていたところを直す。JavaScript があるとき 422 の後の URL が作成・編集の画面のままになる（`plans.spec.ts`・`plan-edit.spec.ts` の URL の確かめ）。`e2e/helpers/f5-screens.ts` の並べ替えの文も直す。
 
 **Checkpoint**: 画面を移らない操作と、JavaScript があるときのページを移る送信で、エラーページにならない。
 
 ---
 
-## Phase 5: User Story 4 - 読み上げソフトの利用者にも、失敗と理由が同じように伝わる (Priority: P1)
-
-**Goal**: すべての知らせが、役割・欄の印・理由の結び付き・フォーカスの決まりでそろっている（SC-004）。
-
-**Independent Test**: 一覧のテストで、spec の冒頭のテーブルのすべての操作について、知らせの役割、欄の印、理由の結び付き、フォーカスの移り先を確かめる。
-
-- [ ] T043 [US4] `e2e/error-notices-a11y.spec.ts`: spec の冒頭のテーブルの操作（ログイン・名前・ハート・作成と編集・削除と店を外す・店の追加・並べ替え・地図・現在地・エラーページ）の一覧を1つのデータにし、各操作の失敗を起こして、知らせの要素の `role`（帯は文の要素にだけ）、種類の名前の読み上げ（D-020）、欄の `aria-invalid` と `aria-describedby`、フォーカスの移り先（帯はフォーカスを動かさない、欄の誤りは最初の欄）、残りの文字数の見えない `role="status"` を確かめる。日本語・英語。
-- [ ] T044 [US4] T043 で見つかった食い違いを、該当の部品で直す（直す所が無ければ、このタスクは T043 が通ったことを書いて閉じる）。
-
-**Checkpoint**: SC-004 を確かめる一覧のテストが通る。
-
----
-
-## Phase 6: User Story 3 - ログインに失敗したとき、次に何をすればよいかが分かる (Priority: P2)
+## Phase 5: User Story 3 - ログインに失敗したとき、次に何をすればよいかが分かる (Priority: P2)
 
 **Goal**: Google ログインの通信の失敗とサーバーの失敗を分けて帯で知らせ、取り消しは何も出さない（Q1、S-01 の A）。
 
 **Independent Test**: テスト用のログインの差し替えで、取り消し・通信の失敗・確かめの失敗・サーバーの失敗のそれぞれを起こし、帯の文と、ログインのボタンをまた押せることを確かめる。
 
-- [ ] T045 [P] [US3] `test/auth/login-flow.test.ts`（今のログインの流れのテストに足す）: `postCredential` の戻り値（`fetch` の例外 → `network`、200 以外〈401・500〉→ `server`、200 → `ok`）。`start` の失敗（SDK の読み込みの例外 → `network`、設定が無い → `server`）。`getResult` の `error` が `network: true` → `network`、ほか → `server`、`cancelled`・`none` → 何もしない（research.md R-10 のテーブル）。
-- [ ] T046 [US3] `app/lib/auth/login-flow.client.ts`・`app/lib/auth/firebase-client.ts`（`auth/network-request-failed` を `network: true`）・ログインの部品: 失敗の種類を `onFailure` に渡し、帯に `action_network_failure`・`action_server_failure`（`noticeKeyFor("login", …)`）。`oauth_login_failure` の使う所が無くなったら消す。T045 を通す。
-- [ ] T047 [US3] `app/lib/auth/firebase-client.e2e.ts`（F3 のテスト用の差し替え）に失敗の種類を選ぶ指示を足し、`e2e/auth.spec.ts` に、取り消し（何も出ない）・通信の失敗・確かめの失敗・サーバーの失敗（帯の文、ログインのボタンをまた押せる）を足す。`node scripts/check-build-artifacts.ts` が、差し替えが本番用のビルドに無いことを今のまま確かめていることを見る（FR-014 の4つ目）。
+- [ ] T043 [P] [US3] `test/auth/login-flow.test.ts`（今のログインの流れのテストに足す）: `postCredential` の戻り値（`fetch` の例外 → `network`、200 以外〈401・500〉→ `server`、200 → `ok`）。`start` の失敗（SDK の読み込みの例外 → `network`、設定が無い → `server`）。`getResult` の `error` が `network: true` → `network`、ほか → `server`、`cancelled`・`none` → 何もしない（research.md R-10 のテーブル）。
+- [ ] T044 [US3] `app/lib/auth/login-flow.client.ts`・`app/lib/auth/firebase-client.ts`（`auth/network-request-failed` を `network: true`）・ログインの部品: 失敗の種類を `onFailure` に渡し、帯に `action_network_failure`・`action_server_failure`（`noticeKeyFor("login", …)`）。`oauth_login_failure` の使う所が無くなったら消す。T043 を通す。
+- [ ] T045 [US3] `app/lib/auth/firebase-client.e2e.ts`（F3 のテスト用の差し替え）の `LoginResult` の `error` に、本物と同じ `network` を足し、失敗の種類を選ぶ指示を足し、`e2e/auth.spec.ts` に、取り消し（何も出ない）・通信の失敗・確かめの失敗・サーバーの失敗（帯の文、ログインのボタンをまた押せる）を足す。`node scripts/check-build-artifacts.ts` が、差し替えが本番用のビルドに無いことを今のまま確かめていることを見る（FR-014 の4つ目）。
 
 **Checkpoint**: ログインの失敗の理由が分かる。
 
 ---
 
-## Phase 7: User Story 5 - エラーページと画面の中の知らせが、同じ考え方でそろっている (Priority: P3)
+## Phase 6: User Story 5 - エラーページと画面の中の知らせが、同じ考え方でそろっている (Priority: P3)
 
 **Goal**: エラーページの文を帯の文と同じ形にし、画面を移るときに通信が切れたら通信の文を出す（R-11）。
 
 **Independent Test**: 500 のエラーページと、画面を移るときに通信を切ったときのエラーページの文とリンクを確かめる。
 
-- [ ] T048 [P] [US5] `test/error-page.test.tsx`（作る）: ブラウザの中の `ErrorBoundary` で、エラーの応答でない `TypeError` のとき、状態コードの数字を出さず `errors.network_error.*` とトップへのリンク。404・500 は今の形とキー。エラーの文・スタックを出さない。
-- [ ] T049 [US5] `app/components/error-page.tsx`・`app/root.tsx` の `ErrorBoundary`: 通信の形を足す。辞書に `errors.network_error.title`・`body` を足し、`errors.server_error.body` の文案を帯のサーバーの文と同じ形に合わせる（案）。T048 を通す。
-- [ ] T050 [US5] `e2e/error-notices.spec.ts` に足す: 500 のエラーページ（`/__e2e/server-error`）の文とトップへのリンク、居酒屋一覧で画面が動き出した後に通信を切って次の10件・検索を押したときの通信の文（状態コードの数字が無い）。`e2e/errors.spec.ts` の今の確かめが通る。
+- [ ] T046 [P] [US5] `test/error-page.test.tsx`（作る）: ブラウザの中の `ErrorBoundary` で、通信の失敗（`isNetworkError`: エラーの応答でない `TypeError` で、`navigator.onLine === false` か、文が `fetch` の失敗の決まった文〈Chrome・Safari・Firefox〉）のとき、状態コードの数字を出さず `errors.network_error.*` とトップへのリンク。ほかの `TypeError`（画面のバグ）とサーバーの描画は今のまま（500 の形）。404・500 は今の形とキー。エラーの文・スタックを出さない。
+- [ ] T047 [US5] `app/components/error-page.tsx`・`app/root.tsx` の `ErrorBoundary`: 通信の形を足す。辞書に `errors.network_error.title`・`body` を足し、`errors.server_error.body` の文案を帯のサーバーの文と同じ形に合わせる（案）。T046 を通す。
+- [ ] T048 [US5] `e2e/error-notices.spec.ts` に足す: 500 のエラーページ（`/__e2e/server-error`）の文とトップへのリンク、居酒屋一覧で画面が動き出した後に通信を切って検索を送ったとき・詳細へのリンクを押したときの通信の文（「次の10件」は loader を呼ばないので使わない）（状態コードの数字が無い）。`e2e/errors.spec.ts` の今の確かめが通る。
 
-**Checkpoint**: すべてのストーリーが独立して動く。
+**Checkpoint**: エラーページの文がそろう。
+
+---
+
+## Phase 7: User Story 4 - 読み上げソフトの利用者にも、失敗と理由が同じように伝わる (Priority: P1)
+
+**Goal**: すべての知らせが、役割・欄の印・理由の結び付き・フォーカスの決まりでそろっている（SC-004）。
+
+**Independent Test**: 一覧のテストで、spec の冒頭のテーブルのすべての操作について、知らせの役割、欄の印、理由の結び付き、フォーカスの移り先を確かめる。
+
+- [ ] T049 [US4] `e2e/error-notices-a11y.spec.ts`: spec の冒頭のテーブルの操作（ログイン・名前・ハート・作成と編集・削除と店を外す・店の追加・並べ替え・地図・現在地・エラーページ）の一覧を1つのデータにし、各操作の失敗を起こして、知らせの要素の `role`（帯は文の要素にだけ）、種類の名前の読み上げ（D-020）、欄の `aria-invalid` と `aria-describedby`、フォーカスの移り先（帯はフォーカスを動かさない、欄の誤りは最初の欄）、残りの文字数の見えない `role="status"` を確かめる。日本語・英語。
+- [ ] T050 [US4] T049 で見つかった食い違いを、該当の部品で直す（直す所が無ければ、このタスクは T049 が通ったことを書いて閉じる）。
+
+**Checkpoint**: SC-004 を確かめる一覧のテストが通り、すべてのストーリーがそろう。
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T051 [P] 使わなくなった辞書のキーと部品（`profiles_update_danger`・`plans_create_danger`・`plans_update_danger`・`oauth_login_failure`、`ClientFlashProvider` の古い名前）を `grep` で探し、使う所が無ければ消す。`test/i18n.test.ts` が通る。
+- [ ] T051 [P] 使わなくなった辞書のキーと部品（`profiles_update_danger`・`plans_create_danger`・`plans_update_danger`・`oauth_login_failure`、`ClientFlashProvider` の古い名前）を `grep` で探し、使う所が無ければ消す。`LOOKED_UP_BY_KEY` で確かめから外している `flash.messages.*`・`field_errors.*` は、キーごとに `grep` で使う所があるかを見る。`test/i18n.test.ts` が通る。
 - [ ] T052 [P] `docs/architecture.md` の 5 節（知らせの2つの場所と欄の下）・6 節（辞書のキーの名前の付け方: `field_errors.*`・`char_count.*`）・7 節（お気に入りと名前で本文を読んでからログインを確かめる順と 401）・11 節（通信の失敗の E2E: `setOffline` と経路の先読み）・13 節（要ログインの誘導の理由）・14 節（`ActionFailure`）を直す（research.md R-15）。
 - [ ] T053 [P] `e2e/screenshots.spec.ts` に `@f7` の撮影を足し（contracts/screens.md の 7 の7つ。合成データ、幅 390 px、ライト／ダーク × 日本語／英語）、`SCREENSHOTS_DIR=specs/007-error-notices/screenshots pnpm screenshots --grep @f7` で撮る。
 - [ ] T054 旅程表の作成の 422 と名前の 422 の描画の CPU を、F5 の R-12 と同じ手元の計り方で F7 の前と比べ、research.md R-12 に結果を書く（quickstart の 5）。
@@ -239,8 +241,8 @@ description: "Task list for F7 エラーの知らせ"
 - **Setup（Phase 1）**: T001 は Nao の S の承認の後。T002 は Nao の許可の後。T003 は T002 の後。
 - **Foundational（Phase 2）**: Setup の後。すべてのストーリーを止める。
 - **US1（Phase 3）・US2（Phase 4）**: Foundational の後。T023（plan-form の欄の下）は T038（fetcher）より先。ほかは並べて進められるが、同じ部品（`profile-name-form.tsx`・`plan-form.tsx`）を両方が触るので、US1 → US2 の順を勧める。
-- **US4（Phase 5）**: US1・US2・US3・US5 の部品がそろった後（一覧のテストがすべての操作を見るため）。US3・US5 の後に回してもよい。
-- **US3（Phase 6）・US5（Phase 7）**: Foundational の後なら、ほかと並べて進められる。
+- **US3（Phase 5）・US5（Phase 6）**: Foundational の後なら、ほかと並べて進められる。
+- **US4（Phase 7）**: US1・US2・US3・US5 がすべて終わった後（一覧のテストがすべての操作を見るため。必須）。
 - **Polish（Phase 8）**: 必要なストーリーが終わった後。
 
 ### User Story Dependencies
@@ -260,7 +262,7 @@ description: "Task list for F7 エラーの知らせ"
 
 - T004〜T009 は別のファイルなので並べて書ける。
 - T011・T012・T014 は並べて作れる。
-- US3（Phase 6）と US5（Phase 7）は、US1・US2 と並べて進められる。
+- US3（Phase 5）と US5（Phase 6）は、US1・US2 と並べて進められる。
 
 ---
 
@@ -277,7 +279,7 @@ description: "Task list for F7 エラーの知らせ"
 2. US1 → 入力の誤り（C-027）。
 3. US2 → 画面を移らない操作の失敗とログイン切れ（C-028）。
 4. US3・US5 → ログインの失敗とエラーページ。
-5. US4 → 読み上げの一覧のテスト。
+5. US4 → 読み上げの一覧のテスト（最後）。
 6. Polish → 文案の承認（関門2）、撮影、レビュー、CI。
 
 ### サブエージェントへの渡し方（CLAUDE.md「作業の分担」）
@@ -291,3 +293,28 @@ description: "Task list for F7 エラーの知らせ"
 - [Story] label maps task to specific user story for traceability
 - 各タスク（または Phase）の後でコミットする。コミットの件名は日本語で「F7: …」。
 - どの Checkpoint でも、そのストーリーを独立して確かめられる。
+
+## 独立したレビューで直したこと
+
+2026-12-13 に、設計に関わっていない Opus のサブエージェントが、tasks.md を spec・plan・コードと突き合わせた（読むだけ）。安全とプライバシー（FR-004・FR-011・FR-012、本文を先に読む順）の設計の問題は無かった。高 5・中 8・低 5 を、すべて直した。
+
+| ID | 指摘 | 直したこと |
+| --- | --- | --- |
+| H1 | 決まりの関数が返すキーを後の Phase で足すと、Phase 2 で型検査が落ちる | 新しい `flash.messages` のキーは T011、`field_errors.*` は T012、`char_count.*` は T014 で足す（共通の決まり） |
+| H2 | キーで引く `field_errors.*` は「使われていない訳語」のテストに落ちる | `LOOKED_UP_BY_KEY` に理由つきで足し、T051 で `grep` で見る（data-model.md の 5） |
+| H3 | 今の単体テスト（名前の経路、並べ替えの分け方、`parseAddItem`、店の追加とお気に入りの Cookie）が壊れるのに直すタスクが無い | T017・T018・T030・T036・T041 に直すことを書いた |
+| H4 | 撮影とコントラストの部品（f3・f5）、お気に入りの Cookie、422 の後の URL の E2E が壊れる | T026・T041・T042 に足した |
+| H5 | 失敗の値の形がそろっておらず、名前の成功の判定（`"ok" in data`）とハートの `favoriteId` に当たる | どの経路も `{ ok: false, error }` の1つにし、成功の判定の直し方を T037 に書いた（data-model.md の 7、research.md R-03） |
+| M1 | `FIELD_FLASH_KEYS` を `.server` に置くとブラウザのビルドが落ちる。`FlashArea` が export されていない | 定数と型を `app/lib/flash.ts` に、`FlashArea` を部品のファイルに出す（T011・T024） |
+| M2 | ファイルの場所の誤り（`parseAddItem`、名前の経路のテスト、middleware のテスト、422 の画面、`failureMessage`、詳細のハート） | それぞれ正しいファイルに直した |
+| M3 | `shouldRevalidate` を足す経路があいまい | 経路の名前を挙げ、経路ごとのテストにした（T031） |
+| M4 | US4 の一覧のテストが、後の Phase のログインとエラーページを確かめる | US4 を Phase 7（US3・US5 の後）に移し、タスクの番号を振り直した |
+| M5 | 「次の10件」は loader を呼ばないので、通信を切ってもエラーページにならない | 検索の送信と詳細へのリンクに替えた（T048） |
+| M6 | `TypeError` だけで通信の文にすると、画面のバグでも通信と出る | `navigator.onLine` と `fetch` の失敗の文に絞り、ほかは今の 500 の形（T046・research.md R-11） |
+| M7 | お気に入りの 303 の Cookie の種類の変更が contracts に無い | contracts/http.md の 4 に足した |
+| M8 | 先読みの部品が並べ替えの経路の ID と方法に頼っている。`/profile` は要らない | `ActionRoutePreload({ action, method, routeId })` にし、置く場所を直した（T015・T039） |
+| L1 | `login-button.tsx` の `useClientFlash` が挙がっていない | T013 に足した |
+| L2 | 削除のボタンは動き出すまで押せない（C-022） | 「動き出す前は `<Form>`」を `PlanForm` だけにした |
+| L3 | 欄の理由と残りの文字数の色のコントラストのタスクが無い | T041 に足した |
+| L4 | SC-003 と公開の印が残ることが E2E に無い | T020 に足した |
+| L5 | 店の追加の欄の下の文が2つのキー。差し替えの `LoginResult` に `network` が無い | `izakaya_plans_plan_required` の1つにした（T024）。差し替えの型をそろえる（T045） |

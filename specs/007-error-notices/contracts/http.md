@@ -45,6 +45,7 @@ F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-i
 | 番号の形が合わない（旅程表・店） | 同上 | 303（同じ）、`flash=danger:izakaya_plans_create_failure`（S-03 の A で種類だけ替える） |
 | 無い・他人の旅程表、無い・載せていない店 | 同上 | 同上（区別しない。FR-004） |
 
+- お気に入りの `inline` でない 303 で見つからないとき（`favorite.tsx`）の `flash=alert:favorites_not_found` も、S-03 の A で `flash=danger:favorites_not_found` にする（種類だけ）。
 - `Cookie` の `flash` の値の形（`<種類>:<キー>`）と読み方（許したキーだけ）は F1 のまま。`izakaya_plans_plan_required` を許すキーに足す。
 
 ## 5. ほかの経路

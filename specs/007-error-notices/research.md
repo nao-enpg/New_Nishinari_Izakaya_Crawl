@@ -96,7 +96,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 
 並べ替え（F5 の R-05）の `clientAction` を、共通の関数 `runServerAction(serverAction)` にする。
 
-- `serverAction()` が値を返したら、そのまま返す（200・401・404・409・422 の `data()` の値）。
+- `serverAction()` が値を返したら、そのまま返す（200・401・404・409・422 の `data()` の値）。投げた値を分けた失敗は、どの経路も `{ ok: false, error: "network" | "server" }` の1つの形で返す（data-model.md の 7）。部品の成功の判定は `ok === true`（名前）、`"favoriteId" in data`（ハート）で書く。
 - 投げた値の分け方（`classifyThrown`。純粋な関数で単体テスト）:
   - React Router のリダイレクト（`Response` で 300〜399、または React Router が投げるリダイレクトの値）: **投げ直す**（ログインの画面への 302・成功の 303 を今どおり動かす）
   - エラーの応答で 400〜499（404 など）: **投げ直す**（404 のエラーページは今のまま。FR-004）
@@ -108,7 +108,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 - 置く経路: `favorites.tsx`・`favorite.tsx`・`profile.tsx`・`plans.tsx`・`plan.tsx`・`izakaya-plan.tsx`・`izakaya-plan-reorder.tsx`（共通の関数に替える）。
 - **送り方**（S-04 の A）: ハート・名前のその場の編集は今の `useFetcher` のまま。旅程表の作成・編集（`PlanForm`）と、削除・店を外す（`DeleteButton`）は、画面が動き出した後は `useFetcher` の `<fetcher.Form>` で送る（動き出す前と JavaScript が無いときは今の `<Form>` のふつうの送信）。成功の 303 は今どおり画面を移り（fetcher もリダイレクトに従う）、422 と失敗は `fetcher.data` に入って今の画面に残る。入れた値は欄（`defaultValue`）に残る（部品の `key` を替えない）。値を `request.clone()` で読む必要は無い。
 - **読み直しを止める**: 送った後の loader の読み直しは、電波が無いと失敗し、結局エラーページになる。送った経路の `shouldRevalidate` と root の `shouldRevalidate` に「`actionResult` が `network`・`server`・`unauthenticated` の失敗の値なら `false`」を足す（純粋な関数 `isFailedActionResult` を共通にする）。ハートと並べ替えは今も読み直さない（root・`izakayas.tsx`・`plan.tsx`）。名前のその場の編集（root と `/profile`）、作成・編集・削除・店を外す（root と、今の画面の経路）に足す。
-- **経路を先に読む**: F5 の T075 で分かったとおり、React Router は経路の情報（`/__manifest`）と経路の JavaScript を初めて使うときに取りに行く。最初の送信のときに電波が無いと、`clientAction` が動く前に止まり、エラーページか読み直しになる。並べ替えの `ReorderRoutePreload` と見えない `<Form>` を、共通の部品 `ActionRoutePreload`（送り先の URL を受ける）にし、一覧（`/favorites`・`/favorites/<番号>`）、マイページ（`/profile`）、作成・編集の画面（`/plans`・`/plans/<番号>`）、旅程表一覧（`/plans/<番号>`）、詳細（`/izakaya_plans/<番号>`）で、画面が動き出した後に読む。
+- **経路を先に読む**: F5 の T075 で分かったとおり、React Router は経路の情報（`/__manifest`）と経路の JavaScript を初めて使うときに取りに行く。最初の送信のときに電波が無いと、`clientAction` が動く前に止まり、エラーページか読み直しになる。並べ替えの `ReorderRoutePreload` と見えない `<Form>` を、共通の部品 `ActionRoutePreload({ action, method, routeId })` にし、居酒屋一覧（ハートの `/favorites`・`/favorites/<番号>`）、作成・編集の画面（`/plans`・`/plans/<番号>`）、旅程表一覧（削除の `/plans/<番号>`）、詳細（店を外す `/izakaya_plans/<番号>`）で、画面が動き出した後に読む。マイページの名前は、送り先が今の画面の経路（`/profile`）なので要らない。
 - 削除の後の移動（`useFetcher` のリダイレクト）で、履歴が今と同じ数になるか、スクロールが一番上に戻るかを、旅程表一覧（削除）と詳細（店を外す）の E2E で確かめる。
 
 ### R-04 「ログインが切れた」の理由を出す時（FR-001・FR-012、Q5、US2 のシナリオ 5・6）
@@ -132,6 +132,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 ### R-06 欄の下の理由と、最初の誤りの欄へのフォーカス（FR-002・FR-003・FR-006・FR-009、Q2）
 
 - 新しい部品 `FieldError`（欄の下の理由。印＋文。色だけに頼らない）。欄は `aria-invalid="true"` と、`aria-describedby` に「理由の文の id」と「決まりの説明（残りの文字数）の id」を、この順で並べる。
+- 欄の理由の文は、`fieldErrorKey` が返すキーで辞書を引く（`field_errors.*`。`test/i18n.test.ts` の `LOOKED_UP_BY_KEY` に足す）。店の追加の欄の下の文は、ブラウザの確かめもサーバーからも `flash.messages.izakaya_plans_plan_required` の1つにする。
 - 名前の更新の 422 に `reason`（`blank`・`too_long`。`validateNameUpdate` の値をそのまま）を足す。本文が読めない・大きすぎて名前が無いとき（`name` が `null`）は `blank`（空と同じ。ふつうのブラウザの操作では起きない。spec の Edge Cases）。旅程表は今の `reasons` を使う。理由→辞書のキーは `fieldErrorKey(form, reason)`（純粋）。
 - フォームの上の知らせ（旅程表の `failureMessage` と、名前の `profiles_update_danger`）は出さない（Q2）。ふつうの POST の名前の失敗で `flashContext` に入れていた知らせもやめる。
 - フォーカス: JavaScript があるときは、送った結果（`fetcher.data`）が新しく届いたら、最初の誤りの欄（`firstInvalidField`。欄の順は画面の上から）に `focus()` する。JavaScript が無いときは、サーバーが描く HTML の最初の誤りの欄に `autoFocus`（HTML の `autofocus`）を付ける。どちらも、ブラウザが欄を画面に入れる。上に貼り付くヘッダーに隠れないよう、欄に `scroll-margin-top`（ヘッダーの高さ＋余白）を付ける。
@@ -184,7 +185,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 
 - どの理由の文も「何が起きたか」＋「次にできること」の2つで書く（例: 「通信がつながりませんでした。電波の良い所で、もう一度お試しください」）。入力した値・番号は入れない（FR-011）。
 - エラーページは今の形（大きな状態コードの数字、見出し、本文、トップへのリンク。F1 の C-013）のまま。500 の本文（`errors.server_error.body`。今も「サーバーで問題が起きました。しばらくしてから、もう一度お試しください。」）が、帯のサーバーの文と同じ形になるよう、文案で合わせる（キーは今のものを使う）。
-- 画面を移るとき（検索・次の10件・リンク）に電波が無いと、ブラウザの中で loader のデータを取れずにエラーページになり、今は「サーバーで問題が起きました」と出る（洗い出しの 2）。ブラウザの中で描くエラーページ（`ErrorBoundary`）で、エラーの応答でない `TypeError` のときは、通信の文（新しいキー `errors.network_error.title`・`body`）を出す。サーバーの描画（最初の表示）では、これまでどおり状態コードで決める。状態コードの数字は出さない（通信の失敗には状態コードが無い）。
+- 画面を移るとき（検索・次の10件・リンク）に電波が無いと、ブラウザの中で loader のデータを取れずにエラーページになり、今は「サーバーで問題が起きました」と出る（洗い出しの 2）。ブラウザの中で描くエラーページ（`ErrorBoundary`）で、通信の失敗（エラーの応答でない `TypeError` で、`navigator.onLine === false` か、文が `fetch` の失敗の決まった文〈Chrome・Safari・Firefox〉のとき。画面のバグの `TypeError` を通信と言わないため）のときは、通信の文（新しいキー `errors.network_error.title`・`body`）を出す。サーバーの描画（最初の表示）では、これまでどおり状態コードで決める。状態コードの数字は出さない（通信の失敗には状態コードが無い）。
 - 文の終わりの「。」は、新しく足す文と、F7 で文を替えるものはすべて付ける（日本語）。替えない文（現行の引き継ぎ）は関門2で Nao が決める。
 - 文案は実装の中で出し、関門2で Nao が承認する（ROADMAP の F7）。
 

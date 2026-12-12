@@ -51,7 +51,7 @@ type NoticeSpec = { type: FlashType; key: FlashKey; login?: true };  // login: �
 | --- | --- | --- | --- |
 | 名前（その場・画面） | `name` | `blank`・`too_long`（本文に名前が無いときも `blank`） | `field_errors.name_blank`・`field_errors.name_too_long` |
 | 旅程表（作成・編集） | `name` → `description` | `blank`・`name_too_long`・`description_too_long` | `field_errors.plan_name_blank`・`plan_name_too_long`・`plan_description_too_long` |
-| 店の追加 | `plan_id` | `plan_required`（ブラウザの確かめ、または Cookie のフラッシュ） | `field_errors.plan_required`（Cookie のフラッシュのキーは `izakaya_plans_plan_required`） |
+| 店の追加 | `plan_id` | `plan_required`（ブラウザの確かめ、または Cookie のフラッシュ） | `flash.messages.izakaya_plans_plan_required`（ブラウザの確かめもサーバーからも同じ1つ） |
 | 問い合わせ | `email` → `message` | `blank`（ブラウザの確かめだけ） | `field_errors.contact_email_blank`・`contact_message_blank` |
 
 - `fieldErrorKey(form, reason)` と `firstInvalidField(form, reasons)`（純粋）。
@@ -89,7 +89,8 @@ export function charCount(value: string, max: number): { count: number; remainin
 - 欄の理由と残りの文字数は、`errors` の下に置かない（`errors` はエラーページの文の場所のため）。
 
 - 操作の名前を文に入れるか（「お気に入りを保存できませんでした。通信が…」）で、通信とサーバーの文を操作ごとに分けるかが変わる。文案で決め、分けるならキーを `<操作>_network_failure` の形で足す（関門2）。
-- 使わなくなるキー: `profiles_update_danger`・`plans_create_danger`・`plans_update_danger`（欄の下の理由に替わる）。`oauth_login_failure` は通信・サーバーの文に替わる。消すかどうかは実装の中で、使っている所が無くなったら消す（辞書の日英のテストが、使わないキーを見つける仕組みは無いので、tasks で grep を置く）。
+- 使わなくなるキー: `profiles_update_danger`・`plans_create_danger`・`plans_update_danger`（欄の下の理由に替わる）。`oauth_login_failure` は通信・サーバーの文に替わる。使っている所が無くなったら消す。
+- `test/i18n.test.ts` の「使われていない訳語が無い」は、`flash.messages.*` と、キーで引く `field_errors.*`（`LOOKED_UP_BY_KEY` に足す）を確かめから外す。この2つは tasks の最後で、キーごとに `grep` で使う所を見る。ほかのキー（`char_count.*`・`action_notice.*`・`profiles.name_hint`・`errors.network_error.*`）は画面のコードに道筋で書くので、今の確かめが働く。
 - 種類を変えるキー（S-03 の A）: `izakaya_plans_create_failure`・`favorites_not_found` を `alert` → `danger`（使う所で渡す種類を替える）。`geolocation_failed`・`geolocation_unsupported` は D-030 のとおり `alert` のまま。
 
 ## 6. 知らせの2つの場所（R-01、S-01）
@@ -104,26 +105,29 @@ export function charCount(value: string, max: number): { count: number; remainin
 ## 7. 応答の値の形（contracts/http.md の要約）
 
 ```ts
-// 名前の更新（profile.tsx）
+// clientAction（runServerAction）が作る失敗は、どの経路もこの1つの形
+type ClientActionFailure = { ok: false; error: "network" | "server" };
+
+// 名前の更新（profile.tsx）。成功の判定は ok === true（"ok" in data にしない）
 type ProfileActionResult =
   | { ok: true }
   | { error: "invalid_name"; reason: "blank" | "too_long"; name: string }   // 422（reason を足す。名前が読めないときは blank と空の name）
   | { error: "unauthenticated" }                                            // 401（inline だけ。行が無い !updated も。足す）
-  | { ok: false; error: "network" | "server" };                             // clientAction が作る
+  | ClientActionFailure;
 
-// お気に入り（favorites.tsx・favorite.tsx）
+// お気に入り（favorites.tsx・favorite.tsx）。成功の判定は "favoriteId" in data で、error が無いとき
 type FavoriteResult =
   | { favoriteId: number | null; notFound?: true }
   | { favoriteId: null; error: "unauthenticated" }                          // 401（inline だけ。足す）
-  | { favoriteId: null; error: "network" | "server" };                      // clientAction が作る
+  | ClientActionFailure;
 
 // 旅程表の作成・編集（plans.tsx・plan.tsx）
 type PlanFormActionResult =
   | { failure: "validation"; values: PlanFormValues; reasons: PlanFormReason[] }   // 422（今のまま）
-  | { failure: "network" | "server" };                                             // clientAction が作る（入れた値は欄に残る。fetcher で送るため）
+  | ClientActionFailure;                                                           // 入れた値は欄に残る（fetcher で送るため）
 
 // 削除・店を外す（fetcher.data）
-type DestroyActionResult = { ok: false; error: "network" | "server" };            // clientAction が作る（成功は 303）
+type DestroyActionResult = ClientActionFailure;                                    // 成功は 303
 
 // 店の追加（parseAddItem）
 type AddItemResult =
