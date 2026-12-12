@@ -239,10 +239,10 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 **Purpose**: 実機と本物の Google で確かめる（quickstart の 6、spec の Assumptions）。
 
-- [ ] T035 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome での「次の10件を表示」・詳細から「戻る」の位置と件数・読み直し・言語の切り替え、写真の要素の数、Places UI Kit の件数、一覧の CPU〈F4 の S-08 の基準〉）。
-  - （2026-12-12）Nao が「Deploy staging」を main（`44849e2`。run 48997796009）で動かし、実機の操作・読み上げ・写真の部品の数と Places UI Kit の件数は合格（Nao）。一覧の CPU は、まだ確かめていない。
-- [ ] T036 結果を `docs/staging-checks.md` の F8 に書く（件数と合否だけ。実データの値は書かない）。
-  - （2026-12-12）1〜5 の結果を `docs/staging-checks.md` の F8 に書いた。6（一覧の CPU）の結果をもらったら書き足し、T035 とこのタスクに印を付ける。
+- [X] T035 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome での「次の10件を表示」・詳細から「戻る」の位置と件数・読み直し・言語の切り替え、写真の要素の数、Places UI Kit の件数、一覧の CPU〈F4 の S-08 の基準〉）。
+  - （2026-12-12）Nao が「Deploy staging」を main（`44849e2`。run 48997796009）で動かし、実機の操作・読み上げ・写真の部品の数と Places UI Kit の件数は合格（Nao）。一覧の CPU（F4 の S-08 の基準）も、同じ日に合格した（Nao）。
+- [X] T036 結果を `docs/staging-checks.md` の F8 に書く（件数と合否だけ。実データの値は書かない）。
+  - （2026-12-12）1〜5 の結果を `docs/staging-checks.md` の F8 に書いた。6（一覧の CPU）も同じ日に合格と書き足した。
 
 ---
 
