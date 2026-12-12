@@ -66,7 +66,7 @@ description: "Task list for F6 営業時間と閉業"
 **Purpose**: 関門1の決定を台帳に写し、作業の土台を確かめる
 
 - [X] T001 （関門1の後）差分台帳と spec に、Nao が承認した S-01〜S-03 を写す。`docs/deviations.md` の A-001 の「（Places API、費用の上限つき）」を「Places UI Kit の詳しい版〈Place Details〉。詳細の写真の場所の部品を替え、写真・曜日ごとの営業時間・帰属を出す。営業中かどうかの子は入れない〈P2〉。費用の上限は新しく付けない」の趣旨に直す。C-003 の冒頭の「Places UI Kit（Place Details Compact 要素）」に、詳細の写真の場所は詳しい版（Place Details 要素）を使うことを書き足す。C-003 の (5) の「部品が出すのは、写真・営業中かどうか…・帰属だけにする（詳細ページは A-001 の1週間の営業時間も出す）」を、カードと詳細に分けて直す（カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属で、営業中かどうかの子は入れない〈P2〉）。版と変更の履歴を上げる。`specs/006-opening-hours/spec.md` の Assumptions の「plan で比べて、関門1で Nao が承認」に、承認の日付を書き足す（plan の「Selections for Gate 1」の「台帳」の列）。
-- [ ] T002 作業の土台を確かめる: `.specify/feature.json` を `{"feature_directory":"specs/006-opening-hours"}` で作り（無ければ）、`pnpm install`、`pnpm exec prisma generate`、`pnpm db:reset`、`pnpm typecheck`、`pnpm test` が、変更の前に通ることを確かめる（quickstart の 1）。
+- [X] T002 作業の土台を確かめる: `.specify/feature.json` を `{"feature_directory":"specs/006-opening-hours"}` で作り（無ければ）、`pnpm install`、`pnpm exec prisma generate`、`pnpm db:reset`、`pnpm typecheck`、`pnpm test` が、変更の前に通ることを確かめる（quickstart の 1）。
 
 ---
 
@@ -76,21 +76,21 @@ description: "Task list for F6 営業時間と閉業"
 
 **⚠️ CRITICAL**: この Phase が終わるまで、ユーザーストーリーの作業を始めない
 
-- [ ] T003 [P] 子の要素の組の単体テストを書く `test/place-elements.test.ts`（FR-013、research.md R-04、data-model.md の 1）。`placeElementSpec(variant: PlaceVariant): PlaceElementSpec` と `PLACE_CHILDREN_ALLOWED: Record<PlaceElementTag, readonly PlaceChildTag[]>` について:
+- [X] T003 [P] 子の要素の組の単体テストを書く `test/place-elements.test.ts`（FR-013、research.md R-04、data-model.md の 1）。`placeElementSpec(variant: PlaceVariant): PlaceElementSpec` と `PLACE_CHILDREN_ALLOWED: Record<PlaceElementTag, readonly PlaceChildTag[]>` について:
   - `placeElementSpec("card")` は、`tag` が `gmp-place-details-compact`、`orientation` が `"vertical"`、`children` がちょうど `["gmp-place-media", "gmp-place-open-now-status", "gmp-place-attribution"]`（data-model.md の 1 の `PlaceElementSpec.tag`・`PlaceElementSpec.orientation`・`PlaceElementSpec.children`）。
   - `placeElementSpec("detail")` は、`tag` が `gmp-place-details`、`orientation` が無い、`children` がちょうど `["gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"]`（`gmp-place-open-now-status` が無い。P2）。
   - どの組の子にも `gmp-place-name`・`gmp-place-rating`・`gmp-place-type`・`gmp-place-price` が無い（文字列として、型の外の値も含めて調べる）。どの組にも `gmp-place-attribution` がある。
   - `gmp-place-opening-hours` は `detail` の組にだけある。
   - どの組の子も、`PLACE_CHILDREN_ALLOWED[spec.tag]` に入っている（`PLACE_CHILDREN_ALLOWED["gmp-place-details-compact"]` に `gmp-place-opening-hours` が無い）。
   - 実装の前に、モジュールが無いために失敗することを確かめる。
-- [ ] T004 子の要素の組を作る `app/lib/google/place-elements.ts`（T003 を通す）。data-model.md の 1 の型（`PlaceChildTag`・`PlaceElementTag`・`PlaceElementSpec`・`PlaceVariant`）をそのまま export し、`PLACE_CHILDREN_ALLOWED`（Compact: media・open-now-status・attribution、詳しい版: その3つと opening-hours。F6 で使う子だけ）と `placeElementSpec(variant)` を置く。DOM に触らない（workerd のテストで読める純粋なデータ）。冒頭のコメントに、入れてはならない子と、その根拠（C-003 の (5)・F4 の S-03・S-04）を書く。
-- [ ] T005 偽の Google の部品を変える `app/lib/google/maps-loader.e2e.ts`（contracts/google.md の「E2E の差し替え」、research.md R-05）:
+- [X] T004 子の要素の組を作る `app/lib/google/place-elements.ts`（T003 を通す）。data-model.md の 1 の型（`PlaceChildTag`・`PlaceElementTag`・`PlaceElementSpec`・`PlaceVariant`）をそのまま export し、`PLACE_CHILDREN_ALLOWED`（Compact: media・open-now-status・attribution、詳しい版: その3つと opening-hours。F6 で使う子だけ）と `placeElementSpec(variant)` を置く。DOM に触らない（workerd のテストで読める純粋なデータ）。冒頭のコメントに、入れてはならない子と、その根拠（C-003 の (5)・F4 の S-03・S-04）を書く。
+- [X] T005 偽の Google の部品を変える `app/lib/google/maps-loader.e2e.ts`（contracts/google.md の「E2E の差し替え」、research.md R-05）:
   - `gmp-place-details` の偽の要素を足す。偽の Compact と同じ作り（子を足してから入れる形でも読めるよう1回遅らせる、子を消さない、`photo-error` で `gmp-error`、ほかは `gmp-load`）。箱の印は `data-testid="e2e-place-details"`（Compact は今の `e2e-place-photo` のまま）。
   - 箱の文字は、place_id と、部品の直下の子の名前（`gmp-place-` を除いた名前。`gmp-place-details-place-request` は除く）を「・」でつないだもの（撮影で子の組が見えるように。Compact の箱も同じにする）。
   - 子の要素の名前に `gmp-place-opening-hours` を足して登録する（評価・種類・価格帯の登録は残してよい）。
   - `window.__e2eGoogle.placeElements` は、作った UI Kit の部品すべて（Compact と詳しい版）の place_id を作った順に並べたものにする。種類の記録 `placeElementKinds: { tag: "gmp-place-details-compact" | "gmp-place-details"; placeId: string }[]` を足す（作った順）。`E2eGoogleRecord` の型と `createRecord()` も直す。
   - 今の E2E（写真の部品か偽の記録 `window.__e2eGoogle` を使う `e2e/izakayas.spec.ts`・`e2e/izakaya-detail.spec.ts`・`e2e/plan-reorder.spec.ts`・`e2e/favorites.spec.ts`・`e2e/profile.spec.ts`・`e2e/plans.spec.ts`・`e2e/contrast.spec.ts`・`e2e/nearby.spec.ts`・`e2e/map.spec.ts`）が通ることを確かめる（この時点では画面は F4・F5 のまま）。
-- [ ] T006 [P] 撮影の道具を直す `e2e/helpers/f4-screens.ts` の `settlePhotos`（contracts/google.md、research.md R-05）: 偽の箱の数え方を、写真の枠（`[data-testid="place-photo"]`）の中の `[data-testid="e2e-place-photo"], [data-testid="e2e-place-details"]` の数が、`[data-testid="place-photo"][data-place-id]` の数と同じになるのを待つ形にする。`pnpm screenshots --grep @f4` の詳細の場面（`detail`）と、`settlePhotos` を使う `e2e/contrast.spec.ts` が、この時点で通ることを確かめる（撮影の保存先は scratchpad。撮った画像はコミットしない）。
+- [X] T006 [P] 撮影の道具を直す `e2e/helpers/f4-screens.ts` の `settlePhotos`（contracts/google.md、research.md R-05）: 偽の箱の数え方を、写真の枠（`[data-testid="place-photo"]`）の中の `[data-testid="e2e-place-photo"], [data-testid="e2e-place-details"]` の数が、`[data-testid="place-photo"][data-place-id]` の数と同じになるのを待つ形にする。`pnpm screenshots --grep @f4` の詳細の場面（`detail`）と、`settlePhotos` を使う `e2e/contrast.spec.ts` が、この時点で通ることを確かめる（撮影の保存先は scratchpad。撮った画像はコミットしない）。
 
 **Checkpoint**: 子の組の単体テストが通り、偽の部品が詳しい版を持ち、今の E2E と F4 の撮影が通る
 
