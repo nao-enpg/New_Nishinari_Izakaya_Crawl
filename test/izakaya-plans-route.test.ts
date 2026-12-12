@@ -1,0 +1,215 @@
+// 店の追加の経路のテスト（app/routes/izakaya-plans.tsx。specs/005-plans の contracts/http.md の R17・「店の追加」、research.md R-01・S-05・S-10、tasks.md T024）。
+// ローカルの D1（合成データ）で確かめる。action・loader を直接呼ぶ。ログイン中かどうかは、root の middleware が入れる userContext で決まる（test/favorites-route.test.ts に倣う）。
+// 旅程表 1: ユーザー1（店 3 件）、3: ユーザー1（店なし）、4: ユーザー2。店 8 は非表示、店 7 は place_id が無い。
+import { env } from "cloudflare:workers";
+import { RouterContextProvider } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { userContext, type SessionUser } from "../app/lib/auth/user-context";
+import { serializeFlash } from "../app/lib/flash.server";
+import * as izakayaPlansRoute from "../app/routes/izakaya-plans";
+import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+
+const ORIGIN = "https://example.com";
+const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
+const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
+const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
+const SUCCESS_COOKIE = serializeFlash({ type: "notice", key: "izakaya_plans_create_success" });
+const FAILURE_COOKIE = serializeFlash({ type: "alert", key: "izakaya_plans_create_failure" });
+
+const OWN_PLAN = 3;
+const OTHER_PLAN = 4;
+const LISTED_SHOP = 2;
+const HIDDEN_SHOP = 8;
+const NO_PLACE_SHOP = 7;
+const MISSING_SHOP = 9999;
+const MISSING_PLAN = 9999;
+
+beforeEach(async () => {
+  await env.DB.batch(
+    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+      env.DB.prepare(`DELETE FROM "${t}"`),
+    ),
+  );
+  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+});
+
+type ItemRow = { id: number; plan_id: number; izakaya_id: number; position: number; created_at: string; updated_at: string };
+
+async function items(): Promise<ItemRow[]> {
+  return (await env.DB.prepare(`SELECT id, plan_id, izakaya_id, position, created_at, updated_at FROM plan_items ORDER BY id`).all<ItemRow>()).results;
+}
+
+function contextWith(user: SessionUser | null): RouterContextProvider {
+  const context = new RouterContextProvider();
+  context.set(userContext, user);
+  return context;
+}
+
+type Outcome = { kind: "returned"; value: unknown } | { kind: "thrown"; value: unknown };
+type Handler = (args: unknown) => unknown;
+
+async function runAction(request: Request, user: SessionUser | null): Promise<Outcome> {
+  try {
+    return { kind: "returned", value: await (izakayaPlansRoute.action as Handler)({ request, context: contextWith(user), params: {} }) };
+  } catch (thrown) {
+    return { kind: "thrown", value: thrown };
+  }
+}
+
+function addRequest(entries: [string, string][], { locale = "ja", method = "POST" }: { locale?: string; method?: string } = {}): Request {
+  const params = new URLSearchParams();
+  for (const [key, value] of entries) params.append(key, value);
+  return new Request(`${ORIGIN}/izakaya_plans?locale=${locale}`, { method, body: method === "GET" ? undefined : params });
+}
+
+/** 正しい形の本文 */
+function form(planId: string | number, izakayaId: string | number): [string, string][] {
+  return [
+    ["izakaya_plan[plan_id]", String(planId)],
+    ["izakaya_plan[izakaya_id]", String(izakayaId)],
+  ];
+}
+
+function thrownResponse(outcome: Outcome): Response {
+  expect(outcome.kind).toBe("thrown");
+  expect(outcome.value).toBeInstanceOf(Response);
+  return outcome.value as Response;
+}
+
+function expectNotFound(outcome: Outcome): void {
+  expect(thrownResponse(outcome).status).toBe(404);
+}
+
+/** 303 で、移動先と Cookie の知らせを確かめる。redirect() は投げずに返す */
+function expectRedirect(outcome: Outcome, location: string, cookie: string): void {
+  expect(outcome.kind).toBe("returned");
+  const response = outcome.value as Response;
+  expect(response).toBeInstanceOf(Response);
+  expect(response.status).toBe(303);
+  expect(response.headers.get("Location")).toBe(location);
+  expect(response.headers.getSetCookie()).toEqual([cookie]);
+}
+
+describe("loader（GET・HEAD は、いつも 404 を投げる。画面の経路）", () => {
+  it("loader が 404 の Response を投げる（未ログインでもログイン中でも）", () => {
+    for (const method of ["GET", "HEAD"]) {
+      let thrown: unknown;
+      try {
+        (izakayaPlansRoute.loader as Handler)({ request: new Request(`${ORIGIN}/izakaya_plans`, { method }), context: contextWith(USER_1), params: {} });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Response);
+      expect((thrown as Response).status).toBe(404);
+    }
+  });
+
+  it("部品は null を返す（描かれない）", () => {
+    expect((izakayaPlansRoute.default as () => unknown)()).toBeNull();
+  });
+});
+
+describe("action（R17。店の追加）", () => {
+  it.each(["ja", "en"])("未ログイン: 302 で /login?locale=%s&return_to=/izakayas?locale=%s へ。行が増えない", async (locale) => {
+    const before = await items();
+    const response = thrownResponse(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { locale }), null));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(`/login?locale=${locale}&return_to=${encodeURIComponent(`/izakayas?locale=${locale}`)}`);
+    expect(await items()).toEqual(before);
+  });
+
+  it.each(["GET", "PUT", "PATCH", "DELETE"])("%s は 404 を投げる（未ログインでもログイン中でも。ログインの確かめより前）。行が増えない", async (method) => {
+    const before = await items();
+    expectNotFound(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { method }), null));
+    expectNotFound(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { method }), USER_1));
+    expect(await items()).toEqual(before);
+  });
+
+  it("足せたら 303 で /plans/<旅程表の番号>?locale=<言語> へ。Cookie の知らせ（notice・izakaya_plans_create_success）。最後に入る", async () => {
+    const before = await items();
+    expectRedirect(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP)), USER_1), `/plans/${OWN_PLAN}?locale=ja`, SUCCESS_COOKIE);
+    const after = await items();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)).toMatchObject({ plan_id: OWN_PLAN, izakaya_id: LISTED_SHOP, position: 0 });
+  });
+
+  it("言語を保つ（locale=en なら /plans/<番号>?locale=en）。同じ店をもう一度足すと2件になる", async () => {
+    expectRedirect(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { locale: "en" }), USER_1), `/plans/${OWN_PLAN}?locale=en`, SUCCESS_COOKIE);
+    expectRedirect(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { locale: "en" }), USER_1), `/plans/${OWN_PLAN}?locale=en`, SUCCESS_COOKIE);
+    const rows = (await items()).filter((r) => r.plan_id === OWN_PLAN);
+    expect(rows.map((r) => [r.izakaya_id, r.position])).toEqual([
+      [LISTED_SHOP, 0],
+      [LISTED_SHOP, 1],
+    ]);
+  });
+
+  it.each([
+    ["選んでいない（空）", [["izakaya_plan[plan_id]", ""], ["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]] as [string, string][]],
+    ["旅程表の欄が無い", [["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]] as [string, string][]],
+    ["店の欄が無い", [["izakaya_plan[plan_id]", String(OWN_PLAN)]] as [string, string][]],
+    ["本文が空", [] as [string, string][]],
+    ["旅程表の番号の形が合わない（文字）", form("abc", LISTED_SHOP)],
+    ["旅程表の番号の形が合わない（0）", form("0", LISTED_SHOP)],
+    ["旅程表の番号の形が合わない（先頭の 0）", form("03", LISTED_SHOP)],
+    ["旅程表の番号の形が合わない（10 桁）", form("1000000000", LISTED_SHOP)],
+    ["店の番号の形が合わない", form(OWN_PLAN, "2x")],
+    ["店の番号の形が合わない（負）", form(OWN_PLAN, "-2")],
+    ["他人の旅程表", form(OTHER_PLAN, LISTED_SHOP)],
+    ["無い旅程表", form(MISSING_PLAN, LISTED_SHOP)],
+    ["無い店", form(OWN_PLAN, MISSING_SHOP)],
+    ["非表示の店", form(OWN_PLAN, HIDDEN_SHOP)],
+    ["place_id の無い店", form(OWN_PLAN, NO_PLACE_SHOP)],
+  ])("足せない（%s）: どれも同じ 303 /izakayas?locale=<言語> と知らせ（alert・izakaya_plans_create_failure）。行が増えない", async (_name, entries) => {
+    const before = await items();
+    expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
+    expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), "/izakayas?locale=en", FAILURE_COOKIE);
+    expect(await items()).toEqual(before);
+  });
+
+  it("本文が大きすぎる（1,024 バイトを超える）ときも、同じ失敗の応答。行が増えない", async () => {
+    const before = await items();
+    const entries: [string, string][] = [...form(OWN_PLAN, LISTED_SHOP), ["izakaya_plan[note]", "x".repeat(2_000)]];
+    expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
+    expect(await items()).toEqual(before);
+  });
+
+  it("本文の user_id・izakaya_plan[user_id]・position・created_at などは読まない（持ち主はログイン中のユーザー）", async () => {
+    // ユーザー2が、ユーザー1の持ち主の番号を本文に書いても、ユーザー1の旅程表には足せない
+    const before = await items();
+    expectRedirect(
+      await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), ["user_id", "1"], ["izakaya_plan[user_id]", "1"]]), USER_2),
+      "/izakayas?locale=ja",
+      FAILURE_COOKIE,
+    );
+    expect(await items()).toEqual(before);
+
+    // position・日時・番号を本文で指しても、最後・今の日時・新しい番号になる
+    expectRedirect(
+      await runAction(
+        addRequest([
+          ...form(OWN_PLAN, LISTED_SHOP),
+          ["izakaya_plan[position]", "99"],
+          ["position", "99"],
+          ["izakaya_plan[id]", "1"],
+          ["id", "1"],
+          ["izakaya_plan[created_at]", "2000-01-01T00:00:00.000+00:00"],
+        ]),
+        USER_1,
+      ),
+      `/plans/${OWN_PLAN}?locale=ja`,
+      SUCCESS_COOKIE,
+    );
+    const added = (await items()).at(-1)!;
+    expect(added.position).toBe(0);
+    expect(added.id).toBeGreaterThan(before.at(-1)!.id);
+    expect(added.created_at).not.toBe("2000-01-01T00:00:00.000+00:00");
+  });
+
+  it("クエリの値（plan_id・izakaya_id）は読まない", async () => {
+    const before = await items();
+    const request = new Request(`${ORIGIN}/izakaya_plans?locale=ja&plan_id=${OWN_PLAN}&izakaya_id=${LISTED_SHOP}`, { method: "POST", body: new URLSearchParams() });
+    expectRedirect(await runAction(request, USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
+    expect(await items()).toEqual(before);
+  });
+});

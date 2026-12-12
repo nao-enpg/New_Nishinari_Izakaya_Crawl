@@ -1,0 +1,649 @@
+// 旅程表の作成・一覧・詳細（specs/005-plans の spec.md の US1、quickstart.md の 3、contracts/http.md の R10〜R13・「作成」、contracts/screens.md の
+// 「共通」「旅程表一覧」「作成と編集」「詳細」、research.md S-04・S-07・R-01・R-08・R-09、tasks.md T016）。
+// - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts）だけを使う。旅程表名・店名・place_id は
+//   scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
+// - 合成のユーザー1（LEGACY_GOOGLE_SUB）の旅程表は読むだけ。旅程表を作るテストは、uniqueGoogleSub の新しい人でログインしてから作る
+// - Google の地図・写真の部品の通信先（maps.googleapis.com など）への要求は、e2e/fixtures.ts が止めて、起きたらテストを失敗にする
+// - 「編集」「削除」の操作は e2e/plan-edit.spec.ts（US4）、並べ替え・店を外す・「居酒屋を追加」はほかの spec で確かめるので、ここでは確かめない（旅程表一覧に「編集」「削除」の有無だけ確かめる）
+// - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
+// - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
+import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
+
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { expect, open, test, type Locale } from "./fixtures";
+import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+
+type Texts = {
+  login: string;
+  mypage: string;
+  create: string;
+  createLogin: string;
+  show: string;
+  edit: string;
+  del: string;
+  details: string;
+  name: string;
+  isPublic: string;
+  description: string;
+  nameHint: string;
+  descriptionHint: string;
+  submit: string;
+  back: string;
+  untitled: string;
+  unavailable: string;
+  created: string;
+  createFailed: string;
+  privatePlan: string;
+  photoAlt: string;
+};
+
+const TEXTS: Record<Locale, Texts> = {
+  ja: {
+    login: "Googleログイン",
+    mypage: "マイページ",
+    create: "旅程表を作成",
+    createLogin: "旅程表を作成(Googleログイン)",
+    show: "見る",
+    edit: "編集",
+    del: "削除",
+    details: "詳細",
+    name: "旅程タイトル",
+    isPublic: "他の人に公開する",
+    description: "旅程の説明",
+    nameHint: "必須・50 文字まで",
+    descriptionHint: "500 文字まで",
+    submit: "作成",
+    back: "戻る",
+    untitled: "名前なし",
+    unavailable: "今は見られない店",
+    created: "旅程表を作成しました",
+    createFailed: "旅程表を作成できませんでした。",
+    privatePlan: "この旅程表は非公開です",
+    photoAlt: "居酒屋の写真",
+  },
+  en: {
+    login: "Google Login",
+    mypage: "My Page",
+    create: "Create Itinerary",
+    createLogin: "Create Itinerary (Google Login)",
+    show: "View",
+    edit: "Edit",
+    del: "Delete",
+    details: "Details",
+    name: "Plan Title",
+    isPublic: "Public Status",
+    description: "Plan Description",
+    nameHint: "Required. Up to 50 characters.",
+    descriptionHint: "Up to 500 characters.",
+    submit: "Create",
+    back: "Back",
+    untitled: "Untitled",
+    unavailable: "Currently unavailable",
+    created: "Plan created successfully",
+    createFailed: "Could not create the itinerary.",
+    privatePlan: "This plan is private",
+    photoAlt: "Izakaya photo",
+  },
+};
+
+const LOCALES: Locale[] = ["ja", "en"];
+const SESSION_COOKIE = "__Host-session";
+/** 合成のユーザー1の名前（ログインで名前を変えないよう、同じ値を渡す。scripts/seed/synthetic.ts の user(1)） */
+const LEGACY_NAME = "合成ユーザー1";
+
+// ---- 合成データから決める期待の値 ------------------------------------------------------------
+
+const PLANS = SYNTHETIC_SEED_DATASET.plans;
+const planOf = (id: number) => PLANS.find((p) => p.id === id)!;
+const nameOf = (izakayaId: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === izakayaId)!.name;
+const placeIdOf = (izakayaId: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === izakayaId)!.placeId!;
+const itemsOf = (planId: number) => SYNTHETIC_SEED_DATASET.planItems.filter((i) => i.planId === planId).sort((a, b) => a.position - b.position);
+
+/** 公開中の旅程表（新しい順）・合成のユーザー2の公開中・合成のユーザー2の非公開・合成のユーザー1の載せていない店入り（非公開）・名前の無い旅程表（ユーザー1・非公開） */
+const PUBLIC_PLAN_IDS = [7, 5, 1];
+const OTHER_PUBLIC_PLAN = 5;
+const OTHER_PRIVATE_PLAN = 4;
+const UNLISTED_PLAN = 6;
+const UNTITLED_PLAN = 3;
+const MANY_PLAN = 7;
+
+// ---- 画面の部品 --------------------------------------------------------------------------------
+
+const main = (page: Page) => page.getByRole("main");
+const cards = (page: Page) => main(page).getByRole("article");
+const cardOf = (page: Page, name: string) => main(page).getByRole("article", { name, exact: true });
+const cardHeadings = (page: Page) => cards(page).getByRole("heading", { level: 2 });
+
+function listPath(locale: Locale): string {
+  return `/plans?locale=${locale}`;
+}
+
+/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+async function loginAs(page: Page, locale: Locale, googleSub: string, name = "合成の旅程表利用者"): Promise<void> {
+  await setE2eLogin(page, { result: "success", googleSub, name });
+  await open(page, "/", { locale });
+  await waitForHydration(page);
+  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+}
+
+/** 合成のユーザー1でログインする（読むだけ。名前を変えない） */
+async function loginAsLegacy(page: Page, locale: Locale): Promise<void> {
+  await loginAs(page, locale, LEGACY_GOOGLE_SUB, LEGACY_NAME);
+}
+
+async function openList(page: Page, locale: Locale): Promise<void> {
+  await open(page, "/plans", { locale });
+  await waitForHydration(page);
+}
+
+async function openNew(page: Page, locale: Locale): Promise<void> {
+  await open(page, "/plans/new", { locale });
+  await waitForHydration(page);
+}
+
+function placeOf(page: Page): string {
+  const url = new URL(page.url());
+  return url.pathname + url.search;
+}
+
+/** 作成の画面の欄 */
+function fields(page: Page, locale: Locale) {
+  const t = TEXTS[locale];
+  return {
+    name: page.getByLabel(t.name, { exact: true }),
+    isPublic: page.getByLabel(t.isPublic, { exact: true }),
+    description: page.getByLabel(t.description, { exact: true }),
+    submit: page.getByRole("button", { name: t.submit, exact: true }),
+  };
+}
+
+/** 作成の画面で入れて「作成」を押す */
+async function submitNew(page: Page, locale: Locale, values: { name: string; isPublic?: boolean; description?: string }): Promise<void> {
+  const f = fields(page, locale);
+  await f.name.fill(values.name);
+  if (values.isPublic) await f.isPublic.check();
+  if (values.description !== undefined) await f.description.fill(values.description);
+  await f.submit.click();
+}
+
+/** 作成して詳細に移るまで（新しい人でログインした後に使う） */
+async function createPlan(page: Page, locale: Locale, values: { name: string; isPublic?: boolean; description?: string }): Promise<number> {
+  await openNew(page, locale);
+  await submitNew(page, locale, values);
+  await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
+  return Number(new URL(page.url()).pathname.split("/").at(-1));
+}
+
+/** 別の context を作り、Cookie を入れる（外部への通信は止める） */
+async function newContextWith(browser: Browser, baseURL: string, cookies: Cookie[], javaScriptEnabled: boolean): Promise<BrowserContext> {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled });
+  await context.route(
+    (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+    (route) => route.abort("blockedbyclient"),
+  );
+  await context.addCookies(cookies);
+  return context;
+}
+
+async function textsOf(locator: Locator): Promise<string[]> {
+  return (await locator.allTextContents()).map((text) => text.trim());
+}
+
+// ---- 一覧（未ログイン） -------------------------------------------------------------------------
+
+test.describe("旅程表一覧（未ログイン）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 公開中の旅程表だけが、作った日時の新しい順にカードで出る。見出しはリンクにせず、「${TEXTS[locale].show}」だけ（編集・削除は無い）`, async ({ page }) => {
+      const t = TEXTS[locale];
+      await openList(page, locale);
+
+      const expectedNames = PUBLIC_PLAN_IDS.map((id) => planOf(id).name!);
+      // 他のテストが作る公開の旅程表も混ざりうるので、合成データの3件の並びだけを確かめる
+      const names = await textsOf(cardHeadings(page));
+      expect(names.filter((name) => expectedNames.includes(name))).toEqual(expectedNames);
+      // 非公開の旅程表は出ない
+      expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
+      expect(names).not.toContain(planOf(UNLISTED_PLAN).name);
+
+      for (const id of PUBLIC_PLAN_IDS) {
+        const card = cardOf(page, planOf(id).name!);
+        // 見出しは旅程表名でリンクにしない
+        await expect(card.getByRole("heading", { level: 2 })).toHaveText(planOf(id).name!);
+        await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
+        // 操作は「見る」だけ（読み上げの名前は「見る + 見出し」）
+        const view = card.getByRole("link", { name: `${t.show} ${planOf(id).name}`, exact: true });
+        await expect(view).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+        await expect(card.getByRole("link")).toHaveCount(1);
+        await expect(card.getByRole("button")).toHaveCount(0);
+        await expect(card.getByRole("link", { name: t.edit })).toHaveCount(0);
+        await expect(card.getByRole("button", { name: t.del })).toHaveCount(0);
+        // 写真の場所は、並べた順の載せている店の1件目
+        await expect(card.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(itemsOf(id)[0]!.izakayaId));
+      }
+    });
+  }
+
+  test("見出しの説明（h1）は無い。作成のボタンは「旅程表を作成(Googleログイン)」で、ログインしていないので /login へのリンク", async ({ page }) => {
+    await openList(page, "ja");
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveCount(0);
+    const login = main(page).getByRole("link", { name: TEXTS.ja.createLogin, exact: true });
+    await expect(login).toBeVisible();
+    // JavaScript が無くても /login へ移れるリンク（戻り先は作成の画面。言語を保つ）
+    const href = new URL((await login.getAttribute("href"))!, "http://e2e.invalid");
+    expect(href.pathname).toBe("/login");
+    expect(href.searchParams.get("locale")).toBe("ja");
+    expect(href.searchParams.get("return_to")).toBe("/plans/new?locale=ja");
+    await expect(main(page).getByRole("link", { name: TEXTS.ja.create, exact: true })).toHaveCount(0);
+  });
+
+  test("ログインの流れで、旅程表の作成の画面に移る（日本語）", async ({ page }, testInfo) => {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の旅程表利用者" });
+    await openList(page, "ja");
+    await main(page).getByRole("link", { name: TEXTS.ja.createLogin, exact: true }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+    expect(placeOf(page)).toBe("/plans/new?locale=ja");
+    await expect(fields(page, "ja").name).toBeVisible();
+  });
+
+  test("ログインの流れで、旅程表の作成の画面に移る（英語の画面でも言語を保つ）", async ({ page }, testInfo) => {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の旅程表利用者" });
+    await openList(page, "en");
+    await main(page).getByRole("link", { name: TEXTS.en.createLogin, exact: true }).click();
+    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.en.mypage })).toBeVisible();
+    expect(placeOf(page)).toBe("/plans/new?locale=en");
+    await expect(fields(page, "en").name).toBeVisible();
+  });
+
+  test("未ログインで /plans/new を開くと、ログインの画面へ移る（戻り先は /plans/new?locale=<言語>）", async ({ page }) => {
+    await page.goto("/plans/new?locale=en");
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/login");
+    expect(url.searchParams.get("locale")).toBe("en");
+    expect(url.searchParams.get("return_to")).toBe("/plans/new?locale=en");
+  });
+});
+
+// ---- 作成 ------------------------------------------------------------------------------------
+
+test.describe("旅程表を作る", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 一覧の「${TEXTS[locale].create}」から作成の画面（1行の説明の欄・公開は外れた状態・決まりの説明）に移り、入れて「${TEXTS[locale].submit}」を押すと、詳細に移って知らせが出る`, async ({ page }, testInfo) => {
+      const t = TEXTS[locale];
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      await openList(page, locale);
+
+      const create = main(page).getByRole("link", { name: t.create, exact: true });
+      await expect(create).toHaveAttribute("href", `/plans/new?locale=${locale}`);
+      await expect(main(page).getByRole("link", { name: t.createLogin, exact: true })).toHaveCount(0);
+      await create.click();
+      await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
+
+      const f = fields(page, locale);
+      await expect(f.name).toBeVisible();
+      // 公開は外れた状態の、ふつうのチェックボックス。説明の欄は1行
+      await expect(f.isPublic).not.toBeChecked();
+      await expect(f.isPublic).toHaveAttribute("type", "checkbox");
+      await expect(f.isPublic).toHaveAttribute("value", "1");
+      expect(await f.description.evaluate((element) => element.tagName)).toBe("INPUT");
+      // 決まりの説明（欄の下。欄の説明にもなる）
+      await expect(main(page).getByText(t.nameHint, { exact: true })).toBeVisible();
+      await expect(main(page).getByText(t.descriptionHint, { exact: true })).toBeVisible();
+      await expect(f.name).toHaveAccessibleDescription(t.nameHint);
+      await expect(f.description).toHaveAccessibleDescription(t.descriptionHint);
+      // maxlength は付けない（書記素の数え方がブラウザと合わない。F3 と同じ）
+      await expect(f.name).not.toHaveAttribute("maxlength", /.*/);
+      // フォームは POST で /plans へ。「戻る」は一覧へ
+      const form = main(page).locator("form");
+      await expect(form).toHaveAttribute("method", "post");
+      await expect(form).toHaveAttribute("action", `/plans?locale=${locale}`);
+      await expect(main(page).getByRole("link", { name: t.back, exact: true })).toHaveAttribute("href", `/plans?locale=${locale}`);
+
+      await submitNew(page, locale, { name: "合成の新しい旅程表", isPublic: true, description: "合成の説明です" });
+      await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
+      await expect(page.getByRole("status").filter({ hasText: t.created })).toBeVisible();
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("合成の新しい旅程表");
+      await expect(main(page).getByText("合成の説明です", { exact: true })).toBeVisible();
+    });
+  }
+
+  test("作った旅程表は、一覧に自分の旅程表として出る（作った日時の新しい順で、公開中の旅程表より先）", async ({ page }, testInfo) => {
+    const suffix = uniqueGoogleSub(testInfo).slice(-10);
+    const first = `合成の最初の旅程表 ${suffix}`;
+    const second = `合成の次の旅程表 ${suffix}`;
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await createPlan(page, "ja", { name: first });
+    await createPlan(page, "ja", { name: second, isPublic: true });
+    await openList(page, "ja");
+
+    const names = await textsOf(cardHeadings(page));
+    const publicNames = PUBLIC_PLAN_IDS.map((id) => planOf(id).name!);
+    // 他のテストが同時に作る旅程表が混ざりうるので、確かめたい名前だけを取り出して並びを比べる
+    expect(names.filter((name) => [first, second, ...publicNames].includes(name))).toEqual([second, first, ...publicNames]);
+    // 非公開でも自分の旅程表は出る。他人の非公開は出ない
+    expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
+    await expect(cardOf(page, first).getByRole("link", { name: `${TEXTS.ja.show} ${first}`, exact: true })).toBeVisible();
+    // 自分のカードには「編集」「削除」がある（操作は e2e/plan-edit.spec.ts〈US4〉で確かめる）
+    await expect(cardOf(page, first).getByRole("link", { name: TEXTS.ja.edit })).toHaveCount(1);
+    await expect(cardOf(page, first).getByRole("button", { name: TEXTS.ja.del })).toHaveCount(1);
+    // 店が無い旅程表は、写真の場所が代替の画像
+    await expect(cardOf(page, first).getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
+    await expect(cardOf(page, first).getByRole("img", { name: TEXTS.ja.photoAlt })).toBeVisible();
+  });
+
+  for (const locale of LOCALES) {
+    test(`${locale}: 空の名前で「${TEXTS[locale].submit}」を押すと、/plans のまま作成のフォームと失敗の知らせが出て、入れた値が残り、名前の欄が aria-invalid になる。何も作られない`, async ({ page }, testInfo) => {
+      const t = TEXTS[locale];
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      await openNew(page, locale);
+      await submitNew(page, locale, { name: "   ", isPublic: true, description: "残る説明" });
+
+      await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
+      const f = fields(page, locale);
+      await expect(main(page).getByRole("alert").filter({ hasText: t.createFailed })).toBeVisible();
+      await expect(f.name).toHaveAttribute("aria-invalid", "true");
+      await expect(f.description).not.toHaveAttribute("aria-invalid", "true");
+      // 入れた値が残る
+      await expect(f.name).toHaveValue("   ");
+      await expect(f.isPublic).toBeChecked();
+      await expect(f.description).toHaveValue("残る説明");
+      // 一覧は出ない（フォームだけ）
+      await expect(cards(page)).toHaveCount(0);
+      // 読み直すと、一覧に戻る。新しい旅程表は無い
+      await page.goto(listPath(locale));
+      await expect(main(page).locator("form")).toHaveCount(0);
+      expect(await textsOf(cardHeadings(page))).not.toContain("残る説明");
+    });
+  }
+
+  test("名前が 51 文字だと通らない（名前の欄が aria-invalid）。50 文字は通る。説明が 501 文字だと通らない（説明の欄が aria-invalid）", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+
+    await openNew(page, "ja");
+    await submitNew(page, "ja", { name: "あ".repeat(51) });
+    await expect(fields(page, "ja").name).toHaveAttribute("aria-invalid", "true");
+
+    await openNew(page, "ja");
+    await submitNew(page, "ja", { name: "合成", description: "い".repeat(501) });
+    await expect(fields(page, "ja").description).toHaveAttribute("aria-invalid", "true");
+    await expect(fields(page, "ja").name).not.toHaveAttribute("aria-invalid", "true");
+
+    await openNew(page, "ja");
+    await submitNew(page, "ja", { name: "う".repeat(50), description: "え".repeat(500) });
+    await expect(page).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("う".repeat(50));
+  });
+
+  test("JavaScript を切った文脈でも、作成できる（ふつうのフォームの POST）", async ({ page, browser, baseURL }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const cookies = await page.context().cookies();
+    expect(cookies.some((cookie) => cookie.name === SESSION_COOKIE)).toBe(true);
+
+    const context = await newContextWith(browser, baseURL!, cookies, false);
+    try {
+      const plain = await context.newPage();
+      await plain.goto("/plans/new?locale=ja");
+      await plain.getByLabel(TEXTS.ja.name, { exact: true }).fill("合成の JavaScript なしの旅程表");
+      await plain.getByRole("button", { name: TEXTS.ja.submit, exact: true }).click();
+      await expect(plain).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
+      await expect(plain.getByRole("heading", { level: 1 })).toHaveText("合成の JavaScript なしの旅程表");
+      await expect(plain.getByRole("status").filter({ hasText: TEXTS.ja.created })).toBeVisible();
+
+      // 失敗でも、フォームが出て値が残る
+      await plain.goto("/plans/new?locale=ja");
+      await plain.getByLabel(TEXTS.ja.description, { exact: true }).fill("残る説明");
+      await plain.getByRole("button", { name: TEXTS.ja.submit, exact: true }).click();
+      await expect(plain).toHaveURL(/\/plans\?locale=ja$/);
+      await expect(plain.getByRole("alert").filter({ hasText: TEXTS.ja.createFailed })).toBeVisible();
+      await expect(plain.getByLabel(TEXTS.ja.description, { exact: true })).toHaveValue("残る説明");
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("旅程表名・説明に HTML を入れても、HTML として解釈されない（文字のまま出る。説明は改行を保つ）", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const name = "<b>強調</b> & <script>window.__xss = 1</script>";
+    await createPlan(page, "ja", { name, isPublic: true, description: "1 行目\n<i>2 行目</i>" });
+
+    const h1 = main(page).getByRole("heading", { level: 1 });
+    await expect(h1).toHaveText(name);
+    await expect(h1.locator("b, script")).toHaveCount(0);
+    const description = page.getByTestId("plan-description");
+    await expect(description).toHaveText("1 行目\n<i>2 行目</i>");
+    await expect(description.locator("i")).toHaveCount(0);
+    await expect(description).toHaveCSS("white-space", "pre-line");
+    expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+
+    // 一覧のカードでも文字のまま
+    await openList(page, "ja");
+    await expect(cardOf(page, name).getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(cardOf(page, name).locator("b, script")).toHaveCount(0);
+  });
+
+  test("要求の本文の plan[user_id] は無視する（持ち主はログイン中のユーザー。非公開の旅程表を作った本人だけが開ける）", async ({ page, browser, baseURL }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const name = `合成の持ち主の確かめ ${uniqueGoogleSub(testInfo).slice(-10)}`;
+    const response = await page.request.post("/plans?locale=ja", {
+      form: { "plan[name]": name, "plan[user_id]": "1", user_id: "1" },
+      headers: { Origin: baseURL! },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(303);
+    const location = response.headers()["location"]!;
+    expect(location).toMatch(/^\/plans\/[1-9][0-9]*\?locale=ja$/);
+
+    // 作った本人（非公開）は開ける
+    await page.goto(location);
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(name);
+
+    // 合成のユーザー1の一覧に、この旅程表は出ない（持ち主がユーザー1なら、非公開でも出る）
+    const context = await newContextWith(browser, baseURL!, [], true);
+    try {
+      const legacy = await context.newPage();
+      await loginAsLegacy(legacy, "ja");
+      await openList(legacy, "ja");
+      expect(await textsOf(cardHeadings(legacy))).not.toContain(name);
+      // ユーザー1の旅程表（非公開を含む）は出る
+      await expect(cardOf(legacy, planOf(UNLISTED_PLAN).name!)).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("未ログインの POST /plans は 302 で /login へ（行は増えない）。POST 以外は 404", async ({ request, baseURL, page }) => {
+    const origin = { Origin: baseURL! };
+    const name = "合成の未ログインの旅程表";
+    const post = await request.post("/plans?locale=en", { form: { "plan[name]": name }, headers: origin, maxRedirects: 0 });
+    expect(post.status()).toBe(302);
+    expect(post.headers()["location"]).toBe(`/login?locale=en&return_to=${encodeURIComponent("/plans/new?locale=en")}`);
+    for (const method of ["put", "patch", "delete"] as const) {
+      const response = await request[method]("/plans?locale=ja", { headers: origin, maxRedirects: 0 });
+      expect(response.status(), method).toBe(404);
+    }
+    // 増えていない
+    await openList(page, "ja");
+    expect(await textsOf(cardHeadings(page))).not.toContain(name);
+  });
+});
+
+// ---- 詳細 ------------------------------------------------------------------------------------
+
+test.describe("旅程表の詳細", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 公開中の旅程表は、見出し（h1）・説明・店のカードの並び（店名は店の詳細へのリンク・「${TEXTS[locale].details}」）が出る。未ログインでも開ける`, async ({ page }) => {
+      const t = TEXTS[locale];
+      const plan = planOf(1);
+      await open(page, `/plans/1`, { locale });
+      await waitForHydration(page);
+
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(plan.name!);
+      await expect(page.getByTestId("plan-description")).toHaveText(plan.description!);
+
+      const items = itemsOf(1);
+      await expect(cardHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
+      // 並びは <ol>。同じ店を2回入れた旅程表は、2件のカード
+      await expect(main(page).locator("ol > li")).toHaveCount(items.length);
+      const lang = locale === "en" ? "ja" : null;
+      for (const [index, item] of items.entries()) {
+        const card = cards(page).nth(index);
+        const link = card.getByRole("heading", { level: 2 }).getByRole("link");
+        await expect(link).toHaveText(nameOf(item.izakayaId));
+        await expect(link).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
+        if (lang) await expect(link).toHaveAttribute("lang", lang);
+        else await expect(link).not.toHaveAttribute("lang", /.*/);
+        await expect(card.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(item.izakayaId));
+        // 「詳細」は店の詳細へのリンク。読み上げの名前は「詳細 + 店名 + 位置」
+        const details = card.getByRole("link", { name: new RegExp(`^${t.details} `) });
+        await expect(details).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
+        await expect(details).toHaveAccessibleName(new RegExp(`^${t.details} ${nameOf(item.izakayaId)} `));
+        await expect(card.getByText(t.unavailable)).toHaveCount(0);
+      }
+      // 同じ店でも、位置の文字が違うので読み上げの名前は重ならない
+      const names = await Promise.all(items.map((_, index) => cards(page).nth(index).getByRole("link", { name: new RegExp(`^${t.details} `) }).getAttribute("aria-labelledby")));
+      expect(new Set(names).size).toBe(items.length);
+      // 持ち主の操作は出さない（未ログイン）
+      await expect(main(page).getByRole("button")).toHaveCount(0);
+    });
+  }
+
+  test("店が多い旅程表（7 件）は、店のカードが 7 枚並ぶ。名前の無い旅程表は、見出しに「名前なし」を斜体で出す", async ({ page }) => {
+    await open(page, `/plans/${MANY_PLAN}`, { locale: "ja" });
+    await expect(cards(page)).toHaveCount(itemsOf(MANY_PLAN).length);
+
+    // 名前の無い旅程表（合成のユーザー1の非公開）は、持ち主だけが開ける。見出しは「名前なし」の斜体
+    await loginAsLegacy(page, "ja");
+    await open(page, `/plans/${UNTITLED_PLAN}`, { locale: "ja" });
+    const h1 = main(page).getByRole("heading", { level: 1 });
+    await expect(h1).toHaveText(TEXTS.ja.untitled);
+    await expect(h1.locator("em, i")).toHaveCount(1);
+    await expect(h1.locator("em, i")).toHaveCSS("font-style", "italic");
+    // 説明が無ければ枠を出さない。店も無い
+    await expect(page.getByTestId("plan-description")).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(0);
+  });
+
+  for (const locale of LOCALES) {
+    test(`${locale}: 名前の無い旅程表は、一覧のカードで「${TEXTS[locale].untitled}」を斜体で出す（持ち主）`, async ({ page }) => {
+      await loginAsLegacy(page, locale);
+      await openList(page, locale);
+      const card = cardOf(page, TEXTS[locale].untitled);
+      await expect(card).toBeVisible();
+      const heading = card.getByRole("heading", { level: 2 });
+      await expect(heading.locator("em, i")).toHaveCSS("font-style", "italic");
+      await expect(card.getByRole("link", { name: `${TEXTS[locale].show} ${TEXTS[locale].untitled}`, exact: true })).toHaveAttribute(
+        "href",
+        `/plans/${UNTITLED_PLAN}?locale=${locale}`,
+      );
+    });
+  }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: 載せていない店（非表示・place_id なし）が入った旅程表は、店名がリンクでなく、「${TEXTS[locale].unavailable}」の印と代替の画像が出て、「${TEXTS[locale].details}」が無い（持ち主）`, async ({ page }) => {
+      const t = TEXTS[locale];
+      await loginAsLegacy(page, locale);
+      await open(page, `/plans/${UNLISTED_PLAN}`, { locale });
+      await waitForHydration(page);
+
+      const items = itemsOf(UNLISTED_PLAN);
+      await expect(cardHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
+      const unlisted = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
+      expect(unlisted.length).toBeGreaterThan(0);
+
+      let unavailableCount = 0;
+      for (const [index, item] of items.entries()) {
+        const card = cards(page).nth(index);
+        if (unlisted.includes(item.izakayaId)) {
+          unavailableCount += 1;
+          // 店名はリンクにしない。「今は見られない店」の印。代替の画像（リンクにしない）。「詳細」は出さない
+          await expect(card.getByRole("heading", { level: 2 })).toHaveText(nameOf(item.izakayaId));
+          await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
+          // 店名の要素（リンクでないので見出し）に、英語の画面では lang="ja"
+          if (locale === "en") await expect(card.getByRole("heading", { level: 2 })).toHaveAttribute("lang", "ja");
+          else await expect(card.getByRole("heading", { level: 2 })).not.toHaveAttribute("lang", /.*/);
+          await expect(card.getByText(t.unavailable)).toBeVisible();
+          await expect(card.getByTestId("place-photo").getByRole("img", { name: t.photoAlt })).toBeVisible();
+          await expect(card.getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
+          await expect(card.getByRole("link")).toHaveCount(0);
+        } else {
+          await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
+          await expect(card.getByText(t.unavailable)).toHaveCount(0);
+          await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toBeVisible();
+        }
+      }
+      expect(unavailableCount).toBe(items.filter((item) => unlisted.includes(item.izakayaId)).length);
+      await expect(main(page).getByText(t.unavailable)).toHaveCount(unavailableCount);
+      // 載せていない店の place_id は、画面のどこにも出ない（HTML にも）
+      const html = await page.content();
+      for (const id of unlisted) {
+        const placeId = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId;
+        if (placeId !== null) expect(html).not.toContain(placeId);
+      }
+    });
+  }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: 他人の非公開の旅程表を、未ログインで開くと、一覧に移って「${TEXTS[locale].privatePlan}」の知らせが出る`, async ({ page }) => {
+      await open(page, `/plans/${OTHER_PRIVATE_PLAN}`, { locale });
+      expect(placeOf(page)).toBe(`/plans?locale=${locale}`);
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].privatePlan })).toBeVisible();
+      // 中身（名前）は出ない
+      expect(await textsOf(cardHeadings(page))).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
+      // 読み直すと、知らせは消える（Cookie は1回だけ）
+      await page.reload();
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].privatePlan })).toHaveCount(0);
+    });
+
+    test(`${locale}: 他人の非公開の旅程表を、新しい人でログインして開いても、一覧に移って「${TEXTS[locale].privatePlan}」の知らせが出る`, async ({ page }, testInfo) => {
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      await open(page, `/plans/${UNLISTED_PLAN}`, { locale });
+      expect(placeOf(page)).toBe(`/plans?locale=${locale}`);
+      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].privatePlan })).toBeVisible();
+    });
+  }
+
+  test("他人の公開の旅程表は、ログインしていても開ける。持ち主の操作は出ない", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await open(page, `/plans/${OTHER_PUBLIC_PLAN}`, { locale: "ja" });
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planOf(OTHER_PUBLIC_PLAN).name!);
+    await expect(main(page).getByRole("button")).toHaveCount(0);
+  });
+
+  test("持ち主は、自分の非公開の旅程表を開ける（作った直後）", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const id = await createPlan(page, "ja", { name: "合成の非公開の旅程表" });
+    await open(page, `/plans/${id}`, { locale: "ja" });
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("合成の非公開の旅程表");
+  });
+
+  test.describe("存在しない旅程表・番号の形が合わない URL は 404 のエラーページ（表示中の言語）", () => {
+    for (const path of ["/plans/999999", "/plans/2", "/plans/0", "/plans/01", "/plans/1-x", "/plans/1234567890"]) {
+      test(`${path}`, async ({ page }) => {
+        const response = await page.goto(`${path}?locale=en`);
+        expect(response?.status()).toBe(404);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+      });
+    }
+  });
+});
+
+// ---- 応答の形 ----------------------------------------------------------------------------------
+
+test.describe("応答の Cache-Control", () => {
+  test("ログイン中の旅程表一覧・詳細・作成の画面は private, no-store", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    for (const path of ["/plans?locale=ja", "/plans/1?locale=ja", "/plans/new?locale=ja"]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      expect(response?.headers()["cache-control"], path).toBe("private, no-store");
+    }
+  });
+
+  test("ログイン中に非公開の旅程表を開いて移るときの応答（302）も private, no-store", async ({ page, baseURL }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const response = await page.request.get(`${baseURL}/plans/${UNLISTED_PLAN}?locale=ja`, { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers()["location"]).toBe("/plans?locale=ja");
+    expect(response.headers()["cache-control"]).toBe("private, no-store");
+  });
+});

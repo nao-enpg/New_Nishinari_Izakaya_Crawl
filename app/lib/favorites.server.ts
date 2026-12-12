@@ -7,7 +7,7 @@
 //   同時の要求で `NOT EXISTS` をすり抜けた分は、一意制約（user_id, izakaya_id）の `ON CONFLICT DO NOTHING` が受ける。
 //   載せている店（hidden = 0 かつ place_id あり）だけを対象にする。後ろの読み取りが空なら、存在しない店か載せていない店（行は作っていない）
 // - 解除（removeFavorite）: 1文（DELETE … RETURNING）。本人の行だけを消す。載せていない店のお気に入りも消せる
-// - マイページ（listProfileFavorites。research.md R-10、tasks.md T049）: 1文（読み取り）。本人の行だけを、載せている店に絞って、作成日時の新しい順に返す。
+// - マイページ（listProfileFavorites。research.md R-10、tasks.md T049）: 1文（読み取り。F5 から、文と値の直し方を分けて書き出し、plans.server.ts の listProfileLists が旅程表の文と1つの batch() にまとめる）。本人の行だけを、載せている店に絞って、作成日時の新しい順に返す。
 //   載せていない店の行は出さないが、消さない（店が表示に戻れば出る）
 import { toDbDateTime } from "./db-datetime";
 
@@ -54,19 +54,34 @@ export async function removeFavorite(db: Pick<D1Database, "prepare">, userId: nu
 /** マイページに出すお気に入りの1行（data-model.md の 4 `ProfileData` の favorites） */
 export type ProfileFavorite = { favoriteId: number; id: number; name: string; placeId: string };
 
-type ProfileFavoriteRow = { favorite_id: number; id: number; name: string; place_id: string };
+export type ProfileFavoriteRow = { favorite_id: number; id: number; name: string; place_id: string };
 
 /**
- * ログイン中のユーザーのお気に入りを、入れた日時の新しい順（同じなら番号の大きい順）に返す。
- * 載せている店（hidden = 0 かつ place_id あり）だけ。行を指すユーザーは、渡した userId だけ。
+ * マイページのお気に入りの読み取りの文（まだ流さない）。マイページの旅程表の文と1つの batch() にまとめるため（F5 の listProfileLists。specs/005-plans の data-model.md の 3）、
+ * 文と値の直し方（toProfileFavorites）に分けてある。行を指すユーザーは、渡した userId だけ。
  */
-export async function listProfileFavorites(db: Pick<D1Database, "prepare">, userId: number): Promise<ProfileFavorite[]> {
-  const result = await db
+export function listProfileFavoritesStatement(db: Pick<D1Database, "prepare">, userId: number): D1PreparedStatement {
+  return db
     .prepare(
       `SELECT f.id AS favorite_id, i.id, i.name, i.place_id FROM favorites f JOIN izakayas i ON i.id = f.izakaya_id ` +
         `WHERE f.user_id = ?1 AND i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY f.created_at DESC, f.id DESC`,
     )
-    .bind(userId)
-    .all<ProfileFavoriteRow>();
-  return result.results.map((row) => ({ favoriteId: row.favorite_id, id: row.id, name: row.name, placeId: row.place_id }));
+    .bind(userId);
+}
+
+/** お気に入りの文の行を、マイページの値に直す */
+export function toProfileFavorites(rows: readonly ProfileFavoriteRow[]): ProfileFavorite[] {
+  return rows.map((row) => ({ favoriteId: row.favorite_id, id: row.id, name: row.name, placeId: row.place_id }));
+}
+
+/**
+ * ログイン中のユーザーのお気に入りを、入れた日時の新しい順（同じなら番号の大きい順）に返す。
+ * 載せている店（hidden = 0 かつ place_id あり）だけ。行を指すユーザーは、渡した userId だけ。
+ *
+ * アプリの画面からは使わない（マイページは listProfileFavoritesStatement を plans.server.ts の listProfileLists で1つの batch() にまとめる）。
+ * テスト（test/db/profile-favorites.test.ts・profile-plans.test.ts）が、まとめた読み取りの結果とこの単独の読み取りを比べるために残している。消さない。
+ */
+export async function listProfileFavorites(db: Pick<D1Database, "prepare">, userId: number): Promise<ProfileFavorite[]> {
+  const result = await listProfileFavoritesStatement(db, userId).all<ProfileFavoriteRow>();
+  return toProfileFavorites(result.results);
 }

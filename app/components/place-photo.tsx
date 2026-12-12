@@ -4,6 +4,7 @@
 // - 設定（maps）が無いときは、サーバーの描画から代替の画像。あるときは、サーバーの描画では最小 180px の空の枠だけ
 //   （読み込んだ後に高さがあまり変わらないように）。
 // - 読み込みの失敗（reject）と要素の gmp-error は、代替の画像に替える（部品は pre-GA。表示できなくてもページは動く）。
+// - placeId が null（載せていない店。F5 の旅程表の詳細）のときは、設定があっても部品の枠を作らず、代替の画像を出す（リンクにもしない。data-place-id も出さない）。
 // - 要素は1回だけ作る。親の描き直しでは作り直さず、外れるとき（unmount）は observer を外す。
 // - 写真・住所・営業時間・URL は、D1 にもブラウザの保存にも置かない（部品が自分で取って出す。FR-025）。
 // - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
@@ -15,8 +16,9 @@ import { useLocale, useT } from "~/i18n";
 import { loadGoogleLibraries } from "~/lib/google/maps-loader";
 
 type PlacePhotoProps = {
-  placeId: string;
-  /** 代替の画像のリンク先（サイト内のパス）。省けば、代替の画像をリンクにしない（詳細の画面） */
+  /** 店の place_id。null は載せていない店で、部品を作らずに代替の画像を出す（リンクにしない） */
+  placeId: string | null;
+  /** 代替の画像のリンク先（サイト内のパス）。省けば、代替の画像をリンクにしない（詳細の画面）。placeId が null のときは使わない */
   href?: string;
   /** 設定。null なら代替の画像。一覧の `{ browserKey, mapId }` もそのまま渡せる */
   maps: { browserKey: string } | null;
@@ -55,10 +57,14 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
   const createdFor = useRef<string | null>(null);
   // 設定の値そのものを依存にする（親の描き直しで maps の入れ物が替わっても、効果を回し直さない）
   const browserKey = maps?.browserKey ?? null;
-  const fallback = browserKey === null || failed;
+  const fallback = placeId === null || browserKey === null || failed;
 
   useEffect(() => {
-    if (browserKey === null || failed) return;
+    if (placeId === null || browserKey === null || failed) {
+      // 代替の画像に替わった（枠の要素は捨てられた）。作った記録を消す。place_id が「ある → null → 同じもの」と替わったときに、新しい枠に部品を入れ直すため
+      createdFor.current = null;
+      return;
+    }
     const frame = frameRef.current;
     if (!frame || createdFor.current === placeId) return;
 
@@ -103,8 +109,8 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
       </div>
     );
     return (
-      <div data-testid="place-photo" data-place-id={placeId}>
-        {href === undefined ? (
+      <div data-testid="place-photo" data-place-id={placeId ?? undefined}>
+        {href === undefined || placeId === null ? (
           image
         ) : (
           <LocaleLink to={href} className="block">

@@ -378,11 +378,12 @@ description: "Task list for F4 居酒屋"
 
 **Purpose**: 本物の Google と Workers の上での確かめ（quickstart の 7、research.md の Open Questions、S-08）
 
-- [ ] T066 （Nao）Google Cloud で Maps JavaScript API と Places UI Kit が有効か確かめる。T11 で Map ID（JavaScript・ベクター）を作り、値を Claude に伝える（チャットで。値はコミットメッセージ・PR の本文に書かない）。
-- [ ] T067 Map ID を `wrangler.jsonc` の `env.staging.vars.MAPS_MAP_ID` に入れる小さな PR を作る（T001 のテストを「staging にある」に直す）。CI を流し、Nao がマージする。
-- [ ] T068 （Nao）staging 用のブラウザ用キーに制限（HTTP リファラーを staging のホストだけ、API を Maps JavaScript API と Places UI Kit だけ）を付け、`wrangler secret put MAPS_BROWSER_KEY --env staging` で入れる。「Deploy staging」を main で動かす。
-- [ ] T069 （Nao）quickstart の 7 の 1〜7 を確かめる（部品の中に店名が出ない、写真を押しても移らない、地図とピン、旧ユーザーのお気に入り、スマホの近い10件、Workers Logs に座標の付いた URL が残らない、CPU 時間の合否〈S-08〉、Google の件数）。
-- [ ] T070 結果を `docs/staging-checks.md` の F4 に書く（件数と合否だけ。実データの値は書かない）。S-08 が不合格なら、Nao が「有料プランに入る」か「一覧の作りを変える」を決め、`docs/STATUS.md` の決定の記録に書く。
+- [X] T066 （Nao）Google Cloud で Maps JavaScript API と Places UI Kit が有効か確かめる。T11 で Map ID（JavaScript・ベクター）を作り、値を Claude に伝える（チャットで。値はコミットメッセージ・PR の本文に書かない）。
+- [X] T067 Map ID を `wrangler.jsonc` の `env.staging.vars.MAPS_MAP_ID` に入れる小さな PR を作る（T001 のテストを「staging にある」に直す）。CI を流し、Nao がマージする。
+  - 2026-12-08 に Nao が Maps のプロジェクトで Map ID（JavaScript・ベクター）を作り、ブランチ `chore/f4-staging-map-id` で入れた。production は T26 で足す（テストは「production にはまだ無い」のまま）。
+- [X] T068 （Nao）staging 用のブラウザ用キーに制限（HTTP リファラーを staging のホストだけ、API を Maps JavaScript API と Places UI Kit だけ）を付け、`wrangler secret put MAPS_BROWSER_KEY --env staging` で入れる。「Deploy staging」を main で動かす。
+- [X] T069 （Nao）quickstart の 7 の 1〜7 を確かめる（部品の中に店名が出ない、写真を押しても移らない、地図とピン、旧ユーザーのお気に入り、スマホの近い10件、Workers Logs に座標の付いた URL が残らない、CPU 時間の合否〈S-08〉、Google の件数）。
+- [X] T070 結果を `docs/staging-checks.md` の F4 に書く（件数と合否だけ。実データの値は書かない）。S-08 が不合格なら、Nao が「有料プランに入る」か「一覧の作りを変える」を決め、`docs/STATUS.md` の決定の記録に書く。
 
 ---
 

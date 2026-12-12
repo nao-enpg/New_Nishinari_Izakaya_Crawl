@@ -1,12 +1,12 @@
 # システム全体の設計（architecture）
 
-**版**: 0.5（2026-12-07） | **状態**: F4 の実装（US1〜US6）と突き合わせ済み（F1・F2・F3 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7）など、マージの後に staging で確かめるものが残っている
+**版**: 0.6（2026-12-12） | **状態**: F5 の実装（US1〜US6）と突き合わせ済み（F1・F2・F3・F4 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12）など、マージの後に staging で確かめるものが残っている
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
-- F1 の plan（`specs/001-foundation/`）・F2 の plan（`specs/002-data-migration/`）・F3 の plan（`specs/003-auth-mypage/`）・F4 の plan（`specs/004-izakaya/`）で決めたものを写した。中身の比較と理由は、それぞれの `research.md`（S-xx・R-xx）を見る。
-- F5 以降の plan は、これを読んで合わせる。変えるときは、同じ PR でこの文書を直す。
-- 「方針だけ」だった節（認証・CSRF）は、F3 で確かめて書き足した（7 節・13 節）。F4 は、居酒屋の一覧・詳細・お気に入り・地図・近い10件と、Google の地図と写真の部品を足した（1〜11 節、13 節、14 節）。
+- F1 の plan（`specs/001-foundation/`）・F2 の plan（`specs/002-data-migration/`）・F3 の plan（`specs/003-auth-mypage/`）・F4 の plan（`specs/004-izakaya/`）・F5 の plan（`specs/005-plans/`）で決めたものを写した。中身の比較と理由は、それぞれの `research.md`（S-xx・R-xx）を見る。
+- F6 以降の plan は、これを読んで合わせる。変えるときは、同じ PR でこの文書を直す。
+- 「方針だけ」だった節（認証・CSRF）は、F3 で確かめて書き足した（7 節・13 節）。F4 は、居酒屋の一覧・詳細・お気に入り・地図・近い10件と、Google の地図と写真の部品を足した（1〜11 節、13 節、14 節）。F5 は、旅程表の一覧・作成・詳細・編集・削除と、旅程表への店の追加・外す・並べ替え（ドラッグと「上へ」「下へ」）を足した（2〜4 節、8 節、14 節。テーブルとマイグレーションは足していない）。
 
 ## 1. 全体の構成
 
@@ -46,11 +46,12 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | --- | --- |
 | `app/root.tsx` | 共通の枠（`<html lang>`・`<head>`・ヘッダー・フラッシュ）、root の loader と middleware（セッション → フラッシュ）、画面が動き出した印と Google から戻ったときの処理、エラーページ |
 | `app/entry.server.tsx` | サーバーの描画の入口。失敗のログ（`handleError`・`onError`）と、405 を 404 にする（3節・8節） |
-| `app/routes.ts`、`app/routes/` | 経路のテーブルと各画面（React Router のフレームワークモード）。F3: `login`・`oauth-google`・`profile`・`profile-edit`。F4: `izakayas`（一覧）・`izakaya`（詳細）・`favorites`（登録）・`favorite`（解除。この2つは画面の経路。13 節）。`e2e-login`（テスト用ログイン）は E2E のビルドの時だけ足す（11 節） |
-| `app/components/` | 画面の部品。`ui/` は shadcn/ui（style `radix-nova`、アイコンは lucide）。F4: 店のカード（`izakaya-card.tsx`）、写真の部品と代替の画像（`place-photo.tsx`）、ハート（`favorite-button.tsx`）、地図の欄（`izakaya-map.tsx`）。`locale-link.tsx` の `LocaleSwitcher` は、Maps を読み込んだページでは、言語の切り替えでページを読み込み直す（6 節） |
+| `app/routes.ts`、`app/routes/` | 経路のテーブルと各画面（React Router のフレームワークモード）。F3: `login`・`oauth-google`・`profile`・`profile-edit`。F4: `izakayas`（一覧）・`izakaya`（詳細）・`favorites`（登録）・`favorite`（解除。この2つは画面の経路。13 節）。F5: `plans`（旅程表一覧 R10 と作成 R12）・`plan-new`（作成の画面 R11）・`plan`（詳細 R13 と更新・削除 R15・R16）・`plan-edit`（編集の画面 R14）・`izakaya-plans`（店の追加 R17）・`izakaya-plan`（店を外す R18）・`izakaya-plan-reorder`（並べ替え R19。`clientAction` を持つ）。最後の3つは画面の経路（loader がいつも 404。4 節）。`/plans/new` は `/plans/:id` より先に置く（`app/routes.ts`）。`e2e-login`（テスト用ログイン）は E2E のビルドの時だけ足す（11 節） |
+| `app/components/` | 画面の部品。`ui/` は shadcn/ui（style `radix-nova`、アイコンは lucide）。F4: 店のカード（`izakaya-card.tsx`）、写真の部品と代替の画像（`place-photo.tsx`）、ハート（`favorite-button.tsx`）、地図の欄（`izakaya-map.tsx`）。F5: 旅程表のカード（`plan-card.tsx`。一覧とマイページ）、旅程表名の表示（`plan-name.tsx`。名前が無ければ「名前なし」の斜体）、作成・編集のフォーム（`plan-form.tsx`。422 のときも同じ部品）、旅程表の店のカード（`plan-item-card.tsx`）、旅程表の店の並び（`plan-item-list.tsx`。持ち主だけ dnd-kit を使い、「上へ」「下へ」と外すボタンを持つ。dnd-kit を読み込むのはこのファイルだけ）、確認つきの削除ボタン（`delete-button.tsx`。旅程表の削除と店を外すで使う）、居酒屋一覧の旅程表の追加（`add-to-plan-form.tsx`。プルダウンのフォームと、各カードの「追加」ボタン。差分台帳 C-024）。`locale-link.tsx` の `LocaleSwitcher` は、Maps を読み込んだページでは、言語の切り替えでページを読み込み直す（6 節） |
 | `app/i18n/` | 型付き辞書（`ja.ts` が正、`en.ts` は同じ形）と言語の関数 |
 | `app/content/` | 日本語だけの本文（利用規約・プライバシーポリシー） |
-| `app/lib/` | 共通の関数。サーバーだけのものは `*.server.ts`。F2: 日時の形（`db-datetime.ts`）、店の表示と座標の決まり（`izakaya-rules.ts`）、Google の店の情報の呼び出し口（`google-places.ts`）、旅程表の削除（`plan-deletion.server.ts`）。14 節。F3: Set-Cookie を重ねない足し方（`set-cookie.server.ts`）、計測に送る referrer の決め方（`analytics-referrer.ts`。10 節）。F4: 一覧の検索のパラメータ・番号の読み方・URL（`izakaya-search.ts`）、一覧と詳細の読み取り（`izakaya-list.server.ts`）、詳細のボタンの URL（`izakaya-links.ts`）、近い10件の距離と地図に渡す値（`nearby.ts`）、お気に入りの登録・解除・マイページの読み取り（`favorites.server.ts`）、お気に入りの要求の本文の読み方（`favorites-request.server.ts`）、計測の URL の絞り込み（`analytics-location.ts`。10 節）。`env.server.ts` に Maps の設定を返す関数を足した（9 節） |
+| `app/lib/` | 共通の関数。サーバーだけのものは `*.server.ts`。F2: 日時の形（`db-datetime.ts`）、店の表示と座標の決まり（`izakaya-rules.ts`）、Google の店の情報の呼び出し口（`google-places.ts`）、旅程表の削除（`plan-deletion.server.ts`）。14 節。F3: Set-Cookie を重ねない足し方（`set-cookie.server.ts`）、計測に送る referrer の決め方（`analytics-referrer.ts`。10 節）。F4: 一覧の検索のパラメータ・番号の読み方・URL（`izakaya-search.ts`）、一覧と詳細の読み取り（`izakaya-list.server.ts`）、詳細のボタンの URL（`izakaya-links.ts`）、近い10件の距離と地図に渡す値（`nearby.ts`）、お気に入りの登録・解除・マイページの読み取り（`favorites.server.ts`）、お気に入りの要求の本文の読み方（`favorites-request.server.ts`）、計測の URL の絞り込み（`analytics-location.ts`。10 節）。`env.server.ts` に Maps の設定を返す関数を足した（9 節）。F5: 旅程表の読み書き（`plans.server.ts`。一覧・詳細・作成・店の追加・店を外す・並べ替え・編集の前の確かめ・更新・マイページの一覧・居酒屋一覧のプルダウンの文。14 節）、旅程表の要求の本文の読み方（`plans-request.server.ts`。作成・更新・店の追加のフォームと並べ替えの JSON を、決めた項目と大きさの上限だけ読む）。`plan-deletion.server.ts` の `deletePlan` を旅程表の削除の経路が使う。`favorites.server.ts` に、マイページのお気に入りの文を返す関数を足した（`listProfileLists` が旅程表の文と1つの `batch()` にするため） |
+| `app/lib/plans/` | 旅程表の決まり（F5。純粋な関数。サーバーとブラウザの両方が読む。`rules.ts` の1ファイル）: 旅程タイトルと説明の検証（`validatePlanForm`。50 書記素と 500 書記素）、名前が無いときの表示（`planDisplayName`）、店の追加の本文の読み方（`parseAddItem`）、並べ替えの本文の確かめ（`parseReorderBody`）、並べ替えの送信かの判定（`isReorderSubmission`。`shouldRevalidate` が使う）、「上へ」「下へ」とドラッグの結果の計算（`moveItem`・`moveItemTo`。dnd-kit の関数は使わない）、X の投稿の URL（`buildXShareUrl`）、失敗の種類の型（`PlanFailure`）。番号の読み方は F4 の `izakaya-search.ts` の `parseId` を使う |
 | `app/lib/google/` | Google の地図と写真の部品の道具（F4。11 節・5 節）: Maps JavaScript API の読み込み口（`maps-loader.ts`。ページで `<script>` を1回だけ足す。失敗した後も、同じページでは足し直さない。E2E のビルドでは `maps-loader.e2e.ts` に替わる）、使う所だけの型の宣言（`maps-types.ts`）、設定を読む関数（`maps-config.server.ts`） |
 | `app/lib/auth/` | 認証（F3。13 節）。サーバーだけ: ID トークンの確かめ（`verify-id-token.server.ts`）、公開鍵の置き場（`firebase-keys.server.ts`）、紐付けとセッションの作成（`login.server.ts`）、セッションの読み取り・延長・削除（`session.server.ts`）、root の middleware（`session-middleware.server.ts`）、要ログイン（`require-user.server.ts`）、名前の更新の文（`profile.server.ts`）、Firebase の設定（`firebase-config.server.ts`）、ログの行（`auth-log.server.ts`）、テスト用ログイン（`test-login.server.ts`）。ブラウザ・共通: ログインの流れ（`login-flow.client.ts`）、Firebase SDK の部品（`firebase-client.ts`。E2E のビルドでは `firebase-client.e2e.ts` に替わる）、ブラウザ側の知らせ（`client-flash.tsx`）、アプリ内ブラウザの判定（`in-app-browser.ts`）、戻り先の確かめ（`return-to.ts`）、セッションの決まり（`session-rules.ts`）、名前の決まり（`name-rules.ts`）、`userContext`（`user-context.ts`） |
 | `workers/` | Worker の入口（`app.ts`。順序は `handler.ts` の `handleRequest`）と、その周り（ヘッダー〈`security-headers.ts`〉、ログ〈`request-log.ts`〉、中継〈`auth-proxy.ts`〉、CSRF の確かめ〈`csrf.ts`〉、セッションを作る口とログアウトの口〈`session-routes.ts`〉、URL の座標を外す入口の 0 番〈`legacy-location.ts`。F4〉）、定期の処理（座標の取り直し〈`location-refresh.ts`〉、期限切れのセッションの削除〈`session-cleanup.ts`〉、呼び方〈`scheduled.ts`〉。14 節） |
@@ -77,9 +78,10 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - 経路は大文字と小文字を区別する（`caseSensitive`。現行の Rails と同じ）。画面に action が無い要求に React Router が返す 405 は、`app/entry.server.tsx` で 404 にする（現行の Rails と同じ）。他のオリジンからの GET・HEAD 以外の要求は、入口の 3 で 403（素の文字）で拒む（D-029・C-013 の例外。F1 の 400 は 403 に置き換わった。React Router の自前の確かめは、入口を通った要求には働かない。`specs/003-auth-mypage/research.md` S-02）。`GET /logout`・`PUT /auth/session` など 4 に当たらない方法は 5 に渡り、経路が無いので 404 のエラーページ。
 
 - アプリの設定と束縛（D1 など）は `import { env } from "cloudflare:workers"` で読む。読むのはサーバーだけのコード（`*.server.ts` と `workers/`）。
-- セッションの読み取りは、ログインしていない訪問者（セッションの Cookie が無い要求）には、D1 にも外部にも問い合わせない。ただし F4 の一覧（`/izakayas`）と詳細（`/izakayas/:id`）は、ログインしていなくても、D1 の読み取りが1回ある（`batch()`。ログイン中の一覧は、お気に入りの文が1つ加わる。14 節）。ログイン中は、root の middleware（`app/lib/auth/session-middleware.server.ts`）が、要求ごとにセッションを D1 から1回読む（Cookie の形が違えば読まない。期限が今 + 29 日より前なら、延長の1文が加わる〈1日に1回まで〉。13 節）。F3 の画面の loader は D1 に触れない（名前は middleware が context に入れた値を使う）。F4 の `/izakayas`・`/izakayas/:id`・`/profile`（お気に入り）の loader は D1 を読む（`env.DB` の文。要求の中で Prisma は使わない。14 節）。
-- loader は、root の1つ（オリジン・測定 ID・フラッシュ・ログイン中か・ブラウザ向けの Firebase の設定〈プロジェクトの ID と API キー。ログインしていないときだけ〉）、`/login`・`/oauth/google`・`/profile`・`/profile/edit`（F3）、`/izakayas`・`/izakayas/:id`（F4。Maps の設定も返す。root の loader には入れない）、いつも 404 を投げる `/favorites`・`/favorites/:id`（F4。13 節）、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。ユーザーの番号・Google アカウントの ID・セッション ID はブラウザに渡さない。F4 の一覧が返す店の値は小さくする（番号・自前の店名・place_id・タグの番号・**有効な座標**〈期限切れと無い店は `null`〉・ログイン中だけお気に入りの番号。紹介文・表示順・取得日時は返さない。タグの名前は1回だけ。CPU のため。R-02・S-08）。
+- セッションの読み取りは、ログインしていない訪問者（セッションの Cookie が無い要求）には、D1 にも外部にも問い合わせない。ただし F4 の一覧（`/izakayas`）と詳細（`/izakayas/:id`）と、F5 の旅程表の一覧（`/plans`）と詳細（`/plans/:id`）は、ログインしていなくても、D1 の読み取りがある（一覧・詳細は `batch()` か1文。ログイン中の居酒屋一覧は、お気に入りと旅程表の文が1つずつ加わる。14 節）。ログイン中は、root の middleware（`app/lib/auth/session-middleware.server.ts`）が、要求ごとにセッションを D1 から1回読む（Cookie の形が違えば読まない。期限が今 + 29 日より前なら、延長の1文が加わる〈1日に1回まで〉。13 節）。F3 の画面の loader は D1 に触れない（名前は middleware が context に入れた値を使う）。F4 の `/izakayas`・`/izakayas/:id`・`/profile`（お気に入り）の loader と、F5 の `/plans`・`/plans/:id`・`/plans/:id/edit`・`/profile`（旅程表）の loader は D1 を読む（`env.DB` の文。要求の中で Prisma は使わない。14 節）。
+- loader は、root の1つ（オリジン・測定 ID・フラッシュ・ログイン中か・ブラウザ向けの Firebase の設定〈プロジェクトの ID と API キー。ログインしていないときだけ〉）、`/login`・`/oauth/google`・`/profile`・`/profile/edit`（F3）、`/izakayas`・`/izakayas/:id`（F4。Maps の設定も返す。root の loader には入れない）、`/plans`・`/plans/new`・`/plans/:id`・`/plans/:id/edit`（F5。`/plans` は公開中と自分の旅程表、`/plans/:id` は詳細で、非公開で持ち主でない人は 302 で `/plans` へ。`/plans/new` は要ログインだけで値は無い）、いつも 404 を投げる `/favorites`・`/favorites/:id`（F4。13 節）と `/izakaya_plans`・`/izakaya_plans/:id`・`/izakaya_plans/:id/reorder`（F5。4 節）、404 を投げる `*`、E2E の環境でだけ失敗を投げる `/__e2e/server-error` だけ。ユーザーの番号・Google アカウントの ID・セッション ID はブラウザに渡さない（F5: 旅程表の持ち主の番号〈`plans.user_id`〉と、載せていない店の `place_id` も渡さない。詳細の loader は、持ち主かどうかを真偽の `mine` にして渡す）。F4 の一覧が返す店の値は小さくする（番号・自前の店名・place_id・タグの番号・**有効な座標**〈期限切れと無い店は `null`〉・ログイン中だけお気に入りの番号。紹介文・表示順・取得日時は返さない。タグの名前は1回だけ。CPU のため。R-02・S-08）。
 - **loader を呼び直さない決まり**（F4。`shouldRevalidate`。R-04・R-09）: お気に入りの送信（`formAction` が `/favorites` で始まる）の後は、root と一覧の loader を呼び直さない（ハートの表示は応答で決まる。要求1回分の CPU と D1 を省く）。一覧は、URL（パスとクエリ）が同じで送信が無いときも呼び直さない（近い10件の「戻る」「進む」）。近い10件を出す移動は、呼び出し側の `defaultShouldRevalidate: false` で、root も一覧も呼ばない（`.data` の要求が出ない）。ほかは React Router の既定のまま。
+- **F5 で足した「呼び直さない」**（`isReorderSubmission`。`app/lib/plans/rules.ts`。research.md R-06）: 並べ替えの送信（`formMethod` が `PATCH` で、`formAction` が `^/izakaya_plans/[1-9][0-9]*/reorder(\?|$)`。`?locale=` つきも当たる）の後は、root（`app/root.tsx`）と旅程表の詳細（`app/routes/plan.tsx`）の loader を呼び直さない（画面の順はブラウザの中で持つ。CPU と D1 の読み取りを増やさない）。`startsWith("/izakaya_plans")` にはしない: 店を外す（`DELETE /izakaya_plans/:id`）の 303 の後は、詳細と root を読み直さないと、外した店が画面に残り、Cookie の知らせも出ないため。409 のときの `revalidate()`（送信なし・同じ URL）は止めない。
 - ログイン中の応答（画面・`.data`・転送）には `Cache-Control: private, no-store` を付ける（既に付いていれば変えない。共有の端末で、ログアウトの後に「戻る」で前の画面を出さないため。R-04）。ログインしていない訪問者の応答は F1 のまま。
 
 ## 4. URL の互換表
@@ -98,16 +100,16 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | R08 | POST | `/favorites?izakaya_id=:id` | お気に入りの登録（要ログイン。未ログインは何も変えずに 302 で `/login`〈戻り先は一覧〉）。JavaScript があるとき〈本文に `inline=1`〉は 200 の JSON、無いときは 303 で `/izakayas?locale=<言語>`。存在しない店・載せていない店は 404 | F4 |
 | R09 | DELETE・POST | `/favorites/:id` | お気に入りの解除（要ログイン。本人の行だけ。JavaScript が無いときのフォームは POST で、解除の意味）。見つからない解除は、JavaScript があるときは 404 の JSON、無いときは 303 と Cookie の知らせ | F4 |
 | — | GET・HEAD ほか | `/favorites`・`/favorites/:id` | いつも 404 のエラーページ（画面の経路で、loader が 404 を投げる。受けない方法は action が 404。13 節） | F4 |
-| R10 | GET | `/plans` | 旅程表の一覧 | F5 |
-| R11 | GET | `/plans/new` | 作成の画面 | F5 |
-| R12 | POST | `/plans` | 作成 | F5 |
-| R13 | GET | `/plans/:id` | 詳細 | F5 |
-| R14 | GET | `/plans/:id/edit` | 編集の画面（本人だけ） | F5 |
-| R15 | PATCH/PUT | `/plans/:id` | 更新（本人だけ） | F5 |
-| R16 | DELETE | `/plans/:id` | 削除（本人だけ） | F5 |
-| R17 | POST | `/izakaya_plans` | 旅程表に店を追加（本人の旅程表だけ） | F5 |
-| R18 | DELETE | `/izakaya_plans/:id` | 旅程表から外す（本人だけ） | F5 |
-| R19 | PATCH | `/izakaya_plans/:id/reorder` | 並べ替え（本人だけ） | F5 |
+| R10 | GET | `/plans` | 旅程表の一覧（誰でも。公開中の旅程表と、ログイン中なら自分の旅程表を、作った日時の新しい順に。読むクエリは `locale` だけ。カードの写真は、並べた順で載せている店の1件目） | F5 |
+| R11 | GET | `/plans/new` | 作成の画面（要ログイン。未ログインは 302 で `/login?locale=<言語>&return_to=<この URL>`。loader は要ログインの確かめだけ） | F5 |
+| R12 | POST | `/plans` | 作成（要ログイン。未ログインは何も作らずに 302 で `/login`〈戻り先は作成の画面〉。`plan[name]`・`plan[public]`〈最後の値〉・`plan[description]` だけを読む。持ち主はログイン中のユーザー。検証に通らなければ 422 で、同じ `/plans` の部品が入れた値の入った作成のフォームを描く〈URL は `/plans` のまま〉。作れたら 303 で `/plans/<新しい番号>` と知らせ）。POST 以外は、ログインの確かめより前に 404 | F5 |
+| R13 | GET | `/plans/:id` | 詳細（誰でも）。`:id` は `^[1-9][0-9]{0,8}$` だけを読み、ほか・無い番号は 404 のエラーページ。**非公開で持ち主でない人**（未ログインを含む）は、中身を返さずに 302 で `/plans?locale=<言語>` と Cookie の知らせ（`alert`・`plans_public_false`）。店は並べた順。載せていない店は、`place_id` を返さず、リンクにしない印を付けて出す | F5 |
+| R14 | GET | `/plans/:id/edit` | 編集の画面（要ログイン。未ログインは `/login` へ〈戻り先はこの URL〉）。持ち主だけ。持ち主でない人（公開中を含む）・無い番号は 404（存在を明かさない） | F5 |
+| R15 | PATCH・PUT・POST | `/plans/:id` | 更新（要ログイン。JavaScript が無いフォームは POST。順は、方法 → ログイン → 番号の形と持ち主〈読む文1つ。無い・他人は 404〉→ 検証〈422。同じ `/plans/:id` の部品が入れた値の入った編集のフォームを描く〉→ 持ち主の条件つきの `UPDATE`〈0 行なら 404〉。303 で `/plans/<番号>` と知らせ）。受けない方法は 404 | F5 |
+| R16 | DELETE | `/plans/:id` | 削除（要ログイン。未ログインは何も消さずに `/login`〈戻り先は一覧〉。`deletePlan`。持ち主でない・無い番号は何も消さずに 404。消せたら 303 で `/plans` と知らせ）。ボタンは JavaScript が動くまで押せない（C-022） | F5 |
+| R17 | POST | `/izakaya_plans` | 旅程表に店を追加（要ログイン。未ログインは `/login`〈戻り先は居酒屋一覧〉。`izakaya_plan[plan_id]`・`izakaya_plan[izakaya_id]` だけを読む〈本文 1,024 バイトまで〉。足せたら 303 で `/plans/<旅程表の番号>`。足せない〈選んでいない・番号の形が合わない・他人の旅程表・無い旅程表・無い店・載せていない店〉は、どれも同じ 303 で `/izakayas` と警告の知らせ〈存在を明かさない〉）。画面の経路で、GET・HEAD・ほかの方法は 404 | F5 |
+| R18 | DELETE | `/izakaya_plans/:id` | 旅程表から店を外す（要ログイン。未ログインは `/login`〈戻り先は一覧〉。持ち主の条件つきの `DELETE`。外せたら 303 で `/plans/<旅程表の番号>` と知らせ。持ち主でない・無い行は 404 のエラーページ）。**DELETE だけを受ける**（POST・GET・HEAD は、ログインの確かめより前に 404。JavaScript の無いフォームの POST で、確認なしに外れないため。C-022）。画面の経路 | F5 |
+| R19 | PATCH | `/izakaya_plans/:id/reorder` | 並べ替え（`:id` は動かした店の行。本文は JSON `{ "order": [<旅程表の店の番号>…] }`〈65,536 バイトまで。件数の上限は無い〉。応答は JSON で、`data()` で返す〈投げない〉: 200 `{ ok: true }`・400 `invalid`〈形が合わない〉・401 `unauthenticated`〈未ログイン。ログインの画面へは移さない〉・404 `not_found`〈持ち主でない・無い行・番号の形が合わない〉・409 `conflict`〈送った組が今の組と違う〉・500 `server`〈D1 の失敗。エラーの文を出さない1行のログ。8 節〉）。画面の経路で、loader はいつも 404。受けない方法は 404。ブラウザには `clientAction` があり、投げた失敗は `server`、通信の失敗などは `network` にして返す〈画面のエラーページに替えない〉。C-023 | F5 |
 | R20 | GET | `/profile` | マイページ（要ログイン。未ログインは 302 で `/login?locale=<言語>&return_to=<戻り先>`。D-010） | F3 |
 | R21 | GET | `/profile/edit` | 名前の編集（JavaScript が無いとき用。要ログイン） | F3 |
 | R22 | PATCH/PUT | `/profile` | 名前の更新（要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。ログイン中のユーザーの行だけ） | F3 |
@@ -125,7 +127,16 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | — | POST | `/__e2e/login` | テスト用ログイン。E2E のビルドだけ（ほかのビルドには経路が無く、404） | F3 |
 | — | — | そのほか | 404 のエラーページ | F1 |
 
-細かい根拠は `specs/001-foundation/contracts/routes.md`（F3 の経路は `specs/003-auth-mypage/contracts/http.md`、F4 は `specs/004-izakaya/contracts/http.md`）。各機能で作ったら、その機能の PR でこのテーブルを直す。
+**F5 の経路の作り**（`specs/005-plans/contracts/http.md`・`research.md` の R-01・R-03・R-05・R-06）:
+
+- どの経路も `caseSensitive`。`/plans/new` は `/plans/:id` より先に置く（`app/routes.ts`）。番号は `^[1-9][0-9]{0,8}$` だけを読み、合わないものは「無い番号」と同じ扱い（C-021）。更新・削除・店の追加・店を外す・並べ替えは、受けない方法を、ログインの確かめより前に 404 にする。
+- **`/izakaya_plans`・`/izakaya_plans/:id`・`/izakaya_plans/:id/reorder` は画面の経路**（F4 の `/favorites` と同じ。13 節）: loader がいつも 404 を投げ、部品は `null` を返す。action だけの経路にすると、GET に React Router が 400 の JSON を返し、F1 の 404 のエラーページが出ないため。
+- **作成・更新の検証の失敗（422）は、action を持つ経路の部品が描く**: フォームの送り先が `/plans`・`/plans/:id`（現行の URL）なので、失敗の値は一覧（`plans.tsx`）と詳細（`plan.tsx`）の部品に渡り、`actionData` が失敗のときは、入れた値の入った作成・編集のフォーム（`plan-form.tsx`）を描く。URL は変わらず、読み直すと一覧・詳細に戻る（現行の Rails の `render :new` と同じ）。理由（空・長すぎる）は知らせに出さず、欄の下の決まりの説明と `aria-invalid` で伝える。
+- 持ち主は、本文・クエリの値で指させず、ログイン中のユーザー（`requireUser` か `userContext`）だけ。行を変える・消す文は、文の中に持ち主の条件を持つ（14 節）。並べ替えの経路だけは、`requireUser` を使わず `userContext` を直接見る（画面の中の fetcher の要求なので、302 でなく 401 の JSON で返す）。
+- 並べ替えの `clientAction`（`izakaya-plan-reorder.tsx`）が要るのは、`useFetcher` が、action が投げた失敗や通信の失敗を、呼んだ経路の ErrorBoundary に出し、詳細の画面全体がエラーページに替わるため。`serverAction()` を try/catch で包み、画面には `{ ok: false, error }` を返す。画面は元の順に戻して、ブラウザ側の知らせを出す（409 のときは `revalidate()` で読み直す）。
+- 呼び直さない決まり（`shouldRevalidate`）は 3 節。ログの項目は足さない（旅程表名・説明・X の投稿の本文・並べ替えの本文を出さない。8 節）。
+
+細かい根拠は `specs/001-foundation/contracts/routes.md`（F3 の経路は `specs/003-auth-mypage/contracts/http.md`、F4 は `specs/004-izakaya/contracts/http.md`、F5 は `specs/005-plans/contracts/http.md`）。各機能で作ったら、その機能の PR でこのテーブルを直す。
 
 ## 5. レイアウトとテーマ
 
@@ -210,6 +221,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - **D1 の失敗**（`/auth/session` の 500、ログアウトの失敗、セッションの読み取りの失敗）では、D1 のエラーの文が値（Google アカウントの ID など）を含みうるので、`type`・`path`・`status`・`name` だけの行を出す（`buildDetaillessErrorLog`。`message` と `stack` は出さない）。セッションの読み取りの失敗は、画面を失敗にせず、ログインしていない扱いで返す（`status` は「サーバーの失敗」の分類で、応答の状態コードではない）。
 - 出さないもの（憲法 III）: クエリ、ヘッダー、本文、IP アドレス、メールアドレス、Google アカウントの ID、利用者の緯度経度、セッション ID、Cookie、ID トークン、`/__/auth/*` の URL。項目を足すときは、この節を直し、禁止に当たらないことを plan で確かめる。
 - F4 で足したログの項目は無い。お気に入りの登録・解除はログの行を足さない。F4 の経路（一覧・詳細・お気に入り・マイページ）は D1 の失敗を捕まえず、F3 の名前の更新と同じく、React Router の `handleError`（`app/entry.server.tsx`）が出す `type: "error"` の行（名前・メッセージ・スタック）になる。F4 の文は値をすべて `bind` で渡し、文に埋め込まないので、禁止の値はエラーの文に入らない（上の「D1 の失敗」の、メッセージを出さない行は、セッションと入口の口だけ。2026-12-07、T061 のレビューで、ここの書き方を実装に合わせて直した）。現在地の座標は、サーバーに届かないので、どのログにも出ない。
+- F5 も、ログの項目を足さない。旅程表の作成・更新・削除・店の追加・店を外すの D1 の失敗は、捕まえずに投げ、F4 と同じく `handleError` の `type: "error"` の行（500 のエラーページ）になる。文は値をすべて `bind` で渡す。**並べ替え（`PATCH /izakaya_plans/:id/reorder`）だけは、action が D1 の失敗を捕まえ**（画面の中の fetcher の要求で、500 の JSON を返すため）、`buildDetaillessErrorLog` の `type`・`path`・`status`・`name` だけの1行を出す（D1 のエラーの文・旅程表名・並べ替えの本文・クエリは出さない）。旅程表名・説明・X の投稿の本文は、どのログにも出さない。
 - ログインとログアウトは、`type: "auth"` の1行（`app/lib/auth/auth-log.server.ts`）。項目は `event`（`login`・`login_failed`・`logout`）と、`newUser`・`reason`（ID トークンの確かめの失敗のコード、`keys_unavailable`、`no_name`）・`via`（`firebase` か `e2e`）・`hadSession` のうち、その `event` のものだけ。ユーザーやセッションの番号・名前は出さない（項目は1つずつ写す）。`/auth/session` の 500 では `auth` の行を出さず、上の `type: "error"` の行だけ。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
 - 定期の処理のログは、1回に1行の JSON（`type: "scheduled"`・`job: "location-refresh"`）。件数・合否・店の番号と `ms` だけで、座標・店名・place_id・キー・Google の応答の本文・D1 のエラーの文は出さない（14 節。項目は `specs/002-data-migration/contracts/location-refresh.md`）。
@@ -339,7 +351,7 @@ F3 で作って確かめた（`specs/003-auth-mypage/`。比較と理由は rese
 
 ## 14. データ（D1）
 
-F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は research.md の S-xx・R-xx）。F3 で `sessions` を足した（`specs/003-auth-mypage/`）。F4 はテーブルもマイグレーションも足さず、読み書きを足した（`specs/004-izakaya/`。下の「居酒屋の読み書き」）。テーブルと列の正は `prisma/schema.prisma` と `migrations/`、列ごとの根拠は `specs/002-data-migration/data-model.md` と `specs/003-auth-mypage/data-model.md`。
+F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は research.md の S-xx・R-xx）。F3 で `sessions` を足した（`specs/003-auth-mypage/`）。F4 はテーブルもマイグレーションも足さず、読み書きを足した（`specs/004-izakaya/`。下の「居酒屋の読み書き」）。F5 も同じで、テーブル・列・マイグレーションを足さず、`plans`・`plan_items` の読み書きを足した（`specs/005-plans/`。下の「旅程表の読み書き」。R-02）。テーブルと列の正は `prisma/schema.prisma` と `migrations/`、列ごとの根拠は `specs/002-data-migration/data-model.md` と `specs/003-auth-mypage/data-model.md`。F5 の文の正は `specs/005-plans/data-model.md` の 3。
 
 ### テーブルと参照
 
@@ -349,23 +361,46 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | `tags`・`izakaya_tags` | タグと、店とタグの組 |
 | `users` | ユーザー（名前・Google アカウントの ID）。メールアドレスは持たない（C-018） |
 | `sessions` | ログインのセッション（F3。`0002_sessions.sql`）。主キーは `id_hash`（セッション ID の SHA-256 の16進、64 文字。セッション ID そのものは持たない）、`user_id`（`users` への参照）、`created_at`、`expires_at`（最後に使ってから 30 日）。`user_id` と `expires_at` に索引。AUTOINCREMENT の番号は持たない |
-| `plans`・`plan_items` | 旅程表と、旅程表の店（並び順。同じ店を2回入れてよい） |
+| `plans`・`plan_items` | 旅程表と、旅程表の店（並び順〈`position`。一意にしない〉。同じ店を2回入れてよい〈D-014。一意の制約は無い〉）。F5 が書く |
 | `favorites` | お気に入り（ユーザーと店の組は一意）。F4 が書く |
 | `db_meta` | DB の印（`dataset` が `migration`〈取り込み〉か `synthetic`〈合成データ〉）。相手の印のある DB には書かない |
 
 - 参照はすべて `ON DELETE NO ACTION ON UPDATE NO ACTION`。連鎖削除（`onDelete: Cascade`）は使わない（D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため）。消すときは、子から親の順に1つの `batch()` で消す。
 - `CHECK` の制約は使わない（Prisma のスキーマに書けず、作り直しで消えるため）。項目どうしの決まりは、書く処理とテストで守る。
-- Prisma 7（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）。`$transaction` とネストした書き込みは D1 では原子的でないので、原子性が要る処理（並べ替え・削除・取り込み・親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。定期の処理は Prisma を読み込まず `env.DB` を直接使う（CPU を抑える）。**F3 は、要求の中でも Prisma の client を使わない**（セッションの読み取りは画面のすべての要求で動くので、CPU と Worker の大きさを残す。ログイン・セッション・名前の更新は `env.DB` の文。Prisma のスキーマは、テーブルの正とマイグレーションを作るために使う。F4 も同じ: 一覧・詳細・マイページ・お気に入りは `env.DB` の文だけで、Worker の大きさは F3 と変わらない〈約 0.2MB〉。F5 以降が Prisma を使うときは、その plan で大きさを見積もる。R-05・R-22。F4 の S-05）。ユーザーを消す処理が出たら、`sessions` の行を先に消す（連鎖削除を使わないため。F3 には無い）。
+- Prisma 7（`prisma-client` ジェネレータ、`runtime = "cloudflare"`、`@prisma/adapter-d1`）。`$transaction` とネストした書き込みは D1 では原子的でないので、原子性が要る処理（並べ替え・削除・取り込み・親子の同時作成）は `env.DB.batch([...])` か1本の SQL で書く。定期の処理は Prisma を読み込まず `env.DB` を直接使う（CPU を抑える）。**F3 は、要求の中でも Prisma の client を使わない**（セッションの読み取りは画面のすべての要求で動くので、CPU と Worker の大きさを残す。ログイン・セッション・名前の更新は `env.DB` の文。Prisma のスキーマは、テーブルの正とマイグレーションを作るために使う。F4 も同じ: 一覧・詳細・マイページ・お気に入りは `env.DB` の文だけで、Worker の大きさは F3 と変わらない〈約 0.2MB〉。F5 も同じ: 旅程表の読み書きは `env.DB` の文だけ。F6 以降が Prisma を使うときは、その plan で大きさを見積もる。R-05・R-22。F4 の S-05）。ユーザーを消す処理が出たら、`sessions` の行を先に消す（連鎖削除を使わないため。F3 には無い）。
 
 ### 居酒屋の読み書き（F4。`specs/004-izakaya/`。R-01・R-09・R-10・S-05・S-08）
 
-- **一覧**（`app/lib/izakaya-list.server.ts` の `listIzakayas`）: `env.DB.batch()` の1回の往復で、店・載せている店のタグの組・すべてのタグ（ログイン中だけ、そのユーザーのお気に入りを足した4文）を読む。値は `bind` で渡し、文に埋め込まない。載せている店は SQL の `hidden = 0 AND place_id IS NOT NULL`、座標が有効かは関数の中で `isLocationValid` で決める（決まりを `izakaya-rules.ts` の1か所に保つ）。並びは表示順（`sort_order`、同じなら番号）。「0 件」の印（長すぎる語・誤ったタグの値・違うタグが 50 個を超える選び方）のときは、すべてのタグを読む1文だけを流し（タグの欄から選び直せるように。FR-004）、店・店のタグ・お気に入りは読まない（2026-12-07、T061 のレビューで、タグも読まなかったのを直した）。
+- **一覧**（`app/lib/izakaya-list.server.ts` の `listIzakayas`）: `env.DB.batch()` の1回の往復で、店・載せている店のタグの組・すべてのタグ（ログイン中だけ、そのユーザーのお気に入りと、F5 で足した旅程表のプルダウンの文〈下の「旅程表の読み書き」〉を足した5文）を読む。値は `bind` で渡し、文に埋め込まない。載せている店は SQL の `hidden = 0 AND place_id IS NOT NULL`、座標が有効かは関数の中で `isLocationValid` で決める（決まりを `izakaya-rules.ts` の1か所に保つ）。並びは表示順（`sort_order`、同じなら番号）。「0 件」の印（長すぎる語・誤ったタグの値・違うタグが 50 個を超える選び方）のときは、すべてのタグを読む1文だけを流し（タグの欄から選び直せるように。FR-004）、店・店のタグ・お気に入りは読まない（2026-12-07、T061 のレビューで、タグも読まなかったのを直した）。
 - **検索のパラメータ**（`app/lib/izakaya-search.ts`。純粋な関数）: 読むのは `locale`・`q[name_cont]`（最後の値）・`q[tags_id_all][]` だけ。店名は前後の空白を除き、`\`・`%`・`_` を `\` で逃がして `%…%` で囲み、`LIKE ? ESCAPE '\'` で渡す（SQLite の LIKE は ASCII の英字の大文字と小文字だけを同じに扱う。Q-009）。タグは `GROUP BY izakaya_id HAVING COUNT(*) = <選んだ違うタグの数>` の AND。番号とタグの値は `^[1-9][0-9]{0,8}$` の形だけを数にし、合わない値は、どの店にも当たらない条件（0 件）にする（条件を黙って広げない。C-021）。
 - **詳細**（`getIzakayaDetail`）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。非表示・`place_id` の無い店・無い番号は、同じ `null`（呼ぶ側が同じ 404 にする）。
 - **お気に入りの登録**（`app/lib/favorites.server.ts` の `addFavorite`）: 1つの `batch()` に、`INSERT INTO favorites … SELECT ?, id, ? FROM izakayas WHERE id = ? AND hidden = 0 AND place_id IS NOT NULL AND NOT EXISTS (…) ON CONFLICT (user_id, izakaya_id) DO NOTHING` と、お気に入りの番号を返す `SELECT`。持ち主はログイン中のユーザーだけ。続けて押しても同時に届いても1件に限り、エラーにしない（冪等。D-013）。`NOT EXISTS` は、既にあるときに番号の記録（`sqlite_sequence`）を進めないため（F3 のユーザーの作成と同じ形。同時の要求ですり抜けた分は `ON CONFLICT` が受ける）。存在しない店・載せていない店では行を作らず、404。
 - **お気に入りの解除**（`removeFavorite`）: `DELETE FROM favorites WHERE id = ? AND user_id = ? RETURNING izakaya_id` の1文。本人の行だけ（他人の番号では何も消えず、見つからないのと同じ応答）。載せていない店のお気に入りも消せる。
 - **マイページ**（`listProfileFavorites`）: 1文。本人の行だけを、載せている店に絞って、入れた日時の新しい順（同じなら番号の大きい順）。載せていない店の行は出さないが消さない（店が表示に戻れば出る）。
 - **Workers Free の上限**（S-08・T7）: 一覧は約 185 店のカードをサーバーで描くので、F1〜F3 の画面より CPU を使う（Node での見積もりで、暖まった状態は中央値 4〜6ms、冷えた最初の1回は 22〜44ms。10ms への余裕が小さい）。loader の値を小さくした（3 節）うえで、staging で測って決める。合否の基準は、CPU の上限を超えたエラー（1102）が0件で、CPU 時間の中央値が 5ms 以下。1102 が1件でもあれば、本番に出す前に Nao が有料プランか一覧の作りの変更かを決める（結果は `docs/staging-checks.md` の F4）。D1 は一覧1回で約 1,000 行を読む（Free の1日 500 万行に対して余裕がある）。
+
+### 旅程表の読み書き（F5。`specs/005-plans/`。R-02・R-03・R-04・R-05・R-11・S-05・S-06）
+
+文は `app/lib/plans.server.ts`（と `plan-deletion.server.ts`）にあり、どれも `prepare().bind()` で値を渡す（`?1` から飛ばさずに番号を振る。D1 は使っていない番号があると引数の数を確かめて失敗する）。`$transaction`・ネストした書き込み・`CASCADE` は使わない。持ち主は、呼ぶ側が渡す `userId`（ログイン中のユーザー）だけで、要求の本文・クエリの値では指させない。載せている店は `hidden = 0 AND place_id IS NOT NULL`（`izakaya-rules.ts` の `isListed` と同じ決まり）。
+
+| 操作 | 文（原子性の持たせ方） | 持ち主の条件と結果 |
+| --- | --- | --- |
+| 一覧（`listPlans`） | `SELECT` 1文。`WHERE p.is_public = 1 OR p.user_id = ?1`。未ログインは `?1` に `0`（どのユーザーにも当たらない）。カードの写真の `place_id` は、同じ文の副問い合わせ（並べた順で載せている店の1件目）で決める | 公開中と自分のものだけ。持ち主の番号は返さない（`mine` の真偽だけ） |
+| 詳細（`getPlanDetail`） | `batch()` の1回に2文（旅程表1行、旅程表の店〈並び順。店名・載せているか・`place_id`〉）。載せていない店の `place_id` は文の中で `NULL` にする | 非公開で持ち主でないときに隠すのは loader（文は何も隠さない） |
+| 作成（`createPlan`） | `INSERT … RETURNING id` の1文 | 持ち主はログイン中のユーザー |
+| 更新（`updatePlan`） | `UPDATE … WHERE id = ?1 AND user_id = ?2` の1文（名前・公開・説明・更新日時だけを変える） | 変えた行が 0 なら 404。更新の前に、持ち主の旅程表かを読む1文（`getOwnPlan`。編集の画面も同じ文）を置くのは、検証の失敗（422）より先に 404 を返すため。書く文も条件を持つ |
+| 削除（`deletePlan`。F2） | `batch()` の1回に2文（旅程表の店 → 旅程表） | どちらの文にも `plans.user_id` の条件。`deleted: false` なら 404 |
+| 店の追加（`addPlanItem`） | `INSERT INTO plan_items … SELECT … FROM plans p, izakayas i WHERE p.id = ?2 AND p.user_id = ?1 AND i.id = ?3 AND i.hidden = 0 AND i.place_id IS NOT NULL RETURNING id` の1文。位置は今の最大 + 1（無ければ 0。外した後の間が空いていても最後に入る） | 他人の旅程表・無い旅程表・無い店・載せていない店は、行が1つも作られず、同じ応答（種類は分けない） |
+| 店を外す（`removePlanItem`） | `DELETE FROM plan_items WHERE id = ?1 AND plan_id IN (SELECT id FROM plans WHERE user_id = ?2) RETURNING plan_id` の1文。残りの位置は書き換えない（間が空いても順は変わらない） | 他人の行・無い行は何も消えず、404 |
+| 並べ替え（`reorderPlanItems`） | `UPDATE plan_items SET position = (json_each の何番目か), updated_at = ? WHERE …` の**1文**。位置は 0 からの連番。`json_each` に、確かめた番号の並び（`JSON.stringify`）を渡す | 同じ文の `WHERE` に、「動かした行が、ログイン中のユーザーの旅程表の行」「送った件数が今の件数と同じ」「今の行のどれも送った番号に含まれる」を持つ。**組がちょうど同じときだけ**書き換える。変えた行が 0 なら、続けて読む1文（動かした行がログイン中のユーザーの旅程表にあるか）で、無ければ 404、あれば 409 を分ける |
+| マイページ（`listProfileLists`） | `batch()` の1回に2文（お気に入り〈F4 の文〉、自分の旅程表）。往復は1回 | `user_id` が自分のものだけ（公開・非公開とも）。他人の公開中は入らない |
+| 居酒屋一覧のプルダウン（`ownPlanOptionsStatement`） | F4 の一覧の `batch()`（14 節の「居酒屋の読み書き」）に、**ログイン中だけ**1文を足す（`SELECT id, name FROM plans WHERE user_id = ?1 ORDER BY created_at DESC, id DESC`）。ログイン中の文は、店・店のタグ・すべてのタグ・お気に入り・旅程表の5つ。往復は1回のまま | 自分の旅程表だけ。プルダウンは一覧の上に1つだけで、店ごとには持たない（C-024。各カードに描くと、旅程表の数に比例して描画の CPU が増え、Workers Free の上限に当たる見込みだったため。R-12）。「0 件」の印のとき（`search.none`）は流さない |
+
+- **追加・外す・並べ替えは、どれも1つの文で、文の中に持ち主の条件を持つ**。先に読んで確かめてから書く形にしない（読んだ後に変わりうるため）。結果の行数（`RETURNING`・変えた行の数）で、本人の行だったかを決める。応答を決めるために前に読む文（更新の 404 と 422 の順、並べ替えの 404 と 409 の区別）はあるが、書く文が持ち主の条件を持つので、読んだ後に変わっても他人の行は変わらない。
+- **並べ替えが1文でよい理由**（R-04）: 1つの `UPDATE` 文は、途中で失敗しても一部だけ書き換わらない（`batch()` は要らない）。位置を一意にしないので、書き換え中に重なっても失敗しない。「文が失敗しても位置が変わらない」ことは、テストで一時的なトリガー（`RAISE(ABORT)`）を置いて確かめる。
+- 日時は `toDbDateTime`。行を変える文は `updated_at` を今にする（作成・店の追加・並べ替え・更新）。
+- 失敗の種類（`PlanFailure`。`app/lib/plans/rules.ts`）は、コードの中で分けて持つ（`validation`・`unauthenticated`・`not_found`・`conflict`・`invalid`・`network`・`server`）。画面の文言は今はどれも同じで、F7 で種類ごとにする。
+- Workers Free の上限（T7）: 居酒屋一覧にプルダウンを1つ足した分と、旅程表の一覧・詳細の CPU は、`specs/005-plans/research.md` の R-12 で見積もった。staging での測定は、マージの後に `docs/staging-checks.md` の F5 に書く（旅程表の詳細・一覧とも、見積もりは暖まった状態で 1〜2ms。居酒屋一覧は、旅程表 10 件のログイン中で、2026-12-12 に計った見込みが F4 の一覧 + 0.4〜1.1ms、遅い1割 約 4〜8ms〈R-12。各カードにプルダウンを描く形は基準を超えたので、一覧の上に1つにした。C-024〉）。D1 の読み取りは、旅程表の一覧・詳細・マイページとも1回（詳細は `batch()` の2文）。
 
 ### 番号の振り方と日時の形
 
@@ -375,7 +410,7 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 ### 書く処理の決まり（F3〜F6 も従う）
 
 - **行を変える処理は、更新日時を今の時刻にする**（取り込みのやり直しが、新しいサイトで変えた行を上書きしないため。S-04）。例外は、取り込みが店の確認のテーブルから書く `place_id`・`sheet_place_id`・非表示と、定期の処理が書く自前の管理の値（座標・取得日時・問い合わせ日時・確認の結果）。
-- **利用者の操作で行を変える・消す文は、子の文にも持ち主の条件を付ける**（D1 の `batch()` は、0 行しか変えない文があっても巻き戻さないので、親の文だけに条件を付けると、他人の子の行が変わるため。憲法 III）。手本は `app/lib/plan-deletion.server.ts` の `deletePlan`（旅程表の店 → 旅程表を1つの `batch()` で。どちらの文にも `plans.user_id` の条件）。F3 の名前の更新は、ログイン中のユーザーの番号を `WHERE id = ?` に入れた1文（`app/lib/auth/profile.server.ts`）、ログアウトの削除は、その要求の Cookie のハッシュの行だけを消す1文。
+- **利用者の操作で行を変える・消す文は、子の文にも持ち主の条件を付ける**（D1 の `batch()` は、0 行しか変えない文があっても巻き戻さないので、親の文だけに条件を付けると、他人の子の行が変わるため。憲法 III）。手本は `app/lib/plan-deletion.server.ts` の `deletePlan`（旅程表の店 → 旅程表を1つの `batch()` で。どちらの文にも `plans.user_id` の条件）。F5 の追加・外す・並べ替え・更新は、どれも1つの文の中に持ち主の条件を持つ（上の「旅程表の読み書き」）。F3 の名前の更新は、ログイン中のユーザーの番号を `WHERE id = ?` に入れた1文（`app/lib/auth/profile.server.ts`）、ログアウトの削除は、その要求の Cookie のハッシュの行だけを消す1文。
 - 新しく作る行の持ち主は、ログイン中のユーザーにする。検索などのパラメータは許可したものだけを読む。店名検索は LIKE のワイルドカードをエスケープし、前後の空白を除く（CLAUDE.md）。
 - 座標と取得日時（`lat`・`lng`・`location_fetched_at`）は、3つとも有るか3つとも無い。いつも1つの文で書くか消す（FR-005）。
 
@@ -391,7 +426,7 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 
 | 決まり | 中身 | 使う機能 |
 | --- | --- | --- |
-| 一覧などに出す店 | 非表示でなく、`place_id` がある。一覧・詳細・お気に入りの登録・マイページの SQL の条件も同じ（F4） | F4（一覧・詳細・地図・近い10件・お気に入り・マイページ）、F5（旅程表に入った店の見せ方） |
+| 一覧などに出す店 | 非表示でなく、`place_id` がある。一覧・詳細・お気に入りの登録・マイページの SQL の条件も同じ（F4）。F5 の旅程表も同じ条件を SQL の中に持つ（店の追加は載せている店だけ。詳細は載せていない店を「今は見られない店」として出し、`place_id` を返さない。カードの写真は載せている店の1件目。14 節） | F4（一覧・詳細・地図・近い10件・お気に入り・マイページ）、F5（旅程表に入った店の見せ方） |
 | 座標が有効 | 取得から 30 日まで（過ぎた座標は、消える前でも無いものとして扱う）。F4 の一覧の loader は、有効な座標だけをブラウザに渡す（期限切れは `null`。座標は表示のためで、ブラウザの保存には置かない） | F4（地図・近い10件）、定期の処理 |
 | 座標を取り直す店 | `place_id` があり、座標が無いか取得から 20 日を過ぎ、前の問い合わせから1日たった | 定期の処理 |
 
@@ -435,3 +470,4 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | 0.3 | 2026-12-06 | F2 の実装と突き合わせた。14 節（データ）を作り、13 節のスキーマを移した。2 節（ディレクトリ）、8 節（定期の処理のログ）、9 節（Cron と secret）、11 節（CI とテストの D1）、12 節（デプロイの参照の確かめ）を直した |
 | 0.4 | 2026-12-07 | F3 の実装と突き合わせた。認証と CSRF を「方針だけ」から作ったものにした（7 節の CSRF・Cookie・中継の応答のヘッダー〈`Referrer-Policy: no-referrer`。憲法 v1.0.3〉・Firebase の Web API キーの制限、13 節の認証）。1 節（図に入口の口と D1 のセッション）、2 節（`app/lib/auth/` と `workers/` の新しいファイル）、3 節（入口の順序を中継・CSRF・入口の口の6段にし、D-029 の 400 を 403 に置き換え、ログインしていない訪問者には問い合わせないこと）、4 節（R20〜R22・R30〜R33 と `/auth/session`・`/__e2e/login`・`/__/auth/*`）、5 節（ヘッダー・アプリ内ブラウザの案内・ブラウザ側の知らせ）、8 節（`auth` と `session-cleanup` の行、D1 の失敗の行）、9 節（Firebase の `vars` と secret、e2e のテスト用ログイン）、10 節（ログインの page_view と referrer）、11 節（テスト用ログインとビルドの出力の検査）、12 節（デプロイのビルドの検査）、14 節（`sessions`、要求の中で Prisma を使わないこと、Cron の外への問い合わせを 22 から 23 に）を直した |
 | 0.5 | 2026-12-07 | F4 の実装（US1〜US6）と突き合わせた。居酒屋の一覧・詳細・お気に入り・マイページのお気に入り・地図・近い10件を足した。1 節（Places UI Kit は pre-GA で、表示できないときは代替の画像）、2 節（F4 のファイルと `app/lib/google/`、`workers/legacy-location.ts`）、3 節（入口の 0 番〈`lat`・`lng` を外して 302。ログの行を出さない〉、ログインしていなくても一覧・詳細は D1 を読むこと、loader の一覧、`shouldRevalidate`）、4 節（R05〜R09 と `lat`・`lng` の行）、5 節（店のカード・写真の部品と代替の画像・ハート・地図・開閉の欄・ブラウザ側の知らせ）、6 節（店名・タグ・紹介文は `lang="ja"`、Maps を読み込んだページの言語の切り替えは読み込み直す）、7 節（Maps のキーの守りは、リファラーと API の種類の制限で、日次の上限は設けない）、8 節（座標を URL に載せない方式、入口の 0 番のログ）、9 節（`MAPS_BROWSER_KEY`・`MAPS_MAP_ID`）、10 節（`page_location` を `locale`・`q[name_cont]`・`q[tags_id_all][]` だけに絞る）、11 節（Google の差し替えとビルドの検査）、13 節（お気に入りの経路は要ログインで、loader が 404 を投げる画面の経路）、14 節（要求の中で Prisma を使わないこと、一覧・詳細・お気に入りの文、Workers Free の CPU の見積もり）を直した。差分台帳は C-015・C-003・D-031・C-021 を足した・書き足した（v0.14） |
+| 0.6 | 2026-12-12 | F5 の実装と突き合わせた。旅程表の一覧・作成・詳細・編集・削除と、店の追加・外す・並べ替えを足した。2 節（`app/lib/plans/`・`plans.server.ts`・`plans-request.server.ts` と、F5 の経路・部品のファイル）、3 節（旅程表の loader、持ち主の番号と載せていない店の `place_id` を渡さないこと、並べ替えの送信の後に root と詳細の loader を呼び直さない `shouldRevalidate`）、4 節（R10〜R19 の中身と、F5 の経路の作り〈画面の経路、422 を action を持つ経路の部品が描くこと、並べ替えの `clientAction`〉）、8 節（並べ替えの D1 の失敗だけ、エラーの文を出さない1行）、14 節（旅程表の書く文: 追加・外す・並べ替え・更新はどれも1つの文で、文の中に持ち主の条件。並べ替えは組がちょうど同じときだけ書き換え、0 行なら続けて読む1文で 404 と 409 を分ける。削除は `deletePlan` の `batch()`。マイページは `batch()` 1回。居酒屋一覧の `batch()` に、ログイン中だけ旅程表の1文を足した〈プルダウンは一覧の上に1つ。C-024〉）を直した。テーブルとマイグレーションは足していない。差分台帳は C-022・C-023・C-024 を足した（v0.17） |

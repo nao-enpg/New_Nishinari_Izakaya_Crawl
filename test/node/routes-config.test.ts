@@ -116,3 +116,138 @@ describe("経路の一覧の favorites・favorites/:id（F4。specs/004-izakaya 
     expect(paths).toContain("izakayas");
   });
 });
+
+describe("経路の一覧の plans・plans/new・plans/:id（F5。specs/005-plans の contracts/http.md の R10〜R13、research.md R-01・S-10、tasks.md T015・T022）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、plans は routes/plans.tsx、plans/new は routes/plan-new.tsx、plans/:id は routes/plan.tsx で、どれも caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      for (const [path, file] of [
+        ["plans", "routes/plans.tsx"],
+        ["plans/new", "routes/plan-new.tsx"],
+        ["plans/:id", "routes/plan.tsx"],
+      ] as const) {
+        const entry = routes.find((r) => r.path === path);
+        expect(entry, path).toBeDefined();
+        expect(entry?.file).toBe(file);
+        expect(entry?.caseSensitive).toBe(true);
+      }
+    },
+  );
+
+  it("404 の受け皿（*）より前にある", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    for (const path of ["plans", "plans/new", "plans/:id"]) {
+      expect(paths.indexOf(path), path).toBeGreaterThanOrEqual(0);
+      expect(paths.indexOf(path), path).toBeLessThan(paths.indexOf("*"));
+    }
+  });
+
+  it("plans/new は plans/:id より先にある（/plans/new が詳細に当たらない）", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("plans/new")).toBeLessThan(paths.indexOf("plans/:id"));
+  });
+
+  it("経路の照合で、/plans/new は plans/new に当たり、/plans/1 は plans/:id に当たる", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/plans/new")?.at(-1)?.route.id).toBe("routes/plan-new.tsx");
+    expect(matchRoutes(routes, "/plans/1")?.at(-1)?.route.id).toBe("routes/plan.tsx");
+    expect(matchRoutes(routes, "/plans")?.at(-1)?.route.id).toBe("routes/plans.tsx");
+    // 大文字小文字を区別する（/Plans は 404 の受け皿）
+    expect(matchRoutes(routes, "/Plans")?.at(-1)?.route.path).toBe("*");
+  });
+});
+
+describe("経路の一覧の izakaya_plans（F5。specs/005-plans の contracts/http.md の R17、research.md R-01、tasks.md T024・T031）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、izakaya_plans は routes/izakaya-plans.tsx で、caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      const entry = routes.find((r) => r.path === "izakaya_plans");
+      expect(entry).toBeDefined();
+      expect(entry?.file).toBe("routes/izakaya-plans.tsx");
+      expect(entry?.caseSensitive).toBe(true);
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。izakayas・plans の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("izakaya_plans")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("izakaya_plans")).toBeLessThan(paths.indexOf("*"));
+    expect(paths).toContain("izakayas");
+    expect(paths).toContain("plans");
+  });
+
+  it("経路の照合で、/izakaya_plans は izakaya_plans に当たる（大文字小文字を区別する）", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/izakaya_plans")?.at(-1)?.route.id).toBe("routes/izakaya-plans.tsx");
+    expect(matchRoutes(routes, "/Izakaya_plans")?.at(-1)?.route.path).toBe("*");
+  });
+});
+
+describe("経路の一覧の izakaya_plans/:id・izakaya_plans/:id/reorder（F5。specs/005-plans の contracts/http.md の R18・R19、research.md R-01、tasks.md T034・T040）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、izakaya_plans/:id は routes/izakaya-plan.tsx、izakaya_plans/:id/reorder は routes/izakaya-plan-reorder.tsx で、どちらも caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      for (const [path, file] of [
+        ["izakaya_plans/:id", "routes/izakaya-plan.tsx"],
+        ["izakaya_plans/:id/reorder", "routes/izakaya-plan-reorder.tsx"],
+      ] as const) {
+        const entry = routes.find((r) => r.path === path);
+        expect(entry, path).toBeDefined();
+        expect(entry?.file).toBe(file);
+        expect(entry?.caseSensitive).toBe(true);
+      }
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。izakaya_plans（追加）の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    for (const path of ["izakaya_plans/:id", "izakaya_plans/:id/reorder"]) {
+      expect(paths.indexOf(path), path).toBeGreaterThanOrEqual(0);
+      expect(paths.indexOf(path), path).toBeLessThan(paths.indexOf("*"));
+    }
+    expect(paths).toContain("izakaya_plans");
+  });
+
+  it("経路の照合で、/izakaya_plans/5 は izakaya_plans/:id、/izakaya_plans/5/reorder は izakaya_plans/:id/reorder に当たる（大文字小文字を区別する）", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/izakaya_plans/5")?.at(-1)?.route.id).toBe("routes/izakaya-plan.tsx");
+    expect(matchRoutes(routes, "/izakaya_plans/5/reorder")?.at(-1)?.route.id).toBe("routes/izakaya-plan-reorder.tsx");
+    expect(matchRoutes(routes, "/izakaya_plans")?.at(-1)?.route.id).toBe("routes/izakaya-plans.tsx");
+    expect(matchRoutes(routes, "/Izakaya_plans/5")?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(routes, "/izakaya_plans/5/Reorder")?.at(-1)?.route.path).toBe("*");
+  });
+});
+
+describe("経路の一覧の plans/:id/edit（F5。specs/005-plans の contracts/http.md の R14、research.md R-01、tasks.md T044）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、plans/:id/edit は routes/plan-edit.tsx で、caseSensitive",
+    async (value) => {
+      const entry = (await loadRoutes(value)).find((r) => r.path === "plans/:id/edit");
+      expect(entry).toBeDefined();
+      expect(entry?.file).toBe("routes/plan-edit.tsx");
+      expect(entry?.caseSensitive).toBe(true);
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。plans・plans/new・plans/:id の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("plans/:id/edit")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("plans/:id/edit")).toBeLessThan(paths.indexOf("*"));
+    for (const path of ["plans", "plans/new", "plans/:id"]) expect(paths).toContain(path);
+  });
+
+  it("経路の照合で、/plans/1/edit は plans/:id/edit に当たる（大文字小文字を区別する）。/plans/new と /plans/1 は変わらない", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/plans/1/edit")?.at(-1)?.route.id).toBe("routes/plan-edit.tsx");
+    expect(matchRoutes(routes, "/plans/1/Edit")?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(routes, "/plans/new")?.at(-1)?.route.id).toBe("routes/plan-new.tsx");
+    expect(matchRoutes(routes, "/plans/1")?.at(-1)?.route.id).toBe("routes/plan.tsx");
+  });
+});

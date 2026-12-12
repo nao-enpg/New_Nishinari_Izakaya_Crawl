@@ -1,0 +1,102 @@
+// 旅程表一覧（`/plans`）と作成（action）（specs/005-plans の spec.md の US1、contracts/http.md の R10・R12・「作成」、contracts/screens.md の「旅程表一覧」「作成と編集」、
+// research.md R-01・R-03・R-08・S-04、data-model.md の 3・4、tasks.md T022）。
+// - loader（R10）: 公開中の旅程表と、ログイン中なら自分の旅程表を、作った日時の新しい順に返す。ログイン中かは root の middleware の userContext（要求の値から読まない）。
+//   読むクエリは locale だけ（ほかは読まない）。ブラウザに渡す値は plans（id・name・mine・coverPlaceId）・isLoggedIn・maps（ブラウザ用キーだけ）。持ち主の番号は渡さない
+// - action（R12）: POST 以外は 404（ログインの確かめより前）→ requireUser（未ログインは何も作らずに /login へ。戻り先は作成の画面）→ 本文から plan[name]・plan[public]・
+//   plan[description] だけを読む（plan[user_id] などは読まない）→ 検証（app/lib/plans/rules.ts）→ 作成。持ち主はログイン中のユーザーだけ。
+//   通らなければ 422 の { failure: "validation", values, reasons }（何も作らない。この画面が、入れた値の入った作成のフォームを描く。URL は /plans のまま）。
+//   作れたら 303 で /plans/<新しい番号>?locale=<言語> と Cookie の知らせ（notice・plans_create_success）
+// - 画面: 上に「旅程表を作成」（ログイン中。作成の画面へのリンク）か「旅程表を作成(Googleログイン)」（未ログイン。ログインの後に作成の画面へ移る。S-04）。
+//   続けてカードの並び（1〜3列。0 件なら何も出さない）。旅程表一覧には見出しを足さない（現行に無い。R-16）
+import { env } from "cloudflare:workers";
+import { data, redirect } from "react-router";
+
+import type { Route } from "./+types/plans";
+import { LocaleLink } from "~/components/locale-link";
+import { LoginStartButton } from "~/components/login-button";
+import { PlanCard } from "~/components/plan-card";
+import { PlanForm } from "~/components/plan-form";
+import { Button } from "~/components/ui/button";
+import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { requireUser } from "~/lib/auth/require-user.server";
+import { userContext } from "~/lib/auth/user-context";
+import { getMapsConfig } from "~/lib/env.server";
+import { serializeFlash } from "~/lib/flash.server";
+import { createPlan, listPlans } from "~/lib/plans.server";
+import { readPlanForm } from "~/lib/plans-request.server";
+import { validatePlanForm } from "~/lib/plans/rules";
+
+export async function loader({ context }: Route.LoaderArgs) {
+  const user = context.get(userContext);
+  const plans = await listPlans(env.DB, user?.id ?? null);
+  const maps = getMapsConfig();
+  return { plans, isLoggedIn: user !== null, maps: maps === null ? null : { browserKey: maps.browserKey } };
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  // 受けない方法は 404（ログインの確かめより前。未ログインでも 404）
+  if (request.method.toUpperCase() !== "POST") throw new Response(null, { status: 404 });
+
+  const locale = getLocale(new URL(request.url));
+  const user = requireUser(context, request, withLocale("/plans/new", locale));
+
+  const body = await readPlanForm(request);
+  const result = validatePlanForm(body);
+  if (!result.ok) {
+    return data(
+      {
+        failure: "validation" as const,
+        values: { name: body.name, isPublic: body.isPublic === "1", description: body.description },
+        reasons: result.reasons,
+      },
+      { status: 422 },
+    );
+  }
+
+  const id = await createPlan(env.DB, user.id, result.value, new Date());
+  return redirect(withLocale(`/plans/${id}`, locale), {
+    status: 303,
+    headers: { "Set-Cookie": serializeFlash({ type: "notice", key: "plans_create_success" }) },
+  });
+}
+
+export default function Plans({ loaderData, actionData }: Route.ComponentProps) {
+  const t = useT();
+  const locale = useLocale();
+  const { plans, isLoggedIn, maps } = loaderData;
+
+  // 作成の検証に通らなかったとき（422）は、入れた値の入った作成のフォームを描く（読み直すと、一覧に戻る）
+  if (actionData && "failure" in actionData) {
+    return (
+      <main className="mx-auto w-full max-w-xl px-4 py-6">
+        <PlanForm
+          action={withLocale("/plans", locale)}
+          defaultValues={actionData.values}
+          reasons={actionData.reasons}
+          failureMessage={t.flash.messages.plans_create_danger}
+          submitLabel={t.plans.new.submit}
+          backLabel={t.plans.new.back}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
+      {isLoggedIn ? (
+        <Button asChild size="lg">
+          <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>
+        </Button>
+      ) : (
+        <LoginStartButton returnTo={withLocale("/plans/new", locale)}>{t.plans.index.create_plan_login}</LoginStartButton>
+      )}
+      {plans.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {plans.map((plan) => (
+            <PlanCard key={plan.id} id={plan.id} name={plan.name} coverPlaceId={plan.coverPlaceId} maps={maps} ownerActions={plan.mine} />
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

@@ -140,5 +140,9 @@ pnpm migrate:import <local|staging|production> --data --places   # 移行デー�
 - 旧 DB（Koyeb の Postgres）にはここから接続できない。
 - **E2E**（`pnpm test:e2e`・`pnpm screenshots`）は、入っている Chromium を使うため、その場で `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium` を付けて流す（このコンテナの Chromium は Playwright 1.63 のもので、package.json の版と違う。`playwright install` はしない）。CI と手元の PC では付けない（`pnpm exec playwright install chromium` で入れる）。
   - 2026-12-05 に確かめたこと: `vite preview` でも `public/_headers` と `public/.assetsignore` が効く。miniflare の「Unable to fetch Request.cf」の警告は、workers.cloudflare.com に届かないためで、害は無い。Google Fonts には届くので、撮影は本物のフォントで撮れる（E2E では止めている）。
-- このコンテナの Node は 22、pnpm は 10.28（2026-12-04 時点）。pnpm は `packageManager` を読んで 12 に自動で切り替わる。Node 22 では `engines` の警告が出るが、型チェック・テスト・ビルドは通る（Node 26 で確かめるのは CI と手元の PC）。
-  - nodejs.org には届くので、Node 26 で確かめたいときは、公式の tar.xz を SHASUMS256.txt で確かめてから scratchpad に展開し、PATH の先頭に足して使う（2026-12-04 に PR #1 の確認で使った）。
+- **Node は、environment のセットアップスクリプトが 26.14.0（`engines` と CI と同じ）にする**（2026-12-09 から）。公式の tar.xz を SHASUMS256.txt で確かめて `/opt/node26` に入れ、`/root/.local/bin` に `node`・`npm`・`npx` を置く（PATH で `/opt/node22/bin` より先）。イメージの Node 22 は残っていて、導入に失敗したときは Node 22 のまま始まるので、`node -v` で確かめる。pnpm は 10.28 で、`packageManager` を読んで 12 に自動で切り替わる。2026-12-09 に、Node 26 で型チェックと Vitest が通ることを確かめた。
+  - セットアップスクリプトが動かなかったときは、同じ手順（公式の tar.xz を SHASUMS256.txt で確かめて展開し、PATH の先頭に足す）をその場で行う（2026-12-04 に PR #1 の確認で使った）。
+- **Cloudflare CLI `cf`**（1.0.0。2026-12-08 に GA）は、environment のセットアップスクリプトが、Node 26 の npm で `cf@1.0.0` を入れ、`/root/.local/bin` に `cf`・`cloudflare` を置く（npm が workerd のインストール時のスクリプトを動かさないので、`cf dev` は動かない。使わないので困らない）。公開から1日を待たずに入れたのは、Nao が決めた例外（2026-12-09）。
+  - このリポジトリは `wrangler.jsonc` を使うので、`dev`・`build`・`deploy`・マイグレーションは今までどおり Wrangler（`pnpm` のスクリプトと `scripts/deploy.sh`）で行う。`cf dev`・`cf build`・`cf deploy` と、`--dry-run` を付けない `cf migrate` は使わない。`cloudflare.config.ts` へ移す時期は、Nao が決める（STATUS.md）。
+  - この作業環境で使うのは、コマンドの検索（`cf cli search "…"`）、API の形（`cf schema …`）、要求の下見（`--dry-run`）、文書の検索（`cf docs search "…"`）。Cloudflare の API トークンは入れていないので、アカウントに触るコマンドは動かない。
+  - ネットに出るコマンド（`cf docs search` など）は、`NODE_USE_ENV_PROXY=1` を付けて流す（Node の fetch が `HTTPS_PROXY` を読まないため）。文書の検索のホスト `ai-search.developers.cloudflare.com` は、2026-12-09 に environment の許可に足した。

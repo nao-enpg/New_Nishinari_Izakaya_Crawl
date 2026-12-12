@@ -337,13 +337,50 @@ describe("お気に入りの番号は、渡したユーザーの分だけ", () =
 });
 
 describe("D1 への往復", () => {
-  it("batch() の1回だけ（ログイン中は 4 文、未ログインは 3 文）", async () => {
+  it("batch() の1回だけ（ログイン中は 5 文〈お気に入りと旅程表のプルダウンを足す〉、未ログインは 3 文）", async () => {
     const loggedIn = countingDb();
     await listIzakayas(loggedIn.db, search(`${nameQuery("架空")}&q[tags_id_all][]=1`), 1, NOW);
-    expect(loggedIn.batchSizes).toEqual([4]);
+    expect(loggedIn.batchSizes).toEqual([5]);
 
     const anonymous = countingDb();
     await listIzakayas(anonymous.db, search(""), null, NOW);
     expect(anonymous.batchSizes).toEqual([3]);
+  });
+});
+
+describe("旅程表のプルダウン（plans。data-model.md の 3「居酒屋一覧のプルダウン」・4）", () => {
+  async function plansOf(userId: number | null, query = "") {
+    return (await listIzakayas(env.DB, search(query), userId, NOW)).plans;
+  }
+
+  it("ログイン中は、自分の旅程表の { id, name } だけ。作った日時の新しい順（他人の旅程表・持ち主の番号は入らない）", async () => {
+    // ユーザー1: 旅程表 1・3・6・7（作った日時は 7 > 6 > 3 > 1）。名前の無い旅程表 3 は name が null
+    const user1 = await plansOf(1);
+    expect(user1.map((p) => p.id)).toEqual([7, 6, 3, 1]);
+    expect(user1.find((p) => p.id === 3)!.name).toBeNull();
+    expect(user1.find((p) => p.id === 1)!.name).toBe("合成の旅程表（公開）");
+    for (const plan of user1) expect(Object.keys(plan).sort()).toEqual(["id", "name"]);
+
+    // ユーザー2: 旅程表 4（非公開）・5（公開）。ユーザー1の公開の旅程表は入らない
+    expect((await plansOf(2)).map((p) => p.id)).toEqual([5, 4]);
+    // 旅程表を持たないユーザー
+    expect(await plansOf(3)).toEqual([]);
+  });
+
+  it("未ログイン（null）は空の配列", async () => {
+    expect(await plansOf(null)).toEqual([]);
+  });
+
+  it("作った日時が同じなら、番号の大きい順", async () => {
+    await env.DB.prepare(`UPDATE plans SET created_at = (SELECT created_at FROM plans WHERE id = 7) WHERE id IN (1, 3, 6)`).run();
+    expect((await plansOf(1)).map((p) => p.id)).toEqual([7, 6, 3, 1]);
+  });
+
+  it("店の条件に関わらず同じ（検索で絞っても、旅程表は同じ）", async () => {
+    expect(await plansOf(1, `${nameQuery("架空")}&q[tags_id_all][]=1`)).toEqual(await plansOf(1));
+  });
+
+  it("0 件の印（search.none）のときは空の配列（店が無いのでカードが出ない）", async () => {
+    expect(await plansOf(1, "q[tags_id_all][]=abc")).toEqual([]);
   });
 });
