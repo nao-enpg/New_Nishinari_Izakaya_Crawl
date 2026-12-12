@@ -1,8 +1,10 @@
 // 計測に送る URL（app/lib/analytics-location.ts。specs/004-izakaya の research.md R-12、data-model.md の 2「計測の URL」、FR-028）。
 // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけを元の順で残す。合成の値だけを使う。
+// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、計測に送る URL（絞った URL）が
+// 前に送ったものから変わったときだけ送る（shouldSendPageView）。
 import { describe, expect, it } from "vitest";
 
-import { analyticsPageLocation } from "../app/lib/analytics-location";
+import { analyticsPageLocation, shouldSendPageView } from "../app/lib/analytics-location";
 
 const ORIGIN = "https://nishinari.example";
 
@@ -59,5 +61,44 @@ describe("analyticsPageLocation", () => {
 
   it("パスは変えない", () => {
     expect(analyticsPageLocation(`${ORIGIN}/izakayas/12?lat=1&locale=en`)).toBe(`${ORIGIN}/izakayas/12?locale=en`);
+  });
+});
+
+describe("shouldSendPageView（F8 の R-06、FR-011）", () => {
+  it("前に送ったものが無い（null。最初の描画）なら送る", () => {
+    expect(shouldSendPageView(null, `${ORIGIN}/izakayas?locale=ja`)).toBe(true);
+    expect(shouldSendPageView(null, `${ORIGIN}/`)).toBe(true);
+  });
+
+  it("絞った URL が前に送ったものと同じなら送らない", () => {
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/izakayas?locale=ja`)).toBe(false);
+  });
+
+  it("絞った URL が違えば送る（パス・許可したクエリの値・許可したクエリの有無）", () => {
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/contact?locale=ja`)).toBe(true);
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/izakayas?locale=en`)).toBe(true);
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/izakayas?locale=ja&q%5Btags_id_all%5D%5B%5D=1`)).toBe(true);
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja&q%5Bname_cont%5D=a`, `${ORIGIN}/izakayas?locale=ja`)).toBe(true);
+  });
+
+  it("shown だけが違う移動（「次の10件を表示」）では送らない", () => {
+    const sent = analyticsPageLocation(`${ORIGIN}/izakayas?locale=ja`);
+    expect(shouldSendPageView(sent, `${ORIGIN}/izakayas?locale=ja&shown=20`)).toBe(false);
+    expect(shouldSendPageView(sent, `${ORIGIN}/izakayas?locale=ja&shown=30`)).toBe(false);
+    const sentWithQuery = analyticsPageLocation(`${ORIGIN}/izakayas?locale=ja&q%5Bname_cont%5D=a&shown=20`);
+    expect(shouldSendPageView(sentWithQuery, `${ORIGIN}/izakayas?locale=ja&q%5Bname_cont%5D=a&shown=30`)).toBe(false);
+  });
+
+  it("return_to だけが違う移動（/login）では送らない", () => {
+    const sent = analyticsPageLocation(`${ORIGIN}/login?locale=en&return_to=%2Fprofile`);
+    expect(shouldSendPageView(sent, `${ORIGIN}/login?locale=en&return_to=%2Fizakayas`)).toBe(false);
+  });
+
+  it("# だけが違う移動では送らない", () => {
+    const sent = analyticsPageLocation(`${ORIGIN}/izakayas?locale=ja`);
+    expect(shouldSendPageView(sent, `${ORIGIN}/izakayas?locale=ja#izakaya-14`)).toBe(false);
+    expect(shouldSendPageView(analyticsPageLocation(`${ORIGIN}/izakayas?locale=ja#izakaya-14`), `${ORIGIN}/izakayas?locale=ja#izakaya-24`)).toBe(
+      false,
+    );
   });
 });

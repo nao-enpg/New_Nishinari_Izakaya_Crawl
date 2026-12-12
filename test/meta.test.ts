@@ -1,4 +1,5 @@
 // 各画面の <head> の中身（specs/001-foundation/contracts/head.md、FR-019〜FR-025、D-021・D-022）。
+// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-07、FR-012）: canonical と og:url から shown だけを除く。合成の値だけを使う。
 import type { MetaDescriptor } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -70,5 +71,30 @@ describe("オリジンが分からないとき", () => {
     expect(contents(meta, "og:image")).toEqual([]);
     expect(contents(meta, "twitter:image")).toEqual([]);
     expect(titles(meta)).toEqual([messages.ja.layouts.application.title]);
+  });
+});
+
+describe("canonical と og:url から shown を除く（F8 の R-07、FR-012）", () => {
+  it.each([
+    ["shown を除く（後ろ）", "/izakayas", "?locale=ja&shown=20", `${ORIGIN}/izakayas?locale=ja`],
+    ["shown を除く（前）。ほかのクエリは元の文字のまま", "/izakayas", "?shown=20&q%5Bname_cont%5D=a", `${ORIGIN}/izakayas?q%5Bname_cont%5D=a`],
+    [
+      "ほかのクエリの文字と順を残す",
+      "/izakayas",
+      "?q%5Btags_id_all%5D%5B%5D=2&shown=30&locale=en&q[name_cont]=a+b&utf8=%E2%9C%93",
+      `${ORIGIN}/izakayas?q%5Btags_id_all%5D%5B%5D=2&locale=en&q[name_cont]=a+b&utf8=%E2%9C%93`,
+    ],
+    ["shown だけなら ? を付けない", "/izakayas", "?shown=20", `${ORIGIN}/izakayas`],
+    ["shown が2つでも、すべて除く", "/izakayas", "?shown=10&locale=ja&shown=20", `${ORIGIN}/izakayas?locale=ja`],
+    ["一覧でない画面でも除く", "/contact", "?locale=en&shown=20", `${ORIGIN}/contact?locale=en`],
+  ] as const)("%s", (_name, pathname, search, url) => {
+    const meta = buildMeta({ origin: ORIGIN, pathname, search });
+    expect(links(meta, "canonical")).toEqual([url]);
+    expect(contents(meta, "og:url")).toEqual([url]);
+  });
+
+  it("名前の一部だけ合うキー（shown2・xshown）は除かない", () => {
+    const meta = buildMeta({ origin: ORIGIN, pathname: "/izakayas", search: "?shown2=1&xshown=2&shown=20" });
+    expect(links(meta, "canonical")).toEqual([`${ORIGIN}/izakayas?shown2=1&xshown=2`]);
   });
 });

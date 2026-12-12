@@ -10,7 +10,7 @@
 // US3（受け入れシナリオ 1〜3。FR-009・FR-010、contracts/screens.md の「地図のピン」、research.md R-02、tasks.md T015）: 地図のピンは
 // 出している件数によらず全店（押しても立て直さない）、近い10件は全店から選び、「戻る」で shown の件数に戻る。
 // - 現在地は合成の座標（NEARBY_POSITION）。Playwright の context.setGeolocation で渡す（F4 の e2e/nearby.spec.ts と同じ形）
-// - US4（計測と canonical）は、後の Phase で e2e/head-and-analytics.spec.ts に足す
+// - US4（計測と canonical）の確かめは e2e/head-and-analytics.spec.ts にある（tasks.md T018）
 import type { Browser, BrowserContext, Page, Request } from "@playwright/test";
 
 import { selectNearest } from "../app/lib/nearby.ts";

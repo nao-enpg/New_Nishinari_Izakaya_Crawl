@@ -1,6 +1,8 @@
 // 計測に送る URL（specs/004-izakaya の research.md R-12、data-model.md の 2「計測の URL」、FR-028）。
 // 許可したクエリ（locale・q[name_cont]・q[tags_id_all][]）だけを元の順・元の文字のまま残し、ほかは全部落とす
 // （lat・lng・q[s]・/login の return_to など）。# 以降も送らない。外の部品を読み込まない。
+// F8（specs/006-izakaya-list-more の contracts/head.md、research.md R-06、FR-011）: page_view は、この絞った URL が
+// 前に送ったものから変わったときだけ送る（shouldSendPageView）。shown は許可リストに無いので、「次の10件を表示」では送らない。
 
 const ALLOWED_KEYS = new Set(["locale", "q[name_cont]", "q[tags_id_all][]"]);
 
@@ -26,4 +28,12 @@ export function analyticsPageLocation(url: string): string {
     .split("&")
     .filter((segment) => segment !== "" && isAllowed(segment));
   return kept.length > 0 ? `${base}?${kept.join("&")}` : base;
+}
+
+/**
+ * page_view を送るか。lastSent は前に送った page_location（analyticsPageLocation で絞った URL。まだ送っていなければ null）、
+ * url は今の URL（オリジンから）。絞った URL が lastSent と違うときだけ真（許可していないクエリと # だけの違いでは送らない）
+ */
+export function shouldSendPageView(lastSent: string | null, url: string): boolean {
+  return analyticsPageLocation(url) !== lastSent;
 }

@@ -199,13 +199,13 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T017 [P] [US4] 単体テスト（contracts/head.md）: `test/analytics-location.test.ts` に `shouldSendPageView`（前が `null`、絞った URL が同じ・違う、`shown` だけ違う、`return_to` だけ違う、`#` だけ違う）。`test/meta.test.ts` に `buildMeta` の canonical・og:url（`shown` を除く、ほかのクエリの文字と順を残す、`shown` だけなら `?` なし、`shown` が2つ）。
-- [ ] T018 [P] [US4] E2E を足す `e2e/head-and-analytics.spec.ts`（spec の US4 の 1〜3、FR-011・FR-012、SC-002）: 一覧で押しても page_view の数が増えない（2回押す）。その後タグを押すと1回増える。`/izakayas?shown=20&locale=ja` の canonical と og:url が `…/izakayas?locale=ja`。今ある page_view の回数のテストがそのまま通ること。
+- [X] T017 [P] [US4] 単体テスト（contracts/head.md）: `test/analytics-location.test.ts` に `shouldSendPageView`（前が `null`、絞った URL が同じ・違う、`shown` だけ違う、`return_to` だけ違う、`#` だけ違う）。`test/meta.test.ts` に `buildMeta` の canonical・og:url（`shown` を除く、ほかのクエリの文字と順を残す、`shown` だけなら `?` なし、`shown` が2つ）。
+- [X] T018 [P] [US4] E2E を足す `e2e/head-and-analytics.spec.ts`（spec の US4 の 1〜3、FR-011・FR-012、SC-002）: 一覧で押しても page_view の数が増えない（2回押す）。その後タグを押すと1回増える。`/izakayas?shown=20&locale=ja` の canonical と og:url が `…/izakayas?locale=ja`。今ある page_view の回数のテストがそのまま通ること。
 
 ### Implementation for User Story 4
 
-- [ ] T019 [US4] T017 が失敗することを確かめた後に、`shouldSendPageView` を足す `app/lib/analytics-location.ts`、`Analytics` の比べ方を替える `app/components/analytics.tsx`（research.md R-06。許可リストは変えない）。
-- [ ] T020 [US4] T017 が失敗することを確かめた後に、canonical と og:url から `shown` を除く `app/lib/meta.ts`（`withoutShown`。research.md R-07）。
+- [X] T019 [US4] T017 が失敗することを確かめた後に、`shouldSendPageView` を足す `app/lib/analytics-location.ts`、`Analytics` の比べ方を替える `app/components/analytics.tsx`（research.md R-06。許可リストは変えない）。
+- [X] T020 [US4] T017 が失敗することを確かめた後に、canonical と og:url から `shown` を除く `app/lib/meta.ts`（`withoutShown`。research.md R-07）。
 - [ ] T021 [US4] T017・T018 が通ることを確かめる。
 
 **Checkpoint**: すべてのユーザーストーリーがそろった。
