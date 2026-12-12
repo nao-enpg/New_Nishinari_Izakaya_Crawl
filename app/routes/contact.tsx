@@ -73,7 +73,7 @@ export default function Contact() {
               aria-describedby={emailInvalid ? emailErrorId : undefined}
               className="h-10 scroll-mt-24 bg-background text-foreground dark:bg-background"
             />
-            {emailInvalid && <FieldError id={emailErrorId} message={t.field_errors[fieldErrorKey("contact", "email_blank")]} />}
+            {emailInvalid && <FieldError id={emailErrorId} message={t.field_errors[fieldErrorKey("contact", "email_blank")]} tone="photo" />}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={messageId} className="text-base">
@@ -88,7 +88,7 @@ export default function Contact() {
               aria-describedby={messageInvalid ? messageErrorId : undefined}
               className="h-32 scroll-mt-24 bg-background text-foreground dark:bg-background"
             />
-            {messageInvalid && <FieldError id={messageErrorId} message={t.field_errors[fieldErrorKey("contact", "message_blank")]} />}
+            {messageInvalid && <FieldError id={messageErrorId} message={t.field_errors[fieldErrorKey("contact", "message_blank")]} tone="photo" />}
           </div>
           <Button type="submit" size="lg" className="h-10 w-full text-base font-bold">
             {t.static_pages.contact.submit}

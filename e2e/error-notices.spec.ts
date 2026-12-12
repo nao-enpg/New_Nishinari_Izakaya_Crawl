@@ -430,7 +430,10 @@ test.describe("店の追加の誤り（US1）", () => {
 
       // 選ぶと理由が消え、押し直すと足せる（SC-003）
       await select.selectOption({ label: "合成の追加の誤り" });
-      await expect(select).not.toHaveAttribute("aria-invalid", "true");
+      // 選んだ後は、読み上げの名前で探さず、欄の name で探す（選んだ後も名前が「旅程表を選択」のままかは、別に確かめる）
+      const selectByName = main(page).locator('select[name="izakaya_plan[plan_id]"]');
+      await expect(selectByName).not.toHaveAttribute("aria-invalid", "true");
+      await expect(selectByName).toHaveAccessibleName(t.selectPlan);
       await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
       await addOf(page, locale, shopName).click();
       await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));

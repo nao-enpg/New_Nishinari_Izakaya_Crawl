@@ -216,7 +216,10 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       // 旅程表を選ぶと、理由が消える
       await selectOf(page, locale).selectOption({ label: "合成の選ばない旅程表" });
       await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
-      await expect(selectOf(page, locale)).not.toHaveAttribute("aria-invalid", "true");
+      // 選んだ後は、読み上げの名前で探さず、欄の name で探す（選んだ後も名前が「旅程表を選択」のままかは、別に確かめる）
+      const selectByName = main(page).locator('select[name="izakaya_plan[plan_id]"]');
+      await expect(selectByName).not.toHaveAttribute("aria-invalid", "true");
+      await expect(selectByName).toHaveAccessibleName(TEXTS[locale].selectPlan);
 
       await page.goto(`/plans/${planId}?locale=${locale}`);
       expect(await itemNames(page)).toEqual([]);

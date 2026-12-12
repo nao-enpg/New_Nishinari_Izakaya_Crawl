@@ -76,9 +76,9 @@ export function ProfileNameForm({
           className="h-10 scroll-mt-24 bg-background text-foreground dark:bg-background"
         />
         {reason !== null && (
-          <FieldError id={errorId} message={fillMessage(t.field_errors[fieldErrorKey("profile", reason)], { max: NAME_MAX_GRAPHEMES })} />
+          <FieldError id={errorId} message={fillMessage(t.field_errors[fieldErrorKey("profile", reason)], { max: NAME_MAX_GRAPHEMES })} tone="photo" />
         )}
-        <CharCounter id={hintId} value={value} max={NAME_MAX_GRAPHEMES} hint={t.profiles.name_hint} />
+        <CharCounter id={hintId} value={value} max={NAME_MAX_GRAPHEMES} hint={t.profiles.name_hint} tone="photo" />
       </div>
       <Button type="submit" size="lg" disabled={submitting} className="h-10 w-full text-base font-bold">
         {t.profiles.edit.submit}

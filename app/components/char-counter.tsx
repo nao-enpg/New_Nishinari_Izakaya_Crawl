@@ -7,6 +7,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import type { FieldTextTone } from "~/components/field-error";
 import { useHydrated } from "~/components/locale-link";
 import { useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
@@ -21,6 +22,8 @@ export type CharCounterProps = {
   max: number;
   /** 動き出す前に出す決まりの説明（例「必須・50 文字まで」） */
   hint: string;
+  /** 写真の上の暗い面（bg-photo-scrim）では "photo"（面の文字の色。FieldError と同じ） */
+  tone?: FieldTextTone;
 };
 
 /** 超えていない（over が 0）から超えた（over が 1 以上）に変わったときだけ真（読み上げる時） */
@@ -29,25 +32,26 @@ export function limitCrossed(previousOver: number, over: number): boolean {
 }
 
 /** 動き出した後の文（残り◯文字／◯文字多い） */
-export function CharCounterText({ id, value, max }: { id: string; value: string; max: number }) {
+export function CharCounterText({ id, value, max, tone = "default" }: { id: string; value: string; max: number; tone?: FieldTextTone }) {
   const t = useT();
   const { remaining, over } = charCount(value, max);
+  const photo = tone === "photo";
   if (over > 0) {
     return (
-      <p id={id} className="flex items-start gap-1.5 text-sm text-destructive">
+      <p id={id} className={`flex items-start gap-1.5 text-sm ${photo ? "text-photo-foreground" : "text-destructive"}`}>
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>{fillMessage(t.char_count.over, { n: over })}</span>
       </p>
     );
   }
   return (
-    <p id={id} className="text-sm text-muted-foreground">
+    <p id={id} className={`text-sm ${photo ? "text-photo-foreground" : "text-muted-foreground"}`}>
       {fillMessage(t.char_count.remaining, { n: remaining })}
     </p>
   );
 }
 
-export function CharCounter({ id, value, max, hint }: CharCounterProps) {
+export function CharCounter({ id, value, max, hint, tone = "default" }: CharCounterProps) {
   const t = useT();
   const hydrated = useHydrated();
   const { over } = charCount(value, max);
@@ -77,14 +81,14 @@ export function CharCounter({ id, value, max, hint }: CharCounterProps) {
 
   if (!hydrated) {
     return (
-      <p id={id} className="text-sm text-muted-foreground">
+      <p id={id} className={`text-sm ${tone === "photo" ? "text-photo-foreground" : "text-muted-foreground"}`}>
         {hint}
       </p>
     );
   }
   return (
     <>
-      <CharCounterText id={id} value={value} max={max} />
+      <CharCounterText id={id} value={value} max={max} tone={tone} />
       <span role="status" className="sr-only">
         {announcement}
       </span>
