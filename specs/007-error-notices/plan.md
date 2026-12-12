@@ -131,13 +131,14 @@ specs/007-error-notices/
 
 ```text
 app/
-├── root.tsx                          # FlashArea はヘッダーの下（Cookie のフラッシュだけ。欄の下に出すキーは除く）、ActionNoticeBar を本文の後に置く
+├── root.tsx                          # ヘッダーの下に FlashArea、本文の後に ActionNoticeBar を置く。ErrorBoundary に通信の形
 ├── lib/
 │   ├── action-failure.ts             # ActionFailure、classifyThrown（TypeError→network、500 以上・ほかの Error→server、リダイレクト・4xx・AbortError→投げ直す）、runServerAction、isFailedActionResult（shouldRevalidate で使う）
 │   ├── action-notice.ts              # 操作と失敗の種類→辞書のキー（noticeKeyFor。純粋）
 │   ├── field-errors.ts               # 欄の誤りの理由→辞書のキー、最初の誤りの欄（純粋）
 │   ├── char-count.ts                 # 残りの文字数（remaining・over。countGraphemes を使う。純粋）
-│   ├── flash.server.ts               # FlashKey に足すキー、欄の下に出すキー（FIELD_FLASH_KEYS）
+│   ├── flash.ts                      # FlashKey・FlashType・許すキー・欄の下に出すキー（FIELD_FLASH_KEYS）。ブラウザでも読む（server から移す）
+│   ├── flash.server.ts               # Cookie の読み書き（キーと型は flash.ts から読む）
 │   ├── favorites-request.server.ts   # readInline を、ログインの確かめの前に呼ぶ（変えるのは呼ぶ順だけ）
 │   ├── plans/rules.ts                # PlanFailure を ActionFailure の別名に
 │   └── auth/
@@ -146,6 +147,7 @@ app/
 │       ├── login-flow.client.ts      # postCredential の戻り値を ok・failure に。onFailure に失敗の種類（network・server）を渡す
 │       └── firebase-client.ts        # getResult の error に network（auth/network-request-failed）
 ├── components/
+│   ├── flash-area.tsx                # root から出す: ヘッダーの下の知らせ（Cookie のフラッシュだけ。FIELD_FLASH_KEYS は除く）
 │   ├── action-notice-bar.tsx         # 新しい部品: 画面の下の帯（文にだけ role、閉じるボタン、ログインの画面へのリンク、scroll-padding-bottom）
 │   ├── action-route-preload.tsx      # 新しい部品: 送り先の経路の情報と JavaScript を先に読む（F5 の ReorderRoutePreload を共通に）
 │   ├── field-error.tsx               # 新しい部品: 欄の下の理由の文（欄が aria-describedby で指す）

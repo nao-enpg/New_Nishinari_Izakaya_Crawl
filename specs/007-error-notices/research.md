@@ -127,7 +127,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 - ハートと名前のその場の編集: 今は `requireUser` が 302 を投げ、`useFetcher` がログインの画面へ移る。`inline=1` のときは、移らずに 401 の JSON を返すように変える。`inline` は本文の中にあるので、**本文を読んでからログインを確かめる**順にする（方法の確かめ → 本文（上限は今のまま。お気に入り 1,024・名前 8,192 バイト）→ ログイン → 番号 → 書く）。`inline` でなければ、今どおり（R-04 の理由付きの）302。名前の更新で行が無いとき（`!updated`）も、`inline` なら 401 にする。
 - 本文を先に読む危険は小さい: CSRF の確かめは React Router より前に入口で行う（`workers/csrf.ts`）。読む上限は今のまま。読んだ値は `inline` だけを使い、ほかは捨てる。
 - 401 の形: お気に入りは `{ favoriteId: null, error: "unauthenticated" }`、名前は `{ error: "unauthenticated" }`（[contracts/http.md](contracts/http.md)）。ハートは押す前の形に戻す。
-- 帯のログインのリンク: ふつうのリンク `/login?locale=<言語>&return_to=<今の画面>`（戻り先は `sanitizeReturnTo` に通る形）。ヘッダーの `LoginButton` は使わない。ログイン中に描いた画面では root の loader の `firebase` が `null` で（ログインしていない環境だけ設定を返す）、401 の後も root を読み直さないので、`LoginButton` は押してもすぐ失敗になるため。ログインの画面に移れば、root を読み直し、ヘッダーもログインしていない形になる。
+- 帯のログインのリンク: ふつうのリンク `/login?locale=<言語>&return_to=<今の画面>`（見た目はボタン。`Button` の `asChild`。spec の「ログインのボタン」はこの見た目のこと）（戻り先は `sanitizeReturnTo` に通る形）。ヘッダーの `LoginButton` は使わない。ログイン中に描いた画面では root の loader の `firebase` が `null` で（ログインしていない環境だけ設定を返す）、401 の後も root を読み直さないので、`LoginButton` は押してもすぐ失敗になるため。ログインの画面に移れば、root を読み直し、ヘッダーもログインしていない形になる。
 
 ### R-06 欄の下の理由と、最初の誤りの欄へのフォーカス（FR-002・FR-003・FR-006・FR-009、Q2）
 
@@ -185,7 +185,7 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 
 - どの理由の文も「何が起きたか」＋「次にできること」の2つで書く（例: 「通信がつながりませんでした。電波の良い所で、もう一度お試しください」）。入力した値・番号は入れない（FR-011）。
 - エラーページは今の形（大きな状態コードの数字、見出し、本文、トップへのリンク。F1 の C-013）のまま。500 の本文（`errors.server_error.body`。今も「サーバーで問題が起きました。しばらくしてから、もう一度お試しください。」）が、帯のサーバーの文と同じ形になるよう、文案で合わせる（キーは今のものを使う）。
-- 画面を移るとき（検索・次の10件・リンク）に電波が無いと、ブラウザの中で loader のデータを取れずにエラーページになり、今は「サーバーで問題が起きました」と出る（洗い出しの 2）。ブラウザの中で描くエラーページ（`ErrorBoundary`）で、通信の失敗（エラーの応答でない `TypeError` で、`navigator.onLine === false` か、文が `fetch` の失敗の決まった文〈Chrome・Safari・Firefox〉のとき。画面のバグの `TypeError` を通信と言わないため）のときは、通信の文（新しいキー `errors.network_error.title`・`body`）を出す。サーバーの描画（最初の表示）では、これまでどおり状態コードで決める。状態コードの数字は出さない（通信の失敗には状態コードが無い）。
+- 画面を移るとき（検索・次の10件・リンク）に電波が無いと、ブラウザの中で loader のデータを取れずにエラーページになり、今は「サーバーで問題が起きました」と出る（洗い出しの 2）。ブラウザの中で描くエラーページ（`ErrorBoundary`）で、通信の失敗（エラーの応答でない `TypeError` で、`navigator.onLine === false` か、文が `fetch` の失敗の決まった文〈Chrome の `Failed to fetch`、Safari の `Load failed`、Firefox の `NetworkError when attempting to fetch resource.`〉のとき。画面のバグの `TypeError` を通信と言わないため）のときは、通信の文（新しいキー `errors.network_error.title`・`body`）を出す。サーバーの描画（最初の表示）では、これまでどおり状態コードで決める。状態コードの数字は出さない（通信の失敗には状態コードが無い）。
 - 文の終わりの「。」は、新しく足す文と、F7 で文を替えるものはすべて付ける（日本語）。替えない文（現行の引き継ぎ）は関門2で Nao が決める。
 - 文案は実装の中で出し、関門2で Nao が承認する（ROADMAP の F7）。
 
