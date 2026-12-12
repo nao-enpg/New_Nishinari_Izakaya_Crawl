@@ -111,7 +111,7 @@ description: "Task list for F6 営業時間と閉業"
   - **実装の前に失敗するもの**（詳細がまだ Compact なので）:
     - 写真の場所（`[data-testid="place-photo"]`）の中に `gmp-place-details` が1つ、`gmp-place-details-compact` が0。`window.__e2eGoogle.placeElementKinds` が `[{ tag: "gmp-place-details", placeId }]`。
     - 部品の直下の子のうち、名前が `gmp-` で始まるもの（偽の箱は除く）が、ちょうど `gmp-place-details-place-request`・`gmp-place-media`・`gmp-place-opening-hours`・`gmp-place-attribution`（`gmp-place-open-now-status`・`gmp-place-rating`・`gmp-place-type`・`gmp-place-price`・`gmp-place-name` が無い）。
-    - 英語の画面で言語を日本語に切り替えると（`e2e/helpers/login.ts` の `reloadedBy` で読み込み直しを待つ）、読み込み直したページで `gmp-place-details` がまた1つ作られる（US1 の6）。部品に渡る言語そのものは、`buildMapsScriptUrl` の単体テスト（F4）に任せる。
+    - 英語の画面で言語を日本語に切り替えると（`e2e/helpers/login.ts` の `reloadedBy` で読み込み直しを待つ）、読み込み直したページで `gmp-place-details` がまた1つ作られる（US1 の6）。部品に渡る言語そのものは、`buildMapsScriptUrl` の単体テスト（F4）に任せる。→ コードのレビュー（T019 の L3）で、偽の読み込み口が受けた言語（`loadLocales`）を記録し、読み直したページで切り替えた後の言語だけであることも確かめる形にした。
   - **実装の前後どちらでも通る守りの確かめ**（失敗を求めない）:
     - `gmp-place-media` に `lightbox-preferred` が無い。部品が `<a>` の中に無い。
     - 写真の場所の中に、自前の枠の div 1つと、`gmp-` で始まる要素とその子孫と、偽の箱（`e2e-place-details` か `e2e-place-photo`）とその中身のほかに要素が無く、文字は偽の箱の中にだけある（US1 の3・4。FR-003・FR-004）。
@@ -122,7 +122,7 @@ description: "Task list for F6 営業時間と閉業"
 ### Implementation for User Story 1
 
 - [X] T010 [US1] 写真の部品に組の名前を足す `app/components/place-photo.tsx`（T007 を通す。contracts/google.md の「写真の部品」）: 属性 `variant?: PlaceVariant`（省けば `"card"`）を足す。`variant === "detail"` のときは、要素を `placeElementSpec("detail")` から作る（`tag` の要素、`orientation` があるときだけ付ける、先頭に `gmp-place-details-place-request`、続けて `children` の順）。**`"card"` のときは、この Phase では今の F4 の子（`CHILD_TAGS`）のまま**（US2 で替える。コメントにそう書く）。画面に入ったときに1回だけ作る・`gmp-error` と読み込みの失敗で代替の画像・効果の依存（`browserKey`・`failed`・`locale`・`placeId`）は今のまま（`variant` も依存に足す）。作る時期の処理（IntersectionObserver・`createdFor`）は `variant` で分けない（分けるのは、作る要素の名前と子だけ）。冒頭のコメントを F6 の決まりに直す。
-  - （Opus の補足、2026-12-12）実装の中で、リンクにしない代替の画像（詳細など）では、`gmp-error` の後も失敗した部品の要素が代替の画像の中に残ることが分かった（F4 から。枠と代替の画像が同じ `div` で、React が使い回すため）。T008 の `photo-error` の確かめに「写真の場所に部品の要素と偽の箱が残らない」を足し、直す前に失敗する（日英 2 件）ことを確かめてから、枠と代替の画像の `key` を分けて直した（FR-005。contracts/google.md の「写真の部品」に書いた）。
+  - （Opus の補足、2026-12-12）実装の中で、リンクにしない代替の画像（詳細など）では、`gmp-error` の後も失敗した部品の要素が代替の画像の中に残ることが分かった（F4 から。枠と代替の画像が同じ `div` で、React が使い回すため）。T008 の `photo-error` の確かめに「写真の場所に部品の要素と偽の箱が残らない」を足し、直す前に失敗する（日英 2 件）ことを確かめてから、枠と代替の画像の `key` を分けて直した（FR-005。contracts/google.md の「写真の部品」に書いた）。同じ不具合は、リンクにしない代替の画像の F5 の旅程表のカードにもあり、この直しで一緒に直った（T019 の L2 で守りの E2E を足した）。
 - [X] T011 [US1] 詳細で詳しい版を使う `app/routes/izakaya.tsx`: `<PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />`。冒頭のコメントに、写真の場所の部品が詳しい版で営業時間を出すこと（F6 の S-02）を足す。T008・T009 と、`e2e/izakaya-detail.spec.ts` の残り（`fail`・`photo-error` など）と、詳細を撮る `e2e/contrast.spec.ts` を通す。
 
 **Checkpoint**: 詳細の E2E（日英）が通る。カードの画面はまだ F4 のまま
@@ -166,7 +166,14 @@ description: "Task list for F6 営業時間と閉業"
 - [X] T017 `specs/006-opening-hours/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
   - （2026-12-12）1（検査）・3（E2E。Phase ごと）・4（本番のビルドの検査）・5（撮影）は、上のとおり通った。2 は `pnpm dev` で、一覧・詳細（日英）が 200 で、キーが無いのでサーバーの描画に `gmp-` の要素が無いことを確かめた。食い違いは無かった。
 - [ ] T018 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）: `docs/STATUS.md` の P4 の行の F6 と「今すぐできる」、`ROADMAP.md` の F6 の行（「取り方は F6 の plan で比べる」を、決まった方式に）。
-- [ ] T019 Opus のサブエージェントに、コードの独立したレビューを頼む（写真の部品の作る時期と回数〈課金〉と、作る時期の処理を `variant` で分けていないこと、子の組と F4 の決まり〈店名・リンク・拡大・重ねない〉、帰属、偽の Google の混入〈staging・本番のビルド〉、ブラウザの保存、ログに出す値、テストが実装の前に失敗したこと）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T019 Opus のサブエージェントに、コードの独立したレビューを頼む（写真の部品の作る時期と回数〈課金〉と、作る時期の処理を `variant` で分けていないこと、子の組と F4 の決まり〈店名・リンク・拡大・重ねない〉、帰属、偽の Google の混入〈staging・本番のビルド〉、ブラウザの保存、ログに出す値、テストが実装の前に失敗したこと）。指摘を直す（直したことを、この文書の最後に足す）。
+  - （2026-12-12）レビューの結果は高 0・中 0・低 5。全部を直した。
+    - L1: `e2e/opening-hours.spec.ts` の photo-error・fail の確かめに、タグが出ることを足した。
+    - L2: key を分けた直しは、F5 の旅程表のカード（`plan-card.tsx`・`plan-item-card.tsx`。代替の画像をリンクにしない）にも効いていた。旅程表一覧の photo-error で、カードの写真の場所に部品の要素と偽の箱が残らない守りの E2E（日英）を足した。key を外すと失敗する（3件残る）ことを確かめた。契約と T010 の補足にも書いた。
+    - L3: 偽の読み込み口が受けた言語を `window.__e2eGoogle.loadLocales` に記録し、言語の切り替えの E2E で、読み直したページの言語が切り替えた後の言語だけであることを確かめる（契約の「E2E の差し替え」に足した）。
+    - L4: 作った後に `variant` が変わっても作り直さないこと（どの画面も決まった値を渡す）を、`place-photo.tsx` のコメントに書いた。
+    - L5: `place-elements.ts` の組を `Object.freeze` で凍らせた。
+    - 確かめて問題が無かった観点: 作る時期と回数（`variant` で分けていない。key の直しで課金は増えない）、子の組と F4 の決まり、帰属、偽の Google がビルドに入らないこと（alias は e2e だけ。`place-elements` は型だけ読む）、保存とログ、テストが実装の前に失敗すること（各コミットの直前のコードで確かめた）、守りの確かめが空振りしないこと。
 - [ ] T020 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T021 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T022 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。

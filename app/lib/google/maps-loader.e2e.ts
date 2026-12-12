@@ -42,10 +42,12 @@ interface E2eGoogleRecord {
   placeElements: string[];
   /** 作った UI Kit の部品の種類と place_id。作った順（F6） */
   placeElementKinds: { tag: PlaceElementTag; placeId: string }[];
+  /** loadGoogleLibraries に渡された言語。呼んだ順（F6。言語を切り替えた後に、部品と地図に表示中の言語が渡ることを E2E で確かめる） */
+  loadLocales: string[];
 }
 
 function createRecord(): E2eGoogleRecord {
-  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [], placeElementKinds: [] };
+  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [], placeElementKinds: [], loadLocales: [] };
 }
 
 // ページごとに作り直す（ページを読み直せば 0 から数える）。サーバーの描画では window が無いので作らない
@@ -264,10 +266,11 @@ function loadScript(): Promise<void> {
 }
 
 /** 本物と同じ名前・同じ型。Google に通信せず、偽の名前空間を置いて、要るライブラリを「読み込む」 */
-export const loadGoogleLibraries: typeof RealLoadGoogleLibraries = async (_options, libraries) => {
+export const loadGoogleLibraries: typeof RealLoadGoogleLibraries = async (options, libraries) => {
   if (typeof window === "undefined" || typeof document === "undefined") {
     throw new Error("Maps JavaScript API はブラウザだけで読み込む");
   }
+  record.loadLocales.push(options.locale);
   await loadScript();
   const maps = window.google?.maps;
   if (!maps) throw new Error("Maps JavaScript API が使える状態にならなかった");

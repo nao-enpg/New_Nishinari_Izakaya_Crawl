@@ -32,7 +32,7 @@ F4 の [specs/004-izakaya/contracts/google.md](../../004-izakaya/contracts/googl
 
 - F4 の `gmp-place-rating`・`gmp-place-type`・`gmp-place-price` を外す（C-003 の (5)）。詳細には `gmp-place-open-now-status` を入れない（P2。今が営業中かどうかは、営業時間の部品が出すものに任せる）。
 - 次のことは、どちらの組も F4 のまま: `gmp-place-name` を入れない・`lightbox-preferred` を付けない・`<a>` で囲まない・上に何も重ねない・枠が画面に入ったときに1回だけ作る・`key={placeId}` で作り直す・効果の依存に `locale` を入れる・サーバーの描画は最小 180px の空の枠（キーと `gmp-` で始まる要素を出さない）・代替の画像に替える条件（設定が無い、`placeId` が null、読み込みの `reject`、要素の `gmp-error`）。
-- 代替の画像に替わるときは、枠ごと作り直し、失敗した部品の要素を写真の場所に残さない（枠と代替の画像の `key` を分ける。F6 の実装で、詳細〈リンクにしない代替の画像〉では、F4 から、`gmp-error` の後も部品の要素が代替の画像の中に残っていたのを見つけて直した。FR-005）。
+- 代替の画像に替わるときは、枠ごと作り直し、失敗した部品の要素を写真の場所に残さない（枠と代替の画像の `key` を分ける。F6 の実装で、リンクにしない代替の画像〈居酒屋の詳細と、F5 の旅程表のカード〉では、F4・F5 から、`gmp-error` の後も部品の要素が代替の画像の中に残っていたのを見つけて直した。FR-005）。
 - 詳細で部品が表示できないときは、写真と営業時間が一緒に代替の画像になる（FR-005 の「写真の部品ごと表示できないとき」。知らせは出さない）。
 - 幅は今の詳細の列（最大 672px）のまま（試作で Nao がこの幅で見て選んだ。research.md の R-06）。
 
@@ -46,6 +46,7 @@ F4 の [specs/004-izakaya/contracts/google.md](../../004-izakaya/contracts/googl
 {
   // …F4 の項目はそのまま
   placeElementKinds: { tag: "gmp-place-details-compact" | "gmp-place-details"; placeId: string }[]; // 作った順
+  loadLocales: string[]; // loadGoogleLibraries に渡された言語（呼んだ順。コードのレビューの L3 で足した）
 }
 ```
 

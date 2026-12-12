@@ -38,16 +38,17 @@ export const PLACE_CHILDREN_ALLOWED: Record<PlaceElementTag, readonly PlaceChild
   "gmp-place-details": ["gmp-place-media", "gmp-place-open-now-status", "gmp-place-opening-hours", "gmp-place-attribution"],
 };
 
-const CARD: PlaceElementSpec = {
+// 呼ぶ側が誤って書き換えても、ほかの部品に広がらないように凍らせる
+const CARD: PlaceElementSpec = Object.freeze({
   tag: "gmp-place-details-compact",
   orientation: "vertical",
-  children: ["gmp-place-media", "gmp-place-open-now-status", "gmp-place-attribution"],
-};
+  children: Object.freeze(["gmp-place-media", "gmp-place-open-now-status", "gmp-place-attribution"] as const),
+});
 
-const DETAIL: PlaceElementSpec = {
+const DETAIL: PlaceElementSpec = Object.freeze({
   tag: "gmp-place-details",
-  children: ["gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"],
-};
+  children: Object.freeze(["gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"] as const),
+});
 
 /** 組の名前から、部品の作りを返す（card: 写真・営業中かどうか・帰属／detail: 写真・曜日ごとの営業時間・帰属） */
 export function placeElementSpec(variant: PlaceVariant): PlaceElementSpec {

@@ -50,7 +50,7 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
   const locale = useLocale();
   const [failed, setFailed] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
-  // 要素を作った店（place_id）。同じ店では作り直さない
+  // 要素を作った店（place_id）。同じ店では作り直さない。作った後に variant が変わっても作り直さない（どの画面も variant を決まった値で渡す）
   const createdFor = useRef<string | null>(null);
   // 設定の値そのものを依存にする（親の描き直しで maps の入れ物が替わっても、効果を回し直さない）
   const browserKey = maps?.browserKey ?? null;
@@ -97,7 +97,7 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
 
   if (fallback) {
     // key を枠（"frame"）と分ける。同じ div のままだと React が枠の要素を使い回し、gmp-error の後に、失敗した部品の要素が
-    // 代替の画像の中に残る（部品は React の外で枠に入れるため）。key が違えば、枠ごと捨てて代替の画像を作り直す（F6。FR-005）
+    // 代替の画像の中に残る（部品は React の外で枠に入れるため。リンクにしない代替の画像〈居酒屋の詳細と、旅程表のカード〉で起きていた）。key が違えば、枠ごと捨てて代替の画像を作り直す（F6。FR-005）
     const image = (
       <div
         key="fallback"

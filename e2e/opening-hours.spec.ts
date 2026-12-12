@@ -18,6 +18,12 @@ const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: s
 };
 
 const shop = SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === WITH_DESCRIPTION_ID)!;
+/** 店のタグの名前（表示順。e2e/izakaya-detail.spec.ts の tagNamesOf と同じ並べ方） */
+const TAG_NAMES = SYNTHETIC_SEED_DATASET.izakayaTags
+  .filter((t) => t.izakayaId === WITH_DESCRIPTION_ID)
+  .map((t) => SYNTHETIC_SEED_DATASET.tags.find((tag) => tag.id === t.tagId)!)
+  .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+  .map((tag) => tag.name);
 const PLACE_ID = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === WITH_DESCRIPTION_ID)!.placeId!;
 
 /** 詳細の写真の場所の部品の、直下の子の名前（gmp- で始まるもの）。偽の箱は gmp- で始まらないので除かれる */
@@ -32,6 +38,10 @@ async function openDetail(page: Page, locale: Locale): Promise<void> {
 const photo = (page: Page) => page.getByTestId("place-photo");
 
 type Kinds = { tag: string; placeId: string }[];
+/** 偽の読み込み口に渡された言語（呼んだ順。ページごとに0から） */
+function loadLocales(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __e2eGoogle: { loadLocales: string[] } }).__e2eGoogle.loadLocales.slice());
+}
 function placeElementKinds(page: Page): Promise<Kinds> {
   return page.evaluate(() => (window as unknown as { __e2eGoogle: { placeElementKinds: Kinds } }).__e2eGoogle.placeElementKinds.slice());
 }
@@ -126,6 +136,8 @@ for (const locale of ["ja", "en"] as const) {
         await expect(photo(page).getByTestId("e2e-place-details")).toHaveCount(0);
         // 店名・タグ・3つのボタン・紹介文は、そのまま出る
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(shop.name);
+        expect(TAG_NAMES.length).toBeGreaterThan(0);
+        await expect(page.getByRole("main").getByRole("list").getByRole("listitem")).toHaveText(TAG_NAMES);
         await expect(page.getByTestId("shop-description")).toHaveText(shop.description!);
         for (const name of [TEXTS[locale].googleMap, TEXTS[locale].directions, TEXTS[locale].youtube]) {
           await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
@@ -154,6 +166,10 @@ test.describe("言語の切り替え（US1 の6）", () => {
       // 読み直したページの記録（ページごとに0から数える）に、詳しい版が1件
       await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
       expect(await placeElementKinds(page)).toEqual([{ tag: "gmp-place-details", placeId: PLACE_ID }]);
+      // 読み直したページで、読み込み口に渡る言語が、切り替えた後の言語だけ（部品は表示中の言語で出る）
+      const locales = await loadLocales(page);
+      expect(locales.length).toBeGreaterThan(0);
+      expect(locales.filter((value) => value !== to)).toEqual([]);
     });
   }
 });
@@ -234,4 +250,21 @@ for (const locale of ["ja", "en"] as const) {
       });
     });
   }
+}
+
+// 代替の画像に替わるとき、リンクにしない代替の画像のカード（旅程表のカード。app/components/plan-card.tsx は href を渡さない）でも、
+// 失敗した部品の要素を写真の場所に残さない（F6 で直した。詳細は「詳細の写真の場所」の photo-error の確かめ。FR-005）
+for (const locale of ["ja", "en"] as const) {
+  test(`[守りの確かめ] 旅程表一覧（${locale}）で e2e.google=photo-error のとき、カードの写真の場所に部品の要素と偽の箱が残らない`, async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem("e2e.google", "photo-error"));
+    const response = await open(page, "/plans", { locale });
+    expect(response?.status()).toBe(200);
+    await waitForHydration(page);
+    // 画面に入った部品が作られ、gmp-error を受けて代替の画像に替わるのを待つ
+    await expect.poll(async () => (await placeElementKinds(page)).length).toBeGreaterThan(0);
+    // 店の無い旅程表のカードも代替の画像なので、数は比べない（部品を作った枠が代替の画像に替わったことは、下の0件で見る）
+    await expect(page.getByTestId("place-photo").getByRole("img", { name: TEXTS[locale].photoAlt }).first()).toBeVisible();
+    await expect(page.locator('[data-testid="place-photo"] gmp-place-details-compact')).toHaveCount(0);
+    await expect(page.locator('[data-testid="place-photo"] [data-testid="e2e-place-photo"]')).toHaveCount(0);
+  });
 }
