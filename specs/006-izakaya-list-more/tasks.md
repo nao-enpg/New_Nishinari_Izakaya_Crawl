@@ -177,7 +177,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T015 [US3] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US3 の 1〜3、FR-009・FR-010。偽の地図は F4 の `e2e/map.spec.ts` の形）:
+- [X] T015 [US3] E2E を足す `e2e/izakaya-list-more.spec.ts`（spec の US3 の 1〜3、FR-009・FR-010。偽の地図は F4 の `e2e/map.spec.ts` の形）:
   - 10件の一覧で地図を開くと、座標のある載せている店すべてのピン（`shown` によらない）。押して20件にしても、ピンを立て直さない（押す前に `[data-testid="e2e-marker"]` の要素に JS の印を付け、押した後も同じ要素が残っていること。`e2e/izakayas.spec.ts` の写真の印と同じ形。偽の地図〈`app/lib/google/maps-loader.e2e.ts`〉は変えない）。
   - `shown` なし（10件）で「現在地から近い10件」を押すと、最初の10件に入っていない店（14〜18 のどれか）を含む、全店から近い順の10件が出る。
   - `shown=20` で「現在地から近い10件」を押すと、ボタンと件数の文が無い、ピンはその10件。

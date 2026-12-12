@@ -7,9 +7,13 @@
 // - 店名・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに店の値を書かない）
 // - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（e2e/helpers/login.ts の waitForHydration）
 // - 合成のユーザー1のお気に入りと旅程表は変えない。ハートと旅程表の「追加」は、uniqueGoogleSub の新しい人でログインして確かめる
-// - US3（地図と近い10件）・US4（計測と canonical）は、後の Phase でこのファイルに足す
-import type { Browser, Page, Request } from "@playwright/test";
+// US3（受け入れシナリオ 1〜3。FR-009・FR-010、contracts/screens.md の「地図のピン」、research.md R-02、tasks.md T015）: 地図のピンは
+// 出している件数によらず全店（押しても立て直さない）、近い10件は全店から選び、「戻る」で shown の件数に戻る。
+// - 現在地は合成の座標（NEARBY_POSITION）。Playwright の context.setGeolocation で渡す（F4 の e2e/nearby.spec.ts と同じ形）
+// - US4（計測と canonical）は、後の Phase で e2e/head-and-analytics.spec.ts に足す
+import type { Browser, BrowserContext, Page, Request } from "@playwright/test";
 
+import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
@@ -758,5 +762,203 @@ test.describe("JavaScript を止めた一覧（US2 の 5、FR-004、contracts/sc
     } finally {
       await context.close();
     }
+  });
+});
+
+// ---- US3: 地図のピンと近い10件は、出している件数に左右されない --------------------------------------
+
+/** US3 で使う一覧の文言（日本語。F4 の e2e/nearby.spec.ts と同じ） */
+const NEARBY_TEXT = "現在地から近い10件を表示";
+
+/** 合成の現在地（実在の場所ではない。F4 の e2e/nearby.spec.ts の POSITION と同じ架空の点） */
+const NEARBY_POSITION = { lat: 34.64567, lng: 135.49876 };
+
+/** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。F4 の FR-019。合成データでは 19〜28 も座標が無い） */
+const hasValidLocation = (id: number): boolean => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)?.location;
+  return location !== null && location !== undefined && location.age !== "over30";
+};
+const markerIds = (ids: number[]): number[] => ids.filter(hasValidLocation);
+const locationOf = (id: number): { lat: number; lng: number } => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.location!;
+  return { lat: location.lat, lng: location.lng };
+};
+/** 条件に合う店（表示順の番号）から、合成の現在地に近い順に 10 件の番号を選ぶ（単体テスト済みの selectNearest） */
+const nearestIds = (ids: number[]): number[] =>
+  selectNearest(
+    markerIds(ids).map((id) => ({ id, location: locationOf(id) })),
+    NEARBY_POSITION,
+    10,
+  ).map((shop) => shop.id);
+/** 偽の Google が記録するピンの形（名前順にそろえる） */
+const expectedMarkers = (ids: number[]) =>
+  markerIds(ids)
+    .map((id) => ({ title: nameOf(id), ...locationOf(id) }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+/** 全店のピン（座標のある載せている店）のうち、最初の10件のカードに無い店（合成データでは 14〜18） */
+const PINS_OUTSIDE_FIRST_10 = markerIds(LISTED_IDS).filter((id) => !FIRST_10.includes(id));
+/** 全店から選んだ近い10件 */
+const NEAREST_ALL = nearestIds(LISTED_IDS);
+
+type E2eGoogleMaps = { maps: number; markers: { title: string; lat: number; lng: number }[] };
+
+/** 偽の Google の記録（地図とピン）のコピー */
+function googleMaps(page: Page): Promise<E2eGoogleMaps> {
+  return page.evaluate(() => JSON.parse(JSON.stringify((window as unknown as { __e2eGoogle: E2eGoogleMaps }).__e2eGoogle)) as E2eGoogleMaps);
+}
+
+const mapFrame = (page: Page) => page.getByTestId("map");
+const nearbyButton = (page: Page) => page.getByRole("button", { name: NEARBY_TEXT, exact: true });
+/** 偽の地図のピン（偽の AdvancedMarkerElement の中のボタン） */
+const pinButtons = (page: Page) => mapFrame(page).locator('[data-testid="e2e-marker"]');
+
+/** 地図を開き、地図が1つできるまで待つ */
+async function openMap(page: Page): Promise<void> {
+  await page.getByRole("button", { name: LIST_TEXTS.showMap, exact: true }).click();
+  await expect.poll(async () => (await googleMaps(page)).maps).toBe(1);
+}
+
+/** 立っているピンが、その店の分（有効な座標のある店だけ）に合うまで待つ */
+async function expectMarkers(page: Page, ids: number[]): Promise<void> {
+  await expect.poll(async () => [...(await googleMaps(page)).markers].sort((a, b) => a.title.localeCompare(b.title))).toEqual(expectedMarkers(ids));
+}
+
+/** 位置情報の権限を与え、合成の現在地にする */
+async function allowGeolocation(context: BrowserContext): Promise<void> {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: NEARBY_POSITION.lat, longitude: NEARBY_POSITION.lng });
+}
+
+/** ピンの要素（とその地図の要素）に JS の印を付ける（立て直されたら、新しい要素には印が無い） */
+async function markPins(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const pins = document.querySelectorAll('[data-testid="map"] [data-testid="e2e-marker"]');
+    for (const pin of pins) (pin as unknown as { __pin?: number }).__pin = 1;
+    (document.querySelector('[data-testid="map"]') as unknown as { __pin?: number }).__pin = 1;
+    return pins.length;
+  });
+}
+
+/** 今あるピンの要素のうち、印の残っている数と、全部の数。地図の要素の印も返す */
+function pinMarks(page: Page): Promise<{ marked: number; total: number; map: number | undefined }> {
+  return page.evaluate(() => {
+    const pins = [...document.querySelectorAll('[data-testid="map"] [data-testid="e2e-marker"]')];
+    return {
+      marked: pins.filter((pin) => (pin as unknown as { __pin?: number }).__pin === 1).length,
+      total: pins.length,
+      map: (document.querySelector('[data-testid="map"]') as unknown as { __pin?: number } | null)?.__pin,
+    };
+  });
+}
+
+test.describe("US3 の前提（data-model.md の 6）", () => {
+  test("座標のある載せている店は 1・2・4・9〜18。最初の10件のカードに無いピンがあり（14〜18）、全店から選んだ近い10件にも最初の10件の外の店が入る", () => {
+    expect(markerIds(LISTED_IDS)).toEqual([1, 2, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(PINS_OUTSIDE_FIRST_10).toEqual([14, 15, 16, 17, 18]);
+    expect(NEAREST_ALL).toHaveLength(10);
+    const outside = NEAREST_ALL.filter((id) => !FIRST_10.includes(id));
+    expect(outside.length).toBeGreaterThan(0);
+    expect(outside.every((id) => PINS_OUTSIDE_FIRST_10.includes(id))).toBe(true);
+  });
+});
+
+test.describe("地図のピンは、出している件数によらず全店（US3 の 1、FR-009、contracts/screens.md の「地図のピン」）", () => {
+  test("10件の一覧で地図を開くと、座標のある載せている店すべてのピン（カードに無い 14〜18 も）。押して20件・25件にしても、ピンを立て直さず、地図は開いたまま", async ({ page }) => {
+    await openList(page);
+    await expectCards(page, FIRST_10);
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+    // カードに出ていない店のピンもある
+    for (const id of PINS_OUTSIDE_FIRST_10) await expect(mapFrame(page).getByRole("button", { name: nameOf(id), exact: true })).toHaveCount(1);
+    await expect(pinButtons(page)).toHaveCount(markerIds(LISTED_IDS).length);
+    const pinCount = await markPins(page);
+    expect(pinCount).toBe(markerIds(LISTED_IDS).length);
+
+    // 押して20件。フォーカスが移る（一覧の部品の効果が流れた）のを待ってから、ピンの要素を比べる
+    await moreButton(page, TEXTS.ja.showMore).click();
+    await expectCards(page, FIRST_20);
+    await expect(headingLinkOf(page, NEXT_10[0]!)).toBeFocused();
+    await expectMarkers(page, LISTED_IDS);
+    expect(await pinMarks(page)).toEqual({ marked: pinCount, total: pinCount, map: 1 });
+    await expect(mapFrame(page)).toBeVisible();
+    expect((await googleMaps(page)).maps).toBe(1);
+
+    // もう一度押して全店。ピンはそのまま
+    await moreButton(page, TEXTS.ja.showRemaining(LAST.length)).click();
+    await expectCards(page, LISTED_IDS);
+    await expect(headingLinkOf(page, LAST[0]!)).toBeFocused();
+    await expectMarkers(page, LISTED_IDS);
+    expect(await pinMarks(page)).toEqual({ marked: pinCount, total: pinCount, map: 1 });
+    await expect(mapFrame(page)).toBeVisible();
+    expect((await googleMaps(page)).maps).toBe(1);
+  });
+
+  for (const shown of ["20", "30"] as const) {
+    test(`shown=${shown} で開いて地図を開いても、ピンは全店の分`, async ({ page }) => {
+      await openList(page, `/izakayas?locale=ja&shown=${shown}`);
+      await expectCards(page, shown === "20" ? FIRST_20 : LISTED_IDS);
+      await openMap(page);
+      await expectMarkers(page, LISTED_IDS);
+    });
+  }
+});
+
+test.describe("近い10件は、出している件数によらず全店から選ぶ（US3 の 2・3、FR-010）", () => {
+  for (const start of [
+    { label: "shown なし（10件）", path: "/izakayas?locale=ja", before: FIRST_10 },
+    { label: "shown=20 で開いた一覧（20件）", path: "/izakayas?locale=ja&shown=20", before: FIRST_20 },
+  ]) {
+    test(`${start.label}で押すと、最初の10件の外の店も含む全店からの近い10件。ボタンと件数の文は出ない。「戻る」で元の件数に戻る`, async ({ page, context }) => {
+      await allowGeolocation(context);
+      await openList(page, start.path);
+      await expectCards(page, start.before);
+      await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(start.before.length, TOTAL));
+
+      await nearbyButton(page).click();
+      await expectCards(page, NEAREST_ALL);
+      // 最初の10件のカードに無かった店（14〜18 のどれか）も入る
+      expect(NEAREST_ALL.some((id) => PINS_OUTSIDE_FIRST_10.includes(id))).toBe(true);
+      await expect(shownCount(page)).toHaveCount(0);
+      await expect(anyMoreButton(page)).toHaveCount(0);
+      // URL は変わらない（shown も残る）
+      const url = new URL(page.url());
+      expect(url.pathname + url.search).toBe(start.path);
+
+      await page.goBack();
+      await expect(page).toHaveURL((after) => after.pathname + after.search === start.path);
+      await expectCards(page, start.before);
+      await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(start.before.length, TOTAL));
+      await expect(anyMoreButton(page)).toHaveCount(1);
+    });
+  }
+
+  test("押して20件にし、地図を開いてから近い10件を押すと、ピンはその10件。「戻る」で shown=20 の20件と、全店のピンに戻る（地図は1つのまま）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    await moreButton(page, TEXTS.ja.showMore).click();
+    await expectCards(page, FIRST_20);
+    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await openMap(page);
+    await expectMarkers(page, LISTED_IDS);
+
+    await nearbyButton(page).click();
+    await expectCards(page, NEAREST_ALL);
+    await expect(shownCount(page)).toHaveCount(0);
+    await expect(anyMoreButton(page)).toHaveCount(0);
+    await expectMarkers(page, NEAREST_ALL);
+    expect((await googleMaps(page)).markers).toHaveLength(10);
+    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(mapFrame(page)).toBeVisible();
+    expect((await googleMaps(page)).maps).toBe(1);
+
+    // 「戻る」: 近い10件を出す前の、shown=20 の一覧（押した移動は履歴を置き換えたので、ひとつ前が20件の項目）
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expectCards(page, FIRST_20);
+    await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
+    await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toBeVisible();
+    await expectMarkers(page, LISTED_IDS);
+    expect((await googleMaps(page)).maps).toBe(1);
   });
 });
