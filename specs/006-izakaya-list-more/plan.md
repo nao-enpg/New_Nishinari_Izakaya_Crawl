@@ -135,7 +135,7 @@ app/
 └── lib/
     ├── izakaya-search.ts             # parseShown・withShown・withoutShown・izakayasMoreHref（純粋な関数）
     ├── analytics-location.ts         # shouldSendPageView（純粋な関数。R-06）
-    ├── izakaya-list-more.ts          # 出す件数・次の件数・ボタンの文言の種類・件数の文を出すか（純粋な関数）
+    ├── izakaya-list-more.ts          # 出す件数・次の件数・残りの件数・ボタンと件数の文を出すか（純粋な関数。文言は部品が remaining で選ぶ）
     └── meta.ts                       # canonical と og:url から shown を除く（R-07）
 
 scripts/seed/synthetic.ts             # SYNTHETIC_SEED_DATASET・SYNTHETIC_SEED_EXTRAS に載せている店を10店（S-02）

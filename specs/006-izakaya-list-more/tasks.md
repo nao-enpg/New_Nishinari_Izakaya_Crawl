@@ -71,7 +71,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 **Purpose**: 始める前の検査が通ることを確かめる。
 
-- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/006-izakaya-list-more"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
+- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/006-izakaya-list-more"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
 
 ---
 
@@ -83,8 +83,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T002 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`（data-model.md の 6）: 載せている店が 25、番号 19〜28 が載せている店で座標とタグが無いこと、座標のある載せている店の数とタグごとの件数が今と同じこと。「新しい店はどれも fresh」を、座標のある 9〜18 に絞る。`SYNTHETIC_DATASET`・`SYNTHETIC_IZAKAYA_EXTRAS` の件数のテストは変えない。
-- [ ] T003 [P] 決まりの関数の単体テスト（FR-002・FR-005・FR-008・FR-015） `test/izakaya-search.test.ts`（足す）と `test/izakaya-list-more.test.ts`（新しい）:
+- [X] T002 [P] 合成データのテストを直す `scripts/seed/test/synthetic.test.ts`（data-model.md の 6）: 載せている店が 25、番号 19〜28 が載せている店で座標とタグが無いこと、座標のある載せている店の数とタグごとの件数が今と同じこと。「新しい店はどれも fresh」を、座標のある 9〜18 に絞る。`SYNTHETIC_DATASET`・`SYNTHETIC_IZAKAYA_EXTRAS` の件数のテストは変えない。
+- [X] T003 [P] 決まりの関数の単体テスト（FR-002・FR-005・FR-008・FR-015） `test/izakaya-search.test.ts`（足す）と `test/izakaya-list-more.test.ts`（新しい）:
   - `parseShown`: 無い・`abc`・`0`・`-1`・`1e3`・`010`・10 桁・`5`・`10`・`11`・`15`・`20`・複数（最後の値）・`%31%30`（data-model.md の 1、spec の Edge Cases）。
   - `withoutShown`・`withShown`・`izakayasMoreHref`: `shown` だけが変わり、ほかのクエリは元の文字と順のまま。言語の指定なし（`""`）、旧サイトの `utf8=%E2%9C%93&commit=…`、`q%5Bname_cont%5D=+a+`、空の `q%5Btags_id_all%5D%5B%5D=`、`shown` が2つ、`shown` のキーを %-エンコードしたもの（`sh%6Fwn`）。
   - `izakayasHref`: 検索・検索解除・タグ・絞り込み解除の出力に `shown` が無い（今の URL に `shown` があっても。FR-008・FR-015）。
@@ -92,10 +92,10 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### 実装
 
-- [ ] T003a [P] loader を呼ばない条件の単体テスト `test/izakayas-revalidate.test.ts`（新しい。`test/plans-revalidate.test.ts` の形。FR-015）: `shown` だけが変わった送信の無い移動で、`defaultShouldRevalidate: false` のとき、root と一覧の `shouldRevalidate` がどちらも `false` を返す（S-01。経路の関数は変えないので、今のコードで通るはず。通らなければ止めて報告する）。
-- [ ] T004 合成データを足す `scripts/seed/synthetic.ts`（data-model.md の 6）: `SYNTHETIC_SEED_DATASET.izakayas` に番号 19〜28、`SYNTHETIC_SEED_EXTRAS` に同じ10店（`placeId(n)`・`hidden: false`・`location: null`）。店名は、店名検索のテストの語（data-model.md の 6）に当たらないもの。注（`SYNTHETIC_SEED_EXTRAS` の説明など）を直す。T002 が通ることを確かめる。
-- [ ] T005 合成データの並びを直に持つ単体テストを直す `test/izakayas-route.test.ts`・`test/db/izakaya-list.test.ts`（番号 1〜18 の並び。research.md R-10）。`pnpm test` が通ることを確かめる。
-- [ ] T006 決まりの関数を作る `app/lib/izakaya-search.ts`（`parseShown`・`withoutShown`・`withShown`・`izakayasMoreHref`）と `app/lib/izakaya-list-more.ts`（`listMoreState`）。`parseIzakayaSearch`・`izakayasHref` は変えない。T003 が通ることを確かめる。
+- [X] T003a [P] loader を呼ばない条件の単体テスト `test/izakayas-revalidate.test.ts`（新しい。`test/plans-revalidate.test.ts` の形。FR-015）: `shown` だけが変わった送信の無い移動で、`defaultShouldRevalidate: false` のとき、root と一覧の `shouldRevalidate` がどちらも `false` を返す（S-01。経路の関数は変えないので、今のコードで通るはず。通らなければ止めて報告する）。
+- [X] T004 合成データを足す `scripts/seed/synthetic.ts`（data-model.md の 6）: `SYNTHETIC_SEED_DATASET.izakayas` に番号 19〜28、`SYNTHETIC_SEED_EXTRAS` に同じ10店（`placeId(n)`・`hidden: false`・`location: null`）。店名は、店名検索のテストの語（data-model.md の 6）に当たらないもの。注（`SYNTHETIC_SEED_EXTRAS` の説明など）を直す。T002 が通ることを確かめる。
+- [X] T005 合成データの並びを直に持つ単体テストを直す `test/izakayas-route.test.ts`・`test/db/izakaya-list.test.ts`（番号 1〜18 の並び。research.md R-10）。`pnpm test` が通ることを確かめる。
+- [X] T006 決まりの関数を作る `app/lib/izakaya-search.ts`（`parseShown`・`withoutShown`・`withShown`・`izakayasMoreHref`）と `app/lib/izakaya-list-more.ts`（`listMoreState`）。`parseIzakayaSearch`・`izakayasHref` は変えない。T003 が通ることを確かめる。
 
 **Checkpoint**: 合成データと決まりの関数がそろった。画面はまだ変わらない（既にある E2E は通るまま）。
 

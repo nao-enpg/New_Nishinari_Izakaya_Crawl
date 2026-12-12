@@ -1,8 +1,21 @@
 // 一覧の検索のパラメータと URL（app/lib/izakaya-search.ts。specs/004-izakaya の research.md R-01・S-09、data-model.md の 2、contracts/http.md「一覧の画面の中の移動」）。
 // 読むのは locale・q[name_cont]（最後の値）・q[tags_id_all][] だけ。合成の値だけを使う。
+// F8（specs/006-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05、spec の FR-005・FR-008・FR-015 と Edge Cases）の
+// 出す件数 shown の読み方と、shown だけを置き換える URL の作りも、ここで確かめる。
 import { describe, expect, it } from "vitest";
 
-import { izakayasHref, likePattern, parseId, parseIzakayaSearch, toggleTag } from "../app/lib/izakaya-search";
+import {
+  izakayasHref,
+  izakayasMoreHref,
+  type IzakayaQuery,
+  likePattern,
+  parseId,
+  parseIzakayaSearch,
+  parseShown,
+  toggleTag,
+  withoutShown,
+  withShown,
+} from "../app/lib/izakaya-search";
 
 function parse(query: string) {
   return parseIzakayaSearch(new URLSearchParams(query));
@@ -254,5 +267,192 @@ describe("izakayasHref", () => {
     expect(toggled.get(NAME)).toBe("abc");
     expect(toggled.getAll(TAG)).toEqual(["1", "2", "3"]);
     expect(toggled.get("locale")).toBe("en");
+  });
+});
+
+// ---- F8: 出す件数 shown（data-model.md の 1・2、research.md R-01） ----
+
+describe("parseShown（F8。FR-005、spec の Edge Cases）", () => {
+  function shown(query: string): number {
+    return parseShown(new URLSearchParams(query));
+  }
+
+  it("無いときは 10", () => {
+    expect(shown("")).toBe(10);
+    expect(shown("locale=ja&q%5Bname_cont%5D=abc")).toBe(10);
+  });
+
+  it.each(["abc", "0", "-1", "-10", "1e3", "1e2", "010", "1234567890", "", " 10", "10 ", "+10", "1.0", "１０", "10abc"])(
+    "形に合わない %j は 10",
+    (value) => {
+      expect(parseShown(params([["shown", value]]))).toBe(10);
+    },
+  );
+
+  it.each([
+    ["1", 10],
+    ["5", 10],
+    ["9", 10],
+    ["10", 10],
+    ["11", 20],
+    ["15", 20],
+    ["20", 20],
+    ["25", 30],
+    ["200", 200],
+    ["123456789", 123456790],
+  ])("%s は %d（10 未満は 10、10 の倍数でなければ切り上げ）", (value, expected) => {
+    expect(parseShown(params([["shown", value]]))).toBe(expected);
+  });
+
+  it("9 桁までは通す（全件より多くてよい。表示で全件に切る）", () => {
+    expect(shown("shown=999999990")).toBe(999999990);
+  });
+
+  it("複数あれば最後の値", () => {
+    expect(shown("shown=30&shown=20")).toBe(20);
+    expect(shown("shown=abc&shown=30")).toBe(30);
+    // 最後の値が形に合わなければ、前の値があっても 10
+    expect(shown("shown=30&shown=abc")).toBe(10);
+  });
+
+  it("%-エンコードした値とキーも、読み戻した値で読む", () => {
+    expect(shown("shown=%31%30")).toBe(10);
+    expect(shown("shown=%32%35")).toBe(30);
+    expect(shown("sh%6Fwn=20")).toBe(20);
+  });
+
+  it("ほかのキー（shownx・q[shown]）は読まない", () => {
+    expect(shown("shownx=30&q%5Bshown%5D=30")).toBe(10);
+  });
+});
+
+// ---- F8: shown だけを置き換える URL（data-model.md の 2、research.md R-05、FR-004・FR-008） ----
+
+/** 旧サイトの検索のフォームが作っていた形の URL（utf8 と commit が付く） */
+const LEGACY_SEARCH = "?utf8=%E2%9C%93&q%5Bname_cont%5D=abc&commit=%E6%A4%9C%E7%B4%A2&locale=ja";
+
+describe("withoutShown（F8）", () => {
+  it("shown だけを除き、ほかは元の文字と順のまま", () => {
+    expect(withoutShown("?a=1&shown=20&b=2")).toBe("?a=1&b=2");
+    expect(withoutShown("?shown=20&locale=ja")).toBe("?locale=ja");
+    expect(withoutShown("?locale=ja&shown=20")).toBe("?locale=ja");
+  });
+
+  it("残りが無ければ空の文字", () => {
+    expect(withoutShown("?shown=20")).toBe("");
+    expect(withoutShown("")).toBe("");
+    expect(withoutShown("?")).toBe("");
+  });
+
+  it("shown が無ければ元のまま", () => {
+    expect(withoutShown("?locale=en")).toBe("?locale=en");
+    expect(withoutShown(LEGACY_SEARCH)).toBe(LEGACY_SEARCH);
+  });
+
+  it("shown が2つあれば、どちらも除く", () => {
+    expect(withoutShown("?shown=10&locale=ja&shown=20")).toBe("?locale=ja");
+  });
+
+  it("キーを %-エンコードした shown（sh%6Fwn）も除く", () => {
+    expect(withoutShown("?sh%6Fwn=20&locale=ja")).toBe("?locale=ja");
+  });
+
+  it("値の無い shown も除く", () => {
+    expect(withoutShown("?shown&locale=ja")).toBe("?locale=ja");
+    expect(withoutShown("?shown=&locale=ja")).toBe("?locale=ja");
+  });
+
+  it("ほかのキー（shownx・xshown・q[shown]）と、値が shown のものは残す", () => {
+    expect(withoutShown("?shownx=1&xshown=2&q%5Bshown%5D=3&a=shown")).toBe("?shownx=1&xshown=2&q%5Bshown%5D=3&a=shown");
+  });
+
+  it("前後に空白のある店名（+）・空のタグの値・旧サイトの utf8 と commit を、作り直さずに残す", () => {
+    expect(withoutShown("?q%5Bname_cont%5D=+a+&shown=20&locale=ja")).toBe("?q%5Bname_cont%5D=+a+&locale=ja");
+    expect(withoutShown("?q%5Btags_id_all%5D%5B%5D=&shown=20&q%5Btags_id_all%5D%5B%5D=2")).toBe(
+      "?q%5Btags_id_all%5D%5B%5D=&q%5Btags_id_all%5D%5B%5D=2",
+    );
+    expect(withoutShown(`${LEGACY_SEARCH}&shown=30`)).toBe(LEGACY_SEARCH);
+  });
+
+  it("壊れた %-エンコードのキーがあっても例外にせず、そのまま残す", () => {
+    expect(withoutShown("?%E0=1&shown=20")).toBe("?%E0=1");
+  });
+});
+
+describe("withShown（F8）", () => {
+  it("shown を置き換え、ほかは元の文字と順のまま", () => {
+    expect(withShown("?locale=ja&shown=10", 20)).toBe("?locale=ja&shown=20");
+    expect(withShown("?shown=10&locale=ja", 20)).toBe("?locale=ja&shown=20");
+  });
+
+  it("言語の指定が無ければ足さない", () => {
+    expect(withShown("", 20)).toBe("?shown=20");
+    expect(withShown("?shown=20", 30)).toBe("?shown=30");
+  });
+
+  it("旧サイトの utf8 と commit を残す", () => {
+    expect(withShown(LEGACY_SEARCH, 20)).toBe(`${LEGACY_SEARCH}&shown=20`);
+    expect(withShown(`${LEGACY_SEARCH}&shown=20`, 30)).toBe(`${LEGACY_SEARCH}&shown=30`);
+  });
+
+  it("前後に空白のある店名と空のタグの値を、作り直さずに残す", () => {
+    expect(withShown("?q%5Bname_cont%5D=+a+&locale=ja", 20)).toBe("?q%5Bname_cont%5D=+a+&locale=ja&shown=20");
+    expect(withShown("?q%5Btags_id_all%5D%5B%5D=&locale=en&shown=10", 20)).toBe("?q%5Btags_id_all%5D%5B%5D=&locale=en&shown=20");
+  });
+
+  it("shown が2つ・キーを %-エンコードした shown は、1つの shown にまとめる", () => {
+    expect(withShown("?shown=10&locale=ja&shown=20", 30)).toBe("?locale=ja&shown=30");
+    expect(withShown("?sh%6Fwn=10&locale=ja", 20)).toBe("?locale=ja&shown=20");
+  });
+
+  it("作った URL を読み戻すと、shown が渡した数で、検索の条件は元のまま", () => {
+    for (const search of ["", "?locale=en", LEGACY_SEARCH, "?q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&q%5Btags_id_all%5D%5B%5D=3"]) {
+      const next = new URLSearchParams(withShown(search, 20));
+      expect(parseShown(next), search).toBe(20);
+      expect(parseIzakayaSearch(next), search).toEqual(parseIzakayaSearch(new URLSearchParams(search)));
+    }
+  });
+});
+
+describe("izakayasMoreHref（F8）", () => {
+  it("パスと、shown だけを置き換えたクエリと、#<anchorId>", () => {
+    expect(izakayasMoreHref("/izakayas", "?locale=ja", 20, "izakaya-14")).toBe("/izakayas?locale=ja&shown=20#izakaya-14");
+    expect(izakayasMoreHref("/izakayas", "?locale=ja&shown=20", 30, "izakaya-24")).toBe("/izakayas?locale=ja&shown=30#izakaya-24");
+  });
+
+  it("言語の指定が無い一覧でも、shown だけを足す", () => {
+    expect(izakayasMoreHref("/izakayas", "", 20, "izakaya-14")).toBe("/izakayas?shown=20#izakaya-14");
+  });
+
+  it("旧サイトの utf8 と commit、前後に空白のある店名、空のタグの値を残す", () => {
+    expect(izakayasMoreHref("/izakayas", LEGACY_SEARCH, 20, "izakaya-14")).toBe(`/izakayas${LEGACY_SEARCH}&shown=20#izakaya-14`);
+    expect(izakayasMoreHref("/izakayas", "?q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&shown=10", 20, "izakaya-9")).toBe(
+      "/izakayas?q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&shown=20#izakaya-9",
+    );
+  });
+});
+
+describe("izakayasHref は shown を付けない（F8。FR-008・FR-015）", () => {
+  // 今の URL に shown があっても、検索・検索解除・タグ・絞り込み解除の移る先は 10 件に戻る
+  const current = new URLSearchParams("q%5Bname_cont%5D=abc&q%5Btags_id_all%5D%5B%5D=1&q%5Btags_id_all%5D%5B%5D=3&locale=ja&shown=30");
+  const query = parseIzakayaSearch(current);
+  const order = [1, 2, 3];
+
+  it("検索の条件は shown を読まない", () => {
+    expect(query).toEqual({ name: "abc", tagIds: [1, 3], none: false });
+  });
+
+  it.each<[string, IzakayaQuery]>([
+    ["検索", { name: "xyz", tagIds: query.tagIds }],
+    ["検索解除", { name: "", tagIds: query.tagIds }],
+    ["タグ", { name: query.name, tagIds: toggleTag(query.tagIds, 2, order) }],
+    ["絞り込み解除", { name: query.name, tagIds: [] }],
+  ])("%s の移る先に shown が無い", (_label, next) => {
+    for (const locale of ["ja", "en"] as const) {
+      const href = izakayasHref(next, locale);
+      const search = new URL(href, "http://localhost").searchParams;
+      expect(search.has("shown"), href).toBe(false);
+      expect(href).not.toContain("shown");
+    }
   });
 });
