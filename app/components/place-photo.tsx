@@ -60,7 +60,11 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
   const fallback = placeId === null || browserKey === null || failed;
 
   useEffect(() => {
-    if (placeId === null || browserKey === null || failed) return;
+    if (placeId === null || browserKey === null || failed) {
+      // 代替の画像に替わった（枠の要素は捨てられた）。作った記録を消す。place_id が「ある → null → 同じもの」と替わったときに、新しい枠に部品を入れ直すため
+      createdFor.current = null;
+      return;
+    }
     const frame = frameRef.current;
     if (!frame || createdFor.current === placeId) return;
 

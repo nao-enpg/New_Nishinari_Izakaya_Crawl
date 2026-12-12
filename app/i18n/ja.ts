@@ -60,7 +60,7 @@ export const ja = {
       submit: "更新",
     },
   },
-  // 居酒屋の画面の文言（data-model.md の 5。F4。ほかのキーは使う US の Phase で足す。tasks.md T021）
+  // 居酒屋の画面の文言（data-model.md の 5。F4。tasks.md T021。キーは出そろっている）
   izakayas: {
     index: {
       search_by_name: "店名で検索する",
@@ -73,7 +73,7 @@ export const ja = {
       show_map: "Googleマップを表示",
       hide_map: "Googleマップを隠す",
       search_nearby: "現在地から近い10件を表示",
-      // 各カードの旅程表のプルダウンと追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
+      // 旅程表のプルダウン（一覧の上に1つ。差分台帳 C-024）と、各カードの追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
       select_plan: "旅程表を選択",
       add_izakaya: "追加",
     },
@@ -87,7 +87,7 @@ export const ja = {
     favorite: "お気に入り",
   },
   // 旅程表の画面の文言（specs/005-plans の data-model.md の 5、tasks.md T013・T022。現行の訳語は docs/legacy/source/locales/ から。
-  // 新しい文言〈untitled・form.*・show.unavailable・show.position〉の案は、下書きの PR で Nao が承認する）。ほかのキーは使う US の Phase で足す
+  // 新しい文言〈untitled・form.*・show.unavailable・show.position〉の案は、下書きの PR で Nao が承認する。キーは出そろっている）
   plans: {
     untitled: "名前なし",
     index: {

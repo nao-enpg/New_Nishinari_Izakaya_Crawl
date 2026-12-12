@@ -39,14 +39,14 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
       {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。操作は「見る」だけ） */}
       <PlacePhoto placeId={coverPlaceId} maps={maps} />
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="lg">
+        <Button asChild variant="outline" size="lg" className="h-11 px-4">
           <LocaleLink to={`/plans/${id}`} aria-labelledby={`${showId} ${headingId}`}>
             <span id={showId}>{t.plans.index.show}</span>
           </LocaleLink>
         </Button>
         {ownerActions && (
           <>
-            <Button asChild variant="outline" size="lg">
+            <Button asChild variant="outline" size="lg" className="h-11 px-4">
               <LocaleLink to={`/plans/${id}/edit`} aria-labelledby={`${editId} ${headingId}`}>
                 <span id={editId}>{t.plans.index.edit}</span>
               </LocaleLink>

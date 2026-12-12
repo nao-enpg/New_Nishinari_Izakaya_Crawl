@@ -281,6 +281,13 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       const plans = main(page).getByRole("region", { name: t.planList, exact: true });
       await expect(plans.getByRole("article")).toHaveCount(LEGACY_PLAN_COUNT);
       await settlePhotos(page, false);
+      // PC 幅（画面の上の部分だけを撮る）では、「作成した旅程表」の見出しがヘッダーの下に来るまでスクロールする（お気に入りの節に隠れて、旅程表の節が写らないため）。スマホ幅は全体を撮る
+      if ((page.viewportSize()?.width ?? 0) >= 768) {
+        await plans.getByRole("heading", { level: 2, name: t.planList, exact: true }).evaluate((heading) => {
+          heading.scrollIntoView({ block: "start" });
+          window.scrollBy(0, -80); // 上に固定のヘッダー（高さ 57px）に見出しが隠れないよう、少し戻す
+        });
+      }
       break;
     }
   }

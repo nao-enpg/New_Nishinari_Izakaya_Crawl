@@ -6,7 +6,7 @@
 // - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
 // - ドラッグのテストは、画面を細くして（1 列）、すべてのカードが見える高さにする（自動のスクロールに頼らない）
 // - 写真の部品の付け直しの回数（research.md R-13）は、失敗にせず、テストの注記と標準出力に出す
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
@@ -554,6 +554,117 @@ test.describe("保存に失敗したとき", () => {
     await page.waitForTimeout(500);
     await openDetail(page, "ja", planId);
     expect(await itemNames(page)).toEqual([A, C, B, D]);
+  });
+
+  /** 並べ替えの要求を、数で分けて扱う。n 回目の要求は handlers[n - 1] に渡す（足りなければ素通し）。1つ目の応答は、release() を呼ぶまで返さない */
+  async function routeReorderByCount(
+    page: Page,
+    handlers: Array<(route: Route) => Promise<void>>,
+  ): Promise<{ release: () => void }> {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    await page.route(
+      (url) => isReorderRequest(url),
+      async (route) => {
+        const index = calls;
+        calls += 1;
+        // 1つ目だけ、テストが放すまで待たせる（待ち時間の長さに頼らない）
+        if (index === 0) await gate;
+        const handler = handlers[index];
+        if (handler === undefined) await route.continue();
+        else await handler(route);
+      },
+    );
+    return { release };
+  }
+
+  test("1つ目の保存が失敗するとき、その間に動かした2つ目は送られない。1つ目より前の順に戻り、フォーカスは最後に押した「上へ」に残る。読み直しても最初の順", async ({ page, baseURL }, testInfo) => {
+    const planId = await openOwnPlan(page, baseURL!, "ja", "1つ目の失敗の間に動かす", uniqueGoogleSub(testInfo));
+    const reorder = trackReorder(page);
+    const { release } = await routeReorderByCount(page, [(route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" })]);
+
+    // D の「上へ」を、キーボードで2回（1つ目の保存は止まっている）: A・B・D・C → A・D・B・C
+    await tabTo(page, buttonOf(page, "ja", "up", D, 4));
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemNames(page)).toEqual([A, B, D, C]);
+    await expect.poll(reorder.started).toBe(1);
+    await expect(buttonOf(page, "ja", "up", D, 3)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemNames(page)).toEqual([A, D, B, C]);
+    await expect(buttonOf(page, "ja", "up", D, 2)).toBeFocused();
+    // 2つ目の要求は、1つ目が終わるまで出ない
+    expect(reorder.started()).toBe(1);
+
+    // 失敗の応答が来る前に、フォーカスが外れた状態にする（DOM の並べ替えでフォーカスが外れるブラウザと同じ。React が commit でフォーカスを戻せない形）
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(page.locator("body")).toBeFocused();
+
+    release();
+    // 1つ目の失敗: 1つ目より前（最初）の順に戻り、知らせが出る。フォーカスは、最後に押した D の「上へ」（4 番目）に残る
+    await expectRestored(page, "ja", [A, B, C, D]);
+    await expect(buttonOf(page, "ja", "up", D, 4)).toBeFocused();
+    await reorder.settled();
+    // 捨てた2つ目は、後からも送られない
+    await page.waitForTimeout(300);
+    expect(reorder.started()).toBe(1);
+
+    await openDetail(page, "ja", planId);
+    expect(await itemNames(page)).toEqual([A, B, C, D]);
+  });
+
+  test("1つ目の保存は成功し、その間に動かした2つ目が失敗するとき、1つ目の後の順に戻る（最初の順ではない）。読み直しても1つ目の後の順", async ({ page, baseURL }, testInfo) => {
+    const planId = await openOwnPlan(page, baseURL!, "ja", "2つ目の失敗", uniqueGoogleSub(testInfo));
+    const reorder = trackReorder(page);
+    const { release } = await routeReorderByCount(page, [
+      (route) => route.continue(),
+      (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" }),
+    ]);
+
+    // A の「下へ」を2回（1つ目の保存は止まっている）: B・A・C・D → B・C・A・D
+    await tabTo(page, buttonOf(page, "ja", "down", A, 1));
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemNames(page)).toEqual([B, A, C, D]);
+    await expect.poll(reorder.started).toBe(1);
+    await expect(buttonOf(page, "ja", "down", A, 2)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemNames(page)).toEqual([B, C, A, D]);
+    expect(reorder.started()).toBe(1);
+
+    release();
+    // 1つ目は成功（サーバーの順は B・A・C・D）、2つ目が失敗: 画面は1つ目の後の順に戻る
+    await expectRestored(page, "ja", [B, A, C, D]);
+    await expect(buttonOf(page, "ja", "down", A, 2)).toBeFocused();
+    await reorder.settled();
+    expect(reorder.started()).toBe(2);
+
+    await openDetail(page, "ja", planId);
+    expect(await itemNames(page)).toEqual([B, A, C, D]);
+  });
+
+  test("保存の応答を待つ間に一覧の外の部品へ移ったら、失敗で元の順に戻してもフォーカスを奪わない", async ({ page, baseURL }, testInfo) => {
+    await openOwnPlan(page, baseURL!, "ja", "失敗の間に外へ移る", uniqueGoogleSub(testInfo));
+    const reorder = trackReorder(page);
+    const { release } = await routeReorderByCount(page, [(route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" })]);
+
+    // A の「下へ」をキーボードで押す（保存は止まっている）: B・A・C・D
+    await tabTo(page, buttonOf(page, "ja", "down", A, 1));
+    await page.keyboard.press("Enter");
+    await expect.poll(() => itemNames(page)).toEqual([B, A, C, D]);
+    await expect.poll(reorder.started).toBe(1);
+
+    // 応答を待つ間に、一覧の外のリンク（「居酒屋を追加」）へ移る
+    const outside = main(page).getByRole("link", { name: "居酒屋を追加", exact: true });
+    await outside.focus();
+    await expect(outside).toBeFocused();
+
+    release();
+    // 失敗: 元の順に戻り、知らせが出る。フォーカスは一覧の外のリンクのまま
+    await expectRestored(page, "ja", [A, B, C, D]);
+    await expect(outside).toBeFocused();
+    await reorder.settled();
   });
 });
 

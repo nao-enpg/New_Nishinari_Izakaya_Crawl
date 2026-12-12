@@ -183,7 +183,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           {items.length > 0 && <p className="text-sm text-muted-foreground">{t.plans.show.description}</p>}
         </div>
       )}
-      {items.length > 0 && <PlanItemList items={items} maps={maps} mine={plan.mine} />}
+      {items.length > 0 && <PlanItemList key={plan.id} items={items} maps={maps} mine={plan.mine} />}
     </main>
   );
 }

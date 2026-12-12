@@ -11,7 +11,9 @@
 // - 動かしたらすぐ order を変え、useFetcher で PATCH /izakaya_plans/<動かした行>/reorder?locale=<言語>（JSON `{ order }`）。要求は1つずつ。
 //   成功なら confirmed を送った順に。失敗（どれも）なら order を confirmed に戻し、ブラウザ側の知らせ（danger・plans_reorder_danger）を出し、pending を捨てる。409 は画面の値を読み直す
 // - 「上へ」「下へ」: <button type="button">。端は aria-disabled="true"（押しても何もしない。disabled にしない＝フォーカスを失わない）。動き出すまで disabled。
-//   押した後、DOM の並べ替えで外れたフォーカスを、動かした店の同じボタンに戻す
+//   押した後、DOM の並べ替えで外れたフォーカスを、動かした店の同じボタンに戻す。保存に失敗して元の順に戻したときも、最後に「上へ」「下へ」で動かしたボタンに戻す
+//   （最後に動かしたボタンのキーは、応答を扱い終えるまで持つ。ドラッグで動かしたときは持たない）。
+//   ただし失敗のときは、フォーカスが外れている（body）か一覧の中にあるときだけ戻す（応答を待つ間に利用者が一覧の外へ移ったら、奪わない）
 // - 並べ替えの格子は、画面の幅で 1〜3 列になる。列をまたぐので、並べ替えの計算は rectSortingStrategy（格子向け。1 列でも同じ動き）
 import {
   closestCenter,
@@ -102,6 +104,12 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
   const pending = useRef<Move | null>(null);
   /** 保存中の要求（無ければ null）。fetcher.state の反映を待たず、続けて動かしたときに1つずつにするため */
   const sending = useRef<Move | null>(null);
+  /** 並べ替えの後に、フォーカスを戻すボタンのキー（`<行の番号>:<up|down>`）と、失敗で元の順に戻したときか（そのときはフォーカスを奪わない）。戻したら null */
+  const focusAfterMove = useRef<{ key: string; afterRevert: boolean } | null>(null);
+  /** 並べ替えの格子（失敗で戻すときに、フォーカスが一覧の中にあるかを見る） */
+  const listRef = useRef<HTMLOListElement>(null);
+  /** 最後に「上へ」「下へ」で動かしたボタンのキー。ドラッグで動かしたら null。応答を扱い終えるまで持つ（失敗で元の順に戻すときに、フォーカスを戻す先） */
+  const lastMovedButton = useRef<string | null>(null);
   // loader の items が替わったら（店を外した後・409 の読み直しの後）、画面の順を作り直す（保存中の次の順は捨てる）
   if (source !== items) {
     const ids = idsOf(items);
@@ -154,14 +162,18 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
     sending.current = null;
     if (result.ok) {
       if (done !== null) confirmed.current = done.order;
-      // 保存中に動かしていたら、その最後の順を送る
+      // 保存中に動かしていたら、その最後の順を送る（最後に動かしたボタンのキーは、その応答まで持つ）
       const next = pending.current;
       pending.current = null;
       if (next !== null) send(next);
+      else lastMovedButton.current = null;
       return;
     }
     // 失敗: 並べ替える前の順（サーバーが受け付けた最後の順）に戻し、知らせを出す。次に送る順は捨てる。組が合わなかった（409）ときは、画面の値を読み直す
+    // 最後に「上へ」「下へ」で動かしていたら、そのボタンにフォーカスを戻す（順を戻した後の effect で戻す）
     pending.current = null;
+    focusAfterMove.current = lastMovedButton.current === null ? null : { key: lastMovedButton.current, afterRevert: true };
+    lastMovedButton.current = null;
     setOrder(confirmed.current);
     show({ type: "danger", key: "plans_reorder_danger" });
     if (result.error === "conflict") void revalidator.revalidate();
@@ -192,24 +204,32 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
   function onDragEnd({ active, over }: DragEndEvent) {
     if (over === null || active.id === over.id) return;
     const movedId = Number(active.id);
+    lastMovedButton.current = null; // ドラッグで動かしたときは、フォーカスを戻さない
     commit(moveItemTo(order, movedId, Number(over.id)), movedId);
   }
 
   // ---- 「上へ」「下へ」 ----
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
-  const focusAfterMove = useRef<string | null>(null);
   function move(itemId: number, direction: "up" | "down") {
     const next = moveItem(order, itemId, direction);
     if (next === null) return; // 先頭の「上へ」・最後の「下へ」は、何もしない
-    focusAfterMove.current = `${itemId}:${direction}`;
+    const key = `${itemId}:${direction}`;
+    focusAfterMove.current = { key, afterRevert: false };
+    lastMovedButton.current = key;
     commit(next, itemId);
   }
   // DOM の並べ替えで外れたフォーカスを、動かした店の同じボタンに戻す
   useEffect(() => {
-    const key = focusAfterMove.current;
-    if (key === null) return;
+    const target = focusAfterMove.current;
+    if (target === null) return;
     focusAfterMove.current = null;
-    buttonRefs.current.get(key)?.focus();
+    if (target.afterRevert) {
+      // 失敗で戻したとき: 利用者が一覧の外の部品にいるなら、そのままにする
+      const active = document.activeElement;
+      const lost = active === null || active === document.body;
+      if (!lost && !(listRef.current?.contains(active) ?? false)) return;
+    }
+    buttonRefs.current.get(target.key)?.focus();
   }, [order]);
 
   return (
@@ -219,7 +239,7 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
       </div>
       <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} accessibility={accessibility} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={rectSortingStrategy}>
-          <ol className={LIST_CLASS}>
+          <ol ref={listRef} className={LIST_CLASS}>
             {ordered.map((item, index) => (
               <SortableItem key={item.id} id={item.id}>
                 {(dragging) => (

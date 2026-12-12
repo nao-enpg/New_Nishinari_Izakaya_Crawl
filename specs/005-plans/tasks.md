@@ -322,10 +322,11 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 - [X] T057 [P] 通しの流れの E2E `e2e/plan-journey.spec.ts`（SC-009、quickstart の 3）: 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 「Xに投稿」のリンクの `href`。画面の案内（ボタンとリンク）だけで進める（URL を直接開かない）。
 - [X] T058 [P] 他のオリジンからの書き込みの E2E `e2e/plans-csrf.spec.ts`（US2 の 8、SC-001、F3 の入口の CSRF）: `request` で、他のサイトの `Origin` を付けた POST `/plans`・PATCH と DELETE `/plans/<番号>`・POST `/izakaya_plans`・DELETE `/izakaya_plans/<番号>`・PATCH `/izakaya_plans/<番号>/reorder` が、どれも 403 で、D1 の行が変わらない（F3・F4 の E2E の形に倣う）。
 - [X] T059 [P] `e2e/contrast.spec.ts` に旅程表一覧・作成（失敗の知らせ）・詳細（持ち主・載せていない店の印・並べ替えの失敗の知らせ）・居酒屋一覧のプルダウン・マイページの旅程表を足す（C-008 の 4.5:1。F4 の T057 に倣う）。画面の撮影を足す `e2e/screenshots.spec.ts`（`e2e/helpers/f5-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。持ち主の画面は新しい人（旅程表を作ってから）と合成のユーザー1（読むだけ）で撮る。
-- [ ] T060 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/005-plans/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・部品の上の文字・実データの形が無いことを確かめる。
+- [X] T060 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/005-plans/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・部品の上の文字・実データの形が無いことを確かめる。
+  - 2026-12-12: 68 枚（11 の状態）を Opus が見た。崩れ・重なり・部品の上の文字・実データの形は無かった。直したのは2つ: 旅程表のカードの「見る」「編集」の高さが「削除」（h-11）より低かった（`h-11 px-4` にそろえた）。マイページの PC 幅の撮影に旅程表の節が写っていなかった（見出しまでスクロールしてから撮る）。直した後に撮り直した。
 - [ ] T061 `specs/005-plans/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T062 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F5 の行と「今すぐできる」、`ROADMAP.md` の F5 の状態。
-- [ ] T063 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認〈すべての書く文〉・Cookie・ログに出す値・許可した項目だけを読むこと・並べ替えの失敗の扱い・dnd-kit の読み上げと入れ子・偽の Google の混入・写真の部品の作る時期）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T063 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認〈すべての書く文〉・Cookie・ログに出す値・許可した項目だけを読むこと・並べ替えの失敗の扱い・dnd-kit の読み上げと入れ子・偽の Google の混入・写真の部品の作る時期）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T064 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T065 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T066 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
@@ -464,3 +465,21 @@ Task: "作成と編集のフォーム app/components/plan-form.tsx"
 | L16 | 「今は見られない店」の印が読み上げの名前に入るか | 見出しの外に置き、ボタンの読み上げの名前に入れない（T021） |
 | L17 | 追加と並べ替えを同時に出すテスト（SC-004）が無い | T033 に `Promise.all` のテストを足した |
 | L18 | プルダウンの文を `listIzakayas` の中に書くと `izakaya-list.server.ts` が大きくなる（推測） | `ownPlanOptionsStatement` を `plans.server.ts` に置き、`batch()` に足す（T027・T028） |
+
+### コードの独立したレビュー（T063、2026-12-12）
+
+設計と実装に関わっていない Opus のサブエージェントが、`main` からの差分（`app/` と `workers/` を中心に）とテストを突き合わせた。高の指摘は無かった（持ち主の確かめ・他人のデータの見え方・ログ・D1 の決まりは契約どおり）。中 2・低 8・推測 1 のうち、直せるものは直し、Nao の判断が要るものは関門2（T067）で相談する。
+
+| ID | 指摘 | 直したこと |
+|----|------|------------|
+| 中-1 | 詳細を開いてから最初の並べ替えで、経路の一覧（`/__manifest`）か並べ替えの経路のモジュールの読み込みが通信の失敗になると、元の順に戻す扱いの前に止まる | 直していない（Nao の判断）。使い捨ての E2E で確かめた: `/__manifest` の失敗では画面全体がエラーページ（500）に替わり、読み直すしかない。モジュールの失敗では React Router がページを1回読み直し、詳細は元の順で出る（知らせは出ず、押した操作が無かったことになる）。直し方の案は2つ: `react-router.config.ts` に `routeDiscovery: { mode: "initial" }` を足す、または持ち主の画面で並べ替えの経路を先に読んでおく。関門2で相談する |
+| 中-2 | 保存中に続けて動かしたときの失敗（1つ目の失敗・1つ目の成功の後の2つ目の失敗）を E2E が確かめていない | `e2e/plan-reorder.spec.ts` に2つ足した（1つ目の応答を Promise の門で止める `routeReorderByCount`）。1つ目が失敗すると、最初の順に戻り、2つ目は送られない。1つ目が成功し2つ目が失敗すると、1つ目の後の順に戻る |
+| 低-3 | 保存に失敗して元の順に戻したとき、キーボードのフォーカスが外れうる | 最後に「上へ」「下へ」で動かしたボタンのキーを、応答を扱い終えるまで持ち、戻した後にそのボタンへフォーカスを戻す（`plan-item-list.tsx`）。ただし、フォーカスが外れている（body）か一覧の中にあるときだけ戻す（応答を待つ間に一覧の外へ移ったら奪わない。Opus が足した）。E2E を2つ（戻す・奪わない）。この Chromium では React がフォーカスを保つので、戻す方のテストは応答の前に `blur()` して外れた形を作る |
+| 低-4 | 本物の写真の部品が closed の shadow root なら、中の帰属のリンクを長押ししてもドラッグが始まりうる（推測） | E2E の偽の部品では確かめられない。staging の実機の確認（quickstart の 7 の 3、T068）で見る |
+| 低-5 | 保存中に別の旅程表の詳細へ移ると、古い応答が確定した順を書き換えうる | `plan.tsx` の `<PlanItemList>` に `key={plan.id}` |
+| 低-6 | `PlacePhoto` の place_id が「ある → null → 同じもの」と替わると、空の枠のままになる | 代替の画像に替わったときに、作った記録（`createdFor`）を消す |
+| 低-7 | 詳細の「公開: true」の区切り「: 」を直書きしている | 現行と同じ形なので変えていない。関門2で画面と一緒に見る |
+| 低-8 | 同じ持ち主に名前の無い旅程表が複数あると、一覧のボタンの読み上げの名前と居酒屋一覧のプルダウンで見分けられない（旧データに2件ある。D-015） | 文言が要るので変えていない。関門2で Nao に相談する |
+| 低-9 | `app/i18n/ja.ts` に古いコメント（各カードのプルダウン、キーは後で足す） | 直した |
+| 低-10 | `listProfileFavorites` がアプリから使われなくなった | テストでまとめた読み取りと比べるために残すことを、コメントに書いた |
+| 推測-11 | 居酒屋一覧の「追加」を二度押すと、同じ店が2行入る | D-014（同じ店の重なりを許す）で壊れはしないので、変えていない。PR に書く |

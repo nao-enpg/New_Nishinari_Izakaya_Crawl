@@ -77,6 +77,9 @@ export function toProfileFavorites(rows: readonly ProfileFavoriteRow[]): Profile
 /**
  * ログイン中のユーザーのお気に入りを、入れた日時の新しい順（同じなら番号の大きい順）に返す。
  * 載せている店（hidden = 0 かつ place_id あり）だけ。行を指すユーザーは、渡した userId だけ。
+ *
+ * アプリの画面からは使わない（マイページは listProfileFavoritesStatement を plans.server.ts の listProfileLists で1つの batch() にまとめる）。
+ * テスト（test/db/profile-favorites.test.ts・profile-plans.test.ts）が、まとめた読み取りの結果とこの単独の読み取りを比べるために残している。消さない。
  */
 export async function listProfileFavorites(db: Pick<D1Database, "prepare">, userId: number): Promise<ProfileFavorite[]> {
   const result = await listProfileFavoritesStatement(db, userId).all<ProfileFavoriteRow>();
