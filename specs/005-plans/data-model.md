@@ -192,7 +192,7 @@ SELECT id, name FROM plans WHERE user_id = ?me ORDER BY created_at DESC, id DESC
 | `plans_reorder_danger`（danger。ブラウザ側） | 案を出す（D-018） | 案を出す |
 | `plans_create_danger`・`plans_update_danger`（danger。画面の中） | 案を出す（D-015） | 案を出す |
 
-新しい文言（実装の中で日英の案を出し、Nao が承認。research.md R-14）: `plans.untitled`（「名前なし」）、`plans.show.unavailable`（「今は見られない店」）、`plans.show.move_up`・`move_down`（「上へ」「下へ」）、`plans.show.position`（「n 番目」。読み上げの名前だけに使う）、`plans.show.moved`（動かした知らせ。店名と位置を入れる）、`plans.form.name_hint`・`description_hint`（決まりの説明）。文案は tasks.md の T013（下書きの PR で Nao が承認する）。
+新しい文言（実装の中で日英の案を出し、Nao が承認。2026-12-12 の関門2で承認した。research.md R-14）: `plans.untitled`（「名前なし」）、`plans.show.unavailable`（「今は見られない店」）、`plans.show.move_up`・`move_down`（「上へ」「下へ」）、`plans.show.position`（「n 番目」。読み上げの名前だけに使う）、`plans.show.moved`（動かした知らせ。店名と位置を入れる）、`plans.form.name_hint`・`description_hint`（決まりの説明）。文案は tasks.md の T013（下書きの PR で Nao が承認する）。
 
 - 辞書は文字列だけのまま（`app/i18n/index.ts` の `Shape` と、`test/i18n.test.ts` の `leafPaths` を変えない）。値を入れる訳語（`plans.show.position` の `{n}`、`plans.show.moved` の `{name}`・`{n}`）は差し込み口を持つ文字にし、`app/i18n/fill.ts` の `fillMessage(template, values)` で埋める。
 - フラッシュ（`flash.messages`）は「使われていない訳語」のテストの外なので、Phase 2 でまとめて足す。画面の訳語は、使う Phase で足す（使う前に足すと、そのテストが通らない）。

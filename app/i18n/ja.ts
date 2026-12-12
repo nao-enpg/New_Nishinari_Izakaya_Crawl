@@ -87,7 +87,7 @@ export const ja = {
     favorite: "お気に入り",
   },
   // 旅程表の画面の文言（specs/005-plans の data-model.md の 5、tasks.md T013・T022。現行の訳語は docs/legacy/source/locales/ から。
-  // 新しい文言〈untitled・form.*・show.unavailable・show.position〉の案は、下書きの PR で Nao が承認する。キーは出そろっている）
+  // 新しい文言〈untitled・form.*・show.unavailable・show.position など〉は、2026-12-12 の関門2で Nao が承認。キーは出そろっている）
   plans: {
     untitled: "名前なし",
     index: {
