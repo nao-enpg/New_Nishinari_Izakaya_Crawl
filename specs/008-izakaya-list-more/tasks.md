@@ -218,7 +218,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 - [X] T022 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f8-screens.ts`（`@f8`。contracts/screens.md の「撮影」。ボタンの出た状態を開く部品は T023 も使う）。冒頭の注の F1 の撮影の命令 `--grep-invert "@f3|@f4|@f5"` に `@f8` を足し、F8 の撮影の命令を書く。F4・F5 の撮影のテストは、F8 の画面を撮ることになっても、その画像をコミットしない（flow-forward）。
 - [X] T023 `e2e/contrast.spec.ts` に、ボタンと件数の文が出た状態（最初の10件、残りの5件）を、ライト／ダーク × 日本語／英語で足す（C-008 の 4.5:1。research.md R-10。T022 の部品を使う）。
-- [ ] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
+- [X] T024 T022 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・実データの形が無いことを確かめる。
+  - 記録（2026-12-12）: 24 枚（3 画面 × pc・sp × ja・en × light・dark）を撮った。代表の 6 枚を見て、崩れ・重なり・文字のはみ出しは無く、件数の文とボタン（「次の10件を表示」「残りの5件を表示」、全件では無し）も正しい。`ChIJ|AIza|@gmail` の形は画像のバイト列に無い（JPEG なので文字列の検索は参考）。カードの空白は合成データの写真・営業中・帰属の部品の文字。
 - [X] T025 [P] `docs/architecture.md` を直す（plan.md の Constitution Check の Technology & Platform、quickstart の 5）: 3 節（loader を呼ばない移動に「次の10件を表示」）、4 節（R05 の `shown`）、5 節（一覧のカードと写真の要素の数）、7 節（日次の上限。2026-12-05 の決定と F8 に合わせる）、10 節（page_view を送る時、canonical と og:url）。変更の履歴に足す。
 - [X] T026 [P] `docs/poc/2026-11-14-cost-estimate.md` の一覧の写真の部品の見積もりを、段階表示に合わせて直す（research.md R-09。Issue #30 の目安）。
 - [X] T027 一覧の CPU を手元で計る（SC-005、research.md R-08、quickstart の 4。F5 の R-12 と同じ計り方）。`shown` なしと `shown=30` を、F4 の全店の一覧と比べ、下がったかを research.md の R-08 に書く（Opus）。上がっていたら止めて報告する。
