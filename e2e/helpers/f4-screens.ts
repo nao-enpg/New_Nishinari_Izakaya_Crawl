@@ -84,7 +84,7 @@ function main(page: Page) {
 }
 
 /** CSS の移り変わり（transition）が終わるのを待つ。途中の色を測ったり撮ったりしないため */
-async function waitForAnimations(page: Page): Promise<void> {
+export async function waitForAnimations(page: Page): Promise<void> {
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))).then(() => undefined));
 }
 
@@ -96,7 +96,7 @@ async function setFakeGoogle(page: Page, instruction: string): Promise<void> {
 }
 
 /** トップから「Googleログイン」を押してログインし、ログイン中のヘッダーになるまで待つ */
-async function loginAtTop(page: Page, locale: Locale, colorScheme: ColorScheme, googleSub: string, name: string): Promise<void> {
+export async function loginAtTop(page: Page, locale: Locale, colorScheme: ColorScheme, googleSub: string, name: string): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name });
   await open(page, "/", { locale, colorScheme });
   await waitForHydration(page);
@@ -105,13 +105,13 @@ async function loginAtTop(page: Page, locale: Locale, colorScheme: ColorScheme, 
 }
 
 /** パスを開き直して（ログインの知らせを消して）動き出すのを待つ */
-async function gotoAndHydrate(page: Page, path: string, locale: Locale): Promise<void> {
+export async function gotoAndHydrate(page: Page, path: string, locale: Locale): Promise<void> {
   await page.goto(withLocaleParam(path, locale));
   await waitForHydration(page);
 }
 
 /** 画面の上の写真の場所を全部画面に入れて作らせ、できる（または代替の画像になる）のを待ち、先頭に戻す */
-async function settlePhotos(page: Page, fallback: boolean): Promise<void> {
+export async function settlePhotos(page: Page, fallback: boolean): Promise<void> {
   const frames = page.getByTestId("place-photo");
   const count = await frames.count();
   for (let i = 0; i < count; i++) await frames.nth(i).scrollIntoViewIfNeeded();
