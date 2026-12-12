@@ -51,6 +51,8 @@ export const ja = {
     profile: "プロフィール",
     edit_name: "名前を編集",
     name_label: "名前",
+    // 名前の欄の下の決まりの説明（JavaScript が無いとき。F7 の research.md R-09。案。関門2で Nao が承認する）
+    name_hint: "必須・50 文字まで",
     show: {
       favorite_izakaya: "お気に入り居酒屋",
       plan_list: "作成した旅程表",
@@ -182,7 +184,6 @@ export const ja = {
       oauth_login_failure: "Googleアカウントでのログインに失敗しました",
       user_sessions_logout_success: "ログアウトしました",
       profiles_update_success: "プロフィールを更新しました",
-      profiles_update_danger: "プロフィールの更新に失敗しました",
       favorites_not_found: "お気に入りが見つかりませんでした",
       geolocation_unsupported: "このブラウザは位置情報に対応していません",
       geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
@@ -190,11 +191,11 @@ export const ja = {
       plans_update_success: "更新しました",
       plans_destroy_success: "削除しました",
       plans_public_false: "この旅程表は非公開です",
-      plans_create_danger: "旅程表を作成できませんでした。",
-      plans_update_danger: "旅程表を更新できませんでした。",
       plans_reorder_danger: "並び順を保存できませんでした。元の順に戻しました。",
       izakaya_plans_create_success: "旅程表に追加しました。",
       izakaya_plans_create_failure: "追加に失敗しました。",
+      // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
+      izakaya_plans_plan_required: "追加する旅程表を選んでください。",
       izakaya_plans_destroy_success: "旅程表から削除しました。",
       // F7 の帯の知らせ（specs/007-error-notices の data-model.md の 5。案。関門2で Nao が承認する）
       action_network_failure: "通信がつながりませんでした。電波の良い所で、もう一度お試しください。",

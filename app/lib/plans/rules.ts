@@ -68,16 +68,21 @@ export function planDisplayName(name: string | null, untitledLabel: string): { t
 
 // ---- 店の追加（R17。FR-012・FR-031） ----
 
-export type AddItemResult = { ok: true; planId: number; izakayaId: number } | { ok: false; failure: "validation" };
+/** 店の追加の形の誤りの理由（specs/007-error-notices の research.md R-08、data-model.md の 7）。旅程表が空（空・欄が無い）は plan_required、ほかの形の誤りは invalid */
+export type AddItemReason = "plan_required" | "invalid";
+
+export type AddItemResult = { ok: true; planId: number; izakayaId: number } | { ok: false; failure: "validation"; reason: AddItemReason };
 
 /**
  * 店の追加の本文の2つの値（文字列か null）を読む。どちらも番号の形（parseId）に通るときだけ ok。
- * 旅程表を選んでいない（空）・欄が無い・番号の形が合わないは、どれも validation
+ * 旅程表を選んでいない（空・欄が無い）は validation の plan_required（店の番号の形によらない）。
+ * ほかの形の誤り（店の欄が無い・番号の形が合わない）は validation の invalid
  */
 export function parseAddItem(input: { planId: string | null; izakayaId: string | null }): AddItemResult {
+  if (input.planId === null || input.planId === "") return { ok: false, failure: "validation", reason: "plan_required" };
   const planId = parseId(input.planId);
   const izakayaId = parseId(input.izakayaId);
-  if (planId === null || izakayaId === null) return { ok: false, failure: "validation" };
+  if (planId === null || izakayaId === null) return { ok: false, failure: "validation", reason: "invalid" };
   return { ok: true, planId, izakayaId };
 }
 

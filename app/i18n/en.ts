@@ -50,6 +50,8 @@ export const en = {
     profile: "Profile",
     edit_name: "Edit Name",
     name_label: "Name",
+    // 名前の欄の下の決まりの説明（JavaScript が無いとき。F7 の research.md R-09。案。関門2で Nao が承認する）
+    name_hint: "Required. Up to 50 characters.",
     show: {
       favorite_izakaya: "Favorite Izakayas",
       plan_list: "Created Itineraries",
@@ -168,7 +170,6 @@ export const en = {
       oauth_login_failure: "Failed to log in with Google account",
       user_sessions_logout_success: "Logged out",
       profiles_update_success: "Profile updated successfully",
-      profiles_update_danger: "Failed to update profile",
       favorites_not_found: "Favorite not found",
       geolocation_unsupported: "Geolocation is not supported by this browser.",
       geolocation_failed: "Could not get your current location. Please allow location access.",
@@ -176,11 +177,11 @@ export const en = {
       plans_update_success: "Updated successfully",
       plans_destroy_success: "Deleted successfully",
       plans_public_false: "This plan is private",
-      plans_create_danger: "Could not create the itinerary.",
-      plans_update_danger: "Could not update the itinerary.",
       plans_reorder_danger: "Could not save the order. The previous order has been restored.",
       izakaya_plans_create_success: "Added to the itinerary.",
       izakaya_plans_create_failure: "Failed to add.",
+      // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
+      izakaya_plans_plan_required: "Choose an itinerary to add to.",
       izakaya_plans_destroy_success: "Removed from the itinerary.",
       action_network_failure: "Could not connect. Please try again where the signal is better.",
       action_server_failure: "A problem occurred on the server. Please wait a moment and try again.",

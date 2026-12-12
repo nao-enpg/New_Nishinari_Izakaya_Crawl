@@ -19,7 +19,9 @@ interface Texts {
   submit: string;
   back: string;
   success: string;
-  failure: string;
+  /** 欄の下の理由（空・51 文字。F7 の field_errors.name_blank・name_too_long） */
+  nameBlank: string;
+  nameTooLong: string;
   loginHeading: string;
   favoriteIzakaya: string;
   favorite: string;
@@ -41,7 +43,8 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "更新",
     back: "トップページに戻る",
     success: "プロフィールを更新しました",
-    failure: "プロフィールの更新に失敗しました",
+    nameBlank: "名前を入力してください",
+    nameTooLong: "名前は 50 文字までです",
     loginHeading: "ログイン",
     favoriteIzakaya: "お気に入り居酒屋",
     favorite: "お気に入り",
@@ -61,7 +64,8 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "Update",
     back: "Back to Top Page",
     success: "Profile updated successfully",
-    failure: "Failed to update profile",
+    nameBlank: "Please enter your name",
+    nameTooLong: "Name can be up to 50 characters",
     loginHeading: "Log in",
     favoriteIzakaya: "Favorite Izakayas",
     favorite: "Favorite",
@@ -115,13 +119,34 @@ function successFlash(page: Page, locale: Locale) {
   return page.getByRole("status").filter({ hasText: TEXTS[locale].success });
 }
 
-function failureFlash(page: Page, locale: Locale) {
-  return page.getByRole("alert").filter({ hasText: TEXTS[locale].failure });
+/**
+ * 入力の誤りの知らせ（フォームの上・ヘッダーの下・画面の下の帯の、役割の付いた知らせ）。F7 から入力の誤りは欄の下の理由だけに出るので、いつも 0 件
+ * （specs/007-error-notices の contracts/screens.md の 3、tasks.md T026）
+ */
+function failureFlash(page: Page) {
+  return page.getByRole("alert");
 }
 
-/** その場の編集の失敗の知らせ（ブラウザ側の知らせ。F7 から画面の下の帯に出る。specs/007-error-notices の tasks.md T016） */
-function inlineFailureNotice(page: Page, locale: Locale) {
-  return actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].failure });
+type NameReason = "blank" | "too_long";
+
+/** 名前の欄の下の理由の文 */
+function nameReasonText(locale: Locale, reason: NameReason): string {
+  return reason === "blank" ? TEXTS[locale].nameBlank : TEXTS[locale].nameTooLong;
+}
+
+/**
+ * 名前の欄の下に理由が出ていることを確かめる（F7。欄の aria-invalid、aria-describedby の最初の id が理由の文、フォームの上・帯の知らせは無い）。
+ * focused が真なら、欄にフォーカスがあることも確かめる
+ */
+async function expectNameReason(page: Page, locale: Locale, reason: NameReason, { focused = true } = {}): Promise<void> {
+  const input = nameInput(page, locale);
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  const describedBy = (await input.getAttribute("aria-describedby")) ?? "";
+  const reasonId = describedBy.split(" ")[0]!;
+  await expect(page.locator(`[id="${reasonId}"]`)).toHaveText(nameReasonText(locale, reason));
+  if (focused) await expect(input).toBeFocused();
+  await expect(failureFlash(page)).toHaveCount(0);
+  await expect(actionNotice(page)).toHaveCount(0);
 }
 
 function placeOf(page: Page): string {
@@ -191,7 +216,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
         await expect(editLink(page, locale)).toBeVisible();
         await expect(successFlash(page, locale)).toHaveCount(1);
         await expect(successFlash(page, locale)).toBeVisible();
-        await expect(failureFlash(page, locale)).toHaveCount(0);
+        await expect(failureFlash(page)).toHaveCount(0);
         expect(placeOf(page)).toBe(url);
         expect(await historyLength(page)).toBe(history);
       }
@@ -218,12 +243,12 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await expect(main(page).getByText("送信中の名前", { exact: true })).toBeVisible();
   });
 
-  for (const [label, value] of [
-    ["空", ""],
-    ["空白だけ", "   "],
-    ["51 書記素", LONG_NAME],
+  for (const [label, value, reason] of [
+    ["空", "", "blank"],
+    ["空白だけ", "   ", "blank"],
+    ["51 書記素", LONG_NAME, "too_long"],
   ] as const) {
-    test(`${label}は、失敗の知らせが出て、入力欄が入力した値のまま残る。名前は変わらない`, async ({ page }, testInfo) => {
+    test(`${label}は、欄の下に理由が出て（フォームの上・帯の知らせは無い）、入力欄が入力した値のまま残る。名前は変わらない`, async ({ page }, testInfo) => {
       await openProfile(page, "ja", uniqueGoogleSub(testInfo));
       const url = placeOf(page);
       const history = await historyLength(page);
@@ -231,7 +256,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
       await nameInput(page, "ja").fill(value);
       await submitButton(page, "ja").click();
 
-      await expect(inlineFailureNotice(page, "ja")).toBeVisible();
+      await expectNameReason(page, "ja", reason);
       await expect(nameInput(page, "ja")).toBeVisible();
       await expect(nameInput(page, "ja")).toHaveValue(value);
       await expect(successFlash(page, "ja")).toHaveCount(0);
@@ -245,42 +270,50 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     });
   }
 
-  test("失敗してから直して送ると、入力欄が閉じ、成功の知らせだけが出る（失敗の知らせは消える）", async ({ page }, testInfo) => {
+  test("失敗してから直して送ると、入力欄が閉じ、成功の知らせだけが出る（欄の下の理由は消える）", async ({ page }, testInfo) => {
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill("");
     await submitButton(page, "ja").click();
-    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
+    await expectNameReason(page, "ja", "blank");
 
     await nameInput(page, "ja").fill("直した後の名前");
     await submitButton(page, "ja").click();
     await expect(nameInput(page, "ja")).toHaveCount(0);
     await expect(main(page).getByText("直した後の名前", { exact: true })).toBeVisible();
     await expect(successFlash(page, "ja")).toBeVisible();
-    await expect(failureFlash(page, "ja")).toHaveCount(0);
+    await expect(failureFlash(page)).toHaveCount(0);
 
     // 続けて、もう一度失敗してから成功しても、同じ
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill(LONG_NAME);
     await submitButton(page, "ja").click();
-    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
+    // 開き直した入力欄で失敗すると、前の理由（空）ではなく今の理由（長すぎる）が出る
+    await expectNameReason(page, "ja", "too_long");
     await nameInput(page, "ja").fill("もう一度直した名前");
     await submitButton(page, "ja").click();
     await expect(nameInput(page, "ja")).toHaveCount(0);
     await expect(successFlash(page, "ja")).toBeVisible();
-    await expect(failureFlash(page, "ja")).toHaveCount(0);
+    await expect(failureFlash(page)).toHaveCount(0);
   });
 
-  test("失敗の知らせは、サイトの中の別の画面へ移ると消える", async ({ page }, testInfo) => {
+  test("欄の下の理由は、サイトの中の別の画面へ移ると消える。戻って開き直しても出ていない", async ({ page }, testInfo) => {
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill("");
     await submitButton(page, "ja").click();
-    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
+    await expectNameReason(page, "ja", "blank");
 
     await main(page).getByRole("link", { name: TEXTS.ja.back }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/");
-    await expect(failureFlash(page, "ja")).toHaveCount(0);
+    await expect(page.getByText(TEXTS.ja.nameBlank)).toHaveCount(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === "/profile");
+    await editLink(page, "ja").click();
+    await expect(nameInput(page, "ja")).toBeVisible();
+    await expect(nameInput(page, "ja")).not.toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText(TEXTS.ja.nameBlank)).toHaveCount(0);
   });
 
   test("修飾キーつきのクリックは、その場の編集を開かない（ふつうのリンクのまま）", async ({ page }, testInfo) => {
@@ -312,7 +345,7 @@ test.describe("名前の編集の画面（/profile/edit）", () => {
     });
   }
 
-  test("JavaScript が動く /profile/edit で空の名前を送ると、422 で、入力した値のフォームと失敗の知らせが /profile の URL で出る", async ({ page }, testInfo) => {
+  test("JavaScript が動く /profile/edit で空の名前を送ると、422 で、入力した値のフォームと欄の下の理由が /profile の URL で出る（フォームの上の知らせは無い）", async ({ page }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await page.goto(withLocaleParam("/profile/edit", "ja"));
     await waitForHydration(page);
@@ -325,7 +358,7 @@ test.describe("名前の編集の画面（/profile/edit）", () => {
     expect(response.status()).toBe(422);
 
     await expect(page).toHaveURL((url) => url.pathname === "/profile");
-    await expect(failureFlash(page, "ja")).toBeVisible();
+    await expectNameReason(page, "ja", "blank");
     await expect(nameInput(page, "ja")).toHaveValue("   ");
     await expect(submitButton(page, "ja")).toBeVisible();
 
@@ -335,7 +368,7 @@ test.describe("名前の編集の画面（/profile/edit）", () => {
     await submitButton(page, "ja").click();
     await expect(main(page).getByText("直した名前", { exact: true })).toBeVisible();
     await expect(successFlash(page, "ja")).toBeVisible();
-    await expect(failureFlash(page, "ja")).toHaveCount(0);
+    await expect(failureFlash(page)).toHaveCount(0);
   });
 });
 
@@ -363,7 +396,7 @@ test.describe("JavaScript が無いとき", () => {
     }
   });
 
-  test("空の名前を送ると、422 で、入力した値のフォームと失敗の知らせが出る", async ({ page, context, browser, baseURL }, testInfo) => {
+  test("51 文字の名前を送ると、422 で、入力した値のフォームと欄の下の理由が出て、欄に autofocus（フォームの上の知らせは無い）", async ({ page, context, browser, baseURL }, testInfo) => {
     await loginAs(page, "en", uniqueGoogleSub(testInfo));
     const noScript = await newContextWith(browser, baseURL!, await context.cookies(), false);
     try {
@@ -373,7 +406,8 @@ test.describe("JavaScript が無いとき", () => {
       const posted = plain.waitForResponse((response) => response.request().method() === "POST");
       await submitButton(plain, "en").click();
       expect((await posted).status()).toBe(422);
-      await expect(failureFlash(plain, "en")).toBeVisible();
+      await expectNameReason(plain, "en", "too_long");
+      await expect(nameInput(plain, "en")).toHaveAttribute("autofocus", "");
       await expect(nameInput(plain, "en")).toHaveValue(LONG_NAME);
     } finally {
       await noScript.close();

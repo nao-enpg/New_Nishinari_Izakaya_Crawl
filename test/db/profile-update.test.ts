@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userContext, type SessionUser } from "../../app/lib/auth/user-context";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { flashContext } from "../../app/lib/flash-context";
-import { serializeFlash, type Flash } from "../../app/lib/flash.server";
+import { serializeFlash } from "../../app/lib/flash.server";
 import { action, loader } from "../../app/routes/profile";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
@@ -266,39 +266,43 @@ describe("未ログイン・ユーザーの行が無い（FR-010・FR-011）", (
 
 describe("検証の失敗は 422（FR-016、C-020）", () => {
   const long51 = "あ".repeat(51);
-  const cases: [string, Record<string, string>][] = [
-    ["空", { "user[name]": "" }],
-    ["空白だけ", { "user[name]": "   " }],
-    ["全角の空白と改行だけ", { "user[name]": "　\n\t" }],
-    ["51 書記素", { "user[name]": long51 }],
-    ["前後の空白を含めて 51 書記素", { "user[name]": ` ${"あ".repeat(50)}` }],
-    ["家族の絵文字 51 個", { "user[name]": "👨‍👩‍👧".repeat(51) }],
-    ["値が無い", {}],
+  // F7（specs/007-error-notices の contracts/http.md の 3）: 422 に理由（reason）を足した。本文に名前が無いときは blank と空の name
+  const cases: [string, Record<string, string>, "blank" | "too_long"][] = [
+    ["空", { "user[name]": "" }, "blank"],
+    ["空白だけ", { "user[name]": "   " }, "blank"],
+    ["全角の空白と改行だけ", { "user[name]": "　\n\t" }, "blank"],
+    ["51 書記素", { "user[name]": long51 }, "too_long"],
+    ["前後の空白を含めて 51 書記素", { "user[name]": ` ${"あ".repeat(50)}` }, "too_long"],
+    ["家族の絵文字 51 個", { "user[name]": "👨‍👩‍👧".repeat(51) }, "too_long"],
+    ["値が無い", {}, "blank"],
   ];
 
-  it.each(cases)("%s（ふつうの POST）: 422 でフォームを出す（入力した値を返す）。flashContext に失敗の知らせ。D1 は変わらない", async (_label, fields) => {
-    const before = await users();
-    const outcome = await runAction(formRequest(fields), USER_2);
-    const { data, init } = dataResult(outcome);
-    expect(init.status).toBe(422);
-    expect(data).toEqual({ error: "invalid_name", name: fields["user[name]"] ?? "" });
-    expect(outcome.context.get(flashContext)).toEqual({ type: "danger", key: "profiles_update_danger" } satisfies Flash);
-    expect(setCookieOf(init)).toBeNull();
-    expect(await users()).toEqual(before);
-  });
+  it.each(cases)(
+    "%s（ふつうの POST）: 422 でフォームを出す（理由と入力した値を返す）。flashContext に知らせを入れない（欄の下の理由に替わる。F7）。D1 は変わらない",
+    async (_label, fields, reason) => {
+      const before = await users();
+      const outcome = await runAction(formRequest(fields), USER_2);
+      const { data, init } = dataResult(outcome);
+      expect(init.status).toBe(422);
+      expect(data).toEqual({ error: "invalid_name", reason, name: fields["user[name]"] ?? "" });
+      expect(outcome.context.get(flashContext)).toBeNull();
+      expect(setCookieOf(init)).toBeNull();
+      expect(await users()).toEqual(before);
+    },
+  );
 
-  it.each(cases)("%s（inline=1）: 422 の { error, name }。flashContext は触らない。D1 は変わらない", async (_label, fields) => {
+  it.each(cases)("%s（inline=1）: 422 の { error, reason, name }。flashContext は触らない。D1 は変わらない", async (_label, fields, reason) => {
     const before = await users();
     const outcome = await runAction(formRequest({ ...fields, inline: "1" }), USER_2);
     const { data, init } = dataResult(outcome);
     expect(init.status).toBe(422);
-    expect(data).toEqual({ error: "invalid_name", name: fields["user[name]"] ?? "" });
+    expect(data).toEqual({ error: "invalid_name", reason, name: fields["user[name]"] ?? "" });
     expect(outcome.context.get(flashContext)).toBeNull();
     expect(setCookieOf(init)).toBeNull();
     expect(await users()).toEqual(before);
   });
 
-  it("user[name] がファイルのときも 422（名前は空で返す）。D1 は変わらない", async () => {
+  it("user[name] がファイルのときも 422（理由は blank、名前は空で返す）。D1 は変わらない", async () => {
     const before = await users();
     const form = new FormData();
     form.set("user[name]", new File(["abc"], "name.txt", { type: "text/plain" }));
@@ -306,17 +310,20 @@ describe("検証の失敗は 422（FR-016、C-020）", () => {
     const outcome = await runAction(new Request(`${ORIGIN}/profile?locale=ja`, { method: "POST", body: form }), USER_2);
     const { data, init } = dataResult(outcome);
     expect(init.status).toBe(422);
-    expect(data).toEqual({ error: "invalid_name", name: "" });
+    expect(data).toEqual({ error: "invalid_name", reason: "blank", name: "" });
     expect(await users()).toEqual(before);
   });
 
-  it("フォームでない本文でも、500 にならず 422 になる。D1 は変わらない", async () => {
+  it("フォームでない本文でも、500 にならず 422 になる（理由は blank、名前は空）。flashContext に知らせを入れない。D1 は変わらない", async () => {
     const before = await users();
     const outcome = await runAction(
       new Request(`${ORIGIN}/profile?locale=ja`, { method: "POST", body: "not a form", headers: { "Content-Type": "text/plain" } }),
       USER_2,
     );
-    expect(dataResult(outcome).init.status).toBe(422);
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(422);
+    expect(data).toEqual({ error: "invalid_name", reason: "blank", name: "" });
+    expect(outcome.context.get(flashContext)).toBeNull();
     expect(await users()).toEqual(before);
   });
 
@@ -353,15 +360,15 @@ describe("本文の大きさの上限（レビュー LOW-1、R-15）", () => {
     expect((await users()).find((u) => u.id === 2)!.name).toBe("上限の確かめ");
   });
 
-  it("8193 バイトなら、本文を読まずに 422（値が無いのと同じ形）。D1 は変わらず、flashContext に失敗の知らせ", async () => {
+  it("8193 バイトなら、本文を読まずに 422（値が無いのと同じ形。理由は blank）。D1 は変わらず、flashContext に知らせを入れない", async () => {
     const before = await users();
     const request = requestWithLength(formOfSize(8193, { inline: "1" }), "8193");
     const outcome = await runAction(request, USER_2, { raw: true });
     const { data, init } = dataResult(outcome);
     expect(init.status).toBe(422);
-    expect(data).toEqual({ error: "invalid_name", name: "" });
-    // 本文を読んでいないので inline も読めず、ふつうの POST と同じ扱い（値が無いときと同じ）
-    expect(outcome.context.get(flashContext)).toEqual({ type: "danger", key: "profiles_update_danger" } satisfies Flash);
+    expect(data).toEqual({ error: "invalid_name", reason: "blank", name: "" });
+    // 本文を読んでいないので inline も読めず、ふつうの POST と同じ扱い（値が無いときと同じ。F7 から知らせは欄の下）
+    expect(outcome.context.get(flashContext)).toBeNull();
     expect(setCookieOf(init)).toBeNull();
     expect(request.bodyUsed).toBe(false);
     expect(await users()).toEqual(before);
@@ -382,8 +389,8 @@ describe("本文の大きさの上限（レビュー LOW-1、R-15）", () => {
     const outcome = await runAction(request, USER_2, { raw: true });
     const { data, init } = dataResult(outcome);
     expect(init.status).toBe(422);
-    expect(data).toEqual({ error: "invalid_name", name: "" });
-    expect(outcome.context.get(flashContext)).toEqual({ type: "danger", key: "profiles_update_danger" } satisfies Flash);
+    expect(data).toEqual({ error: "invalid_name", reason: "blank", name: "" });
+    expect(outcome.context.get(flashContext)).toBeNull();
     expect(await users()).toEqual(before);
   });
 
@@ -412,7 +419,7 @@ describe("名前の UTF-16 の長さの上限（レビュー LOW-2、R-15）", (
     for (const fields of [{ "user[name]": name }, { "user[name]": name, inline: "1" }] as Record<string, string>[]) {
       const { data, init } = dataResult(await runAction(formRequest(fields), USER_2));
       expect(init.status).toBe(422);
-      expect(data).toEqual({ error: "invalid_name", name });
+      expect(data).toEqual({ error: "invalid_name", reason: "too_long", name });
     }
     expect(await users()).toEqual(before);
   });

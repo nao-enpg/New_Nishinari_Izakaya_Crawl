@@ -9,7 +9,7 @@
 // - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
 // - 受けない方法（GET・HEAD・OPTIONS など）の 404 は、経路のテスト（test/plans-route.test.ts）で確かめる（OPTIONS は入口が先に応える）
 // - 確認（window.confirm）は、Playwright が自動で取り消すので、`page.once("dialog", …)` で受ける
-import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
@@ -29,7 +29,10 @@ type Texts = {
   update: string;
   back: string;
   updated: string;
-  updateFailed: string;
+  /** 欄の下の理由（F7 の field_errors.plan_*） */
+  nameBlank: string;
+  nameTooLong: string;
+  descriptionTooLong: string;
   destroyed: string;
   notFound: string;
 };
@@ -49,7 +52,9 @@ const TEXTS: Record<Locale, Texts> = {
     update: "更新",
     back: "戻る",
     updated: "更新しました",
-    updateFailed: "旅程表を更新できませんでした。",
+    nameBlank: "旅程タイトルを入力してください",
+    nameTooLong: "旅程タイトルは 50 文字までです",
+    descriptionTooLong: "旅程の説明は 500 文字までです",
     destroyed: "削除しました",
     notFound: "ページが見つかりません",
   },
@@ -67,7 +72,9 @@ const TEXTS: Record<Locale, Texts> = {
     update: "Update",
     back: "Back",
     updated: "Updated successfully",
-    updateFailed: "Could not update the itinerary.",
+    nameBlank: "Please enter a plan title",
+    nameTooLong: "Plan title can be up to 50 characters",
+    descriptionTooLong: "Plan description can be up to 500 characters",
     destroyed: "Deleted successfully",
     notFound: "Page not found",
   },
@@ -139,6 +146,20 @@ function fields(page: Page, locale: Locale) {
 }
 
 /** 一意の接尾辞（他のテストが同時に作る旅程表と、名前が重ならないように） */
+/**
+ * 欄の下の理由を確かめる（F7。欄の aria-invalid、aria-describedby の最初の id が理由の文。specs/007-error-notices の contracts/screens.md の 3）。
+ * 理由が null なら、欄は誤りでない（aria-invalid が無い）
+ */
+async function expectFieldReason(page: Page, field: Locator, reason: string | null): Promise<void> {
+  if (reason === null) {
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    return;
+  }
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  const reasonId = ((await field.getAttribute("aria-describedby")) ?? "").split(" ")[0]!;
+  await expect(page.locator(`[id="${reasonId}"]`)).toHaveText(reason);
+}
+
 function suffixOf(testInfo: Parameters<typeof uniqueGoogleSub>[0]): string {
   return uniqueGoogleSub(testInfo).slice(-10);
 }
@@ -216,7 +237,7 @@ test.describe("旅程表を編集する", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 空の名前で「${TEXTS[locale].update}」を押すと、/plans/<番号> のまま編集のフォームと失敗の知らせが出て、入れた値が残り、名前の欄が aria-invalid になる。読み直すと詳細で、何も変わっていない`, async ({ page }, testInfo) => {
+    test(`${locale}: 空の名前で「${TEXTS[locale].update}」を押すと、/plans/<番号> のまま編集のフォームと欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。読み直すと詳細で、何も変わっていない`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       const original = `合成の変えない旅程表 ${suffixOf(testInfo)}`;
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
@@ -231,10 +252,11 @@ test.describe("旅程表を編集する", () => {
       await f.submit.click();
 
       await expect(page).toHaveURL(new RegExp(`/plans/${id}\\?locale=${locale}$`));
-      await expect(main(page).getByRole("alert").filter({ hasText: t.updateFailed })).toBeVisible();
       const after = fields(page, locale);
-      await expect(after.name).toHaveAttribute("aria-invalid", "true");
-      await expect(after.description).not.toHaveAttribute("aria-invalid", "true");
+      await expectFieldReason(page, after.name, t.nameBlank);
+      await expectFieldReason(page, after.description, null);
+      await expect(after.name).toBeFocused();
+      await expect(page.getByRole("alert")).toHaveCount(0);
       // 入れた値が残る。説明は4行の欄
       await expect(after.name).toHaveValue("   ");
       await expect(after.isPublic).toBeChecked();
@@ -251,7 +273,7 @@ test.describe("旅程表を編集する", () => {
     });
   }
 
-  test("名前が 51 文字・説明が 501 文字だと通らない（その欄が aria-invalid）。50 文字・500 文字は通る", async ({ page }, testInfo) => {
+  test("名前が 51 文字・説明が 501 文字だと通らない（その欄の下に理由）。50 文字・500 文字は通る", async ({ page }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     const id = await createPlan(page, "ja", { name: `合成の旅程表 ${suffixOf(testInfo)}` });
 
@@ -259,14 +281,15 @@ test.describe("旅程表を編集する", () => {
     await waitForHydration(page);
     await fields(page, "ja").name.fill("あ".repeat(51));
     await fields(page, "ja").submit.click();
-    await expect(fields(page, "ja").name).toHaveAttribute("aria-invalid", "true");
+    await expectFieldReason(page, fields(page, "ja").name, TEXTS.ja.nameTooLong);
 
     await open(page, `/plans/${id}/edit`, { locale: "ja" });
     await waitForHydration(page);
     await fields(page, "ja").description.fill("い".repeat(501));
     await fields(page, "ja").submit.click();
-    await expect(fields(page, "ja").description).toHaveAttribute("aria-invalid", "true");
-    await expect(fields(page, "ja").name).not.toHaveAttribute("aria-invalid", "true");
+    await expectFieldReason(page, fields(page, "ja").description, TEXTS.ja.descriptionTooLong);
+    await expectFieldReason(page, fields(page, "ja").name, null);
+    await expect(fields(page, "ja").description).toBeFocused();
 
     await open(page, `/plans/${id}/edit`, { locale: "ja" });
     await waitForHydration(page);
@@ -309,7 +332,9 @@ test.describe("旅程表を編集する", () => {
       await plain.getByLabel(TEXTS.ja.description, { exact: true }).fill("残る説明");
       await plain.getByRole("button", { name: TEXTS.ja.update, exact: true }).click();
       await expect(plain).toHaveURL(new RegExp(`/plans/${id}\\?locale=ja$`));
-      await expect(plain.getByRole("alert").filter({ hasText: TEXTS.ja.updateFailed })).toBeVisible();
+      await expectFieldReason(plain, plain.getByLabel(TEXTS.ja.name, { exact: true }), TEXTS.ja.nameBlank);
+      await expect(plain.getByLabel(TEXTS.ja.name, { exact: true })).toHaveAttribute("autofocus", "");
+      await expect(plain.getByRole("alert")).toHaveCount(0);
       await expect(plain.getByLabel(TEXTS.ja.description, { exact: true })).toHaveValue("残る説明");
     } finally {
       await context.close();

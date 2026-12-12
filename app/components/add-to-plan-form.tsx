@@ -8,8 +8,15 @@
 // - AddToPlanButton: 各カードの「追加」。`type="submit"`・`form={formId}`（button の form 属性はブラウザの標準）・`name="izakaya_plan[izakaya_id]"`・
 //   `value={店の番号}`。押したボタンの名前と値だけが送られるので、その店の番号と、一覧の上で選んだ旅程表の番号が送られる。
 //   読み上げの名前は「追加 + 店名」（ボタンの文字とカードの見出しを aria-labelledby で指す。見出しの id は IzakayaCard が差し込み口に渡す）
-import { useId } from "react";
+// - 旅程表を選んでいないとき（specs/007-error-notices の research.md R-08・S-02 の A、contracts/screens.md の 3、tasks.md T024）:
+//   理由（flash.messages.izakaya_plans_plan_required の1つ）は、旅程表を選ぶ欄の下だけに出す（FieldError）。欄は aria-invalid="true" と、理由を指す aria-describedby。
+//   - JavaScript がある: 「追加」で送るとき（フォームの submit）に旅程表が空なら、送らずに理由を出し、欄にフォーカスを移す（欄は一覧の上にあるので、画面が上へ移る）。
+//     欄で旅程表を選ぶと理由は消える（nextPlanRequired）
+//   - JavaScript が無い: サーバーの 303 の後の一覧で、root の loader のフラッシュが izakaya_plans_plan_required のとき（planRequiredFlashId）、欄の下に理由と autofocus
+//   欄に scroll-margin-top（上に貼り付くヘッダーに隠れない）
+import { useEffect, useId, useRef, useState } from "react";
 
+import { FieldError } from "~/components/field-error";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
 import { planDisplayName } from "~/lib/plans/rules";
@@ -19,23 +26,68 @@ export type AddToPlanFormProps = {
   formId: string;
   /** 自分の旅程表（作った日時の新しい順。loader の plans） */
   plans: { id: number; name: string | null }[];
+  /**
+   * サーバーから「旅程表を選んでいない」の知らせ（Cookie のフラッシュ izakaya_plans_plan_required）が来たときの、その知らせの id（root の loader の flash.id）。
+   * あれば欄の下に理由を出し、欄に autofocus。知らせごとに替わる
+   */
+  planRequiredFlashId?: string | null;
 };
 
+/** 旅程表を選んでいない理由を出すかの決まり（「追加」で送るとき・欄で選んだとき） */
+export type PlanRequiredEvent = { type: "submit"; planId: string } | { type: "change"; planId: string };
+
+/**
+ * 次に理由を出すか。送るとき: 旅程表が空なら出す（送らない）、選んでいれば出さない（送る）。
+ * 欄で選んだとき: 旅程表を選べば消す。空に戻しただけなら今のまま（押すまで新しく出さない）
+ */
+export function nextPlanRequired(current: boolean, event: PlanRequiredEvent): boolean {
+  if (event.type === "submit") return event.planId === "";
+  return event.planId === "" ? current : false;
+}
+
 /** 一覧の上の共有のフォーム（旅程表を選ぶプルダウンだけ） */
-export function AddToPlanForm({ formId, plans }: AddToPlanFormProps) {
+export function AddToPlanForm({ formId, plans, planRequiredFlashId = null }: AddToPlanFormProps) {
   const t = useT();
   const locale = useLocale();
   const selectId = useId();
+  const errorId = useId();
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const fromServer = planRequiredFlashId !== null;
+  const [planRequired, setPlanRequired] = useState(fromServer);
+  // サーバーからの知らせが新しく来たら、理由を出す
+  useEffect(() => {
+    if (planRequiredFlashId !== null) setPlanRequired(true);
+  }, [planRequiredFlashId]);
+
   return (
-    <form id={formId} method="post" action={withLocale("/izakaya_plans", locale)} className="w-full sm:max-w-xs">
+    <form
+      id={formId}
+      method="post"
+      action={withLocale("/izakaya_plans", locale)}
+      className="w-full space-y-1.5 sm:max-w-xs"
+      onSubmit={(event) => {
+        const planId = selectRef.current?.value ?? "";
+        const required = nextPlanRequired(planRequired, { type: "submit", planId });
+        setPlanRequired(required);
+        if (!required) return;
+        // 送らずに、欄の下に理由を出して欄へ移る（ブラウザが欄を画面に入れる）
+        event.preventDefault();
+        selectRef.current?.focus();
+      }}
+    >
       <label htmlFor={selectId} className="sr-only">
         {t.izakayas.index.select_plan}
       </label>
       <select
+        ref={selectRef}
         id={selectId}
         name="izakaya_plan[plan_id]"
         defaultValue=""
-        className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+        onChange={(event) => setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId: event.currentTarget.value }))}
+        autoFocus={fromServer}
+        aria-invalid={planRequired ? "true" : undefined}
+        aria-describedby={planRequired ? errorId : undefined}
+        className="h-10 w-full min-w-0 scroll-mt-24 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
       >
         <option value="">{t.izakayas.index.select_plan}</option>
         {plans.map((plan) => (
@@ -44,6 +96,7 @@ export function AddToPlanForm({ formId, plans }: AddToPlanFormProps) {
           </option>
         ))}
       </select>
+      {planRequired && <FieldError id={errorId} message={t.flash.messages.izakaya_plans_plan_required} />}
     </form>
   );
 }

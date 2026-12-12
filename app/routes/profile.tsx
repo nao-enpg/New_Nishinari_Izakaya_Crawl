@@ -6,7 +6,8 @@
 // - action: 要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。読む値は `user[name]` と `inline` だけ（番号などでユーザーを指定させない）。
 //   本文は 8192 バイトまで読む（Content-Length が上限を超える・数でないときは読まずに、無いときは読みながら上限で止めて、「値が無い」と同じ 422）。
 //   検証（app/lib/auth/name-rules.ts）→ ログイン中のユーザーの行だけを1文で更新（app/lib/auth/profile.server.ts）。0 行なら未ログインとして誘導する
-//   - 失敗（422）: inline=1 は { error, name }（ブラウザ側で失敗の知らせを出す）。ふつうの POST は同じ形を返し、flashContext に失敗の知らせを入れる（画面が入力した値のフォームを出す）
+//   - 失敗（422）: { error, reason, name }（inline=1 も、ふつうの POST も同じ形）。理由は欄の下に出す（フォームの上の知らせは出さない。
+//     specs/007-error-notices の contracts/http.md の 3、research.md R-06。F7 から flashContext に知らせを入れない）。ふつうの POST は、入力した値のフォームを描く
 //   - 成功: inline=1 は 200 の { ok: true }、ふつうの POST は 303 で /profile へ。どちらも成功のフラッシュの Cookie を付ける
 // - 画面: 「名前を編集」は、JavaScript が動いていれば、その場で入力欄を開く（useFetcher）。動いていなければ /profile/edit へのリンクとして動く。
 //   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
@@ -21,7 +22,7 @@ import { data, redirect, useFetcher, useLocation } from "react-router";
 import type { Route } from "./+types/profile";
 import { LocaleLink } from "~/components/locale-link";
 import { PhotoBackground } from "~/components/photo-background";
-import { ProfileNameForm } from "~/components/profile-name-form";
+import { ProfileNameForm, type ProfileNameReason } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
 import { useActionNotice } from "~/lib/auth/client-flash";
@@ -32,7 +33,6 @@ import { IzakayaCard } from "~/components/izakaya-card";
 import { PlanCard } from "~/components/plan-card";
 import { getMapsConfig } from "~/lib/env.server";
 import { listProfileLists } from "~/lib/plans.server";
-import { flashContext } from "~/lib/flash-context";
 import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
 
@@ -78,9 +78,10 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const result = name === null ? null : validateNameUpdate(name);
   if (result === null || !result.ok) {
-    // ふつうの POST は同じ応答の画面に失敗の知らせを出す。その場の編集（inline）は、ブラウザ側で出す（R-16）
-    if (!inline) context.set(flashContext, { type: "danger", key: "profiles_update_danger" });
-    return data({ error: "invalid_name" as const, name: name ?? "" }, { status: 422 });
+    // 理由（reason）を返し、画面は欄の下に出す（フォームの上の知らせは出さない。specs/007-error-notices の contracts/http.md の 3、R-06）。
+    // 名前が読めないとき（本文が無い・大きすぎる・形が違う）は blank と空の名前
+    const reason = result === null ? ("blank" as const) : result.reason;
+    return data({ error: "invalid_name" as const, reason, name: name ?? "" }, { status: 422 });
   }
 
   const updated = await updateProfileName({ db: env.DB, userId: user.id, name: result.name, now: new Date() });
@@ -102,12 +103,19 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const locale = useLocale();
   const favoriteHeadingId = useId();
   const planHeadingId = useId();
-  const { show, clear } = useActionNotice();
+  const { clear } = useActionNotice();
   const fetcher = useFetcher<typeof action>();
   const [editing, setEditing] = useState(false);
   // 画面を移ったら（location.key が変わったら）、編集中の状態を戻す
   const { key: locationKey } = useLocation();
   useEffect(() => setEditing(false), [locationKey]);
+
+  // その場の編集の誤りの理由（422 の reason）。欄の下に出す（フォームの上・帯には出さない。F7 の research.md R-06）
+  const [inlineReason, setInlineReason] = useState<ProfileNameReason | null>(null);
+  // 編集を開き直したら、前の理由は消す
+  useEffect(() => {
+    if (!editing) setInlineReason(null);
+  }, [editing]);
 
   // その場の編集の結果は、送信ごとに1回だけ扱う（idle に戻ったときに見る。同じ形の結果が続いても、結果のオブジェクトは送信ごとに替わる）
   const handled = useRef<unknown>(null);
@@ -118,11 +126,12 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
       setEditing(false);
       clear();
     } else {
-      show({ type: "danger", key: "profiles_update_danger" });
+      // 422: 欄の下に理由を出し、欄へ移る（ProfileNameForm が focusToken の替わるたびに focus()）
+      setInlineReason(fetcher.data.reason);
     }
-  }, [fetcher.state, fetcher.data, show, clear]);
+  }, [fetcher.state, fetcher.data, clear]);
 
-  // ふつうの POST の 422（JavaScript が無いとき、または名前の編集の画面から）: 入力した値の入ったフォームを出す
+  // ふつうの POST の 422（JavaScript が無いとき、または名前の編集の画面から）: 入力した値の入ったフォームと、欄の下の理由を出す
   const plainFailure = actionData && "error" in actionData ? actionData : null;
 
   return (
@@ -131,12 +140,12 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
       <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
         <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>
         {plainFailure ? (
-          <ProfileNameForm defaultName={plainFailure.name} />
+          <ProfileNameForm defaultName={plainFailure.name} reason={plainFailure.reason} />
         ) : (
           <>
             <p className="text-center text-xl font-bold break-words">{loaderData.name}</p>
             {editing ? (
-              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus />
+              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus reason={inlineReason} focusToken={fetcher.data} />
             ) : (
               <div className="flex justify-center">
                 <Button asChild variant="outline" size="lg">

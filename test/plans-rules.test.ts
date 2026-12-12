@@ -122,19 +122,27 @@ describe("parseAddItem", () => {
     expect(parseAddItem({ planId: "123456789", izakayaId: "1" })).toEqual({ ok: true, planId: 123456789, izakayaId: 1 });
   });
 
+  // F7（specs/007-error-notices の research.md R-08、data-model.md の 7）: 旅程表が空（空・欄が無い）は plan_required、ほかの形の誤りは invalid
   it.each([
     ["旅程表を選んでいない（空）", { planId: "", izakayaId: "3" }],
     ["旅程表の欄が無い", { planId: null, izakayaId: "3" }],
-    ["店の欄が無い", { planId: "3", izakayaId: null }],
     ["両方無い", { planId: null, izakayaId: null }],
+    ["旅程表が空で、店の番号の形が合わない", { planId: "", izakayaId: "x" }],
+  ])("%s は validation の plan_required", (_label, input) => {
+    expect(parseAddItem(input)).toEqual({ ok: false, failure: "validation", reason: "plan_required" });
+  });
+
+  it.each([
+    ["店の欄が無い", { planId: "3", izakayaId: null }],
     ["0", { planId: "0", izakayaId: "3" }],
     ["先頭の 0", { planId: "01", izakayaId: "3" }],
     ["数字でない", { planId: "1-x", izakayaId: "3" }],
+    ["空白だけ", { planId: " ", izakayaId: "3" }],
     ["負の数", { planId: "3", izakayaId: "-1" }],
     ["10 桁", { planId: "1234567890", izakayaId: "3" }],
     ["小数", { planId: "3", izakayaId: "1.5" }],
-  ])("%s は validation", (_label, input) => {
-    expect(parseAddItem(input)).toEqual({ ok: false, failure: "validation" });
+  ])("%s は validation の invalid", (_label, input) => {
+    expect(parseAddItem(input)).toEqual({ ok: false, failure: "validation", reason: "invalid" });
   });
 });
 

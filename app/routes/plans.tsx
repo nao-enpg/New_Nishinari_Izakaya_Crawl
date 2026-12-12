@@ -73,7 +73,6 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
           action={withLocale("/plans", locale)}
           defaultValues={actionData.values}
           reasons={actionData.reasons}
-          failureMessage={t.flash.messages.plans_create_danger}
           submitLabel={t.plans.new.submit}
           backLabel={t.plans.new.back}
         />

@@ -32,7 +32,13 @@ type Texts = {
   untitled: string;
   unavailable: string;
   created: string;
-  createFailed: string;
+  /** 動き出した後の残りの文字数（F7 の char_count.remaining。空の欄） */
+  nameRemaining: string;
+  descriptionRemaining: string;
+  /** 欄の下の理由（F7 の field_errors.plan_*） */
+  nameBlank: string;
+  nameTooLong: string;
+  descriptionTooLong: string;
   privatePlan: string;
   photoAlt: string;
 };
@@ -57,7 +63,11 @@ const TEXTS: Record<Locale, Texts> = {
     untitled: "名前なし",
     unavailable: "今は見られない店",
     created: "旅程表を作成しました",
-    createFailed: "旅程表を作成できませんでした。",
+    nameRemaining: "残り 50 文字",
+    descriptionRemaining: "残り 500 文字",
+    nameBlank: "旅程タイトルを入力してください",
+    nameTooLong: "旅程タイトルは 50 文字までです",
+    descriptionTooLong: "旅程の説明は 500 文字までです",
     privatePlan: "この旅程表は非公開です",
     photoAlt: "居酒屋の写真",
   },
@@ -80,7 +90,11 @@ const TEXTS: Record<Locale, Texts> = {
     untitled: "Untitled",
     unavailable: "Currently unavailable",
     created: "Plan created successfully",
-    createFailed: "Could not create the itinerary.",
+    nameRemaining: "50 characters left",
+    descriptionRemaining: "500 characters left",
+    nameBlank: "Please enter a plan title",
+    nameTooLong: "Plan title can be up to 50 characters",
+    descriptionTooLong: "Plan description can be up to 500 characters",
     privatePlan: "This plan is private",
     photoAlt: "Izakaya photo",
   },
@@ -186,6 +200,20 @@ async function newContextWith(browser: Browser, baseURL: string, cookies: Cookie
   return context;
 }
 
+/**
+ * 欄の下の理由を確かめる（F7。欄の aria-invalid、aria-describedby の最初の id が理由の文。specs/007-error-notices の contracts/screens.md の 3）。
+ * 理由が null なら、欄は誤りでない（aria-invalid が無い）
+ */
+async function expectFieldReason(page: Page, field: Locator, reason: string | null): Promise<void> {
+  if (reason === null) {
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    return;
+  }
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  const reasonId = ((await field.getAttribute("aria-describedby")) ?? "").split(" ")[0]!;
+  await expect(page.locator(`[id="${reasonId}"]`)).toHaveText(reason);
+}
+
 async function textsOf(locator: Locator): Promise<string[]> {
   return (await locator.allTextContents()).map((text) => text.trim());
 }
@@ -286,11 +314,11 @@ test.describe("旅程表を作る", () => {
       await expect(f.isPublic).toHaveAttribute("type", "checkbox");
       await expect(f.isPublic).toHaveAttribute("value", "1");
       expect(await f.description.evaluate((element) => element.tagName)).toBe("INPUT");
-      // 決まりの説明（欄の下。欄の説明にもなる）
-      await expect(main(page).getByText(t.nameHint, { exact: true })).toBeVisible();
-      await expect(main(page).getByText(t.descriptionHint, { exact: true })).toBeVisible();
-      await expect(f.name).toHaveAccessibleDescription(t.nameHint);
-      await expect(f.description).toHaveAccessibleDescription(t.descriptionHint);
+      // 欄の下の残りの文字数（動き出した後。欄の説明にもなる。動き出す前の決まりの説明は、JavaScript を切った文脈で確かめる。F7 の R-09）
+      await expect(main(page).getByText(t.nameRemaining, { exact: true })).toBeVisible();
+      await expect(main(page).getByText(t.descriptionRemaining, { exact: true })).toBeVisible();
+      await expect(f.name).toHaveAccessibleDescription(t.nameRemaining);
+      await expect(f.description).toHaveAccessibleDescription(t.descriptionRemaining);
       // maxlength は付けない（書記素の数え方がブラウザと合わない。F3 と同じ）
       await expect(f.name).not.toHaveAttribute("maxlength", /.*/);
       // フォームは POST で /plans へ。「戻る」は一覧へ
@@ -332,7 +360,7 @@ test.describe("旅程表を作る", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: 空の名前で「${TEXTS[locale].submit}」を押すと、/plans のまま作成のフォームと失敗の知らせが出て、入れた値が残り、名前の欄が aria-invalid になる。何も作られない`, async ({ page }, testInfo) => {
+    test(`${locale}: 空の名前で「${TEXTS[locale].submit}」を押すと、/plans のまま作成のフォームと欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。何も作られない`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       await openNew(page, locale);
@@ -340,9 +368,10 @@ test.describe("旅程表を作る", () => {
 
       await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
       const f = fields(page, locale);
-      await expect(main(page).getByRole("alert").filter({ hasText: t.createFailed })).toBeVisible();
-      await expect(f.name).toHaveAttribute("aria-invalid", "true");
-      await expect(f.description).not.toHaveAttribute("aria-invalid", "true");
+      await expectFieldReason(page, f.name, t.nameBlank);
+      await expectFieldReason(page, f.description, null);
+      await expect(f.name).toBeFocused();
+      await expect(page.getByRole("alert")).toHaveCount(0);
       // 入れた値が残る
       await expect(f.name).toHaveValue("   ");
       await expect(f.isPublic).toBeChecked();
@@ -356,17 +385,18 @@ test.describe("旅程表を作る", () => {
     });
   }
 
-  test("名前が 51 文字だと通らない（名前の欄が aria-invalid）。50 文字は通る。説明が 501 文字だと通らない（説明の欄が aria-invalid）", async ({ page }, testInfo) => {
+  test("名前が 51 文字だと通らない（名前の欄の下に理由）。50 文字は通る。説明が 501 文字だと通らない（説明の欄の下に理由、フォーカスは説明）", async ({ page }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
 
     await openNew(page, "ja");
     await submitNew(page, "ja", { name: "あ".repeat(51) });
-    await expect(fields(page, "ja").name).toHaveAttribute("aria-invalid", "true");
+    await expectFieldReason(page, fields(page, "ja").name, TEXTS.ja.nameTooLong);
 
     await openNew(page, "ja");
     await submitNew(page, "ja", { name: "合成", description: "い".repeat(501) });
-    await expect(fields(page, "ja").description).toHaveAttribute("aria-invalid", "true");
-    await expect(fields(page, "ja").name).not.toHaveAttribute("aria-invalid", "true");
+    await expectFieldReason(page, fields(page, "ja").description, TEXTS.ja.descriptionTooLong);
+    await expectFieldReason(page, fields(page, "ja").name, null);
+    await expect(fields(page, "ja").description).toBeFocused();
 
     await openNew(page, "ja");
     await submitNew(page, "ja", { name: "う".repeat(50), description: "え".repeat(500) });
@@ -383,6 +413,9 @@ test.describe("旅程表を作る", () => {
     try {
       const plain = await context.newPage();
       await plain.goto("/plans/new?locale=ja");
+      // 動き出さないので、欄の下は決まりの説明のまま（欄の説明にもなる。F7 の R-09）
+      await expect(plain.getByLabel(TEXTS.ja.name, { exact: true })).toHaveAccessibleDescription(TEXTS.ja.nameHint);
+      await expect(plain.getByLabel(TEXTS.ja.description, { exact: true })).toHaveAccessibleDescription(TEXTS.ja.descriptionHint);
       await plain.getByLabel(TEXTS.ja.name, { exact: true }).fill("合成の JavaScript なしの旅程表");
       await plain.getByRole("button", { name: TEXTS.ja.submit, exact: true }).click();
       await expect(plain).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
@@ -394,7 +427,9 @@ test.describe("旅程表を作る", () => {
       await plain.getByLabel(TEXTS.ja.description, { exact: true }).fill("残る説明");
       await plain.getByRole("button", { name: TEXTS.ja.submit, exact: true }).click();
       await expect(plain).toHaveURL(/\/plans\?locale=ja$/);
-      await expect(plain.getByRole("alert").filter({ hasText: TEXTS.ja.createFailed })).toBeVisible();
+      await expectFieldReason(plain, plain.getByLabel(TEXTS.ja.name, { exact: true }), TEXTS.ja.nameBlank);
+      await expect(plain.getByLabel(TEXTS.ja.name, { exact: true })).toHaveAttribute("autofocus", "");
+      await expect(plain.getByRole("alert")).toHaveCount(0);
       await expect(plain.getByLabel(TEXTS.ja.description, { exact: true })).toHaveValue("残る説明");
     } finally {
       await context.close();

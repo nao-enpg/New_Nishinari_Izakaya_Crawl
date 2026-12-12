@@ -135,7 +135,6 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           defaultValues={actionData.values}
           multiline
           reasons={actionData.reasons}
-          failureMessage={t.flash.messages.plans_update_danger}
           submitLabel={t.plans.edit.submit}
           backLabel={t.plans.edit.back}
         />

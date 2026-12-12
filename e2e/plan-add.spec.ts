@@ -18,7 +18,8 @@ type Texts = {
   add: string;
   addIzakaya: string;
   added: string;
-  failed: string;
+  /** 旅程表を選んでいないときの欄の下の理由（F7 の flash.messages.izakaya_plans_plan_required） */
+  planRequired: string;
   untitled: string;
   name: string;
   submit: string;
@@ -32,7 +33,7 @@ const TEXTS: Record<Locale, Texts> = {
     add: "追加",
     addIzakaya: "居酒屋を追加",
     added: "旅程表に追加しました。",
-    failed: "追加に失敗しました。",
+    planRequired: "追加する旅程表を選んでください。",
     untitled: "名前なし",
     name: "旅程タイトル",
     submit: "作成",
@@ -44,7 +45,7 @@ const TEXTS: Record<Locale, Texts> = {
     add: "Add",
     addIzakaya: "Add Izakaya",
     added: "Added to the itinerary.",
-    failed: "Failed to add.",
+    planRequired: "Choose an itinerary to add to.",
     untitled: "Untitled",
     name: "Plan Title",
     submit: "Create",
@@ -67,6 +68,18 @@ const cardOf = (page: Page, name: string) => main(page).getByRole("article", { n
 const selectOf = (page: Page, locale: Locale) => main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true });
 /** カードの「追加」（読み上げの名前は「追加 + 店名」） */
 const addOf = (page: Page, locale: Locale, shopName: string) => cardOf(page, shopName).getByRole("button", { name: `${TEXTS[locale].add} ${shopName}`, exact: true });
+
+/**
+ * 旅程表を選ぶ欄の下に、選んでいない理由が出ていることを確かめる（F7。欄の aria-invalid、aria-describedby が理由の文を指す。
+ * ヘッダーの下・帯の役割の付いた知らせは無い。specs/007-error-notices の contracts/screens.md の 3、research.md S-02 の A）
+ */
+async function expectPlanRequired(page: Page, locale: Locale): Promise<void> {
+  const select = selectOf(page, locale);
+  await expect(select).toHaveAttribute("aria-invalid", "true");
+  const reasonId = ((await select.getAttribute("aria-describedby")) ?? "").split(" ")[0]!;
+  await expect(page.locator(`[id="${reasonId}"]`)).toHaveText(TEXTS[locale].planRequired);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+}
 
 function placeOf(page: Page): string {
   const url = new URL(page.url());
@@ -182,17 +195,28 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP), nameOf(OTHER_SHOP)]);
     });
 
-    test(`${locale}: 選ばずに「${TEXTS[locale].add}」を押すと、一覧に戻り「${TEXTS[locale].failed}」の知らせが出る。旅程表に店は入らない（言語を保つ）`, async ({ page }, testInfo) => {
+    test(`${locale}: 選ばずに「${TEXTS[locale].add}」を押すと、送らずに、旅程表を選ぶ欄の下に理由が出て欄へフォーカスが移る（ヘッダーの下・帯の知らせは無い）。選ぶと理由が消える。旅程表に店は入らない（言語を保つ）`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       const planId = await createPlan(page, locale, "合成の選ばない旅程表");
       await openIzakayas(page, locale);
+      let posted = 0;
+      page.on("request", (request) => {
+        if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/izakaya_plans")) posted += 1;
+      });
 
       await addOf(page, locale, nameOf(SHOP)).click();
       await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
-      await expect(page.getByRole("alert").filter({ hasText: t.failed })).toBeVisible();
-      // 一覧のプルダウンは、また最初の「旅程表を選択」に戻る
+      await expectPlanRequired(page, locale);
+      await expect(selectOf(page, locale)).toBeFocused();
+      expect(posted).toBe(0);
+      // 一覧のプルダウンは、最初の「旅程表を選択」のまま
       await expect(selectOf(page, locale)).toHaveValue("");
+
+      // 旅程表を選ぶと、理由が消える
+      await selectOf(page, locale).selectOption({ label: "合成の選ばない旅程表" });
+      await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
+      await expect(selectOf(page, locale)).not.toHaveAttribute("aria-invalid", "true");
 
       await page.goto(`/plans/${planId}?locale=${locale}`);
       expect(await itemNames(page)).toEqual([]);
@@ -274,7 +298,7 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     }
   });
 
-  test("JavaScript を切った文脈でも、足せる（ふつうのフォームの送信）。選ばなければ失敗の知らせ", async ({ page, browser, baseURL }, testInfo) => {
+  test("JavaScript を切った文脈でも、足せる（ふつうのフォームの送信）。選ばなければ、一覧に戻って旅程表を選ぶ欄の下に理由と autofocus（ヘッダーの下には出ない）", async ({ page, browser, baseURL }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     const planId = await createPlan(page, "ja", "合成の JavaScript なしの旅程表");
     const cookies = await page.context().cookies();
@@ -293,7 +317,8 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       await plain.goto("/izakayas?locale=ja");
       await addOf(plain, "ja", nameOf(OTHER_SHOP)).click();
       await expect(plain).toHaveURL(/\/izakayas\?locale=ja$/);
-      await expect(plain.getByRole("alert").filter({ hasText: TEXTS.ja.failed })).toBeVisible();
+      await expectPlanRequired(plain, "ja");
+      await expect(selectOf(plain, "ja")).toHaveAttribute("autofocus", "");
     } finally {
       await context.close();
     }
