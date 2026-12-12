@@ -223,3 +223,31 @@ describe("経路の一覧の izakaya_plans/:id・izakaya_plans/:id/reorder（F5�
     expect(matchRoutes(routes, "/izakaya_plans/5/Reorder")?.at(-1)?.route.path).toBe("*");
   });
 });
+
+describe("経路の一覧の plans/:id/edit（F5。specs/005-plans の contracts/http.md の R14、research.md R-01、tasks.md T044）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、plans/:id/edit は routes/plan-edit.tsx で、caseSensitive",
+    async (value) => {
+      const entry = (await loadRoutes(value)).find((r) => r.path === "plans/:id/edit");
+      expect(entry).toBeDefined();
+      expect(entry?.file).toBe("routes/plan-edit.tsx");
+      expect(entry?.caseSensitive).toBe(true);
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。plans・plans/new・plans/:id の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    expect(paths.indexOf("plans/:id/edit")).toBeGreaterThanOrEqual(0);
+    expect(paths.indexOf("plans/:id/edit")).toBeLessThan(paths.indexOf("*"));
+    for (const path of ["plans", "plans/new", "plans/:id"]) expect(paths).toContain(path);
+  });
+
+  it("経路の照合で、/plans/1/edit は plans/:id/edit に当たる（大文字小文字を区別する）。/plans/new と /plans/1 は変わらない", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/plans/1/edit")?.at(-1)?.route.id).toBe("routes/plan-edit.tsx");
+    expect(matchRoutes(routes, "/plans/1/Edit")?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(routes, "/plans/new")?.at(-1)?.route.id).toBe("routes/plan-new.tsx");
+    expect(matchRoutes(routes, "/plans/1")?.at(-1)?.route.id).toBe("routes/plan.tsx");
+  });
+});

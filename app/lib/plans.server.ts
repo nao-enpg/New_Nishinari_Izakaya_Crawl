@@ -1,6 +1,6 @@
 // 旅程表の読み書き（specs/005-plans の research.md R-02・R-03・R-04・R-11、data-model.md の 3・4、tasks.md T017）。
 // 経路のファイル（app/routes/plans.tsx・plan.tsx）に置かないのは、React Router が、経路のファイルの loader・action 以外の export が `.server` のモジュールに依ると、
-// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。US3 は、店を外す（removePlanItem）・並べ替え（reorderPlanItems）。更新などは後の Phase で足す。
+// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。US3 は、店を外す（removePlanItem）・並べ替え（reorderPlanItems）。US4 は、編集の前の確かめ（getOwnPlan）・更新（updatePlan。削除は F2 の plan-deletion.server.ts の deletePlan）。
 // - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文（prepare().bind()）で読み書きする。`$transaction`・ネストした書き込みは使わない。値は文に埋め込まない
 // - 文の番号は `?1` から飛ばさずに使う（D1 は、使っていない番号があると引数の数を確かめて失敗する。app/lib/favorites.server.ts の注意）
 // - 持ち主は、呼ぶ側が渡す userId（ログイン中のユーザー。requireUser か userContext の結果）だけ。要求の本文・クエリの値で持ち主を指させない（憲法 III）
@@ -26,6 +26,10 @@ export type PlanDetail = {
   items: { id: number; izakayaId: number; name: string; listed: boolean; placeId: string | null }[];
 };
 
+/** 編集の画面と更新の前の確かめが読む、自分の旅程表の値（data-model.md の 3「更新」。持ち主の番号は返さない） */
+export type OwnPlan = { id: number; name: string | null; isPublic: boolean; description: string | null };
+
+type OwnPlanRow = { id: number; name: string | null; is_public: number; description: string | null };
 type PlanListRow = { id: number; name: string | null; mine: number; cover_place_id: string | null };
 type PlanRow = { id: number; user_id: number; name: string | null; is_public: number; description: string | null };
 type PlanItemRow = { id: number; izakaya_id: number; name: string; listed: number; place_id: string | null };
@@ -175,4 +179,38 @@ export async function reorderPlanItems(
     .bind(movedId, userId)
     .all<{ found: number }>();
   return owned.results.length > 0 ? "conflict" : "not_found";
+}
+
+/**
+ * 自分の旅程表を1件読む（R14・R15。編集の画面と、更新の前の確かめ）。1文（SELECT）で、持ち主の条件（user_id がログイン中のユーザー）を文の中に持つ。
+ * 他人の旅程表（公開中を含む）・無い番号は null（呼ぶ側が 404 にする。存在を明かさない。S-05）。
+ * 更新の前に読むのは、検証の失敗（422）より先に 404 を返すため（research.md R-01）。持ち主の番号は返さない
+ */
+export async function getOwnPlan(db: Pick<D1Database, "prepare">, userId: number, planId: number): Promise<OwnPlan | null> {
+  const result = await db
+    .prepare(`SELECT id, name, is_public, description FROM plans WHERE id = ?1 AND user_id = ?2`)
+    .bind(planId, userId)
+    .all<OwnPlanRow>();
+  const row = result.results[0];
+  if (row === undefined) return null;
+  return { id: row.id, name: row.name, isPublic: row.is_public === 1, description: row.description };
+}
+
+/**
+ * 旅程表を更新する（R15。FR-006）。1文（UPDATE）で、文の中に持ち主の条件（user_id がログイン中のユーザー）を持つ（先に読んで確かめてから書く形にしない）。
+ * 名前・公開・説明・更新日時（now）だけを変え、作った日時と持ち主は変えない。値は検証した値（validatePlanForm の結果）をそのまま保存する。
+ * 変えた行があれば true。他人の旅程表・無い番号は、行が変わらず false（呼ぶ側が 404 にする）
+ */
+export async function updatePlan(
+  db: Pick<D1Database, "prepare">,
+  userId: number,
+  planId: number,
+  value: PlanFormValue,
+  now: Date,
+): Promise<boolean> {
+  const result = await db
+    .prepare(`UPDATE plans SET name = ?3, is_public = ?4, description = ?5, updated_at = ?6 WHERE id = ?1 AND user_id = ?2`)
+    .bind(planId, userId, value.name, value.isPublic ? 1 : 0, value.description, toDbDateTime(now))
+    .run();
+  return result.meta.changes > 0;
 }

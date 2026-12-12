@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
-import { createPlan, getPlanDetail, listPlans } from "../../app/lib/plans.server";
+import { createPlan, getOwnPlan, getPlanDetail, listPlans, updatePlan } from "../../app/lib/plans.server";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 
@@ -203,5 +203,90 @@ describe("createPlan（作成。R12）", () => {
     const before = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM plan_items`).first<{ n: number }>())!.n;
     await createPlan(env.DB, 3, { name: "合成の新しい旅程表", isPublic: true, description: null }, NOW);
     expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM plan_items`).first<{ n: number }>())!.n).toBe(before);
+  });
+});
+
+describe("getOwnPlan（編集の画面と更新の前の確かめ。R14・R15）", () => {
+  it("自分の旅程表だけ、編集に要る値（id・name・isPublic・description）を返す。持ち主の番号は返さない", async () => {
+    const own = await getOwnPlan(env.DB, 1, 1);
+    expect(own).toEqual({ id: 1, name: "合成の旅程表（公開）", isPublic: true, description: "合成の説明です。" });
+    expect(Object.keys(own!).sort()).toEqual(["description", "id", "isPublic", "name"]);
+  });
+
+  it("名前・説明が NULL の旅程表は、NULL のまま返す。非公開は isPublic が false", async () => {
+    expect(await getOwnPlan(env.DB, 1, 3)).toEqual({ id: 3, name: null, isPublic: false, description: null });
+  });
+
+  it("他人の旅程表は、公開中でも非公開でも null", async () => {
+    // 旅程表 1・7 はユーザー1の公開中、旅程表 4 はユーザー2の非公開、旅程表 5 はユーザー2の公開中
+    expect(await getOwnPlan(env.DB, 2, 1)).toBeNull();
+    expect(await getOwnPlan(env.DB, 2, 7)).toBeNull();
+    expect(await getOwnPlan(env.DB, 1, 4)).toBeNull();
+    expect(await getOwnPlan(env.DB, 1, 5)).toBeNull();
+    expect(await getOwnPlan(env.DB, 3, 1)).toBeNull();
+  });
+
+  it("無い番号は null（欠番の旅程表 2 を含む）", async () => {
+    expect(await getOwnPlan(env.DB, 1, 999_999)).toBeNull();
+    expect(await getOwnPlan(env.DB, 1, 2)).toBeNull();
+  });
+});
+
+describe("updatePlan（更新。R15）", () => {
+  it("自分の旅程表の名前・公開・説明・更新日時だけを変えて true。作った日時・持ち主・ほかの旅程表は変わらない", async () => {
+    const before = await planRows();
+    const ok = await updatePlan(env.DB, 1, 1, { name: "  合成の更新後  ", isPublic: false, description: "合成の新しい説明\n2 行目" }, NOW);
+    expect(ok).toBe(true);
+
+    const after = await planRows();
+    expect(after).toHaveLength(before.length);
+    expect(after.filter((r) => r.id !== 1)).toEqual(before.filter((r) => r.id !== 1));
+    const original = before.find((r) => r.id === 1)!;
+    expect(after.find((r) => r.id === 1)).toEqual({
+      id: 1,
+      user_id: original.user_id,
+      name: "  合成の更新後  ",
+      is_public: 0,
+      description: "合成の新しい説明\n2 行目",
+      created_at: original.created_at,
+      updated_at: toDbDateTime(NOW),
+    });
+  });
+
+  it("公開は 1/0、説明が null なら NULL にする", async () => {
+    const original = (await planRows()).find((r) => r.id === 3)!;
+    expect(await updatePlan(env.DB, 1, 3, { name: "合成の名前", isPublic: true, description: null }, NOW)).toBe(true);
+    const row = (await planRows()).find((r) => r.id === 3)!;
+    expect(row).toMatchObject({ name: "合成の名前", is_public: 1, description: null, updated_at: toDbDateTime(NOW) });
+    expect(row.created_at).toBe(original.created_at);
+  });
+
+  it("他人の旅程表（公開中を含む）は false で、何も変わらない", async () => {
+    const before = await planRows();
+    expect(await updatePlan(env.DB, 2, 1, { name: "乗っ取り", isPublic: false, description: "x" }, NOW)).toBe(false);
+    expect(await updatePlan(env.DB, 1, 4, { name: "乗っ取り", isPublic: true, description: null }, NOW)).toBe(false);
+    expect(await updatePlan(env.DB, 3, 5, { name: "乗っ取り", isPublic: true, description: null }, NOW)).toBe(false);
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("無い番号は false で、何も変わらない", async () => {
+    const before = await planRows();
+    expect(await updatePlan(env.DB, 1, 999_999, { name: "合成", isPublic: true, description: null }, NOW)).toBe(false);
+    expect(await updatePlan(env.DB, 1, 2, { name: "合成", isPublic: true, description: null }, NOW)).toBe(false);
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("旅程表の店は変えない", async () => {
+    const items = async () => (await env.DB.prepare(`SELECT id, plan_id, izakaya_id, position, updated_at FROM plan_items ORDER BY id`).all()).results;
+    const before = await items();
+    await updatePlan(env.DB, 1, 7, { name: "合成の更新後", isPublic: false, description: null }, NOW);
+    expect(await items()).toEqual(before);
+  });
+
+  it("更新した値は、詳細と一覧に出る", async () => {
+    await updatePlan(env.DB, 1, 3, { name: "合成の更新後", isPublic: true, description: "合成の説明" }, NOW);
+    expect((await getPlanDetail(env.DB, 3))!.plan).toMatchObject({ name: "合成の更新後", isPublic: true, description: "合成の説明" });
+    // 公開にしたので、未ログインの一覧にも出る
+    expect((await listPlans(env.DB, null)).find((p) => p.id === 3)?.name).toBe("合成の更新後");
   });
 });

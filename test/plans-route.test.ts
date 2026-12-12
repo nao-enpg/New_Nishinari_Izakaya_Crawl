@@ -2,6 +2,7 @@
 // research.md R-01・S-04・S-07・S-10、tasks.md T015）。ローカルの D1（合成データ）で確かめる。
 // loader・action を直接呼ぶ。ログイン中かどうかは、root の middleware が入れる userContext で決まる（test/favorites-route.test.ts に倣う）。
 // Maps の設定は env を上書きして確かめる（手元の .dev.vars にキーがあっても結果が変わらないように）。
+// 編集・更新・削除（specs/005-plans の contracts/http.md の R14〜R16、research.md R-01・S-05、tasks.md T044）も、同じ作りで確かめる。
 // 応答の Cache-Control（ログイン中は private, no-store）は root の middleware が付ける（test/session-middleware.test.ts と e2e/plans.spec.ts が確かめる）。
 import { env } from "cloudflare:workers";
 import { RouterContextProvider } from "react-router";
@@ -10,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { toDbDateTime } from "../app/lib/db-datetime";
 import { serializeFlash } from "../app/lib/flash.server";
+import * as planEditRoute from "../app/routes/plan-edit";
 import * as planNewRoute from "../app/routes/plan-new";
 import * as planRoute from "../app/routes/plan";
 import * as plansRoute from "../app/routes/plans";
@@ -23,6 +25,8 @@ const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
 const USER_3: SessionUser = { id: 3, name: "合成ユーザー3" };
 const PRIVATE_COOKIE = serializeFlash({ type: "alert", key: "plans_public_false" });
 const CREATE_COOKIE = serializeFlash({ type: "notice", key: "plans_create_success" });
+const UPDATE_COOKIE = serializeFlash({ type: "notice", key: "plans_update_success" });
+const DESTROY_COOKIE = serializeFlash({ type: "success", key: "plans_destroy_success" });
 
 const mutableEnv = env as unknown as Record<string, string | undefined>;
 const MAPS_KEYS = ["MAPS_BROWSER_KEY", "MAPS_MAP_ID"] as const;
@@ -420,5 +424,282 @@ describe("/plans/:id の loader（R13）", () => {
   it("locale 以外のクエリは読まない（user_id=1 を付けても、他人の非公開は開けない）", async () => {
     const response = thrownResponse(await runLoader(planRoute, new Request(`${ORIGIN}/plans/6?locale=ja&user_id=1&userId=1`), USER_2, { id: "6" }));
     expect(response.status).toBe(302);
+  });
+});
+
+// ---- 編集の画面 -------------------------------------------------------------------------------
+
+describe("/plans/:id/edit の loader（R14）", () => {
+  type EditData = { plan: { id: number; name: string; isPublic: boolean; description: string } };
+  const edit = (id: string, user: SessionUser | null, locale = "ja") =>
+    runLoader(planEditRoute, new Request(`${ORIGIN}/plans/${id}/edit?locale=${locale}`), user, { id });
+
+  it.each(["ja", "en"])("未ログイン: requireUser の 302（戻り先はこの URL。locale=%s）", async (locale) => {
+    expectRedirect(await edit("1", null, locale), 302, `/login?locale=${locale}&return_to=${encodeURIComponent(`/plans/1/edit?locale=${locale}`)}`);
+  });
+
+  it("画面のデータの URL（/plans/1/edit.data）でも、戻り先から .data と _routes を外す", async () => {
+    expectRedirect(
+      await runLoader(planEditRoute, new Request(`${ORIGIN}/plans/1/edit.data?locale=en&_routes=routes%2Fplan-edit`), null, { id: "1" }),
+      302,
+      `/login?locale=en&return_to=${encodeURIComponent("/plans/1/edit?locale=en")}`,
+    );
+  });
+
+  it.each(["0", "01", "1-x", "1234567890", "abc", "-1", "1.5"])(":id が %j なら 404（ログイン中）", async (id) => {
+    expectNotFound(await edit(id, USER_1));
+  });
+
+  it("無い番号は 404", async () => {
+    expectNotFound(await edit("999999", USER_1));
+    expectNotFound(await edit("2", USER_1));
+  });
+
+  it.each([
+    ["他人の公開中の旅程表", "1", USER_2],
+    ["他人の非公開の旅程表", "6", USER_2],
+    ["旅程表を持たないユーザーが、他人の旅程表", "7", USER_3],
+    ["ユーザー1が、ユーザー2の旅程表", "5", USER_1],
+  ])("%s は 404（存在を明かさない）", async (_name, id, user) => {
+    expectNotFound(await edit(id, user));
+  });
+
+  it("持ち主: 今の値（id・name・isPublic・description）だけを返す。持ち主の番号・名前は返さない", async () => {
+    const result = returned<EditData>(await edit("1", USER_1));
+    expect(Object.keys(result)).toEqual(["plan"]);
+    expect(result.plan).toEqual({ id: 1, name: "合成の旅程表（公開）", isPublic: true, description: "合成の説明です。" });
+    const json = JSON.stringify(result);
+    expect(json).not.toContain("userId");
+    expect(json).not.toContain("user_id");
+    expect(json).not.toContain(USER_1.name);
+  });
+
+  it("持ち主: 名前・説明が無い旅程表は、空の欄（空の文字）で返す。非公開は isPublic が false（読むだけで、何も変えない）", async () => {
+    const before = await planRows();
+    const result = returned<EditData>(await edit("3", USER_1));
+    expect(result.plan).toEqual({ id: 3, name: "", isPublic: false, description: "" });
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("locale 以外のクエリは読まない（user_id=1 を付けても、他人の旅程表は開けない）", async () => {
+    const outcome = await runLoader(planEditRoute, new Request(`${ORIGIN}/plans/1/edit?locale=ja&user_id=1&userId=1`), USER_2, { id: "1" });
+    expectNotFound(outcome);
+  });
+});
+
+// ---- 更新 -----------------------------------------------------------------------------------
+
+describe("/plans/:id の action（R15。更新）", () => {
+  const FORM: [string, string][] = [
+    ["plan[name]", " 合成の更新後 "],
+    ["plan[public]", "1"],
+    ["plan[description]", "合成の新しい説明\n2 行目"],
+  ];
+
+  function updateRequest(id: string | number, entries: [string, string][], { locale = "ja", method = "PATCH" }: { locale?: string; method?: string } = {}): Request {
+    const params = new URLSearchParams();
+    for (const [key, value] of entries) params.append(key, value);
+    return new Request(`${ORIGIN}/plans/${id}?locale=${locale}`, { method, body: ["GET", "HEAD"].includes(method) ? undefined : params });
+  }
+  const update = (id: string | number, entries: [string, string][], user: SessionUser | null, options: { locale?: string; method?: string } = {}) =>
+    runAction(planRoute, updateRequest(id, entries, options), user, { id: String(id) });
+
+  it.each(["PATCH", "PUT", "POST"])("%s は更新。303 で /plans/<番号>?locale=ja へ。知らせは notice・plans_update_success", async (method) => {
+    const before = await planRows();
+    const response = responseOf(await update(1, FORM, USER_1, { method }));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/plans/1?locale=ja");
+    expect(response.headers.getSetCookie()).toEqual([UPDATE_COOKIE]);
+
+    const after = await planRows();
+    expect(after.filter((r) => r.id !== 1)).toEqual(before.filter((r) => r.id !== 1));
+    const original = before.find((r) => r.id === 1)!;
+    const changed = after.find((r) => r.id === 1)!;
+    expect(changed).toMatchObject({ user_id: original.user_id, name: " 合成の更新後 ", is_public: 1, description: "合成の新しい説明\n2 行目", created_at: original.created_at });
+    expect(changed.updated_at).not.toBe(original.updated_at);
+    expect(changed.updated_at).toBe(toDbDateTime(new Date(changed.updated_at)));
+  });
+
+  it("言語を保つ（locale=en なら /plans/<番号>?locale=en）。公開の欄が無ければ非公開、説明が空なら NULL", async () => {
+    const response = responseOf(await update(1, [["plan[name]", "合成の名前"], ["plan[description]", "  "]], USER_1, { locale: "en" }));
+    expect(response.headers.get("Location")).toBe("/plans/1?locale=en");
+    expect((await planRows()).find((r) => r.id === 1)).toMatchObject({ is_public: 0, description: null });
+  });
+
+  it("本文に plan[user_id]・user_id・id・created_at があっても無視する（持ち主・番号・作った日時は変わらない）", async () => {
+    const before = (await planRows()).find((r) => r.id === 1)!;
+    await update(
+      1,
+      [
+        ...FORM,
+        ["plan[user_id]", "2"],
+        ["user_id", "2"],
+        ["plan[id]", "999"],
+        ["id", "999"],
+        ["plan[created_at]", "2000-01-01T00:00:00.000+00:00"],
+      ],
+      USER_1,
+    );
+    const rows = await planRows();
+    expect(rows.find((r) => r.id === 999)).toBeUndefined();
+    expect(rows.find((r) => r.id === 1)).toMatchObject({ user_id: 1, created_at: before.created_at });
+  });
+
+  it.each(["ja", "en"])("未ログイン: 何も変えずに 302 /login?locale=%s&return_to=/plans/1/edit?locale=%s", async (locale) => {
+    const before = await planRows();
+    expectRedirect(
+      await update(1, FORM, null, { locale }),
+      302,
+      `/login?locale=${locale}&return_to=${encodeURIComponent(`/plans/1/edit?locale=${locale}`)}`,
+    );
+    expect(await planRows()).toEqual(before);
+  });
+
+  it.each(["GET", "HEAD", "OPTIONS"])("%s は 404 を投げる（未ログインでもログイン中でも。ログインの確かめより前）。何も変わらない", async (method) => {
+    const before = await planRows();
+    expectNotFound(await update(1, FORM, null, { method }));
+    expectNotFound(await update(1, FORM, USER_1, { method }));
+    expect(await planRows()).toEqual(before);
+  });
+
+  it.each([
+    ["他人の公開中の旅程表", 1, USER_2],
+    ["他人の非公開の旅程表", 6, USER_2],
+    ["旅程表を持たないユーザー", 7, USER_3],
+    ["ユーザー1が、ユーザー2の旅程表", 5, USER_1],
+    ["無い番号", 999_999, USER_1],
+    ["欠番", 2, USER_1],
+  ])("%s の更新は 404 を投げ、何も変わらない", async (_name, id, user) => {
+    const before = await planRows();
+    expectNotFound(await update(id, FORM, user));
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("検証に通らない値でも、持ち主でなければ 404 が先（422 にしない）。何も変わらない", async () => {
+    const before = await planRows();
+    expectNotFound(await update(1, [["plan[name]", ""]], USER_2));
+    expectNotFound(await update(999_999, [["plan[name]", ""]], USER_1));
+    expectNotFound(await update(1, [["plan[name]", "あ".repeat(51)]], USER_3));
+    expect(await planRows()).toEqual(before);
+  });
+
+  it.each(["0", "01", "1-x", "1234567890", "abc", "-1", "1.5"])(":id が %j なら 404（ログイン中）。何も変わらない", async (id) => {
+    const before = await planRows();
+    expectNotFound(await runAction(planRoute, updateRequest(id, FORM), USER_1, { id }));
+    expect(await planRows()).toEqual(before);
+  });
+
+  it.each([
+    ["名前が空", [["plan[name]", ""]] as [string, string][], ["blank"]],
+    ["名前が空白だけ", [["plan[name]", " 　 "]] as [string, string][], ["blank"]],
+    ["名前が欄ごと無い", [] as [string, string][], ["blank"]],
+    ["名前が 51 文字", [["plan[name]", "あ".repeat(51)]] as [string, string][], ["name_too_long"]],
+    ["説明が 501 文字", [["plan[name]", "合成"], ["plan[description]", "い".repeat(501)]] as [string, string][], ["description_too_long"]],
+    ["名前も説明も通らない", [["plan[name]", ""], ["plan[description]", "い".repeat(501)]] as [string, string][], ["blank", "description_too_long"]],
+  ])("持ち主で検証に通らない（%s）: 422 の { failure: validation, values, reasons }。何も変わらない", async (_name, entries, reasons) => {
+    const before = await planRows();
+    const { data, init } = dataResult(await update(1, entries, USER_1));
+    expect(init.status).toBe(422);
+    expect((data as { failure: string }).failure).toBe("validation");
+    expect((data as { reasons: string[] }).reasons).toEqual(reasons);
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("失敗の values は、入れた値のまま（名前・公開・説明）。値のキーは failure・values・reasons だけ", async () => {
+    const { data } = dataResult(await update(1, [["plan[name]", ""], ["plan[public]", "1"], ["plan[description]", "合成の説明\n2 行目"]], USER_1));
+    expect((data as { values: unknown }).values).toEqual({ name: "", isPublic: true, description: "合成の説明\n2 行目" });
+    expect(Object.keys(data as object).sort()).toEqual(["failure", "reasons", "values"]);
+  });
+
+  it("本文が大きすぎる（131,072 バイト超）ときは、値が無いのと同じ扱いで 422。何も変わらない", async () => {
+    const before = await planRows();
+    const body = new URLSearchParams([["plan[name]", "合成の旅程表"], ["plan[description]", "あ".repeat(60_000)]]);
+    const request = new Request(`${ORIGIN}/plans/1?locale=ja`, { method: "PATCH", body });
+    const { init } = dataResult(await runAction(planRoute, request, USER_1, { id: "1" }));
+    expect(init.status).toBe(422);
+    expect(await planRows()).toEqual(before);
+  });
+
+  it("旅程表の店は変えない", async () => {
+    const items = async () => (await env.DB.prepare(`SELECT id, plan_id, izakaya_id, position, updated_at FROM plan_items ORDER BY id`).all()).results;
+    const before = await items();
+    await update(7, FORM, USER_1);
+    expect(await items()).toEqual(before);
+  });
+});
+
+// ---- 削除 -----------------------------------------------------------------------------------
+
+describe("/plans/:id の action（R16。削除）", () => {
+  const remove = (id: string | number, user: SessionUser | null, { locale = "ja", body }: { locale?: string; body?: URLSearchParams } = {}) =>
+    runAction(planRoute, new Request(`${ORIGIN}/plans/${id}?locale=${locale}`, { method: "DELETE", body: body ?? new URLSearchParams() }), user, { id: String(id) });
+
+  type ItemRow = { id: number; plan_id: number };
+  async function itemRows(): Promise<ItemRow[]> {
+    return (await env.DB.prepare(`SELECT id, plan_id FROM plan_items ORDER BY id`).all<ItemRow>()).results;
+  }
+
+  it("持ち主: 旅程表と旅程表の店が消え、303 で /plans?locale=ja へ。知らせは success・plans_destroy_success。ほかの旅程表と店は残る", async () => {
+    const plansBefore = await planRows();
+    const itemsBefore = await itemRows();
+    expect(itemsBefore.filter((i) => i.plan_id === 7).length).toBeGreaterThan(0);
+
+    const response = responseOf(await remove(7, USER_1));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/plans?locale=ja");
+    expect(response.headers.getSetCookie()).toEqual([DESTROY_COOKIE]);
+
+    expect(await planRows()).toEqual(plansBefore.filter((r) => r.id !== 7));
+    expect(await itemRows()).toEqual(itemsBefore.filter((i) => i.plan_id !== 7));
+  });
+
+  it("言語を保つ（locale=en なら /plans?locale=en）。店の無い旅程表も消せる", async () => {
+    const response = responseOf(await remove(3, USER_1, { locale: "en" }));
+    expect(response.headers.get("Location")).toBe("/plans?locale=en");
+    expect((await planRows()).find((r) => r.id === 3)).toBeUndefined();
+  });
+
+  it.each(["ja", "en"])("未ログイン: 何も消さずに 302 /login?locale=%s&return_to=/plans?locale=%s", async (locale) => {
+    const plansBefore = await planRows();
+    const itemsBefore = await itemRows();
+    expectRedirect(await remove(1, null, { locale }), 302, `/login?locale=${locale}&return_to=${encodeURIComponent(`/plans?locale=${locale}`)}`);
+    expect(await planRows()).toEqual(plansBefore);
+    expect(await itemRows()).toEqual(itemsBefore);
+  });
+
+  it.each([
+    ["他人の公開中の旅程表", 1, USER_2],
+    ["他人の非公開の旅程表", 6, USER_2],
+    ["旅程表を持たないユーザー", 7, USER_3],
+    ["ユーザー1が、ユーザー2の旅程表（店あり）", 4, USER_1],
+    ["無い番号", 999_999, USER_1],
+    ["欠番", 2, USER_1],
+  ])("%s の削除は 404 を投げ、旅程表も旅程表の店も何も消えない", async (_name, id, user) => {
+    const plansBefore = await planRows();
+    const itemsBefore = await itemRows();
+    expectNotFound(await remove(id, user));
+    expect(await planRows()).toEqual(plansBefore);
+    expect(await itemRows()).toEqual(itemsBefore);
+  });
+
+  it.each(["0", "01", "1-x", "1234567890", "abc", "-1", "1.5"])(":id が %j なら 404（ログイン中）。何も消えない", async (id) => {
+    const plansBefore = await planRows();
+    const itemsBefore = await itemRows();
+    expectNotFound(await runAction(planRoute, new Request(`${ORIGIN}/plans/${id}?locale=ja`, { method: "DELETE" }), USER_1, { id }));
+    expect(await planRows()).toEqual(plansBefore);
+    expect(await itemRows()).toEqual(itemsBefore);
+  });
+
+  it("消した旅程表をもう一度消すと 404。詳細の loader も 404", async () => {
+    responseOf(await remove(7, USER_1));
+    expectNotFound(await remove(7, USER_1));
+    expectNotFound(await runLoader(planRoute, new Request(`${ORIGIN}/plans/7?locale=ja`), USER_1, { id: "7" }));
+    expectNotFound(await runLoader(planEditRoute, new Request(`${ORIGIN}/plans/7/edit?locale=ja`), USER_1, { id: "7" }));
+  });
+
+  it("本文の値（plan[user_id] など）は読まない（持ち主はログイン中のユーザー）。他人の旅程表は、本文で持ち主を名乗っても消えない", async () => {
+    const plansBefore = await planRows();
+    expectNotFound(await remove(1, USER_2, { body: new URLSearchParams([["plan[user_id]", "2"], ["user_id", "2"]]) }));
+    expect(await planRows()).toEqual(plansBefore);
   });
 });

@@ -2,14 +2,16 @@
 // - `<article aria-labelledby>`。見出し（h2）は旅程表名（リンクにしない。名前が無ければ「名前なし」の斜体）
 // - 写真の場所（PlacePhoto）。カードの写真の店（並べた順で載せている店の1件目）の place_id。無ければ代替の画像。部品はリンクにせず、上に何も重ねない（C-003）
 // - 操作の列: 「見る」（詳細へのリンク。読み上げの名前は「ボタンの文字 + 見出し」。同じ名前のボタンが並ぶため）。
-//   持ち主の「編集」「削除」の差し込み口（ownerActions）は US4 で使う。マイページのカードは渡さない（「見る」だけ。FR-023）
+//   持ち主（ownerActions。旅程表一覧の持ち主のカードだけ）には、「編集」（編集の画面へのリンク）と「削除」（US3 の DeleteButton。確認つき。画面が動き出すまで disabled。
+//   JavaScript が無いと消せない。C-022）も出す。読み上げの名前は、どれも「ボタンの文字 + 見出し」。マイページのカードは渡さない（「見る」だけ。FR-023）
 import { useId } from "react";
 
+import { DeleteButton } from "~/components/delete-button";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
-import { useT } from "~/i18n";
+import { useLocale, useT, withLocale } from "~/i18n";
 
 export type PlanCardProps = {
   id: number;
@@ -19,14 +21,16 @@ export type PlanCardProps = {
   coverPlaceId: string | null;
   /** Maps の設定。null なら代替の画像 */
   maps: { browserKey: string } | null;
-  /** 持ち主の操作（「編集」「削除」）を出すか（US4。旅程表一覧の持ち主のカードだけ。マイページは渡さない） */
+  /** 持ち主の操作（「編集」「削除」）を出すか（旅程表一覧の持ち主のカードだけ。マイページは渡さない） */
   ownerActions?: boolean;
 };
 
-export function PlanCard({ id, name, coverPlaceId, maps }: PlanCardProps) {
+export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }: PlanCardProps) {
   const t = useT();
+  const locale = useLocale();
   const headingId = useId();
   const showId = useId();
+  const editId = useId();
   return (
     <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-sm">
       <h2 id={headingId} className="text-lg leading-snug font-bold break-words">
@@ -40,6 +44,21 @@ export function PlanCard({ id, name, coverPlaceId, maps }: PlanCardProps) {
             <span id={showId}>{t.plans.index.show}</span>
           </LocaleLink>
         </Button>
+        {ownerActions && (
+          <>
+            <Button asChild variant="outline" size="lg">
+              <LocaleLink to={`/plans/${id}/edit`} aria-labelledby={`${editId} ${headingId}`}>
+                <span id={editId}>{t.plans.index.edit}</span>
+              </LocaleLink>
+            </Button>
+            <DeleteButton
+              action={withLocale(`/plans/${id}`, locale)}
+              confirmMessage={t.plans.index.confirm_delete}
+              label={t.plans.index.delete}
+              labelledBy={[headingId]}
+            />
+          </>
+        )}
       </div>
     </article>
   );

@@ -93,9 +93,16 @@ export const ja = {
       create_plan: "旅程表を作成",
       create_plan_login: "旅程表を作成(Googleログイン)",
       show: "見る",
+      edit: "編集",
+      delete: "削除",
+      confirm_delete: "削除しますか？",
     },
     new: {
       submit: "作成",
+      back: "戻る",
+    },
+    edit: {
+      submit: "更新",
       back: "戻る",
     },
     form: {

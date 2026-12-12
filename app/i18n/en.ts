@@ -88,9 +88,16 @@ export const en = {
       create_plan: "Create Itinerary",
       create_plan_login: "Create Itinerary (Google Login)",
       show: "View",
+      edit: "Edit",
+      delete: "Delete",
+      confirm_delete: "Are you sure you want to delete?",
     },
     new: {
       submit: "Create",
+      back: "Back",
+    },
+    edit: {
+      submit: "Update",
       back: "Back",
     },
     form: {

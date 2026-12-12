@@ -4,7 +4,7 @@
 //   scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
 // - 合成のユーザー1（LEGACY_GOOGLE_SUB）の旅程表は読むだけ。旅程表を作るテストは、uniqueGoogleSub の新しい人でログインしてから作る
 // - Google の地図・写真の部品の通信先（maps.googleapis.com など）への要求は、e2e/fixtures.ts が止めて、起きたらテストを失敗にする
-// - 「編集」「削除」の操作は US4、並べ替え・店を外す・「居酒屋を追加」は US3 以降で足すので、ここでは確かめない（旅程表一覧に「編集」「削除」が無いことだけ確かめる）
+// - 「編集」「削除」の操作は e2e/plan-edit.spec.ts（US4）、並べ替え・店を外す・「居酒屋を追加」はほかの spec で確かめるので、ここでは確かめない（旅程表一覧に「編集」「削除」の有無だけ確かめる）
 // - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
 // - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
 import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
@@ -323,9 +323,9 @@ test.describe("旅程表を作る", () => {
     // 非公開でも自分の旅程表は出る。他人の非公開は出ない
     expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
     await expect(cardOf(page, first).getByRole("link", { name: `${TEXTS.ja.show} ${first}`, exact: true })).toBeVisible();
-    // 「編集」「削除」は US4 で足す
-    await expect(cardOf(page, first).getByRole("link", { name: TEXTS.ja.edit })).toHaveCount(0);
-    await expect(cardOf(page, first).getByRole("button", { name: TEXTS.ja.del })).toHaveCount(0);
+    // 自分のカードには「編集」「削除」がある（操作は e2e/plan-edit.spec.ts〈US4〉で確かめる）
+    await expect(cardOf(page, first).getByRole("link", { name: TEXTS.ja.edit })).toHaveCount(1);
+    await expect(cardOf(page, first).getByRole("button", { name: TEXTS.ja.del })).toHaveCount(1);
     // 店が無い旅程表は、写真の場所が代替の画像
     await expect(cardOf(page, first).getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
     await expect(cardOf(page, first).getByRole("img", { name: TEXTS.ja.photoAlt })).toBeVisible();

@@ -27,6 +27,7 @@ export default [
   // plans/new を plans/:id より先に置く（/plans/new が詳細に当たらないように）
   route("plans/new", "routes/plan-new.tsx", { caseSensitive: true }),
   route("plans/:id", "routes/plan.tsx", { caseSensitive: true }),
+  route("plans/:id/edit", "routes/plan-edit.tsx", { caseSensitive: true }),
   route("login", "routes/login.tsx", { caseSensitive: true }),
   route("profile", "routes/profile.tsx", { caseSensitive: true }),
   route("profile/edit", "routes/profile-edit.tsx", { caseSensitive: true }),
