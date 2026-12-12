@@ -324,10 +324,12 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 - [X] T059 [P] `e2e/contrast.spec.ts` に旅程表一覧・作成（失敗の知らせ）・詳細（持ち主・載せていない店の印・並べ替えの失敗の知らせ）・居酒屋一覧のプルダウン・マイページの旅程表を足す（C-008 の 4.5:1。F4 の T057 に倣う）。画面の撮影を足す `e2e/screenshots.spec.ts`（`e2e/helpers/f5-screens.ts`。contracts/screens.md の「撮影」）。合成データと偽の Google で、ライト／ダーク × 日本語／英語。持ち主の画面は新しい人（旅程表を作ってから）と合成のユーザー1（読むだけ）で撮る。
 - [X] T060 `pnpm db:reset` の後、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots` で `specs/005-plans/screenshots/` に撮り、Opus が見て、崩れ・重なり・帰属の隠れ・部品の上の文字・実データの形が無いことを確かめる。
   - 2026-12-12: 68 枚（11 の状態）を Opus が見た。崩れ・重なり・部品の上の文字・実データの形は無かった。直したのは2つ: 旅程表のカードの「見る」「編集」の高さが「削除」（h-11）より低かった（`h-11 px-4` にそろえた）。マイページの PC 幅の撮影に旅程表の節が写っていなかった（見出しまでスクロールしてから撮る）。直した後に撮り直した。
-- [ ] T061 `specs/005-plans/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
+- [X] T061 `specs/005-plans/quickstart.md` の 1〜6 を流し、食い違いがあれば文書か実装を直す。
+  - 2026-12-12: 1・3・4 は T064 で流した。2 は `pnpm dev` で、未ログインの `/plans` に公開中の旅程表（合成データの3件）だけと「旅程表を作成(Googleログイン)」が出た。5 は T074、6 は T060。食い違いは1つ: 6 の `pnpm screenshots` だけでは保存先が F1 のディレクトリになる。`SCREENSHOTS_DIR` と `--grep @f5` を付ける形に直した。
 - [ ] T062 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F5 の行と「今すぐできる」、`ROADMAP.md` の F5 の状態。
 - [X] T063 Opus のサブエージェントに、コードの独立したレビューを頼む（認証・持ち主の確認〈すべての書く文〉・Cookie・ログに出す値・許可した項目だけを読むこと・並べ替えの失敗の扱い・dnd-kit の読み上げと入れ子・偽の Google の混入・写真の部品の作る時期）。指摘を直す（直したことを、この文書の最後に足す）。
-- [ ] T064 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
+- [X] T064 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
+  - 2026-12-12（3a87019。Node 26.14.0）: 全部通った。マイグレーションの検査 6 項目、Vitest 1775 件と 493 件、ビルドの出力の検査（本番用・E2E 用の両方）、E2E 587 件。
 - [ ] T065 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T066 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T067 （Nao）関門2: 下書きの PR で、画面の撮影と T013 の文案と T032・T074 の CPU の結果（と C-024）を見て承認し、PR を Ready にしてマージする。
