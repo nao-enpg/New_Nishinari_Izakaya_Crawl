@@ -21,6 +21,8 @@ export default [
   route("favorites", "routes/favorites.tsx", { caseSensitive: true }),
   route("favorites/:id", "routes/favorite.tsx", { caseSensitive: true }),
   route("izakaya_plans", "routes/izakaya-plans.tsx", { caseSensitive: true }),
+  route("izakaya_plans/:id", "routes/izakaya-plan.tsx", { caseSensitive: true }),
+  route("izakaya_plans/:id/reorder", "routes/izakaya-plan-reorder.tsx", { caseSensitive: true }),
   route("plans", "routes/plans.tsx", { caseSensitive: true }),
   // plans/new を plans/:id より先に置く（/plans/new が詳細に当たらないように）
   route("plans/new", "routes/plan-new.tsx", { caseSensitive: true }),

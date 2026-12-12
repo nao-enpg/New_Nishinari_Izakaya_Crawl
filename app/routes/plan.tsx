@@ -6,13 +6,16 @@
 //   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items・maps（ブラウザ用キーだけ）。持ち主の番号（user_id）は渡さない。
 //   載せていない店の place_id も渡さない（getPlanDetail が null にする）
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
-//   持ち主には「居酒屋を追加」（US2。居酒屋一覧へのリンク）。店のカードの並び（`<ol>`。PlanItemCard）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
+//   持ち主には「居酒屋を追加」（US2。居酒屋一覧へのリンク）と、並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。持ち主は並べ替え・外す、
+//   ほかの人は読むだけ）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
+// - shouldRevalidate: 並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder）の後は、詳細の loader を呼び直さない（R-06）。店を外す（DELETE /izakaya_plans/<番号>）の後や、
+//   409 の読み直し（revalidate()）は、既定のまま
 import { env } from "cloudflare:workers";
-import { redirect } from "react-router";
+import { redirect, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/plan";
 import { LocaleLink } from "~/components/locale-link";
-import { PlanItemCard } from "~/components/plan-item-card";
+import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { getLocale, useT, withLocale } from "~/i18n";
@@ -21,6 +24,7 @@ import { getMapsConfig } from "~/lib/env.server";
 import { serializeFlash } from "~/lib/flash.server";
 import { parseId } from "~/lib/izakaya-search";
 import { getPlanDetail } from "~/lib/plans.server";
+import { isReorderSubmission } from "~/lib/plans/rules";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const id = parseId(params.id);
@@ -47,6 +51,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   };
 }
 
+/** 並べ替えの送信の後は、詳細の loader を呼び直さない（画面の順は、ブラウザの中で持つ。R-06）。ほかは既定のまま */
+export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (isReorderSubmission(formMethod, formAction)) return false;
+  return defaultShouldRevalidate;
+}
+
 export default function Plan({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const { plan, items, maps } = loaderData;
@@ -60,23 +70,16 @@ export default function Plan({ loaderData }: Route.ComponentProps) {
           {plan.description}
         </p>
       )}
-      {/* 持ち主の欄（US2）。「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線）。ほかの操作は US3 以降で足す */}
+      {/* 持ち主の欄。「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線。US2）。並べ替えの説明（US3。ここだけで足す）。公開設定・X への投稿は US5 で足す */}
       {plan.mine && (
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="lg">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button asChild variant="outline" size="lg" className="h-11 px-4">
             <LocaleLink to="/izakayas">{t.plans.show.add_izakaya}</LocaleLink>
           </Button>
+          {items.length > 0 && <p className="text-sm text-muted-foreground">{t.plans.show.description}</p>}
         </div>
       )}
-      {items.length > 0 && (
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((item, index) => (
-            <li key={item.id}>
-              <PlanItemCard position={index + 1} item={item} maps={maps} />
-            </li>
-          ))}
-        </ol>
-      )}
+      {items.length > 0 && <PlanItemList items={items} maps={maps} mine={plan.mine} />}
     </main>
   );
 }

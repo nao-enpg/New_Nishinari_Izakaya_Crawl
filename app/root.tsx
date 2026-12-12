@@ -7,7 +7,7 @@
 // - フラッシュ: Cookie の知らせ（loader）とブラウザ側の知らせ（client-flash.tsx）を、ヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
 //   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
-// - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）の後は呼び直さない。ほかは既定のまま（F4 の US3）
+// - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）の後は呼び直さない。ほかは既定のまま
 // - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
@@ -41,6 +41,7 @@ import { flashContext } from "~/lib/flash-context";
 import { flashMiddleware } from "~/lib/flash-middleware.server";
 import type { FlashKey, FlashType } from "~/lib/flash.server";
 import { buildMeta } from "~/lib/meta";
+import { isReorderSubmission } from "~/lib/plans/rules";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
@@ -61,11 +62,13 @@ export function loader({ request, context }: Route.LoaderArgs) {
 }
 
 /**
+ * 旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の R-06）の後も、呼び直さない（店を外す〈DELETE /izakaya_plans/<番号>〉は含めない）。
  * お気に入りの送信（formAction が /favorites で始まる。登録・解除）の後は、root の loader を呼び直さない（ハートの表示は応答で決まるので、要求1回分の CPU を省く。
  * specs/004-izakaya の research.md R-09）。ほかは React Router の既定のまま
  */
-export function shouldRevalidate({ formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (formAction?.startsWith("/favorites")) return false;
+  if (isReorderSubmission(formMethod, formAction)) return false;
   return defaultShouldRevalidate;
 }
 

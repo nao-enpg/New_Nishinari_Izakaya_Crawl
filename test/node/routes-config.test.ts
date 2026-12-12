@@ -186,3 +186,40 @@ describe("経路の一覧の izakaya_plans（F5。specs/005-plans の contracts/
     expect(matchRoutes(routes, "/Izakaya_plans")?.at(-1)?.route.path).toBe("*");
   });
 });
+
+describe("経路の一覧の izakaya_plans/:id・izakaya_plans/:id/reorder（F5。specs/005-plans の contracts/http.md の R18・R19、research.md R-01、tasks.md T034・T040）", () => {
+  it.each(["e2e", "staging", "production", "local"])(
+    "CLOUDFLARE_ENV が %j のとき、izakaya_plans/:id は routes/izakaya-plan.tsx、izakaya_plans/:id/reorder は routes/izakaya-plan-reorder.tsx で、どちらも caseSensitive",
+    async (value) => {
+      const routes = await loadRoutes(value);
+      for (const [path, file] of [
+        ["izakaya_plans/:id", "routes/izakaya-plan.tsx"],
+        ["izakaya_plans/:id/reorder", "routes/izakaya-plan-reorder.tsx"],
+      ] as const) {
+        const entry = routes.find((r) => r.path === path);
+        expect(entry, path).toBeDefined();
+        expect(entry?.file).toBe(file);
+        expect(entry?.caseSensitive).toBe(true);
+      }
+    },
+  );
+
+  it("404 の受け皿（*）より前にある。izakaya_plans（追加）の経路とは別", async () => {
+    const paths = (await loadRoutes("production")).map((r) => r.path);
+    for (const path of ["izakaya_plans/:id", "izakaya_plans/:id/reorder"]) {
+      expect(paths.indexOf(path), path).toBeGreaterThanOrEqual(0);
+      expect(paths.indexOf(path), path).toBeLessThan(paths.indexOf("*"));
+    }
+    expect(paths).toContain("izakaya_plans");
+  });
+
+  it("経路の照合で、/izakaya_plans/5 は izakaya_plans/:id、/izakaya_plans/5/reorder は izakaya_plans/:id/reorder に当たる（大文字小文字を区別する）", async () => {
+    const { matchRoutes } = await import("react-router");
+    const routes = (await loadRoutes("production")).map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/izakaya_plans/5")?.at(-1)?.route.id).toBe("routes/izakaya-plan.tsx");
+    expect(matchRoutes(routes, "/izakaya_plans/5/reorder")?.at(-1)?.route.id).toBe("routes/izakaya-plan-reorder.tsx");
+    expect(matchRoutes(routes, "/izakaya_plans")?.at(-1)?.route.id).toBe("routes/izakaya-plans.tsx");
+    expect(matchRoutes(routes, "/Izakaya_plans/5")?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(routes, "/izakaya_plans/5/Reorder")?.at(-1)?.route.path).toBe("*");
+  });
+});

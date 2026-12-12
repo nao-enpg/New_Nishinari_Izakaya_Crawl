@@ -112,6 +112,17 @@ export function parseReorderBody(json: unknown, movedId: number): ReorderBodyRes
   return { ok: true, order: ids };
 }
 
+/** 並べ替えの送信の URL（`/izakaya_plans/<番号>/reorder`。`?locale=…` つきも）。shouldRevalidate が使う（research.md R-06） */
+const REORDER_ACTION_PATTERN = /^\/izakaya_plans\/[1-9][0-9]*\/reorder(\?|$)/;
+
+/**
+ * 並べ替えの送信（formMethod が PATCH で、formAction が /izakaya_plans/<番号>/reorder）か。詳細と root の loader を、この送信の後は呼び直さない。
+ * 店を外す（DELETE /izakaya_plans/<番号>）の送信は含まない（外した後の転送で、詳細と root を読み直す）。formAction は ?locale= を含む
+ */
+export function isReorderSubmission(formMethod: string | undefined, formAction: string | undefined): boolean {
+  return formMethod?.toUpperCase() === "PATCH" && formAction !== undefined && REORDER_ACTION_PATTERN.test(formAction);
+}
+
 /** 「上へ」「下へ」。隣と入れ替えた新しい並びを返す。先頭の up・最後の down・無い番号は null（動かさない。D-032） */
 export function moveItem(order: readonly number[], itemId: number, direction: "up" | "down"): number[] | null {
   const from = order.indexOf(itemId);

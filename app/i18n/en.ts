@@ -101,6 +101,14 @@ export const en = {
       show: "Details",
       add_izakaya: "Add Izakaya",
       unavailable: "Currently unavailable",
+      delete: "Delete",
+      confirm_delete: "Are you sure you want to delete?",
+      move_up: "Move up",
+      move_down: "Move down",
+      // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
+      description: "Press and hold a card, then drag it into the order you want to visit.",
+      // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
+      moved: "Moved {name} to position {n}",
       position: "No. {n}",
     },
   },

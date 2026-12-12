@@ -1,6 +1,6 @@
 // 旅程表の読み書き（specs/005-plans の research.md R-02・R-03・R-04・R-11、data-model.md の 3・4、tasks.md T017）。
 // 経路のファイル（app/routes/plans.tsx・plan.tsx）に置かないのは、React Router が、経路のファイルの loader・action 以外の export が `.server` のモジュールに依ると、
-// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。更新・並べ替えなどは後の Phase で足す。
+// ビルドを止めるため。US1 は、一覧（listPlans）・詳細（getPlanDetail）・作成（createPlan）。US2 は、店の追加（addPlanItem）・居酒屋一覧のプルダウンの文（ownPlanOptionsStatement）。US3 は、店を外す（removePlanItem）・並べ替え（reorderPlanItems）。更新などは後の Phase で足す。
 // - 要求の中で Prisma の client を使わない。D1 は `env.DB` の文（prepare().bind()）で読み書きする。`$transaction`・ネストした書き込みは使わない。値は文に埋め込まない
 // - 文の番号は `?1` から飛ばさずに使う（D1 は、使っていない番号があると引数の数を確かめて失敗する。app/lib/favorites.server.ts の注意）
 // - 持ち主は、呼ぶ側が渡す userId（ログイン中のユーザー。requireUser か userContext の結果）だけ。要求の本文・クエリの値で持ち主を指させない（憲法 III）
@@ -127,4 +127,52 @@ export async function addPlanItem(
  */
 export function ownPlanOptionsStatement(db: Pick<D1Database, "prepare">, userId: number): D1PreparedStatement {
   return db.prepare(`SELECT id, name FROM plans WHERE user_id = ?1 ORDER BY created_at DESC, id DESC`).bind(userId);
+}
+
+/**
+ * 旅程表の店を外す（R18。FR-014）。1文（DELETE … RETURNING）で、文の中に持ち主の条件（旅程表の user_id がログイン中のユーザー）を持つ。
+ * 外せたら旅程表の番号を返す。他人の旅程表の行・無い行は、何も消えず null（呼ぶ側が 404 にする）。残りの位置は書き換えない（間が空いてもよい。R-04）
+ */
+export async function removePlanItem(db: Pick<D1Database, "prepare">, userId: number, itemId: number): Promise<number | null> {
+  const result = await db
+    .prepare(`DELETE FROM plan_items WHERE id = ?1 AND plan_id IN (SELECT id FROM plans WHERE user_id = ?2) RETURNING plan_id`)
+    .bind(itemId, userId)
+    .all<{ plan_id: number }>();
+  return result.results[0]?.plan_id ?? null;
+}
+
+/** 並べ替えの結果（FR-031 の種類のうち、文から分かるもの） */
+export type ReorderResult = "ok" | "conflict" | "not_found";
+
+/**
+ * 旅程表の店を並べ替える（R19。FR-017、S-06）。order は新しい順の旅程表の店の番号の並び全部（app/lib/plans/rules.ts の parseReorderBody の結果）。
+ * 1つの文（UPDATE）で、「movedId の行が、ログイン中のユーザーの旅程表の行」で、「order の組が、その旅程表の今の店の組とちょうど同じ」ときだけ、
+ * 位置を 0 からの連番に書き換える（updated_at は now）。1文なので、途中で失敗しても一部だけ書き換わらない（batch() は要らない。R-04）。
+ * 変えた行があれば ok。0 行なら、続けて読む1文で、movedId の行がログイン中のユーザーの旅程表に無ければ not_found、あれば conflict（組が合わない）。
+ * D1 の失敗（例外）は投げる（呼ぶ側が捕まえて 500 にする）
+ */
+export async function reorderPlanItems(
+  db: Pick<D1Database, "prepare">,
+  userId: number,
+  movedId: number,
+  order: readonly number[],
+  now: Date,
+): Promise<ReorderResult> {
+  const result = await db
+    .prepare(
+      `UPDATE plan_items ` +
+        `SET position = (SELECT j.key FROM json_each(?1) j WHERE j.value = plan_items.id), updated_at = ?2 ` +
+        `WHERE plan_id = (SELECT pi.plan_id FROM plan_items pi JOIN plans p ON p.id = pi.plan_id WHERE pi.id = ?3 AND p.user_id = ?4) ` +
+        `AND (SELECT COUNT(*) FROM plan_items x WHERE x.plan_id = plan_items.plan_id) = json_array_length(?1) ` +
+        `AND NOT EXISTS (SELECT 1 FROM plan_items y WHERE y.plan_id = plan_items.plan_id AND y.id NOT IN (SELECT value FROM json_each(?1)))`,
+    )
+    .bind(JSON.stringify(order), toDbDateTime(now), movedId, userId)
+    .run();
+  if (result.meta.changes > 0) return "ok";
+
+  const owned = await db
+    .prepare(`SELECT 1 AS found FROM plan_items pi JOIN plans p ON p.id = pi.plan_id WHERE pi.id = ?1 AND p.user_id = ?2`)
+    .bind(movedId, userId)
+    .all<{ found: number }>();
+  return owned.results.length > 0 ? "conflict" : "not_found";
 }

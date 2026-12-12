@@ -76,6 +76,7 @@ F5 が足す経路。入口の順序・CSRF（他のオリジンの GET・HEAD �
 | D1 の失敗 | 500 `{ "ok": false, "error": "server" }`（action が捕まえる。ログは F3 の `type: "error"` の行。D1 のエラーの文と本文の値を出さない） |
 
 - どの失敗も、何も変えない。応答は `data()` で返す（投げない）。
+- 上のテーブルの本文は、action が返す値の形。画面の fetcher には、React Router の画面のデータの形（`/izakaya_plans/<番号>/reorder.data`）で届く。`.data` を付けない直の PATCH は、React Router が文書の要求として扱うので、状態は同じでも本文は HTML になる（2026-12-12 に E2E で確かめた。本文の形は経路のテスト `test/izakaya-plan-reorder-route.test.ts` で確かめる）。
 - 並べ替えの経路は `clientAction` を持ち、`serverAction()` を try/catch で包む。投げた失敗（React Router のエラーの応答で 500 以上）は `{ ok: false, error: "server" }`、通信の失敗などほかの例外は `{ ok: false, error: "network" }` として画面に返す（画面のエラーの境界に行かない。research.md R-05）。
 - 送信の後、詳細と root の loader は呼び直さない（`shouldRevalidate`。`formMethod` が `PATCH` で `formAction` が `^/izakaya_plans/[1-9][0-9]*/reorder(\?|$)` のときだけ `false`）。409 のときだけ、画面が読み直す（`revalidate()`。止めない。R-06）。
 

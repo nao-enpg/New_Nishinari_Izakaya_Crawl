@@ -106,6 +106,14 @@ export const ja = {
       show: "詳細",
       add_izakaya: "居酒屋を追加",
       unavailable: "今は見られない店",
+      delete: "削除",
+      confirm_delete: "削除しますか？",
+      move_up: "上へ",
+      move_down: "下へ",
+      // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
+      description: "カードを長押しして、行きたい順に動かせます",
+      // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
+      moved: "{name}を {n} 番目に動かしました",
       // 旅程表の店の位置（読み上げの名前だけに使う。`{n}` は fillMessage で埋める）
       position: "{n} 番目",
     },
