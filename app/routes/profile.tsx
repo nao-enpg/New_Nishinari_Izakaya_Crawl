@@ -24,7 +24,7 @@ import { PhotoBackground } from "~/components/photo-background";
 import { ProfileNameForm } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { isNameFormBodySizeAcceptable, NAME_FORM_MAX_BYTES, validateNameUpdate } from "~/lib/auth/name-rules";
 import { updateProfileName } from "~/lib/auth/profile.server";
 import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
@@ -102,7 +102,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const locale = useLocale();
   const favoriteHeadingId = useId();
   const planHeadingId = useId();
-  const { show, clear } = useClientFlash();
+  const { show, clear } = useActionNotice();
   const fetcher = useFetcher<typeof action>();
   const [editing, setEditing] = useState(false);
   // 画面を移ったら（location.key が変わったら）、編集中の状態を戻す

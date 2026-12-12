@@ -4,7 +4,8 @@
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
 // - loader: オリジン・測定 ID・フラッシュ・ログイン中か・Firebase の設定（ログインしていない環境だけ）（data-model.md の RootLoaderData。秘密の値と名前は返さない）
-// - フラッシュ: Cookie の知らせ（loader）とブラウザ側の知らせ（client-flash.tsx）を、ヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）
+// - フラッシュ: Cookie の知らせ（loader）はヘッダーの下に出す（知らせごとに key を替えて出し直す。R-16）。ブラウザ側の知らせ（client-flash.tsx）は、
+//   画面の下の帯（ActionNoticeBar）に出す（specs/007-error-notices の research.md R-01・S-01 の A、tasks.md T013）
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
 //   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
 // - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）の後は呼び直さない。ほかは既定のまま
@@ -29,17 +30,18 @@ import type { Route } from "./+types/root";
 import "./app.css";
 import { Analytics, GaScripts } from "~/components/analytics";
 import { ErrorPage } from "~/components/error-page";
+import { ActionNoticeBar } from "~/components/action-notice-bar";
 import { FlashMessage } from "~/components/flash-message";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale, useT } from "~/i18n";
-import { ClientFlashProvider, useClientFlash } from "~/lib/auth/client-flash";
+import { ActionNoticeProvider, useActionNotice } from "~/lib/auth/client-flash";
 import { getLoginFlow } from "~/lib/auth/login-flow.client";
 import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
 import { userContext } from "~/lib/auth/user-context";
 import { getBrowserFirebaseConfig, getGaMeasurementId } from "~/lib/env.server";
 import { flashContext } from "~/lib/flash-context";
 import { flashMiddleware } from "~/lib/flash-middleware.server";
-import type { FlashKey, FlashType } from "~/lib/flash.server";
+import type { FlashKey, FlashType } from "~/lib/flash";
 import { buildMeta } from "~/lib/meta";
 import { isReorderSubmission } from "~/lib/plans/rules";
 
@@ -115,12 +117,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} />}
       </head>
       <body className="min-h-svh">
-        <ClientFlashProvider>
+        <ActionNoticeProvider>
           <LoginFlowBridge />
           <SiteHeader />
           <FlashArea serverFlash={flash} />
           {children}
-        </ClientFlashProvider>
+          <ActionNoticeBar />
+        </ActionNoticeProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -128,19 +131,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** ヘッダーの下の知らせ。Cookie の知らせを先に、ブラウザ側の知らせをその後に出す。知らせごとに key を替えて、出し直す */
+/** ヘッダーの下の知らせ（Cookie の知らせだけ。画面を移った先の知らせ）。知らせごとに key を替えて、出し直す */
 function FlashArea({ serverFlash }: { serverFlash: { type: FlashType; key: FlashKey; id: string } | null }) {
   const t = useT();
-  const client = useClientFlash();
-  if (!serverFlash && !client.flash) return null;
+  if (!serverFlash) return null;
   return (
     <div className="mx-auto max-w-6xl space-y-2 px-4 pt-4">
-      {serverFlash && (
-        <FlashMessage key={`server-${serverFlash.id}`} type={serverFlash.type} message={t.flash.messages[serverFlash.key]} />
-      )}
-      {client.flash && (
-        <FlashMessage key={`client-${client.id}`} type={client.flash.type} message={t.flash.messages[client.flash.key]} />
-      )}
+      <FlashMessage key={`server-${serverFlash.id}`} type={serverFlash.type} message={t.flash.messages[serverFlash.key]} />
     </div>
   );
 }
@@ -148,7 +145,7 @@ function FlashArea({ serverFlash }: { serverFlash: { type: FlashType; key: Flash
 /**
  * 画面が動き出したら: <html> に印を付け（E2E が、動き出す前のリンクを押さないように待つ。contracts/screens.md）、
  * Google から戻ったときの処理（login.pending があるときだけ）と、bfcache で戻ったときの pageshow をつなぐ。
- * 何も描かない。Layout の中（ClientFlashProvider の内側）に置くので、エラーページ（404・500）でも動く。
+ * 何も描かない。Layout の中（ActionNoticeProvider の内側）に置くので、エラーページ（404・500）でも動く。
  * loader のデータが無いとき（root の loader が失敗したエラーページ）は、Firebase の設定が無い（null）ものとして扱う。
  * そのとき Google から戻っていれば、知らせを出さずに login.pending と SDK の状態を消して終える（login-flow.client.ts の resume）。
  */
@@ -156,7 +153,7 @@ function LoginFlowBridge(): null {
   const data = useRouteLoaderData<typeof loader>("root");
   const firebase = data?.firebase ?? null;
   const locale = useLocale();
-  const { show } = useClientFlash();
+  const { show } = useActionNotice();
   // 動き出した後の呼び出し（pageshow）が、最新の値を読めるようにする
   const latest = useRef({ firebase, locale, show });
   useEffect(() => {

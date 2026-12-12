@@ -8,6 +8,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { login: string; mypage: string; favorite: string; notFound: string; errorTitle: string }> = {
@@ -324,7 +325,7 @@ test.describe("別のタブで外した後に外す", () => {
       // 元のタブは、まだ入っているように見える。外そうとすると、見つからない
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "true");
       await heart(page, SHOP, locale).click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].notFound })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].notFound })).toBeVisible();
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "false");
       expect(placeOf(page)).toBe(listPath(locale));
     });

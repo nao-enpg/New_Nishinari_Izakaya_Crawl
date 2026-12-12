@@ -18,7 +18,7 @@
 //   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
-//   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
+//   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
 // - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
 //   近い10件でないとき、カードは条件に合う店（loader の shops。全店）の表示順の先頭から、URL の shown（parseShown。loader では読まない）までに切る。
 //   カードの並びの直後に件数の文とボタン（IzakayaListMore。listMoreState に従う）。近い10件のときは出さない。
@@ -42,7 +42,7 @@ import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
@@ -100,7 +100,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
   const location = useLocation();
   const navigate = useNavigate();
-  const { show } = useClientFlash();
+  const { show } = useActionNotice();
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;

@@ -7,6 +7,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
@@ -118,6 +119,11 @@ function failureFlash(page: Page, locale: Locale) {
   return page.getByRole("alert").filter({ hasText: TEXTS[locale].failure });
 }
 
+/** その場の編集の失敗の知らせ（ブラウザ側の知らせ。F7 から画面の下の帯に出る。specs/007-error-notices の tasks.md T016） */
+function inlineFailureNotice(page: Page, locale: Locale) {
+  return actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].failure });
+}
+
 function placeOf(page: Page): string {
   const url = new URL(page.url());
   return url.pathname + url.search;
@@ -225,7 +231,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
       await nameInput(page, "ja").fill(value);
       await submitButton(page, "ja").click();
 
-      await expect(failureFlash(page, "ja")).toBeVisible();
+      await expect(inlineFailureNotice(page, "ja")).toBeVisible();
       await expect(nameInput(page, "ja")).toBeVisible();
       await expect(nameInput(page, "ja")).toHaveValue(value);
       await expect(successFlash(page, "ja")).toHaveCount(0);
@@ -244,7 +250,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill("");
     await submitButton(page, "ja").click();
-    await expect(failureFlash(page, "ja")).toBeVisible();
+    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
 
     await nameInput(page, "ja").fill("直した後の名前");
     await submitButton(page, "ja").click();
@@ -257,7 +263,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill(LONG_NAME);
     await submitButton(page, "ja").click();
-    await expect(failureFlash(page, "ja")).toBeVisible();
+    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
     await nameInput(page, "ja").fill("もう一度直した名前");
     await submitButton(page, "ja").click();
     await expect(nameInput(page, "ja")).toHaveCount(0);
@@ -270,7 +276,7 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await editLink(page, "ja").click();
     await nameInput(page, "ja").fill("");
     await submitButton(page, "ja").click();
-    await expect(failureFlash(page, "ja")).toBeVisible();
+    await expect(inlineFailureNotice(page, "ja")).toBeVisible();
 
     await main(page).getByRole("link", { name: TEXTS.ja.back }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/");

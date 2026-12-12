@@ -13,7 +13,7 @@ import { useFetcher } from "react-router";
 
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { cn } from "~/lib/utils";
 
 /** お気に入りの action の応答（JavaScript があるとき。inline=1。specs/004-izakaya の data-model.md の 4 `FavoriteResult`） */
@@ -32,7 +32,7 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
   const t = useT();
   const locale = useLocale();
   const fetcher = useFetcher<FavoriteResult>();
-  const { show } = useClientFlash();
+  const { show } = useActionNotice();
   // 今見せている状態（お気に入りの番号。入っていなければ null）
   const [shownId, setShownId] = useState<number | null>(favoriteId);
   useEffect(() => setShownId(favoriteId), [favoriteId]);

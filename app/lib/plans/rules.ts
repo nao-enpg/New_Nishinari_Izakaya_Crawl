@@ -3,6 +3,7 @@
 // 画面の文言（「名前なし」など）は、呼ぶ側が訳語を渡す。
 
 import type { Locale } from "~/i18n";
+import type { ActionFailure } from "~/lib/action-failure";
 import { countGraphemes } from "~/lib/auth/name-rules";
 import { parseId } from "~/lib/izakaya-search";
 
@@ -16,10 +17,10 @@ export const PLAN_DESCRIPTION_MAX_GRAPHEMES = 500;
 export const PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000;
 
 /**
- * 失敗の種類（FR-031）。サーバーは前の5つと server を応答や知らせに持ち、ブラウザの並べ替えは clientAction で
- * 通信の失敗（network）とサーバーの失敗（server）を区別する。画面の文言は、今はどれも同じ（F7 で種類ごとにする）
+ * 失敗の種類（FR-031）。F7 で app/lib/action-failure.ts の ActionFailure に移し、ここはその別名にした
+ * （specs/007-error-notices の data-model.md の 1。F5 の型を使っている所を壊さない）
  */
-export type PlanFailure = "validation" | "unauthenticated" | "not_found" | "conflict" | "invalid" | "network" | "server";
+export type PlanFailure = ActionFailure;
 
 // ---- 作成・更新のフォーム（R-08） ----
 

@@ -196,6 +196,34 @@ export const ja = {
       izakaya_plans_create_success: "旅程表に追加しました。",
       izakaya_plans_create_failure: "追加に失敗しました。",
       izakaya_plans_destroy_success: "旅程表から削除しました。",
+      // F7 の帯の知らせ（specs/007-error-notices の data-model.md の 5。案。関門2で Nao が承認する）
+      action_network_failure: "通信がつながりませんでした。電波の良い所で、もう一度お試しください。",
+      action_server_failure: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
+      session_expired: "ログインが切れました。もう一度ログインしてください。",
+      plans_reorder_conflict: "ほかの画面で並び順が変わっていたため、今の並び順を表示しました。",
+      map_load_failure: "地図を読み込めませんでした。",
     },
+  },
+  // 欄の下の理由（F7。specs/007-error-notices の data-model.md の 3・5。案。関門2で Nao が承認する）。
+  // fieldErrorKey（app/lib/field-errors.ts）が返すキーで引く。`{max}` は上限の数（fillMessage で埋める）
+  field_errors: {
+    name_blank: "名前を入力してください",
+    name_too_long: "名前は {max} 文字までです",
+    plan_name_blank: "旅程タイトルを入力してください",
+    plan_name_too_long: "旅程タイトルは {max} 文字までです",
+    plan_description_too_long: "旅程の説明は {max} 文字までです",
+    contact_email_blank: "メールアドレスを入力してください",
+    contact_message_blank: "お問い合わせ内容を入力してください",
+  },
+  // 残りの文字数（F7。research.md R-09。案）。`{n}`・`{max}` は fillMessage で埋める
+  char_count: {
+    remaining: "残り {n} 文字",
+    over: "{n} 文字多いです",
+    limit_reached: "{max} 文字までです",
+  },
+  // 画面の下の帯（F7。research.md R-01・R-05。案）
+  action_notice: {
+    close: "閉じる",
+    login: "ログイン",
   },
 } as const;

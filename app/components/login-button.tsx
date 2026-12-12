@@ -16,7 +16,7 @@ import { useLocation, useRouteLoaderData } from "react-router";
 import { InAppBrowserNotice } from "~/components/in-app-browser-notice";
 import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { getLoginFlow, type LoginFlowStatus } from "~/lib/auth/login-flow.client";
 import { useLocale, useT } from "~/i18n";
 import type { loader } from "~/root";
@@ -43,7 +43,7 @@ function useLoginStart(): { busy: boolean; showNotice: boolean; start: (returnTo
   }, [key]);
   const data = useRouteLoaderData<typeof loader>("root");
   const firebase = data?.firebase ?? null;
-  const { show } = useClientFlash();
+  const { show } = useActionNotice();
   const status = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const busy = status === "busy";
 

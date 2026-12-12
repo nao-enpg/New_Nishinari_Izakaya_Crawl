@@ -10,6 +10,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
@@ -240,7 +241,9 @@ async function useTallNarrowViewport(page: Page): Promise<void> {
   await page.setViewportSize({ width: 420, height: 3200 });
 }
 
-const FAILURE_FLASH = (page: Page, locale: Locale): Locator => page.getByRole("alert").filter({ hasText: TEXTS[locale].reorderFailed });
+// 並べ替えの失敗の知らせ（ブラウザ側の知らせ。F7 から画面の下の帯に出る。specs/007-error-notices の tasks.md T016）
+const FAILURE_FLASH = (page: Page, locale: Locale): Locator =>
+  actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].reorderFailed });
 
 // ---- ドラッグ ----------------------------------------------------------------------------------
 

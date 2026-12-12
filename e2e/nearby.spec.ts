@@ -10,6 +10,7 @@ import type { BrowserContext, ConsoleMessage, Page, Request } from "@playwright/
 import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, open, test, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
@@ -521,7 +522,7 @@ for (const locale of ["ja", "en"] as const) {
       });
 
       await nearbyButton(page, locale).click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].failed })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].failed })).toBeVisible();
       expect(page.url()).toBe(urlBefore);
       expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
       expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
@@ -540,7 +541,7 @@ for (const locale of ["ja", "en"] as const) {
       const historyBefore = await page.evaluate(() => window.history.length);
 
       await nearbyButton(page, locale).click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].unsupported })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].unsupported })).toBeVisible();
       expect(page.url()).toBe(urlBefore);
       expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);
       await expectCards(page, FIRST_PAGE_IDS);
@@ -553,7 +554,7 @@ test.describe("失敗の後", () => {
   test("失敗の知らせは、次にサイトの中で移動すると消える。その後、許可して押せば出る", async ({ page, context }) => {
     await openList(page);
     await nearbyButton(page).click();
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failed })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS.ja.failed })).toBeVisible();
 
     await page.getByTestId("tag-search").locator("summary").click();
     await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();

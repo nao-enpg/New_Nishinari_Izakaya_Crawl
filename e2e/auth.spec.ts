@@ -6,6 +6,7 @@
 import type { Browser, Page } from "@playwright/test";
 
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import {
   captureResponse,
   headerValues,
@@ -130,7 +131,7 @@ test.describe("新しい人", () => {
     expect(response.status).toBe(401);
     expect(response.json).toEqual({ error: "no_name" });
     expect(headerValues(response, "set-cookie")).toEqual([]);
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
   });
 });
@@ -158,7 +159,7 @@ test.describe("取り消し・失敗", () => {
     test(`${locale}: SDK の失敗（sdk_error）は失敗の知らせ。エラーページにならない`, async ({ page }) => {
       const login = await openForLogin(page, "/contact", locale, { result: "sdk_error" });
       await login.click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].failure })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].failure })).toBeVisible();
       await expect(login).toBeVisible();
       await expect(login).not.toHaveAttribute("aria-disabled", "true");
       expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
@@ -173,15 +174,16 @@ test.describe("取り消し・失敗", () => {
     expect(response.status).toBe(401);
     expect(response.json).toEqual({ error: "malformed" });
     expect(headerValues(response, "set-cookie")).toEqual([]);
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
     await expect(login).toBeVisible();
     expect(placeOf(page)).toBe("/?locale=ja");
   });
 
+  // ログインの失敗の知らせはブラウザ側の知らせで、F7 から画面の下の帯に出る（specs/007-error-notices の tasks.md T016）
   test("失敗の知らせは、サイトの中の別の画面へ移ると消える（R-16）", async ({ page }) => {
     const login = await openForLogin(page, "/contact", "ja", { result: "sdk_error" });
     await login.click();
-    const failure = page.getByRole("alert").filter({ hasText: TEXTS.ja.failure });
+    const failure = actionNotice(page).getByRole("alert").filter({ hasText: TEXTS.ja.failure });
     await expect(failure).toBeVisible();
 
     await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.siteName }).click();
@@ -543,7 +545,7 @@ test.describe("/login の画面", () => {
     await waitForHydration(page);
     const button = pageButton(page, "ja");
     await button.click();
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
     await expect(button).not.toHaveAttribute("aria-disabled", "true");
     await expect(button).toBeEnabled();
     expect(new URL(page.url()).pathname).toBe("/login");
