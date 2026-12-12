@@ -167,9 +167,9 @@ description: "Task list for F5 旅程表"
 
 ## Phase 4: User Story 2 - 居酒屋一覧から旅程表に店を足す (Priority: P1)
 
-**Goal**: ログイン中の人が、居酒屋一覧の各カードのプルダウンで旅程表を選び、店を最後に足せる。
+**Goal**: ログイン中の人が、居酒屋一覧の上のプルダウンで旅程表を選び、カードの「追加」で店を最後に足せる（プルダウンを一覧の上に1つにしたのは 2026-12-12。C-024）。
 
-**Independent Test**: 旅程表のある人で居酒屋一覧を開き、カードのプルダウンで旅程表を選んで「追加」→ 詳細に移り、最後に店が入り、知らせが出る。選ばずに押すと一覧に戻り、失敗の知らせが出る。
+**Independent Test**: 旅程表のある人で居酒屋一覧を開き、一覧の上のプルダウンで旅程表を選んでカードの「追加」→ 詳細に移り、最後に店が入り、知らせが出る。選ばずに押すと一覧に戻り、失敗の知らせが出る。
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
@@ -185,8 +185,18 @@ description: "Task list for F5 旅程表"
 - [X] T029 [P] [US2] `app/components/izakaya-card.tsx` の差し込み口に見出しの id を渡せるようにする（`action` に、ReactNode のほか `(headingId: string) => ReactNode` も受ける。今のハートの使い方は変えない）。`test/izakaya-page.test.tsx` などの今のテストが通ることを確かめる。
 - [X] T030 [US2] 追加のフォームを作る `app/components/add-to-plan-form.tsx`（contracts/screens.md の「居酒屋一覧」）。`<form method="post" action="/izakaya_plans?locale=<言語>">`、隠し欄 `izakaya_plan[izakaya_id]`、`<select name="izakaya_plan[plan_id]">`（最初の項目は値が空の「旅程表を選択」、続けて旅程表。名前が無いものは `planDisplayName` の「名前なし」）、「追加」（`type="submit"`）。読み上げの名前は、見た目は隠した「旅程表を選択」の要素とカードの見出しを `aria-labelledby` で指す（`option` を指さない）。「追加」も見出しを指す。ふつうのフォームの送信（JavaScript が無くても動く）。
 - [X] T031 [US2] 追加の経路を作る `app/routes/izakaya-plans.tsx`（画面の経路。loader はいつも 404、部品は `null`、action は POST だけ。F4 の `app/routes/favorites.tsx` に倣う）と、`app/routes.ts` に `izakaya_plans`（`caseSensitive`）を足す。`app/routes/izakayas.tsx` の各カードの差し込み口に、ログイン中で `plans` が1つ以上のときだけ `AddToPlanForm` を、ハートの後に置く。`app/routes/plan.tsx` の詳細の持ち主の欄に「居酒屋を追加」（`plans.show.add_izakaya`。`/izakayas?locale=<言語>` へのリンク。US2 の受け入れの導線）を足す。この Phase で使う訳語（`izakayas.index.select_plan`・`add_izakaya`、`plans.show.add_izakaya`）を足す。T024・T026 を通す。
-- [ ] T032 [US2] 居酒屋一覧の CPU を計る（research.md R-12・S-08、quickstart の 5。**Opus が自分で計る**）。F4 の R-17 と同じやり方（Node 22、本番用の React、合成の 185 店。使い捨てのスクリプトは scratchpad に置き、コミットしない）で、「未ログイン」「ログイン中・旅程表 3 件」「10 件」「30 件」（名前はどれも 50 文字）の居酒屋一覧を、loader の値の書き出しを含めて描き、中央値・遅い1割・HTML の大きさを記録する。結果を research.md の R-12 に書く。**10 件で、暖まった状態の中央値が未ログイン + 2ms を超えるか、遅い1割が 10ms を超えたら、ここで止めて Nao に報告する**（S-08。「有料プランに入る」か「一覧の作りを変える」を決めてもらう）。**2026-12-11 に計った**: 10 件で、workerd の見込みが中央値 +2.6〜4.0ms・遅い1割 約 12〜17ms で、止める基準を超えた（research.md R-12 の「計り直しの結果」）。Nao の判断待ち。
+- [X] T032 [US2] 居酒屋一覧の CPU を計る（research.md R-12・S-08、quickstart の 5。**Opus が自分で計る**）。F4 の R-17 と同じやり方（Node 22、本番用の React、合成の 185 店。使い捨てのスクリプトは scratchpad に置き、コミットしない）で、「未ログイン」「ログイン中・旅程表 3 件」「10 件」「30 件」（名前はどれも 50 文字）の居酒屋一覧を、loader の値の書き出しを含めて描き、中央値・遅い1割・HTML の大きさを記録する。結果を research.md の R-12 に書く。**10 件で、暖まった状態の中央値が未ログイン + 2ms を超えるか、遅い1割が 10ms を超えたら、ここで止めて Nao に報告する**（S-08。「有料プランに入る」か「一覧の作りを変える」を決めてもらう）。**2026-12-11 に計った**: 10 件で、workerd の見込みが中央値 +2.6〜4.0ms・遅い1割 約 12〜17ms で、止める基準を超えた（research.md R-12 の「計り直しの結果」）。**2026-12-12 に Nao が「一覧の作りを変える」（C の変形）と決めた**（S-08、差分台帳 C-024。有料プランには最終的に入るが、時期は Nao）。作り直しは T070〜T074。
 
+
+### 居酒屋一覧のプルダウンを一覧の上に1つにする（2026-12-12 の Nao の決定。C-024）
+
+spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research.md の S-08・R-12。要求の形（contracts/http.md の R17）・経路（`app/routes/izakaya-plans.tsx`）・D1 の文・loader の値・文言は変えない。
+
+- [ ] T070 [P] [US2] 部品のテストを直す `test/add-to-plan-form.test.tsx`（contracts/screens.md の「居酒屋一覧」）: 共有のフォームの部品は、`id` の付いた `<form method="post" action="/izakaya_plans?locale=<言語>">` の中に、`<select name="izakaya_plan[plan_id]">`（最初の項目は値が空の「旅程表を選択」、続けて渡された順の旅程表、名前が無いものは「名前なし」）だけを持ち、読み上げの名前は「旅程表を選択」。店の番号の隠し欄と `required` は無い。カードの「追加」の部品は、`type="submit"`・`form` が共有のフォームの `id`・`name="izakaya_plan[izakaya_id]"`・`value` が店の番号で、読み上げの名前が「追加 + 店名」（自分の文字とカードの見出しを `aria-labelledby` で指す）。英語の画面でも同じ（訳語と `locale=en`）。
+- [ ] T071 [P] [US2] E2E を直す `e2e/plan-add.spec.ts`（spec の US2 の 1〜4・10）: ログイン中で旅程表のある人の居酒屋一覧で、プルダウン（読み上げの名前「旅程表を選択」）が**1つだけ**で、カードの並びより前にある。各カードに「追加 + 店名」がある。プルダウンで旅程表を選び、一覧の後ろのほうのカードの「追加」を押す → その旅程表の詳細に移り、最後にその店が入る。選ばずに押す → 一覧に戻り「追加に失敗しました。」。JavaScript を切った文脈でも足せる。旅程表の無い人・未ログイン・カードが0件の条件（店名で0件になる検索）では、プルダウンも「追加」も無い。今のテストの残り（同じ店を2回、英語の言語を保つ、詳細の「居酒屋を追加」、居酒屋の詳細とマイページに無い）はそのまま通す。
+- [ ] T072 [US2] `app/components/add-to-plan-form.tsx` を作り直す（T070 を通す）: 共有のフォームの部品（`formId` と `plans` を受け、`<form id={formId}>` と `<label>`〈見た目は隠す〉と `<select>`）と、カードの「追加」の部品（`formId`・`izakayaId`・`headingId` を受ける）に分ける。ふつうのフォームの送信のまま（React Router の `Form` にしない）。
+- [ ] T073 [US2] `app/routes/izakayas.tsx` で、ログイン中で `plans` が1つ以上、かつカードが1件以上のとき、共有のフォームをカードの並びの直前（地図の後）に1つ置き（`useId` で id を作る）、各カードの差し込み口（ハートの後）には「追加」の部品だけを置く（T071 を通す）。`test/izakayas-route.test.ts`・`test/izakaya-page.test.tsx` などの今のテストが通ることを確かめる。
+- [ ] T074 [US2] 居酒屋一覧の CPU を計り直す（**Opus が自分で計る**。T032 と同じ道具とやり方で、Node 22 と Node 26、「ログイン中・旅程表 0 件」「10 件」「30 件」）。結果を research.md の R-12 に書き足す。10 件で、workerd の見込みの中央値が F4 の一覧 + 2ms を超えるか、遅い1割が 10ms を超えたら、止めて Nao に報告する。
 **Checkpoint**: 居酒屋一覧から旅程表に店を足せる。
 
 ---
@@ -318,7 +328,7 @@ description: "Task list for F5 旅程表"
 - [ ] T064 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。
 - [ ] T065 （CI）Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T066 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
-- [ ] T067 （Nao）関門2: 下書きの PR で、画面の撮影と T013 の文案と T032 の CPU の結果を見て承認し、PR を Ready にしてマージする。
+- [ ] T067 （Nao）関門2: 下書きの PR で、画面の撮影と T013 の文案と T032・T074 の CPU の結果（と C-024）を見て承認し、PR を Ready にしてマージする。
 
 ---
 
@@ -393,14 +403,14 @@ Task: "作成と編集のフォーム app/components/plan-form.tsx"
 
 1. Setup と Foundational → 土台がそろう。
 2. US1 → 作成・一覧・詳細（MVP）。
-3. US2 → 居酒屋一覧からの追加（ここで CPU を計る。T032）。
+3. US2 → 居酒屋一覧からの追加（ここで CPU を計る。T032。基準を超えたので、一覧の上に1つのプルダウンに作り直して計り直す。T070〜T074）。
 4. US3 → 並べ替えと外す。US4 → 編集と削除。US5 → 公開と X。
 5. US6 → マイページ。
 6. Polish → 撮影・レビュー・関門2 → マージ → staging（Phase 10）。
 
 ### サブエージェントへの渡し方（CLAUDE.md「作業の分担」）
 
-- 実装は Sonnet（effort high）に、Phase を1つずつ渡す（Phase 1、Phase 2、US1、US2、…）。「（Nao）」「（CI）」のタスクと、Opus が自分でする T032・T056 の記録・T060 の確かめ・T063 は渡さない。
+- 実装は Sonnet（effort high）に、Phase を1つずつ渡す（Phase 1、Phase 2、US1、US2、…）。「（Nao）」「（CI）」のタスクと、Opus が自分でする T032・T074・T056 の記録・T060 の確かめ・T063 は渡さない。
 - 依頼文に、対象のタスクの番号、読む文書（この tasks.md、plan.md、contracts、data-model.md、research.md の番号）、CLAUDE.md と憲法を守ること、テストを先に書いて失敗を確かめること、検査を流すこと、止めて報告する場合（tasks・契約・data-model に無い判断、依存の追加、CLI の引数・画面の文言・契約の変更、テストを飛ばさないと通らない）を書く。
 - Opus は、検査を自分で流し、テストと要所（持ち主の確認〈すべての書く文〉・Cookie・ログ・許可した項目・並べ替えの失敗の扱い）を全部読み、ステージした差分に実データの形が無いことを確かめてからコミットする。
 

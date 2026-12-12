@@ -105,6 +105,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-08 | F4 の Map ID（T066）は Nao の都合で後にし、F5 を先に進める（Nao）。Map ID は F4 の staging の確認（Phase 10）にだけ要り、F5 の設計を止めない | ROADMAP.md の「外部の準備」 |
 | 2026-12-08 | T14 のライブラリは dnd-kit に決めた（つかみ方は F5 の plan で比べ、関門1で決める）。CI の `legacy-sql` と旧 DB の調査のワークフローは、P7 の最終移行まで残し、P7 の後に消す（Nao） | [staging-checks.md](staging-checks.md) の T14、[plan.md](plan.md) の P7 |
 | 2026-12-09 | Cloudflare CLI `cf` 1.0.0（2026-12-08 に GA）を、クラウドの environment のセットアップスクリプトで入れる（公開から1日を待たない例外。Nao）。このリポジトリの `dev`・`build`・`deploy` は Wrangler のまま。`cloudflare.config.ts` へ移す時期は後で決める | CLAUDE.md の「この作業環境での注意」 |
+| 2026-12-12 | F5 の居酒屋一覧の旅程表のプルダウンは、一覧の上に1つだけ置き、各カードは「追加」だけにする（Nao）。各カードに描く形（関門1の S-08 の A）は、2026-12-11 に Opus が計ると止める基準を超えた（旅程表 10 件で、workerd の見込みが中央値 F4 + 2.6〜4.0ms、遅い1割 約 12〜17ms）。Workers の有料プランには最終的に入るが、時期は Nao が決める（T7） | [specs/005-plans/research.md](../specs/005-plans/research.md) の S-08・R-12、差分台帳 v0.17 の C-024 |
 
 ## 終わっていないこと
 
@@ -114,7 +115,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 
 | 番号 | 誰 | タスク |
 | --- | --- | --- |
-| F5 の実装（次の一手） | Claude | 関門1は 2026-12-08 に通った。**着手は 2026-12-12（土）12:00 以降**（Claude の週の利用の上限に当たりそうなため。2026-12-08 Nao）。新しいセッションに替えてから始める（長いセッションを避けるため）。新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/005-plans"}` で作る。ブランチは `feat/f5-plans`（push は Nao の許可が要る）。[tasks.md](../specs/005-plans/tasks.md) の Phase 1 から、CLAUDE.md の「作業の分担」のとおり Sonnet に Phase を1つずつ渡す。US2 の T032（居酒屋一覧の CPU）は Opus が計り、止める基準を超えたら止めて Nao に相談する。F4 の Map ID（T066）は待たない |
+| F5 の実装（次の一手） | Claude | 2026-12-12 に始めた（ブランチ `feat/f5-plans`、下書きの PR #20）。新しいセッションでは、作業の前に `.specify/feature.json` を `{"feature_directory":"specs/005-plans"}` で作る。[tasks.md](../specs/005-plans/tasks.md) の Phase 1・2・US1・US2（T001〜T032）は済み。次は US2 の作り直し（T070〜T074。居酒屋一覧のプルダウンを一覧の上に1つにする。C-024）と、その後の CPU の計り直し（T074。Opus）。その後 US3 から、CLAUDE.md の「作業の分担」のとおり Sonnet に Phase を1つずつ渡す。F4 の Map ID（T066）は待たない |
 | F2 の staging の残り | Nao（PC・ダッシュボード）→ Claude（結果を確かめる） | [staging-checks.md](staging-checks.md) の F2 の 5〜7: 取り込みの 1〜2 時間後に Workers Logs の `job: "location-refresh"` の行と Cron の CPU 時間を見る。約1日後に `npx pnpm@12.26.0 migrate:import staging --check`（片付けと失敗の練習は 2026-12-06 に済んだ） |
 | 未定の 30 店 | Nao（PC）→ Claude（相談） | 店の確認のテーブルで、要確認の 30 店の place_id を候補から選ぶ（どれも違う店は Claude に相談）。`npx pnpm@12.26.0 migrate:import staging --places` で反映する。急がない（本番〈P7〉の前まで） |
 | PC の pnpm | Nao | 古い pnpm が 12.26.0 に切り替えられないので、今は `npx pnpm@12.26.0` で動かしている。急がない。入れ直す手順は Claude が出す |
