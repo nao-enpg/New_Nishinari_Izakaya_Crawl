@@ -1,6 +1,6 @@
 # Contract: HTTP の応答（F7）
 
-F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-izakaya/contracts/http.md`・`specs/005-plans/contracts/http.md`）に足すものと、変えるものだけを書く。経路・方法・読む項目・CSRF の確かめ・持ち主の確かめ・状態コードは変えない（FR-012）。値の形は [data-model.md](../data-model.md) の 7。
+F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-izakaya/contracts/http.md`・`specs/005-plans/contracts/http.md`）に足すものと、変えるものだけを書く。経路・方法・読む項目・CSRF の確かめ・持ち主の確かめは変えない。状態コードと Set-Cookie は、spec の FR-012 の例外（Q5）として、1 の Set-Cookie と 2 の 401 だけを変える。値の形は [data-model.md](../data-model.md) の 7。
 
 ## 1. 要ログインの誘導（F3 の「要ログインの誘導」。R-04）
 
@@ -20,11 +20,13 @@ F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-i
 | `POST /favorites`（`inline=1`） | 302（`/login`） | **401** `{ "favoriteId": null, "error": "unauthenticated" }` |
 | `POST|DELETE /favorites/:id`（`inline=1`） | 302（`/login`） | **401** `{ "favoriteId": null, "error": "unauthenticated" }` |
 | `POST|PATCH|PUT /profile`（`inline=1`） | 302（`/login`） | **401** `{ "error": "unauthenticated" }` |
+| `POST|PATCH|PUT /profile`（`inline=1`）で行が無い（`!updated`） | 302（`/login`） | **401** `{ "error": "unauthenticated" }` |
 | `PATCH /izakaya_plans/:id/reorder` | 401 `{ ok: false, error: "unauthenticated" }` | 変えない |
 
 - 確かめの順（お気に入り・名前）: 方法（受けない方法は 404。今のまま最初）→ **本文**（上限は今のまま。お気に入り 1,024 バイト、名前 8,192 バイト。上限を超える・読めない本文は `inline` なし）→ **ログイン** → 番号（お気に入り）→ 書く。今は「方法 → ログイン → 番号 → 本文」。
 - 読む項目は今のまま（お気に入りは `inline` だけ、名前は `user[name]` と `inline` だけ）。未ログインのときは `inline` だけを使い、名前の値は使わずに捨てる。
 - 本文が上限を超える未ログインの要求は、`inline` なしとして 302（今の扱いと同じ向き）。
+- お気に入りは、番号の形が合わなくても、未ログインなら 401（番号の確かめより前）。店があるかを明かさない。
 
 ## 3. 名前の更新の 422（R-06）
 
@@ -33,7 +35,7 @@ F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-i
 | 本文 | `{ "error": "invalid_name", "name": "<入れた値>" }` | `{ "error": "invalid_name", "reason": "blank" \| "too_long", "name": "<入れた値>" }` |
 | ふつうの POST のときの `flashContext`（`danger`・`profiles_update_danger`） | 入れる | 入れない（欄の下の理由に替わる。Q2） |
 
-- `reason` は `validateNameUpdate` の値そのまま。入れた値（`name`）は今どおり、この応答の画面のフォームにだけ使う（ログに出さない。FR-011）。
+- `reason` は `validateNameUpdate` の値そのまま。本文が読めない・大きすぎて名前が無い（`name` が `null`）ときは `"reason": "blank"`、`"name": ""`（ふつうのブラウザの操作では起きない）。入れた値（`name`）は今どおり、この応答の画面のフォームにだけ使う（ログに出さない。FR-011）。
 
 ## 4. 店の追加の 303（R-08、S-02）
 
@@ -47,6 +49,7 @@ F3〜F5 の contracts（`specs/003-auth-mypage/contracts/http.md`・`specs/004-i
 
 ## 5. ほかの経路
 
-- 404・403（CSRF）・409・400・500 の応答は変えない。500 のエラーページの本文だけを替える（[screens.md](screens.md) の 6）。
+- 404・403（CSRF）・409・400・500 の応答は変えない。500 のエラーページは今のキーのまま、文案だけを帯のサーバーの文と同じ形に合わせる（[screens.md](screens.md) の 6。文言は関門2）。
 - ログの行（`workers/request-log`）の項目は変えない（FR-011）。
 - `clientAction` が作る `{ ok: false, error: "network" | "server" }` などの値は、サーバーの応答ではない（ブラウザの中だけ）。
+- フラッシュの middleware は、1 の Set-Cookie を消さない（応答に flash の Set-Cookie があれば消す Cookie を足さない、今の決まり）。ふつうの POST と `.data` の要求の両方で経路のテストに置く。
