@@ -73,8 +73,8 @@ description: "Task list for F7 エラーの知らせ"
 **Purpose**: 関門1の決定を台帳に写し、作業環境を整え、React Router が投げる値の形を確かめる。
 
 - [x] T001 （Nao の S-01〜S-04 の承認の後）`docs/deviations.md` の C-026〜C-028 に、承認した中身を書き足す（C-026: 失敗は赤・注意は黄、現在地は D-030 のまま黄。C-027: 店の追加で旅程表を選んでいないときも欄の下〈JavaScript が無いときも〉。C-028: ブラウザ側の知らせはすべて帯、ページを移る送信の通信とサーバーの失敗〈JavaScript があるとき〉も帯、帯のログインはログインの画面へのリンク、画面を移らない操作の未ログインは 401）。版を v0.23 にし、変更の記録に1行足す。spec の Assumptions に S の決定を写す。
-- [ ] T002 （Nao）作業環境に Node 26 と依存（`pnpm install`）を入れる許可をもらう。入れたら `pnpm exec prisma generate` と `pnpm test` が今のまま通ることを確かめる。
-- [ ] T003 React Router 8.5 の `clientAction` の `serverAction()` が投げる値の形を確かめ、`specs/007-error-notices/research.md` の R-03 に結果を書き足す（`node_modules/react-router` のソースと、手元の dev で、action が `redirect` を投げたとき・404 の `data()` を投げたとき・捕まえない `Error` を投げたとき・送信が通信の失敗になったとき・画面の移動で取り消されたとき）。research の分け方と違えば、止めて報告する。
+- [x] T002 （Nao）作業環境に Node 26 と依存（`pnpm install`）を入れる許可をもらう。入れたら `pnpm exec prisma generate` と `pnpm test` が今のまま通ることを確かめる。
+- [x] T003 React Router 8.5 の `clientAction` の `serverAction()` が投げる値の形を確かめ、`specs/007-error-notices/research.md` の R-03 に結果を書き足す（`node_modules/react-router` のソースと、手元の dev で、action が `redirect` を投げたとき・404 の `data()` を投げたとき・捕まえない `Error` を投げたとき・送信が通信の失敗になったとき・画面の移動で取り消されたとき）。research の分け方と違えば、止めて報告する。
 
 **Checkpoint**: 台帳と spec に S の決定があり、R-03 の前提が確かめられている。
 

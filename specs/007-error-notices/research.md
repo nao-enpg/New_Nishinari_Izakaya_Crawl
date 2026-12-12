@@ -110,6 +110,15 @@ F5 の `PlanFailure`（`validation`・`unauthenticated`・`not_found`・`conflic
 - **読み直しを止める**: 送った後の loader の読み直しは、電波が無いと失敗し、結局エラーページになる。送った経路の `shouldRevalidate` と root の `shouldRevalidate` に「`actionResult` が `network`・`server`・`unauthenticated` の失敗の値なら `false`」を足す（純粋な関数 `isFailedActionResult` を共通にする）。ハートと並べ替えは今も読み直さない（root・`izakayas.tsx`・`plan.tsx`）。名前のその場の編集（root と `/profile`）、作成・編集・削除・店を外す（root と、今の画面の経路）に足す。
 - **経路を先に読む**: F5 の T075 で分かったとおり、React Router は経路の情報（`/__manifest`）と経路の JavaScript を初めて使うときに取りに行く。最初の送信のときに電波が無いと、`clientAction` が動く前に止まり、エラーページか読み直しになる。並べ替えの `ReorderRoutePreload` と見えない `<Form>` を、共通の部品 `ActionRoutePreload({ action, method, routeId })` にし、居酒屋一覧（ハートの `/favorites`・`/favorites/<番号>`）、作成・編集の画面（`/plans`・`/plans/<番号>`）、旅程表一覧（削除の `/plans/<番号>`）、詳細（店を外す `/izakaya_plans/<番号>`）で、画面が動き出した後に読む。マイページの名前は、送り先が今の画面の経路（`/profile`）なので要らない。
 - 削除の後の移動（`useFetcher` のリダイレクト）で、履歴が今と同じ数になるか、スクロールが一番上に戻るかを、旅程表一覧（削除）と詳細（店を外す）の E2E で確かめる。
+- **T003 で確かめた形**（2026-12-13。react-router 8.5.3 の `dist/development/lib/dom/ssr/single-fetch.js` と `server-runtime/errors.js`・`server-runtime/single-fetch.js` を読んだ。分け方は上のとおりで変えない）:
+  - action が `redirect()` を投げた・返した: サーバーは `.data` の応答に redirect の印を入れ、ブラウザの `unwrapSingleFetchResult` が `redirect(location, { status, headers })` を**投げる**。値は `Response`（状態 300〜399、`Location` の見出し）。→ `rethrow`。
+  - action が 404 の `data()`・`Response` を**投げた**: サーバーは `ErrorResponse` として入れ、ブラウザは `ErrorResponseImpl`（`isRouteErrorResponse` が真、`status` 404）を投げる。→ `rethrow`。`data()` を**返した**ときは投げず、`serverAction()` の戻り値になる（200・401・404・409・422 の値）。
+  - 捕まえない `Error`: 本番（`serverMode` が production）では、サーバーが `new Error("Unexpected Server Error")`（名前は `Error`、スタック無し）に置き換え、ブラウザは同じ形の `Error` を投げる。→ `server`。**dev では置き換えない**ので、サーバーの `TypeError` はブラウザでも `TypeError` として投げ直され、`network` に分けられる（dev だけの違い。E2E は本番のビルドで動くので影響しない）。
+  - 応答が `X-Remix-Response` の見出しの無い 400 以上（Workers の手前の 5xx、E2E の `route.fulfill({ status: 500, contentType: "text/plain" })`）: ブラウザが `ErrorResponseImpl(status)` を投げる。500 以上 → `server`、400〜499 → `rethrow`。
+  - 通信の失敗（`fetch` が届かない）: ブラウザの `fetch` が `TypeError` を投げ、そのまま `serverAction()` から出る。→ `network`。
+  - 応答の途中で通信が切れて本文を読めない: `TypeError` ではなく、`new Error("Unable to decode turbo-stream response", { cause })` が投げられる（`cause` が `TypeError`）。上の「`TypeError`（応答を読めない）: `network`」の意図に合わせ、`classifyThrown` は **`cause` が `TypeError` の `Error` も `network`** にする（単体テストに入れる）。`cause` がほかのもの（壊れた応答）は `server`。
+  - 画面の移動で取り消された: 要求の `signal` が中止され、`fetch` が `DOMException`（名前 `AbortError`）を投げる。→ `rethrow`。
+  - 手元の dev での動作の確かめは、Phase 3・4 の E2E（本番のビルドで、通信の失敗とサーバーの失敗を起こす）で代える。
 
 ### R-04 「ログインが切れた」の理由を出す時（FR-001・FR-012、Q5、US2 のシナリオ 5・6）
 
