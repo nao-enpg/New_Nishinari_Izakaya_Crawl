@@ -81,6 +81,8 @@
 
 ## Selections for Gate 1
 
+**2026-12-12 Nao 承認**: S-01〜S-03 はすべておすすめのとおり（PR #31。Nao がチャットで答え、今回に限り Claude が代理で本文に記入）。
+
 中身と比べた案は [research.md](research.md)。どれも C-025（承認済み）の範囲で、差分台帳に足すものは無い。承認を受けたら、spec の Assumptions に決定を写す。
 
 | ID | 選択 | おすすめ | 台帳 |

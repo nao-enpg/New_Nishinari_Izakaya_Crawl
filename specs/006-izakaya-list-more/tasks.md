@@ -19,10 +19,10 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 4・低 6）を受けて、全部を反映した（research.md の最後）。
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 5・低 5）を受けて、全部を反映した（この文書の最後）。
 >   - `/speckit-analyze`（2026-12-12）: CRITICAL 0・HIGH 0・MEDIUM 2・LOW 1。MEDIUM の2つ（タスクから FR-002・FR-005・FR-013・SC-003〜SC-005 への参照が無い、撮影の組み合わせが spec〈ライト／ダーク × 日本語／英語〉と contracts〈スマホ／パソコン × 日本語／英語〉で違う）を直した。LOW の1つ（architecture.md の直す節が spec は 4・5・7・10、plan は 3 も足す）は、plan のほうが広く、食い違いではないので直さない。
-> - **まだ**（ここで止まる）:
->   - （Nao）ブランチ `feat/f8-izakaya-list-more` の push と、下書きの PR を開くことの許可（CLAUDE.md。`claude/` で始まらないブランチ）。
->   - （Nao）plan の選択 **S-01〜S-03** の承認（plan.md の「Selections for Gate 1」）。
->   - （Nao）`checklists/review.md` の 20 項目の印。
+>   - ブランチ `feat/f8-izakaya-list-more` の push と、下書きの PR #31（2026-12-12 Nao が許可）。
+>   - plan の選択 **S-01〜S-03** は、すべておすすめの A で承認（2026-12-12 Nao。チャットで答え、Claude が代理で PR #31 の本文に記入）。
+>   - `checklists/review.md` の 20 項目は、すべて OK（2026-12-12 Nao。チャットで答え、今回に限り Claude が代理で PR #31 の本文に印を付けて写した）。
+>   - 関門1を通った（2026-12-12）。
 >
 > **共通の決まり**
 >
