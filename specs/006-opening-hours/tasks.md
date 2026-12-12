@@ -188,8 +188,9 @@ description: "Task list for F6 営業時間と閉業"
 ## Phase 6: マージの後（staging の確認）
 
 - [ ] T024 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 の 2〜5 を確かめる（詳細の本物の曜日ごとの営業時間〈日英〉と、拡大しない・帰属が見える・上に文字が重ならないこと、6つの画面に評価・種類・価格帯と店名が出ないこと、詳細の営業時間の部品が営業中かどうかを出すかと、閉業・情報が無い店で部品が出すもの〈記録だけ〉、Places UI Kit の件数）。
-  - （2026-12-12）Nao が「Deploy staging」を main（`1c23c15`。run 48986510077）で動かした。2〜5 の結果を待っている。
+  - （2026-12-12）Nao が「Deploy staging」を main（`1c23c15`。run 48986510077）で動かした。2〜4 は合格（Nao）。5（Places UI Kit の件数）は、数日分か月末に見る。
 - [ ] T025 結果を `docs/staging-checks.md` の F6 に書く（合否と記録だけ。実データの値は書かない）。`specs/006-opening-hours/tasks.md` の T024・T025 に印を付ける。
+  - （2026-12-12）2〜4 の結果を `docs/staging-checks.md` の F6 に書いた。5 の結果をもらったら書き足し、T024 とこのタスクに印を付ける。
 
 ---
 
