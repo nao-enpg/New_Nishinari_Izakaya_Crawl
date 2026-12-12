@@ -26,6 +26,12 @@ type PlaceElementSpec = {
 
 // 組の名前（写真の部品の variant）
 type PlaceVariant = "card" | "detail";
+
+// 部品の種類ごとに置ける子（F6 で使う子だけ。Compact に gmp-place-opening-hours は無い）
+const PLACE_CHILDREN_ALLOWED: Record<PlaceElementTag, readonly PlaceChildTag[]>;
+
+// 組の名前から部品の作りを返す（下のテーブル）
+function placeElementSpec(variant: PlaceVariant): PlaceElementSpec;
 ```
 
 | 組の名前 | 使う画面 | 部品 | 子の要素（この順） |

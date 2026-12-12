@@ -38,6 +38,7 @@ F4 の [specs/004-izakaya/contracts/google.md](../../004-izakaya/contracts/googl
 ## E2E の差し替え（`app/lib/google/maps-loader.e2e.ts`。R-05）
 
 - 偽の要素の名前に `gmp-place-details` と `gmp-place-opening-hours` を足す。偽の `gmp-place-details` は、偽の Compact と同じく、place_id を書いた箱（`data-testid="e2e-place-details"`）を子の後ろに足し、`gmp-load` を出す。子の要素は消さない（E2E が部品の直下の子の名前を読む）。
+- 偽の箱の文字は、Compact も詳しい版も、place_id と、部品の直下の子の名前（`gmp-place-` を除いた名前。`gmp-place-details-place-request` は除く）を「・」でつないだものにする（撮影で子の組が見えるように。今の E2E は箱の文字を読んでいない）。
 - `window.__e2eGoogle.placeElements` は、**作った UI Kit の部品すべて（Compact と詳しい版。課金の件数）の place_id を、作った順に並べたもの**と決める。一覧などの画面は Compact しか作らず、詳細も部品は1つのままなので、F4・F5 の E2E の数の意味は変わらない。部品の種類の記録を足す:
 
 ```ts
