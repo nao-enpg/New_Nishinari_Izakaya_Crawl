@@ -1,7 +1,7 @@
 // maps-loader.ts の E2E のビルドだけの代わり（specs/004-izakaya の contracts/google.md の「E2E の差し替え」、research.md R-15、tasks.md T009）。
 // vite.config.ts が、CLOUDFLARE_ENV が e2e のときだけ、~/lib/google/maps-loader をこのファイルに替える。staging・本番・手元のビルドには入らない。
 // - Google に通信しない（`<script>` を足さない）。本物と同じ名前の関数（buildMapsScriptUrl・loadGoogleLibraries）と型を出す。
-// - 偽の Map・AdvancedMarkerElement・写真の部品の要素を用意し、`window.__e2eGoogle` に記録する（形は contracts/google.md）。`window.google.maps` も置く。
+// - 偽の Map・AdvancedMarkerElement・写真の部品の要素（Compact と詳しい版）を用意し、`window.__e2eGoogle` に記録する（形は contracts/google.md）。`window.google.maps` も置く。
 // - 動きは、localStorage の e2e.google の指示に従う（Playwright が page.addInitScript で入れる）。
 //     fail        → loadGoogleLibraries が reject（失敗の表示の確かめ）
 //     photo-error → 読み込みは通り、偽の写真の要素が gmp-load の代わりに gmp-error を出す
@@ -20,6 +20,7 @@ import type {
   LatLngLiteral,
   MapOptions,
 } from "~/lib/google/maps-types";
+import type { PlaceElementTag } from "~/lib/google/place-elements";
 
 // 本物と同じ純粋な関数と型をそのまま出す（相対パスなので alias の対象にならない）
 export { buildMapsScriptUrl } from "./maps-loader";
@@ -37,11 +38,16 @@ interface E2eGoogleRecord {
   maps: number;
   mapOptions: { center: LatLngLiteral; zoom: number; mapId: string | null }[];
   markers: { title: string; lat: number; lng: number }[];
+  /** 作った UI Kit の部品すべて（Compact と詳しい版。課金の件数）の place_id。作った順 */
   placeElements: string[];
+  /** 作った UI Kit の部品の種類と place_id。作った順（F6） */
+  placeElementKinds: { tag: PlaceElementTag; placeId: string }[];
+  /** loadGoogleLibraries に渡された言語。呼んだ順（F6。言語を切り替えた後に、部品と地図に表示中の言語が渡ることを E2E で確かめる） */
+  loadLocales: string[];
 }
 
 function createRecord(): E2eGoogleRecord {
-  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [] };
+  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [], placeElementKinds: [], loadLocales: [] };
 }
 
 // ページごとに作り直す（ページを読み直せば 0 から数える）。サーバーの描画では window が無いので作らない
@@ -162,9 +168,9 @@ function createFakeMarkerClass() {
 
 // ---- 偽の写真の部品 -----------------------------------------------------------------------------
 
-function defineFakePlaceElements(): void {
-  if (customElements.get("gmp-place-details-compact")) return;
-  class FakePlaceDetailsCompact extends HTMLElement {
+/** 偽の UI Kit の部品（Compact と詳しい版）の作り方。箱の印だけが違う */
+function createFakePlaceElementClass(tag: PlaceElementTag, boxTestId: string) {
+  return class FakePlaceElement extends HTMLElement {
     #done = false;
     connectedCallback(): void {
       // 本物と同じ組み立て方（子を足してから入れる）でも、あとから足す形でも読めるように、1回遅らせて子を見る
@@ -172,10 +178,17 @@ function defineFakePlaceElements(): void {
         if (this.#done || !this.isConnected) return;
         this.#done = true;
         const placeId = this.querySelector("gmp-place-details-place-request")?.getAttribute("place") ?? "";
+        // 作った UI Kit の部品すべて（課金の件数）の place_id を作った順に、種類を別に記録する
         record.placeElements.push(placeId);
+        record.placeElementKinds.push({ tag, placeId });
+        // 箱の文字: place_id と、部品の直下の子の名前（gmp-place- を除く。place-request は除く）を「・」でつなぐ。子は消さない
+        const childNames = [...this.children]
+          .map((child) => child.localName)
+          .filter((name) => name.startsWith("gmp-place-") && name !== "gmp-place-details-place-request")
+          .map((name) => name.slice("gmp-place-".length));
         const box = document.createElement("div");
-        box.dataset.testid = "e2e-place-photo";
-        box.textContent = placeId;
+        box.dataset.testid = boxTestId;
+        box.textContent = [placeId, ...childNames].join("・");
         this.appendChild(box);
         const failed = readInstruction() === "photo-error";
         setTimeout(() => {
@@ -183,8 +196,15 @@ function defineFakePlaceElements(): void {
         }, 0);
       });
     }
+  };
+}
+
+function defineFakePlaceElements(): void {
+  if (customElements.get("gmp-place-details-compact")) return;
+  customElements.define("gmp-place-details-compact", createFakePlaceElementClass("gmp-place-details-compact", "e2e-place-photo"));
+  if (!customElements.get("gmp-place-details")) {
+    customElements.define("gmp-place-details", createFakePlaceElementClass("gmp-place-details", "e2e-place-details"));
   }
-  customElements.define("gmp-place-details-compact", FakePlaceDetailsCompact);
   // 子の要素。place 属性を持つだけで、何も描かない（未登録の名前のままでも属性は読めるが、本物に合わせて登録する）
   for (const name of [
     "gmp-place-details-place-request",
@@ -193,6 +213,7 @@ function defineFakePlaceElements(): void {
     "gmp-place-type",
     "gmp-place-price",
     "gmp-place-open-now-status",
+    "gmp-place-opening-hours",
     "gmp-place-attribution",
   ]) {
     if (!customElements.get(name)) customElements.define(name, class extends HTMLElement {});
@@ -245,10 +266,11 @@ function loadScript(): Promise<void> {
 }
 
 /** 本物と同じ名前・同じ型。Google に通信せず、偽の名前空間を置いて、要るライブラリを「読み込む」 */
-export const loadGoogleLibraries: typeof RealLoadGoogleLibraries = async (_options, libraries) => {
+export const loadGoogleLibraries: typeof RealLoadGoogleLibraries = async (options, libraries) => {
   if (typeof window === "undefined" || typeof document === "undefined") {
     throw new Error("Maps JavaScript API はブラウザだけで読み込む");
   }
+  record.loadLocales.push(options.locale);
   await loadScript();
   const maps = window.google?.maps;
   if (!maps) throw new Error("Maps JavaScript API が使える状態にならなかった");

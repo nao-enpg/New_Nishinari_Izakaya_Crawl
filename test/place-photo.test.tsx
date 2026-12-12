@@ -78,3 +78,31 @@ describe("placeId が null のとき（載せていない店。specs/005-plans �
     expect(html).toContain('aria-label="Izakaya photo"');
   });
 });
+
+// 組の名前（variant。specs/006-opening-hours の contracts/google.md の「写真の部品」）。サーバーの描画は card と detail で同じ（部品の作りはブラウザだけ）
+describe('variant="detail"（詳細。F6）も、サーバーの描画は card と同じ', () => {
+  it("設定が無ければ、今と同じ代替の画像（リンクにしない）", () => {
+    const html = render("/izakayas/3", <PlacePhoto placeId={PLACE_ID} maps={null} variant="detail" />);
+    expect(html).toBe(render("/izakayas/3", <PlacePhoto placeId={PLACE_ID} maps={null} />));
+    expect(html).toContain('data-testid="place-photo"');
+    expect(html).toContain('role="img"');
+    expect(html).not.toContain("<a");
+    expect(html).not.toContain("gmp-");
+  });
+
+  it("設定があれば、最小 180px の空の枠だけ。キーと gmp- で始まる要素を出さない", () => {
+    const html = render("/izakayas/3", <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} variant="detail" />);
+    expect(html).toBe(render("/izakayas/3", <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} />));
+    expect(html).toContain("min-h-[180px]");
+    expect(html).not.toContain('role="img"');
+    expect(html).not.toContain("gmp-");
+    expect(html).not.toContain("dummy-key");
+  });
+
+  it('variant="card" を明示しても、省いたときと同じ', () => {
+    const maps = { browserKey: "dummy-key" };
+    expect(render("/izakayas", <PlacePhoto placeId={PLACE_ID} maps={maps} variant="card" />)).toBe(
+      render("/izakayas", <PlacePhoto placeId={PLACE_ID} maps={maps} />),
+    );
+  });
+});

@@ -1,5 +1,7 @@
 // 写真の部品（specs/004-izakaya の research.md R-06・S-03・S-04・R-18、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」、FR-008・FR-027）。
-// Google の Place Details Compact（Places UI Kit。pre-GA）を、枠が画面に入ったときだけ作って入れる。
+// Google の Places UI Kit（pre-GA）の部品を、枠が画面に入ったときだけ作って入れる。部品の種類と子の要素は、組の名前（variant）で決まる。
+// - detail（居酒屋の詳細。F6 の S-02）: 詳しい版（gmp-place-details）。写真・曜日ごとの営業時間・帰属（app/lib/google/place-elements.ts の組から作る）。
+// - card（それ以外の画面）: Place Details Compact。写真・営業中かどうか・帰属（同じ組から作る。評価・種類・価格帯は出さない）。
 // - 課金は要素を作るごとに1件。一覧を開いたときに全店で作ると無料枠を超えるので、画面に入る前には作らない（費用の要。憲法 IV）。
 // - 設定（maps）が無いときは、サーバーの描画から代替の画像。あるときは、サーバーの描画では最小 180px の空の枠だけ
 //   （読み込んだ後に高さがあまり変わらないように）。
@@ -8,12 +10,14 @@
 // - 要素は1回だけ作る。親の描き直しでは作り直さず、外れるとき（unmount）は observer を外す。
 // - 写真・住所・営業時間・URL は、D1 にもブラウザの保存にも置かない（部品が自分で取って出す。FR-025）。
 // - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
+// - 作る時期の処理（画面に入ったとき・1回だけ作る）は variant で分けない。分けるのは、作る要素の名前と子だけ。
 import { ImageOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
 import { useLocale, useT } from "~/i18n";
 import { loadGoogleLibraries } from "~/lib/google/maps-loader";
+import { placeElementSpec, type PlaceVariant } from "~/lib/google/place-elements";
 
 type PlacePhotoProps = {
   /** 店の place_id。null は載せていない店で、部品を作らずに代替の画像を出す（リンクにしない） */
@@ -22,38 +26,31 @@ type PlacePhotoProps = {
   href?: string;
   /** 設定。null なら代替の画像。一覧の `{ browserKey, mapId }` もそのまま渡せる */
   maps: { browserKey: string } | null;
+  /** 組の名前。省けば "card"（写真・営業中かどうか・帰属）。居酒屋の詳細は "detail"（写真・曜日ごとの営業時間・帰属） */
+  variant?: PlaceVariant;
 };
 
 /** 画面に入る少し手前から作り始める */
 const ROOT_MARGIN = "200px";
 
-/** 部品の子の要素（contracts/google.md。gmp-place-name は入れない） */
-const CHILD_TAGS = [
-  "gmp-place-media",
-  "gmp-place-rating",
-  "gmp-place-type",
-  "gmp-place-price",
-  "gmp-place-open-now-status",
-  "gmp-place-attribution",
-] as const;
-
-/** contracts/google.md の要素を作る。place_id は子の place 属性にだけ入れる */
-function createPlaceElement(placeId: string): HTMLElement {
-  const root = document.createElement("gmp-place-details-compact");
-  root.setAttribute("orientation", "vertical");
+/** contracts/google.md の要素を作る。組（variant）で部品の種類と子が決まる。place_id は子の place 属性にだけ入れる */
+function createPlaceElement(placeId: string, variant: PlaceVariant): HTMLElement {
+  const spec = placeElementSpec(variant);
+  const root = document.createElement(spec.tag);
+  if (spec.orientation !== undefined) root.setAttribute("orientation", spec.orientation);
   const request = document.createElement("gmp-place-details-place-request");
   request.setAttribute("place", placeId);
   root.appendChild(request);
-  for (const tag of CHILD_TAGS) root.appendChild(document.createElement(tag));
+  for (const tag of spec.children) root.appendChild(document.createElement(tag));
   return root;
 }
 
-export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
+export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhotoProps) {
   const t = useT();
   const locale = useLocale();
   const [failed, setFailed] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
-  // 要素を作った店（place_id）。同じ店では作り直さない
+  // 要素を作った店（place_id）。同じ店では作り直さない。作った後に variant が変わっても作り直さない（どの画面も variant を決まった値で渡す）
   const createdFor = useRef<string | null>(null);
   // 設定の値そのものを依存にする（親の描き直しで maps の入れ物が替わっても、効果を回し直さない）
   const browserKey = maps?.browserKey ?? null;
@@ -77,7 +74,7 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
         loadGoogleLibraries({ browserKey, locale }, ["places"]).then(
           () => {
             if (cancelled || createdFor.current === placeId) return;
-            const element = createPlaceElement(placeId);
+            const element = createPlaceElement(placeId, variant);
             element.addEventListener("gmp-error", () => {
               if (!cancelled) setFailed(true);
             });
@@ -96,11 +93,14 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
       cancelled = true;
       observer.disconnect();
     };
-  }, [browserKey, failed, locale, placeId]);
+  }, [browserKey, failed, locale, placeId, variant]);
 
   if (fallback) {
+    // key を枠（"frame"）と分ける。同じ div のままだと React が枠の要素を使い回し、gmp-error の後に、失敗した部品の要素が
+    // 代替の画像の中に残る（部品は React の外で枠に入れるため。リンクにしない代替の画像〈居酒屋の詳細と、旅程表のカード〉で起きていた）。key が違えば、枠ごと捨てて代替の画像を作り直す（F6。FR-005）
     const image = (
       <div
+        key="fallback"
         role="img"
         aria-label={t.izakayas.photo_alt}
         className="flex min-h-[180px] w-full items-center justify-center bg-muted text-muted-foreground"
@@ -123,7 +123,7 @@ export function PlacePhoto({ placeId, href, maps }: PlacePhotoProps) {
 
   return (
     <div data-testid="place-photo" data-place-id={placeId}>
-      <div ref={frameRef} className="min-h-[180px] w-full" />
+      <div key="frame" ref={frameRef} className="min-h-[180px] w-full" />
     </div>
   );
 }

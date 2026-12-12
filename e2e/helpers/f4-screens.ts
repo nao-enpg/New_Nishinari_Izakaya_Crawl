@@ -118,9 +118,12 @@ export async function settlePhotos(page: Page, fallback: boolean): Promise<void>
   if (fallback) {
     await expect(frames.getByRole("img")).toHaveCount(count);
   } else {
-    // 偽の写真の部品は、place_id を文字にした箱を入れる（app/lib/google/maps-loader.e2e.ts）。
+    // 偽の写真の部品（Compact と詳しい版）は、place_id を文字にした箱（e2e-place-photo か e2e-place-details）を入れる（app/lib/google/maps-loader.e2e.ts）。
+    // 写真の枠の中の箱の数が、place_id のある枠の数と同じになるのを待つ。
     // place_id の無い枠（載せている店が無い旅程表のカード。F5 のマイページ）は、設定があっても代替の画像で、箱は入らない
-    await expect(page.getByTestId("e2e-place-photo")).toHaveCount(await page.locator('[data-testid="place-photo"][data-place-id]').count());
+    await expect(frames.locator('[data-testid="e2e-place-photo"], [data-testid="e2e-place-details"]')).toHaveCount(
+      await page.locator('[data-testid="place-photo"][data-place-id]').count(),
+    );
   }
   await page.evaluate(() => window.scrollTo(0, 0));
 }

@@ -4,7 +4,8 @@
 //   載せていない店（非表示・place_id なし）も無い番号も、同じ 404（FR-009。root の ErrorBoundary が、表示中の言語のエラーページを出す）。
 //   紹介文が空白だけなら null として返す。ボタンの URL は izakayaLinks。maps は { browserKey } だけ（Map ID は詳細に要らないので返さない）。
 //   秘密・ユーザーの番号・座標は返さない。ログイン中かどうかも見ない（詳細にお気に入りと旅程表への追加は無い）
-// - 画面: 見出し（h1）は自前の店名。写真の場所は PlacePhoto（href を渡さない。同じ画面なので、代替の画像をリンクにしない）。タグ。3つのボタン（リンク。新しいタブ）。
+// - 画面: 見出し（h1）は自前の店名。写真の場所は PlacePhoto（href を渡さない。同じ画面なので、代替の画像をリンクにしない）。
+//   写真の場所の部品は詳しい版（variant="detail"。F6 の S-02）で、写真・曜日ごとの営業時間・帰属を部品が出す。タグ。3つのボタン（リンク。新しいタブ）。
 //   紹介文（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）
 // - 英語の画面では、店名・タグ・紹介文の要素に lang="ja"（日本語の画面では付けない）
 import { env } from "cloudflare:workers";
@@ -46,7 +47,7 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
         {shop.name}
       </h1>
       {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-      <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} />
+      <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
       {shop.tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {shop.tags.map((tag) => (
