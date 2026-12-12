@@ -83,7 +83,11 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null }: Add
         id={selectId}
         name="izakaya_plan[plan_id]"
         defaultValue=""
-        onChange={(event) => setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId: event.currentTarget.value }))}
+        onChange={(event) => {
+          // 値は、ここで読んでおく（更新の関数は後で呼ばれ、そのときには event.currentTarget が null になっている）
+          const planId = event.currentTarget.value;
+          setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId }));
+        }}
         autoFocus={fromServer}
         aria-invalid={planRequired ? "true" : undefined}
         aria-describedby={planRequired ? errorId : undefined}
