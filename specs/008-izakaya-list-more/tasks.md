@@ -138,7 +138,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
   - 地図のピン: 近い10件でないときは `useMemo(() => toMapMarkers(shops), [shops])`（全店。出す件数に頼らない）。近い10件のときは今のまま（research.md R-02。今は `visibleShops` から作っているので、カードを切ると同時に直さないと `e2e/map.spec.ts` の `expectMarkers(page, LISTED_IDS)` が落ちる）。
   - `shouldRevalidate` と loader は変えない。
 - [X] T011 [US1] 全店が1ページに出ることを前提にしていた E2E を直す（research.md R-10）。まず `e2e/` の全体で `expectCards(page, LISTED_IDS)`・`LISTED_IDS.length`・カードと写真の要素の数を grep し、残らず直す。見つかっている箇所: `e2e/izakayas.spec.ts`（102・172・239 行のあたり、写真の要素の数、JavaScript を止めたとき、許可していないパラメータ）、`e2e/nearby.spec.ts`（255・312・411・446・465・492・514・526・544 行のあたり）、`e2e/map.spec.ts`（215・288 行のあたり）、`e2e/helpers/f4-screens.ts`（176・202 行のあたりの `toHaveCount(LISTED_IDS.length)`）。確かめたいことを変えずに、最初の10件か、`shown=30` で全店を開く形にする。**地図のピンの確かめ（`expectMarkers(page, LISTED_IDS)`）は直さない**（ピンは全店のまま。T010）。直したファイルの E2E を流す。
-- [ ] T012 [US1] T007 と T011 の E2E を流し、通ることを確かめる。`pnpm test` も通ること。
+- [X] T012 [US1] T007 と T011 の E2E を流し、通ることを確かめる。`pnpm test` も通ること。
 
 **Checkpoint**: US1 だけで、写真の部品の件数が10件に収まる（MVP）。
 
@@ -163,7 +163,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] T013 で落ちたところを直す（見込み: 直すところは無い。`<ScrollRestoration />`・`LocaleSwitcher`・`izakayasHref` は今のままで足りるはず〈research.md R-04・R-05〉。落ちたら原因を調べ、直し方が research.md と違うなら止めて報告する）。T013 が通ることを確かめる。
+- [X] T014 [US2] T013 で落ちたところを直す（見込み: 直すところは無い。`<ScrollRestoration />`・`LocaleSwitcher`・`izakayasHref` は今のままで足りるはず〈research.md R-04・R-05〉。落ちたら原因を調べ、直し方が research.md と違うなら止めて報告する）。T013 が通ることを確かめる。
 
 **Checkpoint**: US1 と US2 で、段階表示が使える形になる。
 
@@ -185,7 +185,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 ### Implementation for User Story 3
 
-- [ ] T016 [US3] T015 と `e2e/map.spec.ts`・`e2e/nearby.spec.ts` が通ることを確かめる（ピンを全店から作る実装は T010 で済んでいる）。落ちたら原因を調べて直す。
+- [X] T016 [US3] T015 と `e2e/map.spec.ts`・`e2e/nearby.spec.ts` が通ることを確かめる（ピンを全店から作る実装は T010 で済んでいる）。落ちたら原因を調べて直す。
 
 **Checkpoint**: 地図と近い10件は F4 のまま。
 
@@ -206,7 +206,7 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 
 - [X] T019 [US4] T017 が失敗することを確かめた後に、`shouldSendPageView` を足す `app/lib/analytics-location.ts`、`Analytics` の比べ方を替える `app/components/analytics.tsx`（research.md R-06。許可リストは変えない）。
 - [X] T020 [US4] T017 が失敗することを確かめた後に、canonical と og:url から `shown` を除く `app/lib/meta.ts`（`withoutShown`。research.md R-07）。
-- [ ] T021 [US4] T017・T018 が通ることを確かめる。
+- [X] T021 [US4] T017・T018 が通ることを確かめる。
 
 **Checkpoint**: すべてのユーザーストーリーがそろった。
 
@@ -225,8 +225,8 @@ description: "Task list for F8 居酒屋一覧の段階表示"
 - [ ] T028 `specs/008-izakaya-list-more/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T029 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）。`docs/STATUS.md` の F8 の行と「今すぐできる」、`ROADMAP.md` の F8 の状態。
 - [X] T030 Opus のサブエージェントに、コードの独立したレビューを頼む（押下とフォーカスと2回押し、`shown` の読み方と URL、loader を呼ばないこと、page_view と canonical、ピンを立て直さないこと、写真の部品を作り直さないこと、合成データ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
-- [ ] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。
-- [ ] T032 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [X] T031 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T032 に任せる。
+- [X] T032 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T033 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T034 （Nao）関門2: 下書きの PR で、画面の撮影と T027 の CPU の結果を見て承認し、PR を Ready にしてマージする。
 
