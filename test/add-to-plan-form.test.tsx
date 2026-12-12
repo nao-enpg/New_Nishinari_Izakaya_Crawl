@@ -1,10 +1,10 @@
-// 旅程表に店を足すフォームと、店のカードの差し込み口（app/components/add-to-plan-form.tsx・izakaya-card.tsx。specs/005-plans の contracts/screens.md の「居酒屋一覧」、
-// tasks.md T029・T030）。workerd には DOM が無いので、確かめるのはサーバーの描画だけ（test/izakaya-page.test.tsx に倣う）。
+// 旅程表に店を足す、一覧の上の共有のフォームと、カードの「追加」ボタン（app/components/add-to-plan-form.tsx）と、店のカードの差し込み口（izakaya-card.tsx）。
+// specs/005-plans の contracts/screens.md の「居酒屋一覧」、tasks.md T029・T030・T070。workerd には DOM が無いので、確かめるのはサーバーの描画だけ（test/izakaya-page.test.tsx に倣う）。
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AddToPlanForm } from "../app/components/add-to-plan-form";
+import { AddToPlanButton, AddToPlanForm } from "../app/components/add-to-plan-form";
 import { IzakayaCard } from "../app/components/izakaya-card";
 
 function render(url: string, node: React.ReactNode): string {
@@ -49,12 +49,12 @@ describe("IzakayaCard の差し込み口（action）", () => {
   });
 });
 
-describe("AddToPlanForm", () => {
-  it("POST /izakaya_plans?locale=<言語>。隠し欄に店の番号。最初の項目は値が空の「旅程表を選択」、続けて渡された順。名前の無いものは「名前なし」", () => {
-    const html = render("/izakayas?locale=ja", <AddToPlanForm izakayaId={7} headingId=":h:" plans={PLANS} />);
+describe("AddToPlanForm（一覧の上の共有のフォーム）", () => {
+  it("POST /izakaya_plans?locale=<言語>。id が付く。最初の項目は値が空の「旅程表を選択」、続けて渡された順。名前の無いものは「名前なし」。ほかの入力の欄・required は無い", () => {
+    const html = render("/izakayas?locale=ja", <AddToPlanForm formId=":f:" plans={PLANS} />);
+    expect(html).toContain('id=":f:"');
     expect(html).toContain('method="post"');
     expect(html).toContain('action="/izakaya_plans?locale=ja"');
-    expect(html).toContain('<input type="hidden" name="izakaya_plan[izakaya_id]" value="7"/>');
     expect(html).toContain('name="izakaya_plan[plan_id]"');
     // 最初の項目は、初めから選ばれている（selected。属性の並びは React 任せ）
     const options = [...html.matchAll(/<option([^>]*)>([^<]*)<\/option>/g)].map((m) => [/value="([^"]*)"/.exec(m[1]!)![1], m[2]]);
@@ -66,24 +66,48 @@ describe("AddToPlanForm", () => {
       ["2", "名前なし"],
       ["1", "&lt;b&gt;合成&lt;/b&gt;"],
     ]);
-    expect(html).toContain('type="submit"');
-    expect(html).toContain(">追加<");
+    // フォームの中の入力の欄は select だけ（店の番号の隠し欄・ボタンは無い）
+    expect(html).not.toContain('type="hidden"');
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("<input");
+    expect(html.match(/<select/g)).toHaveLength(1);
+    expect(html).not.toContain("required");
   });
 
-  it("英語の画面は英語の訳語と locale=en。読み上げの名前は、隠した要素と見出しを指す（option は指さない）", () => {
-    const html = render("/izakayas?locale=en", <AddToPlanForm izakayaId={7} headingId=":h:" plans={PLANS} />);
+  it("読み上げの名前は、見た目は隠した label「旅程表を選択」（htmlFor が select の id）", () => {
+    const html = render("/izakayas?locale=ja", <AddToPlanForm formId=":f:" plans={PLANS} />);
+    const label = /<label for="([^"]*)" class="[^"]*sr-only[^"]*">旅程表を選択<\/label>/.exec(html);
+    expect(label).not.toBeNull();
+    expect(html).toMatch(new RegExp(`<select[^>]* id="${label![1]!.replace(/[:]/g, "\\$&")}"`));
+    expect(html).not.toContain("aria-labelledby");
+  });
+
+  it("英語の画面は英語の訳語と locale=en", () => {
+    const html = render("/izakayas?locale=en", <AddToPlanForm formId=":f:" plans={PLANS} />);
     expect(html).toContain('action="/izakaya_plans?locale=en"');
     expect(html).toContain(">Select Itinerary<");
-    expect(html).toContain(">Add<");
     expect(html).toContain(">Untitled<");
-    const labelledBy = [...html.matchAll(/aria-labelledby="([^"]*)"/g)].map((m) => m[1]!.split(" "));
+  });
+});
+
+describe("AddToPlanButton（カードの「追加」）", () => {
+  it("type=submit。form が共有のフォームの id、name・value で店の番号を送る。読み上げの名前は自分の文字とカードの見出しを指す", () => {
+    const html = render("/izakayas?locale=ja", <AddToPlanButton formId=":f:" izakayaId={7} headingId=":h:" />);
+    expect(html).toContain('type="submit"');
+    expect(html).toContain('form=":f:"');
+    expect(html).toContain('name="izakaya_plan[izakaya_id]"');
+    expect(html).toContain('value="7"');
+    expect(html).not.toContain("<form");
+    expect(html).toContain(">追加<");
+    const labelledBy = /aria-labelledby="([^"]*)"/.exec(html)![1]!.split(" ");
     expect(labelledBy).toHaveLength(2);
-    for (const ids of labelledBy) {
-      expect(ids).toHaveLength(2);
-      expect(ids[1]).toBe(":h:");
-    }
-    // 1つ目（プルダウン）が指す要素は、見た目は隠した「Select Itinerary」
-    expect(html).toMatch(new RegExp(`<span id="${labelledBy[0]![0]!.replace(/[:]/g, "\\$&")}" class="sr-only">Select Itinerary</span>`));
-    expect(html).not.toContain("<option id=");
+    expect(labelledBy[1]).toBe(":h:");
+    expect(html).toMatch(new RegExp(`<span id="${labelledBy[0]!.replace(/[:]/g, "\\$&")}">追加</span>`));
+  });
+
+  it("英語の画面は「Add」", () => {
+    const html = render("/izakayas?locale=en", <AddToPlanButton formId=":f:" izakayaId={7} headingId=":h:" />);
+    expect(html).toContain(">Add<");
+    expect(html).toContain('form=":f:"');
   });
 });

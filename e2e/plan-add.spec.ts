@@ -1,5 +1,6 @@
 // 居酒屋一覧から旅程表に店を足す（specs/005-plans の spec.md の US2、quickstart.md の 3、contracts/http.md の R17・「店の追加」、
-// contracts/screens.md の「居酒屋一覧」「詳細」、research.md S-05・R-01・R-14、tasks.md T026）。
+// contracts/screens.md の「居酒屋一覧」「詳細」、research.md S-05・R-01・R-14、tasks.md T026・T071）。
+// 旅程表のプルダウンは一覧の上に1つ（共有のフォーム）、各カードには「追加」だけ（form 属性で共有のフォームに結ぶ。差分台帳 C-024）。
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts）だけを使う。店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む
 // - 合成のユーザー1（LEGACY_GOOGLE_SUB）の旅程表は変えない（読むだけ）。旅程表を作る・店を足すテストは、uniqueGoogleSub の新しい人でログインして、その人の旅程表に足す
 // - Google の地図・写真の部品の通信先への要求は、e2e/fixtures.ts が止めて、起きたらテストを失敗にする
@@ -62,8 +63,8 @@ const OTHER_SHOP = 4;
 
 const main = (page: Page) => page.getByRole("main");
 const cardOf = (page: Page, name: string) => main(page).getByRole("article", { name, exact: true });
-/** カードのプルダウン（読み上げの名前は「旅程表を選択 + 店名」） */
-const selectOf = (page: Page, locale: Locale, shopName: string) => cardOf(page, shopName).getByRole("combobox", { name: `${TEXTS[locale].selectPlan} ${shopName}`, exact: true });
+/** 一覧の上の共有のプルダウン（1つだけ。読み上げの名前は「旅程表を選択」） */
+const selectOf = (page: Page, locale: Locale) => main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true });
 /** カードの「追加」（読み上げの名前は「追加 + 店名」） */
 const addOf = (page: Page, locale: Locale, shopName: string) => cardOf(page, shopName).getByRole("button", { name: `${TEXTS[locale].add} ${shopName}`, exact: true });
 
@@ -118,7 +119,7 @@ async function itemNames(page: Page): Promise<string[]> {
 
 test.describe("居酒屋一覧のプルダウンから足す", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 各カードにプルダウン（最初は「${TEXTS[locale].selectPlan}」、続けて新しい順）と「${TEXTS[locale].add}」。選んで押すと、詳細に移って最後に入り、知らせが出る。同じ店をもう一度足すと2件になる`, async ({ page }, testInfo) => {
+    test(`${locale}: 一覧の上にプルダウンが1つ（最初は「${TEXTS[locale].selectPlan}」、続けて新しい順）、各カードに「${TEXTS[locale].add}」。選んで押すと、詳細に移って最後に入り、知らせが出る。同じ店をもう一度足すと2件になる`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       const suffix = uniqueGoogleSub(testInfo).slice(-10);
       const planA = `合成の旅程表A ${suffix}`;
@@ -128,24 +129,36 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       await createPlan(page, locale, planB);
       await openIzakayas(page, locale);
 
-      // 各カードにプルダウンと「追加」がある（カードの数だけ）
+      // プルダウンは1つだけ。各カードに「追加」がある（カードの数だけ）
       const cardCount = await main(page).getByRole("article").count();
       expect(cardCount).toBeGreaterThan(1);
-      await expect(main(page).getByRole("combobox")).toHaveCount(cardCount);
+      await expect(main(page).getByRole("combobox")).toHaveCount(1);
       await expect(main(page).getByRole("button", { name: new RegExp(`^${t.add} `) })).toHaveCount(cardCount);
 
-      const select = selectOf(page, locale, nameOf(SHOP));
+      const select = selectOf(page, locale);
       await expect(select).toBeVisible();
+      // カードの並びより前にある（文書の順で、最初のカードより前）
+      const beforeFirstCard = await select.evaluate((element) => {
+        const first = document.querySelector("main article");
+        return first !== null && (element.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      });
+      expect(beforeFirstCard).toBe(true);
       // 最初は「旅程表を選択」（値が空で選ばれている）。続けて新しい順
       expect((await select.locator("option").allTextContents()).map((text) => text.trim())).toEqual([t.selectPlan, planB, planA]);
       await expect(select.locator("option").first()).toHaveAttribute("value", "");
       await expect(select).toHaveValue("");
       await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("type", "submit");
-      // フォームは POST で /izakaya_plans へ（言語を保つ）。店の番号は隠し欄
-      const form = cardOf(page, nameOf(SHOP)).locator("form[action^='/izakaya_plans']");
+      // 共有のフォームは POST で /izakaya_plans へ（言語を保つ）。中にほかの入力の欄は無い。「追加」は form 属性でこのフォームに結ばれ、店の番号を value で送る
+      const form = main(page).locator("form[action^='/izakaya_plans']");
+      await expect(form).toHaveCount(1);
       await expect(form).toHaveAttribute("method", "post");
       await expect(form).toHaveAttribute("action", `/izakaya_plans?locale=${locale}`);
-      await expect(form.locator("input[name='izakaya_plan[izakaya_id]']")).toHaveValue(String(SHOP));
+      await expect(form.locator("input, button")).toHaveCount(0);
+      const formId = await form.getAttribute("id");
+      expect(formId).toBeTruthy();
+      await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("form", formId!);
+      await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("name", "izakaya_plan[izakaya_id]");
+      await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("value", String(SHOP));
 
       // 選んで追加 → 詳細に移り、最後に店が入り、知らせが出る
       await select.selectOption({ label: planA });
@@ -156,14 +169,14 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
 
       // 同じ店をもう一度足すと、もう1件として最後に入る（D-014）
       await openIzakayas(page, locale);
-      await selectOf(page, locale, nameOf(SHOP)).selectOption({ label: planA });
+      await selectOf(page, locale).selectOption({ label: planA });
       await addOf(page, locale, nameOf(SHOP)).click();
       await expect(page).toHaveURL(new RegExp(`/plans/${idA}\\?locale=${locale}$`));
       expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP)]);
 
       // 別の店は、最後に入る
       await openIzakayas(page, locale);
-      await selectOf(page, locale, nameOf(OTHER_SHOP)).selectOption({ label: planA });
+      await selectOf(page, locale).selectOption({ label: planA });
       await addOf(page, locale, nameOf(OTHER_SHOP)).click();
       await expect(page).toHaveURL(new RegExp(`/plans/${idA}\\?locale=${locale}$`));
       expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP), nameOf(OTHER_SHOP)]);
@@ -179,17 +192,34 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
       await expect(page.getByRole("alert").filter({ hasText: t.failed })).toBeVisible();
       // 一覧のプルダウンは、また最初の「旅程表を選択」に戻る
-      await expect(selectOf(page, locale, nameOf(SHOP))).toHaveValue("");
+      await expect(selectOf(page, locale)).toHaveValue("");
 
       await page.goto(`/plans/${planId}?locale=${locale}`);
       expect(await itemNames(page)).toEqual([]);
     });
   }
 
+  test("一覧の後ろのほうのカードの「追加」でも足せる（プルダウンは一覧の上のまま）", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const planId = await createPlan(page, "ja", "合成の旅程表");
+    await openIzakayas(page, "ja");
+
+    const headings = main(page).getByRole("article").getByRole("heading", { level: 2 });
+    const lastName = ((await headings.last().textContent()) ?? "").trim();
+    expect(lastName).not.toBe("");
+    const last = cardOf(page, lastName);
+    await last.scrollIntoViewIfNeeded();
+    await selectOf(page, "ja").selectOption({ label: "合成の旅程表" });
+    await addOf(page, "ja", lastName).click();
+    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
+    await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.added })).toBeVisible();
+    expect(await itemNames(page)).toEqual([lastName]);
+  });
+
   test("合成のユーザー1（旅程表が複数ある）は、自分の旅程表だけが新しい順に選べる。他人の旅程表は出ない（読むだけ）", async ({ page }) => {
     await loginAs(page, "ja", LEGACY_GOOGLE_SUB);
     await openIzakayas(page, "ja");
-    const options = (await selectOf(page, "ja", nameOf(SHOP)).locator("option").allTextContents()).map((text) => text.trim());
+    const options = (await selectOf(page, "ja").locator("option").allTextContents()).map((text) => text.trim());
     const plans = SYNTHETIC_SEED_DATASET.plans.filter((p) => p.userId === 1).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     // 他のテストが作る旅程表はユーザー1のものではない。名前の無い旅程表は「名前なし」
     expect(options).toEqual([TEXTS.ja.selectPlan, ...plans.map((p) => p.name ?? TEXTS.ja.untitled)]);
@@ -197,25 +227,24 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     for (const plan of otherPlans) expect(options).not.toContain(plan.name);
   });
 
-  test("プルダウンの読み上げの名前は「旅程表を選択 + 店名」、「追加」は「追加 + 店名」で、見た目は隠した文字と見出しを指す（option を指さない）", async ({ page }, testInfo) => {
+  test("プルダウンの読み上げの名前は「旅程表を選択」（見た目は隠した label）、「追加」は「追加 + 店名」で、自分の文字と見出しを指す", async ({ page }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await createPlan(page, "ja", "合成の旅程表");
     await openIzakayas(page, "ja");
+    const select = selectOf(page, "ja");
+    await expect(select).toHaveAccessibleName(TEXTS.ja.selectPlan);
+    const selectId = await select.getAttribute("id");
+    const label = main(page).locator(`label[for="${selectId}"]`);
+    await expect(label).toHaveText(TEXTS.ja.selectPlan);
+    await expect(label).toHaveClass(/sr-only/);
+
     const card = cardOf(page, nameOf(SHOP));
-    const select = card.getByRole("combobox");
-    const labelledBy = (await select.getAttribute("aria-labelledby"))!.split(/\s+/);
-    expect(labelledBy).toHaveLength(2);
-    // 見出しの id を指す。もう1つは、見た目は隠した「旅程表を選択」の要素
     const headingId = await card.getByRole("heading", { level: 2 }).getAttribute("id");
-    expect(labelledBy).toContain(headingId);
-    const hiddenId = labelledBy.find((id) => id !== headingId)!;
-    await expect(page.locator(`[id="${hiddenId}"]`)).toHaveText(TEXTS.ja.selectPlan);
-    await expect(page.locator(`[id="${hiddenId}"]`)).toHaveClass(/sr-only/);
-    const addLabelledBy = (await card.getByRole("button", { name: /^追加 / }).getAttribute("aria-labelledby"))!.split(/\s+/);
+    const add = card.getByRole("button", { name: /^追加 / });
+    const addLabelledBy = (await add.getAttribute("aria-labelledby"))!.split(/\s+/);
+    expect(addLabelledBy).toHaveLength(2);
     expect(addLabelledBy).toContain(headingId);
-    // 読み上げの名前
-    await expect(select).toHaveAccessibleName(`${TEXTS.ja.selectPlan} ${nameOf(SHOP)}`);
-    await expect(card.getByRole("button", { name: /^追加 / })).toHaveAccessibleName(`${TEXTS.ja.add} ${nameOf(SHOP)}`);
+    await expect(add).toHaveAccessibleName(`${TEXTS.ja.add} ${nameOf(SHOP)}`);
   });
 
   test("旅程表の詳細の「居酒屋を追加」から居酒屋一覧に移る（言語を保つ）。他人の公開の旅程表には無い", async ({ page, browser, baseURL }, testInfo) => {
@@ -225,7 +254,7 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     await expect(link).toHaveAttribute("href", "/izakayas?locale=en");
     await link.click();
     await expect(page).toHaveURL(/\/izakayas\?locale=en$/);
-    await expect(selectOf(page, "en", nameOf(SHOP))).toBeVisible();
+    await expect(selectOf(page, "en")).toBeVisible();
     await page.goto(`/plans/${planId}?locale=ja`);
     await expect(main(page).getByRole("link", { name: TEXTS.ja.addIzakaya, exact: true })).toHaveAttribute("href", "/izakayas?locale=ja");
 
@@ -255,7 +284,7 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     try {
       const plain = await context.newPage();
       await plain.goto("/izakayas?locale=ja");
-      await selectOf(plain, "ja", nameOf(SHOP)).selectOption({ label: "合成の JavaScript なしの旅程表" });
+      await selectOf(plain, "ja").selectOption({ label: "合成の JavaScript なしの旅程表" });
       await addOf(plain, "ja", nameOf(SHOP)).click();
       await expect(plain).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
       await expect(plain.getByRole("status").filter({ hasText: TEXTS.ja.added })).toBeVisible();
@@ -290,6 +319,17 @@ test.describe("プルダウンが出ないところ", () => {
     await expect(main(page).locator("form[action^='/izakaya_plans']")).toHaveCount(0);
     await expect(main(page).getByRole("button", { name: /^追加 / })).toHaveCount(0);
     await expect(main(page).locator("form[action^='/favorites']").first()).toBeVisible();
+  });
+
+  test("カードが0件の検索では、旅程表のある人でも、プルダウンも「追加」も無い", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await createPlan(page, "ja", "合成の旅程表");
+    await open(page, `/izakayas?${new URLSearchParams({ "q[name_cont]": "存在しない店名zzz" }).toString()}`, { locale: "ja" });
+    await waitForHydration(page);
+    await expect(main(page).getByRole("article")).toHaveCount(0);
+    await expect(main(page).getByRole("combobox")).toHaveCount(0);
+    await expect(main(page).locator("form[action^='/izakaya_plans']")).toHaveCount(0);
+    await expect(main(page).getByRole("button", { name: /^追加 / })).toHaveCount(0);
   });
 
   test("居酒屋の詳細・マイページのお気に入りのカードには、旅程表のある人でも、プルダウンが無い", async ({ page, baseURL }, testInfo) => {

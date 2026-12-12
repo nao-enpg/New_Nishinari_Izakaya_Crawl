@@ -6,7 +6,8 @@
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
-// - 旅程表のプルダウン（AddToPlanForm。F5 US2）は、ログイン中で loader の plans が1つ以上あるときだけ、ハートの後に置く（見出しの id を IzakayaCard から受ける）
+// - 旅程表の追加（F5 US2。差分台帳 C-024）: ログイン中で loader の plans が1つ以上あり、カードが1件以上あるときだけ、共有のフォーム（AddToPlanForm。プルダウン1つ）を
+//   地図の後・カードの並びの直前に1つ置き、各カードのハートの後に「追加」（AddToPlanButton。form 属性で共有のフォームに結ぶ。見出しの id を IzakayaCard から受ける）を置く
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
@@ -19,11 +20,11 @@
 //   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
-import { AddToPlanForm } from "~/components/add-to-plan-form";
+import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaMap } from "~/components/izakaya-map";
@@ -68,6 +69,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
+  const addToPlanFormId = useId();
   const [mapOpen, setMapOpen] = useState(false);
   // 店の番号ごとの、ハートの最後の応答（favoriteId）。shops が替わった（loader の呼び直し）ら空に戻す（新しい loader の値が正）
   const [favoriteResults, setFavoriteResults] = useState<{ source: typeof shops; byShop: Map<number, number | null> }>({ source: shops, byShop: new Map() });
@@ -130,6 +132,9 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       GEOLOCATION_OPTIONS,
     );
   }
+
+  // 旅程表に足せるのは、ログイン中で自分の旅程表があり、出しているカードが1件以上あるとき
+  const showAddToPlan = isLoggedIn && plans.length > 0 && visibleShops.length > 0;
 
   // 結果（今出している店）が変わったときだけ作り直す。地図のピンの立て直しの合図になる
   const markers = useMemo(() => toMapMarkers(visibleShops), [visibleShops]);
@@ -205,6 +210,9 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
       <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
+      {/* 旅程表を選ぶ共有のフォーム（F5 US2）。各カードの「追加」が form 属性でこのフォームに結ぶ */}
+      {showAddToPlan && <AddToPlanForm formId={addToPlanFormId} plans={plans} />}
+
       {visibleShops.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* key は店の番号（一覧の中の移動で、残った店の写真の要素を作り直さない） */}
@@ -225,8 +233,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
                           favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
                           onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
                         />
-                        {/* 旅程表のプルダウン（F5 US2）。ログイン中で旅程表が1つ以上あるときだけ、ハートの後に置く */}
-                        {plans.length > 0 && <AddToPlanForm izakayaId={shop.id} headingId={headingId} plans={plans} />}
+                        {/* 旅程表の「追加」（F5 US2）。共有のフォームがあるときだけ、ハートの後に置く */}
+                        {showAddToPlan && <AddToPlanButton formId={addToPlanFormId} izakayaId={shop.id} headingId={headingId} />}
                       </>
                     )
                   : undefined
