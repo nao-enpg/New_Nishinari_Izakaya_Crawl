@@ -80,8 +80,11 @@ node scripts/check-build-artifacts.ts
 ## 6. 撮影
 
 ```sh
-pnpm screenshots       # specs/005-plans/screenshots/ に JPEG。合成データだけ
+pnpm db:reset
+SCREENSHOTS_DIR=specs/005-plans/screenshots pnpm screenshots --grep @f5   # JPEG。合成データだけ。このコンテナでは PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium を付ける
 ```
+
+- 保存先の既定は `specs/001-foundation/screenshots/` なので、`SCREENSHOTS_DIR` を付ける（`e2e/screenshots.spec.ts` の冒頭のコメント）。
 
 - contracts/screens.md の「撮影」の画面を、ライト／ダーク × 日本語／英語で撮る。
 
