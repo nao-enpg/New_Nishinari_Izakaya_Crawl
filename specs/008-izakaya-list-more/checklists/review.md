@@ -18,7 +18,7 @@
 ## Legacy Parity（現行との対応）
 
 - [x] CHK001 現行と変わるところ（最初は10件、ボタン、`shown`、page_view、canonical）が、すべて承認済みの C-025 の範囲に収まり、C-025 に無い変更が混ざっていないか？ [Consistency, Spec §FR-001〜FR-012]
-  - 根拠: 差分台帳 v0.18 の C-025、spec の Legacy Coverage、plan の Constitution Check の I。
+  - 根拠: 差分台帳 v0.20 の C-025、spec の Legacy Coverage、plan の Constitution Check の I。
 - [x] CHK002 変えないもの（並び順、条件に合う店の選び方、検索・タグ・解除のリンクと URL、近い10件、地図のピン、ハートと「追加」）が、要件に明記されているか？ [Completeness, Spec §FR-001・FR-008〜FR-010・FR-014]
   - 根拠: spec の FR-008〜FR-010、data-model.md の 3、contracts/screens.md の「地図のピン」。
 - [x] CHK003 マージ済みの F4・F1 の spec を直さず、この spec が上書きする範囲（F4 の「全店を1ページ」、F1 の page_view と canonical）と、直す生きている文書（architecture.md の節、費用の見積もり）が、はっきり書かれているか？ [Clarity, Spec §Assumptions]

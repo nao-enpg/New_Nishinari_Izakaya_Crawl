@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -21,6 +21,12 @@
 // 合成データ（pnpm db:reset の後）と偽の Google で撮る。持ち主の画面は新しい人（旅程表を作ってから）、他人の旅程表・載せていない店の入った旅程表・マイページの旅程表は合成のユーザー1（読むだけ）。
 // F5 の分だけを F5 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/005-plans/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f5
+//
+// F6（営業時間と閉業。specs/006-opening-hours/quickstart.md の 5、tasks.md T014・T015）の撮影は、テストの名前に `@f6` を付けて分けてある。
+// 合成データ（pnpm db:reset の後）と偽の Google で撮る。Google の部品は偽の姿（子の要素の名前が分かる形）で撮る。本物の営業時間は staging で見る。
+// 状態は F4・F5 の部品（openF4State・openF5State）を使い回す。居酒屋一覧・居酒屋の詳細はスマホと PC、ほかはスマホだけ。
+// F6 の分だけを F6 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/006-opening-hours/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f6
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -219,6 +225,55 @@ for (const [device, settings] of Object.entries(DEVICES)) {
           test(`${name} @f5`, async ({ page }, testInfo) => {
             await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
             await openF5State(page, scene.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+            await page.waitForLoadState("networkidle");
+            await page.evaluate(() => document.fonts.ready);
+            await page.screenshot({
+              path: join(OUT_DIR, name),
+              type: "jpeg",
+              quality: 70,
+              fullPage: settings.fullPage,
+            });
+          });
+        }
+      }
+    });
+  }
+}
+
+// ---- F6（@f6）----
+
+interface F6Scene {
+  slug: string;
+  /** 状態は F4 か F5 の部品で開く */
+  source: "f4" | "f5";
+  state: F4State | F5State;
+  /** PC 幅も撮るか（スマホ幅は全部撮る） */
+  desktop: boolean;
+}
+
+const F6_SCENES: readonly F6Scene[] = [
+  { slug: "list", source: "f4", state: "list", desktop: true },
+  { slug: "detail", source: "f4", state: "detail", desktop: true },
+  { slug: "profile-favorites", source: "f4", state: "profile-favorites", desktop: false },
+  { slug: "profile-plans", source: "f5", state: "profile-plans", desktop: false },
+  { slug: "plans-list", source: "f5", state: "plans-list", desktop: false },
+  { slug: "plan-show-owner", source: "f5", state: "plan-show-owner", desktop: false },
+];
+
+for (const [device, settings] of Object.entries(DEVICES)) {
+  for (const scene of F6_SCENES) {
+    if (device === "desktop" && !scene.desktop) continue;
+    test.describe(`${device} ${scene.slug}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const colorScheme of ["light", "dark"] as const satisfies readonly ColorScheme[]) {
+        for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+          const name = `${scene.slug}-${device}-${colorScheme}-${locale}.jpg`;
+          test(`${name} @f6`, async ({ page }, testInfo) => {
+            await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+            const options = { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) };
+            if (scene.source === "f4") await openF4State(page, scene.state as F4State, options);
+            else await openF5State(page, scene.state as F5State, options);
             await page.waitForLoadState("networkidle");
             await page.evaluate(() => document.fonts.ready);
             await page.screenshot({

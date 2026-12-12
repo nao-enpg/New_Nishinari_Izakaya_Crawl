@@ -143,7 +143,7 @@ test/                                 # izakaya-search・izakaya-list-more・met
 scripts/seed/test/                    # 合成データの件数と前提（「新しい店はどれも fresh」を 9〜18 に絞る）
 e2e/                                  # izakaya-list-more を足し、izakayas・map・nearby・helpers/f4-screens・head-and-analytics・screenshots・contrast を直す（research.md R-10）
 docs/architecture.md                  # 3 節・4 節（R05 の shown）・5 節・7 節（日次の上限）・10 節（page_view）
-docs/deviations.md                    # C-025（specify で足した。v0.18）
+docs/deviations.md                    # C-025（specify で足した。F6 の後に取り込み v0.20）
 docs/poc/2026-11-14-cost-estimate.md  # 一覧の写真の部品の見積もり
 ```
 
