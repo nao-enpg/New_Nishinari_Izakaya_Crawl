@@ -112,6 +112,12 @@ export const ja = {
     show: {
       show: "詳細",
       add_izakaya: "居酒屋を追加",
+      // 公開設定（持ち主だけに出す。「<public>: <public_true か public_false>」）と、公開中の旅程表を X で共有するリンクの文言（x_message は X の投稿の本文の中ほど）
+      public: "他の人に公開する",
+      public_true: "公開",
+      public_false: "非公開",
+      x_share: "Xに投稿",
+      x_message: "を企画しました！ #西成泥酔旅行",
       unavailable: "今は見られない店",
       delete: "削除",
       confirm_delete: "削除しますか？",

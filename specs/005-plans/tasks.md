@@ -282,11 +282,11 @@ spec の FR-011・US2、contracts/screens.md の「居酒屋一覧」、research
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T048 [P] [US5] 公開と X の E2E `e2e/plan-share.spec.ts`（spec の US5、quickstart の 3、contracts/screens.md の「詳細」の 2、research.md R-10）: 新しい人で公開の旅程表を作る → 詳細に「他の人に公開する」と「公開」、「Xに投稿」（`target="_blank"`・`rel="noopener noreferrer"`）の `href` が `https://x.com/intent/tweet?text=` で、本文を戻すと「<旅程表名> を企画しました！ #西成泥酔旅行 <オリジン>/plans/<番号>?locale=ja」（英語の画面は英語の本文と `locale=en`）。「居酒屋を追加」が `/izakayas?locale=<言語>` へのリンク。未ログインの別の文脈で同じ詳細が開け、公開設定・X・並べ替え・「削除」が無い。編集で公開を外す → 詳細に「非公開」、X が無い。未ログインで開くと一覧に移る。JavaScript を切った文脈でも公開の切り替えができる。詳細の `<head>`（FR-010）: 題名と `og:title` は表示中の言語のサイト名、`og:url` と `canonical` は開いた URL で、旅程表名・説明が `<head>` に入らない。
+- [X] T048 [P] [US5] 公開と X の E2E `e2e/plan-share.spec.ts`（spec の US5、quickstart の 3、contracts/screens.md の「詳細」の 2、research.md R-10）: 新しい人で公開の旅程表を作る → 詳細に「他の人に公開する」と「公開」、「Xに投稿」（`target="_blank"`・`rel="noopener noreferrer"`）の `href` が `https://x.com/intent/tweet?text=` で、本文を戻すと「<旅程表名> を企画しました！ #西成泥酔旅行 <オリジン>/plans/<番号>?locale=ja」（英語の画面は英語の本文と `locale=en`）。「居酒屋を追加」が `/izakayas?locale=<言語>` へのリンク。未ログインの別の文脈で同じ詳細が開け、公開設定・X・並べ替え・「削除」が無い。編集で公開を外す → 詳細に「非公開」、X が無い。未ログインで開くと一覧に移る。JavaScript を切った文脈でも公開の切り替えができる。詳細の `<head>`（FR-010）: 題名と `og:title` は表示中の言語のサイト名、`og:url` と `canonical` は開いた URL で、旅程表名・説明が `<head>` に入らない。
 
 ### Implementation for User Story 5
 
-- [ ] T049 [US5] `app/routes/plan.tsx` の詳細の持ち主の欄（contracts/screens.md の「詳細」の 2）に足す: 公開設定（`plans.show.public` と `public_true`・`public_false`）、公開中なら「Xに投稿」（`buildXShareUrl`。オリジンは root の loader の値、名前は `planDisplayName(name, t.plans.untitled).text`）。「居酒屋を追加」（US2）と並べ替えの説明（US3）は済み。持ち主でない人には出さない。この Phase で使う訳語（`plans.show.public`・`public_true`・`public_false`・`x_share`・`x_message`）を足す。T048 を通す。
+- [X] T049 [US5] `app/routes/plan.tsx` の詳細の持ち主の欄（contracts/screens.md の「詳細」の 2）に足す: 公開設定（`plans.show.public` と `public_true`・`public_false`）、公開中なら「Xに投稿」（`buildXShareUrl`。オリジンは root の loader の値、名前は `planDisplayName(name, t.plans.untitled).text`）。「居酒屋を追加」（US2）と並べ替えの説明（US3）は済み。持ち主でない人には出さない。この Phase で使う訳語（`plans.show.public`・`public_true`・`public_false`・`x_share`・`x_message`）を足す。T048 を通す。
 
 **Checkpoint**: 公開と X での共有ができる。
 

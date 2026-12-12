@@ -6,7 +6,8 @@
 //   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items・maps（ブラウザ用キーだけ）。持ち主の番号（user_id）は渡さない。
 //   載せていない店の place_id も渡さない（getPlanDetail が null にする）
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
-//   持ち主には「居酒屋を追加」（US2。居酒屋一覧へのリンク）と、並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。持ち主は並べ替え・外す、
+//   持ち主には公開設定（US5。「他の人に公開する: 公開か非公開」）と、公開中なら「Xに投稿」（US5。buildXShareUrl。オリジンは root の loader の値。target="_blank"・rel="noopener noreferrer"）、
+//   「居酒屋を追加」（US2。居酒屋一覧へのリンク）と、並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。持ち主は並べ替え・外す、
 //   ほかの人は読むだけ）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
 // - action（R15・R16。US4）: 方法の確かめ（PATCH・PUT・POST は更新、DELETE は削除、ほかは 404。ログインの確かめより先）→ requireUser（未ログインは何も変えずに /login へ。
 //   更新の戻り先は編集の画面、削除の戻り先は一覧）→ `:id`（`^[1-9][0-9]{0,8}$` だけ。ほかは 404）→
@@ -18,9 +19,10 @@
 // - shouldRevalidate: 並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder）の後は、詳細の loader を呼び直さない（R-06）。店を外す（DELETE /izakaya_plans/<番号>）の後や、
 //   409 の読み直し（revalidate()）は、既定のまま
 import { env } from "cloudflare:workers";
-import { data, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
+import { data, redirect, type ShouldRevalidateFunctionArgs, useRouteLoaderData } from "react-router";
 
 import type { Route } from "./+types/plan";
+import type { loader as rootLoader } from "~/root";
 import { LocaleLink } from "~/components/locale-link";
 import { PlanForm } from "~/components/plan-form";
 import { PlanItemList } from "~/components/plan-item-list";
@@ -35,7 +37,7 @@ import { parseId } from "~/lib/izakaya-search";
 import { deletePlan } from "~/lib/plan-deletion.server";
 import { getOwnPlan, getPlanDetail, updatePlan } from "~/lib/plans.server";
 import { readPlanForm } from "~/lib/plans-request.server";
-import { isReorderSubmission, validatePlanForm } from "~/lib/plans/rules";
+import { buildXShareUrl, isReorderSubmission, planDisplayName, validatePlanForm } from "~/lib/plans/rules";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const id = parseId(params.id);
@@ -121,6 +123,8 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
   const { plan, items, maps } = loaderData;
+  // 「Xに投稿」の URL のオリジンは、要求の値ではなく root の loader の値を使う（R-10。staging と本番で違う）
+  const origin = useRouteLoaderData<typeof rootLoader>("root")?.origin;
 
   // 更新の検証に通らなかったとき（422）は、入れた値の入った編集のフォームを描く（読み直すと、詳細に戻る）。持ち主の確かめは済んでいる（action が先に 404）
   if (actionData && "failure" in actionData) {
@@ -149,9 +153,30 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           {plan.description}
         </p>
       )}
-      {/* 持ち主の欄。「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線。US2）。並べ替えの説明（US3。ここだけで足す）。公開設定・X への投稿は US5 で足す */}
+      {/* 持ち主の欄。公開設定と、公開中なら「Xに投稿」（US5。FR-021。非公開の旅程表と持ち主でない人には出さない）。
+          「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線。US2）。並べ替えの説明（US3。ここだけで足す） */}
       {plan.mine && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p data-testid="plan-public" className="text-sm">
+            {t.plans.show.public}: {plan.isPublic ? t.plans.show.public_true : t.plans.show.public_false}
+          </p>
+          {plan.isPublic && origin && (
+            <Button asChild variant="outline" size="lg" className="h-11 px-4">
+              <a
+                href={buildXShareUrl({
+                  origin,
+                  planId: plan.id,
+                  locale,
+                  displayName: planDisplayName(plan.name, t.plans.untitled).text,
+                  message: t.plans.show.x_message,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t.plans.show.x_share}
+              </a>
+            </Button>
+          )}
           <Button asChild variant="outline" size="lg" className="h-11 px-4">
             <LocaleLink to="/izakayas">{t.plans.show.add_izakaya}</LocaleLink>
           </Button>

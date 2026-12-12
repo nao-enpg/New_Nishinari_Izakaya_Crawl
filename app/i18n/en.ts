@@ -107,6 +107,11 @@ export const en = {
     show: {
       show: "Details",
       add_izakaya: "Add Izakaya",
+      public: "Public Status",
+      public_true: "Public",
+      public_false: "Private",
+      x_share: "Post on X",
+      x_message: "Planned! #Nishinari_Izakaya_Crawl",
       unavailable: "Currently unavailable",
       delete: "Delete",
       confirm_delete: "Are you sure you want to delete?",
