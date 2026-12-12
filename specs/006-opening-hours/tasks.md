@@ -63,7 +63,7 @@ description: "Task list for F6 営業時間と閉業"
 
 **Purpose**: 関門1の決定を台帳に写し、作業の土台を確かめる
 
-- [ ] T001 （関門1の後）差分台帳と spec に、Nao が承認した S-01〜S-03 を写す。`docs/deviations.md` の A-001 の「（Places API、費用の上限つき）」を「Places UI Kit の詳しい版〈Place Details〉。詳細の写真の場所の部品を替え、写真・曜日ごとの営業時間・帰属を出す。営業中かどうかの子は入れない〈P2〉。費用の上限は新しく付けない」の趣旨に直し、版と変更の履歴を上げる。`specs/006-opening-hours/spec.md` の Assumptions の「plan で比べて、関門1で Nao が承認」に、承認の日付を書き足す（plan の「Selections for Gate 1」の「台帳」の列）。
+- [ ] T001 （関門1の後）差分台帳と spec に、Nao が承認した S-01〜S-03 を写す。`docs/deviations.md` の A-001 の「（Places API、費用の上限つき）」を「Places UI Kit の詳しい版〈Place Details〉。詳細の写真の場所の部品を替え、写真・曜日ごとの営業時間・帰属を出す。営業中かどうかの子は入れない〈P2〉。費用の上限は新しく付けない」の趣旨に直す。C-003 の (5) の「部品が出すのは、写真・営業中かどうか…・帰属だけにする（詳細ページは A-001 の1週間の営業時間も出す）」を、カードと詳細に分けて直す（カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属で、営業中かどうかの子は入れない〈P2〉）。版と変更の履歴を上げる。`specs/006-opening-hours/spec.md` の Assumptions の「plan で比べて、関門1で Nao が承認」に、承認の日付を書き足す（plan の「Selections for Gate 1」の「台帳」の列）。
 - [ ] T002 作業の土台を確かめる: `.specify/feature.json` を `{"feature_directory":"specs/006-opening-hours"}` で作り（無ければ）、`pnpm install`、`pnpm exec prisma generate`、`pnpm db:reset`、`pnpm typecheck`、`pnpm test` が、変更の前に通ることを確かめる（quickstart の 1）。
 
 ---
@@ -105,7 +105,7 @@ description: "Task list for F6 営業時間と閉業"
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
 - [ ] T007 [P] [US1] 写真の部品のサーバーの描画の単体テストを足す `test/place-photo.test.tsx`（contracts/google.md の「写真の部品」）: `variant="detail"` を渡しても、設定が無ければ今と同じ代替の画像（リンクにしない）、設定があれば最小 180px の空の枠だけで、キーと `gmp-` で始まる要素を出さない。`variant` を省いたときは今のテストのまま。描画は `card` と同じなので Vitest だけでは失敗しない。実装の前に、`variant` の属性が無いために `pnpm typecheck` が失敗することを確かめる。
-- [ ] T008 [P] [US1] E2E を書く `e2e/opening-hours.spec.ts` の「詳細」の describe（spec の US1 の1〜6、US2 の4、FR-001〜FR-008、FR-014、SC-003・SC-005）。合成データの載せている店（紹介文のある店。`e2e/izakaya-detail.spec.ts` の選び方に倣う）で、日本語と英語の両方:
+- [ ] T008 [P] [US1] E2E を書く `e2e/opening-hours.spec.ts` の「詳細」の describe（spec の US1 の1〜6、US2 の4、FR-001〜FR-008〈FR-002 の詳細の側〉、FR-014、SC-003・SC-005）。合成データの載せている店（紹介文のある店。`e2e/izakaya-detail.spec.ts` の選び方に倣う）で、日本語と英語の両方:
   - 写真の場所（`[data-testid="place-photo"]`）の中に `gmp-place-details` が1つ、`gmp-place-details-compact` が0。`window.__e2eGoogle.placeElementKinds` が `[{ tag: "gmp-place-details", placeId }]`。
   - 部品の直下の子の名前が、ちょうど `gmp-place-details-place-request`・`gmp-place-media`・`gmp-place-opening-hours`・`gmp-place-attribution`（`gmp-place-open-now-status`・`gmp-place-rating`・`gmp-place-type`・`gmp-place-price`・`gmp-place-name` が無い）。`gmp-place-media` に `lightbox-preferred` が無い。部品が `<a>` の中に無い。
   - 写真の枠の中が、`gmp-` で始まる要素と偽の箱（`e2e-place-details`）だけで、自前の文字や要素が無い（US1 の3・4。FR-003・FR-004）。
@@ -132,7 +132,7 @@ description: "Task list for F6 営業時間と閉業"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T012 [US2] E2E を書く `e2e/opening-hours.spec.ts` の「カード」の describe（spec の US2 の1〜3・5、FR-009・FR-010、SC-002）。日本語と英語の両方:
+- [ ] T012 [US2] E2E を書く `e2e/opening-hours.spec.ts` の「カード」の describe（spec の US2 の1〜3・5、FR-002〈カードの側〉・FR-009・FR-010、SC-002）。日本語と英語の両方:
   - 居酒屋一覧（未ログイン）、マイページのお気に入り（`uniqueGoogleSub` でログインし、お気に入りを1件足してから）、旅程表一覧と旅程表の詳細とマイページの旅程表（`uniqueGoogleSub` でログインし、店を1件入れた旅程表を作ってから。作り方は `e2e/plans.spec.ts` に倣う）で、画面の中の写真の部品をすべて作らせ（`settlePhotos` か、枠を順に画面に入れる）、どの部品も `gmp-place-details-compact` で、直下の子の名前がちょうど `gmp-place-details-place-request`・`gmp-place-media`・`gmp-place-open-now-status`・`gmp-place-attribution`。
   - どの画面にも `gmp-place-details` と `gmp-place-opening-hours` が無い（FR-010）。`gmp-place-details-compact > gmp-place-opening-hours` が0。
   - `placeElementKinds` の `tag` がすべて `gmp-place-details-compact`。
@@ -152,7 +152,7 @@ description: "Task list for F6 営業時間と閉業"
 
 - [ ] T014 [P] F6 の撮影を足す `e2e/screenshots.spec.ts`（quickstart の 5）: `@f6` の場面として、居酒屋一覧・居酒屋の詳細（紹介文あり）・マイページ（お気に入りと旅程表）・旅程表一覧・旅程表の詳細を、スマホ（全部）とパソコン（一覧と詳細）で、ライト／ダーク × 日本語／英語で撮る。状態は `openF4State`・`openF5State`（`e2e/helpers/f4-screens.ts`・`f5-screens.ts`）を使い回す。足りなければ `e2e/helpers/f6-screens.ts` を足す。冒頭のコメントに、F6 の撮り方（`SCREENSHOTS_DIR=specs/006-opening-hours/screenshots … pnpm screenshots --grep @f6`）を足す。
 - [ ] T015 `pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/006-opening-hours/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f6` で撮り、Opus が見て、崩れ・重なり・帰属の隠れ・部品の上の文字・実データの形が無いことと、偽の箱の子の名前に評価・種類・価格帯が無く、詳細だけに営業時間があることを確かめる。`--grep @f4` も通ることを確かめる（画像は撮り直さない。保存先は scratchpad）。
-- [ ] T016 [P] 設計の文書を写す `docs/architecture.md`（research.md R-10）: 1 節（Places UI Kit の詳しい版〈Place Details〉を詳細の写真の場所で使う。pre-GA のまま。Advanced 版は使わない）、5 節（写真の部品の子の組〈カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属〉と `app/lib/google/place-elements.ts`、失敗の扱い）、11 節（偽の部品の `gmp-place-details`・`gmp-place-opening-hours`、`placeElements` の意味と `placeElementKinds`、箱の文字）。版を 0.7 に上げ、変更の履歴に1行足す。
+- [ ] T016 [P] 設計の文書を写す `docs/architecture.md`（research.md R-10）: 2 節（`app/lib/google/` の行に `place-elements.ts`〈画面ごとの子の組〉を足す）、1 節（Places UI Kit の詳しい版〈Place Details〉を詳細の写真の場所で使う。pre-GA のまま。Advanced 版は使わない）、5 節（写真の部品の子の組〈カードは写真・営業中かどうか・帰属、詳細は写真・曜日ごとの営業時間・帰属〉と `app/lib/google/place-elements.ts`、失敗の扱い）、11 節（偽の部品の `gmp-place-details`・`gmp-place-opening-hours`、`placeElements` の意味と `placeElementKinds`、箱の文字）。版を 0.7 に上げ、変更の履歴に1行足す。
 - [ ] T017 `specs/006-opening-hours/quickstart.md` の 1〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T018 [P] STATUS・ROADMAP を写す（Sonnet、effort medium）: `docs/STATUS.md` の P4 の行の F6 と「今すぐできる」、`ROADMAP.md` の F6 の行（「取り方は F6 の plan で比べる」を、決まった方式に）。
 - [ ] T019 Opus のサブエージェントに、コードの独立したレビューを頼む（写真の部品の作る時期と回数〈課金〉、子の組と F4 の決まり〈店名・リンク・拡大・重ねない〉、帰属、偽の Google の混入〈staging・本番のビルド〉、ブラウザの保存、ログに出す値、テストが実装の前に失敗したこと）。指摘を直す（直したことを、この文書の最後に足す）。

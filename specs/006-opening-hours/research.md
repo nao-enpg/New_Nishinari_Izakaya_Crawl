@@ -116,6 +116,7 @@ F5 の T14 と同じやり方で、`poc/staging` に試作のページを足し�
 ## R-10 architecture.md に写すこと（実装の最後のタスク）
 
 - 1 節: Places UI Kit の詳しい版（Place Details）を詳細の写真の場所で使うこと。pre-GA のまま。
+- 2 節: `app/lib/google/` の行に `place-elements.ts`（画面ごとの子の組）を足す。
 - 5 節: 写真の部品の子の要素（評価・種類・価格帯を出さない。詳細は詳しい版で、写真・曜日ごとの営業時間・帰属）と失敗の扱い。
 - 11 節: 偽の部品に足した名前（`gmp-place-details`・`gmp-place-opening-hours`）と `placeElements` の意味・`placeElementKinds`。
 - 版を 0.7 に上げる。
