@@ -137,7 +137,7 @@ description: "Task list for F6 営業時間と閉業"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T012 [US2] E2E を書く `e2e/opening-hours.spec.ts` の「カード」の describe（spec の US2 の1〜3・5、US1 の3〈カードの側〉、FR-002〈カードの側〉・FR-009・FR-010、SC-002）。日本語と英語の両方。
+- [X] T012 [US2] E2E を書く `e2e/opening-hours.spec.ts` の「カード」の describe（spec の US2 の1〜3・5、US1 の3〈カードの側〉、FR-002〈カードの側〉・FR-009・FR-010、SC-002）。日本語と英語の両方。
   - 画面は、`e2e/helpers/f4-screens.ts` の `openF4State` の `"list"`（居酒屋一覧。未ログイン）と `"profile-favorites"`（マイページのお気に入り）、`e2e/helpers/f5-screens.ts` の `openF5State` の `"plans-list"`（旅程表一覧）・`"plan-show-owner"`（旅程表の詳細。新しい人で作る）・`"profile-plans"`（マイページの旅程表）を使い回す。どれも `settlePhotos` で画面の中の写真の部品をすべて作らせ、合成のユーザー1は読むだけ（共通の決まり）。足りないときに、要求を直に送って行を作るなら、`e2e/helpers/f5-screens.ts`・`e2e/favorites.spec.ts` の作り方に倣う（Playwright の要求の POST には `Origin` の見出しが要る）。
   - カードの描画はログインによらない（どの画面も、同じ `PlacePhoto` を `variant` を省いて使う）ので、居酒屋一覧はログインした状態では確かめない。
   - **実装の前に失敗するもの**（カードにまだ評価・種類・価格帯があるので）:
@@ -149,7 +149,7 @@ description: "Task list for F6 営業時間と閉業"
 
 ### Implementation for User Story 2
 
-- [ ] T013 [US2] カードも子の組から作る `app/components/place-photo.tsx`（T012 を通す）: `"card"` のときも `placeElementSpec("card")` から要素を作り、F4 の `CHILD_TAGS` を消す（作る処理は `variant` によらず1つにする）。冒頭のコメントの「評価・種類・価格帯」を外す。`app/components/izakaya-card.tsx`・`plan-card.tsx`・`plan-item-card.tsx` は変えない（`variant` を省いて `"card"`）。`e2e/izakayas.spec.ts`・`e2e/plan-reorder.spec.ts`・`e2e/favorites.spec.ts`・`e2e/profile.spec.ts`・`e2e/plans.spec.ts`・`e2e/contrast.spec.ts` が通ることを確かめる（スクロールの前に作る部品の数〈スマホ 4・パソコン 12 以下〉も今のまま。FR-015）。
+- [X] T013 [US2] カードも子の組から作る `app/components/place-photo.tsx`（T012 を通す）: `"card"` のときも `placeElementSpec("card")` から要素を作り、F4 の `CHILD_TAGS` を消す（作る処理は `variant` によらず1つにする）。冒頭のコメントの「評価・種類・価格帯」を外す。`app/components/izakaya-card.tsx`・`plan-card.tsx`・`plan-item-card.tsx` は変えない（`variant` を省いて `"card"`）。`e2e/izakayas.spec.ts`・`e2e/plan-reorder.spec.ts`・`e2e/favorites.spec.ts`・`e2e/profile.spec.ts`・`e2e/plans.spec.ts`・`e2e/contrast.spec.ts` が通ることを確かめる（スクロールの前に作る部品の数〈スマホ 4・パソコン 12 以下〉も今のまま。FR-015）。
 
 **Checkpoint**: 6つの画面の E2E（日英）が通る
 

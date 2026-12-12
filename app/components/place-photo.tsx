@@ -1,7 +1,7 @@
 // 写真の部品（specs/004-izakaya の research.md R-06・S-03・S-04・R-18、contracts/google.md の「写真の部品」、contracts/screens.md の「共通」、FR-008・FR-027）。
 // Google の Places UI Kit（pre-GA）の部品を、枠が画面に入ったときだけ作って入れる。部品の種類と子の要素は、組の名前（variant）で決まる。
 // - detail（居酒屋の詳細。F6 の S-02）: 詳しい版（gmp-place-details）。写真・曜日ごとの営業時間・帰属（app/lib/google/place-elements.ts の組から作る）。
-// - card（それ以外の画面）: Place Details Compact。この Phase では F4 の子（CHILD_TAGS）のまま。F6 の US2 で、組（写真・営業中かどうか・帰属）から作る形に替える。
+// - card（それ以外の画面）: Place Details Compact。写真・営業中かどうか・帰属（同じ組から作る。評価・種類・価格帯は出さない）。
 // - 課金は要素を作るごとに1件。一覧を開いたときに全店で作ると無料枠を超えるので、画面に入る前には作らない（費用の要。憲法 IV）。
 // - 設定（maps）が無いときは、サーバーの描画から代替の画像。あるときは、サーバーの描画では最小 180px の空の枠だけ
 //   （読み込んだ後に高さがあまり変わらないように）。
@@ -33,23 +33,9 @@ type PlacePhotoProps = {
 /** 画面に入る少し手前から作り始める */
 const ROOT_MARGIN = "200px";
 
-/** card の子の要素（F4 のまま。US2 で place-elements.ts の組に替える。gmp-place-name は入れない） */
-const CHILD_TAGS = [
-  "gmp-place-media",
-  "gmp-place-rating",
-  "gmp-place-type",
-  "gmp-place-price",
-  "gmp-place-open-now-status",
-  "gmp-place-attribution",
-] as const;
-
-/** contracts/google.md の要素を作る。place_id は子の place 属性にだけ入れる */
+/** contracts/google.md の要素を作る。組（variant）で部品の種類と子が決まる。place_id は子の place 属性にだけ入れる */
 function createPlaceElement(placeId: string, variant: PlaceVariant): HTMLElement {
-  // card は、この Phase では F4 のまま（Compact。orientation="vertical"、子は CHILD_TAGS）。US2 で組から作る
-  const spec =
-    variant === "detail"
-      ? placeElementSpec("detail")
-      : { tag: "gmp-place-details-compact" as const, orientation: "vertical" as const, children: CHILD_TAGS };
+  const spec = placeElementSpec(variant);
   const root = document.createElement(spec.tag);
   if (spec.orientation !== undefined) root.setAttribute("orientation", spec.orientation);
   const request = document.createElement("gmp-place-details-place-request");

@@ -1,15 +1,16 @@
 // F6 営業時間と閉業（specs/006-opening-hours の spec.md の US1・US2、contracts/google.md の「写真の部品」「E2E の差し替え」、tasks.md T008）。
-// - ここは Phase 3（US1）の「詳細」の describe。カードの describe は Phase 4（US2）で足す
+// - 「詳細」の describe は Phase 3（US1）、「カード」の describe は Phase 4（US2）
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
-// - ログインしない（詳細にお気に入りと旅程表への追加は無い）。合成のユーザー1のデータは読みもしない
+// - 詳細はログインしない（お気に入りと旅程表への追加は無い）。カードの画面は、openF4State・openF5State を使い回す（合成のユーザー1は読むだけ。作るものは新しい人で作る）
 // - 「実装の前に失敗するもの」（部品の種類・placeElementKinds・直下の子・言語の切り替えの後の作り直し）と、
 //   「守りの確かめ」（実装の前後どちらでも通る。代替の画像・自前の文字が無いこと・ブラウザの保存など）を、テストの名前の頭で分けた
 import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { WITH_DESCRIPTION_ID } from "./helpers/f4-screens";
-import { reloadedBy, waitForHydration } from "./helpers/login";
+import { openF4State, WITH_DESCRIPTION_ID, type F4State } from "./helpers/f4-screens";
+import { openF5State, type F5State } from "./helpers/f5-screens";
+import { reloadedBy, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string }> = {
   ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "行き方を調べる", youtube: "YouTubeで検索" },
@@ -156,3 +157,81 @@ test.describe("言語の切り替え（US1 の6）", () => {
     });
   }
 });
+
+/** カードの写真の場所の部品の、直下の子の名前（gmp- で始まるもの）。評価・種類・価格帯・店名・営業時間が無い */
+const CARD_CHILDREN = ["gmp-place-details-place-request", "gmp-place-media", "gmp-place-open-now-status", "gmp-place-attribution"];
+
+/** カードを出す5つの画面（tasks.md T012）。居酒屋一覧・マイページのお気に入り・旅程表一覧・旅程表の詳細・マイページの旅程表 */
+const CARD_SCREENS: readonly { name: string; state: { kind: "f4"; value: F4State } | { kind: "f5"; value: F5State } }[] = [
+  { name: "居酒屋一覧", state: { kind: "f4", value: "list" } },
+  { name: "マイページのお気に入り", state: { kind: "f4", value: "profile-favorites" } },
+  { name: "旅程表一覧", state: { kind: "f5", value: "plans-list" } },
+  { name: "旅程表の詳細", state: { kind: "f5", value: "plan-show-owner" } },
+  { name: "マイページの旅程表", state: { kind: "f5", value: "profile-plans" } },
+];
+
+for (const locale of ["ja", "en"] as const) {
+  for (const screen of CARD_SCREENS) {
+    test.describe(`カードの写真の場所（US2。${screen.name}。${locale}）`, () => {
+      test.beforeEach(async ({ page }, testInfo) => {
+        const options = { locale, colorScheme: "light", googleSub: uniqueGoogleSub(testInfo) } as const;
+        if (screen.state.kind === "f4") await openF4State(page, screen.state.value, options);
+        else await openF5State(page, screen.state.value, options);
+      });
+
+      // 部品のある枠だけを見る（place_id の無い枠は代替の画像で、部品が無い）
+      const withPart = (page: Page) => page.locator('[data-testid="place-photo"][data-place-id]');
+
+      test("[実装の前に失敗] どの部品も gmp-place-details-compact で、直下の子は place-request・media・open-now-status・attribution だけ（評価・種類・価格帯・店名が無い）", async ({ page }) => {
+        const parts = withPart(page).locator("gmp-place-details-compact");
+        expect(await parts.count()).toBeGreaterThan(0);
+        await expect(parts).toHaveCount(await withPart(page).count());
+        for (const part of await parts.all()) {
+          expect(await directChildNames(part)).toEqual(CARD_CHILDREN);
+        }
+        for (const tag of ["rating", "type", "price", "name", "opening-hours"]) {
+          await expect(page.locator(`gmp-place-${tag}`)).toHaveCount(0);
+        }
+      });
+
+      test("[守りの確かめ] gmp-place-details と gmp-place-opening-hours が無く、種類の記録はすべて gmp-place-details-compact（FR-010）", async ({ page }) => {
+        await expect(page.locator("gmp-place-details, gmp-place-opening-hours")).toHaveCount(0);
+        const kinds = await placeElementKinds(page);
+        expect(kinds.length).toBeGreaterThan(0);
+        expect(kinds.filter((kind) => kind.tag !== "gmp-place-details-compact")).toEqual([]);
+      });
+
+      test("[守りの確かめ] 写真の場所には、自前の枠・部品（gmp-）・偽の箱のほかに要素が無く、文字は偽の箱の中にだけある（自前の営業時間・閉業の表示を足さない）", async ({ page }) => {
+        const frames = withPart(page);
+        const count = await frames.count();
+        expect(count).toBeGreaterThan(0);
+        for (let i = 0; i < count; i++) {
+          const { strays, outsideText } = await frames.nth(i).evaluate((root) => {
+            const frame = root.firstElementChild;
+            const strays: string[] = [];
+            for (const element of root.querySelectorAll("*")) {
+              if (element === frame) continue;
+              // gmp- で始まる要素か、その子孫（偽の箱とその中身を含む）は、部品のもの
+              let inPart = false;
+              for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+                if (node.localName.startsWith("gmp-")) inPart = true;
+              }
+              if (!inPart) strays.push(element.localName);
+            }
+            // 自前の枠の div は、root の直下に1つだけ
+            if (root.children.length !== 1) strays.push(`children:${root.children.length}`);
+            const outsideText: string[] = [];
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if ((node.textContent ?? "").trim() === "") continue;
+              if (!node.parentElement?.closest('[data-testid^="e2e-place-"]')) outsideText.push(node.textContent!.trim());
+            }
+            return { strays, outsideText };
+          });
+          expect(strays).toEqual([]);
+          expect(outsideText).toEqual([]);
+        }
+      });
+    });
+  }
+}
