@@ -51,7 +51,7 @@ describe("ProfileNameForm", () => {
     const [errorId, hintId] = attr(input, "aria-describedby")!.split(" ") as [string, string];
     expect(textOf(html, errorId)).toContain(text);
     expect(textOf(html, hintId)).toBe(messages.ja.profiles.name_hint);
-    // フォームの上の知らせ（今の「プロフィールの更新に失敗しました」）は出さない
+    // フォームの上の知らせ（F7 の前の「プロフィールの更新に失敗しました」。キーは消した）は出さない
     expect(html).not.toContain("role=");
   });
 
