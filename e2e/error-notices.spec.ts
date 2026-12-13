@@ -551,24 +551,29 @@ const noticeAlert = (page: Page, text: string): Locator => actionNotice(page).ge
 const failureText = (locale: Locale, failure: Failure): string => ACTION_NOTICE_TEXTS[locale][failure];
 
 /**
- * 送り先の経路の先読みが済むのを待つ: 経路の情報（/__manifest。paths に pathPart を含む）が届き、画面にある <link rel="modulepreload"> がすべて読み終わった。
- * 通信を切る前に呼ぶ（research.md R-03・R-14）
+ * 送り先の経路の先読みが済むのを待つ: 経路の情報（/__manifest）が届いて、ページの経路の一覧（window.__reactRouterManifest.routes）に routeIds の
+ * すべてが入り、それぞれの経路の JavaScript（module・clientActionModule・imports）がすべて読み終わった。通信を切る前に呼ぶ（research.md R-03・R-14）。
+ * 画面の <link rel="modulepreload"> を数えるだけだと、経路の情報が届いてから <link> が出るまでの間に「すべて読み終わった」と見えてしまうため、経路の一覧から見る
  */
-async function waitForActionRoute(page: Page, pathPart: string): Promise<void> {
+async function waitForActionRoute(page: Page, ...routeIds: string[]): Promise<void> {
   await expect
     .poll(
       () =>
-        page.evaluate((part) => {
-          const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
-          const manifest = entries.some((entry) => {
-            const url = new URL(entry.name);
-            return url.pathname === "/__manifest" && (url.searchParams.get("paths") ?? "").includes(part) && entry.responseEnd > 0;
+        page.evaluate((ids) => {
+          type ManifestRoute = { module?: string; clientActionModule?: string; imports?: string[] };
+          const routes = (window as unknown as { __reactRouterManifest?: { routes?: Record<string, ManifestRoute | undefined> } }).__reactRouterManifest?.routes;
+          if (routes === undefined) return false;
+          const loaded = new Set(
+            (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((entry) => entry.responseEnd > 0).map((entry) => entry.name),
+          );
+          return ids.every((id) => {
+            const route = routes[id];
+            if (route === undefined) return false;
+            const hrefs = [route.module, route.clientActionModule, ...(route.imports ?? [])].filter((href): href is string => typeof href === "string" && href !== "");
+            return hrefs.every((href) => loaded.has(new URL(href, location.href).href));
           });
-          const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((link) => link.href);
-          const scripts = links.every((href) => entries.some((entry) => entry.name === href && entry.responseEnd > 0));
-          return manifest && scripts;
-        }, pathPart),
-      { message: `送り先の経路（${pathPart}）の先読み` },
+        }, routeIds),
+      { message: `送り先の経路（${routeIds.join("・")}）の先読み` },
     )
     .toBe(true);
 }
@@ -604,9 +609,9 @@ async function induceFailure(page: Page, failure: Failure, matches: (url: URL) =
   return () => page.unroute(predicate, handler);
 }
 
-/** エラーページになっていない（本文の見出しがあり、エラーページの見出しでない） */
+/** エラーページになっていない（本文があり、エラーページの見出しが無い。旅程表の作成・編集の画面は本文に見出しが無いので、見出しは数えない） */
 async function expectNoErrorPage(page: Page): Promise<void> {
-  await expect(main(page).getByRole("heading").first()).toBeVisible();
+  await expect(main(page)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: /^(ページが見つかりません|エラーが発生しました|Page not found|Something went wrong)$/ })).toHaveCount(0);
 }
 
@@ -630,7 +635,7 @@ test.describe("画面を移らない操作の失敗（US2）", () => {
         await loginAs(page, locale, uniqueGoogleSub(testInfo));
         await open(page, "/izakayas", { locale });
         await waitForHydration(page);
-        await waitForActionRoute(page, "/favorites");
+        await waitForActionRoute(page, "routes/favorites", "routes/favorite");
         const heart = heartOf(page, locale, shopName);
         await expect(heart).toHaveAttribute("aria-pressed", "false");
 
@@ -691,7 +696,7 @@ test.describe("画面を移らない操作の失敗（US2）", () => {
     for (const shop of [1, 2]) await addShopByRequest(page, baseURL!, planId, shop);
     await open(page, `/plans/${planId}`, { locale: "ja" });
     await waitForHydration(page);
-    await waitForActionRoute(page, "/reorder");
+    await waitForActionRoute(page, "routes/izakaya-plan-reorder");
     // 2つ目の行の並べ替えの送り先の経路の情報も届いている（ActionRoutePreload の discoverActions）
     const secondId = await main(page)
       .locator("form[action^='/izakaya_plans/']")
@@ -723,7 +728,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         // 作成（画面を開いて最初の送信）
         await open(page, "/plans/new", { locale });
         await waitForHydration(page);
-        await waitForActionRoute(page, "/plans");
+        await waitForActionRoute(page, "routes/plans");
         let f = planFields(page, locale);
         await f.name.fill("合成の失敗の旅程表");
         await f.isPublic.check();
@@ -744,7 +749,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         // 編集
         await open(page, `/plans/${id}/edit`, { locale });
         await waitForHydration(page);
-        await waitForActionRoute(page, `/plans/${id}`);
+        await waitForActionRoute(page, "routes/plan");
         f = planFields(page, locale);
         await f.name.fill("合成の直した旅程表");
         restore = await induceFailure(page, failure, (url) => url.pathname === `/plans/${id}.data`);
@@ -770,8 +775,9 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         // 店を外す（詳細）
         await open(page, `/plans/${id}`, { locale });
         await waitForHydration(page);
-        await waitForActionRoute(page, "/izakaya_plans");
+        await waitForActionRoute(page, "routes/izakaya-plan");
         const removeButton = main(page).getByRole("button", { name: `${u.del} ${shopName} ${u.position(1)}`, exact: true });
+        await waitForDiscovered(page, new URL((await removeButton.locator("xpath=ancestor::form").getAttribute("action"))!, "http://localhost").pathname);
         let restore = await induceFailure(page, failure, (url) => url.pathname.startsWith("/izakaya_plans/"));
         await removeButton.click();
         await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
@@ -785,8 +791,9 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         // 削除（旅程表一覧のカード）
         await open(page, "/plans", { locale });
         await waitForHydration(page);
-        await waitForActionRoute(page, `/plans/${id}`);
+        await waitForActionRoute(page, "routes/plan");
         const card = main(page).getByRole("article", { name, exact: true });
+        await waitForDiscovered(page, `/plans/${id}`);
         restore = await induceFailure(page, failure, (url) => url.pathname === `/plans/${id}.data`);
         await card.getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
         await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
