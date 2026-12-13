@@ -16,6 +16,7 @@ import { useLocation, useRouteLoaderData } from "react-router";
 import { InAppBrowserNotice } from "~/components/in-app-browser-notice";
 import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
+import { noticeKeyFor } from "~/lib/action-notice";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { getLoginFlow, type LoginFlowStatus } from "~/lib/auth/login-flow.client";
 import { useLocale, useT } from "~/i18n";
@@ -54,7 +55,11 @@ function useLoginStart(): { busy: boolean; showNotice: boolean; start: (returnTo
       config: firebase,
       returnTo,
       locale,
-      onFailure: () => show({ type: "danger", key: "oauth_login_failure" }),
+      // 通信・サーバーの失敗を分けて帯に出す（specs/007-error-notices の research.md R-10、tasks.md T044）
+      onFailure: (failure) => {
+        const notice = noticeKeyFor("login", failure);
+        if (notice !== null) show(notice);
+      },
       onInAppBrowser: () => setShowNotice(true),
     });
   }

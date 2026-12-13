@@ -13,6 +13,7 @@ export type LoginInstruction =
   | { result: "success"; googleSub: string; name?: string }
   | { result: "cancel" }
   | { result: "sdk_error" }
+  | { result: "network_error" }
   | { result: "bad_token" };
 
 /** 以降の移動で、localStorage の e2e.login に指示が入るようにする */

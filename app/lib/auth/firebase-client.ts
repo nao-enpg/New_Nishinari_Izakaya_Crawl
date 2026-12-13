@@ -16,7 +16,8 @@ export type LoginResult =
   | { kind: "credential"; endpoint: string; body: { idToken: string } }
   | { kind: "none" }
   | { kind: "cancelled" }
-  | { kind: "error" };
+  /** network: SDK のエラーのコードが auth/network-request-failed（通信の失敗。specs/007-error-notices の research.md R-10） */
+  | { kind: "error"; network: boolean };
 
 /** 共有の流れが使う、この部品の3つの関数 */
 export interface FirebaseClientApi {
@@ -34,6 +35,8 @@ interface Loaded {
 
 /** 取り消しとして扱う SDK のエラーのコード（結果を得るとき） */
 const CANCELLED_CODES: readonly string[] = ["auth/user-cancelled", "auth/redirect-cancelled-by-user"];
+/** 通信の失敗として扱う SDK のエラーのコード（結果を得るとき。R-10） */
+const NETWORK_CODE = "auth/network-request-failed";
 
 // 同じページの中で1回だけ作る
 let loading: Promise<Loaded> | null = null;
@@ -80,7 +83,8 @@ export async function getResult(config: FirebaseBrowserConfig): Promise<LoginRes
   } catch (error) {
     const code = errorCode(error);
     if (code !== null && CANCELLED_CODES.includes(code)) return { kind: "cancelled" };
-    return { kind: "error" };
+    // コードだけを見て、真偽だけを返す（エラーの中身は返さない）
+    return { kind: "error", network: code === NETWORK_CODE };
   }
 }
 

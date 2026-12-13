@@ -181,7 +181,6 @@ export const ja = {
     // 操作ごとの文言。使う機能（F3 以降）が足す。キーは現行の訳語のキーの `.` を `_` に替えた名前（F3 の data-model.md の 4）
     messages: {
       oauth_login_success: "Googleアカウントでログインしました",
-      oauth_login_failure: "Googleアカウントでのログインに失敗しました",
       user_sessions_logout_success: "ログアウトしました",
       profiles_update_success: "プロフィールを更新しました",
       favorites_not_found: "お気に入りが見つかりませんでした",

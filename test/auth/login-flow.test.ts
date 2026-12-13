@@ -1,11 +1,15 @@
 // ブラウザ側のログインの流れ（app/lib/auth/login-flow.client.ts。specs/003-auth-mypage の contracts/session.md の
 // 「ブラウザ側のログインの流れ」、research.md R-09、tasks.md T032）。
 // SDK（firebase-client の3つの関数）・sessionStorage・fetch・移動・時計を偽物に替えて、`createLoginFlow` に渡す。DOM は使わない。
+// 失敗の種類（通信・サーバー）の分け方は、末尾の「失敗の種類」（specs/007-error-notices の research.md R-10、tasks.md T043）。
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { createLoginFlow, type LoginFlow } from "../../app/lib/auth/login-flow.client";
 import type { FirebaseBrowserConfig, LoginResult } from "../../app/lib/auth/firebase-client";
 import { LOGIN_PENDING_MAX_AGE_MS } from "../../app/lib/auth/session-rules";
+
+/** ログインの失敗の種類（onFailure の引数） */
+type LoginFailureKind = "network" | "server";
 
 const ORIGIN = "https://nishinari.example";
 const CONFIG: FirebaseBrowserConfig = { projectId: "synthetic-project", apiKey: "synthetic-api-key" };
@@ -28,7 +32,8 @@ interface Setup {
   };
   fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   replace: Mock<(url: string) => void>;
-  onFailure: Mock<() => void>;
+  /** 失敗の知らせを出す（引数は失敗の種類。network・server） */
+  onFailure: Mock<(failure: LoginFailureKind) => void>;
   /** start の onInAppBrowser（案内を出す） */
   onInAppBrowser: Mock<() => void>;
   clock: { now: number };
@@ -98,7 +103,7 @@ function setup(
     origin: ORIGIN,
     userAgent: options.userAgent ?? NORMAL_UA,
   });
-  return { flow, events, store, client, fetch: fetchMock, replace, onFailure: vi.fn<() => void>(), onInAppBrowser: vi.fn<() => void>(), clock };
+  return { flow, events, store, client, fetch: fetchMock, replace, onFailure: vi.fn<(failure: LoginFailureKind) => void>(), onInAppBrowser: vi.fn<() => void>(), clock };
 }
 
 const credential: LoginResult = { kind: "credential", endpoint: "/auth/session", body: { idToken: "synthetic.id.token" } };
@@ -417,7 +422,7 @@ describe("戻ったとき（resume）: error・例外・二重の呼び出し", 
   const pending = { returnTo: "/a", startedAt: NOW };
 
   it("error は、失敗の知らせを出す（signOut と印の消去のあと）", async () => {
-    const s = setup({ result: { kind: "error" }, pending });
+    const s = setup({ result: { kind: "error", network: false }, pending });
     await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
     expect(s.fetch).not.toHaveBeenCalled();
     expect(s.onFailure).toHaveBeenCalledTimes(1);
@@ -497,5 +502,99 @@ describe("bfcache で戻ったとき（onPageShow）", () => {
     expect(s.flow.getSnapshot()).toBe("busy");
     await s.flow.onPageShow(true);
     expect(s.flow.getSnapshot()).toBe("idle");
+  });
+});
+
+// specs/007-error-notices の research.md R-10 のテーブル、tasks.md T043。
+// 通信の失敗とサーバーの失敗を分けて onFailure に渡す。取り消し（cancelled・none）は何も出さない。
+describe("失敗の種類（F7）", () => {
+  const pending = { returnTo: "/a", startedAt: NOW };
+
+  describe("結果を送る（/auth/session への POST）", () => {
+    it("fetch が投げた（届かない）は network", async () => {
+      const s = setup({ result: credential, pending, response: new TypeError("Failed to fetch") });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("network");
+      expect(s.replace).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["401（ID トークンの確かめの失敗）", 401],
+      ["403", 403],
+      ["500", 500],
+      ["503", 503],
+    ])("200 以外は server: %s", async (_name, status) => {
+      const s = setup({ result: credential, pending, response: new Response("{}", { status }) });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("server");
+      expect(s.replace).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["本文が JSON でない", "<html>"],
+      ["本文に redirectTo が無い", "{}"],
+      ["redirectTo が文字列でない", JSON.stringify({ redirectTo: 42 })],
+    ])("200 で本文が読めないときは server（届いた応答の中身の問題）: %s", async (_name, body) => {
+      const s = setup({ result: credential, pending, response: new Response(body, { status: 200 }) });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("server");
+    });
+
+    it("200 は ok で、知らせを出さずに移る", async () => {
+      const s = setup({ result: credential, pending });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).not.toHaveBeenCalled();
+      expect(s.replace).toHaveBeenCalledWith("/profile?locale=ja");
+    });
+  });
+
+  describe("始める（start）", () => {
+    it("SDK の読み込み・開始が投げたら network", async () => {
+      const s = setup();
+      s.client.start.mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"));
+      await s.flow.start({ config: CONFIG, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("network");
+    });
+
+    it("設定が無ければ server", async () => {
+      const s = setup();
+      await s.flow.start({ config: null, returnTo: "/a", locale: "ja", onFailure: s.onFailure, onInAppBrowser: s.onInAppBrowser });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("server");
+    });
+  });
+
+  describe("Google から戻った結果（getResult）", () => {
+    it("error で network が真（auth/network-request-failed）なら network", async () => {
+      const s = setup({ result: { kind: "error", network: true }, pending });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("network");
+      expect(s.fetch).not.toHaveBeenCalled();
+    });
+
+    it("error で network が偽なら server", async () => {
+      const s = setup({ result: { kind: "error", network: false }, pending });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("server");
+    });
+
+    it("getResult が投げた（ふつうは起きない）ときは server", async () => {
+      const s = setup({ result: new Error("synthetic"), pending });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).toHaveBeenCalledTimes(1);
+      expect(s.onFailure).toHaveBeenCalledWith("server");
+    });
+
+    it.each(["cancelled", "none"] as const)("%s は何も出さない", async (kind) => {
+      const s = setup({ result: { kind }, pending });
+      await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
+      expect(s.onFailure).not.toHaveBeenCalled();
+    });
   });
 });

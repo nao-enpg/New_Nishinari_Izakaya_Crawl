@@ -35,7 +35,7 @@ import { FlashArea } from "~/components/flash-area";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale } from "~/i18n";
 import { ActionNoticeProvider, useActionNotice } from "~/lib/auth/client-flash";
-import { getLoginFlow } from "~/lib/auth/login-flow.client";
+import { getLoginFlow, type LoginFlowOptions } from "~/lib/auth/login-flow.client";
 import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
 import { userContext } from "~/lib/auth/user-context";
 import { getBrowserFirebaseConfig, getGaMeasurementId } from "~/lib/env.server";
@@ -43,6 +43,7 @@ import { flashContext } from "~/lib/flash-context";
 import { flashMiddleware } from "~/lib/flash-middleware.server";
 import { buildMeta } from "~/lib/meta";
 import { isFailedActionResult } from "~/lib/action-failure";
+import { noticeKeyFor } from "~/lib/action-notice";
 import { isReorderSubmission } from "~/lib/plans/rules";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
@@ -154,10 +155,14 @@ function LoginFlowBridge(): null {
   useEffect(() => {
     document.documentElement.setAttribute("data-hydrated", "");
     const flow = getLoginFlow();
-    const options = () => ({
+    const options = (): LoginFlowOptions => ({
       config: latest.current.firebase,
       locale: latest.current.locale,
-      onFailure: () => latest.current.show({ type: "danger", key: "oauth_login_failure" }),
+      // 通信・サーバーの失敗を分けて帯に出す（specs/007-error-notices の research.md R-10、tasks.md T044）
+      onFailure: (failure) => {
+        const notice = noticeKeyFor("login", failure);
+        if (notice !== null) latest.current.show(notice);
+      },
     });
     if (flow.hasPending()) void flow.resume(options());
     const onPageShow = (event: PageTransitionEvent) => {
