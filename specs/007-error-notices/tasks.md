@@ -230,9 +230,9 @@ description: "Task list for F7 エラーの知らせ"
 
 ## Phase 9: マージの後（staging の確認）
 
-- [ ] T059 （Nao）実機（iPhone の Safari、Android の Chrome）で、帯の見え方（下の端・横向き・キーボードが開いているとき）、欄の下の理由と最初の欄へ移ること、残りの文字数を確かめる。
-- [ ] T060 （Nao）iPhone の VoiceOver で、帯の知らせ、欄の誤りと理由、残りの文字数の超過が読まれることを確かめる。
-- [ ] T061 （Nao）本物の Google ログインで、取り消したときに何も出ないことを確かめる。結果を `docs/staging-checks.md` に書く（Claude が写す）。
+- [X] T059 （Nao）実機（iPhone の Safari、Android の Chrome）で、帯の見え方（下の端・横向き・キーボードが開いているとき）、欄の下の理由と最初の欄へ移ること、残りの文字数を確かめる。 **2026-12-13 合格**（[staging-checks.md](../../docs/staging-checks.md) の F7）。
+- [X] T060 （Nao）iPhone の VoiceOver で、帯の知らせ、欄の誤りと理由、残りの文字数の超過が読まれることを確かめる。 **2026-12-13 合格**（[staging-checks.md](../../docs/staging-checks.md) の F7）。
+- [X] T061 （Nao）本物の Google ログインで、取り消したときに何も出ないことを確かめる。結果を `docs/staging-checks.md` に書く（Claude が写す）。 **2026-12-13 合格**（[staging-checks.md](../../docs/staging-checks.md) の F7）。
 
 ---
 
