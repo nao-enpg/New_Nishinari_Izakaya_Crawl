@@ -90,12 +90,12 @@ const A11Y_TEXTS: Record<
 
 /**
  * 帯のフォーカスの確かめ。どれも、フォーカスが帯の中に移っていないことを見る。
- * - kept: 押した部品にフォーカスが残る（送っている間も押せる形のまま〈aria-disabled〉の部品と、送っている間も変わらない部品）
- * - kept_or_lost: 押した部品か、どこにも無い（body）。送っている間 disabled になる送信のボタン（名前のその場の編集・旅程表の作成と編集）は、
- *   ブラウザによっては disabled になった時にフォーカスが外れる。帯がフォーカスを取らないことだけを見る
+ * - kept: 押した部品にフォーカスが残る（送っている間も押せる形のまま〈aria-disabled〉の部品と、送っている間も変わらない部品）。
+ *   名前のその場の編集と旅程表の作成・編集の送信のボタンも、送っている間は aria-disabled（disabled にしない）なので、押したボタンに残る
+ *   （tasks.md T050。2026-12-13 Nao の決定。前は disabled で、押したボタンか body を許していた）
  * - none: 押した部品が無い（ログインは画面を読み直してから知らせを出す）
  */
-type FocusCheck = { kind: "kept"; target: Locator } | { kind: "kept_or_lost"; target: Locator } | { kind: "none" };
+type FocusCheck = { kind: "kept"; target: Locator } | { kind: "none" };
 
 /** 帯（画面の下）に出る知らせ */
 type BarCheck = { kind: "bar"; type: NoticeType; text: string; login: boolean; focus: FocusCheck };
@@ -162,7 +162,7 @@ const A11Y_CASES: A11yCase[] = [
       await page.context().clearCookies();
       const submit = main(page).getByRole("button", { name: t.update, exact: true });
       await submit.click();
-      return { kind: "bar", type: "alert", text: ACTION_NOTICE_TEXTS[locale].sessionExpired, login: true, focus: { kind: "kept_or_lost", target: submit } };
+      return { kind: "bar", type: "alert", text: ACTION_NOTICE_TEXTS[locale].sessionExpired, login: true, focus: { kind: "kept", target: submit } };
     },
   },
   {
@@ -215,7 +215,7 @@ const A11Y_CASES: A11yCase[] = [
       await induceFailure(page, "server", (url) => url.pathname === `/plans/${id}.data`);
       const submit = main(page).getByRole("button", { name: t.update, exact: true });
       await submit.click();
-      return { kind: "bar", type: "danger", text: ACTION_NOTICE_TEXTS[locale].server, login: false, focus: { kind: "kept_or_lost", target: submit } };
+      return { kind: "bar", type: "danger", text: ACTION_NOTICE_TEXTS[locale].server, login: false, focus: { kind: "kept", target: submit } };
     },
   },
   {
@@ -364,11 +364,6 @@ async function expectBar(page: Page, locale: Locale, check: BarCheck): Promise<v
   await expectFocusOutsideBar(page);
   if (check.focus.kind === "kept") {
     await expect(check.focus.target).toBeFocused();
-  } else if (check.focus.kind === "kept_or_lost") {
-    const where = await check.focus.target.evaluate((element) =>
-      document.activeElement === element ? "target" : document.activeElement === null || document.activeElement === document.body ? "body" : "other",
-    );
-    expect(where, "押した送信のボタンでも body でもない所にフォーカスが移った").not.toBe("other");
   }
 }
 

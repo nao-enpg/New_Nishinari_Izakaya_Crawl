@@ -6,6 +6,9 @@
 //   （`<form method="post" action>`）なので、JavaScript が無いときは今どおりページを移る POST。動き出した後は画面を移らずに送り、
 //   成功（303）はその転送先へ移る。422 は fetcher.data の reasons を欄の下に出す（URL は作成・編集の画面のまま）。
 //   通信・サーバーの失敗（clientAction の { ok: false, error }）は帯に出し（noticeForActionResult）、入れた値は欄に残る。送り始めたら帯を消す
+// - 送っている間の送信のボタンは aria-disabled="true"（押せない見た目と読み上げ。disabled にしない。押したボタンからフォーカスを外さないため。
+//   ハートと同じ aria-disabled。ハートと違い pointer-events は止めない〈押し直しの先がボタンの外になり、フォーカスが外れるため〉。specs/007-error-notices の spec.md の US4 のシナリオ 2、tasks.md T050。2026-12-13 Nao の決定）。送っている間の押しは送らない（submit を止める）。
+//   動き出す前の HTML は、aria-disabled も disabled も無い（JavaScript が無いときは今どおり送れる）
 // - 失敗（422）のとき: 入れた値（defaultValues。公開の印も）を残し、通らなかった欄ごとに、欄のすぐ下に理由（FieldError）を出す。フォームの上の知らせは出さない
 //   （specs/007-error-notices の research.md R-06、contracts/screens.md の 3、data-model.md の 3、tasks.md T023）。
 //   通らなかった欄は aria-invalid="true" と、aria-describedby に「理由の id」「決まりの説明・残りの文字数の id」をこの順で並べる。
@@ -114,7 +117,15 @@ export function PlanForm({ action, operation, defaultValues, multiline = false, 
   };
 
   return (
-    <fetcher.Form method="post" action={action} className="space-y-6">
+    <fetcher.Form
+      method="post"
+      action={action}
+      className="space-y-6"
+      onSubmit={(event) => {
+        // 送っている間の押し（Enter・クリック）は送らない。React Router の Form は、止められた送信を送らない
+        if (submitting) event.preventDefault();
+      }}
+    >
       <div className="space-y-2">
         <Label htmlFor={nameId}>{t.activerecord.attributes.plan.name}</Label>
         <Input
@@ -157,7 +168,7 @@ export function PlanForm({ action, operation, defaultValues, multiline = false, 
         <CharCounter id={descriptionHintId} value={description} max={PLAN_DESCRIPTION_MAX_GRAPHEMES} hint={t.plans.form.description_hint} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" size="lg" disabled={submitting}>
+        <Button type="submit" size="lg" aria-disabled={submitting ? "true" : undefined} className="aria-disabled:opacity-50 aria-disabled:hover:bg-primary">
           {submitLabel}
         </Button>
         <Button asChild variant="outline" size="lg">

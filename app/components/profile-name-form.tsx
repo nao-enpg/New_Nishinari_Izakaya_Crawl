@@ -1,5 +1,7 @@
 // 名前の入力欄と「更新」のフォーム（マイページの「名前を編集」と、名前の編集の画面で使う。specs/003-auth-mypage の contracts/screens.md、research.md R-15、tasks.md T063・T064）。
-// - fetcher を渡すと、その場の編集（`<fetcher.Form>`。隠しの値 inline=1。送信中は「更新」を押せない）。画面は移らない
+// - fetcher を渡すと、その場の編集（`<fetcher.Form>`。隠しの値 inline=1）。画面は移らない。
+//   送っている間の「更新」は aria-disabled="true"（押せない見た目と読み上げ。disabled にしない。押したボタンからフォーカスを外さないため。
+//   ハートと同じ aria-disabled。ハートと違い pointer-events は止めない〈押し直しの先がボタンの外になり、フォーカスが外れるため〉。specs/007-error-notices の spec.md の US4 のシナリオ 2、tasks.md T050。2026-12-13 Nao の決定）。送っている間の押しは送らない（submit を止める）
 // - 渡さなければ、ふつうのフォームの POST（`<Form reloadDocument>`）。JavaScript が動いていても、ふつうの POST で送る。
 //   ふつうの POST の 422 は、/profile の画面が入れた値と理由のフォームを描く（F3 の R-15。F7 から flashContext の知らせは使わない）
 // - 入力欄に maxlength は付けない（ブラウザの maxlength は UTF-16 の数で、書記素の数と合わない。上限は action の検証で守る）
@@ -80,7 +82,12 @@ export function ProfileNameForm({
         )}
         <CharCounter id={hintId} value={value} max={NAME_MAX_GRAPHEMES} hint={t.profiles.name_hint} tone="photo" />
       </div>
-      <Button type="submit" size="lg" disabled={submitting} className="h-10 w-full text-base font-bold">
+      <Button
+        type="submit"
+        size="lg"
+        aria-disabled={submitting ? "true" : undefined}
+        className="h-10 w-full text-base font-bold aria-disabled:opacity-50 aria-disabled:hover:bg-primary"
+      >
         {t.profiles.edit.submit}
       </Button>
     </>
@@ -88,7 +95,15 @@ export function ProfileNameForm({
 
   if (fetcher) {
     return (
-      <fetcher.Form method="post" action={action} className="space-y-3">
+      <fetcher.Form
+        method="post"
+        action={action}
+        className="space-y-3"
+        onSubmit={(event) => {
+          // 送っている間の押し（Enter・クリック）は送らない。React Router の Form は、止められた送信を送らない
+          if (submitting) event.preventDefault();
+        }}
+      >
         {fields}
       </fetcher.Form>
     );

@@ -335,6 +335,39 @@ test.describe("旅程表を作る", () => {
     });
   }
 
+  // 送っている間の「作成」は、押せない形を aria-disabled で見せて読み上げる（disabled にしない。フォーカスは押したボタンに残る）。
+  // 送っている間にもう一度押しても送らない（specs/007-error-notices の spec.md の US4 のシナリオ 2、tasks.md T050。2026-12-13 Nao の決定）
+  test("「作成」を押している間は押せない形（aria-disabled）で、フォーカスが残り、もう一度押しても送らない（旅程表は1つだけ）", async ({ page }, testInfo) => {
+    const name = `合成の送信中の旅程表 ${uniqueGoogleSub(testInfo).slice(-10)}`;
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await openNew(page, "ja");
+    // 送信を少し遅らせて、押している間の状態を見る。作成の要求の数を数える
+    const posts: string[] = [];
+    await page.route(
+      (url) => url.pathname === "/plans.data",
+      async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        posts.push(route.request().url());
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return route.fallback();
+      },
+    );
+    const f = fields(page, "ja");
+    await f.name.fill(name);
+    await f.submit.click();
+    await expect(f.submit).toHaveAttribute("aria-disabled", "true");
+    await expect(f.submit).not.toHaveAttribute("disabled");
+    await expect(f.submit).toBeFocused();
+    // 送っている間にもう一度押す（フォーカスのあるボタンで Enter）。要求は増えない
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(name);
+    expect(posts).toHaveLength(1);
+    // 一覧にも1つだけ
+    await openList(page, "ja");
+    expect((await textsOf(cardHeadings(page))).filter((heading) => heading === name)).toHaveLength(1);
+  });
+
   test("作った旅程表は、一覧に自分の旅程表として出る（作った日時の新しい順で、公開中の旅程表より先）", async ({ page }, testInfo) => {
     const suffix = uniqueGoogleSub(testInfo).slice(-10);
     const first = `合成の最初の旅程表 ${suffix}`;

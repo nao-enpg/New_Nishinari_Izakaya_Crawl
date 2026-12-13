@@ -223,13 +223,17 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     });
   }
 
-  test("開いた入力欄には今の名前が入っている。「更新」を押している間は押せない", async ({ page }, testInfo) => {
+  // 送っている間の「更新」は、押せない形を aria-disabled で見せて読み上げる（disabled にしない。フォーカスは押したボタンに残る）。
+  // 送っている間にもう一度押しても送らない（specs/007-error-notices の tasks.md T050。2026-12-13 Nao の決定で F3 の contracts/screens.md を直した）
+  test("開いた入力欄には今の名前が入っている。「更新」を押している間は押せない形（aria-disabled）で、フォーカスが残り、もう一度押しても送らない", async ({ page }, testInfo) => {
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
-    // 送信を少し遅らせて、押している間の状態を見る
+    // 送信を少し遅らせて、押している間の状態を見る。名前の更新の要求の数を数える
+    const posts: string[] = [];
     await page.route(
       (url) => url.pathname === "/profile.data",
       async (route) => {
         if (route.request().method() !== "POST") return route.fallback();
+        posts.push(route.request().url());
         await new Promise((resolve) => setTimeout(resolve, 600));
         return route.fallback();
       },
@@ -237,9 +241,15 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await editLink(page, "ja").click();
     await expect(nameInput(page, "ja")).toHaveValue(INITIAL_NAME);
     await nameInput(page, "ja").fill("送信中の名前");
-    await submitButton(page, "ja").click();
-    await expect(submitButton(page, "ja")).toBeDisabled();
+    const submit = submitButton(page, "ja");
+    await submit.click();
+    await expect(submit).toHaveAttribute("aria-disabled", "true");
+    await expect(submit).not.toHaveAttribute("disabled");
+    await expect(submit).toBeFocused();
+    // 送っている間にもう一度押す（フォーカスのあるボタンで Enter）。要求は増えない
+    await page.keyboard.press("Enter");
     await expect(nameInput(page, "ja")).toHaveCount(0);
+    expect(posts).toHaveLength(1);
     await expect(main(page).getByText("送信中の名前", { exact: true })).toBeVisible();
   });
 

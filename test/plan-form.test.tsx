@@ -142,3 +142,36 @@ describe("送り方（F7 の S-04）", () => {
     expect(noticeForActionResult(operation, { ok: true })).toBeNull();
   });
 });
+
+// 送っている間の送信のボタン（specs/007-error-notices の spec.md の US4 のシナリオ 2、tasks.md T050。2026-12-13 Nao の決定）:
+// disabled にせず aria-disabled="true"（見た目と読み上げは押せない形。フォーカスは押したボタンに残る）。送っている間の押しを送らないことは
+// E2E（e2e/plans.spec.ts）で確かめる（fetcher は部品の中で作るので、ここでは送信の出来事を起こせない）
+describe("送っている間の送信のボタン（F7 の T050）", () => {
+  it("画面の送信の途中（navigation が submitting）: ボタンは aria-disabled=\"true\"（disabled にしない）。押せない見た目（aria-disabled の形）", async () => {
+    const all: PlanFormProps = {
+      action: "/plans?locale=ja",
+      operation: "plan_create",
+      defaultValues: { name: "合成の旅程", isPublic: false, description: "" },
+      submitLabel: "作成",
+      backLabel: "戻る",
+    };
+    // 終わらない action へ送り、送信の途中の状態で描く
+    const router = createMemoryRouter([{ path: "*", Component: () => <PlanForm {...all} />, action: () => new Promise<never>(() => {}) }], {
+      initialEntries: ["/plans/new?locale=ja"],
+    });
+    void router.navigate("/plans?locale=ja", { formMethod: "post", formData: new FormData() });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(router.state.navigation.state).toBe("submitting");
+    const html = renderToStaticMarkup(<RouterProvider router={router} />);
+    const button = /<button[^>]*type="submit"[^>]*>/.exec(html)![0];
+    expect(attr(button, "aria-disabled")).toBe("true");
+    expect(button).not.toMatch(/\sdisabled=""/);
+    expect(attr(button, "class")).toContain("aria-disabled:opacity-50");
+  });
+
+  it("送っていないとき: aria-disabled も disabled も無い（動き出す前の HTML は今のまま）", () => {
+    const button = /<button[^>]*type="submit"[^>]*>/.exec(render("/plans/new?locale=ja", {}))![0];
+    expect(attr(button, "aria-disabled")).toBeNull();
+    expect(button).not.toMatch(/\sdisabled=""/);
+  });
+});
