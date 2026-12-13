@@ -5,6 +5,7 @@
 // - 送り方（specs/007-error-notices の S-04、research.md R-03、tasks.md T038）: `fetcher.Form` で送る。動き出す前の HTML は `<Form>` と同じ
 //   （`<form method="post" action>`）なので、JavaScript が無いときは今どおりページを移る POST。動き出した後は画面を移らずに送り、
 //   成功（303）はその転送先へ移る。422 は fetcher.data の reasons を欄の下に出す（URL は作成・編集の画面のまま）。
+//   送り始めたら欄の下の理由を消し、422 でない結果では出さない（planFormReasons。T056 のレビュー）。
 //   通信・サーバーの失敗（clientAction の { ok: false, error }）は帯に出し（noticeForActionResult）、入れた値は欄に残る。送り始めたら帯を消す
 // - 送っている間の送信のボタンは aria-disabled="true"（押せない見た目と読み上げ。disabled にしない。押したボタンからフォーカスを外さないため。
 //   ハートと同じ aria-disabled。ハートと違い pointer-events は止めない〈押し直しの先がボタンの外になり、フォーカスが外れるため〉。specs/007-error-notices の spec.md の US4 のシナリオ 2、tasks.md T050。2026-12-13 Nao の決定）。送っている間の押しは送らない（submit を止める）。
@@ -61,6 +62,20 @@ function reasonsOf(result: unknown): readonly PlanFormReason[] | null {
   return Array.isArray(result.reasons) ? (result.reasons as PlanFormReason[]) : null;
 }
 
+/**
+ * 欄の下に出す理由（T056 のレビューで直した）。欄の下の理由は、最後の 422 の結果だけを映す。
+ * - 送っている間: 出さない（前の理由は今の値に当たらないかもしれない）
+ * - 422 の結果: その理由
+ * - 422 でない結果（通信・サーバーの失敗の { ok: false, error }）: 出さない（前の 422 の理由にも、呼ぶ側が渡した理由にも戻さない）
+ * - まだ fetcher で送っていない: 呼ぶ側が渡した理由（JavaScript が無いときの 422 の画面）
+ * マイページの名前のその場の編集（app/lib/profile-inline.ts）と同じ決まり
+ */
+export function planFormReasons(fetcherState: "idle" | "submitting" | "loading", fetcherData: unknown, initialReasons: readonly PlanFormReason[]): readonly PlanFormReason[] {
+  if (fetcherState !== "idle") return NO_REASONS;
+  if (fetcherData === undefined) return initialReasons;
+  return reasonsOf(fetcherData) ?? NO_REASONS;
+}
+
 export function PlanForm({ action, operation, defaultValues, multiline = false, reasons: initialReasons = NO_REASONS, submitLabel, backLabel }: PlanFormProps) {
   const t = useT();
   const nameId = useId();
@@ -74,8 +89,9 @@ export function PlanForm({ action, operation, defaultValues, multiline = false, 
   const fetcher = useFetcher();
   const submitting = navigation.state !== "idle" || fetcher.state !== "idle";
   const { show, clear } = useActionNotice();
-  // 理由は、送った結果（422）があればそれ、無ければ呼ぶ側が渡したもの（JavaScript が無いときの 422 の画面）
-  const reasons = reasonsOf(fetcher.data) ?? initialReasons;
+  // 理由は、最後の送った結果が 422 ならそれ、まだ送っていなければ呼ぶ側が渡したもの（JavaScript が無いときの 422 の画面）。
+  // 送っている間と、422 でない結果（通信・サーバーの失敗）では出さない（planFormReasons）
+  const reasons = planFormReasons(fetcher.state, fetcher.data, initialReasons);
 
   // 送り始めたら前の帯の知らせを消し、結果が届いたら（送信ごとに1回）、通信・サーバーの失敗を帯に出す
   const handled = useRef<unknown>(null);

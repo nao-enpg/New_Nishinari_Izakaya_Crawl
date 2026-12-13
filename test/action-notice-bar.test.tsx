@@ -112,15 +112,69 @@ function render(state: ActionNoticeState, url = "/profile?locale=ja"): string {
   );
 }
 
-/** role の付いた要素の中身（最初の1つ） */
+/** role の付いた要素（中身が空のものも含む。描いた順） */
+function roleElements(html: string): { role: string; tag: string; inner: string }[] {
+  return [...html.matchAll(/<(\w+)([^>]*\brole="(alert|status)"[^>]*)>([\s\S]*?)<\/\1>/g)].map((match) => ({
+    role: match[3]!,
+    tag: `<${match[1]}${match[2]}>`,
+    inner: match[4]!,
+  }));
+}
+
+/** role の付いた要素のうち、中身のあるもの（知らせの文の要素。1つだけのはず） */
 function roleElement(html: string): { role: string; inner: string } | null {
-  const match = /<(\w+)[^>]*\brole="(alert|status)"[^>]*>([\s\S]*?)<\/\1>/.exec(html);
-  return match ? { role: match[2]!, inner: match[3]! } : null;
+  const filled = roleElements(html).filter((element) => element.inner !== "");
+  expect(filled.length).toBeLessThanOrEqual(1);
+  return filled[0] ?? null;
 }
 
 describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2）", () => {
-  it("知らせが無ければ何も描かない", () => {
-    expect(render(INITIAL_ACTION_NOTICE_STATE)).toBe("");
+  // 読み上げの場所（T056 のレビューで直した）: role="status" は、中身ごと差し込むと読み上げられないことがあるので、
+  // 中身の空の role="status" の要素をいつも置いておき、中身だけを入れ替える。role="alert" は差し込みで読み上げられるので、知らせのときだけ置く
+  // （画面に alert が無いことを確かめる今のテストの形も保つ）
+  it("知らせが無いとき: 帯（data-testid）・ボタン・リンク・役割の付いた文は描かない。中身の空の role=\"status\" の場所だけを置く", () => {
+    const html = render(INITIAL_ACTION_NOTICE_STATE);
+    expect(html).not.toContain("data-testid");
+    expect(html).not.toContain("<button");
+    expect(html).not.toContain("<a ");
+    expect(html).not.toContain('role="alert"');
+    const elements = roleElements(html);
+    expect(elements).toHaveLength(1);
+    expect(elements[0]!.role).toBe("status");
+    expect(elements[0]!.inner).toBe("");
+    // 見えない（場所を取らない）。読み上げの木からは外さない（display: none・aria-hidden にしない）
+    expect(elements[0]!.tag).not.toMatch(/\bhidden\b|aria-hidden|display:\s*none/);
+    expect(roleElement(html)).toBeNull();
+  });
+
+  it.each([
+    ["success", "status"],
+    ["notice", "status"],
+    ["danger", "alert"],
+    ["alert", "alert"],
+  ] as const)("%s: role=\"status\" の場所はいつも1つ（%s の文の要素と同じか、空のまま）", (type, role) => {
+    const html = render({ notice: { type, key: "action_network_failure" }, id: 1, returnFocusTo: null });
+    const statuses = roleElements(html).filter((element) => element.role === "status");
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]!.inner === "").toBe(role === "alert");
+    expect(roleElements(html).filter((element) => element.role === "alert")).toHaveLength(role === "alert" ? 1 : 0);
+  });
+
+  it("role=\"status\" の場所は、知らせが無いときも出ているときも、同じ位置（同じ親の要素の中の最初）に描く（要素を作り直さない）", () => {
+    // role="status" の要素は、どれも div の最初の子
+    const parentOfStatus = (html: string) => /<div[^>]*>(?=<p[^>]*\brole="status")/.exec(html)?.index ?? -1;
+    const empty = render(INITIAL_ACTION_NOTICE_STATE);
+    const shown = render({ notice: { type: "success", key: "action_network_failure" }, id: 1, returnFocusTo: null });
+    const alert = render({ notice: NETWORK, id: 1, returnFocusTo: null });
+    for (const html of [empty, shown, alert]) expect(parentOfStatus(html)).toBeGreaterThanOrEqual(0);
+    // 入れ子の深さ（開いたままの div の数。閉じた div〈本文の最後の空き〉は数えない）が同じ
+    const depth = (html: string) => {
+      const before = html.slice(0, html.search(/<p[^>]*\brole="status"/));
+      return (before.match(/<div\b/g) ?? []).length - (before.match(/<\/div>/g) ?? []).length;
+    };
+    expect(depth(empty)).toBe(2);
+    expect(depth(shown)).toBe(depth(empty));
+    expect(depth(alert)).toBe(depth(empty));
   });
 
   it.each([

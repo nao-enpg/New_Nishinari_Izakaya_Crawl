@@ -17,13 +17,13 @@
 //   → 見出し「作成した旅程表」とカード（旅程表一覧と同じ PlanCard。「見る」だけ。1〜3列。無ければ見出しだけ）→「戻る」（最後）。
 //   お気に入りと旅程表の節は、それぞれ見出しを指す `section aria-labelledby`（E2E が節ごとにカードを数えられるように）
 import { env } from "cloudflare:workers";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { data, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/profile";
 import { LocaleLink } from "~/components/locale-link";
 import { PhotoBackground } from "~/components/photo-background";
-import { ProfileNameForm, type ProfileNameReason } from "~/components/profile-name-form";
+import { ProfileNameForm } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
 import { isFailedActionResult, runServerAction } from "~/lib/action-failure";
@@ -37,6 +37,7 @@ import { IzakayaCard } from "~/components/izakaya-card";
 import { PlanCard } from "~/components/plan-card";
 import { getMapsConfig } from "~/lib/env.server";
 import { listProfileLists } from "~/lib/plans.server";
+import { INITIAL_INLINE_NAME_STATE, inlineNameReducer } from "~/lib/profile-inline";
 import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
 
@@ -135,23 +136,29 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const { key: locationKey } = useLocation();
   useEffect(() => setEditing(false), [locationKey]);
 
-  // その場の編集の誤りの理由（422 の reason）。欄の下に出す（フォームの上・帯には出さない。F7 の research.md R-06）
-  const [inlineReason, setInlineReason] = useState<ProfileNameReason | null>(null);
-  // 編集を開き直したら、前の理由は消す
+  // その場の編集の誤りの理由（422 の reason）と、欄へフォーカスを移す合図。欄の下に出す（フォームの上・帯には出さない。F7 の research.md R-06）。
+  // 送り始めたら前の理由を消し、422 でない結果でも消す。欄へ移るのは 422 の結果のときだけ（帯の知らせはフォーカスを動かさない。FR-009。
+  // app/lib/profile-inline.ts。T056 のレビューで直した）
+  const [inline, dispatchInline] = useReducer(inlineNameReducer, INITIAL_INLINE_NAME_STATE);
+  // 編集を閉じたら、前の理由は消す
   useEffect(() => {
-    if (!editing) setInlineReason(null);
+    if (!editing) dispatchInline({ type: "close" });
   }, [editing]);
 
   // その場の編集の結果は、送信ごとに1回だけ扱う（idle に戻ったときに見る。同じ形の結果が続いても、結果のオブジェクトは送信ごとに替わる）
   const handled = useRef<unknown>(null);
-  // 送り始めたら、前の帯の知らせを消す（F7 の R-01）
+  // 送り始めたら、前の帯の知らせと欄の下の理由を消す（F7 の R-01。T056 のレビュー）
   useEffect(() => {
-    if (fetcher.state === "submitting") clear();
+    if (fetcher.state !== "submitting") return;
+    clear();
+    dispatchInline({ type: "submit" });
   }, [fetcher.state, clear]);
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
     const result = fetcher.data;
     handled.current = result;
+    // 欄の下の理由: 422 なら出して欄へ移り、ほかの結果なら消す（フォーカスは動かさない）
+    dispatchInline({ type: "result", result });
     // 成功は ok が true のときだけ（通信・サーバーの失敗は { ok: false, error } なので、編集を閉じない）
     if ("ok" in result && result.ok === true) {
       setEditing(false);
@@ -164,8 +171,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
       show(notice);
       return;
     }
-    // 422: 欄の下に理由を出し、欄へ移る（ProfileNameForm が focusToken の替わるたびに focus()）
-    if ("reason" in result) setInlineReason(result.reason);
+    // 422: 欄の下に理由を出し、欄へ移る（上の dispatchInline。ProfileNameForm が focusToken の替わるたびに focus()）
   }, [fetcher.state, fetcher.data, show, clear]);
 
   // ふつうの POST の 422（JavaScript が無いとき、または名前の編集の画面から）: 入力した値の入ったフォームと、欄の下の理由を出す
@@ -183,7 +189,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           <>
             <p className="text-center text-xl font-bold break-words">{loaderData.name}</p>
             {editing ? (
-              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus reason={inlineReason} focusToken={fetcher.data} />
+              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus reason={inline.reason} focusToken={inline.focusToken} />
             ) : (
               <div className="flex justify-center">
                 <Button asChild variant="outline" size="lg">

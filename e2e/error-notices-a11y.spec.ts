@@ -350,10 +350,14 @@ async function expectBar(page: Page, locale: Locale, check: BarCheck): Promise<v
   const n = ACTION_NOTICE_TEXTS[locale];
   const bar = actionNotice(page);
   await expect(bar).toHaveCount(1);
-  // 役割は文の要素にだけ（帯の中で役割を持つ要素は1つ）
-  const roleElements = bar.locator("[role]");
+  // 役割は文の要素にだけ（帯の中で中身のある役割の要素は1つ）。role="status" の場所は、alert の知らせのときも中身の空のまま1つ置いてある
+  // （中身だけを入れ替えて読み上げる。T056 のレビュー）。役割の付いた要素はこの2つのほかに無い
+  const roleElements = bar.locator("[role]:not(:empty)");
   await expect(roleElements).toHaveCount(1);
   await expectNoticeText(locale, roleElements, check.type, check.text);
+  await expect(bar.locator('[role="status"]')).toHaveCount(1);
+  await expect(bar.locator("[role]")).toHaveCount(ROLE_OF[check.type] === "alert" ? 2 : 1);
+  if (ROLE_OF[check.type] === "alert") await expect(bar.locator('[role="status"]')).toBeEmpty();
   // 閉じるボタンと、ログインが切れたときのログインのリンクは、役割の外にある
   await expect(bar.getByRole("button", { name: n.close, exact: true })).toBeVisible();
   await expect(bar.getByRole("link", { name: n.login, exact: true })).toHaveCount(check.login ? 1 : 0);

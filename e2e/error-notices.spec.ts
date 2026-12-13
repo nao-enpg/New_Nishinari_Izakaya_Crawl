@@ -635,6 +635,75 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
   });
 });
 
+// 422 の後に、直した値の送信が通信・サーバーで失敗したとき（T056 のレビューで直した）: 欄の下の前の理由は消え（今の値には当たらない）、
+// 欄に aria-invalid も無い。帯の知らせはフォーカスを動かさない（FR-009）ので、フォーカスは押したボタンに残る
+test.describe("422 の後の通信・サーバーの失敗（US1・US2。T056）", () => {
+  for (const failure of FAILURES) {
+    test(`ja・${failure}: 名前のその場の編集で 422 の後に直した名前が失敗すると、欄の下の前の理由は消え、フォーカスは「更新」に残る。戻してもう一度押すと保存できる`, async ({ page }, testInfo) => {
+      const t = TEXTS.ja;
+      await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+      await page.goto("/profile?locale=ja");
+      await waitForHydration(page);
+      await main(page).getByRole("link", { name: t.editName, exact: true }).click();
+      const input = main(page).getByLabel(t.nameLabel, { exact: true });
+      const submit = main(page).getByRole("button", { name: t.update, exact: true });
+
+      await input.fill("");
+      await submit.click();
+      await expectFieldError(page, input, t.nameBlank, t.remaining(50));
+      await expect(input).toBeFocused();
+
+      // 直した名前（8 文字）が失敗する
+      await input.fill("合成の新しい名前");
+      const restore = await induceFailure(page, failure, (url) => url.pathname === "/profile.data");
+      await submit.click();
+      await expect(noticeAlert(page, failureText("ja", failure))).toBeVisible();
+      await expectNoFieldError(page, input, t.remaining(42));
+      await expect(main(page).getByText(t.nameBlank, { exact: true })).toHaveCount(0);
+      await expect(submit).toBeFocused();
+      await expect(input).toHaveValue("合成の新しい名前");
+      await expectNoErrorPage(page);
+
+      await restore();
+      await submit.click();
+      await expect(input).toHaveCount(0);
+      await expect(main(page).getByText("合成の新しい名前", { exact: true })).toBeVisible();
+    });
+
+    test(`ja・${failure}: 旅程表の作成で 422 の後に直した値が失敗すると、欄の下の前の理由は消え、フォーカスは「作成」に残る。戻してもう一度押すと保存できる`, async ({ page }, testInfo) => {
+      const t = TEXTS.ja;
+      await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+      await open(page, "/plans/new", { locale: "ja" });
+      await waitForHydration(page);
+      await waitForActionRoute(page, "routes/plans");
+      const f = planFields(page, "ja");
+      const submit = main(page).getByRole("button", { name: t.create, exact: true });
+
+      await submit.click();
+      await expectFieldError(page, f.name, t.planNameBlank, t.remaining(50));
+      await expect(f.name).toBeFocused();
+
+      // 直した旅程タイトル（6 文字）が失敗する
+      await f.name.fill("合成の旅程表");
+      const restore = await induceFailure(page, failure, (url) => url.pathname === "/plans.data");
+      await submit.click();
+      await expect(noticeAlert(page, failureText("ja", failure))).toBeVisible();
+      await expect(page).toHaveURL(/\/plans\/new\?locale=ja$/);
+      await expectNoFieldError(page, f.name, t.remaining(44));
+      await expectNoFieldError(page, f.description, t.remaining(500));
+      await expect(main(page).getByText(t.planNameBlank, { exact: true })).toHaveCount(0);
+      await expect(submit).toBeFocused();
+      await expect(f.name).toHaveValue("合成の旅程表");
+      await expectNoErrorPage(page);
+
+      await restore();
+      await submit.click();
+      await expect(page).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("合成の旅程表");
+    });
+  }
+});
+
 test.describe("画面の下の帯の動き（US2）", () => {
   test("幅 390 px: 一覧の下のほうのハートの失敗で、帯は画面の中、カードのボタンと Tab のフォーカスは帯に隠れない。閉じる・閉じた後のフォーカス・1つだけ・時間で消えない・移動で消える", async ({ page }, testInfo) => {
     const n = ACTION_NOTICE_TEXTS.ja;

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { PlanForm, type PlanFormProps } from "../app/components/plan-form";
+import { PlanForm, planFormReasons, type PlanFormProps } from "../app/components/plan-form";
 import { messages } from "../app/i18n";
 import { fillMessage } from "../app/i18n/fill";
 import { noticeForActionResult } from "../app/lib/action-notice";
@@ -173,5 +173,35 @@ describe("送っている間の送信のボタン（F7 の T050）", () => {
     const button = /<button[^>]*type="submit"[^>]*>/.exec(render("/plans/new?locale=ja", {}))![0];
     expect(attr(button, "aria-disabled")).toBeNull();
     expect(button).not.toMatch(/\sdisabled=""/);
+  });
+});
+
+// 欄の下に出す理由の決め方（planFormReasons。specs/007-error-notices の contracts/screens.md の 3・5、T056 のレビューで直した）:
+// 欄の下の理由は、最後の 422 の結果だけを映す。送り始めたら前の理由は消し（今の値が通るかはまだ分からない）、
+// 422 でない結果（通信・サーバーの失敗の { ok: false, error }）では理由を出さない（前の 422 の理由も、呼ぶ側が渡した理由にも戻さない）。
+// 一度も fetcher で送っていない（JavaScript が無いときの 422 の画面）ときだけ、呼ぶ側が渡した理由を出す。マイページの名前のその場の編集と同じ決まり
+describe("欄の下に出す理由（planFormReasons。T056）", () => {
+  const INITIAL: PlanFormReason[] = ["blank"];
+  const VALIDATION = { failure: "validation", values: { name: "", isPublic: false, description: "" }, reasons: ["description_too_long"] };
+
+  it("まだ送っていない: 呼ぶ側が渡した理由（JavaScript が無いときの 422 の画面）", () => {
+    expect(planFormReasons("idle", undefined, INITIAL)).toEqual(["blank"]);
+    expect(planFormReasons("idle", undefined, [])).toEqual([]);
+  });
+
+  it("422 の結果: その理由", () => {
+    expect(planFormReasons("idle", VALIDATION, INITIAL)).toEqual(["description_too_long"]);
+  });
+
+  it.each([
+    { ok: false, error: "network" },
+    { ok: false, error: "server" },
+  ] as const)("422 でない結果 %j: 理由を出さない（呼ぶ側が渡した理由に戻さない）", (result) => {
+    expect(planFormReasons("idle", result, INITIAL)).toEqual([]);
+  });
+
+  it.each(["submitting", "loading"] as const)("%s（送っている間）: 前の 422 の理由も、呼ぶ側が渡した理由も出さない", (state) => {
+    expect(planFormReasons(state, VALIDATION, INITIAL)).toEqual([]);
+    expect(planFormReasons(state, undefined, INITIAL)).toEqual([]);
   });
 });

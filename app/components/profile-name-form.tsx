@@ -8,7 +8,8 @@
 // - 入力欄の読み上げの見出しは sr-only のラベル（profiles.name_label）
 // - 誤り（422）の理由は欄の下に出す（FieldError。フォームの上の知らせは出さない。specs/007-error-notices の research.md R-06、contracts/screens.md の 3）。
 //   欄は aria-invalid="true" と、aria-describedby に「理由の id」「決まりの説明・残りの文字数の id」をこの順で並べる。
-//   フォーカス: 動き出す前（JavaScript が無い・名前の編集の画面からのふつうの POST の結果）は autofocus。動き出した後は、結果が届くたび（focusToken が替わるたび）に focus()。
+//   フォーカス: 動き出す前（JavaScript が無い・名前の編集の画面からのふつうの POST の結果）は autofocus。動き出した後は、focusToken が替わるたびに、理由があれば focus()。
+//   マイページは 422 の結果のときだけ focusToken を替える（app/lib/profile-inline.ts。通信・サーバーの失敗の帯ではフォーカスを動かさない。FR-009）。
 //   上に貼り付くヘッダーに隠れないよう scroll-margin-top を付ける
 // - 欄の下に残りの文字数（CharCounter。動き出す前は決まりの説明 profiles.name_hint。R-09）
 import { useEffect, useId, useRef, useState } from "react";
@@ -23,9 +24,10 @@ import { useLocale, useT, withLocale } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { NAME_MAX_GRAPHEMES } from "~/lib/auth/name-rules";
 import { fieldErrorKey } from "~/lib/field-errors";
+import type { ProfileNameReason } from "~/lib/profile-inline";
 
 /** 名前の誤りの理由（名前の更新の 422 の reason。contracts/http.md の 3） */
-export type ProfileNameReason = "blank" | "too_long";
+export type { ProfileNameReason };
 
 export function ProfileNameForm({
   defaultName,
@@ -39,7 +41,7 @@ export function ProfileNameForm({
   autoFocus?: boolean;
   /** 通らなかった理由（あれば欄の下に出し、欄に aria-invalid を付ける） */
   reason?: ProfileNameReason | null;
-  /** 送った結果（その場の編集の fetcher.data など）。替わるたびに、理由があれば欄へフォーカスを移す */
+  /** 欄へフォーカスを移す合図（マイページは 422 の結果ごとに替える）。替わるたびに、理由があれば欄へフォーカスを移す */
   focusToken?: unknown;
 }) {
   const t = useT();
@@ -52,7 +54,7 @@ export function ProfileNameForm({
   const action = withLocale("/profile", locale);
   const submitting = fetcher !== undefined && fetcher.state !== "idle";
 
-  // 結果が届いたら、誤りのある欄へ移る（動き出した後。ブラウザが欄を画面に入れる）
+  // 合図が替わったら（422 の結果が届いたら）、誤りのある欄へ移る（動き出した後。ブラウザが欄を画面に入れる）
   useEffect(() => {
     if (reason !== null) inputRef.current?.focus();
   }, [reason, focusToken]);

@@ -210,10 +210,26 @@ export async function induceFailure(page: Page, failure: Failure, matches: (url:
   return () => page.unroute(predicate, handler);
 }
 
-/** エラーページになっていない（本文があり、エラーページの見出しが無い。旅程表の作成・編集の画面は本文に見出しが無いので、見出しは数えない） */
+/**
+ * エラーページの見出し（app/i18n の errors.not_found.title・errors.server_error.title・errors.network_error.title。辞書の文。変わったら、ここを直す）。
+ * 通信のエラーページ（状態コードの数字が無い）も含める（T056 のレビュー。通信のエラーページが出ていても通ってしまわないように）
+ */
+export const ERROR_PAGE_TITLES: Record<Locale, { notFound: string; server: string; network: string }> = {
+  ja: { notFound: "ページが見つかりません", server: "エラーが発生しました", network: "ページを開けませんでした" },
+  en: { notFound: "Page not found", server: "Something went wrong", network: "Could not open the page" },
+};
+
+const ERROR_PAGE_TITLE_PATTERN = new RegExp(
+  `^(${Object.values(ERROR_PAGE_TITLES)
+    .flatMap((titles) => Object.values(titles))
+    .map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})$`,
+);
+
+/** エラーページになっていない（本文があり、エラーページの見出し〈404・500・通信〉が無い。旅程表の作成・編集の画面は本文に見出しが無いので、見出しは数えない） */
 export async function expectNoErrorPage(page: Page): Promise<void> {
   await expect(main(page)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: /^(ページが見つかりません|エラーが発生しました|Page not found|Something went wrong)$/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: ERROR_PAGE_TITLE_PATTERN })).toHaveCount(0);
 }
 
 export const heartOf = (page: Page, locale: Locale, name: string) =>
