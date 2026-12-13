@@ -1,42 +1,63 @@
-// ブラウザ側のフラッシュ（specs/003-auth-mypage の research.md R-16、contracts/screens.md の「フラッシュ」、tasks.md T038）。
-// 画面を移らずに出す知らせ（ログインの失敗、その場の編集の失敗）を持つ。Cookie のフラッシュ（移った先で出す）とは別。
-// - 渡せるのは種類（FlashType）と、辞書の flash.messages のキー（FlashKey）だけ。文言は呼ぶ側が持たない
-// - show のたびに番号（1つずつ増える数）を変える。表示する側が key に使い、同じ文の知らせも出し直して読み上げ直す
-// - 次にサイトの中で移動したら（useLocation().key が変わったら）消す。最初の描画では消さない
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+// ブラウザ側の知らせ（画面の下の帯）の状態（specs/007-error-notices の data-model.md の 6、research.md R-01、contracts/screens.md の 2、tasks.md T013）。
+// F3 の ClientFlashProvider（specs/003-auth-mypage の research.md R-16）を作り替えた。表示は app/components/action-notice-bar.tsx。
+// 画面を移らずに出す知らせ（ログインの失敗・その場の編集・ハート・並べ替え・現在地・地図など）を持つ。Cookie のフラッシュ（移った先でヘッダーの下に出す）とは別。
+// - 渡せるのは種類（FlashType）と、辞書の flash.messages のキー（FlashKey）と、ログインのリンクを出すか（login）だけ。文言は呼ぶ側が持たない
+// - 1つだけ: 新しい show は前の知らせを置き換える。show のたびに番号を増やす（表示する側が key に使い、同じ文の知らせも出し直して読み上げ直す）
+// - show のときにフォーカスのあった要素を覚える（閉じるボタンで閉じたときのフォーカスの戻り先）
+// - 次にサイトの中で移動したら（useLocation().key が変わったら）消す。最初の描画では消さない。時間では消えない
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from "react";
 import { useLocation } from "react-router";
 
-import type { FlashKey, FlashType } from "~/lib/flash.server";
+import type { NoticeSpec } from "~/lib/action-notice";
 
-export interface ClientFlashValue {
-  type: FlashType;
-  key: FlashKey;
+export interface ActionNoticeState {
+  /** 今の知らせ（無ければ null） */
+  notice: NoticeSpec | null;
+  /** 知らせの番号。show のたびに増える（clear しても戻さない） */
+  id: number;
+  /** show のときにフォーカスのあった要素（閉じた後の戻り先。無ければ null） */
+  returnFocusTo: HTMLElement | null;
 }
 
-export interface ClientFlashState {
-  /** 今の知らせ（無ければ null） */
-  flash: ClientFlashValue | null;
-  /** 知らせの番号。show のたびに増える（flash が null のときは 0 以上の最後の値） */
-  id: number;
-  show(flash: ClientFlashValue): void;
+export type ActionNoticeAction = { type: "show"; notice: NoticeSpec; returnFocusTo: HTMLElement | null } | { type: "clear" };
+
+export const INITIAL_ACTION_NOTICE_STATE: ActionNoticeState = { notice: null, id: 0, returnFocusTo: null };
+
+/** 状態の移り変わり（純粋）。show は置き換えて番号を増やす。clear は消す（出ていなければ同じ状態を返す） */
+export function actionNoticeReducer(state: ActionNoticeState, action: ActionNoticeAction): ActionNoticeState {
+  if (action.type === "show") {
+    const { type, key, login } = action.notice;
+    const notice: NoticeSpec = login === true ? { type, key, login: true } : { type, key };
+    return { notice, id: state.id + 1, returnFocusTo: action.returnFocusTo };
+  }
+  if (state.notice === null && state.returnFocusTo === null) return state;
+  return { ...state, notice: null, returnFocusTo: null };
+}
+
+export interface ActionNoticeValue extends ActionNoticeState {
+  show(notice: NoticeSpec): void;
   clear(): void;
 }
 
-const ClientFlashContext = createContext<ClientFlashState>({
-  flash: null,
-  id: 0,
+export const ActionNoticeContext = createContext<ActionNoticeValue>({
+  ...INITIAL_ACTION_NOTICE_STATE,
   show: () => {},
   clear: () => {},
 });
 
-export function ClientFlashProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<{ flash: ClientFlashValue | null; id: number }>({ flash: null, id: 0 });
-  const show = useCallback((flash: ClientFlashValue) => {
-    setState((current) => ({ flash: { type: flash.type, key: flash.key }, id: current.id + 1 }));
+/** 今フォーカスのある要素（body と、無いときは null） */
+function focusedElement(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
+export function ActionNoticeProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(actionNoticeReducer, INITIAL_ACTION_NOTICE_STATE);
+  const show = useCallback((notice: NoticeSpec) => {
+    dispatch({ type: "show", notice, returnFocusTo: focusedElement() });
   }, []);
-  const clear = useCallback(() => {
-    setState((current) => (current.flash === null ? current : { ...current, flash: null }));
-  }, []);
+  const clear = useCallback(() => dispatch({ type: "clear" }), []);
 
   // 移動したら消す。最初の描画の key は覚えるだけ（開発の StrictMode の2回目の実行でも、同じ key なら何もしない）
   const { key: locationKey } = useLocation();
@@ -47,13 +68,22 @@ export function ClientFlashProvider({ children }: { children: React.ReactNode })
     clear();
   }, [locationKey, clear]);
 
-  const value = useMemo<ClientFlashState>(
-    () => ({ flash: state.flash, id: state.id, show, clear }),
-    [state.flash, state.id, show, clear],
-  );
-  return <ClientFlashContext.Provider value={value}>{children}</ClientFlashContext.Provider>;
+  const value = useMemo<ActionNoticeValue>(() => ({ ...state, show, clear }), [state, show, clear]);
+  return <ActionNoticeContext.Provider value={value}>{children}</ActionNoticeContext.Provider>;
 }
 
-export function useClientFlash(): ClientFlashState {
-  return useContext(ClientFlashContext);
+export function useActionNotice(): ActionNoticeValue {
+  return useContext(ActionNoticeContext);
+}
+
+/**
+ * 閉じるボタンで閉じた後のフォーカス（R-01）。帯を出した操作の要素が画面に残っていればそこへ、無ければ本文の見出しへ（findHeading）。
+ * どちらも無ければ何もしない
+ */
+export function focusAfterClose(returnFocusTo: HTMLElement | null, findHeading: () => HTMLElement | null): void {
+  if (returnFocusTo !== null && returnFocusTo.isConnected) {
+    returnFocusTo.focus();
+    return;
+  }
+  findHeading()?.focus();
 }

@@ -15,7 +15,9 @@ const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
 const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
 const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
 const SUCCESS_COOKIE = serializeFlash({ type: "notice", key: "izakaya_plans_create_success" });
-const FAILURE_COOKIE = serializeFlash({ type: "alert", key: "izakaya_plans_create_failure" });
+// F7（specs/007-error-notices の contracts/http.md の 4）: 失敗は赤（danger。S-03 の A）。旅程表を選んでいないときだけ、欄の下に出す別のキー（S-02 の A）
+const FAILURE_COOKIE = serializeFlash({ type: "danger", key: "izakaya_plans_create_failure" });
+const PLAN_REQUIRED_COOKIE = serializeFlash({ type: "alert", key: "izakaya_plans_plan_required" });
 
 const OWN_PLAN = 3;
 const OTHER_PLAN = 4;
@@ -147,8 +149,19 @@ describe("action（R17。店の追加）", () => {
   it.each([
     ["選んでいない（空）", [["izakaya_plan[plan_id]", ""], ["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]] as [string, string][]],
     ["旅程表の欄が無い", [["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]] as [string, string][]],
-    ["店の欄が無い", [["izakaya_plan[plan_id]", String(OWN_PLAN)]] as [string, string][]],
     ["本文が空", [] as [string, string][]],
+  ])(
+    "旅程表を選んでいない（%s）: 同じ 303 /izakayas?locale=<言語> と、欄の下に出す知らせ（alert・izakaya_plans_plan_required）。行が増えない",
+    async (_name, entries) => {
+      const before = await items();
+      expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", PLAN_REQUIRED_COOKIE);
+      expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), "/izakayas?locale=en", PLAN_REQUIRED_COOKIE);
+      expect(await items()).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["店の欄が無い", [["izakaya_plan[plan_id]", String(OWN_PLAN)]] as [string, string][]],
     ["旅程表の番号の形が合わない（文字）", form("abc", LISTED_SHOP)],
     ["旅程表の番号の形が合わない（0）", form("0", LISTED_SHOP)],
     ["旅程表の番号の形が合わない（先頭の 0）", form("03", LISTED_SHOP)],
@@ -160,17 +173,17 @@ describe("action（R17。店の追加）", () => {
     ["無い店", form(OWN_PLAN, MISSING_SHOP)],
     ["非表示の店", form(OWN_PLAN, HIDDEN_SHOP)],
     ["place_id の無い店", form(OWN_PLAN, NO_PLACE_SHOP)],
-  ])("足せない（%s）: どれも同じ 303 /izakayas?locale=<言語> と知らせ（alert・izakaya_plans_create_failure）。行が増えない", async (_name, entries) => {
+  ])("足せない（%s）: どれも同じ 303 /izakayas?locale=<言語> と知らせ（danger・izakaya_plans_create_failure。区別しない。FR-004）。行が増えない", async (_name, entries) => {
     const before = await items();
     expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
     expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), "/izakayas?locale=en", FAILURE_COOKIE);
     expect(await items()).toEqual(before);
   });
 
-  it("本文が大きすぎる（1,024 バイトを超える）ときも、同じ失敗の応答。行が増えない", async () => {
+  it("本文が大きすぎる（1,024 バイトを超える）ときは、本文を読まないので旅程表の欄が無いのと同じ応答（plan_required）。行が増えない", async () => {
     const before = await items();
     const entries: [string, string][] = [...form(OWN_PLAN, LISTED_SHOP), ["izakaya_plan[note]", "x".repeat(2_000)]];
-    expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
+    expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", PLAN_REQUIRED_COOKIE);
     expect(await items()).toEqual(before);
   });
 
@@ -206,10 +219,10 @@ describe("action（R17。店の追加）", () => {
     expect(added.created_at).not.toBe("2000-01-01T00:00:00.000+00:00");
   });
 
-  it("クエリの値（plan_id・izakaya_id）は読まない", async () => {
+  it("クエリの値（plan_id・izakaya_id）は読まない（本文の旅程表の欄が無いのと同じ応答）", async () => {
     const before = await items();
     const request = new Request(`${ORIGIN}/izakaya_plans?locale=ja&plan_id=${OWN_PLAN}&izakaya_id=${LISTED_SHOP}`, { method: "POST", body: new URLSearchParams() });
-    expectRedirect(await runAction(request, USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
+    expectRedirect(await runAction(request, USER_1), "/izakayas?locale=ja", PLAN_REQUIRED_COOKIE);
     expect(await items()).toEqual(before);
   });
 });

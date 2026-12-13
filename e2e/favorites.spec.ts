@@ -8,6 +8,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { login: string; mypage: string; favorite: string; notFound: string; errorTitle: string }> = {
@@ -308,7 +309,7 @@ test.describe("JavaScript が無いとき", () => {
 
 test.describe("別のタブで外した後に外す", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 警告の知らせ（「${TEXTS[locale].notFound}」）が出て、ハートが白抜きになる`, async ({ page, context }, testInfo) => {
+    test(`${locale}: 帯に失敗の知らせ（「${TEXTS[locale].notFound}」。F7 の S-03 で赤）が出て、ハートが白抜きになる`, async ({ page, context }, testInfo) => {
       await openListAsNewUser(page, locale, testInfo);
       await heart(page, SHOP, locale).click();
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "true");
@@ -324,7 +325,7 @@ test.describe("別のタブで外した後に外す", () => {
       // 元のタブは、まだ入っているように見える。外そうとすると、見つからない
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "true");
       await heart(page, SHOP, locale).click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].notFound })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].notFound })).toBeVisible();
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "false");
       expect(placeOf(page)).toBe(listPath(locale));
     });
@@ -402,7 +403,7 @@ test.describe("お気に入りの経路", () => {
     const notFound = await api.post("/favorites/987654?locale=ja", { headers, maxRedirects: 0 });
     expect(notFound.status()).toBe(303);
     expect(notFound.headers()["location"]).toBe("/izakayas?locale=ja");
-    expect(notFound.headersArray().some((h) => h.name.toLowerCase() === "set-cookie" && h.value.startsWith("flash=alert:favorites_not_found;"))).toBe(true);
+    expect(notFound.headersArray().some((h) => h.name.toLowerCase() === "set-cookie" && h.value.startsWith("flash=danger:favorites_not_found;"))).toBe(true);
   });
 });
 

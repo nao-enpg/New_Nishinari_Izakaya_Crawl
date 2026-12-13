@@ -239,9 +239,17 @@ describe("clientAction（通信の失敗とサーバーの失敗を、画面に�
     }
   });
 
-  it("ほかの例外（TypeError・状態 500 未満のエラーの応答）は { ok: false, error: \"network\" }（投げない）", async () => {
+  // F7（specs/007-error-notices の research.md R-03、tasks.md T036）: 共通の runServerAction に替えた。
+  // 通信の失敗（TypeError）は network、中身を消した Error（本番の捕まえない例外）は server、400〜499 のエラーの応答（404 など）とリダイレクトは投げ直す
+  it("TypeError は { ok: false, error: \"network\" }、ほかの Error は { ok: false, error: \"server\" }（投げない）", async () => {
     expect(await run(async () => Promise.reject(new TypeError("Failed to fetch")))).toEqual({ ok: false, error: "network" });
-    expect(await run(async () => Promise.reject(new Error("x")))).toEqual({ ok: false, error: "network" });
-    expect(await run(async () => Promise.reject({ status: 404, statusText: "Not Found", internal: false, data: "x" }))).toEqual({ ok: false, error: "network" });
+    expect(await run(async () => Promise.reject(new Error("Unexpected Server Error")))).toEqual({ ok: false, error: "server" });
+  });
+
+  it("状態 500 未満のエラーの応答（404）とリダイレクトは、同じ値を投げ直す（React Router に任せる）", async () => {
+    const notFound = { status: 404, statusText: "Not Found", internal: false, data: "x" };
+    await expect(run(async () => Promise.reject(notFound))).rejects.toBe(notFound);
+    const redirect = new Response(null, { status: 302, headers: { Location: "/login?locale=ja" } });
+    await expect(run(async () => Promise.reject(redirect))).rejects.toBe(redirect);
   });
 });

@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f8"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -36,6 +36,14 @@
 // F8 の分だけを F8 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/008-izakaya-list-more/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f8
 //
+// F7（エラーの知らせ。specs/007-error-notices/contracts/screens.md の 7、tasks.md T053）の撮影は、テストの名前に `@f7` を付けて分けてある。
+// 合成データ（pnpm db:reset の後）と偽の Google で撮る。ログイン中の画面は新しい人。状態は e2e/helpers/f7-screens.ts（openF7State）で開く:
+// 名前のその場の編集の誤り、旅程表の作成の誤り、店の追加で旅程表を選んでいない、帯（ハートの通信の失敗・ログインが切れた）、
+// ログインの画面の「ログインが切れた」、500 のエラーページ。スマホ（390×844）だけ × ライト／ダーク × 日本語／英語。
+// 帯は画面の下に貼り付くので、帯の2つはページ全体でなく、スクロールした位置の画面（ビューポート）を撮る。
+// F7 の分だけを F7 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/007-error-notices/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f7
+//
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
@@ -46,6 +54,7 @@ import { expect, open, test, type ColorScheme, type Locale } from "./fixtures";
 import { openF3State, type F3State } from "./helpers/f3-screens";
 import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
+import { openF7State, type F7State } from "./helpers/f7-screens";
 import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
 import { uniqueGoogleSub } from "./helpers/login";
 
@@ -300,6 +309,51 @@ for (const [device, settings] of Object.entries(DEVICES)) {
       }
     });
   }
+}
+
+// ---- F7（@f7）----
+
+interface F7Scene {
+  slug: string;
+  state: F7State;
+  /** ページ全体でなく、画面（ビューポート）だけ撮る（画面の下に貼り付く帯を、スクロールした位置で撮る） */
+  viewportOnly?: boolean;
+}
+
+const F7_SCENES: readonly F7Scene[] = [
+  { slug: "profile-inline-invalid", state: "profile-inline-invalid" },
+  { slug: "plan-new-field-errors", state: "plan-new-invalid" },
+  { slug: "izakayas-plan-required", state: "izakayas-plan-required" },
+  { slug: "notice-network", state: "notice-network", viewportOnly: true },
+  { slug: "notice-session-expired", state: "notice-session-expired", viewportOnly: true },
+  { slug: "login-session-expired", state: "login-session-expired" },
+  { slug: "server-error", state: "server-error" },
+];
+
+// 幅 390 px（contracts/screens.md の 7）だけ
+for (const scene of F7_SCENES) {
+  const settings = DEVICES.phone;
+  test.describe(`phone ${scene.slug}`, () => {
+    test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+    for (const colorScheme of ["light", "dark"] as const satisfies readonly ColorScheme[]) {
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `${scene.slug}-phone-${colorScheme}-${locale}.jpg`;
+        test(`${name} @f7`, async ({ page }, testInfo) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF7State(page, scene.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+          await page.waitForLoadState("networkidle");
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({
+            path: join(OUT_DIR, name),
+            type: "jpeg",
+            quality: 70,
+            fullPage: settings.fullPage && !scene.viewportOnly,
+          });
+        });
+      }
+    }
+  });
 }
 
 // ---- F8（@f8）----

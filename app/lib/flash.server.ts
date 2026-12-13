@@ -1,14 +1,10 @@
 // フラッシュ（操作の結果の知らせ）の Cookie（specs/001-foundation/research.md R-08、contracts/http.md の Cookie、data-model.md の Flash）。
 // Cookie には「種類:文言のキー」だけを入れ、文言そのものは入れない。表示する言語は、次の画面の言語になる。
 // 知らない種類・キー・壊れた値は「なし」にする（書き換えられても、決まった文言しか出ない。署名は付けない）。
-import { messages, type Messages } from "~/i18n";
+// 種類とキーの定数と型は、ブラウザでも使うので app/lib/flash.ts に置き、ここから同じ名前で出す（F7 の T011）。
+import { FLASH_MESSAGE_KEYS, FLASH_TYPES, type FlashKey, type FlashType } from "./flash";
 
-export const FLASH_TYPES = ["success", "danger", "notice", "alert"] as const;
-export type FlashType = (typeof FLASH_TYPES)[number];
-
-/** 辞書の flash.messages の下のキー（F1 では空。使う機能（F3 以降）が足す） */
-export type FlashKey = keyof Messages["flash"]["messages"] & string;
-export const FLASH_MESSAGE_KEYS = Object.keys(messages.ja.flash.messages) as FlashKey[];
+export { FLASH_MESSAGE_KEYS, FLASH_TYPES, type FlashKey, type FlashType };
 
 export interface Flash<K extends string = FlashKey> {
   type: FlashType;

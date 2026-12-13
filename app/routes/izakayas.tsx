@@ -8,6 +8,7 @@
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
 // - 旅程表の追加（F5 US2。差分台帳 C-024）: ログイン中で loader の plans が1つ以上あり、カードが1件以上あるときだけ、共有のフォーム（AddToPlanForm。プルダウン1つ）を
 //   地図の後・カードの並びの直前に1つ置き、各カードのハートの後に「追加」（AddToPlanButton。form 属性で共有のフォームに結ぶ。見出しの id を IzakayaCard から受ける）を置く
+//   旅程表を選んでいないときの理由は、旅程表を選ぶ欄の下に出す（root の loader のフラッシュが izakaya_plans_plan_required なら、その id を AddToPlanForm に渡す。F7 の S-02 の A）
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
@@ -18,7 +19,7 @@
 //   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
-//   失敗は useClientFlash の警告（geolocation_unsupported・geolocation_failed）。ページは移らない
+//   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
 // - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
 //   近い10件でないとき、カードは条件に合う店（loader の shops。全店）の表示順の先頭から、URL の shown（parseShown。loader では読まない）までに切る。
 //   カードの並びの直後に件数の文とボタン（IzakayaListMore。listMoreState に従う）。近い10件のときは出さない。
@@ -30,10 +31,12 @@
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
+import { Form, Link, useLocation, useNavigate, useRouteLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
+import type { loader as rootLoader } from "~/root";
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaListMore } from "~/components/izakaya-list-more";
@@ -42,7 +45,7 @@ import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
@@ -100,7 +103,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
   const location = useLocation();
   const navigate = useNavigate();
-  const { show } = useClientFlash();
+  const { show, clear } = useActionNotice();
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
@@ -130,6 +133,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
   function showNearby() {
     if (locating) return;
+    // 帯を出す操作の始めに、前の知らせを消す（specs/007-error-notices の research.md R-01）
+    clear();
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
@@ -155,6 +160,9 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
   // 旅程表に足せるのは、ログイン中で自分の旅程表があり、出しているカードが1件以上あるとき
   const showAddToPlan = isLoggedIn && plans.length > 0 && visibleShops.length > 0;
+  // 店の追加で旅程表を選んでいなかった（JavaScript が無いときのサーバーの 303 の後）: 理由は旅程表を選ぶ欄の下に出す（F7 の S-02 の A。ヘッダーの下には出さない）
+  const rootFlash = useRouteLoaderData<typeof rootLoader>("root")?.flash ?? null;
+  const planRequiredFlashId = rootFlash?.key === "izakaya_plans_plan_required" ? rootFlash.id : null;
 
   // 地図のピン。配列が替わるとピンを立て直すので、結果が変わったときだけ作り直す。
   // 近い10件でないときは、出す件数によらず全店（shops だけに頼る。押しても同じ配列）。近い10件のときは、その10件
@@ -206,6 +214,14 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
+      {/* ハートの送り先の経路（clientAction がある）を、動き出した後に先に読む（ログイン中だけ。最初の送信で通信が切れても帯で知らせるため。
+          specs/007-error-notices の research.md R-03、tasks.md T039）。解除の番号は経路の形のためだけ（送らない） */}
+      {isLoggedIn && (
+        <>
+          <ActionRoutePreload action={`/favorites?izakaya_id=1&locale=${locale}`} method="post" routeId="routes/favorites" />
+          <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
+        </>
+      )}
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <Disclosure testId="name-search" label={t.izakayas.index.search_by_name} hideLabel={t.izakayas.index.hide_search_by_name}>
           {/* key を今の語にして、語が変わったら作り直す（「検索解除」で入力欄が空になる） */}
@@ -257,7 +273,12 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => setMapOpen((open) => !open)}>
+        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => {
+            // 地図を開くときは、前の帯の知らせを消す（読み込みの失敗は地図の部品が帯に出す。R-01）
+            if (!mapOpen) clear();
+            setMapOpen(!mapOpen);
+          }}
+        >
           {mapOpen ? t.izakayas.index.hide_map : t.izakayas.index.show_map}
         </Button>
         <Button type="button" variant="outline" size="lg" disabled={!hydrated} aria-busy={locating ? "true" : undefined} onClick={showNearby}>
@@ -276,7 +297,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
       {/* 旅程表を選ぶ共有のフォーム（F5 US2）。各カードの「追加」が form 属性でこのフォームに結ぶ */}
-      {showAddToPlan && <AddToPlanForm formId={addToPlanFormId} plans={plans} />}
+      {showAddToPlan && <AddToPlanForm formId={addToPlanFormId} plans={plans} planRequiredFlashId={planRequiredFlashId} />}
 
       {visibleShops.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

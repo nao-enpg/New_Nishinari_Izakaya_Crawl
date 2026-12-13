@@ -51,6 +51,8 @@ export const ja = {
     profile: "プロフィール",
     edit_name: "名前を編集",
     name_label: "名前",
+    // 名前の欄の下の決まりの説明（JavaScript が無いとき。F7 の research.md R-09。案。関門2で Nao が承認する）
+    name_hint: "必須・50 文字まで",
     show: {
       favorite_izakaya: "お気に入り居酒屋",
       plan_list: "作成した旅程表",
@@ -162,9 +164,16 @@ export const ja = {
       title: "ページが見つかりません",
       body: "お探しのページは、移動または削除されたか、URL が間違っている可能性があります。",
     },
+    // 本文は、画面の下の帯のサーバーの失敗の文（flash.messages.action_server_failure）と同じ形（F7 の R-11。案。関門2で Nao が承認する）
     server_error: {
       title: "エラーが発生しました",
-      body: "申し訳ありません。サーバーで問題が起きました。しばらくしてから、もう一度お試しください。",
+      body: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
+    },
+    // ブラウザの中で画面を移るときに通信が切れた（F7 の R-11。状態コードの数字は出さない。案。関門2で Nao が承認する）。
+    // 本文は、帯の通信の失敗の文（flash.messages.action_network_failure）と同じ
+    network_error: {
+      title: "ページを開けませんでした",
+      body: "通信がつながりませんでした。電波の良い所で、もう一度お試しください。",
     },
     back_to_top: "トップへ戻る",
   },
@@ -179,10 +188,8 @@ export const ja = {
     // 操作ごとの文言。使う機能（F3 以降）が足す。キーは現行の訳語のキーの `.` を `_` に替えた名前（F3 の data-model.md の 4）
     messages: {
       oauth_login_success: "Googleアカウントでログインしました",
-      oauth_login_failure: "Googleアカウントでのログインに失敗しました",
       user_sessions_logout_success: "ログアウトしました",
       profiles_update_success: "プロフィールを更新しました",
-      profiles_update_danger: "プロフィールの更新に失敗しました",
       favorites_not_found: "お気に入りが見つかりませんでした",
       geolocation_unsupported: "このブラウザは位置情報に対応していません",
       geolocation_failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
@@ -190,12 +197,40 @@ export const ja = {
       plans_update_success: "更新しました",
       plans_destroy_success: "削除しました",
       plans_public_false: "この旅程表は非公開です",
-      plans_create_danger: "旅程表を作成できませんでした。",
-      plans_update_danger: "旅程表を更新できませんでした。",
       plans_reorder_danger: "並び順を保存できませんでした。元の順に戻しました。",
       izakaya_plans_create_success: "旅程表に追加しました。",
       izakaya_plans_create_failure: "追加に失敗しました。",
+      // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
+      izakaya_plans_plan_required: "追加する旅程表を選んでください。",
       izakaya_plans_destroy_success: "旅程表から削除しました。",
+      // F7 の帯の知らせ（specs/007-error-notices の data-model.md の 5。案。関門2で Nao が承認する）
+      action_network_failure: "通信がつながりませんでした。電波の良い所で、もう一度お試しください。",
+      action_server_failure: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
+      session_expired: "ログインが切れました。もう一度ログインしてください。",
+      plans_reorder_conflict: "ほかの画面で並び順が変わっていたため、今の並び順を表示しました。",
+      map_load_failure: "地図を読み込めませんでした。",
     },
+  },
+  // 欄の下の理由（F7。specs/007-error-notices の data-model.md の 3・5。案。関門2で Nao が承認する）。
+  // fieldErrorKey（app/lib/field-errors.ts）が返すキーで引く。`{max}` は上限の数（fillMessage で埋める）
+  field_errors: {
+    name_blank: "名前を入力してください",
+    name_too_long: "名前は {max} 文字までです",
+    plan_name_blank: "旅程タイトルを入力してください",
+    plan_name_too_long: "旅程タイトルは {max} 文字までです",
+    plan_description_too_long: "旅程の説明は {max} 文字までです",
+    contact_email_blank: "メールアドレスを入力してください",
+    contact_message_blank: "お問い合わせ内容を入力してください",
+  },
+  // 残りの文字数（F7。research.md R-09。案）。`{n}`・`{max}` は fillMessage で埋める
+  char_count: {
+    remaining: "残り {n} 文字",
+    over: "{n} 文字多いです",
+    limit_reached: "{max} 文字までです",
+  },
+  // 画面の下の帯（F7。research.md R-01・R-05。案）
+  action_notice: {
+    close: "閉じる",
+    login: "ログイン",
   },
 } as const;

@@ -4,8 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { FlashArea } from "../app/components/flash-area";
 import { FlashMessage } from "../app/components/flash-message";
-import { clearFlashCookie, consumeFlash, FLASH_TYPES, readFlash, serializeFlash } from "../app/lib/flash.server";
+import { FIELD_FLASH_KEYS } from "../app/lib/flash";
+import { clearFlashCookie, consumeFlash, FLASH_MESSAGE_KEYS, FLASH_TYPES, readFlash, serializeFlash } from "../app/lib/flash.server";
 
 // テストでは任意のキーを許す（F1 の辞書の flash.messages は空）
 const KEYS = ["logout", "login"] as const;
@@ -119,5 +121,33 @@ describe("表示（FR-003・FR-034。色だけに頼らない）", () => {
     const en = renderFlash("danger", "en");
     expect(ja).toContain("テストの文言");
     expect(ja).not.toBe(en);
+  });
+});
+
+// 欄の下に出す Cookie のフラッシュ（specs/007-error-notices の research.md S-02 の A・R-08、contracts/http.md の 4、contracts/screens.md の 1、tasks.md T018・T024）
+describe("欄の下に出すフラッシュ（FIELD_FLASH_KEYS）", () => {
+  it("izakaya_plans_plan_required は、欄の下に出すキー。本番の許すキーにあり、Cookie から読める", () => {
+    expect(FIELD_FLASH_KEYS).toEqual(["izakaya_plans_plan_required"]);
+    expect(FLASH_MESSAGE_KEYS).toContain("izakaya_plans_plan_required");
+    expect(readFlash("flash=alert:izakaya_plans_plan_required", FLASH_MESSAGE_KEYS)).toEqual({ type: "alert", key: "izakaya_plans_plan_required" });
+  });
+
+  function renderArea(serverFlash: Parameters<typeof FlashArea>[0]["serverFlash"], locale = "ja"): string {
+    return renderToStaticMarkup(
+      <MemoryRouter initialEntries={[`/?locale=${locale}`]}>
+        <FlashArea serverFlash={serverFlash} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("ヘッダーの下の知らせ（FlashArea）は、欄の下に出すキーを出さない", () => {
+    expect(renderArea({ type: "alert", key: "izakaya_plans_plan_required", id: "x" })).toBe("");
+  });
+
+  it("ほかのキーは今どおり出す（知らせが無ければ何も出さない）", () => {
+    const html = renderArea({ type: "danger", key: "izakaya_plans_create_failure", id: "x" });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("追加に失敗しました。");
+    expect(renderArea(null)).toBe("");
   });
 });

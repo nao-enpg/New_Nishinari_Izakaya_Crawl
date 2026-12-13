@@ -6,8 +6,10 @@
 //     { result: "success", googleSub, name? } → 結果は credential（endpoint /__e2e/login、本文 { googleSub, name?, marker }）
 //     { result: "bad_token" }                  → 結果は credential（endpoint /auth/session、本文 { idToken: JWT の形をしない値 }。malformed の 401）
 //     { result: "cancel" }                     → 結果は none（何もしない）
-//     { result: "sdk_error" }                  → 結果は error（失敗の知らせ）
-//     読めない・無い指示                        → 結果は error
+//     { result: "sdk_error" }                  → 結果は error（network は偽。サーバーの失敗の知らせ）
+//     { result: "network_error" }              → 結果は error（network は真。本物の auth/network-request-failed にあたる。通信の失敗の知らせ。
+//                                                specs/007-error-notices の research.md R-10、tasks.md T045）
+//     読めない・無い指示                        → 結果は error（network は偽）
 // - 目印の値は、実行時に使う（本文の marker に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
 //   scripts/check-build-artifacts.ts と app/routes/e2e-login.ts の同じ値と、文字のまま合わせる（共有のモジュールにしない）。
 // - POST は共有の流れが行い、ここは fetch しない。ID・名前を console に出さない。
@@ -19,12 +21,15 @@ const E2E_TEST_LOGIN_MARKER = "e2e-test-login-marker-f479742e20e8901a";
 
 const INSTRUCTION_KEY = "e2e.login";
 
+/** 通信の失敗でない error（sdk_error・読めない指示） */
+const SERVER_ERROR: LoginResult = { kind: "error", network: false };
+
 /** getResult の戻り値（本物の LoginResult と同じ形。本文だけが、テスト用ログインの形も取れる） */
 export type LoginResult =
   | { kind: "credential"; endpoint: string; body: Record<string, unknown> }
   | { kind: "none" }
   | { kind: "cancelled" }
-  | { kind: "error" };
+  | { kind: "error"; network: boolean };
 
 /** 共有の流れが使う、この部品の3つの関数 */
 export interface FirebaseClientApi {
@@ -43,16 +48,16 @@ export async function getResult(_config: FirebaseBrowserConfig): Promise<LoginRe
   let value: unknown;
   try {
     const raw = window.localStorage.getItem(INSTRUCTION_KEY);
-    if (raw === null) return { kind: "error" };
+    if (raw === null) return SERVER_ERROR;
     value = JSON.parse(raw);
   } catch {
-    return { kind: "error" };
+    return SERVER_ERROR;
   }
-  if (typeof value !== "object" || value === null) return { kind: "error" };
+  if (typeof value !== "object" || value === null) return SERVER_ERROR;
   const { result, googleSub, name } = value as Record<string, unknown>;
   switch (result) {
     case "success": {
-      if (typeof googleSub !== "string") return { kind: "error" };
+      if (typeof googleSub !== "string") return SERVER_ERROR;
       const body: Record<string, unknown> = { googleSub, marker: E2E_TEST_LOGIN_MARKER };
       if (typeof name === "string") body.name = name;
       return { kind: "credential", endpoint: "/__e2e/login", body };
@@ -62,9 +67,11 @@ export async function getResult(_config: FirebaseBrowserConfig): Promise<LoginRe
       return { kind: "credential", endpoint: "/auth/session", body: { idToken: "e2e-not-a-jwt" } };
     case "cancel":
       return { kind: "none" };
+    case "network_error":
+      return { kind: "error", network: true };
     default:
       // sdk_error と、知らない指示
-      return { kind: "error" };
+      return SERVER_ERROR;
   }
 }
 

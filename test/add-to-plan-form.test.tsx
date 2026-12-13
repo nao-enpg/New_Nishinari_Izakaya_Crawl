@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AddToPlanButton, AddToPlanForm } from "../app/components/add-to-plan-form";
+import { AddToPlanButton, AddToPlanForm, nextPlanRequired } from "../app/components/add-to-plan-form";
 import { IzakayaCard } from "../app/components/izakaya-card";
+import { messages } from "../app/i18n";
 
 function render(url: string, node: React.ReactNode): string {
   return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{node}</MemoryRouter>);
@@ -109,5 +110,59 @@ describe("AddToPlanButton（カードの「追加」）", () => {
     const html = render("/izakayas?locale=en", <AddToPlanButton formId=":f:" izakayaId={7} headingId=":h:" />);
     expect(html).toContain(">Add<");
     expect(html).toContain('form=":f:"');
+  });
+});
+
+// 旅程表を選んでいないときの欄の下の理由（specs/007-error-notices の research.md R-08・S-02 の A、contracts/screens.md の 3、tasks.md T019・T024）。
+// workerd には DOM が無いので、押したとき・選んだときの決まりは純粋な関数（nextPlanRequired）で、欄の下の理由・aria-invalid・autofocus はサーバーの描画で確かめる。
+// 押したときに送らないこととフォーカスが移ることは E2E（e2e/error-notices.spec.ts）で確かめる
+describe("旅程表を選んでいないとき（欄の下の理由）", () => {
+  const PLAN_REQUIRED_JA = messages.ja.flash.messages.izakaya_plans_plan_required;
+  const PLAN_REQUIRED_EN = messages.en.flash.messages.izakaya_plans_plan_required;
+
+  it("「追加」を押したとき: 旅程表が空なら理由を出す（送らない）。選んでいれば出さない（送る）", () => {
+    expect(nextPlanRequired(false, { type: "submit", planId: "" })).toBe(true);
+    expect(nextPlanRequired(true, { type: "submit", planId: "" })).toBe(true);
+    expect(nextPlanRequired(false, { type: "submit", planId: "9" })).toBe(false);
+    expect(nextPlanRequired(true, { type: "submit", planId: "9" })).toBe(false);
+  });
+
+  it("欄で選んだとき: 旅程表を選べば理由が消える。空に戻しても、理由が無ければ出さない（押すまで待つ）", () => {
+    expect(nextPlanRequired(true, { type: "change", planId: "9" })).toBe(false);
+    expect(nextPlanRequired(true, { type: "change", planId: "" })).toBe(true);
+    expect(nextPlanRequired(false, { type: "change", planId: "" })).toBe(false);
+    expect(nextPlanRequired(false, { type: "change", planId: "4" })).toBe(false);
+  });
+
+  it("理由が無いとき: 欄に aria-invalid・aria-describedby・autofocus を付けず、理由も出さない", () => {
+    const html = render("/izakayas?locale=ja", <AddToPlanForm formId=":f:" plans={PLANS} />);
+    // 属性で確かめる（class の aria-invalid: の形〈欄の枠の色〉は数えない）
+    expect(html).not.toContain('aria-invalid="');
+    expect(html).not.toContain('aria-describedby="');
+    expect(html).not.toContain('autofocus="');
+    expect(html).not.toContain(PLAN_REQUIRED_JA);
+  });
+
+  it("サーバーから izakaya_plans_plan_required が来たとき: 欄の下に理由（印つき）、欄に aria-invalid と、理由を指す aria-describedby と autofocus", () => {
+    const html = render("/izakayas?locale=ja", <AddToPlanForm formId=":f:" plans={PLANS} planRequiredFlashId="flash-1" />);
+    const select = /<select[^>]*>/.exec(html)![0];
+    expect(select).toContain('aria-invalid="true"');
+    expect(select).toContain('autofocus=""');
+    const describedBy = /aria-describedby="([^"]*)"/.exec(select)![1]!;
+    expect(describedBy.split(" ")).toHaveLength(1);
+    // 理由の文は、欄の後（select の後）に、指された id で出る。印（△）は読み上げない
+    const after = html.slice(html.indexOf("</select>"));
+    const reason = new RegExp(`<p id="${describedBy.replace(/[:]/g, "\\$&")}"[^>]*>(.*?)</p>`).exec(after);
+    expect(reason).not.toBeNull();
+    expect(reason![1]).toContain(PLAN_REQUIRED_JA);
+    expect(reason![1]).toMatch(/<svg\b[^>]*aria-hidden="true"/);
+    // 役割（role）は付けない（フォーカスで欄の説明として読む）
+    expect(html).not.toContain("role=");
+  });
+
+  it("英語の画面は英語の理由", () => {
+    const html = render("/izakayas?locale=en", <AddToPlanForm formId=":f:" plans={PLANS} planRequiredFlashId="flash-1" />);
+    expect(html).toContain(PLAN_REQUIRED_EN);
+    expect(PLAN_REQUIRED_EN).not.toBe(PLAN_REQUIRED_JA);
   });
 });
