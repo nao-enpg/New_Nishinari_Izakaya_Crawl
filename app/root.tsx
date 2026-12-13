@@ -1,6 +1,6 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
 // - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）
-// - ErrorBoundary: エラーページ（404・500）
+// - ErrorBoundary: エラーページ（404・500。ブラウザの中で画面を移るときの通信の失敗は通信の文。F7 の R-11）
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
 // - loader: オリジン・測定 ID・フラッシュ・ログイン中か・Firebase の設定（ログインしていない環境だけ）（data-model.md の RootLoaderData。秘密の値と名前は返さない）
@@ -14,7 +14,6 @@
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
 import { useEffect, useRef } from "react";
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -29,7 +28,7 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 import { Analytics, GaScripts } from "~/components/analytics";
-import { ErrorPage } from "~/components/error-page";
+import { RouteErrorPage } from "~/components/error-page";
 import { ActionNoticeBar } from "~/components/action-notice-bar";
 import { FlashArea } from "~/components/flash-area";
 import { SiteHeader } from "~/components/site-header";
@@ -186,7 +185,9 @@ export default function App() {
 }
 
 // エラーページ（FR-017、research.md R-11）。Layout（ヘッダーなど）の中に、表示中の言語で出す。
-// 状態コードだけを使い、失敗の詳細は出さない（本番のビルドでは、React Router もブラウザに詳細を送らない）
+// 状態コードだけを使い、失敗の詳細は出さない（本番のビルドでは、React Router もブラウザに詳細を送らない）。
+// ブラウザの中で画面を移るときに通信が切れたときは、状態コードの数字を出さず通信の文（specs/007-error-notices の research.md R-11、tasks.md T047）。
+// サーバーの描画は今のまま状態コードで決める（RouteErrorPage）
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  return <ErrorPage status={isRouteErrorResponse(error) ? error.status : 500} />;
+  return <RouteErrorPage error={error} />;
 }

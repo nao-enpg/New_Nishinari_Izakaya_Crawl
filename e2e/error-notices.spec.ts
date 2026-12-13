@@ -989,3 +989,122 @@ test.describe("ログインが切れた（US2）", () => {
     await expect(page.getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.sessionExpired })).toHaveCount(0);
   });
 });
+
+// =================================================================================================
+// US5: エラーページ（specs/007-error-notices の spec.md の US5・FR-010、contracts/screens.md の 6、research.md R-11、tasks.md T048）
+// - 500 のエラーページ（/__e2e/server-error）: 今の形（状態コードの数字・見出し・本文・トップへのリンク）で、本文は帯のサーバーの失敗の文と同じ
+// - ブラウザの中で画面を移るときに通信が切れた: 状態コードの数字を出さず、通信の文（errors.network_error.*）とトップへのリンク
+//   - 居酒屋一覧の店名の検索（同じ経路への GET の移動。経路の情報と経路の JavaScript は読み済みなので、loader のデータ〈/izakayas.data〉の取得が
+//     TypeError（Failed to fetch）で失敗し、root の ErrorBoundary に届く）
+//   - 店名のリンク（詳細）: React Router は、まだ読んでいない経路の JavaScript の読み込みに失敗すると、ページを読み直す（routeModules.js の
+//     loadRouteModule。通信が切れていればブラウザの「接続できません」の画面になり、このアプリのエラーページは出ない）。経路の情報（/__manifest）の
+//     取得の失敗は ErrorBoundary に届くが、店名のリンクは data-discover で動き出した後に先に取られる。そのため、通信があるうちに一度詳細を開いて戻り
+//     （詳細の経路の JavaScript を読み済みにする）、別の店の URL の経路の情報が届いたのを待ってから通信を切り、その店のリンクを押す。
+//     loader のデータ〈/izakayas/<番号>.data〉の取得が TypeError で失敗する
+//   - 「次の10件」は loader を呼ばないので使わない（tasks.md の M5）
+// =================================================================================================
+
+const US5_TEXTS: Record<Locale, { serverTitle: string; networkTitle: string; notFoundTitle: string; back: string; searchByName: string; search: string; home: string }> = {
+  ja: {
+    serverTitle: "エラーが発生しました",
+    networkTitle: "ページを開けませんでした",
+    notFoundTitle: "ページが見つかりません",
+    back: "トップへ戻る",
+    searchByName: "店名で検索する",
+    search: "検索",
+    home: "Welcome to DEEP OSAKA",
+  },
+  en: {
+    serverTitle: "Something went wrong",
+    networkTitle: "Could not open the page",
+    notFoundTitle: "Page not found",
+    back: "Back to top",
+    searchByName: "Search by Name",
+    search: "Search",
+    home: "Welcome to DEEP OSAKA",
+  },
+};
+
+/** 通信の失敗のエラーページ: 状態コードの数字が無く、見出しと本文は通信の文、言語を保ってトップへのリンク。500・404 の見出しは無い */
+async function expectNetworkErrorPage(page: Page, locale: Locale): Promise<void> {
+  const t = US5_TEXTS[locale];
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.networkTitle);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(main(page)).toContainText(ACTION_NOTICE_TEXTS[locale].network);
+  await expect(main(page)).not.toContainText(/\d/);
+  for (const title of [t.serverTitle, t.notFoundTitle]) await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
+  await expect(main(page).getByRole("link", { name: t.back, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);
+}
+
+/** 通信を戻して「トップへ戻る」を押すと、トップに移る */
+async function backToTopAfterReconnect(page: Page, locale: Locale): Promise<void> {
+  await page.context().setOffline(false);
+  await main(page).getByRole("link", { name: US5_TEXTS[locale].back, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/\\?locale=${locale}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(US5_TEXTS[locale].home);
+}
+
+test.describe("エラーページ（US5）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 500 のエラーページは、状態コードの数字と見出し、本文は帯のサーバーの失敗の文、トップへのリンク`, async ({ page }) => {
+      const t = US5_TEXTS[locale];
+      const response = await open(page, "/__e2e/server-error", { locale });
+      expect(response?.status()).toBe(500);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.serverTitle);
+      await expect(main(page).getByText("500", { exact: true })).toBeVisible();
+      await expect(main(page)).toContainText(ACTION_NOTICE_TEXTS[locale].server);
+      await expect(page.getByRole("heading", { name: t.networkTitle, exact: true })).toHaveCount(0);
+      await expect(main(page).getByRole("link", { name: t.back, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);
+    });
+
+    test(`${locale}: 居酒屋一覧で画面が動き出した後に通信を切って店名の検索を送ると、状態コードの数字の無い通信のエラーページ。通信を戻すとトップへ戻れる`, async ({ page }) => {
+      const t = US5_TEXTS[locale];
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+      const details = page.getByTestId("name-search");
+      if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+      await details.getByRole("textbox", { name: t.searchByName }).fill("合成の検索語");
+
+      await page.context().setOffline(true);
+      try {
+        await details.getByRole("button", { name: t.search, exact: true }).click();
+        await expectNetworkErrorPage(page, locale);
+      } finally {
+        await page.context().setOffline(false);
+      }
+      await backToTopAfterReconnect(page, locale);
+    });
+
+    test(`${locale}: 居酒屋一覧で画面が動き出した後に通信を切って店名のリンクを押すと、状態コードの数字の無い通信のエラーページ`, async ({ page }) => {
+      const shopLinks = () => main(page).getByRole("article").getByRole("heading", { level: 2 }).getByRole("link");
+      const firstLink = () => main(page).getByRole("article").getByRole("heading", { level: 2 }).getByRole("link", { name: shopName, exact: true });
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+
+      // 通信があるうちに一度詳細を開いて戻る（詳細の経路の JavaScript を読み済みにする。上の説明）
+      await firstLink().click();
+      await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${SHOP}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(shopName);
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+      await expect(firstLink()).toBeVisible();
+
+      // 通信を切ってから押すのは、まだ開いていない別の店（ブラウザの HTTP のキャッシュに頼らないため）。その URL の経路の情報が届くのを待つ
+      const otherLink = shopLinks().filter({ hasNotText: shopName }).first();
+      const otherPath = new URL((await otherLink.getAttribute("href"))!, "http://e2e.invalid").pathname;
+      expect(otherPath).toMatch(/^\/izakayas\/\d+$/);
+      await waitForDiscovered(page, otherPath);
+
+      await page.context().setOffline(true);
+      try {
+        await otherLink.click();
+        await expect(page).toHaveURL((url) => url.pathname === otherPath);
+        await expectNetworkErrorPage(page, locale);
+      } finally {
+        await page.context().setOffline(false);
+      }
+      await backToTopAfterReconnect(page, locale);
+    });
+  }
+});

@@ -154,7 +154,11 @@ export const en = {
     },
     server_error: {
       title: "Something went wrong",
-      body: "Sorry, a problem occurred on the server. Please try again later.",
+      body: "A problem occurred on the server. Please wait a moment and try again.",
+    },
+    network_error: {
+      title: "Could not open the page",
+      body: "Could not connect. Please try again where the signal is better.",
     },
     back_to_top: "Back to top",
   },
