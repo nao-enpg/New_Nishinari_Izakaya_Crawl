@@ -26,14 +26,24 @@ export type ActionRoutePreloadProps = {
   method: HTMLFormMethod;
   /** 経路の情報で当たったときに読む経路の ID（app/routes.ts のファイル名から React Router が付ける。例 `routes/izakaya-plan-reorder`） */
   routeId: string;
+  /**
+   * 経路の情報だけを先に取る、ほかの送り先（番号の入った経路。例 ほかの店の行の並べ替え）。React Router は、番号の入った経路への送信のたびに、
+   * まだ取っていない URL の経路の情報（/__manifest）を取りに行く（fog of war）ので、通信が切れた後の最初の送信がエラーページにならないように、見えない <Form> で先に取る
+   */
+  discoverActions?: readonly string[];
 };
 
-export function ActionRoutePreload({ action, method, routeId }: ActionRoutePreloadProps) {
+export function ActionRoutePreload({ action, method, routeId, discoverActions = [] }: ActionRoutePreloadProps) {
   const hydrated = useHydrated();
   if (!hydrated) return null;
   return createPortal(
     <>
       <Form method={method} action={action} hidden aria-hidden="true" />
+      {discoverActions
+        .filter((other) => other !== action)
+        .map((other) => (
+          <Form key={other} method={method} action={other} hidden aria-hidden="true" />
+        ))}
       <RoutePreloadLinks page={action} routeId={routeId} />
     </>,
     document.body,

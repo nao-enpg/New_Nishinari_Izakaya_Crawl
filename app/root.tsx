@@ -42,6 +42,7 @@ import { getBrowserFirebaseConfig, getGaMeasurementId } from "~/lib/env.server";
 import { flashContext } from "~/lib/flash-context";
 import { flashMiddleware } from "~/lib/flash-middleware.server";
 import { buildMeta } from "~/lib/meta";
+import { isFailedActionResult } from "~/lib/action-failure";
 import { isReorderSubmission } from "~/lib/plans/rules";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
@@ -67,9 +68,11 @@ export function loader({ request, context }: Route.LoaderArgs) {
  * お気に入りの送信（formAction が /favorites で始まる。登録・解除）の後は、root の loader を呼び直さない（ハートの表示は応答で決まるので、要求1回分の CPU を省く。
  * specs/004-izakaya の research.md R-09）。ほかは React Router の既定のまま
  */
-export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (formAction?.startsWith("/favorites")) return false;
   if (isReorderSubmission(formMethod, formAction)) return false;
+  // 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03）
+  if (isFailedActionResult(actionResult)) return false;
   return defaultShouldRevalidate;
 }
 

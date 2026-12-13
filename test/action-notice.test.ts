@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ActionFailure } from "../app/lib/action-failure";
-import { noticeKeyFor, type ActionOperation, type NoticeSpec } from "../app/lib/action-notice";
+import { noticeForActionResult, noticeKeyFor, type ActionOperation, type NoticeSpec } from "../app/lib/action-notice";
 
 const OPERATIONS: ActionOperation[] = [
   "favorite_add",
@@ -131,5 +131,38 @@ describe("決まり（FR-004・S-03）", () => {
         if (spec !== null) expect(spec.type, `${operation} × ${failure}`).toBe("danger");
       }
     }
+  });
+});
+
+// 送った結果（fetcher.data）から帯の知らせを決める（tasks.md T032・T037。部品が使う）。
+// 結果の error が失敗の種類（ActionFailure）のときだけ noticeKeyFor に渡す。成功・422（error が invalid_name など）・値が無いときは null
+describe("noticeForActionResult", () => {
+  it("clientAction の { ok: false, error } は、noticeKeyFor の値", () => {
+    for (const operation of OPERATIONS) {
+      for (const error of ["network", "server"] as const) {
+        expect(noticeForActionResult(operation, { ok: false, error }), `${operation} ${error}`).toEqual(EXPECTED[operation][error]);
+      }
+    }
+  });
+
+  it("お気に入りと名前の 401 は、ログインが切れた（ログインのリンク付き）", () => {
+    expect(noticeForActionResult("favorite_add", { favoriteId: null, error: "unauthenticated" })).toEqual(SESSION_EXPIRED);
+    expect(noticeForActionResult("favorite_remove", { favoriteId: null, error: "unauthenticated" })).toEqual(SESSION_EXPIRED);
+    expect(noticeForActionResult("profile_inline", { error: "unauthenticated" })).toEqual(SESSION_EXPIRED);
+  });
+
+  it("並べ替えの失敗の値（401・404・400・409）は、noticeKeyFor の値", () => {
+    for (const error of ["unauthenticated", "not_found", "invalid", "conflict"] as const) {
+      expect(noticeForActionResult("reorder", { ok: false, error }), error).toEqual(EXPECTED.reorder[error]);
+    }
+  });
+
+  it("成功・422・見つからない解除の値・値が無いときは null", () => {
+    expect(noticeForActionResult("reorder", { ok: true })).toBeNull();
+    expect(noticeForActionResult("profile_inline", { ok: true })).toBeNull();
+    expect(noticeForActionResult("profile_inline", { error: "invalid_name", reason: "blank", name: "" })).toBeNull();
+    expect(noticeForActionResult("favorite_add", { favoriteId: 5 })).toBeNull();
+    expect(noticeForActionResult("favorite_remove", { favoriteId: null, notFound: true })).toBeNull();
+    for (const value of [undefined, null, "network", 1]) expect(noticeForActionResult("plan_create", value)).toBeNull();
   });
 });

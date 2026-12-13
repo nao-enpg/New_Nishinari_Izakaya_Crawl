@@ -3,7 +3,7 @@
 import { RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { requireUser } from "../app/lib/auth/require-user.server";
+import { loginRedirect, requireUser, shouldExplainLogin } from "../app/lib/auth/require-user.server";
 import { userContext } from "../app/lib/auth/user-context";
 
 const ORIGIN = "https://example.com";
@@ -129,5 +129,54 @@ describe("戻り先を受け付けないとき（return_to を付けない）", 
     expect(guest("/profile", "POST", "/profile?locale=en#top").headers.get("Location")).toBe(
       "/login?locale=ja&return_to=%2Fprofile%3Flocale%3Den",
     );
+  });
+});
+
+// 「ログインが切れた」の理由（specs/007-error-notices の research.md R-04、contracts/http.md の 1、tasks.md T027）。
+// 状態を変える要求（POST・PATCH・PUT・DELETE）でログインしていなかったときだけ、302 に Cookie のフラッシュ alert:session_expired を付ける。
+// GET・HEAD（ブックマークからマイページを開いた、など）には付けない（初めからログインしていない人に「切れた」と言わない）
+const SESSION_EXPIRED_COOKIE = "flash=alert:session_expired; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=60";
+
+describe("shouldExplainLogin（ログインが切れた理由を出すか）", () => {
+  it.each(["POST", "PATCH", "PUT", "DELETE", "post", "delete"])("%s は真", (method) => {
+    expect(shouldExplainLogin(method)).toBe(true);
+  });
+
+  it.each(["GET", "HEAD", "get", "head"])("%s は偽", (method) => {
+    expect(shouldExplainLogin(method)).toBe(false);
+  });
+});
+
+describe("loginRedirect の Set-Cookie（F7）", () => {
+  it.each(["POST", "PATCH", "PUT", "DELETE"])("%s の未ログイン: 302 に flash=alert:session_expired を1つ付ける。戻り先は今のまま", (method) => {
+    const response = guest("/profile?locale=en", method, "/profile?locale=en");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/login?locale=en&return_to=%2Fprofile%3Flocale%3Den");
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  });
+
+  it.each(["GET", "HEAD"])("%s の未ログイン: Set-Cookie を付けない", (method) => {
+    const response = guest("/profile?locale=en", method);
+    expect(response.status).toBe(302);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("画面のデータの要求（.data）の POST も同じ（戻り先は呼ぶ側が渡した画面の URL）", () => {
+    const response = guest("/favorites.data?izakaya_id=2&locale=ja", "POST", "/izakayas?locale=ja");
+    expect(response.headers.get("Location")).toBe("/login?locale=ja&return_to=%2Fizakayas%3Flocale%3Dja");
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  });
+
+  it("戻り先を受け付けないとき（return_to なし）も、状態を変える要求なら付ける", () => {
+    const response = guest("/profile?locale=ja", "POST", "https://evil.example/");
+    expect(response.headers.get("Location")).toBe("/login?locale=ja");
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  });
+
+  it("loginRedirect を直接呼んでも同じ（名前の更新で行が無いときの誘導）", () => {
+    const post = loginRedirect(new Request(`${ORIGIN}/profile?locale=ja`, { method: "POST" }), "/profile?locale=ja");
+    expect(post.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+    const get = loginRedirect(new Request(`${ORIGIN}/profile?locale=ja`));
+    expect(get.headers.getSetCookie()).toEqual([]);
   });
 });

@@ -360,13 +360,14 @@ test.describe("旅程表を作る", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: 空の名前で「${TEXTS[locale].submit}」を押すと、/plans のまま作成のフォームと欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。何も作られない`, async ({ page }, testInfo) => {
+    test(`${locale}: 空の名前で「${TEXTS[locale].submit}」を押すと、作成の画面（/plans/new）のまま欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。何も作られない`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       await openNew(page, locale);
       await submitNew(page, locale, { name: "   ", isPublic: true, description: "残る説明" });
 
-      await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
+      // JavaScript があるときは、画面を移らずに送る（F7 の S-04）ので、URL は作成の画面のまま
+      await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
       const f = fields(page, locale);
       await expectFieldReason(page, f.name, t.nameBlank);
       await expectFieldReason(page, f.description, null);
@@ -378,7 +379,7 @@ test.describe("旅程表を作る", () => {
       await expect(f.description).toHaveValue("残る説明");
       // 一覧は出ない（フォームだけ）
       await expect(cards(page)).toHaveCount(0);
-      // 読み直すと、一覧に戻る。新しい旅程表は無い
+      // 一覧を開くと、新しい旅程表は無い
       await page.goto(listPath(locale));
       await expect(main(page).locator("form")).toHaveCount(0);
       expect(await textsOf(cardHeadings(page))).not.toContain("残る説明");

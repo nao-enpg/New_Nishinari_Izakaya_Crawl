@@ -36,6 +36,7 @@ import { Form, Link, useLocation, useNavigate, useRouteLoaderData, type ShouldRe
 import type { Route } from "./+types/izakayas";
 import type { loader as rootLoader } from "~/root";
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaListMore } from "~/components/izakaya-list-more";
@@ -102,7 +103,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
   const location = useLocation();
   const navigate = useNavigate();
-  const { show } = useActionNotice();
+  const { show, clear } = useActionNotice();
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
@@ -132,6 +133,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
   function showNearby() {
     if (locating) return;
+    // 帯を出す操作の始めに、前の知らせを消す（specs/007-error-notices の research.md R-01）
+    clear();
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
@@ -211,6 +214,14 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
+      {/* ハートの送り先の経路（clientAction がある）を、動き出した後に先に読む（ログイン中だけ。最初の送信で通信が切れても帯で知らせるため。
+          specs/007-error-notices の research.md R-03、tasks.md T039）。解除の番号は経路の形のためだけ（送らない） */}
+      {isLoggedIn && (
+        <>
+          <ActionRoutePreload action={`/favorites?izakaya_id=1&locale=${locale}`} method="post" routeId="routes/favorites" />
+          <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
+        </>
+      )}
       <div className="grid items-start gap-3 sm:grid-cols-2">
         <Disclosure testId="name-search" label={t.izakayas.index.search_by_name} hideLabel={t.izakayas.index.hide_search_by_name}>
           {/* key を今の語にして、語が変わったら作り直す（「検索解除」で入力欄が空になる） */}
@@ -262,7 +273,12 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => setMapOpen((open) => !open)}>
+        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => {
+            // 地図を開くときは、前の帯の知らせを消す（読み込みの失敗は地図の部品が帯に出す。R-01）
+            if (!mapOpen) clear();
+            setMapOpen(!mapOpen);
+          }}
+        >
           {mapOpen ? t.izakayas.index.hide_map : t.izakayas.index.show_map}
         </Button>
         <Button type="button" variant="outline" size="lg" disabled={!hydrated} aria-busy={locating ? "true" : undefined} onClick={showNearby}>

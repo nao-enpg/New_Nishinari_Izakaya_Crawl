@@ -7,11 +7,11 @@
 //   残りの文字数（動き出した後。超えたら印と超過の文。JavaScript が無いときは決まりの説明）
 // - ログインは、テスト用ログイン（E2E のビルドだけ）で、テストごとに一意の googleSub（新しい人）を使う。合成のユーザー1のデータは変えない
 // - 文言は辞書の案（関門2で Nao が承認する）。変わったら、ここの TEXTS を直す
-import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Cookie, Locator, Page, Route } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { actionNotice } from "./helpers/action-notice";
+import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
@@ -309,7 +309,8 @@ test.describe("旅程表の誤り（US1）", () => {
       await expect(main(page).getByText(t.over(1), { exact: true })).toBeVisible();
       await main(page).getByRole("button", { name: t.create, exact: true }).click();
 
-      await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
+      // 画面を移らずに送る（S-04）ので、URL は作成の画面のまま
+      await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
       await expectFieldError(page, f.name, t.planNameBlank, t.remaining(50));
       await expectFieldError(page, f.description, t.planDescriptionTooLong, t.over(1));
       await expect(f.name).toBeFocused();
@@ -336,7 +337,8 @@ test.describe("旅程表の誤り（US1）", () => {
       await f.description.fill(DESCRIPTION_501);
       await main(page).getByRole("button", { name: t.update, exact: true }).click();
 
-      await expect(page).toHaveURL(new RegExp(`/plans/${id}\\?locale=${locale}$`));
+      // 画面を移らずに送る（S-04）ので、URL は編集の画面のまま
+      await expect(page).toHaveURL(new RegExp(`/plans/${id}/edit\\?locale=${locale}$`));
       await expectFieldError(page, f.name, t.planNameTooLong, t.over(1));
       await expectFieldError(page, f.description, t.planDescriptionTooLong, t.over(1));
       await expect(f.name).toBeFocused();
@@ -522,5 +524,461 @@ test.describe("問い合わせの誤り（US1）", () => {
     } finally {
       await context.close();
     }
+  });
+});
+
+// =================================================================================================
+// US2: 画面を移らない操作とページを移る送信（JavaScript があるとき）の通信・サーバーの失敗、ログインが切れた
+// （specs/007-error-notices の spec.md の US2、contracts/screens.md の 2、contracts/http.md の 2・5、research.md R-01〜R-05・R-14、tasks.md T033）
+// - 通信の失敗は、画面が動き出し、送り先の経路の先読み（ActionRoutePreload）が済んだ後に context.setOffline(true) で起こし、確かめの後に戻す。
+//   先読みの後の最初の送信で切るので、「画面を開いて最初の送信で通信が切れても同じ」も、同じテストで確かめる
+// - サーバーの失敗は、送り先の `.data` の GET 以外の要求に route.fulfill({ status: 500, contentType: "text/plain" }) を返す
+// - 並べ替えの通信・サーバー・ログインの失敗は e2e/plan-reorder.spec.ts、地図の読み込みの失敗は e2e/map.spec.ts、現在地の失敗は e2e/nearby.spec.ts でも確かめる
+// =================================================================================================
+
+type Failure = "network" | "server";
+const FAILURES: Failure[] = ["network", "server"];
+
+const US2_TEXTS: Record<Locale, { favorite: string; editName: string; del: string; up: string; down: string; position: (n: number) => string; destroyed: string; removed: string }> = {
+  ja: { favorite: "お気に入り", editName: "名前を編集", del: "削除", up: "上へ", down: "下へ", position: (n) => `${n} 番目`, destroyed: "削除しました", removed: "旅程表から削除しました。" },
+  en: { favorite: "Favorite", editName: "Edit Name", del: "Delete", up: "Move up", down: "Move down", position: (n) => `No. ${n}`, destroyed: "Deleted successfully", removed: "Removed from the itinerary." },
+};
+
+/** 帯の役割の付いた文（失敗・ログインが切れたは alert） */
+const noticeAlert = (page: Page, text: string): Locator => actionNotice(page).getByRole("alert").filter({ hasText: text });
+
+/** 失敗の種類の帯の文 */
+const failureText = (locale: Locale, failure: Failure): string => ACTION_NOTICE_TEXTS[locale][failure];
+
+/**
+ * 送り先の経路の先読みが済むのを待つ: 経路の情報（/__manifest。paths に pathPart を含む）が届き、画面にある <link rel="modulepreload"> がすべて読み終わった。
+ * 通信を切る前に呼ぶ（research.md R-03・R-14）
+ */
+async function waitForActionRoute(page: Page, pathPart: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((part) => {
+          const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
+          const manifest = entries.some((entry) => {
+            const url = new URL(entry.name);
+            return url.pathname === "/__manifest" && (url.searchParams.get("paths") ?? "").includes(part) && entry.responseEnd > 0;
+          });
+          const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((link) => link.href);
+          const scripts = links.every((href) => entries.some((entry) => entry.name === href && entry.responseEnd > 0));
+          return manifest && scripts;
+        }, pathPart),
+      { message: `送り先の経路（${pathPart}）の先読み` },
+    )
+    .toBe(true);
+}
+
+/** 番号の入った送り先（pathname）の経路の情報（/__manifest）が届くのを待つ（React Router は URL ごとに取りに行くため。通信を切る前に呼ぶ） */
+async function waitForDiscovered(page: Page, pathname: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (path) =>
+            (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).some((entry) => {
+              const url = new URL(entry.name);
+              return url.pathname === "/__manifest" && (url.searchParams.get("paths") ?? "").split(",").includes(path) && entry.responseEnd > 0;
+            }),
+          pathname,
+        ),
+      { message: `送り先（${pathname}）の経路の情報` },
+    )
+    .toBe(true);
+}
+
+/** 失敗を起こす。戻すための関数を返す（通信は setOffline(false)、サーバーは経路の差し替えを外す） */
+async function induceFailure(page: Page, failure: Failure, matches: (url: URL) => boolean): Promise<() => Promise<void>> {
+  if (failure === "network") {
+    await page.context().setOffline(true);
+    return () => page.context().setOffline(false);
+  }
+  const predicate = (url: URL) => url.pathname.endsWith(".data") && matches(url);
+  const handler = (route: Route) =>
+    route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 500, contentType: "text/plain", body: "server error" });
+  await page.route(predicate, handler);
+  return () => page.unroute(predicate, handler);
+}
+
+/** エラーページになっていない（本文の見出しがあり、エラーページの見出しでない） */
+async function expectNoErrorPage(page: Page): Promise<void> {
+  await expect(main(page).getByRole("heading").first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^(ページが見つかりません|エラーが発生しました|Page not found|Something went wrong)$/ })).toHaveCount(0);
+}
+
+const heartOf = (page: Page, locale: Locale, name: string) =>
+  main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: US2_TEXTS[locale].favorite, exact: true });
+
+/** 要求で店を足す（居酒屋一覧のフォームと同じ要求） */
+async function addShopByRequest(page: Page, baseURL: string, planId: number, shop: number): Promise<void> {
+  const response = await page.request.post("/izakaya_plans?locale=ja", {
+    form: { "izakaya_plan[plan_id]": String(planId), "izakaya_plan[izakaya_id]": String(shop) },
+    headers: { Origin: baseURL },
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(303);
+}
+
+test.describe("画面を移らない操作の失敗（US2）", () => {
+  for (const locale of LOCALES) {
+    for (const failure of FAILURES) {
+      test(`${locale}・${failure}: ハートを入れる・外すが失敗すると、エラーページにならず、帯に理由、ハートは押す前の形。戻してもう一度押すと通る`, async ({ page }, testInfo) => {
+        await loginAs(page, locale, uniqueGoogleSub(testInfo));
+        await open(page, "/izakayas", { locale });
+        await waitForHydration(page);
+        await waitForActionRoute(page, "/favorites");
+        const heart = heartOf(page, locale, shopName);
+        await expect(heart).toHaveAttribute("aria-pressed", "false");
+
+        // 入れる（画面を開いて最初の送信）
+        let restore = await induceFailure(page, failure, (url) => url.pathname.startsWith("/favorites"));
+        await heart.click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(heart).toHaveAttribute("aria-pressed", "false");
+        await expectNoErrorPage(page);
+        await restore();
+        await heart.click();
+        await expect(heart).toHaveAttribute("aria-pressed", "true");
+        // 次の操作の始めで帯は消える
+        await expect(actionNotice(page)).toHaveCount(0);
+
+        // 外す（送り先 /favorites/<番号> の経路の情報が届いてから）
+        const removeAction = await heart.locator("xpath=ancestor::form").getAttribute("action");
+        await waitForDiscovered(page, new URL(removeAction!, "http://localhost").pathname);
+        restore = await induceFailure(page, failure, (url) => url.pathname.startsWith("/favorites"));
+        await heart.click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(heart).toHaveAttribute("aria-pressed", "true");
+        await expectNoErrorPage(page);
+        await restore();
+        await heart.click();
+        await expect(heart).toHaveAttribute("aria-pressed", "false");
+        await expect(actionNotice(page)).toHaveCount(0);
+      });
+
+      test(`${locale}・${failure}: 名前のその場の編集が失敗すると、編集は開いたままで入れた値が残り、帯に理由。戻してもう一度押すと保存できる`, async ({ page }, testInfo) => {
+        const t = TEXTS[locale];
+        await loginAs(page, locale, uniqueGoogleSub(testInfo));
+        await page.goto(`/profile?locale=${locale}`);
+        await waitForHydration(page);
+        await main(page).getByRole("link", { name: t.editName, exact: true }).click();
+        const input = main(page).getByLabel(t.nameLabel, { exact: true });
+        await input.fill("合成の新しい名前");
+
+        const restore = await induceFailure(page, failure, (url) => url.pathname === "/profile.data");
+        await main(page).getByRole("button", { name: t.update, exact: true }).click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(input).toBeVisible();
+        await expect(input).toHaveValue("合成の新しい名前");
+        await expectNoErrorPage(page);
+
+        await restore();
+        await main(page).getByRole("button", { name: t.update, exact: true }).click();
+        await expect(input).toHaveCount(0);
+        await expect(main(page).getByText("合成の新しい名前", { exact: true })).toBeVisible();
+      });
+    }
+  }
+
+  test("通信の失敗: 並べ替え（上へ）が失敗すると元の順に戻り、帯に理由。戻してもう一度押すと保存できる", async ({ page, baseURL }, testInfo) => {
+    const u = US2_TEXTS.ja;
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const planId = await createPlan(page, "ja", "合成の並べ替えの失敗");
+    for (const shop of [1, 2]) await addShopByRequest(page, baseURL!, planId, shop);
+    await open(page, `/plans/${planId}`, { locale: "ja" });
+    await waitForHydration(page);
+    await waitForActionRoute(page, "/reorder");
+    // 2つ目の行の並べ替えの送り先の経路の情報も届いている（ActionRoutePreload の discoverActions）
+    const secondId = await main(page)
+      .locator("form[action^='/izakaya_plans/']")
+      .nth(1)
+      .evaluate((form) => new URL((form as HTMLFormElement).action).pathname.split("/").at(-1));
+    await waitForDiscovered(page, `/izakaya_plans/${secondId}/reorder`);
+    const names = () => main(page).getByRole("article").getByRole("heading", { level: 2 }).allTextContents();
+    const before = (await names()).map((name) => name.trim());
+    const second = before[1]!;
+
+    const restore = await induceFailure(page, "network", () => true);
+    await main(page).getByRole("button", { name: `${u.up} ${second} ${u.position(2)}`, exact: true }).click();
+    await expect(noticeAlert(page, ACTION_NOTICE_TEXTS.ja.network)).toBeVisible();
+    await expect.poll(async () => (await names()).map((name) => name.trim())).toEqual(before);
+    await restore();
+    await main(page).getByRole("button", { name: `${u.up} ${second} ${u.position(2)}`, exact: true }).click();
+    await expect.poll(async () => (await names()).map((name) => name.trim())).toEqual([before[1], before[0]]);
+    await expect(actionNotice(page)).toHaveCount(0);
+  });
+});
+
+test.describe("ページを移る送信の失敗（US2。JavaScript があるとき。S-04）", () => {
+  for (const locale of LOCALES) {
+    for (const failure of FAILURES) {
+      test(`${locale}・${failure}: 作成と編集が失敗すると、画面を移らず、入れた値が残り、帯に理由。戻してもう一度押すと保存できる`, async ({ page }, testInfo) => {
+        const t = TEXTS[locale];
+        await loginAs(page, locale, uniqueGoogleSub(testInfo));
+
+        // 作成（画面を開いて最初の送信）
+        await open(page, "/plans/new", { locale });
+        await waitForHydration(page);
+        await waitForActionRoute(page, "/plans");
+        let f = planFields(page, locale);
+        await f.name.fill("合成の失敗の旅程表");
+        await f.isPublic.check();
+        await f.description.fill("合成の説明");
+        let restore = await induceFailure(page, failure, (url) => url.pathname === "/plans.data");
+        await main(page).getByRole("button", { name: t.create, exact: true }).click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
+        await expect(f.name).toHaveValue("合成の失敗の旅程表");
+        await expect(f.isPublic).toBeChecked();
+        await expect(f.description).toHaveValue("合成の説明");
+        await expectNoErrorPage(page);
+        await restore();
+        await main(page).getByRole("button", { name: t.create, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
+        const id = Number(new URL(page.url()).pathname.split("/").at(-1));
+
+        // 編集
+        await open(page, `/plans/${id}/edit`, { locale });
+        await waitForHydration(page);
+        await waitForActionRoute(page, `/plans/${id}`);
+        f = planFields(page, locale);
+        await f.name.fill("合成の直した旅程表");
+        restore = await induceFailure(page, failure, (url) => url.pathname === `/plans/${id}.data`);
+        await main(page).getByRole("button", { name: t.update, exact: true }).click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/plans/${id}/edit\\?locale=${locale}$`));
+        await expect(f.name).toHaveValue("合成の直した旅程表");
+        await expectNoErrorPage(page);
+        await restore();
+        await main(page).getByRole("button", { name: t.update, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`/plans/${id}\\?locale=${locale}$`));
+        await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("合成の直した旅程表");
+      });
+
+      test(`${locale}・${failure}: 旅程表一覧の削除と、詳細の店を外すが失敗すると、画面を移らず消えず、帯に理由。戻してもう一度押すと消える`, async ({ page, baseURL }, testInfo) => {
+        const u = US2_TEXTS[locale];
+        await loginAs(page, locale, uniqueGoogleSub(testInfo));
+        const name = "合成の消す旅程表";
+        const id = await createPlan(page, locale, name);
+        await addShopByRequest(page, baseURL!, id, SHOP);
+        page.on("dialog", (dialog) => void dialog.accept());
+
+        // 店を外す（詳細）
+        await open(page, `/plans/${id}`, { locale });
+        await waitForHydration(page);
+        await waitForActionRoute(page, "/izakaya_plans");
+        const removeButton = main(page).getByRole("button", { name: `${u.del} ${shopName} ${u.position(1)}`, exact: true });
+        let restore = await induceFailure(page, failure, (url) => url.pathname.startsWith("/izakaya_plans/"));
+        await removeButton.click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(main(page).getByRole("article")).toHaveCount(1);
+        await expect(page).toHaveURL(new RegExp(`/plans/${id}\\?locale=${locale}$`));
+        await restore();
+        await removeButton.click();
+        await expect(page.getByRole("status").filter({ hasText: u.removed })).toBeVisible();
+        await expect(main(page).getByRole("article")).toHaveCount(0);
+
+        // 削除（旅程表一覧のカード）
+        await open(page, "/plans", { locale });
+        await waitForHydration(page);
+        await waitForActionRoute(page, `/plans/${id}`);
+        const card = main(page).getByRole("article", { name, exact: true });
+        restore = await induceFailure(page, failure, (url) => url.pathname === `/plans/${id}.data`);
+        await card.getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
+        await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
+        await expect(card).toBeVisible();
+        await expectNoErrorPage(page);
+        await restore();
+        await card.getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
+        await expect(page.getByRole("status").filter({ hasText: u.destroyed })).toBeVisible();
+        await expect(main(page).getByRole("article", { name, exact: true })).toHaveCount(0);
+      });
+    }
+  }
+
+  test("削除と店を外すの成功の後の移動は、今の <Form> と同じく履歴を置き換える（履歴の数が変わらず、戻るボタンで前の画面）", async ({ page, baseURL }, testInfo) => {
+    const u = US2_TEXTS.ja;
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const name = "合成の履歴の旅程表";
+    const id = await createPlan(page, "ja", name);
+    await addShopByRequest(page, baseURL!, id, SHOP);
+    page.on("dialog", (dialog) => void dialog.accept());
+
+    // 店を外す: トップ → 詳細 → 外す（同じ詳細に置き換え）→ 戻るとトップ
+    await open(page, "/", { locale: "ja" });
+    await open(page, `/plans/${id}`, { locale: "ja" });
+    await waitForHydration(page);
+    const lengthBefore = await page.evaluate(() => window.history.length);
+    await main(page).getByRole("button", { name: `${u.del} ${shopName} ${u.position(1)}`, exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: u.removed })).toBeVisible();
+    expect(await page.evaluate(() => window.history.length)).toBe(lengthBefore);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/\?locale=ja$/);
+
+    // 削除: 旅程表一覧 → 削除（同じ一覧に置き換え）→ 戻るとトップ
+    await open(page, "/plans", { locale: "ja" });
+    await waitForHydration(page);
+    const listLength = await page.evaluate(() => window.history.length);
+    await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: u.destroyed })).toBeVisible();
+    expect(await page.evaluate(() => window.history.length)).toBe(listLength);
+    await expect(page).toHaveURL(/\/plans\?locale=ja$/);
+  });
+});
+
+test.describe("画面の下の帯の動き（US2）", () => {
+  test("幅 390 px: 一覧の下のほうのハートの失敗で、帯は画面の中、カードのボタンと Tab のフォーカスは帯に隠れない。閉じる・閉じた後のフォーカス・1つだけ・時間で消えない・移動で消える", async ({ page }, testInfo) => {
+    const n = ACTION_NOTICE_TEXTS.ja;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await open(page, "/izakayas", { locale: "ja" });
+    await waitForHydration(page);
+    const restore = await induceFailure(page, "server", (url) => url.pathname.startsWith("/favorites"));
+    const hearts = main(page).getByRole("button", { name: US2_TEXTS.ja.favorite, exact: true });
+    const last = hearts.last();
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    const bar = actionNotice(page);
+    await expect(noticeAlert(page, n.server)).toBeVisible();
+
+    // 帯は画面の中。押したハートは帯に隠れない
+    const viewport = page.viewportSize()!;
+    const barBox = (await bar.boundingBox())!;
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(barBox.y).toBeGreaterThanOrEqual(0);
+    const lastBox = (await last.boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y + 1);
+
+    // Tab で移ったフォーカスの要素も帯に隠れない（scroll-padding-bottom）
+    await last.focus();
+    for (let i = 0; i < 3; i += 1) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const active = document.activeElement;
+        if (active === null || active.closest("[data-testid='action-notice']") !== null) return null;
+        const rect = active.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom };
+      });
+      if (focused === null) break; // 帯の中の部品（ログイン・閉じる）に入った
+      const currentBar = (await bar.boundingBox())!;
+      expect(focused.bottom).toBeLessThanOrEqual(currentBar.y + 1);
+    }
+
+    // 時間では消えない（数秒待っても残る）
+    await page.waitForTimeout(6000);
+    await expect(noticeAlert(page, n.server)).toBeVisible();
+
+    // 続けて失敗しても1つだけ
+    await last.click();
+    await expect(noticeAlert(page, n.server)).toBeVisible();
+    await expect(bar).toHaveCount(1);
+    await expect(bar.getByRole("alert")).toHaveCount(1);
+
+    // 閉じるボタンで消え、フォーカスは帯を出した操作の要素（ハート）へ戻る
+    await bar.getByRole("button", { name: n.close, exact: true }).click();
+    await expect(bar).toHaveCount(0);
+    await expect(last).toBeFocused();
+
+    // サイトの中の移動で消える
+    await last.click();
+    await expect(noticeAlert(page, n.server)).toBeVisible();
+    await restore();
+    await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage }).click();
+    await expect(page).toHaveURL(/\/profile\?locale=ja$/);
+    await expect(bar).toHaveCount(0);
+  });
+});
+
+test.describe("ログインが切れた（US2）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: ハートと名前のその場の編集は、画面を移らず、帯に理由とログインのリンク。リンクからログインすると元の画面に戻る`, async ({ page }, testInfo) => {
+      const n = ACTION_NOTICE_TEXTS[locale];
+      const t = TEXTS[locale];
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+
+      // ハート（ログイン中に開いた一覧で、Cookie を消してから押す）
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+      await page.context().clearCookies();
+      await heartOf(page, locale, shopName).click();
+      await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+      await expect(heartOf(page, locale, shopName)).toHaveAttribute("aria-pressed", "false");
+      const loginLink = actionNotice(page).getByRole("link", { name: n.login, exact: true });
+      await expect(loginLink).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(`/izakayas?locale=${locale}`)}`);
+
+      // リンクからログインの画面へ。ログインすると元の画面（一覧）に戻る
+      await loginLink.click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login");
+      await waitForHydration(page);
+      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
+      await expect(page.getByRole("banner").getByRole("link", { name: t.mypage })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+
+      // 名前のその場の編集
+      await page.goto(`/profile?locale=${locale}`);
+      await waitForHydration(page);
+      await main(page).getByRole("link", { name: t.editName, exact: true }).click();
+      await main(page).getByLabel(t.nameLabel, { exact: true }).fill("合成の切れた後の名前");
+      await page.context().clearCookies();
+      await main(page).getByRole("button", { name: t.update, exact: true }).click();
+      await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/profile\\?locale=${locale}$`));
+      await expect(main(page).getByLabel(t.nameLabel, { exact: true })).toHaveValue("合成の切れた後の名前");
+      await expect(actionNotice(page).getByRole("link", { name: n.login, exact: true })).toHaveAttribute(
+        "href",
+        `/login?locale=${locale}&return_to=${encodeURIComponent(`/profile?locale=${locale}`)}`,
+      );
+    });
+
+    test(`${locale}: 旅程表の作成・削除は、ログインの画面に移り、ヘッダーの下に理由が出る（帯ではない）。ログインすると元の画面`, async ({ page }, testInfo) => {
+      const n = ACTION_NOTICE_TEXTS[locale];
+      const t = TEXTS[locale];
+      const u = US2_TEXTS[locale];
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      const name = "合成の切れた後の旅程表";
+      await createPlan(page, locale, name);
+
+      // 作成
+      await open(page, "/plans/new", { locale });
+      await waitForHydration(page);
+      await planFields(page, locale).name.fill("合成の書きかけ");
+      await page.context().clearCookies();
+      await main(page).getByRole("button", { name: t.create, exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/plans/new?locale=${locale}`);
+      await expect(page.getByRole("alert").filter({ hasText: n.sessionExpired })).toBeVisible();
+      await expect(actionNotice(page)).toHaveCount(0);
+      // ログインすると作成の画面（書きかけは戻らない）
+      await waitForHydration(page);
+      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
+      await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
+      await expect(planFields(page, locale).name).toHaveValue("");
+
+      // 削除（旅程表一覧のカード）
+      await open(page, "/plans", { locale });
+      await waitForHydration(page);
+      page.on("dialog", (dialog) => void dialog.accept());
+      await page.context().clearCookies();
+      await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/plans?locale=${locale}`);
+      await expect(page.getByRole("alert").filter({ hasText: n.sessionExpired })).toBeVisible();
+      await waitForHydration(page);
+      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
+      await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
+      // 消えていない
+      await expect(main(page).getByRole("article", { name, exact: true })).toBeVisible();
+    });
+  }
+
+  test("GET でマイページを開いてログインの画面に移るときは、理由を出さない", async ({ page }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await page.context().clearCookies();
+    await page.goto("/profile?locale=ja");
+    await expect(page).toHaveURL((url) => url.pathname === "/login");
+    await expect(page.getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.sessionExpired })).toHaveCount(0);
   });
 });

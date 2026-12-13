@@ -3,9 +3,10 @@
 // middleware の関数を直接呼び、next() を差し替える。D1 はローカル（合成データ）。
 
 import { env } from "cloudflare:workers";
-import { RouterContextProvider } from "react-router";
+import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { requireUser } from "../app/lib/auth/require-user.server";
 import { userContext } from "../app/lib/auth/user-context";
 import { createSessionMiddleware } from "../app/lib/auth/session-middleware.server";
 import {
@@ -231,5 +232,68 @@ describe("セッション → フラッシュの順に並べたとき（root.tsx
     const b = args(request(secondCookie));
     const kept = await session(b, () => flash(b, nextWith({ setCookies: [success] }).next));
     expect(kept.headers.getSetCookie().sort()).toEqual([success, serializeSessionCookie(secondId)].sort());
+  });
+});
+
+// 「ログインが切れた」の理由の Cookie が、フラッシュの middleware の「消す」で上書きされないこと（specs/007-error-notices の contracts/http.md の 1・5、
+// research.md R-04、tasks.md T028）。React Router の要求の処理（createRequestHandler）に、root の middleware（フラッシュ）と、
+// requireUser で未ログインを 302 にする action だけの合成の経路を渡し、ふつうの POST と画面のデータの要求（.data）の両方で確かめる。
+// 読んでいないフラッシュ（flash=success:user_sessions_logout_success）を持つ要求で、経路が投げた 302 の session_expired が残り、消す Cookie は足されない
+describe("経路が投げた 302 の session_expired（フラッシュの middleware の後）", () => {
+  const SESSION_EXPIRED_COOKIE = serializeFlash({ type: "alert", key: "session_expired" });
+
+  function handler() {
+    const build = {
+      entry: { module: { default: () => new Response("document") } },
+      routes: {
+        root: { id: "root", path: "", module: { middleware: [createFlashMiddleware()], default: () => null } },
+        "routes/guarded": {
+          id: "routes/guarded",
+          parentId: "root",
+          path: "guarded",
+          module: {
+            action: ({ request, context }: { request: Request; context: RouterContextProvider }) => {
+              requireUser(context, request, "/guarded?locale=ja");
+              return null;
+            },
+            default: () => null,
+          },
+        },
+      },
+      assets: { routes: {}, entry: { imports: [], module: "" }, url: "", version: "synthetic" },
+      publicPath: "/",
+      assetsBuildDirectory: "",
+      future: {},
+      ssr: true,
+      isSpaMode: false,
+      prerender: [],
+      routeDiscovery: { mode: "lazy", manifestPath: "/__manifest" },
+    };
+    return createRequestHandler(build as unknown as ServerBuild, "production");
+  }
+
+  async function post(path: string): Promise<Response> {
+    const context = new RouterContextProvider();
+    context.set(userContext, null);
+    const request = new Request(`https://example.com${path}`, {
+      method: "POST",
+      headers: { cookie: "flash=success:user_sessions_logout_success", "Content-Type": "application/x-www-form-urlencoded" },
+      body: "a=1",
+    });
+    return handler()(request, context);
+  }
+
+  it("ふつうの POST: 302 で /login へ。Set-Cookie は session_expired の1つだけ（消す Cookie は足さない）", async () => {
+    const response = await post("/guarded?locale=ja");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/login?locale=ja&return_to=%2Fguarded%3Flocale%3Dja");
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  });
+
+  it("画面のデータの要求（.data）の POST: 202 の転送の応答に、session_expired の Set-Cookie が1つだけ残る", async () => {
+    const response = await post("/guarded.data?locale=ja");
+    expect(response.status).toBe(202);
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+    expect(await response.text()).toContain("/login?locale=ja");
   });
 });

@@ -46,3 +46,16 @@ export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure)
   // conflict
   return operation === "reorder" ? { type: "notice", key: "plans_reorder_conflict" } : null;
 }
+
+const ACTION_FAILURES: ReadonlySet<unknown> = new Set<ActionFailure>(["validation", "unauthenticated", "not_found", "conflict", "invalid", "network", "server"]);
+
+/**
+ * 送った結果（fetcher.data・clientAction の値）から帯の知らせを決める。結果の error が失敗の種類（ActionFailure）で、ok が true でないときだけ
+ * noticeKeyFor に渡す。成功・422（error が invalid_name などの形）・見つからない解除の値（notFound）・値が無いときは null（tasks.md T032・T037）
+ */
+export function noticeForActionResult(operation: ActionOperation, result: unknown): NoticeSpec | null {
+  if (result === null || typeof result !== "object") return null;
+  const { ok, error } = result as { ok?: unknown; error?: unknown };
+  if (ok === true || !ACTION_FAILURES.has(error)) return null;
+  return noticeKeyFor(operation, error as ActionFailure);
+}

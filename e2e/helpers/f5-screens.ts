@@ -26,7 +26,8 @@ const TEXTS: Record<
     down: "下へ",
     // 欄の下の理由（F7。specs/007-error-notices の tasks.md T026。フォームの上の知らせは出ない）
     nameBlank: "旅程タイトルを入力してください",
-    reorderFailed: "並び順を保存できませんでした。元の順に戻しました。",
+    // 並べ替えの保存の 500 の帯の文（F7 の T037 から、サーバーの失敗の共通の文 action_server_failure）
+    reorderFailed: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
     xShare: "Xに投稿",
     selectPlan: "旅程表を選択",
     planList: "作成した旅程表",
@@ -39,7 +40,7 @@ const TEXTS: Record<
     update: "Update",
     down: "Move down",
     nameBlank: "Please enter a plan title",
-    reorderFailed: "Could not save the order. The previous order has been restored.",
+    reorderFailed: "A problem occurred on the server. Please wait a moment and try again.",
     xShare: "Post on X",
     selectPlan: "Select Itinerary",
     planList: "Created Itineraries",
@@ -247,7 +248,7 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "plan-reorder-failed": {
-      // 並べ替えの保存の要求を 500 にして、先頭の店の「下へ」を押す。元の順に戻り、失敗の知らせが出る
+      // 並べ替えの保存の要求を 500 にして、先頭の店の「下へ」を押す。元の順に戻り、帯にサーバーの失敗の知らせが出る（F7）
       await loginAsNewcomer(page, options);
       const planId = await createShowcasePlan(page, options, { name: SHOWCASE_NAME, description: SHOWCASE_DESCRIPTION });
       await openDetail(page, locale, planId, SHOPS.length);

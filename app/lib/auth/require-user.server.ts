@@ -8,9 +8,13 @@
 //   `new Request(request.url, …)`）。そのため、ここで外す。戻り先に `.data` が入ると、sanitizeReturnTo が拒むので、画面のデータの URL からの誘導が
 //   トップに落ちてしまう（return-to.ts は `.data` で終わるパスを拒む）
 // - 戻り先は sanitizeReturnTo を通し、受け付けなければ return_to を付けない
+// - 状態を変える要求（POST・PATCH・PUT・DELETE）の誘導には、ログインの画面に「ログインが切れました」を出すフラッシュの Cookie
+//   （`flash=alert:session_expired`）を付ける。GET・HEAD には付けない（specs/007-error-notices の contracts/http.md の 5、research.md R-04）。
+//   この Cookie は、フラッシュの middleware の消す Cookie で上書きされない（appendSetCookieIfAbsent）
 import { redirect, type RouterContextProvider } from "react-router";
 
 import { getLocale } from "~/i18n";
+import { serializeFlash } from "~/lib/flash.server";
 
 import { sanitizeReturnTo } from "./return-to";
 import { userContext, type SessionUser } from "./user-context";
@@ -26,6 +30,12 @@ function screenPathAndSearch(url: URL): string {
   return pathname + (search ? `?${search}` : "");
 }
 
+/** ログインの画面に理由（ログインが切れた）を出すか。状態を変える要求（GET・HEAD 以外）のときだけ */
+export function shouldExplainLogin(method: string): boolean {
+  const upper = method.toUpperCase();
+  return upper !== "GET" && upper !== "HEAD";
+}
+
 /**
  * ログインの画面への 302（`/login?locale=<言語>&return_to=<戻り先>`）を作る。未ログインの誘導と、ユーザーの行が無いときの誘導（名前の更新が 0 行）が使う。
  * returnTo は、状態を変える要求（POST など）で、ログインの後に戻る画面の URL（例 `/profile?locale=en`）。GET・HEAD で渡せば、それを使う。
@@ -38,7 +48,9 @@ export function loginRedirect(request: Request, returnTo?: string): Response {
 
   let location = `/login?locale=${getLocale(url)}`;
   if (accepted !== null) location += `&return_to=${encodeURIComponent(accepted)}`;
-  return redirect(location, 302);
+  const response = redirect(location, 302);
+  if (shouldExplainLogin(method)) response.headers.append("Set-Cookie", serializeFlash({ type: "alert", key: "session_expired" }));
+  return response;
 }
 
 /**

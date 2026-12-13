@@ -15,6 +15,7 @@ import { requireUser } from "~/lib/auth/require-user.server";
 import { serializeFlash } from "~/lib/flash.server";
 import { parseId } from "~/lib/izakaya-search";
 import { removePlanItem } from "~/lib/plans.server";
+import { runServerActionOnSamePage } from "~/lib/action-failure";
 
 /** GET・HEAD は、いつも 404 */
 export function loader(): never {
@@ -39,6 +40,12 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     headers: { "Set-Cookie": serializeFlash({ type: "notice", key: "izakaya_plans_destroy_success" }) },
   });
 }
+
+/**
+ * 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（specs/007-error-notices の research.md R-03）。
+ * 成功の転送（同じ詳細）は、今の <Form> と同じく履歴を置き換える（runServerActionOnSamePage）
+ */
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runServerActionOnSamePage(serverAction);
 
 /** 画面の経路にするためだけの部品（描かれることは無い） */
 export default function IzakayaPlan() {

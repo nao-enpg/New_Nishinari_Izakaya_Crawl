@@ -231,35 +231,63 @@ describe("本人以外の行は変わらない（FR-018、SC-003）", () => {
 });
 
 describe("未ログイン・ユーザーの行が無い（FR-010・FR-011）", () => {
-  it("未ログインは 302 で /login へ（戻り先は /profile?locale=<言語>）。D1 は変わらない", async () => {
+  // F7（specs/007-error-notices の contracts/http.md の 1・2、research.md R-04・R-05、tasks.md T030）:
+  // ふつうの POST は、今どおり 302 で /login へ移し、理由の Cookie（alert:session_expired）を付ける。
+  // inline=1（その場の編集）は、画面を移らずに 401 の { error: "unauthenticated" } を返す。ユーザーの行が無い（!updated）ときも同じ。
+  // 確かめの順は「方法 → 本文 → ログイン → 検証 → 書く」。未ログインのときは本文の inline だけを使い、名前の値は使わない
+  const SESSION_EXPIRED_COOKIE = serializeFlash({ type: "alert", key: "session_expired" });
+
+  function expectExplainedLoginRedirect(outcome: ActionOutcome, location: string): void {
+    const response = thrownResponse(outcome);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(location);
+    expect(response.headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  }
+
+  function expectUnauthenticated(outcome: ActionOutcome): void {
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(401);
+    expect(data).toEqual({ error: "unauthenticated" });
+    expect(setCookieOf(init)).toBeNull();
+  }
+
+  it("未ログインのふつうの POST は 302 で /login へ（戻り先は /profile?locale=<言語>）。理由の Cookie を付ける。D1 は変わらない", async () => {
     const before = await users();
     for (const [query, expected] of [
       ["?locale=en", "/login?locale=en&return_to=%2Fprofile%3Flocale%3Den"],
       ["?locale=ja", "/login?locale=ja&return_to=%2Fprofile%3Flocale%3Dja"],
       ["", "/login?locale=ja&return_to=%2Fprofile%3Flocale%3Dja"],
     ] as const) {
-      const outcome = await runAction(formRequest({ "user[name]": "未ログインの名前" }, { query }), null);
-      const response = thrownResponse(outcome);
-      expect(response.status, query).toBe(302);
-      expect(response.headers.get("Location"), query).toBe(expected);
+      expectExplainedLoginRedirect(await runAction(formRequest({ "user[name]": "未ログインの名前" }, { query }), null), expected);
     }
     expect(await users()).toEqual(before);
   });
 
-  it("未ログインの inline=1 も、同じ誘導で D1 は変わらない", async () => {
+  it("未ログインのふつうの POST で名前が誤っていても、ログインの確かめが先（302。422 にしない）", async () => {
+    expectExplainedLoginRedirect(
+      await runAction(formRequest({ "user[name]": "" }, { query: "?locale=ja" }), null),
+      "/login?locale=ja&return_to=%2Fprofile%3Flocale%3Dja",
+    );
+  });
+
+  it("未ログインの inline=1 は 401 の { error: \"unauthenticated\" }（移らない）。名前が誤っていても同じ。D1 は変わらない", async () => {
     const before = await users();
-    const response = thrownResponse(await runAction(formRequest({ "user[name]": "x", inline: "1" }, { query: "?locale=en" }), null));
-    expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/login?locale=en&return_to=%2Fprofile%3Flocale%3Den");
+    expectUnauthenticated(await runAction(formRequest({ "user[name]": "x", inline: "1" }, { query: "?locale=en" }), null));
+    expectUnauthenticated(await runAction(formRequest({ "user[name]": "", inline: "1" }, { query: "?locale=en" }), null));
+    expectUnauthenticated(await runAction(formRequest({ "user[name]": "あ".repeat(51), inline: "1" }), null));
     expect(await users()).toEqual(before);
   });
 
-  it("ログイン中のユーザーの行が無い（meta.changes が 0）ときは、未ログインとして誘導し、D1 は変わらない", async () => {
+  it("ログイン中のユーザーの行が無い（meta.changes が 0）ふつうの POST は、未ログインとして 302（理由の Cookie 付き）。D1 は変わらない", async () => {
     const before = await users();
     const outcome = await runAction(formRequest({ "user[name]": "行の無い人の名前" }, { query: "?locale=en" }), { id: 999, name: "消えた人" });
-    const response = thrownResponse(outcome);
-    expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/login?locale=en&return_to=%2Fprofile%3Flocale%3Den");
+    expectExplainedLoginRedirect(outcome, "/login?locale=en&return_to=%2Fprofile%3Flocale%3Den");
+    expect(await users()).toEqual(before);
+  });
+
+  it("ログイン中のユーザーの行が無い inline=1 は 401（移らない）。D1 は変わらない", async () => {
+    const before = await users();
+    expectUnauthenticated(await runAction(formRequest({ "user[name]": "行の無い人の名前", inline: "1" }), { id: 999, name: "消えた人" }));
     expect(await users()).toEqual(before);
   });
 });
@@ -403,9 +431,26 @@ describe("本文の大きさの上限（レビュー LOW-1、R-15）", () => {
     expect(await users()).toEqual(before);
   });
 
-  it("上限の確かめは、ログインの確かめの後（未ログインは、長さに関わらずログインへ誘導）", async () => {
-    const outcome = await runAction(requestWithLength(new URLSearchParams({ "user[name]": "x" }), null), null, { raw: true });
-    expect(thrownResponse(outcome).status).toBe(302);
+  it("未ログイン: 本文は上限まで読み（F7。ログインの確かめより先）、inline=1 なら 401。長さの分からない要求でも同じ", async () => {
+    const outcome = await runAction(requestWithLength(new URLSearchParams({ "user[name]": "x", inline: "1" }), null), null, { raw: true });
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(401);
+    expect(data).toEqual({ error: "unauthenticated" });
+    // inline なしは、長さに関わらずログインへ誘導（302）
+    expect(thrownResponse(await runAction(requestWithLength(new URLSearchParams({ "user[name]": "x" }), null), null, { raw: true })).status).toBe(302);
+  });
+
+  it("未ログインで本文が上限を超えるときは、本文を読まずに inline なしとして 302（本文の名前を使わない）。D1 は変わらない", async () => {
+    const before = await users();
+    for (const contentLength of ["8193", null]) {
+      const request = requestWithLength(formOfSize(8193, { inline: "1" }), contentLength);
+      const outcome = await runAction(request, null, { raw: true });
+      const response = thrownResponse(outcome);
+      expect(response.status, String(contentLength)).toBe(302);
+      expect(response.headers.get("Location")).toBe("/login?locale=ja&return_to=%2Fprofile%3Flocale%3Dja");
+      if (contentLength !== null) expect(request.bodyUsed).toBe(false);
+    }
+    expect(await users()).toEqual(before);
   });
 });
 

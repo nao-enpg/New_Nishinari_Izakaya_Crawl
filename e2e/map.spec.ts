@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string }> = {
@@ -277,12 +278,14 @@ for (const locale of ["ja", "en"] as const) {
 // ---- 失敗 ---------------------------------------------------------------------------------------
 
 test.describe("読み込みに失敗したとき", () => {
-  test("e2e.google=fail では地図の場所が出ず、一覧はそのまま使える", async ({ page }) => {
+  test("e2e.google=fail では地図の場所が出ず、帯に「地図を読み込めませんでした。」が出て、一覧はそのまま使える", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
     await openList(page);
     await mapButton(page, "ja").click();
     // 失敗の扱いが終わるのを待つ（読み込みの結果は、次のタスクの後に決まる）
     await page.waitForTimeout(500);
+    // 帯に失敗の知らせ（danger。役割は alert。specs/007-error-notices の tasks.md T040）
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.mapLoadFailure })).toBeVisible();
     await expect(mapFrame(page)).toHaveCount(0);
     await expect(page.getByTestId("e2e-map")).toHaveCount(0);
     expect((await google(page)).maps).toBe(0);

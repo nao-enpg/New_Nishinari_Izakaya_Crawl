@@ -2,6 +2,10 @@
 // - 欄: 旅程タイトル（`plan[name]`。下に決まりの説明）、公開（`plan[public]`。ふつうの `<input type="checkbox" value="1">`。隠し欄は付けない。JavaScript が無くても切り替わる）、
 //   説明（`plan[description]`。作成は1行の `<input>`、編集は4行の `<textarea>`。下に決まりの説明）。入力欄に maxlength は付けない（ブラウザの数え方が書記素と合わない。F3 と同じ）
 // - フォームは `method="post"`、action は呼ぶ側が渡す（作成は /plans、編集は /plans/<番号>。JavaScript があってもなくても POST）
+// - 送り方（specs/007-error-notices の S-04、research.md R-03、tasks.md T038）: `fetcher.Form` で送る。動き出す前の HTML は `<Form>` と同じ
+//   （`<form method="post" action>`）なので、JavaScript が無いときは今どおりページを移る POST。動き出した後は画面を移らずに送り、
+//   成功（303）はその転送先へ移る。422 は fetcher.data の reasons を欄の下に出す（URL は作成・編集の画面のまま）。
+//   通信・サーバーの失敗（clientAction の { ok: false, error }）は帯に出し（noticeForActionResult）、入れた値は欄に残る。送り始めたら帯を消す
 // - 失敗（422）のとき: 入れた値（defaultValues。公開の印も）を残し、通らなかった欄ごとに、欄のすぐ下に理由（FieldError）を出す。フォームの上の知らせは出さない
 //   （specs/007-error-notices の research.md R-06、contracts/screens.md の 3、data-model.md の 3、tasks.md T023）。
 //   通らなかった欄は aria-invalid="true" と、aria-describedby に「理由の id」「決まりの説明・残りの文字数の id」をこの順で並べる。
@@ -10,7 +14,7 @@
 // - 欄の下に残りの文字数（CharCounter。旅程タイトル 50・説明 500。動き出す前は今の決まりの説明 plans.form.*_hint。R-09）。
 //   決まりの説明と残りの文字数は、欄の説明（aria-describedby）にもする。送ることは止めない（maxLength を付けない）
 import { useEffect, useId, useRef, useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { useFetcher, useNavigation } from "react-router";
 
 import { CharCounter } from "~/components/char-counter";
 import { FieldError } from "~/components/field-error";
@@ -21,6 +25,8 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
+import { noticeForActionResult } from "~/lib/action-notice";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { fieldErrorKey, fieldOfReason, firstInvalidField } from "~/lib/field-errors";
 import { PLAN_DESCRIPTION_MAX_GRAPHEMES, PLAN_NAME_MAX_GRAPHEMES, type PlanFormReason } from "~/lib/plans/rules";
 
@@ -30,6 +36,8 @@ export type PlanFormValues = { name: string; isPublic: boolean; description: str
 export type PlanFormProps = {
   /** 送り先（言語つきのパス。例 `/plans?locale=ja`） */
   action: string;
+  /** 操作（帯の知らせの選び方。作成は plan_create、編集は plan_update） */
+  operation: "plan_create" | "plan_update";
   /** 欄の初めの値。失敗のときは、入れた値 */
   defaultValues: PlanFormValues;
   /** 説明の欄を4行の textarea にするか（編集。US4）。作成は1行の input */
@@ -44,7 +52,13 @@ export type PlanFormProps = {
 
 const NO_REASONS: readonly PlanFormReason[] = [];
 
-export function PlanForm({ action, defaultValues, multiline = false, reasons = NO_REASONS, submitLabel, backLabel }: PlanFormProps) {
+/** fetcher.data が 422 の値（{ failure: "validation", reasons }）なら、その理由 */
+function reasonsOf(result: unknown): readonly PlanFormReason[] | null {
+  if (result === null || typeof result !== "object" || !("failure" in result) || !("reasons" in result)) return null;
+  return Array.isArray(result.reasons) ? (result.reasons as PlanFormReason[]) : null;
+}
+
+export function PlanForm({ action, operation, defaultValues, multiline = false, reasons: initialReasons = NO_REASONS, submitLabel, backLabel }: PlanFormProps) {
   const t = useT();
   const nameId = useId();
   const nameErrorId = useId();
@@ -54,7 +68,23 @@ export function PlanForm({ action, defaultValues, multiline = false, reasons = N
   const descriptionErrorId = useId();
   const descriptionHintId = useId();
   const navigation = useNavigation();
-  const submitting = navigation.state !== "idle";
+  const fetcher = useFetcher();
+  const submitting = navigation.state !== "idle" || fetcher.state !== "idle";
+  const { show, clear } = useActionNotice();
+  // 理由は、送った結果（422）があればそれ、無ければ呼ぶ側が渡したもの（JavaScript が無いときの 422 の画面）
+  const reasons = reasonsOf(fetcher.data) ?? initialReasons;
+
+  // 送り始めたら前の帯の知らせを消し、結果が届いたら（送信ごとに1回）、通信・サーバーの失敗を帯に出す
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    if (fetcher.state === "submitting") clear();
+  }, [fetcher.state, clear]);
+  useEffect(() => {
+    if (fetcher.state !== "idle" || fetcher.data === undefined || handled.current === fetcher.data) return;
+    handled.current = fetcher.data;
+    const notice = noticeForActionResult(operation, fetcher.data);
+    if (notice !== null) show(notice);
+  }, [fetcher.state, fetcher.data, operation, show]);
   // 残りの文字数のための今の値（欄は defaultValue のまま。入れた値は欄に残る）
   const [name, setName] = useState(defaultValues.name);
   const [description, setDescription] = useState(defaultValues.description);
@@ -84,7 +114,7 @@ export function PlanForm({ action, defaultValues, multiline = false, reasons = N
   };
 
   return (
-    <Form method="post" action={action} className="space-y-6">
+    <fetcher.Form method="post" action={action} className="space-y-6">
       <div className="space-y-2">
         <Label htmlFor={nameId}>{t.activerecord.attributes.plan.name}</Label>
         <Input
@@ -134,6 +164,6 @@ export function PlanForm({ action, defaultValues, multiline = false, reasons = N
           <LocaleLink to="/plans">{backLabel}</LocaleLink>
         </Button>
       </div>
-    </Form>
+    </fetcher.Form>
   );
 }

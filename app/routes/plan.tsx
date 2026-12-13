@@ -29,6 +29,7 @@ import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { isFailedActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
@@ -113,9 +114,19 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
-/** 並べ替えの送信の後は、詳細の loader を呼び直さない（画面の順は、ブラウザの中で持つ。R-06）。ほかは既定のまま */
-export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+/**
+ * 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（specs/007-error-notices の research.md R-03）。
+ * 成功の転送が今の画面と同じとき（旅程表一覧の削除 → 旅程表一覧）は、今の <Form> と同じく履歴を置き換える（runServerActionOnSamePage）
+ */
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runServerActionOnSamePage(serverAction);
+
+/**
+ * 並べ替えの送信の後は、詳細の loader を呼び直さない（画面の順は、ブラウザの中で持つ。R-06）。
+ * 送った結果が失敗の値（通信・サーバー・ログイン）のときも読み直さない（F7 の research.md R-03）。ほかは既定のまま
+ */
+export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (isReorderSubmission(formMethod, formAction)) return false;
+  if (isFailedActionResult(actionResult)) return false;
   return defaultShouldRevalidate;
 }
 
@@ -132,6 +143,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
       <main className="mx-auto w-full max-w-xl px-4 py-6">
         <PlanForm
           action={withLocale(`/plans/${plan.id}`, locale)}
+          operation="plan_update"
           defaultValues={actionData.values}
           multiline
           reasons={actionData.reasons}

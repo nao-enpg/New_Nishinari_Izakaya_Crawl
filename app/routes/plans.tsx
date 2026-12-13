@@ -9,15 +9,17 @@
 // - 画面: 上に「旅程表を作成」（ログイン中。作成の画面へのリンク）か「旅程表を作成(Googleログイン)」（未ログイン。ログインの後に作成の画面へ移る。S-04）。
 //   続けてカードの並び（1〜3列。0 件なら何も出さない）。旅程表一覧には見出しを足さない（現行に無い。R-16）
 import { env } from "cloudflare:workers";
-import { data, redirect } from "react-router";
+import { data, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/plans";
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { LocaleLink } from "~/components/locale-link";
 import { LoginStartButton } from "~/components/login-button";
 import { PlanCard } from "~/components/plan-card";
 import { PlanForm } from "~/components/plan-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { isFailedActionResult, runServerAction } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
@@ -60,6 +62,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   });
 }
 
+/** 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（specs/007-error-notices の research.md R-03） */
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runServerAction(serverAction);
+
+/** 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03） */
+export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (isFailedActionResult(actionResult)) return false;
+  return defaultShouldRevalidate;
+}
+
 export default function Plans({ loaderData, actionData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
@@ -71,6 +82,7 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
       <main className="mx-auto w-full max-w-xl px-4 py-6">
         <PlanForm
           action={withLocale("/plans", locale)}
+          operation="plan_create"
           defaultValues={actionData.values}
           reasons={actionData.reasons}
           submitLabel={t.plans.new.submit}
@@ -80,8 +92,12 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
     );
   }
 
+  // 自分の旅程表があれば、削除の経路（clientAction がある）を先に読む（最初の送信で通信が切れても帯で知らせるため。F7 の tasks.md T039）
+  const ownPlan = plans.find((plan) => plan.mine);
+
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
+      {ownPlan !== undefined && <ActionRoutePreload action={withLocale(`/plans/${ownPlan.id}`, locale)} method="delete" routeId="routes/plan" />}
       {isLoggedIn ? (
         <Button asChild size="lg">
           <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>

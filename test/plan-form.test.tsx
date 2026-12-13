@@ -9,11 +9,13 @@ import { describe, expect, it } from "vitest";
 import { PlanForm, type PlanFormProps } from "../app/components/plan-form";
 import { messages } from "../app/i18n";
 import { fillMessage } from "../app/i18n/fill";
+import { noticeForActionResult } from "../app/lib/action-notice";
 import type { PlanFormReason } from "../app/lib/plans/rules";
 
 function render(url: string, props: Partial<PlanFormProps> & { reasons?: PlanFormReason[] }): string {
   const all: PlanFormProps = {
     action: "/plans?locale=ja",
+    operation: "plan_create",
     defaultValues: { name: "合成の旅程", isPublic: true, description: "合成の説明" },
     submitLabel: "作成",
     backLabel: "戻る",
@@ -111,5 +113,32 @@ describe("理由があるとき（422。欄の下の理由。Q2）", () => {
   it("英語の画面は英語の理由", () => {
     const html = render("/plans?locale=en", { reasons: ["blank"] });
     expect(html).toContain(messages.en.field_errors.plan_name_blank);
+  });
+});
+
+// 送り方（specs/007-error-notices の research.md S-04 の A・R-03、data-model.md の 7、tasks.md T032）。
+// 動き出す前（JavaScript が無い）は、今のふつうのフォームの POST（送り先は呼ぶ側の action）。動き出した後は fetcher で送り、
+// 成功の 303 には移り、422 は欄の下、通信・サーバーの失敗（clientAction の { ok: false, error }）は画面の下の帯に出す（入れた値は欄に残る）。
+// workerd には DOM が無いので、動き出した後の送信とフォーカスは E2E で確かめ、ここでは動き出す前の描画と、帯の知らせを決める純粋な関数を確かめる
+describe("送り方（F7 の S-04）", () => {
+  it("動き出す前は、送り先へのふつうの POST のフォーム（JavaScript が無くても送れる）", () => {
+    const html = render("/plans/new?locale=ja", { action: "/plans?locale=en" });
+    const form = /<form[^>]*>/.exec(html)![0];
+    expect(attr(form, "method")).toBe("post");
+    expect(attr(form, "action")).toBe("/plans?locale=en");
+    // 送信のボタンは動き出す前も押せる（disabled にしない）
+    expect(/<button[^>]*type="submit"[^>]*>/.exec(html)![0]).not.toMatch(/\sdisabled=""/);
+  });
+
+  it.each(["plan_create", "plan_update"] as const)("%s: 通信・サーバーの失敗の値は、帯の知らせ（通信・サーバーの文。赤）", (operation) => {
+    expect(noticeForActionResult(operation, { ok: false, error: "network" })).toEqual({ type: "danger", key: "action_network_failure" });
+    expect(noticeForActionResult(operation, { ok: false, error: "server" })).toEqual({ type: "danger", key: "action_server_failure" });
+  });
+
+  it.each(["plan_create", "plan_update"] as const)("%s: 422・成功・送る前の値は、帯に出さない（422 は欄の下）", (operation) => {
+    expect(noticeForActionResult(operation, { failure: "validation", values: { name: "", isPublic: false, description: "" }, reasons: ["blank"] })).toBeNull();
+    expect(noticeForActionResult(operation, undefined)).toBeNull();
+    expect(noticeForActionResult(operation, null)).toBeNull();
+    expect(noticeForActionResult(operation, { ok: true })).toBeNull();
   });
 });

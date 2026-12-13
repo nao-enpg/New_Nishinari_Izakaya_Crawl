@@ -65,3 +65,36 @@ export function isFailedActionResult(actionResult: unknown): boolean {
   if (actionResult === null || typeof actionResult !== "object") return false;
   return READ_AGAIN_STOPPERS.has((actionResult as { error?: unknown }).error);
 }
+
+const LOCAL_BASE = "http://same-page.invalid";
+
+/**
+ * 投げられた転送（Response の 300〜399）の行き先が今の画面（パスとクエリ）と同じなら、`X-Remix-Replace` を付けた同じ転送を返す。ほかの値は同じ値のまま。
+ * 画面を移る送信を fetcher で送る（S-04）と、React Router は fetcher の転送を履歴に足す（push）が、今までの `<Form>` の送信は、同じ画面への転送を
+ * 置き換え（replace）にしていた。旅程表一覧の削除（→ 旅程表一覧）と詳細の店を外す（→ 同じ詳細）で、履歴の数を今と同じにするために使う（tasks.md T033）
+ */
+export function replaceRedirectToSamePage(thrown: unknown, currentPath: string): unknown {
+  if (!(thrown instanceof Response) || thrown.status < 300 || thrown.status > 399) return thrown;
+  const location = thrown.headers.get("Location");
+  if (location === null) return thrown;
+  const target = new URL(location, LOCAL_BASE + currentPath);
+  if (target.origin !== LOCAL_BASE || target.pathname + target.search !== currentPath) return thrown;
+  const headers = new Headers(thrown.headers);
+  headers.set("X-Remix-Replace", "true");
+  return new Response(null, { status: thrown.status, headers });
+}
+
+/**
+ * runServerAction と同じ。ただし、今の画面への転送は置き換え（X-Remix-Replace）にして投げ直す（replaceRedirectToSamePage）。
+ * 旅程表の更新・削除（app/routes/plan.tsx）と店を外す（app/routes/izakaya-plan.tsx）の clientAction が使う
+ */
+export function runServerActionOnSamePage<T>(serverAction: () => Promise<T>): Promise<T | ClientActionFailure> {
+  return runServerAction(async () => {
+    try {
+      return await serverAction();
+    } catch (error) {
+      if (typeof window === "undefined") throw error;
+      throw replaceRedirectToSamePage(error, window.location.pathname + window.location.search);
+    }
+  });
+}

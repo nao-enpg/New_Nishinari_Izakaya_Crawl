@@ -6,12 +6,14 @@
 //   parseReorderBody（形が合わなければ 400 の JSON）→ reorderPlanItems（持ち主と組の確かめは文の中）。読むのは本文の order だけ（クエリ・ほかの項目は読まない）
 // - 応答は `data()` で返す（投げない）。200 { ok: true }・400 invalid・401 unauthenticated・404 not_found・409 conflict・500 server
 // - D1 の失敗（例外）は捕まえて、F3 の `type: "error"` の1行（buildDetaillessErrorLog。D1 のエラーの文・旅程表名・並べ替えの本文を出さない）を出し、500 の JSON を返す
-// - clientAction: serverAction() を包む。投げた失敗（React Router のエラーの応答で状態 500 以上）は { ok: false, error: "server" }、通信の失敗などほかの例外は
-//   { ok: false, error: "network" } にして返す（useFetcher は、投げた失敗を呼んだ経路の ErrorBoundary に出し、詳細の画面がエラーページに替わるため。R-05）
+// - clientAction: serverAction() を runServerAction で包む（specs/007-error-notices の research.md R-03。ほかの経路と同じ分け方）。通信の失敗は
+//   { ok: false, error: "network" }、サーバーの失敗（500 以上・中身を消した Error）は { ok: false, error: "server" } にして返し、転送と 404 などは投げ直す
+//   （useFetcher は、投げた失敗を呼んだ経路の ErrorBoundary に出し、詳細の画面がエラーページに替わるため。F5 の R-05）
 import { env } from "cloudflare:workers";
-import { data, isRouteErrorResponse } from "react-router";
+import { data } from "react-router";
 
 import type { Route } from "./+types/izakaya-plan-reorder";
+import { runServerAction } from "~/lib/action-failure";
 import { userContext } from "~/lib/auth/user-context";
 import { parseId } from "~/lib/izakaya-search";
 import { reorderPlanItems } from "~/lib/plans.server";
@@ -59,12 +61,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
  * 投げずに { ok: false, error } にして返す（画面のエラーの境界に行かないように）
  */
 export async function clientAction({ serverAction }: Route.ClientActionArgs): Promise<ReorderActionResult> {
-  try {
-    return (await serverAction()) as ReorderActionResult;
-  } catch (error) {
-    if (isRouteErrorResponse(error) && error.status >= 500) return { ok: false, error: "server" };
-    return { ok: false, error: "network" };
-  }
+  return (await runServerAction(serverAction)) as ReorderActionResult;
 }
 
 /** 画面の経路にするためだけの部品（描かれることは無い） */

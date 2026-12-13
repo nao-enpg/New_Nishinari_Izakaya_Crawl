@@ -8,6 +8,9 @@ import { describe, expect, it } from "vitest";
 
 import { shouldRevalidate as rootShouldRevalidate } from "../app/root";
 import { shouldRevalidate as planShouldRevalidate } from "../app/routes/plan";
+import { shouldRevalidate as planEditShouldRevalidate } from "../app/routes/plan-edit";
+import { shouldRevalidate as planNewShouldRevalidate } from "../app/routes/plan-new";
+import { shouldRevalidate as plansShouldRevalidate } from "../app/routes/plans";
 
 const ORIGIN = "https://example.com";
 
@@ -86,5 +89,59 @@ describe("root は、F4 の /favorites の決まりを残す", () => {
 describe("詳細は、/favorites の送信の後は defaultShouldRevalidate のまま（詳細は /favorites と関わらない）", () => {
   it("formAction が /favorites でも、詳細の決まりは defaultShouldRevalidate", () => {
     expect(planShouldRevalidate(args({ formAction: "/favorites/5?locale=ja", formMethod: "DELETE", defaultShouldRevalidate: true }))).toBe(true);
+  });
+});
+
+// 送った結果が通信・サーバー・ログインの失敗の値なら、送った経路と root の loader を読み直さない（specs/007-error-notices の research.md R-03、
+// data-model.md の 1・7、tasks.md T031）。電波が無いと読み直しも失敗し、画面がエラーページに替わるため。
+// 経路: root、作成の画面（plan-new。送り先は /plans）、編集の画面（plan-edit。送り先は /plans/<番号>）、旅程表一覧（plans。削除の後）、
+// 詳細（plan。店を外す）。成功・422 の値と送信なしは、今の値（defaultShouldRevalidate、詳細は並べ替えの決まりのまま）
+describe("失敗の値の後は読み直さない（F7）", () => {
+  const FAILURES = [
+    { ok: false, error: "network" },
+    { ok: false, error: "server" },
+    { favoriteId: null, error: "unauthenticated" },
+    { error: "unauthenticated" },
+    { ok: false, error: "unauthenticated" },
+  ] as const;
+  const OTHERS = [
+    undefined,
+    null,
+    { ok: true },
+    { failure: "validation", values: { name: "", isPublic: false, description: "" }, reasons: ["blank"] },
+    { ok: false, error: "conflict" },
+    { ok: false, error: "not_found" },
+  ] as const;
+  // 送信の形（作成・編集・削除・店を外す）
+  const SUBMISSIONS = [
+    { current: "/plans/new?locale=ja", formAction: "/plans?locale=ja", formMethod: "POST" },
+    { current: "/plans/3/edit?locale=ja", formAction: "/plans/3?locale=ja", formMethod: "POST" },
+    { current: "/plans?locale=ja", formAction: "/plans/3?locale=ja", formMethod: "DELETE" },
+    { current: "/plans/3?locale=ja", formAction: "/izakaya_plans/5?locale=ja", formMethod: "DELETE" },
+  ] as const;
+
+  const routes = [
+    ["root", rootShouldRevalidate],
+    ["作成の画面（plan-new.tsx）", planNewShouldRevalidate],
+    ["編集の画面（plan-edit.tsx）", planEditShouldRevalidate],
+    ["旅程表一覧（plans.tsx）", plansShouldRevalidate],
+    ["詳細（plan.tsx）", planShouldRevalidate],
+  ] as const;
+
+  describe.each(routes)("%s", (_name, shouldRevalidate) => {
+    it.each(FAILURES)("actionResult が %j のときは、defaultShouldRevalidate が真でも false", (actionResult) => {
+      for (const submission of SUBMISSIONS) {
+        const { current, ...rest } = submission;
+        expect(shouldRevalidate(args({ current, next: current, ...rest, actionResult, defaultShouldRevalidate: true })), current).toBe(false);
+      }
+    });
+
+    it.each(OTHERS)("actionResult が %j のときは、defaultShouldRevalidate のまま", (actionResult) => {
+      for (const submission of SUBMISSIONS) {
+        const { current, ...rest } = submission;
+        expect(shouldRevalidate(args({ current, next: current, ...rest, actionResult, defaultShouldRevalidate: true })), current).toBe(true);
+        expect(shouldRevalidate(args({ current, next: current, ...rest, actionResult, defaultShouldRevalidate: false })), current).toBe(false);
+      }
+    });
   });
 });

@@ -237,7 +237,7 @@ test.describe("旅程表を編集する", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 空の名前で「${TEXTS[locale].update}」を押すと、/plans/<番号> のまま編集のフォームと欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。読み直すと詳細で、何も変わっていない`, async ({ page }, testInfo) => {
+    test(`${locale}: 空の名前で「${TEXTS[locale].update}」を押すと、編集の画面（/plans/<番号>/edit）のまま欄の下の理由が出て（フォームの上の知らせは無い）、入れた値が残り、名前の欄にフォーカスが移る。読み直すと詳細で、何も変わっていない`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       const original = `合成の変えない旅程表 ${suffixOf(testInfo)}`;
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
@@ -251,7 +251,8 @@ test.describe("旅程表を編集する", () => {
       await f.description.fill("残る説明");
       await f.submit.click();
 
-      await expect(page).toHaveURL(new RegExp(`/plans/${id}\\?locale=${locale}$`));
+      // JavaScript があるときは、画面を移らずに送る（F7 の S-04）ので、URL は編集の画面のまま
+      await expect(page).toHaveURL(new RegExp(`/plans/${id}/edit\\?locale=${locale}$`));
       const after = fields(page, locale);
       await expectFieldReason(page, after.name, t.nameBlank);
       await expectFieldReason(page, after.description, null);
@@ -265,7 +266,7 @@ test.describe("旅程表を編集する", () => {
       // フォームの action は変わらず /plans/<番号>
       await expect(main(page).locator("form")).toHaveAttribute("action", `/plans/${id}?locale=${locale}`);
 
-      // 読み直すと、詳細に戻る。何も変わっていない
+      // 詳細を開くと、何も変わっていない
       await page.goto(`/plans/${id}?locale=${locale}`);
       await expect(main(page).locator("form")).toHaveCount(0);
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(original);
