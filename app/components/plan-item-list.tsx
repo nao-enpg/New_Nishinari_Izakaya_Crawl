@@ -9,7 +9,9 @@
 // - 状態（data-model.md の 6）: order（画面の順）・confirmed（サーバーが受け付けた最後の順。useRef）・pending（保存中に動かしたときの次に送る順。最後の1つだけ。useRef）・
 //   source（order・confirmed を作ったときの loader の items）。描画の中で今の items と違えば、order・confirmed を作り直し、pending を捨てる（店を外した後・409 の読み直しの後）
 // - 動かしたらすぐ order を変え、useFetcher で PATCH /izakaya_plans/<動かした行>/reorder?locale=<言語>（JSON `{ order }`）。要求は1つずつ。
-//   成功なら confirmed を送った順に。失敗（どれも）なら order を confirmed に戻し、ブラウザ側の知らせ（danger・plans_reorder_danger）を出し、pending を捨てる。409 は画面の値を読み直す
+//   成功なら confirmed を送った順に。失敗（どれも）なら order を confirmed に戻し、帯の知らせ（noticeKeyFor("reorder", 失敗の種類)。通信・サーバーは
+//   action_*_failure、ログインが切れたはログインのリンク付き、409 は notice の plans_reorder_conflict、ほかは plans_reorder_danger。
+//   specs/007-error-notices の research.md R-02）を出し、pending を捨てる。409 は画面の値を読み直す。送り始めたら帯を消す
 // - 「上へ」「下へ」: <button type="button">。端は aria-disabled="true"（押しても何もしない。disabled にしない＝フォーカスを失わない）。動き出すまで disabled。
 //   押した後、DOM の並べ替えで外れたフォーカスを、動かした店の同じボタンに戻す。保存に失敗して元の順に戻したときも、最後に「上へ」「下へ」で動かしたボタンに戻す
 //   （最後に動かしたボタンのキーは、応答を扱い終えるまで持つ。ドラッグで動かしたときは持たない）。
@@ -28,17 +30,18 @@ import {
 import { rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type SyntheticEvent, type TouchEvent } from "react";
-import { createPortal } from "react-dom";
-import { Form, UNSAFE_DataRouterContext, UNSAFE_DataRouterStateContext, UNSAFE_FrameworkContext, useFetcher, useRevalidator } from "react-router";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type SyntheticEvent, type TouchEvent } from "react";
+import { useFetcher, useRevalidator } from "react-router";
 
+import { ActionRoutePreload } from "~/components/action-route-preload";
+import { noticeKeyFor } from "~/lib/action-notice";
 import { DeleteButton } from "~/components/delete-button";
 import { useHydrated } from "~/components/locale-link";
 import { PlanItemCard } from "~/components/plan-item-card";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { moveItem, moveItemTo } from "~/lib/plans/rules";
 import type { ReorderActionResult } from "~/routes/izakaya-plan-reorder";
 
@@ -55,6 +58,8 @@ export type PlanItemListProps = {
 
 /** 並べ替えの経路の番号（app/routes.ts のファイル名から React Router が付ける） */
 const REORDER_ROUTE_ID = "routes/izakaya-plan-reorder";
+/** 店を外す経路の ID（app/routes.ts の routes/izakaya-plan.tsx） */
+const ITEM_DESTROY_ROUTE_ID = "routes/izakaya-plan";
 
 const LIST_CLASS = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
@@ -98,7 +103,7 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
   const dndId = useId();
   const fetcher = useFetcher<ReorderActionResult>();
   const revalidator = useRevalidator();
-  const { show } = useClientFlash();
+  const { show, clear } = useActionNotice();
 
   // ---- 状態（data-model.md の 6） ----
   const idsOf = (list: PlanItemListItem[]) => list.map((item) => item.id);
@@ -148,12 +153,13 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
   const send = useCallback(
     (move: Move) => {
       sending.current = move;
+      clear();
       void fetcher.submit(
         { order: move.order },
         { method: "patch", action: withLocale(`/izakaya_plans/${move.movedId}/reorder`, locale), encType: "application/json" },
       );
     },
-    [fetcher, locale],
+    [fetcher, locale, clear],
   );
 
   // 応答は、送信ごとに1回だけ扱う（idle に戻ったときに見る。結果のオブジェクトは送信ごとに替わる）
@@ -179,7 +185,7 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
     focusAfterMove.current = lastMovedButton.current === null ? null : { key: lastMovedButton.current, afterRevert: true };
     lastMovedButton.current = null;
     setOrder(confirmed.current);
-    show({ type: "danger", key: "plans_reorder_danger" });
+    show(noticeKeyFor("reorder", result.error) ?? { type: "danger", key: "plans_reorder_danger" });
     if (result.error === "conflict") void revalidator.revalidate();
   }, [fetcher.state, fetcher.data, send, show, revalidator]);
 
@@ -236,26 +242,26 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
     buttonRefs.current.get(target.key)?.focus();
   }, [order]);
 
-  // 並べ替えの経路（clientAction がある）を、画面が動き出した後に先に読んでおく（T075・FR-016）。
-  // React Router は経路の情報と JavaScript を必要になったときに取りに行くので、最初の並べ替えの送信で通信が切れると、
-  // clientAction が動く前に止まり、画面全体がエラーページになる（/__manifest の失敗）か、ページが読み直される（経路の JavaScript の失敗）。
-  // 先に読んでおけば、最初の並べ替えも、2回目からと同じく「元の順に戻して知らせを出す」になる。
-  // - 経路の情報: 見えない <Form>（data-discover）を置くと、画面が動き出した後に /__manifest をまとめて取る
-  // - 経路の JavaScript: ReorderRoutePreload の <link rel="modulepreload">（経路の情報が届くと出る。PrefetchPageLinks は使わない。下を見る）
-  // 見えない <Form> と <link> は body の直下へ出す（本文の中に、行の操作でない form を増やさない。本文の form の数を数えるテスト・読み上げのため）。
+  // 並べ替えの経路（clientAction がある）を、画面が動き出した後に先に読んでおく（T075・FR-016。F7 で共通の部品 ActionRoutePreload にした。
+  // specs/007-error-notices の research.md R-03、tasks.md T015）。最初の並べ替えの送信で通信が切れても、2回目からと同じく「元の順に戻して知らせを出す」になる。
   // 並べ替えの経路は、番号が何でも同じ経路なので、最初の行の番号を使う（この部品は店が1件以上のときだけ描かれる）
-  const prefetchAction = hydrated && items[0] !== undefined ? withLocale(`/izakaya_plans/${items[0].id}/reorder`, locale) : null;
+  const prefetchAction = items[0] !== undefined ? withLocale(`/izakaya_plans/${items[0].id}/reorder`, locale) : null;
 
   return (
     <>
-      {prefetchAction !== null &&
-        createPortal(
-          <>
-            <Form method="patch" action={prefetchAction} hidden aria-hidden="true" />
-            <ReorderRoutePreload page={prefetchAction} />
-          </>,
-          document.body,
-        )}
+      {prefetchAction !== null && (
+        <ActionRoutePreload
+          action={prefetchAction}
+          method="patch"
+          routeId={REORDER_ROUTE_ID}
+          // ほかの行の並べ替えの送り先も、経路の情報を先に取る（番号の入った経路は URL ごとに取りに行くため。F7 の tasks.md T039）
+          discoverActions={items.map((item) => withLocale(`/izakaya_plans/${item.id}/reorder`, locale))}
+        />
+      )}
+      {/* 店を外す経路（clientAction がある）も先に読む（最初の送信で通信が切れても帯で知らせるため。F7 の tasks.md T039） */}
+      {items[0] !== undefined && (
+        <ActionRoutePreload action={withLocale(`/izakaya_plans/${items[0].id}`, locale)} method="delete" routeId={ITEM_DESTROY_ROUTE_ID} />
+      )}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </div>
@@ -275,6 +281,7 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
                       <>
                         <DeleteButton
                           action={withLocale(`/izakaya_plans/${item.id}`, locale)}
+                          operation="plan_item_destroy"
                           confirmMessage={t.plans.show.confirm_delete}
                           label={t.plans.show.delete}
                           labelledBy={[headingId, positionId]}
@@ -367,33 +374,3 @@ function MoveButton({ direction, label, disabled, atEnd, labelledBy, onMove, but
   );
 }
 
-/**
- * 並べ替えの経路の JavaScript（経路本体・clientAction・取り込む部品）を <link rel="modulepreload"> で先に読む（T075・FR-016）。
- * React Router の PrefetchPageLinks は使わない: これは経路の loader のデータ（`GET …/reorder.data`。経路の loader は 404 を返すだけで、
- * 経路の情報が届く前は「すべてに当たる経路」の loader も）まで先読みし、要求ごとに session の middleware が動くため。
- * 経路の情報（/__manifest）は、親が置く見えない <Form>（data-discover）で取る。届くと routes が差し替わり、状態が更新されて、ここが描き直される
- *
- * React Router の UNSAFE_ の文脈（DataRouterContext・DataRouterStateContext・FrameworkContext）を使う。版は package.json で固定している。
- * 版を上げて形が変わっても、例外を投げずに何も描かない（先読みが無くなるだけ）ようにした。先読みが無くなったことは、
- * e2e/plan-reorder.spec.ts の T075 のテスト（先読みが済むのを待つ）で分かる
- */
-function ReorderRoutePreload({ page }: { page: string }) {
-  const router = useContext(UNSAFE_DataRouterContext)?.router;
-  const manifest = useContext(UNSAFE_FrameworkContext)?.manifest;
-  useContext(UNSAFE_DataRouterStateContext); // 経路の情報が届いた後の更新で、描き直すため
-  if (typeof router?.match !== "function" || manifest?.routes === undefined) return null;
-  const hrefs = new Set<string>();
-  for (const match of router.match(page) ?? []) {
-    if (match.route.id !== REORDER_ROUTE_ID) continue; // 経路の情報が届く前は、すべてに当たる経路に当たる。それは読まない
-    const route = manifest.routes[match.route.id];
-    if (route === undefined) continue;
-    for (const href of [route.module, route.clientActionModule, ...(route.imports ?? [])]) if (typeof href === "string" && href !== "") hrefs.add(href);
-  }
-  return (
-    <>
-      {[...hrefs].map((href) => (
-        <link key={href} rel="modulepreload" href={href} />
-      ))}
-    </>
-  );
-}

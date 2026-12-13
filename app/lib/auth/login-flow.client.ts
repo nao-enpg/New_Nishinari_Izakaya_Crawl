@@ -3,8 +3,13 @@
 // - resume: Google から戻ったとき（root の Layout の中の部品 LoginFlowBridge の副作用）。結果を /auth/session へ POST し、200 なら戻り先へ移る
 // - onPageShow: bfcache で戻ったとき。ボタンを押せる状態に戻し、login.pending があれば resume を動かす
 // 二重押しはメモリの中の印で防ぐ（login.pending は「Google から戻ったか」の判定にだけ使う。data-model.md の 3）。
+// 失敗は、通信の失敗（network）とサーバーの失敗（server）に分けて onFailure に渡す（specs/007-error-notices の research.md R-10、tasks.md T044）。
+//   network: /auth/session に届かない（fetch が投げた）、SDK の読み込み・開始が投げた、Google から戻った結果が auth/network-request-failed
+//   server: /auth/session が 200 以外（確かめの失敗の 401 を含む）か本文が読めない、Google から戻った結果がほかの error、設定が無い
+//   取り消し（cancelled・none）は何も出さない。送る中身・送り先・本文の確かめは変えない（分け方だけ）。
 // テストできるよう、外の部品（SDK・sessionStorage・fetch・移動・時計）は createLoginFlow に渡す。アプリでは getLoginFlow() の1つの実体を使う。
 // `.client` の名前なので、サーバーの描画には入らない（サーバーでは読み込まれず、画面の描画からは呼ばない）。
+import type { ActionFailure } from "~/lib/action-failure";
 import { isInAppBrowser } from "~/lib/auth/in-app-browser";
 import * as firebaseClient from "~/lib/auth/firebase-client";
 import type { FirebaseBrowserConfig, FirebaseClientApi } from "~/lib/auth/firebase-client";
@@ -17,6 +22,12 @@ const PENDING_KEY = "login.pending";
 const FIREBASE_KEY_PREFIX = "firebase:";
 
 export type LoginFlowStatus = "idle" | "busy";
+
+/** ログインの失敗の種類（帯の文を noticeKeyFor("login", …) で選ぶ） */
+type LoginFailure = Extract<ActionFailure, "network" | "server">;
+
+/** /auth/session への POST の結果 */
+type PostResult = { ok: true; redirectTo: string } | { ok: false; failure: LoginFailure };
 
 export interface LoginFlowDeps {
   client: FirebaseClientApi;
@@ -35,8 +46,8 @@ export interface LoginFlowOptions {
   /** null は、この環境に Firebase の設定が無いこと */
   config: FirebaseBrowserConfig | null;
   locale: Locale;
-  /** 失敗の知らせを出す（oauth_login_failure） */
-  onFailure: () => void;
+  /** 失敗の知らせを出す（引数は失敗の種類。帯に noticeKeyFor("login", failure) を出す） */
+  onFailure: (failure: LoginFailure) => void;
 }
 
 export interface LoginFlow {
@@ -129,7 +140,8 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
     last = { config: options.config, locale: options.locale, onFailure: options.onFailure };
     if (started) return;
     if (options.config === null) {
-      options.onFailure();
+      // 設定が無いのは、利用者が直せないサーバー側の問題
+      options.onFailure("server");
       return;
     }
     started = true;
@@ -140,33 +152,42 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
       deps.storage.setItem(PENDING_KEY, JSON.stringify(pending));
       await deps.client.start(options.config);
     } catch {
+      // SDK の読み込み（import()）か開始が投げた。届かないことによる失敗として扱う（R-10）
       started = false;
       setStatus("idle");
       removePending();
-      options.onFailure();
+      options.onFailure("network");
     }
   }
 
-  /** 結果を /auth/session へ送る。200 で redirectTo が文字列なら、その値（確かめ直した後）。ほかは null */
+  /**
+   * 結果を /auth/session へ送る。200 で redirectTo が文字列なら ok とその値（確かめ直した後）。
+   * fetch が投げた（届かない）は network、200 以外と、200 で本文が読めないときは server
+   */
   async function postCredential(
     endpoint: string,
     body: Record<string, unknown>,
     pending: Pending,
     locale: Locale,
-  ): Promise<string | null> {
+  ): Promise<PostResult> {
+    let response: Response;
     try {
-      const response = await deps.fetch(`${endpoint}?locale=${locale}`, {
+      response = await deps.fetch(`${endpoint}?locale=${locale}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, returnTo: pending.returnTo }),
       });
-      if (response.status !== 200) return null;
+    } catch {
+      return { ok: false, failure: "network" };
+    }
+    if (response.status !== 200) return { ok: false, failure: "server" };
+    try {
       const data: unknown = await response.json();
       const redirectTo = typeof data === "object" && data !== null ? (data as { redirectTo?: unknown }).redirectTo : undefined;
-      if (typeof redirectTo !== "string") return null;
-      return sanitizeReturnTo(redirectTo, deps.origin) ?? topPath(locale);
+      if (typeof redirectTo !== "string") return { ok: false, failure: "server" };
+      return { ok: true, redirectTo: sanitizeReturnTo(redirectTo, deps.origin) ?? topPath(locale) };
     } catch {
-      return null;
+      return { ok: false, failure: "server" };
     }
   }
 
@@ -186,18 +207,20 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
     resuming = true;
     setStatus("busy");
     let destination: string | null = null;
-    let failed = false;
+    let failure: LoginFailure | null = null;
     try {
       const result = await deps.client.getResult(options.config);
       if (result.kind === "credential") {
-        destination = await postCredential(result.endpoint, result.body, pending, options.locale);
-        failed = destination === null;
+        const posted = await postCredential(result.endpoint, result.body, pending, options.locale);
+        if (posted.ok) destination = posted.redirectTo;
+        else failure = posted.failure;
       } else if (result.kind === "error") {
-        failed = true;
+        failure = result.network ? "network" : "server";
       }
       // none・cancelled は何も出さない
     } catch {
-      failed = true;
+      // getResult はふつう投げない（SDK の失敗は error で返す）。投げたときは、ほかの error と同じ server
+      failure = "server";
     } finally {
       try {
         await deps.client.signOut();
@@ -211,7 +234,7 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
       } else {
         resuming = false;
         setStatus("idle");
-        if (failed) options.onFailure();
+        if (failure !== null) options.onFailure(failure);
       }
     }
   }

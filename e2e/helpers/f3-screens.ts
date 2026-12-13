@@ -8,7 +8,7 @@ import { setE2eLogin, waitForHydration } from "./login";
 
 export const F3_TEXTS: Record<
   Locale,
-  { login: string; mypage: string; logout: string; editName: string; nameLabel: string; submit: string; loginSuccess: string; loggedOut: string; updated: string; updateFailed: string }
+  { login: string; mypage: string; logout: string; editName: string; nameLabel: string; submit: string; loginSuccess: string; loggedOut: string; updated: string; nameBlank: string }
 > = {
   ja: {
     login: "Googleログイン",
@@ -20,7 +20,8 @@ export const F3_TEXTS: Record<
     loginSuccess: "Googleアカウントでログインしました",
     loggedOut: "ログアウトしました",
     updated: "プロフィールを更新しました",
-    updateFailed: "プロフィールの更新に失敗しました",
+    // 欄の下の理由（F7。specs/007-error-notices の tasks.md T026。フォームの上の知らせは出ない）
+    nameBlank: "名前を入力してください",
   },
   en: {
     login: "Google Login",
@@ -32,7 +33,7 @@ export const F3_TEXTS: Record<
     loginSuccess: "Logged in with Google account",
     loggedOut: "Logged out",
     updated: "Profile updated successfully",
-    updateFailed: "Failed to update profile",
+    nameBlank: "Please enter your name",
   },
 };
 
@@ -133,7 +134,9 @@ async function openF3StateInner(page: Page, state: F3State, options: Options): P
       await startInlineEdit(page, locale);
       await main(page).getByLabel(texts.nameLabel, { exact: true }).fill("");
       await main(page).getByRole("button", { name: texts.submit, exact: true }).click();
-      await expect(page.getByRole("alert").filter({ hasText: texts.updateFailed })).toBeVisible();
+      // F7 から、理由は欄の下に出る（フォームの上・帯の知らせは無い）
+      await expect(main(page).getByLabel(texts.nameLabel, { exact: true })).toHaveAttribute("aria-invalid", "true");
+      await expect(main(page).getByText(texts.nameBlank, { exact: true })).toBeVisible();
       await expect(main(page).getByLabel(texts.nameLabel, { exact: true })).toHaveValue("");
       break;
     }

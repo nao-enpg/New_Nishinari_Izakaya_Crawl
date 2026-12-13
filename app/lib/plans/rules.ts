@@ -3,6 +3,7 @@
 // 画面の文言（「名前なし」など）は、呼ぶ側が訳語を渡す。
 
 import type { Locale } from "~/i18n";
+import type { ActionFailure } from "~/lib/action-failure";
 import { countGraphemes } from "~/lib/auth/name-rules";
 import { parseId } from "~/lib/izakaya-search";
 
@@ -16,10 +17,10 @@ export const PLAN_DESCRIPTION_MAX_GRAPHEMES = 500;
 export const PLAN_DESCRIPTION_MAX_CODE_UNITS = 10000;
 
 /**
- * 失敗の種類（FR-031）。サーバーは前の5つと server を応答や知らせに持ち、ブラウザの並べ替えは clientAction で
- * 通信の失敗（network）とサーバーの失敗（server）を区別する。画面の文言は、今はどれも同じ（F7 で種類ごとにする）
+ * 失敗の種類（FR-031）。F7 で app/lib/action-failure.ts の ActionFailure に移し、ここはその別名にした
+ * （specs/007-error-notices の data-model.md の 1。F5 の型を使っている所を壊さない）
  */
-export type PlanFailure = "validation" | "unauthenticated" | "not_found" | "conflict" | "invalid" | "network" | "server";
+export type PlanFailure = ActionFailure;
 
 // ---- 作成・更新のフォーム（R-08） ----
 
@@ -67,16 +68,21 @@ export function planDisplayName(name: string | null, untitledLabel: string): { t
 
 // ---- 店の追加（R17。FR-012・FR-031） ----
 
-export type AddItemResult = { ok: true; planId: number; izakayaId: number } | { ok: false; failure: "validation" };
+/** 店の追加の形の誤りの理由（specs/007-error-notices の research.md R-08、data-model.md の 7）。旅程表が空（空・欄が無い）は plan_required、ほかの形の誤りは invalid */
+export type AddItemReason = "plan_required" | "invalid";
+
+export type AddItemResult = { ok: true; planId: number; izakayaId: number } | { ok: false; failure: "validation"; reason: AddItemReason };
 
 /**
  * 店の追加の本文の2つの値（文字列か null）を読む。どちらも番号の形（parseId）に通るときだけ ok。
- * 旅程表を選んでいない（空）・欄が無い・番号の形が合わないは、どれも validation
+ * 旅程表を選んでいない（空・欄が無い）は validation の plan_required（店の番号の形によらない）。
+ * ほかの形の誤り（店の欄が無い・番号の形が合わない）は validation の invalid
  */
 export function parseAddItem(input: { planId: string | null; izakayaId: string | null }): AddItemResult {
+  if (input.planId === null || input.planId === "") return { ok: false, failure: "validation", reason: "plan_required" };
   const planId = parseId(input.planId);
   const izakayaId = parseId(input.izakayaId);
-  if (planId === null || izakayaId === null) return { ok: false, failure: "validation" };
+  if (planId === null || izakayaId === null) return { ok: false, failure: "validation", reason: "invalid" };
   return { ok: true, planId, izakayaId };
 }
 

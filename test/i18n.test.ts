@@ -91,8 +91,10 @@ const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**",
  * - flash.types: フラッシュの種類（success など）で引く（t.flash.types[type]）。種類は4つに決まっている（data-model.md の Flash.type）
  * - flash.messages: フラッシュのキー（oauth_login_success など）で引く（t.flash.messages[key]）。キーは Cookie の値や、workers/ のセッションを作る口が
  *   `serializeFlash({ key })` で決めるので、画面のコードに道筋を省略せずに書かれない（F3 の data-model.md の 4）
+ * - field_errors: 欄の下の理由（F7）。fieldErrorKey（app/lib/field-errors.ts）が理由から返すキーで引く（t.field_errors[key]）。
+ *   キーの一覧は test/field-errors.test.ts が、返すキーと辞書のキーが一致することで確かめる（specs/007-error-notices の data-model.md の 5）
  */
-const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./];
+const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./];
 
 describe("使われていない訳語が無い（FR-013）", () => {
   it("画面のコードが読み込めている", () => {

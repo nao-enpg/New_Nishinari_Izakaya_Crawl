@@ -3,7 +3,9 @@
 //   中身は lucide のハート（入っていれば塗り。色だけに頼らず、塗りと白抜きの形の違いで伝える）
 // - 入っていないとき: `POST /favorites?izakaya_id=<番号>&locale=<言語>`。入っているとき: `POST /favorites/<お気に入りの番号>?locale=<言語>`（JavaScript が無いときの解除）
 // - JavaScript が動いていれば、送信を止めて `useFetcher` で送る（本文に inline=1、解除は method: "delete"）。ページを移らない。送っている間は aria-disabled="true"（disabled にしない。フォーカスを失わないため。押しは送らない＝続けて押しても1回。T061 のレビュー）。
-//   応答の favoriteId（サーバーの今の状態）にハートを合わせる。notFound（ほかのタブで外していた）なら、警告の知らせ（favorites_not_found）を画面の中で出す
+//   応答の favoriteId（サーバーの今の状態）にハートを合わせる。notFound（ほかのタブで外していた）なら、帯に失敗の知らせ（danger・favorites_not_found。F7 の S-03）を出す
+// - 通信・サーバーの失敗（clientAction の { ok: false, error }）とログインが切れた（401 の { favoriteId: null, error: "unauthenticated" }）は、ハートを
+//   押す前の形のまま（FR-008）、帯に出す（noticeForActionResult。ログインが切れたはログインのリンク付き。specs/007-error-notices の research.md R-02）。送り始めたら帯を消す
 // - 一覧の loader の値（favoriteId）が変わったとき（条件を変えた・読み直した）は、その値に合わせ直す
 // - 応答を受けたら onResult(favoriteId) で親に知らせる。一覧は、店ごとの「最後の応答」を持ち、カードが作り直されたとき
 //   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
@@ -13,11 +15,17 @@ import { useFetcher } from "react-router";
 
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
-import { useClientFlash } from "~/lib/auth/client-flash";
+import { noticeForActionResult, noticeKeyFor } from "~/lib/action-notice";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { cn } from "~/lib/utils";
 
 /** お気に入りの action の応答（JavaScript があるとき。inline=1。specs/004-izakaya の data-model.md の 4 `FavoriteResult`） */
 export type FavoriteResult = { favoriteId: number | null; notFound?: true };
+
+/** 成功の応答か（favoriteId があり、error が無い）。通信・サーバーの失敗・401 の値は偽 */
+function isFavoriteResult(result: unknown): result is FavoriteResult {
+  return result !== null && typeof result === "object" && "favoriteId" in result && !("error" in result);
+}
 
 export type FavoriteButtonProps = {
   /** 店の番号 */
@@ -31,8 +39,10 @@ export type FavoriteButtonProps = {
 export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButtonProps) {
   const t = useT();
   const locale = useLocale();
-  const fetcher = useFetcher<FavoriteResult>();
-  const { show } = useClientFlash();
+  const fetcher = useFetcher<unknown>();
+  const { show, clear } = useActionNotice();
+  /** 送った操作（入れる・外す）。帯の知らせの選び方に使う */
+  const operation = useRef<"favorite_add" | "favorite_remove">("favorite_add");
   // 今見せている状態（お気に入りの番号。入っていなければ null）
   const [shownId, setShownId] = useState<number | null>(favoriteId);
   useEffect(() => setShownId(favoriteId), [favoriteId]);
@@ -41,10 +51,20 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
   const handled = useRef<unknown>(null);
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
-    handled.current = fetcher.data;
-    setShownId(fetcher.data.favoriteId);
-    onResult?.(fetcher.data.favoriteId);
-    if (fetcher.data.notFound) show({ type: "alert", key: "favorites_not_found" });
+    const result = fetcher.data;
+    handled.current = result;
+    if (!isFavoriteResult(result)) {
+      // 失敗: ハートは押す前の形のまま。帯に理由を出す
+      const notice = noticeForActionResult(operation.current, result);
+      if (notice !== null) show(notice);
+      return;
+    }
+    setShownId(result.favoriteId);
+    onResult?.(result.favoriteId);
+    if (result.notFound) {
+      const notice = noticeKeyFor("favorite_remove", "not_found");
+      if (notice !== null) show(notice);
+    }
   }, [fetcher.state, fetcher.data, show, onResult]);
 
   const pressed = shownId !== null;
@@ -57,10 +77,15 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
     <form
       method="post"
       action={action}
+      // React Router の経路の情報の取り込み（fog of war）の印。解除の送り先（/favorites/<番号>）は番号の入った経路で、URL ごとに経路の情報を取りに行くため、
+      // 入れた後（送り先が替わったとき）に先に取る（通信が切れた後の最初の解除がエラーページにならないように。F7 の tasks.md T039）
+      data-discover="true"
       onSubmit={(event) => {
         // JavaScript が動いているときは、ページを移らずに送る。送っている間の押しは、送らない
         event.preventDefault();
         if (sending) return;
+        operation.current = pressed ? "favorite_remove" : "favorite_add";
+        clear();
         void fetcher.submit({ inline: "1" }, { method: pressed ? "delete" : "post", action });
       }}
     >

@@ -3,12 +3,16 @@
 //   地図は useRef に持ち、閉じても作り直さない（欄を隠すだけ）。一覧の中の移動でも、この部品が残るかぎり作り直さない。
 // - ピンは AdvancedMarkerElement（Map ID が要る）。表示中の結果のうち、有効な座標のある店に1本ずつ立て、title は自前の店名。
 //   gmpClickable: true を渡す（押せる・キーボードで選べる）。gmp-click で、その店の詳細へ、表示中の言語のままサイト内の移動をする。結果が変わったら、古いピンの map を null にして外し、立て直す（ピンは課金されない）。
-// - 設定（Map ID）が無い・読み込みの失敗は、地図の場所を出さない（新しい文言は足さない。ボタンと一覧はそのまま使える）。
+// - 設定（Map ID）が無いときは、地図の場所を出さない（ボタンと一覧はそのまま使える）。読み込みの失敗も地図の場所を出さず、欄を開いているあいだは
+//   帯に「地図を読み込めませんでした」（danger・map_load_failure。noticeKeyFor("map_load", …)）を出す（開き直すたびに出す。読み直しのボタンは付けない。
+//   specs/007-error-notices の research.md R-02、tasks.md T040）。
 // - 地図の権利の表示と Google のロゴは、地図が出すまま（上に何も重ねない。FR-027）。店の座標はログに出さない。
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useLocale, withLocale } from "~/i18n";
+import { noticeKeyFor } from "~/lib/action-notice";
+import { useActionNotice } from "~/lib/auth/client-flash";
 import { loadGoogleLibraries } from "~/lib/google/maps-loader";
 import type { AdvancedMarkerElementConstructor, GoogleMap, LatLngLiteral } from "~/lib/google/maps-types";
 import type { MapMarker } from "~/lib/nearby";
@@ -30,6 +34,7 @@ export type IzakayaMapProps = {
 export function IzakayaMap({ open, maps, markers }: IzakayaMapProps) {
   const locale = useLocale();
   const navigate = useNavigate();
+  const { show } = useActionNotice();
   const [everOpened, setEverOpened] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const frameRef = useRef<HTMLDivElement>(null);
@@ -74,6 +79,13 @@ export function IzakayaMap({ open, maps, markers }: IzakayaMapProps) {
       }
     })();
   }, [everOpened, canShow, browserKey, mapId, locale]);
+
+  // 読み込みに失敗していて欄を開いているときは、帯に知らせる（通信かサーバーかは分けられないので、どちらも同じ文）
+  useEffect(() => {
+    if (!open || status !== "failed") return;
+    const notice = noticeKeyFor("map_load", "network");
+    if (notice !== null) show(notice);
+  }, [open, status, show]);
 
   // ピンを立てる。結果が変わったら、古いピンを地図から外して立て直す
   useEffect(() => {

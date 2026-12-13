@@ -10,6 +10,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
@@ -240,7 +241,15 @@ async function useTallNarrowViewport(page: Page): Promise<void> {
   await page.setViewportSize({ width: 420, height: 3200 });
 }
 
-const FAILURE_FLASH = (page: Page, locale: Locale): Locator => page.getByRole("alert").filter({ hasText: TEXTS[locale].reorderFailed });
+// 並べ替えの失敗の知らせ（ブラウザ側の知らせ。F7 から画面の下の帯に出る。specs/007-error-notices の tasks.md T016）。
+// F7 の T037 から、失敗の種類で文が替わる（research.md R-02）: 404・400 は「並び順を保存できませんでした…」（danger）、通信の失敗・サーバーの失敗は
+// 共通の文（danger）、ログインが切れた（401）はログインのリンク付き（alert）、409 は「ほかの画面で並び順が変わっていた…」（notice。役割は status）
+type FailureKind = "danger" | "network" | "server" | "session" | "conflict";
+const FAILURE_FLASH = (page: Page, locale: Locale, kind: FailureKind = "danger"): Locator => {
+  const n = ACTION_NOTICE_TEXTS[locale];
+  const text = { danger: n.reorderFailed, network: n.network, server: n.server, session: n.sessionExpired, conflict: n.reorderConflict }[kind];
+  return actionNotice(page).getByRole(kind === "conflict" ? "status" : "alert").filter({ hasText: text });
+};
 
 // ---- ドラッグ ----------------------------------------------------------------------------------
 
@@ -470,9 +479,9 @@ test.describe("「上へ」「下へ」で並べ替える", () => {
 // ---- 保存の失敗 --------------------------------------------------------------------------------
 
 test.describe("保存に失敗したとき", () => {
-  /** 失敗の後の確かめ: 元の順に戻り、「並び順を保存できませんでした…」の知らせが出て、エラーページにならない */
-  async function expectRestored(page: Page, locale: Locale, expected: string[]): Promise<void> {
-    await expect(FAILURE_FLASH(page, locale)).toBeVisible();
+  /** 失敗の後の確かめ: 元の順に戻り、失敗の種類の知らせが帯に出て、エラーページにならない */
+  async function expectRestored(page: Page, locale: Locale, expected: string[], kind: FailureKind = "danger"): Promise<void> {
+    await expect(FAILURE_FLASH(page, locale, kind)).toBeVisible();
     await expect.poll(() => itemNames(page)).toEqual(expected);
     // エラーページ（404・500）にならない。詳細の見出しと店のカードがある
     await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
@@ -493,7 +502,7 @@ test.describe("保存に失敗したとき", () => {
 
       // 1つ目のページで A を下へ → 送った組（4 件）が今（3 件）と違うので 409。元の順に戻り、知らせが出て、画面の値が読み直される（C が消える）
       await buttonOf(page, locale, "down", A, 1).click();
-      await expect(FAILURE_FLASH(page, locale)).toBeVisible();
+      await expect(FAILURE_FLASH(page, locale, "conflict")).toBeVisible();
       await expect.poll(() => itemNames(page)).toEqual([A, B, D]);
       await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -518,7 +527,9 @@ test.describe("保存に失敗したとき", () => {
     await openOwnPlan(page, baseURL!, "ja", "401", uniqueGoogleSub(testInfo));
     await page.context().clearCookies();
     await buttonOf(page, "ja", "down", A, 1).click();
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "session");
+    // 帯にログインの画面へのリンク（戻り先は今の詳細）
+    await expect(actionNotice(page).getByRole("link", { name: ACTION_NOTICE_TEXTS.ja.login, exact: true })).toHaveAttribute("href", /^\/login\?locale=ja&return_to=%2Fplans%2F[1-9][0-9]*%3Flocale%3Dja$/);
     await expect(page).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
   });
 
@@ -529,7 +540,7 @@ test.describe("保存に失敗したとき", () => {
       (route) => route.abort("failed"),
     );
     await buttonOf(page, "ja", "down", A, 1).click();
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "network");
   });
 
   test("詳細を開いた後、最初の並べ替えの前に通信が切れても（経路の一覧・経路の JavaScript・保存の要求）、エラーページや読み直しにならず、元の順に戻して知らせを出す（T075・FR-016）", async ({ page, baseURL }, testInfo) => {
@@ -548,7 +559,7 @@ test.describe("保存に失敗したとき", () => {
       (window as unknown as { __e2eMarker: number }).__e2eMarker = 1;
     });
     await buttonOf(page, "ja", "down", A, 1).click();
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "network");
     expect(await page.evaluate(() => (window as unknown as { __e2eMarker?: number }).__e2eMarker)).toBe(1);
   });
 
@@ -589,12 +600,12 @@ test.describe("保存に失敗したとき", () => {
       (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" }),
     );
     await buttonOf(page, "ja", "down", A, 1).click();
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "server");
 
     // ドラッグでも、元の順に戻る
     await dragCard(page, A, C);
     await expect.poll(() => itemNames(page)).toEqual([A, B, C, D]);
-    await expect(FAILURE_FLASH(page, "ja")).toBeVisible();
+    await expect(FAILURE_FLASH(page, "ja", "server")).toBeVisible();
   });
 
   test("失敗の後に、次の並べ替えが通る（取り消した順の次から、また保存できる）", async ({ page, baseURL }, testInfo) => {
@@ -611,7 +622,7 @@ test.describe("保存に失敗したとき", () => {
       },
     );
     await buttonOf(page, "ja", "down", A, 1).click();
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "server");
 
     await buttonOf(page, "ja", "down", B, 2).click();
     await expect.poll(() => itemNames(page)).toEqual([A, C, B, D]);
@@ -668,7 +679,7 @@ test.describe("保存に失敗したとき", () => {
 
     release();
     // 1つ目の失敗: 1つ目より前（最初）の順に戻り、知らせが出る。フォーカスは、最後に押した D の「上へ」（4 番目）に残る
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "server");
     await expect(buttonOf(page, "ja", "up", D, 4)).toBeFocused();
     await reorder.settled();
     // 捨てた2つ目は、後からも送られない
@@ -699,7 +710,7 @@ test.describe("保存に失敗したとき", () => {
 
     release();
     // 1つ目は成功（サーバーの順は B・A・C・D）、2つ目が失敗: 画面は1つ目の後の順に戻る
-    await expectRestored(page, "ja", [B, A, C, D]);
+    await expectRestored(page, "ja", [B, A, C, D], "server");
     await expect(buttonOf(page, "ja", "down", A, 2)).toBeFocused();
     await reorder.settled();
     expect(reorder.started()).toBe(2);
@@ -726,7 +737,7 @@ test.describe("保存に失敗したとき", () => {
 
     release();
     // 失敗: 元の順に戻り、知らせが出る。フォーカスは一覧の外のリンクのまま
-    await expectRestored(page, "ja", [A, B, C, D]);
+    await expectRestored(page, "ja", [A, B, C, D], "server");
     await expect(outside).toBeFocused();
     await reorder.settled();
   });

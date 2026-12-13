@@ -2,6 +2,8 @@
 // JavaScript が無いとき用に、名前の入力欄と「更新」だけの画面を出す。送り先は /profile の action（ふつうのフォームの POST）。
 // ここに action は無い（GET 以外は 404）。要ログイン（未ログインは /login へ誘導し、ログインの後にここへ戻る）。
 // 写真の上の枠には半透明の地を敷く（research.md R-06）
+// 欄の下の決まりの説明（動き出した後は残りの文字数）は ProfileNameForm が出す。送った結果の 422（欄の下の理由・autofocus）は /profile の画面が描く
+// （specs/007-error-notices の research.md R-06・R-09、tasks.md T022）
 import type { Route } from "./+types/profile-edit";
 import { PhotoBackground } from "~/components/photo-background";
 import { ProfileNameForm } from "~/components/profile-name-form";

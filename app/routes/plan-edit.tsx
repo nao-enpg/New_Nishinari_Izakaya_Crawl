@@ -6,9 +6,13 @@
 // - フォームの送り先は /plans/<番号>（更新の action。app/routes/plan.tsx）。この経路に action は無い。検証に通らなかったときのフォームは、/plans/<番号> の画面が描く（R-01）
 import { env } from "cloudflare:workers";
 
+import type { ShouldRevalidateFunctionArgs } from "react-router";
+
 import type { Route } from "./+types/plan-edit";
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { PlanForm } from "~/components/plan-form";
 import { useLocale, useT, withLocale } from "~/i18n";
+import { isFailedActionResult } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { parseId } from "~/lib/izakaya-search";
 import { getOwnPlan } from "~/lib/plans.server";
@@ -22,14 +26,23 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return { plan: { id: plan.id, name: plan.name ?? "", isPublic: plan.isPublic, description: plan.description ?? "" } };
 }
 
+/** 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03） */
+export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (isFailedActionResult(actionResult)) return false;
+  return defaultShouldRevalidate;
+}
+
 export default function PlanEdit({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
   const { plan } = loaderData;
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-6">
+      {/* 更新の経路（clientAction がある）を先に読む（最初の送信で通信が切れても帯で知らせるため。F7 の research.md R-03、tasks.md T039） */}
+      <ActionRoutePreload action={withLocale(`/plans/${plan.id}`, locale)} method="post" routeId="routes/plan" />
       <PlanForm
         action={withLocale(`/plans/${plan.id}`, locale)}
+        operation="plan_update"
         defaultValues={{ name: plan.name, isPublic: plan.isPublic, description: plan.description }}
         multiline
         submitLabel={t.plans.edit.submit}

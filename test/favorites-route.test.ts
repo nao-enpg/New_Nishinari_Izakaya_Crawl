@@ -19,7 +19,8 @@ const ORIGIN = "https://example.com";
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
 const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
 const USER_3: SessionUser = { id: 3, name: "合成ユーザー3" };
-const NOT_FOUND_COOKIE = serializeFlash({ type: "alert", key: "favorites_not_found" });
+// F7 の S-03 の A（失敗は赤）で、種類を alert から danger にした（specs/007-error-notices の contracts/http.md の 4、tasks.md T041）
+const NOT_FOUND_COOKIE = serializeFlash({ type: "danger", key: "favorites_not_found" });
 
 /** 載せている店・非表示の店・place_id の無い店・無い店（合成データ） */
 const LISTED_SHOP = 2;
@@ -138,23 +139,41 @@ describe("loader（GET・HEAD は、いつも 404 を投げる。画面の経路
   });
 });
 
-describe("未ログイン（何も変えずに /login へ誘導する）", () => {
-  it("登録: 302 で /login?locale=…&return_to=/izakayas?locale=… へ。行は変わらない", async () => {
+describe("未ログイン（何も変えない）", () => {
+  // F7（specs/007-error-notices の contracts/http.md の 1・2、research.md R-04・R-05、tasks.md T029）:
+  // inline でない要求は、今どおり 302 で /login へ移し、理由の Cookie（alert:session_expired）を付ける。
+  // inline=1（JavaScript があるとき）は、画面を移らずに 401 の { favoriteId: null, error: "unauthenticated" } を返す（投げずに data() で返す）。
+  // 確かめの順は「方法 → 本文 → ログイン → 番号 → 書く」。番号の形が合わなくても、未ログインなら 401（店があるかを明かさない）
+  const SESSION_EXPIRED_COOKIE = serializeFlash({ type: "alert", key: "session_expired" });
+
+  function expectExplainedLoginRedirect(outcome: Outcome, location: string): void {
+    expectLoginRedirect(outcome, location);
+    expect(thrownResponse(outcome).headers.getSetCookie()).toEqual([SESSION_EXPIRED_COOKIE]);
+  }
+
+  function expectUnauthenticated(outcome: Outcome): void {
+    const { data, init } = dataResult(outcome);
+    expect(init.status).toBe(401);
+    expect(data).toEqual({ favoriteId: null, error: "unauthenticated" });
+    expect(new Headers(init.headers).get("Set-Cookie")).toBeNull();
+  }
+
+  it("登録（inline なし）: 302 で /login?locale=…&return_to=/izakayas?locale=… へ。理由の Cookie を付ける。行は変わらない", async () => {
     const before = await favorites();
-    expectLoginRedirect(
+    expectExplainedLoginRedirect(
       await addAction(addRequest(LISTED_SHOP, { query: "locale=en" }), null),
       `/login?locale=en&return_to=${encodeURIComponent("/izakayas?locale=en")}`,
     );
     expect(await favorites()).toEqual(before);
   });
 
-  it("解除（DELETE・POST とも）: 302 で /login へ。行は変わらない", async () => {
+  it("解除（inline なし。DELETE・POST とも）: 302 で /login へ。理由の Cookie を付ける。行は変わらない", async () => {
     const before = await favorites();
-    expectLoginRedirect(
+    expectExplainedLoginRedirect(
       await removeAction("1", removeRequest(1, { query: "?locale=ja" }), null),
       `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`,
     );
-    expectLoginRedirect(
+    expectExplainedLoginRedirect(
       await removeAction("1", removeRequest(1, { query: "?locale=en", method: "POST" }), null),
       `/login?locale=en&return_to=${encodeURIComponent("/izakayas?locale=en")}`,
     );
@@ -163,7 +182,66 @@ describe("未ログイン（何も変えずに /login へ誘導する）", () =>
 
   it("locale が無ければ日本語", async () => {
     const request = new Request(`${ORIGIN}/favorites?izakaya_id=${LISTED_SHOP}`, { method: "POST" });
-    expectLoginRedirect(await addAction(request, null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+    expectExplainedLoginRedirect(await addAction(request, null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+  });
+
+  it("inline なしで番号の形が合わないときも、ログインの確かめが先（302）", async () => {
+    expectExplainedLoginRedirect(await addAction(addRequest("abc"), null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+    expectExplainedLoginRedirect(await removeAction("0", removeRequest("0"), null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+  });
+
+  it("登録（inline=1）: 401 の { favoriteId: null, error: \"unauthenticated\" }。行は変わらない", async () => {
+    const before = await favorites();
+    expectUnauthenticated(await addAction(addRequest(LISTED_SHOP, { body: { inline: "1" }, query: "locale=en" }), null));
+    expect(await favorites()).toEqual(before);
+  });
+
+  it("解除（inline=1。DELETE・POST とも）: 401。行は変わらない", async () => {
+    const before = await favorites();
+    expectUnauthenticated(await removeAction("1", removeRequest(1, { body: { inline: "1" } }), null));
+    expectUnauthenticated(await removeAction("1", removeRequest(1, { body: { inline: "1" }, method: "POST" }), null));
+    expect(await favorites()).toEqual(before);
+  });
+
+  it.each([
+    ["無い店", String(MISSING_SHOP)],
+    ["載せていない店", String(HIDDEN_SHOP)],
+    ["番号の形が合わない", "abc"],
+    ["番号が無い", null],
+  ])("登録（inline=1）で %s も 401（番号の確かめより前。店があるかを明かさない）", async (_name, value) => {
+    const before = await favorites();
+    expectUnauthenticated(await addAction(addRequest(value, { body: { inline: "1" } }), null));
+    expect(await favorites()).toEqual(before);
+  });
+
+  it.each(["0", "01", "abc", "1234567890", "987654"])("解除（inline=1）で :id が %j も 401", async (id) => {
+    const before = await favorites();
+    expectUnauthenticated(await removeAction(id, removeRequest(id, { body: { inline: "1" } }), null));
+    expect(await favorites()).toEqual(before);
+  });
+
+  it("本文が上限（1,024 バイト）を超える未ログインは、inline なしとして 302（理由の Cookie 付き）", async () => {
+    const body = { inline: "1", pad: "x".repeat(1100) };
+    expectExplainedLoginRedirect(await addAction(addRequest(LISTED_SHOP, { body }), null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+    expectExplainedLoginRedirect(
+      await removeAction("1", removeRequest(1, { body }), null),
+      `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`,
+    );
+  });
+
+  it("申告された長さが上限を超える未ログインも、本文を読まずに 302", async () => {
+    const request = new Request(`${ORIGIN}/favorites?izakaya_id=${LISTED_SHOP}&locale=ja`, {
+      method: "POST",
+      headers: { "Content-Length": "5000", "Content-Type": "application/x-www-form-urlencoded" },
+      body: "inline=1",
+    });
+    expectExplainedLoginRedirect(await addAction(request, null), `/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+    expect(request.bodyUsed).toBe(false);
+  });
+
+  it("受けない方法は、本文に inline=1 があっても、未ログインで 404（方法の確かめが最初）", async () => {
+    expectNotFound(await addAction(addRequest(LISTED_SHOP, { method: "PUT", body: { inline: "1" } }), null));
+    expectNotFound(await removeAction("1", removeRequest(1, { method: "PATCH", body: { inline: "1" } }), null));
   });
 });
 
@@ -324,7 +402,7 @@ describe("JavaScript が無いとき（inline なし。ふつうのフォーム�
     expect(await favorites()).toEqual(before.filter((r) => r.id !== id));
   });
 
-  it("見つからない解除（他人の行を含む）: Cookie のフラッシュ（alert・favorites_not_found）付きの 303。何も消えない", async () => {
+  it("見つからない解除（他人の行を含む）: Cookie のフラッシュ（danger・favorites_not_found）付きの 303。何も消えない", async () => {
     const id = (dataResult(await addAction(addRequest(LISTED_SHOP, { body: { inline: "1" } }), USER_2)).data as { favoriteId: number }).favoriteId;
     const before = await favorites();
 

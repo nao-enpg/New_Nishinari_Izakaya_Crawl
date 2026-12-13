@@ -3,9 +3,10 @@
 // 旧ユーザーは合成データの synthetic-user-0001（読むだけ。名前を変えない）。新しい人は、テストごとに一意の googleSub を使う（並べて動くため）。
 // ボタンを押す前に、画面が動き出した印（<html data-hydrated>）を待つ。
 // ログアウト（US2、FR-008・FR-009、T051）は「ログアウト」、ログインの画面と旧 URL（US3、T056）は末尾の「/login の画面」ほか。マイページの E2E（T061）は、この後の Phase で足す。
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
+import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import {
   captureResponse,
   headerValues,
@@ -23,7 +24,6 @@ interface Texts {
   logout: string;
   siteName: string;
   success: string;
-  failure: string;
   loggedOut: string;
 }
 
@@ -34,7 +34,6 @@ const TEXTS: Record<Locale, Texts> = {
     logout: "ログアウト",
     siteName: "西成泥酔旅行",
     success: "Googleアカウントでログインしました",
-    failure: "Googleアカウントでのログインに失敗しました",
     loggedOut: "ログアウトしました",
   },
   en: {
@@ -43,7 +42,6 @@ const TEXTS: Record<Locale, Texts> = {
     logout: "Logout",
     siteName: "Nishinari Izakaya Crawl",
     success: "Logged in with Google account",
-    failure: "Failed to log in with Google account",
     loggedOut: "Logged out",
   },
 };
@@ -122,7 +120,8 @@ test.describe("新しい人", () => {
     });
   }
 
-  test("名前が無い新しい人は、401 で失敗の知らせが出て、ログインしない", async ({ page }, testInfo) => {
+  // 401 はサーバーの失敗の文（specs/007-error-notices の research.md R-10）
+  test("名前が無い新しい人は、401 でサーバーの失敗の知らせが出て、ログインしない", async ({ page }, testInfo) => {
     const login = await openForLogin(page, "/", "ja", { result: "success", googleSub: uniqueGoogleSub(testInfo) });
     const captured = await captureResponse(page, "/__e2e/login");
     await login.click();
@@ -130,7 +129,7 @@ test.describe("新しい人", () => {
     expect(response.status).toBe(401);
     expect(response.json).toEqual({ error: "no_name" });
     expect(headerValues(response, "set-cookie")).toEqual([]);
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.server })).toBeVisible();
     await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login })).toBeVisible();
   });
 });
@@ -155,17 +154,17 @@ test.describe("取り消し・失敗", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: SDK の失敗（sdk_error）は失敗の知らせ。エラーページにならない`, async ({ page }) => {
+    test(`${locale}: SDK の失敗（sdk_error）はサーバーの失敗の知らせ。エラーページにならない`, async ({ page }) => {
       const login = await openForLogin(page, "/contact", locale, { result: "sdk_error" });
       await login.click();
-      await expect(page.getByRole("alert").filter({ hasText: TEXTS[locale].failure })).toBeVisible();
+      await expect(actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS[locale].server })).toBeVisible();
       await expect(login).toBeVisible();
       await expect(login).not.toHaveAttribute("aria-disabled", "true");
       expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
     });
   }
 
-  test("不正なトークン（bad_token）は 401 と失敗の知らせ。エラーページにならない", async ({ page }) => {
+  test("不正なトークン（bad_token。確かめの失敗）は 401 とサーバーの失敗の知らせ。エラーページにならない", async ({ page }) => {
     const login = await openForLogin(page, "/", "ja", { result: "bad_token" });
     const captured = await captureResponse(page, "/auth/session");
     await login.click();
@@ -173,20 +172,99 @@ test.describe("取り消し・失敗", () => {
     expect(response.status).toBe(401);
     expect(response.json).toEqual({ error: "malformed" });
     expect(headerValues(response, "set-cookie")).toEqual([]);
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.server })).toBeVisible();
     await expect(login).toBeVisible();
     expect(placeOf(page)).toBe("/?locale=ja");
   });
 
+  // ログインの失敗の知らせはブラウザ側の知らせで、F7 から画面の下の帯に出る（specs/007-error-notices の tasks.md T016）
   test("失敗の知らせは、サイトの中の別の画面へ移ると消える（R-16）", async ({ page }) => {
     const login = await openForLogin(page, "/contact", "ja", { result: "sdk_error" });
     await login.click();
-    const failure = page.getByRole("alert").filter({ hasText: TEXTS.ja.failure });
+    const failure = actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.server });
     await expect(failure).toBeVisible();
 
     await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.siteName }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await expect(failure).toHaveCount(0);
+  });
+});
+
+// ログインの失敗の種類（specs/007-error-notices の spec.md の US3、research.md R-10、tasks.md T045）。
+// 通信の失敗とサーバーの失敗を分けて帯に出す。取り消しは何も出さない（上の「取り消し・失敗」）。どれもログインのボタンをまた押せる。
+// /auth/session（テスト用ログインでは /__e2e/login）への POST の失敗は、要求を止める（届かない）・500 を返す、で起こす。
+// Google への移動の代わりに画面を読み直すので、setOffline は使わない（読み直しも止まるため）。
+test.describe("ログインの失敗の種類（F7 US3）", () => {
+  /** /__e2e/login への POST を、届かない（abort）か 500 にする。戻り値は、元に戻す関数 */
+  async function breakTestLogin(page: Page, how: "abort" | "500"): Promise<() => Promise<void>> {
+    const matcher = (url: URL) => url.pathname === "/__e2e/login";
+    const handler = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      if (how === "abort") return route.abort("internetdisconnected");
+      return route.fulfill({ status: 500, contentType: "text/plain", body: "" });
+    };
+    await page.route(matcher, handler);
+    return () => page.unroute(matcher, handler);
+  }
+
+  /** 帯に、その文の知らせ（role=alert）が1つだけ出て、ログインのリンクは無く、ヘッダーはログインしていない状態で、ボタンをまた押せること */
+  async function expectFailureNotice(page: Page, locale: Locale, text: string, login: Locator): Promise<void> {
+    const notice = actionNotice(page);
+    // 役割の要素には、読み上げだけの種類の名前（D-020）も入るので、文を含むことを見る
+    await expect(notice.getByRole("alert")).toContainText(text);
+    await expect(notice).toHaveCount(1);
+    await expect(notice.getByRole("link")).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toHaveCount(0);
+    await expect(login).toBeVisible();
+    await expect(login).not.toHaveAttribute("aria-disabled", "true");
+    await expect(login).not.toHaveAttribute("aria-busy", "true");
+  }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: Google から戻った結果が通信の失敗（network_error）なら、通信の失敗の知らせ。もう一度押すと、また試せる`, async ({ page }) => {
+      const login = await openForLogin(page, "/contact", locale, { result: "network_error" });
+      await reloadedBy(page, () => login.click());
+      await expectFailureNotice(page, locale, ACTION_NOTICE_TEXTS[locale].network, login);
+      expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
+
+      // もう一度押せる（また読み直され、また同じ知らせが出る。前の知らせは移動で消え、1つだけ）
+      await reloadedBy(page, () => login.click());
+      await expectFailureNotice(page, locale, ACTION_NOTICE_TEXTS[locale].network, login);
+    });
+
+    test(`${locale}: 結果の POST が届かないときは、通信の失敗の知らせ。ログインしない`, async ({ page }, testInfo) => {
+      const login = await openForLogin(page, "/contact", locale, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の新しい人" });
+      await breakTestLogin(page, "abort");
+      await reloadedBy(page, () => login.click());
+      await expectFailureNotice(page, locale, ACTION_NOTICE_TEXTS[locale].network, login);
+      expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
+    });
+
+    test(`${locale}: 結果の POST が 500 のときは、サーバーの失敗の知らせ。ログインしない`, async ({ page }, testInfo) => {
+      const login = await openForLogin(page, "/contact", locale, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の新しい人" });
+      await breakTestLogin(page, "500");
+      await reloadedBy(page, () => login.click());
+      await expectFailureNotice(page, locale, ACTION_NOTICE_TEXTS[locale].server, login);
+      expect(placeOf(page)).toBe(withLocaleParam("/contact", locale));
+    });
+
+    test(`${locale}: 確かめの失敗（bad_token の 401）は、サーバーの失敗の知らせ`, async ({ page }) => {
+      const login = await openForLogin(page, "/contact", locale, { result: "bad_token" });
+      await reloadedBy(page, () => login.click());
+      await expectFailureNotice(page, locale, ACTION_NOTICE_TEXTS[locale].server, login);
+    });
+  }
+
+  test("通信の失敗の後に、通信が戻ってから押し直すと、ログインできる", async ({ page }) => {
+    const login = await openForLogin(page, "/contact", "ja", { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    const restore = await breakTestLogin(page, "abort");
+    await reloadedBy(page, () => login.click());
+    await expectFailureNotice(page, "ja", ACTION_NOTICE_TEXTS.ja.network, login);
+
+    await restore();
+    await login.click();
+    await expectLoggedIn(page, "ja");
+    await expect(actionNotice(page)).toHaveCount(0);
   });
 });
 
@@ -543,7 +621,7 @@ test.describe("/login の画面", () => {
     await waitForHydration(page);
     const button = pageButton(page, "ja");
     await button.click();
-    await expect(page.getByRole("alert").filter({ hasText: TEXTS.ja.failure })).toBeVisible();
+    await expect(actionNotice(page).getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS.ja.server })).toBeVisible();
     await expect(button).not.toHaveAttribute("aria-disabled", "true");
     await expect(button).toBeEnabled();
     expect(new URL(page.url()).pathname).toBe("/login");

@@ -15,7 +15,7 @@ import { LEGACY_GOOGLE_SUB, waitForHydration } from "./login";
 
 const TEXTS: Record<
   Locale,
-  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; createFailed: string; reorderFailed: string; xShare: string; selectPlan: string; planList: string }
+  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; nameBlank: string; reorderFailed: string; xShare: string; selectPlan: string; planList: string }
 > = {
   ja: {
     name: "旅程タイトル",
@@ -24,8 +24,10 @@ const TEXTS: Record<
     submit: "作成",
     update: "更新",
     down: "下へ",
-    createFailed: "旅程表を作成できませんでした。",
-    reorderFailed: "並び順を保存できませんでした。元の順に戻しました。",
+    // 欄の下の理由（F7。specs/007-error-notices の tasks.md T026。フォームの上の知らせは出ない）
+    nameBlank: "旅程タイトルを入力してください",
+    // 並べ替えの保存の 500 の帯の文（F7 の T037 から、サーバーの失敗の共通の文 action_server_failure）
+    reorderFailed: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
     xShare: "Xに投稿",
     selectPlan: "旅程表を選択",
     planList: "作成した旅程表",
@@ -37,8 +39,8 @@ const TEXTS: Record<
     submit: "Create",
     update: "Update",
     down: "Move down",
-    createFailed: "Could not create the itinerary.",
-    reorderFailed: "Could not save the order. The previous order has been restored.",
+    nameBlank: "Please enter a plan title",
+    reorderFailed: "A problem occurred on the server. Please wait a moment and try again.",
     xShare: "Post on X",
     selectPlan: "Select Itinerary",
     planList: "Created Itineraries",
@@ -201,7 +203,7 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "plan-new-invalid": {
-      // 空の名前で送る → 422。入れた値が残り、フォームの上に失敗の知らせ、名前の欄が aria-invalid
+      // 空の名前で送る → 422。入れた値が残り、旅程タイトルの欄の下に理由、欄が aria-invalid（F7 からフォームの上の知らせは無い）
       await loginAsNewcomer(page, options);
       await gotoAndHydrate(page, "/plans/new", locale);
       const f = fields(page, locale);
@@ -209,8 +211,8 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       await f.isPublic.check();
       await f.description.fill(SHOWCASE_DESCRIPTION.split("\n")[0]!);
       await f.submit.click();
-      await expect(main(page).getByRole("alert").filter({ hasText: t.createFailed })).toBeVisible();
       await expect(f.name).toHaveAttribute("aria-invalid", "true");
+      await expect(main(page).getByText(t.nameBlank, { exact: true })).toBeVisible();
       break;
     }
     case "plan-edit": {
@@ -246,7 +248,7 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "plan-reorder-failed": {
-      // 並べ替えの保存の要求を 500 にして、先頭の店の「下へ」を押す。元の順に戻り、失敗の知らせが出る
+      // 並べ替えの保存の要求を 500 にして、先頭の店の「下へ」を押す。元の順に戻り、帯にサーバーの失敗の知らせが出る（F7）
       await loginAsNewcomer(page, options);
       const planId = await createShowcasePlan(page, options, { name: SHOWCASE_NAME, description: SHOWCASE_DESCRIPTION });
       await openDetail(page, locale, planId, SHOPS.length);

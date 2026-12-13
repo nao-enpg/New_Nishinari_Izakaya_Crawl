@@ -53,6 +53,7 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
             </Button>
             <DeleteButton
               action={withLocale(`/plans/${id}`, locale)}
+              operation="plan_destroy"
               confirmMessage={t.plans.index.confirm_delete}
               label={t.plans.index.delete}
               labelledBy={[headingId]}
