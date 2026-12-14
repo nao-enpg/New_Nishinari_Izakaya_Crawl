@@ -121,6 +121,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-13 | F7 の関門1: Nao が plan の選択 S-01〜S-04 を4つともおすすめどおりに承認し（差分台帳 v0.23）、チェックリストの 21 項目を全部 OK にした（今回に限り Claude が代理で印を付けた） |
 | 2026-12-13 | F7 の送信中のボタンは、押せなくせず見た目だけにする（aria-disabled。Nao。specs/007-error-notices の contracts/screens.md の 4a） |
 | 2026-12-13 | F7 の関門2を Nao が承認し（PR #35 の本文の日英の文案のテーブル。直しは無し）、PR #35 をマージした。staging の確認も同じ日に全部合格した |
+| 2026-12-14 | CSP と Permissions-Policy（Issue #38）: Nao が差分台帳 A-003 を承認し、方針（強制から始める・`style-src` は `'unsafe-inline'`・報告の口なし）もこのままとした。GA4 の広告の機能の通信先は許可に足さない（Nao、「今のままでいい」） | PR [#40](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/40)、差分台帳 v0.25 |
 
 ## 終わっていないこと
 
