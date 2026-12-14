@@ -18,16 +18,29 @@ test.describe("入り込んだ HTML のスクリプトは動かない", () => {
     cspViolations.splice(0);
   });
 
-  test("nonce の無い <script> を文字のまま足しても動かない", async ({ page, cspViolations }) => {
+  // 'strict-dynamic' は、DOM の関数（createElement など）で足したスクリプトを通す（Maps JS・gtag.js が足すスクリプトのため。CSP の仕様どおり）。
+  // 止まるのは、HTML として読み込まれた（パーサーが入れた）nonce の無いスクリプト。入り込んだ HTML の形に近い srcdoc の iframe で確かめる（srcdoc は親の CSP を引き継ぐ）。
+  test("HTML として入り込んだ nonce の無い <script> は動かない", async ({ page, cspViolations }) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) refused.push(message.text());
+    });
     await open(page, "/", { locale: "ja" });
     await waitForHydration(page);
-    await page.evaluate(() => {
-      const script = document.createElement("script");
-      script.textContent = "window.__e2eInjected = true";
-      document.body.appendChild(script);
-    });
-    await expect.poll(() => cspViolations.map((v) => v.directive)).toContain("script-src-elem");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const frame = document.createElement("iframe");
+          frame.addEventListener("load", () => resolve(), { once: true });
+          frame.srcdoc = '<p id="e2e-srcdoc">入り込んだ HTML</p><script>parent.__e2eInjected = true</script>';
+          document.body.appendChild(frame);
+        }),
+    );
+    // iframe の中身は読み込まれた（CSP で iframe ごと止まったのではない）
+    await expect(page.frameLocator("iframe[srcdoc]").locator("#e2e-srcdoc")).toHaveText("入り込んだ HTML");
     expect(await page.evaluate(() => (window as unknown as { __e2eInjected?: boolean }).__e2eInjected)).toBeUndefined();
+    await expect.poll(() => refused.length + cspViolations.length).toBeGreaterThan(0);
+    // わざと起こした違反なので、共通の確かめ（0件）から外す
     cspViolations.splice(0);
   });
 

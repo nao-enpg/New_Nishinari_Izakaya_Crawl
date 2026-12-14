@@ -229,7 +229,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | `frame-ancestors` | `'self'` | `X-Frame-Options: SAMEORIGIN` と同じ意味 |
 
 - GA4 の広告の機能（Google シグナルなど）の通信先（`*.g.doubleclick.net`、`google.co.jp` などの国別のドメイン、`pagead2.googlesyndication.com`）は入れていない。使うなら足す（Nao が決める）。
-- **テスト**: 単体（`test/security-headers.test.ts`・`test/csp-entry.test.tsx`・`test/handler.test.ts`）。E2E は、すべてのテストで `securitypolicyviolation` を集めて0件を確かめ（`e2e/fixtures.ts`）、`e2e/headers.spec.ts` で値と nonce、`e2e/csp.spec.ts` で入り込んだ HTML のスクリプトが止まることを確かめる。E2E は Maps・Firebase が偽物で、外への通信も止めるので、本物の Google の通信先は staging（Maps・ログイン）と本番（GA）で確かめる。
+- **テスト**: 単体（`test/security-headers.test.ts`・`test/csp-entry.test.tsx`・`test/handler.test.ts`）。E2E は、すべてのテストで `securitypolicyviolation` を集めて0件を確かめ（`e2e/fixtures.ts`）、`e2e/headers.spec.ts` で値と nonce、`e2e/csp.spec.ts` で入り込んだ HTML のスクリプト（`onerror` などの属性と、HTML として読み込まれた nonce の無い `<script>`）が止まることを確かめる。`'strict-dynamic'` は、DOM の関数（`createElement` など）で足したスクリプトは通す（Maps JS・gtag.js のため。CSP の仕様どおり）ので、E2E もそれを止まる例にしない。E2E は Maps・Firebase が偽物で、外への通信も止めるので、本物の Google の通信先は staging（Maps・ログイン）と本番（GA）で確かめる。
 
 ### Cookie
 
