@@ -1,4 +1,4 @@
-# 差分台帳 v0.24（現行との違い）
+# 差分台帳 v0.25（現行との違い）
 
 新しい実装で、現行（Rails 版）と違う振る舞いにするものの一覧。ここに無い違いは不具合として扱う。
 各項目は Nao の承認で確定する（「状態」列: 承認待ち → 承認 / 却下）。「要確認」は、各機能の clarify で決める。
@@ -11,6 +11,7 @@
 - 「再現済み」は独立検証（`review/deliverables-review.md`）で現行と同じ版の CSS や HTML を組み立てて確かめたもの。「推定」はコードとライブラリのソースから判断したもの。
 
 改訂履歴
+- v0.25（2026-12-14）: A-003 を Nao が承認した（PR #40 のレビュー。強制・'unsafe-inline'・報告の口なしの方針も「このままでOK」）。GA4 の広告の機能の通信先は、まだ Nao が決めていない。
 - v0.24（2026-12-14）: Issue #38 で、HTML の画面の CSP（強制。nonce と 'strict-dynamic'）と、全部の応答の Permissions-Policy を足す A-003 を足した（状態は承認待ち。PR で Nao が決める）。
 - v0.23（2026-12-13）: F7 の関門1の選択（S-01〜S-04）を Nao が承認した（4つともおすすめ）。C-026 に失敗は赤・注意は黄（S-03）を、C-027 に店の追加で旅程表を選んでいないときの出し方（S-02）を、C-028 にブラウザ側の知らせはすべて帯・ページを移る送信の通信とサーバーの失敗も帯・帯のログインのリンク・画面を移らない操作の未ログインの 401（S-01・S-04）を書き足した（`specs/007-error-notices/`）。
 - v0.22（2026-12-13）: F7 の clarify で決めた C-026（失敗の理由を出す）・C-027（入力の誤りは欄の下、残りの文字数）・C-028（画面を移らない操作の失敗は画面の下の帯、ログイン切れの理由）を足した（Nao の答え。`specs/007-error-notices/`）。
@@ -155,4 +156,4 @@
 | --- | --- | --- | --- |
 | A-001 | 店の詳細に営業時間と閉業の表示（Places UI Kit の詳しい版〈Place Details 要素〉。詳細の写真の場所の部品を替え、写真・曜日ごとの1週間の営業時間・帰属を出す。営業中かどうかの子は入れず、今が営業中かどうかは営業時間の部品が出すものに任せる。費用の上限は新しく付けない）。2026-12-12 に Nao が、曜日ごとの1週間の営業時間を出すと決めた。F6 の clarify（同じ日）で、閉業（臨時休業・閉店）と営業時間の情報が無い店の見せ方は Google の部品に任せて自前では何もしないこと、費用の上限は新しく付けないこと（今の Places UI Kit と地図の1日の上限と予算アラートのまま）を決めた。F6 の関門1（同じ日）で、取り方を Places UI Kit の詳しい版に決めた（Places API (New) は使わない。S-01）。詳細の写真の場所の部品を詳しい版に替える形は、`poc/staging` の試作で本物を見て P2 に決めた（S-02）。営業時間は写真の部品の中に出し（並び順は Google の部品が決める）、ページの並びは今のまま（S-03）。`specs/006-opening-hours/` | F6 | 承認済み（計画: Google Maps の規約の行）。1週間の営業時間を承認（2026-12-12 Nao）。閉業・情報の無い店・費用の上限を決定（2026-12-12 Nao、F6 の clarify）。取り方と詳細の見た目を承認（2026-12-12 Nao、F6 の関門1の S-01〜S-03） |
 | A-002 | X などのアプリ内ブラウザでは Google ログインが拒否されるので、外部ブラウザで開く案内を出す（文言は F3 の実装の中で出し、Nao が承認） | F3 | 承認済み（2026-12-05 Nao、P1 のレビュー） |
-| A-003 | HTML の画面に CSP（`Content-Security-Policy`。強制で、Report-Only を挟まない）と、Worker の応答と静的ファイルに `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()` を付ける（現行はどちらも無い）。CSP は要求ごとの nonce と `'strict-dynamic'`（Maps JS・gtag.js・Firebase の SDK が足すスクリプトも通る）、`style-src` は `'unsafe-inline'`（style 属性があるため）、違反の報告の口（report-to）は作らない（コンソールと E2E で見る）。通信先は Maps JS の CSP のガイドと Tag Manager の CSP のガイド（GA4）どおり。GA4 の広告の機能（Google シグナルなど）の通信先は入れていない。手元（`pnpm dev`）は付けない。`/__/auth/*` の中継の応答には付けない。値は `workers/security-headers.ts`、付けるのは `app/entry.server.tsx`（`docs/architecture.md` 7 節） | ― （Issue #38。P5 の後） | 承認待ち（方針〈強制・'unsafe-inline'・報告の口なし〉は 2026-12-14 に Nao が Issue #38 の作業で選んだ〈そのセッションの報告による〉。PR で確定） |
+| A-003 | HTML の画面に CSP（`Content-Security-Policy`。強制で、Report-Only を挟まない）と、Worker の応答と静的ファイルに `Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()` を付ける（現行はどちらも無い）。CSP は要求ごとの nonce と `'strict-dynamic'`（Maps JS・gtag.js・Firebase の SDK が足すスクリプトも通る）、`style-src` は `'unsafe-inline'`（style 属性があるため）、違反の報告の口（report-to）は作らない（コンソールと E2E で見る）。通信先は Maps JS の CSP のガイドと Tag Manager の CSP のガイド（GA4）どおり。GA4 の広告の機能（Google シグナルなど）の通信先は入れていない。手元（`pnpm dev`）は付けない。`/__/auth/*` の中継の応答には付けない。値は `workers/security-headers.ts`、付けるのは `app/entry.server.tsx`（`docs/architecture.md` 7 節） | ― （Issue #38。P5 の後） | 承認済み（2026-12-14 Nao、PR #40 のレビュー。方針〈強制・'unsafe-inline'・報告の口なし〉もこのままで確認）。GA4 の広告の機能の通信先を入れるかは未決（Nao が決める） |
