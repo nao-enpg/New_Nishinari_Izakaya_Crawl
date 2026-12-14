@@ -1,0 +1,36 @@
+# Specification Quality Checklist: デザイン刷新（F9）
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-14
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [ ] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [ ] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [ ] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- 2026-12-14（specify）: 範囲（FR-015）、ヘッダーの項目の置き場所（FR-009）、パソコンの幅でのナビ（FR-006）、見出しの書体（FR-004）、地図の配色（Edge Cases）は、ROADMAP の決まりどおり推測で決めず、Assumptions に「clarify で聞く」と書いた。clarify の後に、未チェックの3項目を見直す。
+- モックで Nao が決めたこと（暗い背景だけ、案2、トップの2つの入り口は今のまま など）は `## Clarifications` に写した。
+- 憲法が spec に求めるもの（写真の部品の推奨の幅・最初の画面の部品の数・CSP などの技術上の要件と根拠、テストを求める FR-017、台帳との対応表）は、「実装の詳細を含まない」に反するものとしない（CLAUDE.md の spec-kit の節）。
