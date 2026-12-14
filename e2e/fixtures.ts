@@ -3,6 +3,8 @@
 // - 言語（?locale=）と配色（colorScheme）を切り替えて開く
 // - Google の地図と写真の部品の通信先（GOOGLE_MAPS_HOSTS）への要求は、止めたうえで記録し、テストの終わりに0件であることを確かめる（起きたらそのテストを失敗にする）
 // - GA の page_view を数える（dataLayer に積まれた記録を数える。Google には送らない）
+// - CSP の違反（securitypolicyviolation）を、すべてのテストで集め、テストの終わりに0件であることを確かめる（差分台帳 A-003）。
+//   違反をわざと起こすテストは、cspViolations を読んで確かめた後に空にする。browser.newContext() で作った別の文脈は集めない
 import { test as base, expect, type Page } from "@playwright/test";
 
 export type Locale = "ja" | "en";
@@ -26,7 +28,13 @@ const GOOGLE_MAPS_HOSTS = new Set(["maps.googleapis.com", "maps.gstatic.com", "p
 /** Google Fonts の CSS の代わりに返す、中身の無い CSS */
 export const EMPTY_CSS = "/* blocked in e2e */";
 
-export const test = base.extend<{ blockExternal: void }>({
+/** CSP の違反の記録（指令と、止められた先のオリジンか種類だけ。パスとクエリは残さない） */
+export interface CspViolation {
+  directive: string;
+  blocked: string;
+}
+
+export const test = base.extend<{ blockExternal: void; cspViolations: CspViolation[] }>({
   // すべてのテストで自動で効く。手元のサーバー以外への要求は止める。
   // Google Fonts の CSS だけは、中身の無い CSS を返す（止めると読み込みの失敗の扱いが入り、速さの測定がぶれるため）。
   // 個々のテストで page.route を足せば、そちらが先に効く。
@@ -47,6 +55,30 @@ export const test = base.extend<{ blockExternal: void }>({
       );
       await use();
       expect(googleMapsRequests, "E2E で Google の地図・写真の部品の通信先に要求が出た（偽の読み込み口を通っていない）").toEqual([]);
+    },
+    { auto: true },
+  ],
+  // すべてのテストで自動で効く。ページが開く前に聞き手を置き、違反を Playwright の側へ送る（画面を移っても続く）
+  cspViolations: [
+    async ({ context }, use) => {
+      const violations: CspViolation[] = [];
+      await context.exposeBinding("__e2eReportCspViolation", (_source, violation: CspViolation) => {
+        violations.push(violation);
+      });
+      await context.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          let blocked = event.blockedURI;
+          try {
+            blocked = new URL(event.blockedURI).origin;
+          } catch {
+            // inline・eval・data などの種類はそのまま
+          }
+          const report = (window as unknown as { __e2eReportCspViolation?: (v: unknown) => void }).__e2eReportCspViolation;
+          report?.({ directive: event.effectiveDirective, blocked });
+        });
+      });
+      await use(violations);
+      expect(violations, "CSP の違反が起きた（nonce の付け漏れか、許可の足りない通信先）").toEqual([]);
     },
     { auto: true },
   ],

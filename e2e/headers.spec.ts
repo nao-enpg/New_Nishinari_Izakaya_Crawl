@@ -1,5 +1,6 @@
 // 応答のヘッダーと静的ファイル（specs/001-foundation/contracts/http.md、research.md R-03・R-14、SC-005、FR-022・FR-024・FR-025、C-014）。
-// 画面（Worker の応答）にも、静的ファイル（public/_headers）にも、4つのセキュリティヘッダーが付く。
+// 画面（Worker の応答）にも、静的ファイル（public/_headers）にも、5つのセキュリティヘッダーが付く（Permissions-Policy は差分台帳 A-003）。
+// HTML の画面には、要求ごとの nonce の付いた CSP も付く（A-003）。
 import type { APIResponse, Page } from "@playwright/test";
 
 import { expect, F1_PAGES, open, test } from "./fixtures";
@@ -10,7 +11,20 @@ const SECURITY_HEADERS = {
   "x-frame-options": "SAMEORIGIN",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
 } as const;
+
+/** HTML の画面の CSP。nonce を除いた形を確かめ、nonce を返す */
+function expectContentSecurityPolicy(response: APIResponse, what: string): string {
+  const policy = response.headers()["content-security-policy"];
+  expect(policy, `${what} の content-security-policy`).toBeDefined();
+  const match = /^default-src 'self'; script-src 'nonce-([A-Za-z0-9+/]{22}==)' 'strict-dynamic' https: 'unsafe-eval' blob:; /.exec(policy!);
+  expect(match, `${what} の script-src`).not.toBeNull();
+  expect(policy).toContain("; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; ");
+  expect(policy).toContain("; object-src 'none'; base-uri 'none'; form-action 'self' https://docs.google.com; frame-ancestors 'self'");
+  expect(response.headers()["content-security-policy-report-only"], `${what} は強制だけ`).toBeUndefined();
+  return match![1]!;
+}
 
 function expectSecurityHeaders(response: APIResponse, what: string) {
   const headers = response.headers();
@@ -27,8 +41,20 @@ test.describe("画面（Worker の応答）", () => {
       const response = await request.get(page.path);
       expect(response.status()).toBe(page.status);
       expectSecurityHeaders(response, page.path);
+      // HTML の画面には CSP。すべての <script> と modulepreload に、ヘッダーと同じ nonce が付く
+      const nonce = expectContentSecurityPolicy(response, page.path);
+      const html = await response.text();
+      const tags = [...html.matchAll(/<script\b[^>]*>|<link\b[^>]*rel="modulepreload"[^>]*>/g)].map((m) => m[0]);
+      expect(tags.length).toBeGreaterThan(0);
+      for (const tag of tags) expect(tag, `${page.path} の ${tag}`).toContain(`nonce="${nonce}"`);
     });
   }
+
+  test("CSP の nonce は要求ごとに変わる", async ({ request }) => {
+    const first = expectContentSecurityPolicy(await request.get("/"), "1回目");
+    const second = expectContentSecurityPolicy(await request.get("/"), "2回目");
+    expect(first).not.toBe(second);
+  });
 
   // /__/auth/x と /__/auth/handler?apiKey=x は、F3 で中継の口ができ、E2E のビルドは合成の Firebase の設定が3つそろうので、
   // 中継先（.invalid）に届かず 502 になる。そのため、この一覧から外した（specs/003-auth-mypage の tasks.md T036。中継の応答のヘッダーは test/handler.test.ts で確かめる）
@@ -50,6 +76,8 @@ test.describe("画面（Worker の応答）", () => {
       expect(response.headers()["content-type"]).toMatch(/^text\/plain/);
       expect(await response.text()).toBe("Forbidden");
       expectSecurityHeaders(response, `POST /contact（Origin: ${origin}）`);
+      // HTML ではないので CSP は付けない
+      expect(response.headers()["content-security-policy"]).toBeUndefined();
     });
   }
 });
@@ -156,6 +184,8 @@ test.describe("静的ファイル（public/_headers）", () => {
       if (typeof contentType === "string") expect(type).toBe(contentType);
       else expect(type).toMatch(contentType);
       expectSecurityHeaders(response, path);
+      // 静的ファイルには CSP を付けない（nonce が使えない。静的な HTML は無い）
+      expect(response.headers()["content-security-policy"]).toBeUndefined();
     });
   }
 

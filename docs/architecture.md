@@ -198,12 +198,38 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | `X-Frame-Options` | `SAMEORIGIN` | 同上 |
 | `X-Content-Type-Options` | `nosniff` | 同上 |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | 同上 |
+| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(), usb=()` | 同上（差分台帳 A-003） |
+| `Content-Security-Policy` | 下の「CSP」。要求ごとの nonce が入る | HTML の画面（React Router の描画。404・500 のエラーページを含む）だけ。e2e・staging・production（手元は付けない）。A-003 |
 | `X-Robots-Tag` | `noindex, nofollow` | staging の Worker の応答だけ |
 
 - 301・308 の転送と、F3 の 403、入口の口（`/auth/session`・`/logout`）の応答、F4 の入口の 0 番の 302（`lat`・`lng` を外す転送）にも付ける。
 - `/__/auth/*` の中継の応答（F3）は、中継先のセキュリティヘッダーを上書きしない（憲法 III。入口の 6 を通さない）。中継先に無いものだけを足す: `Strict-Transport-Security`・`X-Frame-Options: SAMEORIGIN`・`X-Content-Type-Options: nosniff`、staging は `X-Robots-Tag`。`Referrer-Policy` は自サイトのふだんの値でなく `no-referrer`（憲法 v1.0.3。中継の画面から戻った画面の `document.referrer` に、Google の認可の値を含む URL が入り、GA に送られるのを防ぐため。R-18）。中継の応答はいつも `Cache-Control: no-store` で、中継先の `Set-Cookie` は返さない。中継が自分で作る応答（405・502）は、自サイトのセキュリティヘッダーを付ける。
 - 設定が無い環境（Firebase の3つがそろわない。手元・secret を入れる前の staging）では、`/__/auth/*` は F1 と同じ 404（ヘッダーつき）。
-- CSP は付けない（現行に無い。付けるなら差分台帳に足して決める）。
+- 中継の応答には、CSP と `Permissions-Policy` を足さない（Firebase のページが壊れないように）。
+
+### CSP（差分台帳 A-003。Issue #38）
+
+- **付ける場所**: `app/entry.server.tsx` が要求ごとに nonce（16 バイトの乱数の base64）を作り、`Content-Security-Policy` を付ける（HEAD も同じ）。値は `workers/security-headers.ts` の `buildContentSecurityPolicy`。`.data`・入口の口・403・転送・静的ファイルには付けない（HTML ではない）。手元（`APP_ENV=local`、`pnpm dev`）は Vite の HMR があるので付けない。
+- **nonce の受け渡し**: `<ServerRouter nonce>`（React Router 8.5.3 が `Links`・`Scripts`〈modulepreload を含む〉・`ScrollRestoration`・エラー境界に付ける）、`renderToReadableStream({ nonce })`（流し込みのスクリプト）、`NonceProvider`（`app/lib/csp-nonce.tsx`。root のフォントのスクリプトと gtag の2つのスクリプト）。ブラウザは nonce の属性を読ませないので、自前の `<script>` には `suppressHydrationWarning` を付ける。
+- **方針**: 強制（Report-Only を挟まない）。違反の報告の口は作らない（ブラウザのコンソールと E2E で見る）。そのため、本番の GA が止まっても気づきにくい（マージの後に本番で確かめる。`docs/staging-checks.md`）。
+- **指令**:
+
+| 指令 | 値 | 理由 |
+| --- | --- | --- |
+| `default-src` | `'self'` | |
+| `script-src` | `'nonce-…' 'strict-dynamic' https: 'unsafe-eval' blob:` | nonce の付いたスクリプトが足すもの（Maps JS・gtag.js・Firebase の SDK・`import()`）も通る。`https:` は古いブラウザ向けの予備。`'unsafe-eval'` と `blob:` は Maps JS の CSP のガイドどおり |
+| `style-src` | `'self' 'unsafe-inline' https://fonts.googleapis.com` | style 属性（React の `style`、Maps・UI Kit が足すもの）があるため |
+| `font-src` | `'self' https://fonts.gstatic.com` | Google Fonts |
+| `img-src` | `'self' data:` と Maps（`*.googleapis.com`・`*.gstatic.com`・`*.google.com`・`*.googleusercontent.com`）と GA4（`www.googletagmanager.com`・`*.google-analytics.com`） | |
+| `connect-src` | `'self' data: blob:` と Maps（`*.googleapis.com`・`*.google.com`・`*.gstatic.com`）と GA4（`www.googletagmanager.com`・`*.google-analytics.com`・`*.analytics.google.com`） | Firebase の認証の API（identitytoolkit・securetoken など）も `*.googleapis.com` に入る |
+| `frame-src` | `'self' https://*.google.com https://www.googletagmanager.com` | ログインの iframe（`/__/auth/iframe`）は自サイト |
+| `worker-src` | `blob:` | Maps JS |
+| `object-src` / `base-uri` | `'none'` | |
+| `form-action` | `'self' https://docs.google.com` | 問い合わせフォームの送り先 |
+| `frame-ancestors` | `'self'` | `X-Frame-Options: SAMEORIGIN` と同じ意味 |
+
+- GA4 の広告の機能（Google シグナルなど）の通信先（`*.g.doubleclick.net`、`google.co.jp` などの国別のドメイン、`pagead2.googlesyndication.com`）は入れていない。使うなら足す（Nao が決める）。
+- **テスト**: 単体（`test/security-headers.test.ts`・`test/csp-entry.test.tsx`・`test/handler.test.ts`）。E2E は、すべてのテストで `securitypolicyviolation` を集めて0件を確かめ（`e2e/fixtures.ts`）、`e2e/headers.spec.ts` で値と nonce、`e2e/csp.spec.ts` で入り込んだ HTML のスクリプトが止まることを確かめる。E2E は Maps・Firebase が偽物で、外への通信も止めるので、本物の Google の通信先は staging（Maps・ログイン）と本番（GA）で確かめる。
 
 ### Cookie
 

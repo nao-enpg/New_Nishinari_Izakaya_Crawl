@@ -12,6 +12,7 @@
 // - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
+// - CSP の nonce: 自前のインラインのスクリプト（フォント・gtag）に付ける（app/lib/csp-nonce.tsx、差分台帳 A-003）
 import { useEffect, useRef } from "react";
 import {
   Links,
@@ -34,6 +35,7 @@ import { FlashArea } from "~/components/flash-area";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale } from "~/i18n";
 import { ActionNoticeProvider, useActionNotice } from "~/lib/auth/client-flash";
+import { useNonce } from "~/lib/csp-nonce";
 import { getLoginFlow, type LoginFlowOptions } from "~/lib/auth/login-flow.client";
 import { sessionMiddleware } from "~/lib/auth/session-middleware.server";
 import { userContext } from "~/lib/auth/user-context";
@@ -105,6 +107,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   // エラーページ（404・500）では計測を読み込まない（現行の静的なエラーページと同じ。research.md R-10）
   const error = useRouteError();
   const gaMeasurementId = error ? null : (data?.gaMeasurementId ?? null);
+  // CSP の nonce（サーバーの描画だけ。React Router の部品には ServerRouter が付けるので、自前のインラインのスクリプトにだけ渡す。A-003）
+  const nonce = useNonce();
   return (
     <html lang={locale}>
       <head>
@@ -112,11 +116,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
-        <script dangerouslySetInnerHTML={{ __html: LOAD_FONTS_SCRIPT }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOAD_FONTS_SCRIPT }} />
         <noscript>
           <link rel="stylesheet" href={FONTS_CSS} />
         </noscript>
-        {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} />}
+        {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} nonce={nonce} />}
       </head>
       <body className="min-h-svh">
         <ActionNoticeProvider>

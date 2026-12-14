@@ -31,11 +31,15 @@ function initScript(measurementId: string): string {
   return `window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag("js",new Date());gtag("config",${JSON.stringify(measurementId)},{send_page_view:false});`;
 }
 
-export function GaScripts({ measurementId }: { measurementId: string }) {
+/**
+ * nonce は CSP のため（サーバーの描画だけ。ブラウザでは undefined。差分台帳 A-003）。
+ * 2つとも付ける（CSP は 'strict-dynamic' なので、gtag.js の <script src> も nonce が無いと読まれない）
+ */
+export function GaScripts({ measurementId, nonce }: { measurementId: string; nonce?: string }) {
   return (
     <>
-      <script async src={gtagSrc(measurementId)} />
-      <script dangerouslySetInnerHTML={{ __html: initScript(measurementId) }} />
+      <script async src={gtagSrc(measurementId)} nonce={nonce} suppressHydrationWarning />
+      <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: initScript(measurementId) }} />
     </>
   );
 }
