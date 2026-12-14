@@ -26,6 +26,8 @@
 
 ### 決めてほしいこと（任意。P7 の前まで）
 
+2026-12-14 の追記: CSP は付けると決め（差分台帳 A-003、PR #40）、staging での確認に合格した（[../staging-checks.md](../staging-checks.md)）。`pnpm audit` などの依存の検査は Issue #39 で調べ、Nao の判断で保留にしている。
+
 - CSP（Content-Security-Policy）と `Permissions-Policy` を付けるか。今は付けていない（現行に無く、`docs/architecture.md` 7 節で「付けるなら差分台帳に足して決める」とした）。Google の地図・写真の部品と Firebase の読み込み先が多く、付けるなら staging で確かめながら足す作業になる。[security.md](security.md) の「付けていないもの」。
 - 依存の脆弱性の検査（`pnpm audit`）を CI に足すか。今は CI に無く、P5 では npm の公式の照会（lockfile の全 807 版）で 0 件を確かめた。
 
