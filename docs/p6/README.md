@@ -1,0 +1,22 @@
+# P6 ステージング・受け入れ・公開リハーサルの記録
+
+2026-12-14 に始めた（main の `cd07702`。F1〜F8 と CSP がそろい、P5 が終わった時点）。工程の決まりは [../plan.md](../plan.md) 第3章の「P6 ステージング・受け入れ・公開リハーサル」。
+
+**P6 を終える条件**（plan.md 第2章）: Nao の受け入れ OK。
+
+## やること
+
+| 番号 | やること | 誰 | 状態 | 記録 |
+| --- | --- | --- | --- | --- |
+| P6-1 | 受け入れテスト（スマホの実機で、利用者として一通り使う） | Nao（手順は Claude） | 手順を作った | [acceptance.md](acceptance.md) |
+| P6-2 | 移行のリハーサル（旧 DB から取り出し、本番と同じ手順で D1 に取り込み、件数・関連・並び順を自動で確かめる） | Nao（PC）→ Claude | 未 | 手順は P6-1 の後に作る |
+| P6-3 | 公開のリハーサル（staging にサブドメインをカスタムドメインで付け、証明書の発行にかかる時間と、`/__/auth` の中継でのログインを確かめる） | Nao（Cloudflare）→ Claude | 未 | 手順は P6-1 の後に作る |
+
+- staging に移行データを入れること（plan.md の P6 の最初の箇条）は、F2 の T17 で済んでいる（2026-12-06。[../staging-checks.md](../staging-checks.md) の F2）。
+- noindex と Cloudflare Access は P0・F1 で済んでいる。受け入れテストの中でも確かめる（acceptance.md の Z）。
+- 未定の 30 店の place_id（[../STATUS.md](../STATUS.md)）は、一覧・地図・近い10件に出ないまま（C-019）受け入れテストを行ってよい。本番（P7）の前までに決める。
+
+## P7 に回すもの
+
+- 本番の準備（STATUS.md の T26）、`www` を使うか、WAF の確認済みのボットの例外、Issue #39（依存の脆弱性の検査。保留）。
+- CSP の確認の 7（GA）と Cloudflare の本番の設定（[../staging-checks.md](../staging-checks.md) の「CSP と Permissions-Policy」）。
