@@ -33,7 +33,8 @@ test.describe("404（存在しない URL）", () => {
   // /__/auth/* は、F3 で中継の口ができ、E2E のビルドは合成の Firebase の設定が3つそろうので、中継先（.invalid）に届かず 502 になる。
   // そのため、この一覧から外した（「設定が無ければ 404」は test/handler.test.ts で確かめる。specs/003-auth-mypage の tasks.md T036）。
   // /Contact は大文字と小文字を区別するので 404（現行の Rails と同じ）
-  for (const path of ["/no-such-page", "/up", "/izakayas/999999", "/plans/999999", "/Contact", "/TERMS"]) {
+  // /izakayas/favorites は現行では常に 500 で、作らない（D-X02、R07）。:id の形に合わないので 404（P5 の台帳の照合で足した）
+  for (const path of ["/no-such-page", "/up", "/izakayas/999999", "/izakayas/favorites", "/plans/999999", "/Contact", "/TERMS"]) {
     test(`${path} は 404`, async ({ page }) => {
       const response = await open(page, path);
       expect(response?.status()).toBe(404);
