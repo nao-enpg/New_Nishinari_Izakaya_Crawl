@@ -123,6 +123,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-13 | F7 の送信中のボタンは、押せなくせず見た目だけにする（aria-disabled。Nao。specs/007-error-notices の contracts/screens.md の 4a） |
 | 2026-12-13 | F7 の関門2を Nao が承認し（PR #35 の本文の日英の文案のテーブル。直しは無し）、PR #35 をマージした。staging の確認も同じ日に全部合格した |
 | 2026-12-14 | CSP と Permissions-Policy（Issue #38）: Nao が差分台帳 A-003 を承認し、方針（強制から始める・`style-src` は `'unsafe-inline'`・報告の口なし）もこのままとした。GA4 の広告の機能の通信先は許可に足さない（Nao、「今のままでいい」） | PR [#40](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/40)、差分台帳 v0.25 |
+| 2026-12-14 | F9 デザイン刷新（Issue #15）を Spec Kit で始めた: モックは案2（トップの2つの入り口は今のまま）。clarify の1回目・2回目を Nao が決め、差分台帳 v0.27 に C-029（暗い配色だけ）・C-030（下のナビ・右上は言語だけ）・A-004（ログインの画面の紹介）を足した（承認）。Issue #23 は F9 に入れない。`feat/f9-design-refresh` への push を許可し、下書きの PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) を開いた | specs/009-design-refresh |
 
 ## 終わっていないこと
 
