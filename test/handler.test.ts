@@ -14,6 +14,7 @@ const EXPECTED_HEADERS = {
   "x-frame-options": "SAMEORIGIN",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
 } as const;
 
 // 手元の設定には Firebase の3つが無い（wrangler.jsonc の最上位に置かない）ので、既定は「設定が無い環境」
@@ -161,6 +162,14 @@ describe("入口の 2: /__/auth/* の中継（specs/003-auth-mypage の contract
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("中継の応答には、自サイトの CSP と Permissions-Policy を足さない（Firebase のページが壊れないように。差分台帳 A-003）", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("<html></html>", { headers: { "Content-Type": "text/html" } }));
+    const { response } = await call(new Request(`${SITE}/__/auth/iframe`), { env: WITH_FIREBASE });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(response.headers.get("permissions-policy")).toBeNull();
   });
 
   it("中継は CSRF の確かめより前（Origin の無い POST も 403 でなく 405）", async () => {

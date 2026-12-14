@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
 import { handleRequest } from "../workers/handler";
+import { buildContentSecurityPolicy, generateCspNonce } from "../workers/security-headers";
 
 const APP_ENVS = ["local", "e2e", "staging", "production"] as const;
 
@@ -12,6 +13,7 @@ const EXPECTED_HEADERS = {
   "x-frame-options": "SAMEORIGIN",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
 } as const;
 
 function expectSecurityHeaders(response: Response) {
@@ -28,7 +30,7 @@ function appReturning(response: () => Response) {
 }
 
 describe("セキュリティヘッダー", () => {
-  it.each(APP_ENVS)("%s: React Router の応答に4つのヘッダーを付ける", async (appEnv) => {
+  it.each(APP_ENVS)("%s: React Router の応答に5つのヘッダーを付ける", async (appEnv) => {
     const response = await handleRequest(new Request("https://example.com/"), {
       env: { DB: env.DB },
       appEnv,
@@ -105,6 +107,76 @@ describe("セキュリティヘッダー", () => {
     expect(response.status).toBe(500);
     expect(await response.text()).not.toContain("boom");
     expectSecurityHeaders(response);
+  });
+});
+
+/** CSP の文字列を、指令の名前 → 値の並びに分ける */
+function parsePolicy(policy: string): Map<string, string[]> {
+  return new Map(
+    policy.split(";").map((part) => {
+      const [name, ...sources] = part.trim().split(/\s+/);
+      return [name!, sources];
+    }),
+  );
+}
+
+describe("CSP（差分台帳 A-003）", () => {
+  it("nonce は 16 バイトの乱数の base64 で、呼ぶたびに変わる", () => {
+    const nonces = new Set(Array.from({ length: 20 }, () => generateCspNonce()));
+    expect(nonces.size).toBe(20);
+    for (const nonce of nonces) expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+  });
+
+  it("手元（local）は付けない（Vite の HMR があるため）", () => {
+    expect(buildContentSecurityPolicy("abc", "local")).toBeNull();
+  });
+
+  it.each(["e2e", "staging", "production"] as const)("%s: 強制の CSP（報告の口は無い）", (appEnv) => {
+    const policy = buildContentSecurityPolicy("NONCE123", appEnv);
+    expect(policy).not.toBeNull();
+    const directives = parsePolicy(policy!);
+    expect(directives.get("script-src")).toEqual(["'nonce-NONCE123'", "'strict-dynamic'", "https:", "'unsafe-eval'", "blob:"]);
+    // インラインのスクリプトは nonce だけで通す（'unsafe-inline' を入れない）
+    expect(directives.get("script-src")).not.toContain("'unsafe-inline'");
+    expect(directives.get("style-src")).toEqual(["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"]);
+    expect(directives.get("font-src")).toEqual(["'self'", "https://fonts.gstatic.com"]);
+    expect(directives.get("default-src")).toEqual(["'self'"]);
+    expect(directives.get("object-src")).toEqual(["'none'"]);
+    expect(directives.get("base-uri")).toEqual(["'none'"]);
+    expect(directives.get("frame-ancestors")).toEqual(["'self'"]);
+    expect(directives.get("form-action")).toEqual(["'self'", "https://docs.google.com"]);
+    expect(directives.get("worker-src")).toEqual(["blob:"]);
+    // ログインの iframe（/__/auth/iframe）は自サイト。Maps の部品と Tag Manager の iframe
+    expect(directives.get("frame-src")).toEqual(["'self'", "https://*.google.com", "https://www.googletagmanager.com"]);
+    // Maps・UI Kit・Firebase の API（*.googleapis.com）・GA4
+    for (const source of ["'self'", "https://*.googleapis.com", "https://*.google.com", "https://*.gstatic.com", "https://*.google-analytics.com", "https://*.analytics.google.com"]) {
+      expect(directives.get("connect-src"), source).toContain(source);
+    }
+    for (const source of ["'self'", "data:", "https://*.googleapis.com", "https://*.gstatic.com", "https://*.google.com", "https://*.googleusercontent.com", "https://*.google-analytics.com"]) {
+      expect(directives.get("img-src"), source).toContain(source);
+    }
+    // 違反の報告の口は作らない。GA の広告の機能の通信先は入れない（Nao が決める）
+    expect(directives.has("report-to")).toBe(false);
+    expect(directives.has("report-uri")).toBe(false);
+    expect(policy).not.toContain("doubleclick");
+  });
+
+  it("入口は React Router が付けた CSP をそのまま残し、自分では CSP を付けない（HTML の画面だけに entry.server が付ける）", async () => {
+    const withPolicy = await handleRequest(new Request("https://example.com/"), {
+      env: { DB: env.DB },
+      appEnv: "production",
+      app: appReturning(() => new Response("ok", { headers: { "Content-Security-Policy": "default-src 'self'" } })),
+      log: quiet,
+    });
+    expect(withPolicy.headers.get("content-security-policy")).toBe("default-src 'self'");
+    const plain = await handleRequest(new Request("https://example.com/x", { method: "POST", headers: { Origin: "https://evil.example" } }), {
+      env: { DB: env.DB },
+      appEnv: "production",
+      app: appReturning(() => new Response("ok")),
+      log: quiet,
+    });
+    expect(plain.status).toBe(403);
+    expect(plain.headers.get("content-security-policy")).toBeNull();
   });
 });
 

@@ -3,12 +3,18 @@
 //   許可した項目だけの1行（workers/request-log.ts の logError）を出す。handleError と、描画の onError の両方
 // - 405 を 404 に: GET・HEAD 以外の要求で、その画面に action が無いと React Router は 405 を返す。
 //   現行の Rails はルートが無く 404 なので、それに合わせる（エラーページも 404 の文言。app/components/error-page.tsx）
+// - CSP: 要求ごとに nonce を作り、Content-Security-Policy を付ける（手元〈local〉は付けない）。nonce は <ServerRouter>（Links・Scripts・
+//   ScrollRestoration・エラー境界に付く）、renderToReadableStream（流し込みのスクリプト）、NonceProvider（root.tsx の自前のスクリプト）に渡す
+//   （差分台帳 A-003、workers/security-headers.ts）。HEAD の応答も GET と同じヘッダーにするため、HEAD の分岐より前で付ける
 import type { EntryContext, HandleErrorFunction, RouterContextProvider } from "react-router";
 import { ServerRouter } from "react-router";
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
 
+import { NonceProvider } from "~/lib/csp-nonce";
+import { getAppEnv } from "~/lib/env.server";
 import { logError } from "../workers/request-log";
+import { buildContentSecurityPolicy, CSP_HEADER, generateCspNonce } from "../workers/security-headers";
 
 export const streamTimeout = 5_000;
 
@@ -27,6 +33,10 @@ export default async function handleRequest(
 ) {
   if (responseStatusCode === 405) responseStatusCode = 404;
 
+  const nonce = generateCspNonce();
+  const policy = buildContentSecurityPolicy(nonce, getAppEnv());
+  if (policy !== null) responseHeaders.set(CSP_HEADER, policy);
+
   // https://httpwg.org/specs/rfc9110.html#HEAD
   if (request.method.toUpperCase() === "HEAD") {
     return new Response(null, {
@@ -38,14 +48,20 @@ export default async function handleRequest(
   let shellRendered = false;
   const userAgent = request.headers.get("user-agent");
 
-  const body = await renderToReadableStream(<ServerRouter context={routerContext} url={request.url} />, {
-    signal: AbortSignal.timeout(streamTimeout + 1000),
-    onError(error: unknown) {
-      responseStatusCode = 500;
-      // 最初の描画（shell）の失敗は、React Router が handleError に渡す。ここで出すのは、その後の流し込みの失敗だけ
-      if (shellRendered) logError(request, error);
+  const body = await renderToReadableStream(
+    <NonceProvider nonce={nonce}>
+      <ServerRouter context={routerContext} url={request.url} nonce={nonce} />
+    </NonceProvider>,
+    {
+      nonce,
+      signal: AbortSignal.timeout(streamTimeout + 1000),
+      onError(error: unknown) {
+        responseStatusCode = 500;
+        // 最初の描画（shell）の失敗は、React Router が handleError に渡す。ここで出すのは、その後の流し込みの失敗だけ
+        if (shellRendered) logError(request, error);
+      },
     },
-  });
+  );
   shellRendered = true;
 
   // 検索エンジンなどのロボットには、すべてを描き終えてから返す
