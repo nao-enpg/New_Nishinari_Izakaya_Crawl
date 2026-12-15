@@ -20,8 +20,8 @@ description: "Task list for F9 デザイン刷新"
 >   - 見出しの書体（S-02）は RocknRoll One（2026-12-15 Nao が候補 A〜O から選んだ）。
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 8・低 6）を受けて、全部を反映した（research.md の最後）。
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 2・中 9・低 6）を受けて、全部を反映した（この文書の最後）。
+>   - `/speckit-analyze`（2026-12-15）: CRITICAL 0・HIGH 0・MEDIUM 2・LOW 0。MEDIUM の2つ（FR-002 を指すタスクが無い、data-model.md の 3 の `header.login` の説明が古い）を直した。
 > - **まだ**:
->   - `/speckit-analyze`（CRITICAL 0・HIGH 0 まで）。
 >   - plan の選択 S-01・S-03〜S-05 の Nao の承認（PR #44 の本文）。
 >   - `checklists/review.md` の Nao の判定。
 >
@@ -128,7 +128,7 @@ description: "Task list for F9 デザイン刷新"
 
 ### Implementation for User Story 1
 
-- [ ] T009 [P] [US1] shadcn/ui の部品の見た目 `app/components/ui/button.tsx`・`card.tsx`・`input.tsx`・`textarea.tsx`・`label.tsx`・`alert.tsx`（`docs/design.md` の 5）: ボタンの主・副・危険、カードの地と枠、入力欄の `--input-surface` と丸い角、フォーカスの輪（R-07。今の `ring-ring/50`・`outline-ring/50` を2色の輪に替える）。光は操作したところだけ（R-06）。
+- [ ] T009 [P] [US1] shadcn/ui の部品の見た目 `app/components/ui/button.tsx`・`card.tsx`・`input.tsx`・`textarea.tsx`・`label.tsx`・`alert.tsx`（`docs/design.md` の 5、FR-002）: ボタンの主・副・危険、カードの地と枠、入力欄の `--input-surface` と丸い角、フォーカスの輪（R-07。今の `ring-ring/50`・`outline-ring/50` を2色の輪に替える）。光は操作したところだけ（R-06）。
 - [ ] T010 [P] [US1] フラッシュと帯の知らせの色 `app/components/flash-message.tsx`・`flash-area.tsx`・`action-notice-bar.tsx`・`field-error.tsx`（暗い地の4種類。振る舞いと文言は今のまま）。
 - [ ] T011 [US1] 写真の背景の画面の上の枠 `app/components/photo-background.tsx`（暗い地。写真は今のまま。contracts/screens.md の 9）。T007・T008 のうち、この Phase の画面の分が通ることを確かめる（ほかは US2〜US4 で通す）。
 

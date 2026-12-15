@@ -60,7 +60,7 @@ navItems(input: { pathname: string; search: string; locale: Locale; signedIn: bo
 | `login_intro.mypage.title` ／ `.body` | マイページでまとめて見る | See everything on My page |
 
 - 文言はすべて案。実装の中で日英の文案を出し、関門2で Nao が承認する（F7 と同じやり方）。
-- 消すキーは無い（`header.login`・`header.logout` はナビの名前とマイページのログアウトで使い続けるか、文案で決める）。
+- 消すキーは無い（`header.login`〈Googleログイン〉は `/login` のボタンで、`header.logout` はマイページのログアウトで使い続ける。ナビの「ログイン」は `nav.login`）。
 
 ## 4. 紹介のスライド（`app/components/login-intro.tsx`）
 
