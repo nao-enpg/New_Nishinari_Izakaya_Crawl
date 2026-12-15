@@ -92,7 +92,7 @@
 | S-02 | 見出しの書体 | **L: RocknRoll One**（2026-12-15 Nao が候補 A〜O の15案から選んだ。見出しだけ。本文は BIZ UDPGothic のまま。無い文字は BIZ UDPGothic で出る） | C-008 |
 | S-03 | 地図の暗いスタイル | **今の Map ID にダークのスタイルを足し（Nao が Google Cloud で作る）、地図を作るときに `colorScheme: DARK`**。Map ID は替えない | C-029 |
 | S-04 | 紹介のスライドの作り | **ライブラリを足さず、CSS の scroll-snap と前後のボタンで作る**。勝手には送らない。JavaScript が無いと縦に積む | A-004 |
-| S-05 | 画面の撮影の決まり | **憲法の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」に改める**（ライトが無くなるため）。憲法 1.0.4、`docs/plan.md` 第2章も同じに | C-029 |
+| S-05 | 画面の撮影の決まり | **憲法の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」に改める**（ライトが無くなるため）。憲法 1.1.0、`docs/plan.md` 第2章も同じに | C-029 |
 
 ### Nao に知らせること
 
@@ -134,12 +134,13 @@ app/
 ├── components/
 │   ├── bottom-nav.tsx            # 新: 下のナビ（スマホ）とヘッダーの4項目（パソコン）
 │   ├── login-intro.tsx           # 新: ログインの画面の紹介のスライドと絵（SVG）
-│   ├── site-header.tsx           # サイト名と言語だけに（パソコンは BottomNav の文字の版を中に）
+│   ├── site-header.tsx           # サイト名と言語だけに（パソコンは BottomNav の文字の版を中に。下の版は header の外）
 │   ├── site-footer.tsx           # 暗い地に
-│   ├── action-notice-bar.tsx     # スマホではナビの上に出す（高さの計算にナビを足す）
+│   ├── action-notice-bar.tsx     # bottom と scroll-padding に --nav-offset を足す
 │   ├── izakaya-card.tsx・plan-card.tsx・plan-item-card.tsx  # カードの見た目
 │   ├── place-photo.tsx           # 枠に color-scheme: dark と UI Kit の変数、帰属は白
-│   ├── izakaya-map.tsx           # 地図を作るときに colorScheme: DARK
+│   ├── izakaya-map.tsx           # 地図を作るときに colorScheme: "DARK"（core は読まない）
+│   ├── login-button.tsx          # LoginButton を消し、LoginStartButton を /login へのリンクに
 │   └── ui/*.tsx                  # ボタン・入力欄・カードなどの見た目
 ├── routes/
 │   ├── home.tsx                  # 案2のトップ
@@ -147,10 +148,11 @@ app/
 │   ├── login.tsx                 # 紹介のスライドを足す
 │   └── profile.tsx               # ログアウトのフォームを中へ
 ├── i18n/ja.ts・en.ts             # ナビ・紹介のキー
-└── lib/nav-items.ts              # 新: ナビの項目の決め方（ログインの有無・今いる画面）
-test/node/contrast.test.ts        # ダークのテーブルだけに、design.md の組を全部
-e2e/                              # bottom-nav・login-intro の spec を足し、ヘッダーのログインを探すテストを直す
-.specify/memory/constitution.md   # S-05 の改定（1.0.4）
+├── lib/nav-items.ts              # 新: ナビの項目の決め方（ログインの有無・今いる画面・戻り先）
+└── lib/google/maps-types.ts・maps-loader.e2e.ts  # MapOptions に colorScheme、偽物が記録する
+test/node/contrast.test.ts        # ダークのテーブルだけに、design.md の組を全部（16進も読む）。app/ に dark: が無いこと
+e2e/                              # bottom-nav・login-intro・dark-theme の spec を足す。helpers/login.ts に loginViaNav・logoutViaProfile を作り、ヘッダーのログインを使う約30ファイルを替える
+.specify/memory/constitution.md   # S-05 の改定（1.1.0）
 docs/plan.md・docs/architecture.md # 撮影の文（S-05）と 5 節（design.md を指す）
 ```
 

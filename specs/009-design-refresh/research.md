@@ -27,7 +27,7 @@
 
 ## S-03 地図の暗いスタイル
 
-- **Decision（おすすめ）**: 今の Map ID はそのままにし、Google Cloud の「地図のスタイル」でダーク用のスタイルを作って同じ Map ID に付ける（Nao の作業）。コードは地図を作るときに `colorScheme: ColorScheme.DARK` を渡す（`core` のライブラリから読む）。
+- **Decision（おすすめ）**: 今の Map ID はそのままにし、Google Cloud の「地図のスタイル」でダーク用のスタイルを作って同じ Map ID に付ける（Nao の作業）。コードは地図を作るときに `colorScheme: "DARK"`（`google.maps.ColorScheme.DARK` の値）を渡す。`core` のライブラリは読まない（読むライブラリは今の `maps`・`marker` のまま）。型は `app/lib/google/maps-types.ts` の MapOptions に足し、E2E の偽物（`app/lib/google/maps-loader.e2e.ts`）は受け取った `colorScheme` を `mapOptions` に記録する。値が `"DARK"` であることは実装の中で Google の型の説明で確かめ、違えば `core` を読む形に替える。
 - **Rationale**: 1つの Map ID には、ライト用とダーク用のスタイルを1つずつ付けられる（Google のスタイルの説明）。`colorScheme` は地図を作るときにだけ効く。Map ID が替わらないので、wrangler の `MAPS_MAP_ID` と環境ごとの値は変えない。読み込む回数（地図を開いたときだけ）と Map loads の数は今のまま。
 - **Alternatives considered**: ダーク用の Map ID を別に作る（vars が増え、staging と本番で2つずつ管理する）。JSON のスタイルをコードに埋め込む（Map ID と一緒には使えず、ベクターの地図とピンの部品で使えない）。
 - 費用（2026-12-15 に Google の説明を読んだ）: Maps JavaScript API の料金の説明では、地図は読み込むたびに Dynamic Maps の SKU で数える。Map ID とスタイルの説明にも、ウェブの地図でスタイルに別の料金があるとは書かれていない。地図を読む回数は変わらないので、Map loads の数と日次のクォータ（320）は今のまま。まだ確かめていないこと: 実際の請求に別の行が出ないか（マージの後、staging の請求の画面で Nao が見る。quickstart の 6）。staging でダークの見た目になるか（マージの後）。
@@ -41,13 +41,14 @@
 
 ## S-05 画面の撮影の決まり（憲法の改定）
 
-- **Decision（おすすめ）**: 憲法の関門2の「主な画面の撮影（ライト／ダーク、日本語／英語）」を「主な画面の撮影（スマホとパソコンの幅、日本語／英語）」に改める（F9 の PR で改定する。Nao の承認で確定。憲法のバージョンを 1.0.4 に）。`docs/plan.md` 第2章の同じ文も直す。
+- **Decision（おすすめ）**: 憲法の関門2の「主な画面の撮影（ライト／ダーク、日本語／英語）」を「主な画面の撮影（スマホとパソコンの幅、日本語／英語）」に改める（F9 の PR で改定する。Nao の承認で確定。憲法のバージョンを 1.1.0 に。関門2で求める中身が変わるので、憲法の Governance の「大きな拡張は2つ目」に当たる）。`docs/plan.md` 第2章の同じ文も直す。
 - **Rationale**: F9 からライトの配色が無くなる（C-029）ので、ライトとダークの撮影は同じ画面になる。代わりに、スマホ優先（FR-006）を確かめるため、幅で分ける。
 - 作成済みの spec への影響: 無い（F1〜F8 はマージ済みで、flow-forward のため直さない）。
 
 ## R-01 暗い配色だけにする
 
-- `:root` に `color-scheme: dark` を置き、`@media (prefers-color-scheme: dark)` の分岐と `@custom-variant dark` を消す。値は design.md の配色のテーブル。ブラウザの既定の部品（スクロールバー・日付・選択）も暗い側になる。
+- `:root` に `color-scheme: dark` を置き、`@media (prefers-color-scheme: dark)` の分岐と `@custom-variant dark` を消す。
+- 今ある `dark:` の class（`ui/button.tsx`・`input.tsx`・`textarea.tsx`・`add-to-plan-form.tsx`・`profile-name-form.tsx`・`contact.tsx` の10か所）は、暗い側の値をふつうの class に移して消し、以後 `dark:` を使わない。Tailwind v4 の `dark` は、`@custom-variant` を消しても既定で OS のダークの設定のときだけ効くので、残すと OS がライトの端末で入力欄や枠の色が変わる（FR-001 に反する）。`app/` に `dark:` が無いことを単体テストで確かめる。値は design.md の配色のテーブル。ブラウザの既定の部品（スクロールバー・日付・選択）も暗い側になる。
 - `<meta name="color-scheme" content="dark">` と `<meta name="theme-color" content="#07091a">` を root に足す（iPhone の上の帯も暗くなる）。
 - Places UI Kit の部品は、既定で OS の設定に従うので、部品の枠にも `color-scheme: dark` を付け、ダークで固める（Google の custom styling の説明）。
 - 配色のテスト（`test/node/contrast.test.ts`）はダークのテーブルだけにし、E2E の `contrast.spec.ts` は OS のライトとダークの両方の設定で、暗い地で出て違反 0 を確かめる（SC-001・SC-002）。
@@ -61,10 +62,12 @@
 ## R-03 下のナビとヘッダー
 
 - 部品 `BottomNav`（新）: `<nav aria-label="メイン">` の中の `<ul>` に4つの `LocaleLink`。今いる項目は `aria-current="page"` と文字。ほかはアイコンと、見えない文字（`sr-only`）。4つ目は、ログインしていなければ「ログイン」（`/login?locale=…&return_to=今の画面`）、ログイン中は「マイページ」。
-- スマホの幅（768px 未満）だけ下に貼り付け、`env(safe-area-inset-bottom)` を足す。パソコンの幅では出さず、同じ4項目をヘッダーに文字で並べる（同じ部品を `variant` で描き分け、リンクの数と順を1か所で決める）。
-- 本文の最後の空きと `scroll-padding-bottom` に、ナビの高さを足す。F7 の帯（`ActionNoticeBar`）は、スマホではナビの上に出す（`bottom` をナビの高さ分上げる）。帯の高さの `ResizeObserver` の仕組みに、ナビの高さを足すだけで、帯の振る舞い（1つだけ・閉じるボタン・読み上げ）は変えない。
+- スマホの幅（768px 未満）だけ下に貼り付け、`env(safe-area-inset-bottom)` を足す（viewport の meta に `viewport-fit=cover` を足す。無いと iPhone で 0 になる）。パソコンの幅では出さず、同じ4項目をヘッダーに文字で並べる。
+- DOM: 2つの描き方（ヘッダーの中の `hidden md:flex` と、`<header>` の外〈root〉で下に貼り付く `md:hidden`）。項目は `navItems` の1か所で決め、どちらも名前 `nav.label` の `<nav>`。画面の幅ごとに片方だけが見え、もう片方は `display: none` で読み上げにも出ない。下のナビを `<header>` の中に置かないのは、ヘッダーの `backdrop-blur` があると `position: fixed` がヘッダーを基準に置かれるため。E2E は `getByRole("navigation", { name })` で引く。
+- 変数 `--nav-offset`（スマホは `calc(var(--nav-height) + env(safe-area-inset-bottom))`、768px 以上は 0）を1つ作り、本文の最後の空き・`<html>` の `scroll-padding-bottom`・帯の `bottom` はこれを使う。F7 の帯（`ActionNoticeBar`）は今、`<html>` の `scrollPaddingBottom` に帯の高さを直に書き、消えると `""` に戻すので、ナビの分を上書きする。帯は `calc(<帯の高さ>px + var(--nav-offset))` を書き、消えたら書いた値を外す（CSS の `var(--nav-offset)` に戻る）。スマホでは帯の下の余白（safe-area）を二重に足さない。帯の振る舞い（1つだけ・閉じるボタン・読み上げ）は変えない。
+- 画面の高さいっぱいの枠（`min-h-[calc(100svh-3.5rem)]` の6画面: エラー・トップ・問い合わせ・ログイン・マイページ・名前の編集）は、`--nav-offset` も引く。
 - ヘッダー: サイト名（トップへのリンク）と、右上の言語の切り替えだけ。「Googleログイン」と「ログアウト」はヘッダーから外す（C-030）。ログアウトのフォーム（`/logout` への POST、`reloadDocument`）はマイページの中へ移す（中身は同じ部品）。
-- 入力中（スマホのキーボードが出ているとき）は、ナビが入力欄を隠さないよう、`visualViewport` の高さが減ったらナビを隠す（JavaScript が無いときは隠さない。下の余白で隠さない）。
+- 入力中（スマホのキーボードが出ているとき）は、ナビが入力欄を隠さないよう、次の3つがそろったときだけナビを隠す: フォーカスが入力欄（input・textarea・select・contenteditable）にある、`visualViewport.height` が読み込んでからの `innerHeight` の最大の 75% 未満、`visualViewport.scale` がほぼ 1（ピンチで拡大しただけでは隠さない）。隠すときは見た目を消して `inert` を付ける（フォーカスの順から外れる）。JavaScript が無いときは隠さない。
 
 ## R-04 ログインへの入口をログインの画面にまとめる
 
@@ -90,7 +93,7 @@
 
 ## R-08 アイコン
 
-- 今の lucide のまま（依存を足さない）。ナビは Home・Search・Route（旅程表）・User（マイページ・ログイン）。太さは 1.75 にそろえる。
+- 今の lucide のまま（依存を足さない）。ナビは Home・Search・Route（旅程表）・UserRound（マイページ）・LogIn（ログイン）。太さは 1.75 にそろえる。
 
 ## R-09 費用と Free プラン
 
@@ -98,6 +101,21 @@
 
 ## R-10 テストの変え方
 
-- 見た目の class に頼る E2E は無い前提で、読み上げの名前・役割で探すセレクタは変えない（SC-005）。ヘッダーのログイン・ログアウトを探すテスト（F3・F7）は、ナビの「ログイン」とマイページのログアウトに替える（確かめる中身は弱めない）。
+- 見た目の class に頼る E2E は無い前提で、読み上げの名前・役割で探すセレクタは変えない（SC-005）。
+- ヘッダーの「Googleログイン」をその場で押してログインする E2E と、ヘッダーのログアウト・マイページを探す E2E は約30ファイルある（tasks.md の T013a に一覧）。共通の手順 `loginViaNav`（ナビの「ログイン」→ `/login` → ログインのボタン → ナビの「マイページ」が出るまで待つ）と `logoutViaProfile` を `e2e/helpers/login.ts` に作り、全部をそれに替える。その場で始まるログインそのものを確かめていたテスト（ヘッダーに出るアプリ内ブラウザの案内など）は、C-030 によりその入口が無くなるので消し、同じことを `/login` のボタンで確かめるテストが残っていることを確かめる。
 - 足す E2E: 下のナビ（4項目・`aria-current`・言語・ログインの有無で4つ目が替わる・帯と本文を隠さない・パソコンの幅でヘッダーに並ぶ）、紹介のスライド（めくる・ボタン・矢印・何枚目かの読み上げ・JavaScript が無いと縦・ログイン中は出ない）、ログインへの入口が全部 `/login` へ移り戻り先が今のまま、OS のライトの設定でも暗い地、写真の部品の枠に `color-scheme: dark`、地図を作るときに `colorScheme` が DARK。
 - 単体: 配色のテーブルのコントラスト、ナビの項目の決め方（ログインの有無・今いる画面）。
+
+## 独立したレビューで直したこと（2026-12-15）
+
+plan と tasks を、設計に関わっていないサブエージェントが1つずつ読んで確かめた（読むだけ。plan: 高 2・中 8・低 6、tasks: 高 2・中 9・低 6。重なる指摘がある）。全部を反映した。主なもの:
+
+- `dark:` の class を全部消す（R-01）。Tailwind v4 の `dark` は既定で OS の設定に従うため。
+- ナビの「ログイン」の戻り先は、今と同じ `pathname + search`（言語の指定を含む）。`/login` では今の `return_to` を引き継ぐ（data-model.md の 2）。言語を除くと、英語の人がログインの後に日本語の画面へ戻っていた。
+- ナビの DOM の置き場所、帯とナビの高さ（`--nav-offset`）、入力中に隠す条件（R-03、contracts/screens.md の 1）。
+- 既存の E2E の直し（R-10、tasks.md の T013a）。
+- 地図は `colorScheme: "DARK"` を渡し、`core` を読まない（S-03）。
+- design.md に足りない変数の値と比を足し、選んだタグのチェックの印、フォーカスの輪、見出しの書体の付け方、並べ替えの見た目を書いた。
+- 紹介のスライドの読み上げ（種別の名前を辞書に、横の並びに `tabindex`、絵は読み上げない、JavaScript の有無で縦と横を CSS の `scripting` で分ける。contracts/screens.md の 6）。
+- 写真の部品の枠の幅（180〜300px。contracts/screens.md の 4）。
+- 憲法の版は 1.1.0（S-05）。
