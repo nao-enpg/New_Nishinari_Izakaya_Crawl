@@ -5,9 +5,9 @@
 // - ?locale=en で開くとナビのリンクが locale=en を保つ。JavaScript を止めても、ふつうのリンクで動く（FR-007、D-008）
 // - 未ログインの4つ目は「ログイン」（nav.login）で `/login?locale=<言語>&return_to=<今の道とクエリ。言語の指定を含む>`（URL を分けて比べる）。
 //   英語の一覧 /izakayas?locale=en&shown=20 から押してログインすると、同じ URL に戻る。ログイン中は「マイページ」
-// - 一覧の最後のカード・トップのフッター・帯の知らせ（F7）がナビに隠れない（要素の下の端がナビの上の端より上。帯はナビの上）。Tab で移した部品もナビの下に隠れない（FR-008）
+// - 一覧の最後のカード・ログインの画面とマイページの一番下のリンク（F9 からフッターは無い。FR-021）・帯の知らせ（F7）がナビに隠れない（要素の下の端がナビの上の端より上。帯はナビの上）。Tab で移した部品もナビの下に隠れない（FR-008）
 // - 入力欄にフォーカスがあり、visualViewport の高さが 75% 未満で、scale がほぼ 1 のときだけ、ナビが見えなくなり inert になる（R-03）
-// - パソコンの幅（1280×800）では下のナビが無く、ヘッダーに4項目が文字で並ぶ。名前 nav.label の navigation は、どの幅でも見えるのが1つだけ（フッターの <nav> は数えない）
+// - パソコンの幅（1280×800）では下のナビが無く、ヘッダーに4項目が文字で並ぶ。名前 nav.label の navigation は、どの幅でも見えるのが1つだけ（ほかの名前の <nav> は数えない）
 // - ヘッダーの右上は言語の切り替え（JP / EN）だけ。サイト名はトップへのリンク（FR-009）
 // ナビの文言（nav.*）は辞書にまだ無いので、e2e/helpers/login.ts の NAV_TEXTS（data-model.md の 3 の案）を使う。合成データだけを使う。
 import type { ElementHandle, Locator, Page } from "@playwright/test";
@@ -15,6 +15,7 @@ import type { ElementHandle, Locator, Page } from "@playwright/test";
 import { expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { gotoAndHydrate, waitForAnimations } from "./helpers/f4-screens";
+import { legalLinksNav, legalLinkTargets } from "./helpers/legal-links";
 import {
   loginPageButton,
   loginViaNav,
@@ -305,12 +306,32 @@ test.describe("スマホの幅（390×844）", () => {
     expect(await bottomOf(page.getByTestId("izakaya-list-more"))).toBeLessThanOrEqual(top + 0.5);
   });
 
-  test("トップのフッターが、いちばん下までスクロールしてもナビに隠れない", async ({ page }) => {
-    await open(page, "/", { locale: "ja" });
+  // F9 からフッターは無い（FR-021、C-031）。お問い合わせ・利用規約・プライバシーポリシーへのリンクは、ログインの画面とマイページの一番下にある
+  test("ログインの画面の一番下のリンク（お問い合わせ・利用規約・プライバシーポリシー）が、いちばん下までスクロールしてもナビに隠れない", async ({ page }) => {
+    await open(page, "/login", { locale: "ja" });
     await waitForHydration(page);
     await scrollToBottom(page);
     const top = await navTop(page);
-    expect(await bottomOf(page.getByRole("contentinfo"))).toBeLessThanOrEqual(top + 0.5);
+    expect(await bottomOf(legalLinksNav(page, "ja"))).toBeLessThanOrEqual(top + 0.5);
+    for (const target of legalLinkTargets("ja")) {
+      expect(await bottomOf(legalLinksNav(page, "ja").getByRole("link", { name: target.name, exact: true }))).toBeLessThanOrEqual(top + 0.5);
+    }
+  });
+
+  test("マイページの一番下のリンク（ログアウトのボタンの下）が、いちばん下までスクロールしてもナビに隠れない", async ({ page }, testInfo) => {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: SYNTHETIC_USER_NAME });
+    await open(page, "/", { locale: "ja" });
+    await loginViaNav(page, "ja");
+    await navMypageLink(page, "ja").click();
+    await expect(page).toHaveURL((url) => url.pathname === "/profile");
+    await waitForHydration(page);
+    await scrollToBottom(page);
+    const top = await navTop(page);
+    expect(await bottomOf(page.getByRole("main").getByRole("button", { name: NAV_TEXTS.ja.logout, exact: true }))).toBeLessThanOrEqual(top + 0.5);
+    expect(await bottomOf(legalLinksNav(page, "ja"))).toBeLessThanOrEqual(top + 0.5);
+    for (const target of legalLinkTargets("ja")) {
+      expect(await bottomOf(legalLinksNav(page, "ja").getByRole("link", { name: target.name, exact: true }))).toBeLessThanOrEqual(top + 0.5);
+    }
   });
 
   test("帯の知らせ（F7）はナビの上に出て、ナビに隠れない", async ({ page }) => {

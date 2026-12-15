@@ -9,7 +9,7 @@ F1 の画面が使う画像。Cloudflare の静的ファイルの配信で返す
 | `top-1280.avif`・`top-1280.jpg`・`top-2560.avif`・`top-2560.jpg` | 現行の `top_small.jpg`（6691×4461、2.9MB） | トップの上の写真と、問い合わせ・ログイン・マイページ・名前の編集の背景（幅で 1280 と 2560 を選び、AVIF を読めないブラウザには JPEG） |
 | `beer.avif`・`beer.jpg`・`cheers.avif`・`cheers.jpg` | 現行の `beer.jpg`・`cheers.jpg`（640 幅） | トップの入口のカードの背景（呑みに行くはビール、呑み計画を立てるは乾杯。F9 で一度外したが、2026-12-15 Nao が関門2で使い続けると決めた。`docs/design.md` の 5・9） |
 | `ogp.png` | 現行のまま | OGP と X のカードの画像 |
-| `x-logo.svg` | 現行のまま | フッターの X の共有のロゴ |
+| `x-logo.svg` | 現行のまま | 使っていない（F8 まではトップのフッターの X の共有のロゴ。F9 でフッターと X の共有をやめた〈FR-021、C-031〉。ファイルは残す。配信の型は `e2e/headers.spec.ts` が確かめる） |
 | `web_dark_rd_na.svg` | 現行のまま | ログインの画面（`/login`）のログインのボタン（Google のロゴ。F9 からヘッダーにログインのボタンは無い） |
 
 `public/favicon.ico` は現行の `favicon.ico`、`public/apple-touch-icon.png` は `ogp.png` のジョッキを切り出したもの（下の手順）。元の画像は `docs/legacy/source/images/` にある。

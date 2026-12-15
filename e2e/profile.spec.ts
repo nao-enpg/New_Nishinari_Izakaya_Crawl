@@ -10,6 +10,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
+import { LEGAL_LINK_TEXTS, legalLinkTargets } from "./helpers/legal-links";
 import { LEGACY_GOOGLE_SUB, loginViaNav, NAV_TEXTS, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
@@ -221,8 +222,15 @@ test.describe("マイページのログアウト", () => {
       const navMypage = header.getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true }).getByRole("link", { name: texts.mypage, exact: true });
       await expect(navMypage).toHaveCount(1);
       await expect(headerMypage).toHaveCount(1);
-      // 最後: マイページの中のリンクとボタンのうち、最後のもの
-      await expect(main(page).locator("a[href], button").last()).toHaveAccessibleName(texts.logout);
+      // 最後: マイページの中身（一番下のサイトの情報へのリンクの並びを除く）のリンクとボタンのうち、最後のもの。
+      // その後には、お問い合わせ・利用規約・プライバシーポリシーの3つのリンクだけが続く（FR-021、C-031）
+      const controls = main(page).locator("a[href], button");
+      const legalNames = legalLinkTargets(locale).map((target) => target.name);
+      const count = await controls.count();
+      await expect(controls.nth(count - legalNames.length - 1)).toHaveAccessibleName(texts.logout);
+      for (const [index, name] of legalNames.entries()) {
+        await expect(controls.nth(count - legalNames.length + index)).toHaveAccessibleName(name);
+      }
       // フォームは今のヘッダーのものと同じ（POST・言語つきの /logout）
       const form = logout.locator("xpath=ancestor::form[1]");
       await expect(form).toHaveAttribute("method", /^post$/i);
@@ -615,29 +623,39 @@ test.describe("お気に入りの店（US4）", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas/15" && url.searchParams.get("locale") === locale);
     });
 
-    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（「${TEXTS[locale].logout}」のフォームを除いた画面の最後）にあり、「${TEXTS[locale].logout}」が main の最後`, async ({ page }) => {
+    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（「${TEXTS[locale].logout}」のフォームを除いた画面の最後）にあり、「${TEXTS[locale].logout}」が main の最後（その下はサイトの情報へのリンクの並びだけ）`, async ({ page }) => {
       await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
       await page.goto(withLocaleParam("/profile", locale));
       await waitForHydration(page);
 
       const back = main(page).getByRole("link", { name: TEXTS[locale].back, exact: true });
       await expect(back).toHaveAttribute("href", `/?locale=${locale}`);
-      // F9 の契約（contracts/screens.md の 8、FR-009）で「ログアウト」をマイページの最後に置いた。
-      // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後のフォーカスできる要素
-      const after = await page.evaluate((text) => {
-        const main = document.querySelector("main")!;
-        const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === text)!;
-        const cards = [...main.querySelectorAll("article")];
-        const focusable = [...main.querySelectorAll("a, button, input")];
-        const logoutButton = main.querySelector('form[action^="/logout"] button');
-        const exceptLogout = focusable.filter((el) => el.closest('form[action^="/logout"]') === null);
-        return {
-          afterEveryCard: cards.every((card) => !!(card.compareDocumentPosition(backEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
-          lastExceptLogout: exceptLogout.at(-1) === backEl,
-          logoutIsLast: logoutButton !== null && focusable.at(-1) === logoutButton,
-        };
-      }, TEXTS[locale].back);
-      expect(after).toEqual({ afterEveryCard: true, lastExceptLogout: true, logoutIsLast: true });
+      // F9 の契約（contracts/screens.md の 8、FR-009）で「ログアウト」をマイページの最後に置いた。その下（main の一番下）には、
+      // サイトの情報へのリンクの並び（お問い合わせ・利用規約・プライバシーポリシー。FR-021、C-031）だけがある。
+      // 「戻る」はログアウトのフォームとリンクの並びを除いた中で最後、ログアウトのボタンはリンクの並びを除いた中で最後のフォーカスできる要素、
+      // リンクの並びは main の最後の3つのフォーカスできる要素
+      const after = await page.evaluate(
+        ({ text, label, legalNames }) => {
+          const main = document.querySelector("main")!;
+          const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === text)!;
+          const cards = [...main.querySelectorAll("article")];
+          const legalNav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === label) ?? null;
+          const focusable = [...main.querySelectorAll("a, button, input")];
+          const content = focusable.filter((el) => legalNav === null || !legalNav.contains(el));
+          const logoutButton = main.querySelector('form[action^="/logout"] button');
+          const exceptLogout = content.filter((el) => el.closest('form[action^="/logout"]') === null);
+          return {
+            afterEveryCard: cards.every((card) => !!(card.compareDocumentPosition(backEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
+            lastExceptLogout: exceptLogout.at(-1) === backEl,
+            logoutIsLast: logoutButton !== null && content.at(-1) === logoutButton,
+            legalLinksAreLast:
+              legalNav !== null &&
+              focusable.slice(-legalNames.length).every((el, index) => legalNav.contains(el) && el.textContent === legalNames[index]),
+          };
+        },
+        { text: TEXTS[locale].back, label: LEGAL_LINK_TEXTS[locale].label, legalNames: legalLinkTargets(locale).map((target) => target.name) },
+      );
+      expect(after).toEqual({ afterEveryCard: true, lastExceptLogout: true, logoutIsLast: true, legalLinksAreLast: true });
     });
 
     test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
@@ -719,15 +737,17 @@ test.describe("作成した旅程表（US6）", () => {
 
       // 見出しの並び: 名前 → お気に入り → 作成した旅程表 → 「戻る」
       const order = await page.evaluate(
-        ({ favoriteText, planText, backText }) => {
+        ({ favoriteText, planText, backText, legalLabel }) => {
           const main = document.querySelector("main")!;
           const headings = [...main.querySelectorAll("h2")].filter((el) => !el.closest("article"));
           const favoriteEl = headings.find((el) => el.textContent === favoriteText)!;
           const planEl = headings.find((el) => el.textContent === planText)!;
           const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === backText)!;
           const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-          // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後（F9 の contracts/screens.md の 8、FR-009）
-          const focusable = [...main.querySelectorAll("a, button, input")];
+          // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後（F9 の contracts/screens.md の 8、FR-009）。
+          // どちらも、main の一番下のサイトの情報へのリンクの並び（FR-021、C-031）を除いて数え、並びはログアウトのボタンの後
+          const legalNav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === legalLabel) ?? null;
+          const focusable = [...main.querySelectorAll("a, button, input")].filter((el) => legalNav === null || !legalNav.contains(el));
           const logoutButton = main.querySelector('form[action^="/logout"] button');
           const exceptLogout = focusable.filter((el) => el.closest('form[action^="/logout"]') === null);
           return {
@@ -735,11 +755,12 @@ test.describe("作成した旅程表（US6）", () => {
             plansBeforeBack: follows(planEl, backEl),
             lastExceptLogout: exceptLogout.at(-1) === backEl,
             logoutIsLast: logoutButton !== null && focusable.at(-1) === logoutButton,
+            legalLinksAfterLogout: legalNav !== null && logoutButton !== null && follows(logoutButton, legalNav),
           };
         },
-        { favoriteText: texts.favoriteIzakaya, planText: texts.planList, backText: texts.back },
+        { favoriteText: texts.favoriteIzakaya, planText: texts.planList, backText: texts.back, legalLabel: LEGAL_LINK_TEXTS[locale].label },
       );
-      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastExceptLogout: true, logoutIsLast: true });
+      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastExceptLogout: true, logoutIsLast: true, legalLinksAfterLogout: true });
     });
 
     test(`${locale}: カードは「${TEXTS[locale].show}」だけ（「${TEXTS[locale].edit}」「${TEXTS[locale].del}」・フォームが無い）。見出しはリンクにしない。写真の場所は並べた順の載せている店の1件目`, async ({ page }) => {

@@ -59,9 +59,11 @@ navItems(input: { pathname: string; search: string; locale: Locale; signedIn: bo
 | `login_intro.plans.title` ／ `.body` | 呑み歩きの旅程表を作って並べる | Build and order a crawl plan |
 | `login_intro.share.title` ／ `.body` | 公開して X で共有 | Publish and share on X |
 | `login_intro.mypage.title` ／ `.body` | マイページでまとめて見る | See everything on My page |
+| `legal_links.label` | サイトの情報 | Site information |
 
 - 文言はすべて案。実装の中で日英の文案を出し、関門2で Nao が承認する（F7 と同じやり方）。
-- 消すキーは無い（`header.login`〈Googleログイン〉は `/login` のボタンで、`header.logout` はマイページのログアウトで使い続ける。ナビの「ログイン」は `nav.login`）。
+- `legal_links.label` は、ログインの画面とマイページの一番下の、お問い合わせ・利用規約・プライバシーポリシーへのリンクの並び（`app/components/legal-links.tsx` の `<nav>`）の名前（FR-021、C-031。2026-12-15 に足した。案）。3つのリンクの文言は、今のフッターの訳語 `footer.contact`・`footer.terms_of_use`・`footer.privacy_policy` を使い続ける（キーの名前も今のまま）。
+- 消すキー: `footer.title`（©サイト名）・`footer.tag`（X の共有の本文のタグ）・`footer.x_logo_alt`（X の共有のリンクの名前）。F9 でフッターをやめ、X の共有と © をどこにも出さなくなったため（FR-021、C-031。2026-12-15）。`header.login`〈Googleログイン〉は `/login` のボタンで、`header.logout` はマイページのログアウトで使い続ける。ナビの「ログイン」は `nav.login`。
 
 ## 4. 紹介のスライド（`app/components/login-intro.tsx`）
 

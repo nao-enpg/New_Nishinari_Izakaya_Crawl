@@ -1,6 +1,7 @@
 // トップ（specs/001-foundation/spec.md の US1 シナリオ1・2・6、FR-002・FR-004・FR-014、contracts/locale.md）。
 // 文言は台帳（docs/legacy/source/locales/views.*.yml、docs/legacy/screens.md S00・S01）から起こした。
-// 新しい文言（X のロゴの alt。2026-12-05 に Nao が承認）は、辞書と同じ値を期待する。
+// F9 からフッターは無い（2026-12-15 Nao が関門2で決めた。FR-021、C-031）。お問い合わせ・利用規約・プライバシーポリシーへのリンクは
+// ログインの画面とマイページの一番下へ移した（e2e/legal-links.spec.ts）。X の共有と © は、どの画面にも出さない。
 // F9（specs/009-design-refresh の FR-009・FR-010、contracts/screens.md の 1〜3、tasks.md T019）から、ヘッダーはサイト名と言語の切り替えだけで、
 // ログインはナビの「ログイン」（/login へのふつうのリンク）。Google のロゴ（飾り。D-028）は /login のボタンにだけ出る（e2e/auth.spec.ts で確かめる）。
 // トップは、上にネオンの写真（今の写真。スマホで画面の高さの 65% 程度）、その下側に見出しと説明、その下に入口の2枚。
@@ -8,6 +9,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, open, test, type Locale } from "./fixtures";
+import { expectNoShareOrCopyright, LEGAL_LINK_TEXTS } from "./helpers/legal-links";
 import { mainNav, NAV_TEXTS } from "./helpers/login";
 
 interface TopTexts {
@@ -18,11 +20,6 @@ interface TopTexts {
   izakayaDescription: string;
   plan: string;
   planDescription: string;
-  contact: string;
-  terms: string;
-  privacy: string;
-  tag: string;
-  copyright: string;
 }
 
 const TEXTS: Record<Locale, TopTexts> = {
@@ -34,11 +31,6 @@ const TEXTS: Record<Locale, TopTexts> = {
     izakayaDescription: "行きたい居酒屋を検索できます",
     plan: "呑み計画を立てる",
     planDescription: "最高の飲み歩き計画を作れます",
-    contact: "お問い合わせ",
-    terms: "利用規約",
-    privacy: "プライバシーポリシー",
-    tag: "#西成泥酔旅行",
-    copyright: "©西成泥酔旅行",
   },
   en: {
     siteName: "Nishinari Izakaya Crawl",
@@ -48,18 +40,13 @@ const TEXTS: Record<Locale, TopTexts> = {
     izakayaDescription: "You can search for the izakaya you want to go to",
     plan: "Make a Drinking Plan",
     planDescription: "You can create the best izakaya crawl plan",
-    contact: "Contact Us",
-    terms: "Terms of Use",
-    privacy: "Privacy Policy",
-    tag: "#Nishinari_Izakaya_Crawl",
-    copyright: "©Nishinari Izakaya Crawl",
   },
 };
 
-/** 現行の X の共有の URL（`CGI.escape("#{t('footer.tag')} https://nishinari-izakaya.net")`。空白は +） */
-const X_SHARE_URL: Record<Locale, string> = {
-  ja: "https://x.com/intent/tweet?text=%23%E8%A5%BF%E6%88%90%E6%B3%A5%E9%85%94%E6%97%85%E8%A1%8C+https%3A%2F%2Fnishinari-izakaya.net",
-  en: "https://x.com/intent/tweet?text=%23Nishinari_Izakaya_Crawl+https%3A%2F%2Fnishinari-izakaya.net",
+/** 今までのフッターにあった文言（©サイト名と、X の共有の本文のタグ）。F9 からどこにも出さない（FR-021） */
+const FORMER_FOOTER_TEXTS: Record<Locale, { copyright: string; tag: string }> = {
+  ja: { copyright: "©西成泥酔旅行", tag: "#西成泥酔旅行" },
+  en: { copyright: "©Nishinari Izakaya Crawl", tag: "#Nishinari_Izakaya_Crawl" },
 };
 
 /** 画面の中の写真の出どころ（CSS の背景の画像と、<img> の src・srcset）を、改行でつないで返す */
@@ -152,23 +139,14 @@ async function expectTop(page: Page, locale: Locale) {
     expect(await link.evaluate((el) => getComputedStyle(el).boxShadow)).toBe("none");
   }
 
-  // フッター（FR-004。トップだけに出す。Q-003）
-  const footer = page.getByRole("contentinfo");
-  for (const [name, path] of [
-    [t.contact, "/contact"],
-    [t.terms, "/terms"],
-    [t.privacy, "/privacy_policy"],
-  ] as const) {
-    await expect(footer.getByRole("link", { name, exact: true })).toHaveAttribute("href", `${path}?locale=${locale}`);
+  // フッターは無い（FR-021、C-031）。X の共有のリンク・X のロゴ・©（コピーライト）も無い
+  await expectNoShareOrCopyright(page);
+  for (const text of Object.values(FORMER_FOOTER_TEXTS[locale])) await expect(page.getByText(text)).toHaveCount(0);
+  // お問い合わせ・利用規約・プライバシーポリシーへのリンクは、トップには無い（ログインの画面とマイページの一番下だけ。e2e/legal-links.spec.ts）
+  const legal = LEGAL_LINK_TEXTS[locale];
+  for (const name of [legal.contact, legal.terms, legal.privacy]) {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
-  const share = footer.locator('a[href^="https://x.com/"]');
-  await expect(share).toHaveCount(1);
-  await expect(share).toHaveAttribute("href", X_SHARE_URL[locale]);
-  await expect(share).toHaveAttribute("target", "_blank");
-  await expect(share).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(share.locator("img")).toHaveAttribute("src", "/images/x-logo.svg");
-  await expect(share.locator("img")).toHaveAttribute("alt", /\S/);
-  await expect(footer.getByText(t.copyright, { exact: true })).toBeVisible();
 }
 
 test.describe("トップ（/）", () => {

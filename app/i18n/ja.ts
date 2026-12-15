@@ -192,15 +192,16 @@ export const ja = {
       },
     },
   },
+  // 今のフッターのリンクの訳語。F9 からフッターは無く、ログインの画面とマイページの一番下のリンク（app/components/legal-links.tsx）で使う
+  // （FR-021、C-031。©・X の共有のタグと alt は使わなくなったので外した）
   footer: {
-    title: "©西成泥酔旅行",
     contact: "お問い合わせ",
     terms_of_use: "利用規約",
     privacy_policy: "プライバシーポリシー",
-    tag: "#西成泥酔旅行",
-    // X の共有のリンクの中身はロゴの画像だけなので、alt がリンクの名前になる（現行は「X Logo」の直書き。D-007）。
-    // 新しい文言（2026-12-05 に Nao が承認）
-    x_logo_alt: "Xで共有",
+  },
+  // ログインの画面とマイページの一番下の、3つのリンクの並びの名前（<nav> の aria-label。新しい文言。案。F9 の FR-021）
+  legal_links: {
+    label: "サイトの情報",
   },
   // エラーページ（C-013・Q-006。新しい文言。2026-12-05 に Nao が承認）。404 と 405 は not_found、それ以外は server_error
   errors: {

@@ -10,6 +10,7 @@ import type { Page, Request } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, F1_PAGES, open, test, withLocaleParam, type Locale } from "./fixtures";
+import { legalLink } from "./helpers/legal-links";
 import { waitForHydration } from "./helpers/login";
 
 const SITE_NAME: Record<Locale, string> = { ja: "西成泥酔旅行", en: "Nishinari Izakaya Crawl" };
@@ -96,7 +97,8 @@ function collectGtagRequests(page: Page): Request[] {
 test.describe("計測（GA4。e2e の環境）", () => {
   test("最初の表示・サイト内の移動・言語の切り替えのたびに page_view が1つずつ増え、同じ URL への移動では増えない", async ({ page }) => {
     const gtagRequests = collectGtagRequests(page);
-    await open(page, "/");
+    // F9 からフッターが無いので、サイト内の移動はログインの画面の一番下のリンク（お問い合わせ）で確かめる（FR-021、C-031）
+    await open(page, "/login");
     await expect.poll(() => countPageViews(page)).toBe(1);
     expect(gtagRequests.map((r) => r.url())).toEqual([`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`]);
 
@@ -108,7 +110,7 @@ test.describe("計測（GA4。e2e の環境）", () => {
     );
     expect(config).toEqual([[GA_ID, { send_page_view: false }]]);
 
-    await page.getByRole("contentinfo").getByRole("link", { name: "お問い合わせ", exact: true }).click();
+    await legalLink(page, "ja", "contact").click();
     await expect(page).toHaveURL(/\/contact\?locale=ja$/);
     await expect.poll(() => countPageViews(page)).toBe(2);
 
@@ -184,8 +186,9 @@ test.describe("計測（GA4。e2e の環境）", () => {
 
   test("gtag.js が読み込めなくても、画面の表示と移動は止まらない", async ({ page }) => {
     // e2e/fixtures.ts が、gtag.js への要求を止めている
-    await open(page, "/");
-    await page.getByRole("contentinfo").getByRole("link", { name: "利用規約", exact: true }).click();
+    // F9 からフッターが無いので、ログインの画面の一番下のリンク（利用規約）で移る（FR-021、C-031）
+    await open(page, "/login");
+    await legalLink(page, "ja", "terms").click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("利用規約");
   });
 });

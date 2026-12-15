@@ -9,9 +9,12 @@
 //   スマホでスクロールしなくても、スライドとボタンが最初の画面（下のナビの上）に入るよう、上下の余白を詰める。
 //   写真の上の枠は、カードと同じ角（20px）と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
 //   ログイン中に開いたときは今の振る舞いのまま（loader が画面を出さずに移す。紹介は出ない）
+// - 本文の一番下に、お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks。F9 の FR-021、C-031。フッターの代わり）。
+//   枠は残りの高さの中で上下の中央に置き、リンクはその下（本文の一番下）
 import { redirect } from "react-router";
 
 import type { Route } from "./+types/login";
+import { LegalLinks } from "~/components/legal-links";
 import { LoginPageButton } from "~/components/login-button";
 import { LoginIntro } from "~/components/login-intro";
 import { PhotoBackground } from "~/components/photo-background";
@@ -32,19 +35,22 @@ export function loader({ request, context }: Route.LoaderArgs) {
 export default function Login({ loaderData }: Route.ComponentProps) {
   const t = useT();
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] items-center justify-center px-4 py-4 md:py-8">
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col items-center gap-4 px-4 py-4 md:py-8">
       <PhotoBackground />
-      <div className="w-full max-w-md space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-center text-photo-foreground md:space-y-6 md:p-8">
-        <h1 className="text-2xl">{t.login.heading}</h1>
-        <LoginIntro />
-        <div className="flex justify-center">
-          <LoginPageButton returnTo={loaderData.returnTo} />
+      <div className="flex w-full flex-1 items-center justify-center">
+        <div className="w-full max-w-md space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-center text-photo-foreground md:space-y-6 md:p-8">
+          <h1 className="text-2xl">{t.login.heading}</h1>
+          <LoginIntro />
+          <div className="flex justify-center">
+            <LoginPageButton returnTo={loaderData.returnTo} />
+          </div>
+          <p>{t.login.description}</p>
+          <noscript>
+            <p className="font-bold">{t.login.noscript}</p>
+          </noscript>
         </div>
-        <p>{t.login.description}</p>
-        <noscript>
-          <p className="font-bold">{t.login.noscript}</p>
-        </noscript>
       </div>
+      <LegalLinks />
     </main>
   );
 }

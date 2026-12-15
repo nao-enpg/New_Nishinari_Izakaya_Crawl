@@ -178,12 +178,12 @@ export const en = {
     },
   },
   footer: {
-    title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",
     terms_of_use: "Terms of Use",
     privacy_policy: "Privacy Policy",
-    tag: "#Nishinari_Izakaya_Crawl",
-    x_logo_alt: "Share on X",
+  },
+  legal_links: {
+    label: "Site information",
   },
   errors: {
     not_found: {

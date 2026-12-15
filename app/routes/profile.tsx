@@ -14,7 +14,8 @@
 //   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
 // - 写真の上の枠には半透明の地を敷く（research.md R-06）
 // - 画面（上から）: 見出しと名前の枠 → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）
-//   → 見出し「作成した旅程表」とカード（旅程表一覧と同じ PlanCard。「見る」だけ。1〜3列。無ければ見出しだけ）→「戻る」→「ログアウト」（最後。F9 でヘッダーから移した）。
+//   → 見出し「作成した旅程表」とカード（旅程表一覧と同じ PlanCard。「見る」だけ。1〜3列。無ければ見出しだけ）→「戻る」→「ログアウト」（中身の最後。F9 でヘッダーから移した）
+//   → お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks。本文の一番下。F9 の FR-021、C-031。フッターの代わり）。
 //   お気に入りと旅程表の節は、それぞれ見出しを指す `section aria-labelledby`（E2E が節ごとにカードを数えられるように）
 // - F9（specs/009-design-refresh の contracts/screens.md の 8・9、docs/design.md の 3〜5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま、class だけ替える。
 //   写真の上の枠（bg-photo-scrim）は、ログインの画面（login.tsx。T030）と同じく角 20px と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
@@ -24,6 +25,7 @@ import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { data, Form, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/profile";
+import { LegalLinks } from "~/components/legal-links";
 import { LocaleLink } from "~/components/locale-link";
 import { PhotoBackground } from "~/components/photo-background";
 import { ProfileNameForm } from "~/components/profile-name-form";
@@ -252,6 +254,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </Button>
         </Form>
       </div>
+      {/* 本文の一番下（ログアウトのボタンの下）に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた） */}
+      <LegalLinks />
     </main>
   );
 }

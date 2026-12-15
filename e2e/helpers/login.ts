@@ -199,7 +199,7 @@ export async function logoutViaProfile(page: Page): Promise<void> {
   await navMypageLink(page, locale).click();
   await expect(page).toHaveURL((url) => url.pathname === "/profile");
   await waitForHydration(page);
-  // ログアウトのボタンはマイページの最後（contracts/screens.md の 8）
+  // ログアウトのボタンはマイページの中身の最後（contracts/screens.md の 8。その下は、サイトの情報へのリンクの並びだけ。FR-021）
   await page.getByRole("button", { name: NAV_TEXTS[locale].logout, exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
   await expect(navLoginLink(page, locale)).toBeVisible();

@@ -20,7 +20,7 @@ const THROWN_MESSAGE = "e2e: intentional server error";
 async function expectErrorFrame(page: Page, locale: Locale, title: string) {
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-  // サイトの枠（ヘッダー）があり、フッターは無い（Q-003）
+  // サイトの枠（ヘッダー）があり、フッターは無い（Q-003。F9 から、どの画面にも出さない。C-031）
   await expect(page.getByRole("banner").getByRole("link", { name: NOT_FOUND[locale].siteName, exact: true })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toHaveCount(0);
   // 言語を保ってトップへ戻る

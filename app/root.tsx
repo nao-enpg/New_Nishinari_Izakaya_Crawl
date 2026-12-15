@@ -1,6 +1,6 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
-// - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）、下のナビ（スマホの幅。specs/009-design-refresh の
-//   contracts/screens.md の 1・research.md R-03。<header> の外）。<body> の下の余白は var(--nav-offset)（本文の最後とトップのフッターがナビに隠れない）
+// - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターは無い。F9 の FR-021、C-031）、下のナビ（スマホの幅。specs/009-design-refresh の
+//   contracts/screens.md の 1・research.md R-03。<header> の外）。<body> の下の余白は var(--nav-offset)（本文の最後〈ログインの画面とマイページの一番下のリンクを含む〉がナビに隠れない）
 // - ErrorBoundary: エラーページ（404・500。ブラウザの中で画面を移るときの通信の失敗は通信の文。F7 の R-11）
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
@@ -128,7 +128,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </noscript>
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} nonce={nonce} />}
       </head>
-      {/* 下の余白（pb-(--nav-offset)）: 本文の最後とトップのフッター（<main> の外）が、スマホの下のナビに隠れないように（contracts/screens.md の 1、research.md R-03） */}
+      {/* 下の余白（pb-(--nav-offset)）: 本文の最後（ログインの画面とマイページの一番下のリンク、トップの入口のカードを含む）が、スマホの下のナビに隠れないように（contracts/screens.md の 1、research.md R-03）。F9 からフッターは無い（FR-021） */}
       <body className="min-h-svh pb-(--nav-offset)">
         <ActionNoticeProvider>
           <LoginFlowBridge />
