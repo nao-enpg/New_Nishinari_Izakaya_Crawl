@@ -21,9 +21,9 @@ description: "Task list for F9 デザイン刷新"
 >   - plan は、設計に関わっていないサブエージェントのレビュー（高 2・中 8・低 6）を受けて、全部を反映した（research.md の最後）。
 >   - tasks は、設計に関わっていないサブエージェントのレビュー（高 2・中 9・低 6）を受けて、全部を反映した（この文書の最後）。
 >   - `/speckit-analyze`（2026-12-15）: CRITICAL 0・HIGH 0・MEDIUM 2・LOW 0。MEDIUM の2つ（FR-002 を指すタスクが無い、data-model.md の 3 の `header.login` の説明が古い）を直した。
-> - **まだ**:
->   - plan の選択 S-01・S-03〜S-05 の Nao の承認（PR #44 の本文）。
->   - `checklists/review.md` の Nao の判定。
+>   - plan の選択 **S-01〜S-05** は、すべておすすめの案で承認（2026-12-15 Nao。チャットで答え、Nao の指示で Claude が PR #44 の本文に印を付けた）。
+>   - `checklists/review.md` の 21 項目は、すべて OK（2026-12-15 Nao。同上）。
+>   - 関門1を通った（2026-12-15）。
 >
 > **共通の決まり**
 >

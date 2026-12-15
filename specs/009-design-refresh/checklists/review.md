@@ -13,63 +13,64 @@
 - どの項目も「作ったものが動くか」ではなく、「要件と設計が、迷わず作れて確かめられる書き方になっているか」を問う。
 - 各項目の下の「根拠」は Claude が書いた、見る場所の案内（判定ではない）。
 - 印は Nao が下書きの PR の本文で付け、Claude がこのファイルに写す。
+- **2026-12-15 の判定**: Nao がチャットで、21 項目すべてを OK と答えた（「全部okなので印つけて進めて」）。Nao の指示で Claude が代わりに PR #44 の本文に印を付け、このファイルに写した（憲法の決まりは変えない）。
 
 ## Legacy Parity（現行との対応）
 
-- [ ] CHK001 見た目のほかに変わるところ（下のナビ、ヘッダーの中身、ログアウトの場所、ログインの紹介、ログインへの入口のまとめ）が、すべて差分台帳の承認済みの項目に収まり、台帳に無い変更が混ざっていないか？ [Consistency, Spec §Legacy Coverage]
+- [x] CHK001 見た目のほかに変わるところ（下のナビ、ヘッダーの中身、ログアウトの場所、ログインの紹介、ログインへの入口のまとめ）が、すべて差分台帳の承認済みの項目に収まり、台帳に無い変更が混ざっていないか？ [Consistency, Spec §Legacy Coverage]
   - 根拠: spec の Legacy Coverage、plan の Constitution Check の I、ROADMAP の F9。
-- [ ] CHK002 「構成・文言・操作は今のまま」とする画面（FR-015）と、形を変える画面（トップ・一覧・詳細・ログイン・マイページ）の境が、画面ごとに書かれているか？ [Completeness, Spec §FR-010〜FR-012・FR-015]
+- [x] CHK002 「構成・文言・操作は今のまま」とする画面（FR-015）と、形を変える画面（トップ・一覧・詳細・ログイン・マイページ）の境が、画面ごとに書かれているか？ [Completeness, Spec §FR-010〜FR-012・FR-015]
   - 根拠: contracts/screens.md の 3〜9、spec の User Story 3・4。
-- [ ] CHK003 トップの2つの入口（「呑みに行く」「呑み計画を立てる」）とその行き先、今のネオンの写真をそのまま使うことが、要件に明記されているか？ [Completeness, Spec §FR-010]
+- [x] CHK003 トップの2つの入口（「呑みに行く」「呑み計画を立てる」）とその行き先、今のネオンの写真をそのまま使うことが、要件に明記されているか？ [Completeness, Spec §FR-010]
   - 根拠: contracts/screens.md の 3、research.md の R-05。
-- [ ] CHK004 既存の E2E を、確かめる中身を弱めずに通すこと（セレクタを替えるときの決まりを含む）が、測れる形で書かれているか？ [Measurability, Spec §SC-005]
+- [x] CHK004 既存の E2E を、確かめる中身を弱めずに通すこと（セレクタを替えるときの決まりを含む）が、測れる形で書かれているか？ [Measurability, Spec §SC-005]
   - 根拠: research.md の R-10、quickstart の 1〜4。
-- [ ] CHK005 マージ済みの F1〜F8 の spec を直さず、この spec が上書きする範囲と、直す生きている文書（architecture.md、憲法の撮影の決まり、docs/plan.md の2章）がはっきり書かれているか？ [Clarity, Spec §Assumptions]
+- [x] CHK005 マージ済みの F1〜F8 の spec を直さず、この spec が上書きする範囲と、直す生きている文書（architecture.md、憲法の撮影の決まり、docs/plan.md の2章）がはっきり書かれているか？ [Clarity, Spec §Assumptions]
   - 根拠: plan の「Nao に知らせること」、research.md の S-05、ROADMAP の F9。
 
 ## 見た目の決まりとアクセシビリティ
 
-- [ ] CHK006 配色の役割ごとの値とコントラストの比が書かれ、飾りの線（比が 3 未満）を文字や操作の部品の境に使わないことが決まっているか？ [Clarity, Spec §FR-002・FR-003]
+- [x] CHK006 配色の役割ごとの値とコントラストの比が書かれ、飾りの線（比が 3 未満）を文字や操作の部品の境に使わないことが決まっているか？ [Clarity, Spec §FR-002・FR-003]
   - 根拠: docs/design.md の 1、data-model.md の 1。
-- [ ] CHK007 光（ネオン）を付けるところ（操作したところ・選んだもの）と付けないところ、動きを減らす設定のときの扱いが、部品ごとに決まっているか？ [Coverage, Spec §FR-002・FR-005]
+- [x] CHK007 光（ネオン）を付けるところ（操作したところ・選んだもの）と付けないところ、動きを減らす設定のときの扱いが、部品ごとに決まっているか？ [Coverage, Spec §FR-002・FR-005]
   - 根拠: research.md の R-06、docs/design.md の 2。
-- [ ] CHK008 OS のライトの設定でも暗い地で出ること（`color-scheme`、meta、ブラウザの部品）が、確かめ方とともに書かれているか？ [Measurability, Spec §FR-001, SC-002]
+- [x] CHK008 OS のライトの設定でも暗い地で出ること（`color-scheme`、meta、ブラウザの部品）が、確かめ方とともに書かれているか？ [Measurability, Spec §FR-001, SC-002]
   - 根拠: research.md の R-01、quickstart の 1。
-- [ ] CHK009 見出しの書体（RocknRoll One）の太さの扱い、無い文字のときの書体、届くまでと届かないときの表示が書かれているか？ [Edge Case, Spec §FR-004]
+- [x] CHK009 見出しの書体（RocknRoll One）の太さの扱い、無い文字のときの書体、届くまでと届かないときの表示が書かれているか？ [Edge Case, Spec §FR-004]
   - 根拠: research.md の S-02、docs/design.md の 3。
-- [ ] CHK010 フォーカスの輪が、どの地（暗い地・カード・入力欄・写真の上）でも見えることと、その確かめ方が書かれているか？ [Coverage, Spec §FR-003]
+- [x] CHK010 フォーカスの輪が、どの地（暗い地・カード・入力欄・写真の上）でも見えることと、その確かめ方が書かれているか？ [Coverage, Spec §FR-003]
   - 根拠: research.md の R-07、docs/design.md の 1・5。
 
 ## 下のナビとログインの紹介
 
-- [ ] CHK011 ナビの4つの項目の行き先・アイコン・今いる画面の印が、ログインの前と後とで、すべて決まっているか？ [Completeness, Spec §FR-006]
+- [x] CHK011 ナビの4つの項目の行き先・アイコン・今いる画面の印が、ログインの前と後とで、すべて決まっているか？ [Completeness, Spec §FR-006]
   - 根拠: data-model.md の 2（`navItems`）、contracts/screens.md の 2。
-- [ ] CHK012 ナビが本文・帯の知らせ（F7）・フォーカスした部品・入力欄を隠さないこと（キーボードが出たとき、画面の下の端の余白を含む）が、場面ごとに書かれているか？ [Edge Case, Spec §FR-008]
+- [x] CHK012 ナビが本文・帯の知らせ（F7）・フォーカスした部品・入力欄を隠さないこと（キーボードが出たとき、画面の下の端の余白を含む）が、場面ごとに書かれているか？ [Edge Case, Spec §FR-008]
   - 根拠: research.md の R-03、contracts/screens.md の 1・2、quickstart の 2 と 6。
-- [ ] CHK013 ログインの紹介のスライドの数・中身・操作（めくる、飛ばす）と、JavaScript が無いときと動きを減らす設定のときの見え方が書かれているか？ [Coverage, Spec §FR-019]
+- [x] CHK013 ログインの紹介のスライドの数・中身・操作（めくる、飛ばす）と、JavaScript が無いときと動きを減らす設定のときの見え方が書かれているか？ [Coverage, Spec §FR-019]
   - 根拠: research.md の S-04、contracts/screens.md の 6、data-model.md の 4。
-- [ ] CHK014 ログインへの入口をすべて洗い出し、どの入口からでもログインの画面へ行き、ログインの後に元の画面へ戻る（`return_to` を変えない）ことが書かれているか？ [Completeness, Spec §FR-020]
+- [x] CHK014 ログインへの入口をすべて洗い出し、どの入口からでもログインの画面へ行き、ログインの後に元の画面へ戻る（`return_to` を変えない）ことが書かれているか？ [Completeness, Spec §FR-020]
   - 根拠: research.md の R-04、contracts/screens.md の 7、quickstart の 3。
 
 ## Security & Privacy（安全とプライバシー）
 
-- [ ] CHK015 `return_to` の扱い（受け付ける値と、外のサイトへ飛ばさないこと）を今のまま変えないことが書かれ、ナビの「ログイン」で作る URL もその決まりに沿っているか？ [Consistency, Spec §FR-020]
+- [x] CHK015 `return_to` の扱い（受け付ける値と、外のサイトへ飛ばさないこと）を今のまま変えないことが書かれ、ナビの「ログイン」で作る URL もその決まりに沿っているか？ [Consistency, Spec §FR-020]
   - 根拠: data-model.md の 2、research.md の R-04。
-- [ ] CHK016 新しく読む外の資源が Google Fonts だけで、CSP を変えないこと、写真・紹介の画像・撮影がすべて合成データかリポジトリの画像だけであることが書かれているか？ [Completeness, Spec §FR-004, FR-019]
+- [x] CHK016 新しく読む外の資源が Google Fonts だけで、CSP を変えないこと、写真・紹介の画像・撮影がすべて合成データかリポジトリの画像だけであることが書かれているか？ [Completeness, Spec §FR-004, FR-019]
   - 根拠: research.md の S-02、plan の Technical Context、quickstart の冒頭。
 
 ## i18n（日本語と英語）
 
-- [ ] CHK017 新しい文言（ナビの項目、紹介のスライド、ログアウトの場所）の日本語と英語のキーと、Nao が関門2で文言を承認することが書かれているか？ [Completeness, Spec §FR-006・FR-019]
+- [x] CHK017 新しい文言（ナビの項目、紹介のスライド、ログアウトの場所）の日本語と英語のキーと、Nao が関門2で文言を承認することが書かれているか？ [Completeness, Spec §FR-006・FR-019]
   - 根拠: data-model.md の 3、plan の「Nao に知らせること」。
-- [ ] CHK018 英語の長い語や長い店名で、ナビ・カード・見出しの行が崩れないこと（折り返し、詰めない）と、その確かめ方（撮影は日本語と英語の両方）が書かれているか？ [Edge Case, Spec §SC-001・SC-006]
+- [x] CHK018 英語の長い語や長い店名で、ナビ・カード・見出しの行が崩れないこと（折り返し、詰めない）と、その確かめ方（撮影は日本語と英語の両方）が書かれているか？ [Edge Case, Spec §SC-001・SC-006]
   - 根拠: docs/design.md の 3・6、research.md の S-05。
 
 ## Google の規約と費用
 
-- [ ] CHK019 写真の部品（Places UI Kit）で変えるのが、許された変数（色・書体・枠線・角の丸み・帰属の色）だけで、部品の上に重ねたり、部品をリンクで包んだりしないことが書かれているか？ [Clarity, Spec §FR-013]
+- [x] CHK019 写真の部品（Places UI Kit）で変えるのが、許された変数（色・書体・枠線・角の丸み・帰属の色）だけで、部品の上に重ねたり、部品をリンクで包んだりしないことが書かれているか？ [Clarity, Spec §FR-013]
   - 根拠: research.md の R-02、docs/design.md の 7、contracts/screens.md の 4・5。
-- [ ] CHK020 最初の画面で作る写真の部品の数（スマホ4・パソコン12）を超えないことと、その確かめ方が書かれているか？ [Measurability, Spec §FR-014, SC-004]
+- [x] CHK020 最初の画面で作る写真の部品の数（スマホ4・パソコン12）を超えないことと、その確かめ方が書かれているか？ [Measurability, Spec §FR-014, SC-004]
   - 根拠: research.md の R-09・R-10、quickstart の 4。
-- [ ] CHK021 地図のダークのスタイル（Nao の作業）の手順、付けるまでの間の見え方、費用が増えないことの確かめ方が書かれているか？ [Assumption, Spec §FR-018]
+- [x] CHK021 地図のダークのスタイル（Nao の作業）の手順、付けるまでの間の見え方、費用が増えないことの確かめ方が書かれているか？ [Assumption, Spec §FR-018]
   - 根拠: research.md の S-03、quickstart の 5・6。
