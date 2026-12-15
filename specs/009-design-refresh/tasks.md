@@ -365,3 +365,13 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
   - `docs/design.md`（5・6・7 と履歴）と `docs/architecture.md`（帰属の色）を、上に合わせた。
   - レビューの低5の続き（Claude）: 横の並びに `role="group"` を付け、E2E の「各枚」は種別の名前（`aria-roledescription` が `login_intro.slide`）を持つ group だけを数える形にした（並びの group を数えない）。
 - T040（2026-12-15）: E2E のほかは全部通った（prisma generate・check-migrations・check:forbidden・typecheck・単体 2436 件と Node の 505 件・本番のビルドと check-build-artifacts）。この環境に Chromium が無いので E2E は流さず、T041（CI）に任せる。
+- CI の 1 回目（2026-12-15）で落ちた 29 件と直し方（原因はメインが調べた。直した後、この環境では E2E を流せないので型チェック・単体で確かめ、T041 で流し直す）:
+  - 実装を直したもの:
+    - フォーカスの輪の比 1.04（`e2e/contrast.spec.ts` の一覧の「検索」の主なボタン）: `button.tsx` の `transition-all` が輪（outline・box-shadow）も動かし、Tab の直後の輪が currentColor から始まっていた。動かす性質を輪に関わらないもの（`transition-[color,background-color,border-color,opacity,translate,transform]`）に絞った。テストは変えていない。
+    - JavaScript が無いときの前後のボタン（`e2e/login-intro.spec.ts`）: `.login-intro-controls` の `display: none`（components の層）が要素の class の `flex`（utilities の層）に負けていた。class から `flex` を外し、`app/app.css` の `.login-intro-controls` に `display: flex` を置いた。`login-intro.tsx` の冒頭のコメントも、並びは `role="group"`（種別の名前は無い）の今の形に直した。
+  - テストを直したもの（確かめる中身は弱めず、F9 の見た目・配置に合わせた）:
+    - 帯とフォーカス（`e2e/error-notices.spec.ts`）: 最後のハートの次の Tab の先は下のナビのリンク（帯より下）。「帯に隠れない」を、フォーカスの要素の矩形が帯の矩形と重ならない（帯より上か下）として確かめる形にした。
+    - viewport の meta（`e2e/head-and-analytics.spec.ts`）: 期待に `viewport-fit=cover` を足した（T005、research.md R-03）。
+    - 紹介の矢印のキー（`e2e/login-intro.spec.ts`）: 滑らかなスクロールの途中で次のキーを押すと、scroll-snap-stop: always で同じ枚に戻る。並びのスクロールが今の枚の位置に止まるのを待つ関数（`waitForSnapSettled`）を足し、2回目・3回目のキーの前に呼ぶ。
+    - マイページの最後のフォーカス（`e2e/profile.spec.ts` の2つ）: 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンが main の最後、の2つを確かめる形にした（contracts/screens.md の 8、FR-009）。
+    - トップのナビの「ログイン」の戻り先（`e2e/top.spec.ts`）: 期待を `/?locale=…` の決め打ちから、今の画面のパスとクエリにした（`app/lib/nav-items.ts`、data-model.md の 2）。実装は変えていない。

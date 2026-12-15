@@ -4,7 +4,8 @@
 //   各枚は role="group"・aria-roledescription（login_intro.slide）・aria-label（login_intro.slide_n。「1 / 4」など）。
 //   横の並び（スクロールする欄）は tabindex="0" と名前（login_intro.track。section の名前と別の言葉。T039 のレビュー）を持ち、
 //   フォーカスがあるときの左右の矢印のキーはブラウザのスクロールで動く（自前のキーの処理は足さない。scroll-snap で1枚ずつ止まる）。
-//   並びに role="group" は付けない（e2e/login-intro.spec.ts が、紹介の中の group を4枚だけと数え、今の枚を group の順で決めているため）
+//   並びも role="group"（T039 の後の直し）。aria-roledescription は付けないので、e2e/login-intro.spec.ts の枚の数え方
+//   （[role="group"][aria-roledescription]）には入らない
 // - 今の枚数は、スクロールの位置から IntersectionObserver で決める（前後のボタンの aria-disabled と、飾りの点に使う）。勝手には送らない
 // - 前後のボタンは、押した時点のスクロールの位置にいちばん近い枚から1枚動かす。滑らかに動くかは CSS の scroll-behavior に任せる
 //   （動きを減らす設定では滑らかにしない。motion-safe と app/app.css の prefers-reduced-motion）
@@ -269,7 +270,7 @@ export function LoginIntro() {
           </div>
         ))}
       </div>
-      <div className="login-intro-controls flex items-center justify-between gap-3">
+      <div className="login-intro-controls items-center justify-between gap-3">
         <Button
           type="button"
           variant="outline"

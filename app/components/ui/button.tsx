@@ -7,8 +7,9 @@ import { Slot } from "radix-ui"
 // - 角は 12px（rounded-lg。app/app.css の --radius）。押せる大きさは 44×44px 以上（default・lg・icon・icon-lg）
 // - フォーカスの輪は app/app.css の base の層の :focus-visible（シアンの 2px の輪と地の色の 2px の隙間、弱い光）。ここでは outline を消さない
 // - 光（box-shadow）はフォーカスのときだけ。ボタンそのものには付けない
+// - 動かす性質は輪に関わらないものだけ（transition-all にしない）。輪（outline・box-shadow）は app/app.css の :focus-visible で、出た瞬間からシアンにする（all だと Tab の直後の輪が currentColor から動き始め、測った時点でシアンになっていない）
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,opacity,translate,transform] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

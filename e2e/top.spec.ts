@@ -88,13 +88,15 @@ async function expectTop(page: Page, locale: Locale) {
   await expect(header.getByRole("link", { name: "EN", exact: true })).toBeVisible();
   // ヘッダーの中に、Google のログインのリンク（ロゴつき）は無い
   await expect(header.getByRole("link", { name: t.login, exact: true })).toHaveCount(0);
-  // ログインはナビの「ログイン」で、/login へのふつうのリンク（戻り先はトップ。言語を保つ。contracts/screens.md の 2・7）
+  // ログインはナビの「ログイン」で、/login へのふつうのリンク（言語を保つ。contracts/screens.md の 2・7）。
+  // 戻り先は今の画面のパスとクエリ（app/lib/nav-items.ts。data-model.md の 2）。言語の指定の無い `/` で開くと `/` になる
   const login = mainNav(page, locale).getByRole("link", { name: NAV_TEXTS[locale].login, exact: true });
   await expect(login).toBeVisible();
   const href = new URL((await login.getAttribute("href"))!, "http://e2e.invalid");
   expect(href.pathname).toBe("/login");
   expect(href.searchParams.get("locale")).toBe(locale);
-  expect(href.searchParams.get("return_to")).toBe(`/?locale=${locale}`);
+  const place = new URL(page.url());
+  expect(href.searchParams.get("return_to")).toBe(place.pathname + place.search);
 
   // 見出し（Q-007: どちらの言語でも英語。日本語の画面では、その部分の言語を英語と示す）
   const heading = page.getByRole("heading", { level: 1 });

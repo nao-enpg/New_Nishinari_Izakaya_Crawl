@@ -51,7 +51,8 @@ test.describe("<head>（HTTP の応答の HTML）", () => {
           return found[0]!.content;
         };
         expect(metas.filter((m) => "charset" in m).map((m) => m.charset?.toLowerCase())).toEqual(["utf-8"]);
-        expect(one("viewport", "name")).toBe("width=device-width, initial-scale=1");
+        // viewport-fit=cover は F9 の T005 で足した（specs/009-design-refresh/research.md R-03。画面の下のナビを端末の安全域の内側に置くため）
+        expect(one("viewport", "name")).toBe("width=device-width, initial-scale=1, viewport-fit=cover");
         const description = one("description", "name");
         expect(description).toMatch(/\S/);
         expect(one("og:site_name", "property")).toBe(SITE_NAME[locale]);

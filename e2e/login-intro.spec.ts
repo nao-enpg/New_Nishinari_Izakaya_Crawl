@@ -133,6 +133,45 @@ async function expectSlide(page: Page, locale: Locale, index: number): Promise<v
   await expect.poll(() => currentSlide(page, locale), { message: `${index + 1} 枚目` }).toBe(index);
 }
 
+/**
+ * 横の並びのスクロールが止まり、今の枚の位置に落ち着くのを待つ（今の枚の offsetLeft と並びの scrollLeft の差が 1px 以内で、
+ * 2回の描画のあいだ scrollLeft が動かない）。滑らかなスクロールの途中で次のキーを押すと、scroll-snap-stop: always のため
+ * ブラウザが同じ枚に戻すことがあるので、キーを続けて押す前に呼ぶ
+ */
+async function waitForSnapSettled(page: Page, locale: Locale): Promise<void> {
+  const list = scroller(page, locale);
+  await expect
+    .poll(
+      () =>
+        list.evaluate(
+          (element) =>
+            new Promise<boolean>((resolve) => {
+              const before = element.scrollLeft;
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  const after = element.scrollLeft;
+                  const area = element.getBoundingClientRect();
+                  const groups = [...element.querySelectorAll<HTMLElement>('[role="group"][aria-roledescription]')];
+                  let current: HTMLElement | null = null;
+                  let bestWidth = -1;
+                  for (const group of groups) {
+                    const rect = group.getBoundingClientRect();
+                    const width = Math.max(0, Math.min(rect.right, area.right) - Math.max(rect.left, area.left));
+                    if (width > bestWidth) {
+                      current = group;
+                      bestWidth = width;
+                    }
+                  }
+                  resolve(current !== null && before === after && Math.abs(current.offsetLeft - after) <= 1);
+                }),
+              );
+            }),
+        ),
+      { message: "横の並びのスクロールが今の枚の位置で止まる" },
+    )
+    .toBe(true);
+}
+
 /** 未ログインで /login を開き、動き出すのを待つ */
 async function openLogin(page: Page, locale: Locale, query = ""): Promise<void> {
   await page.goto(`/login?locale=${locale}${query}`);
@@ -215,8 +254,10 @@ for (const locale of LOCALES) {
       await expect(list).toBeFocused();
       await page.keyboard.press("ArrowRight");
       await expectSlide(page, locale, 1);
+      await waitForSnapSettled(page, locale);
       await page.keyboard.press("ArrowRight");
       await expectSlide(page, locale, 2);
+      await waitForSnapSettled(page, locale);
       await page.keyboard.press("ArrowLeft");
       await expectSlide(page, locale, 1);
     });

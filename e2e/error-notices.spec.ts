@@ -727,7 +727,9 @@ test.describe("画面の下の帯の動き（US2）", () => {
     const lastBox = (await last.boundingBox())!;
     expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y + 1);
 
-    // Tab で移ったフォーカスの要素も帯に隠れない（scroll-padding-bottom）
+    // Tab で移ったフォーカスの要素も帯に隠れない（scroll-padding-bottom）。
+    // 隠れないは「フォーカスの要素の矩形が帯の矩形と重ならない」こと。帯より上（一覧のカード）か、
+    // 帯より下（画面の下に貼り付いたナビのリンク。最後のハートの次の Tab の先）のどちらか。重なっていれば落とす
     await last.focus();
     for (let i = 0; i < 3; i += 1) {
       await page.keyboard.press("Tab");
@@ -739,7 +741,14 @@ test.describe("画面の下の帯の動き（US2）", () => {
       });
       if (focused === null) break; // 帯の中の部品（ログイン・閉じる）に入った
       const currentBar = (await bar.boundingBox())!;
-      expect(focused.bottom).toBeLessThanOrEqual(currentBar.y + 1);
+      const barTop = currentBar.y;
+      const barBottom = currentBar.y + currentBar.height;
+      const above = focused.bottom <= barTop + 1;
+      const below = focused.top >= barBottom - 1;
+      expect(
+        above || below,
+        `フォーカスの要素（top ${focused.top}、bottom ${focused.bottom}）が帯（top ${barTop}、bottom ${barBottom}）と重なる`,
+      ).toBe(true);
     }
 
     // 時間では消えない（数秒待っても残る）

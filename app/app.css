@@ -183,6 +183,10 @@
     scroll-snap-align: start;
     scroll-snap-stop: always;
   }
+  /* 前後のボタンの行。display はここで持つ（要素の class に Tailwind の flex を書くと、utilities の層が勝って scripting: none の display: none が効かない） */
+  .login-intro-controls {
+    display: flex;
+  }
   @media (scripting: none) {
     .login-intro-track {
       flex-direction: column;

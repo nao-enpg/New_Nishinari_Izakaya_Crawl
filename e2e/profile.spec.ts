@@ -615,24 +615,29 @@ test.describe("お気に入りの店（US4）", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas/15" && url.searchParams.get("locale") === locale);
     });
 
-    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（画面の最後）にある`, async ({ page }) => {
+    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（「${TEXTS[locale].logout}」のフォームを除いた画面の最後）にあり、「${TEXTS[locale].logout}」が main の最後`, async ({ page }) => {
       await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
       await page.goto(withLocaleParam("/profile", locale));
       await waitForHydration(page);
 
       const back = main(page).getByRole("link", { name: TEXTS[locale].back, exact: true });
       await expect(back).toHaveAttribute("href", `/?locale=${locale}`);
+      // F9 の契約（contracts/screens.md の 8、FR-009）で「ログアウト」をマイページの最後に置いた。
+      // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後のフォーカスできる要素
       const after = await page.evaluate((text) => {
         const main = document.querySelector("main")!;
         const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === text)!;
         const cards = [...main.querySelectorAll("article")];
         const focusable = [...main.querySelectorAll("a, button, input")];
+        const logoutButton = main.querySelector('form[action^="/logout"] button');
+        const exceptLogout = focusable.filter((el) => el.closest('form[action^="/logout"]') === null);
         return {
           afterEveryCard: cards.every((card) => !!(card.compareDocumentPosition(backEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
-          lastFocusable: focusable[focusable.length - 1] === backEl,
+          lastExceptLogout: exceptLogout.at(-1) === backEl,
+          logoutIsLast: logoutButton !== null && focusable.at(-1) === logoutButton,
         };
       }, TEXTS[locale].back);
-      expect(after).toEqual({ afterEveryCard: true, lastFocusable: true });
+      expect(after).toEqual({ afterEveryCard: true, lastExceptLogout: true, logoutIsLast: true });
     });
 
     test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
@@ -721,11 +726,20 @@ test.describe("作成した旅程表（US6）", () => {
           const planEl = headings.find((el) => el.textContent === planText)!;
           const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === backText)!;
           const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-          return { favoriteBeforePlans: follows(favoriteEl, planEl), plansBeforeBack: follows(planEl, backEl), lastFocusable: [...main.querySelectorAll("a, button, input")].at(-1) === backEl };
+          // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後（F9 の contracts/screens.md の 8、FR-009）
+          const focusable = [...main.querySelectorAll("a, button, input")];
+          const logoutButton = main.querySelector('form[action^="/logout"] button');
+          const exceptLogout = focusable.filter((el) => el.closest('form[action^="/logout"]') === null);
+          return {
+            favoriteBeforePlans: follows(favoriteEl, planEl),
+            plansBeforeBack: follows(planEl, backEl),
+            lastExceptLogout: exceptLogout.at(-1) === backEl,
+            logoutIsLast: logoutButton !== null && focusable.at(-1) === logoutButton,
+          };
         },
         { favoriteText: texts.favoriteIzakaya, planText: texts.planList, backText: texts.back },
       );
-      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastFocusable: true });
+      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastExceptLogout: true, logoutIsLast: true });
     });
 
     test(`${locale}: カードは「${TEXTS[locale].show}」だけ（「${TEXTS[locale].edit}」「${TEXTS[locale].del}」・フォームが無い）。見出しはリンクにしない。写真の場所は並べた順の載せている店の1件目`, async ({ page }) => {
