@@ -16,6 +16,9 @@
 // - 画面（上から）: 見出しと名前の枠 → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）
 //   → 見出し「作成した旅程表」とカード（旅程表一覧と同じ PlanCard。「見る」だけ。1〜3列。無ければ見出しだけ）→「戻る」→「ログアウト」（最後。F9 でヘッダーから移した）。
 //   お気に入りと旅程表の節は、それぞれ見出しを指す `section aria-labelledby`（E2E が節ごとにカードを数えられるように）
+// - F9（specs/009-design-refresh の contracts/screens.md の 8・9、docs/design.md の 3〜5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま、class だけ替える。
+//   写真の上の枠（bg-photo-scrim）は、ログインの画面（login.tsx。T030）と同じく角 20px と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
+//   見出し（h1・h2）の書体と太さは base の層（font-bold は付けない）
 import { env } from "cloudflare:workers";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { data, Form, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
@@ -181,8 +184,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   return (
     <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col items-center justify-center gap-6 px-4 py-8">
       <PhotoBackground />
-      <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
-        <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>
+      <div className="w-full max-w-md space-y-6 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
+        <h1 className="text-center text-2xl">{t.profiles.profile}</h1>
         {plainFailure ? (
           <ProfileNameForm defaultName={plainFailure.name} reason={plainFailure.reason} />
         ) : (
@@ -209,8 +212,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </>
         )}
       </div>
-      <section aria-labelledby={favoriteHeadingId} className="w-full max-w-6xl space-y-4 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
-        <h2 id={favoriteHeadingId} className="text-center text-xl font-bold">
+      <section aria-labelledby={favoriteHeadingId} className="w-full max-w-6xl space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
+        <h2 id={favoriteHeadingId} className="text-center text-xl">
           {t.profiles.show.favorite_izakaya}
         </h2>
         {loaderData.favorites.length > 0 && (
@@ -222,8 +225,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </div>
         )}
       </section>
-      <section aria-labelledby={planHeadingId} className="w-full max-w-6xl space-y-4 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
-        <h2 id={planHeadingId} className="text-center text-xl font-bold">
+      <section aria-labelledby={planHeadingId} className="w-full max-w-6xl space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
+        <h2 id={planHeadingId} className="text-center text-xl">
           {t.profiles.show.plan_list}
         </h2>
         {loaderData.plans.length > 0 && (
@@ -235,14 +238,14 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </div>
         )}
       </section>
-      <p className="w-full max-w-md rounded-lg bg-photo-scrim p-3 text-center text-photo-foreground shadow-lg">
+      <p className="w-full max-w-md rounded-[20px] border bg-photo-scrim p-3 text-center text-photo-foreground">
         <LocaleLink to="/" className="underline underline-offset-4">
           {t.profiles.show.back}
         </LocaleLink>
       </p>
       {/* ログアウト（最後。specs/009-design-refresh の contracts/screens.md の 8、FR-009）。今までヘッダーにあったものと同じフォーム:
           JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}
-      <div className="flex w-full max-w-md justify-center rounded-lg bg-photo-scrim p-3 shadow-lg">
+      <div className="flex w-full max-w-md justify-center rounded-[20px] border bg-photo-scrim p-3">
         <Form method="post" action={`/logout?locale=${locale}`} reloadDocument>
           <Button type="submit" variant="outline" size="lg">
             {t.header.logout}

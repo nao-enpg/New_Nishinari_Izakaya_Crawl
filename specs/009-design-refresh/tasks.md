@@ -224,8 +224,8 @@ description: "Task list for F9 デザイン刷新"
 
 **Independent Test**: spec の US4 の Independent Test。
 
-- [ ] T032 [US4] 旅程表の画面 `app/routes/plans.tsx`・`plan.tsx`・`plan-new.tsx`・`plan-edit.tsx`・`izakaya-plans.tsx` と部品 `app/components/plan-*.tsx`・`add-to-plan-form.tsx`・`delete-button.tsx`・`char-counter.tsx`（class の替えだけ。FR-015）。
-- [ ] T033 [P] [US4] マイページ・名前の編集・問い合わせ・規約・プライバシー・エラー・404 `app/routes/profile.tsx`・`profile-edit.tsx`・`contact.tsx`・`terms.tsx`・`privacy-policy.tsx`・`not-found.tsx`、`app/components/legal-document.tsx`・`error-page.tsx`・`profile-name-form.tsx`・`site-footer.tsx`。
+- [X] T032 [US4] 旅程表の画面 `app/routes/plans.tsx`・`plan.tsx`・`plan-new.tsx`・`plan-edit.tsx`・`izakaya-plans.tsx` と部品 `app/components/plan-*.tsx`・`add-to-plan-form.tsx`・`delete-button.tsx`・`char-counter.tsx`（class の替えだけ。FR-015）。
+- [X] T033 [P] [US4] マイページ・名前の編集・問い合わせ・規約・プライバシー・エラー・404 `app/routes/profile.tsx`・`profile-edit.tsx`・`contact.tsx`・`terms.tsx`・`privacy-policy.tsx`・`not-found.tsx`、`app/components/legal-document.tsx`・`error-page.tsx`・`profile-name-form.tsx`・`site-footer.tsx`。
 - [ ] T034 [US4] 既にある E2E の全部（`e2e/plan-*.spec.ts`・`plans*.spec.ts`・`profile.spec.ts`・`static-pages.spec.ts`・`errors.spec.ts`・`error-notices*.spec.ts`・`favorites.spec.ts`）を流し、確かめる中身を弱めずに通す（SC-005）。T008 のコントラストの検査が全部の画面で通ることを確かめる。
 
 **Checkpoint**: 範囲に入る全部の画面が、同じ配色・書体・部品で出る。
@@ -339,8 +339,15 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
 - T011 の補い（2026-12-15、実装のとき）: 写真の上の枠（`bg-photo-scrim`。問い合わせ・ログイン・マイページ・名前の編集）は既に暗い半透明の地で、`--photo-scrim` は design.md の 1 で「今の値のまま」。T011 では写真の層に暗い地を足すだけにし、枠の角・影などの見た目の直しは、ログインを T030、ほかを T033 でする。
 - US2 の実装のとき（2026-12-15）に直したテスト: `e2e/profile.spec.ts` のヘッダーにマイページが無いという確かめは、パソコンの幅ではヘッダーの版のナビにマイページがある（contracts/screens.md の 1）ので、「ナビの中にだけ1つ」に直した。`e2e/izakaya-detail.spec.ts` の「旅程表への追加は無い」は、ナビの「旅程表」と当たるので、本文（main）の中だけを見る形にした。ナビの下の空きは `<body>` の下の空き1か所にまとめた（本文の最後もトップのフッターも隠れない）。
 - US6 の実装のとき（2026-12-15）: 紹介の本文と絵の中の架空の店名の文言は data-model.md に無かったので Claude が作った（`login_intro.*.body`・`login_intro.illustration.*`。関門2で Nao が日英の文言を見る）。アプリ内ブラウザの案内は `LoginPageButton` の中（ボタンのすぐ下）のままで、contracts/screens.md の 6 の「説明 → 案内」と順が少し違う（「LoginPageButton は今のまま」に合わせた）。
+- US4 の実装のとき（2026-12-15）: 削除のボタン（`delete-button.tsx`）は、design.md の 1 の「`--destructive` … 削除の文字」に合わせて `variant="destructive"`（透明の地・`--input` の枠・失敗の色の文字）にした（Claude が決めた）。T034 の E2E はこの環境で流せず、読んで確かめただけ（T040・T041 で流す）。
 - 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。
 - US3 の実装のとき（2026-12-15）に決めたこと:
   - 写真の部品の枠の幅（カード 180〜300px、詳細 250〜400px）は、`place-photo.tsx` の中ではなく、呼ぶ側（`izakaya-card.tsx`・`izakaya.tsx`）の入れ物で決めた。`test/place-photo.test.tsx` の「variant="detail" のサーバーの描画は card と同じ」を保つため。部品の CSS の変数と `color-scheme: dark` は、両方に共通の枠の class（`app/app.css` の `.place-photo-frame`）に置いた。
   - 詳細の3つのリンクの行のアイコンと外へ出る印は、`<a>` の外に重ねて置いた（`test/izakaya-page.test.tsx` がリンクの中身を文言だけと確かめているため。読み上げの名前も今のまま）。
   - トップの入口のカードが写真を使わなくなったので、`app/app.css` の `.bg-photo-beer`・`.bg-photo-cheers` を消した。`public/images/` の `beer.*`・`cheers.*` は残した（`e2e/headers.spec.ts` が配信の型を確かめている。`public/images/README.md` の用途の欄と `docs/design.md` の 9 は、まだ「トップのカードの背景」「ビール、乾杯」のまま）。
+- US4 の実装のとき（2026-12-15）に決めたこと:
+  - 旅程表のカード（`plan-card.tsx`・`plan-item-card.tsx`）は、一覧のカードと同じく角 20px・中の余白 16px・影なしにし、写真の部品の枠の幅（180〜300px）は入れ物の div で決めた（`izakaya-card.tsx` と同じ）。
+  - 並べ替えの「落とす場所はシアンの 2px の線」（docs/design.md の 5）: dnd-kit の並べ替えは、つかんだカードそのものが落とす場所へ動き、別の落とす場所の要素は描かない。構成を変えないため、つかんでいるカードにシアンの 2px の破線の枠と中の光（`--glow`）を付けて、その両方を兼ねた（影と不透明度はやめた。破線の形で色だけに頼らない）。
+  - トップのフッター（`site-footer.tsx`）は、F9 から写真の下に置かれ写真に重ならないので、写真の上の半透明の地（`bg-photo-scrim`）をやめ、暗い地（`--background`）と上の飾りの線にした。文字は 12px から 13px に（docs/design.md の 3 の「小さい文字 13px より小さくしない」）。`app/app.css` の `--photo-scrim` のコメントから「トップのフッターの地も今はこれ」を消した。
+  - 写真の上の枠の中の入力欄（問い合わせ・名前の入力欄）の `bg-background` を外し、部品の `--input-surface` の地にした（docs/design.md の 5）。
+  - 削除のボタン（`delete-button.tsx`）は `variant="outline"` のまま（`destructive` に替えるかは tasks に無いので替えていない）。

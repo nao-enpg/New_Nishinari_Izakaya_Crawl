@@ -18,6 +18,7 @@
 //   持ち主はログイン中のユーザーだけ（本文の plan[user_id] などは読まない）。D1 の失敗は捕まえずに投げる（F1 の 500 のエラーページ）。ログに項目を足さない
 // - shouldRevalidate: 並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder）の後は、詳細の loader を呼び直さない（R-06）。店を外す（DELETE /izakaya_plans/<番号>）の後や、
 //   409 の読み直し（revalidate()）は、既定のまま
+// - F9（specs/009-design-refresh の contracts/screens.md の 9、FR-015、tasks.md T032）: 構成・文言・操作は今のまま。見出し（h1）の書体と太さは base の層（font-bold は付けない）
 import { env } from "cloudflare:workers";
 import { data, redirect, type ShouldRevalidateFunctionArgs, useRouteLoaderData } from "react-router";
 
@@ -156,7 +157,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">
-      <h1 className="text-2xl leading-snug font-bold break-words">
+      <h1 className="text-2xl leading-snug break-words">
         <PlanName name={plan.name} />
       </h1>
       {plan.description !== null && plan.description.trim() !== "" && (

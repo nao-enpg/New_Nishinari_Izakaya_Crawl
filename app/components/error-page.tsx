@@ -6,6 +6,8 @@
 // - ブラウザの中で画面を移るときに通信が切れて loader のデータを取れなかったときは、通信の形（状態コードの数字を出さず、errors.network_error.*）
 // - 通信の失敗かは isNetworkError で決める。ブラウザで動き出した後だけ見る（useInBrowser）。サーバーの描画と、動き出す前の描画（hydration）は、
 //   これまでどおり状態コードで決める（サーバーの描画と食い違わないように）
+// F9（specs/009-design-refresh の contracts/screens.md の 9、docs/design.md の 3・5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま。
+// 見出し（h1）の書体と太さは base の層（font-bold は付けない）。「トップへ戻る」は 44px の高さ（h-10 で縮めない）
 import { useSyncExternalStore } from "react";
 import { isRouteErrorResponse } from "react-router";
 
@@ -86,9 +88,9 @@ function ErrorFrame({ status, title, body, backToTop }: { status?: number; title
           {status}
         </p>
       )}
-      <h1 className="text-2xl font-bold md:text-3xl">{title}</h1>
+      <h1 className="text-2xl md:text-3xl">{title}</h1>
       <p className="text-muted-foreground">{body}</p>
-      <Button asChild size="lg" className="mt-2 h-10 px-5 text-base">
+      <Button asChild size="lg" className="mt-2 px-5 text-base">
         <LocaleLink to="/">{backToTop}</LocaleLink>
       </Button>
     </main>

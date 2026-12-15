@@ -49,7 +49,7 @@ export function DeleteButton({ action, operation, confirmMessage, label, labelle
     <fetcher.Form method="delete" action={action} className="contents">
       <Button
         type="submit"
-        variant="outline"
+        variant="destructive"
         size="lg"
         disabled={!hydrated}
         aria-labelledby={[labelId, ...labelledBy].join(" ")}
