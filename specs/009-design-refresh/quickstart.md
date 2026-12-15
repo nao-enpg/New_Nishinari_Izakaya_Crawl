@@ -4,10 +4,12 @@
 
 1〜4 はマージの前（手元と CI。合成データ。Google への通信は今の差し替え）、5 は Nao の準備、6 はマージの後（staging）。
 
+2026-12-15（T042）: 1〜4 は CI の2回目（`cd6df77`）の単体と E2E（`contrast`・`dark-theme`・`bottom-nav`・`login-intro`・`izakayas`・`map` ほか）で通った。食い違いは 1 の E2E のファイル名だけで、ここを直した。
+
 ## 1. 暗い配色
 
 - `pnpm test` の `test/node/contrast.test.ts` が、design.md の 1 の組を全部通る。
-- E2E（`e2e/contrast.spec.ts`）: 範囲の全部の画面を、OS のライトとダークの両方の設定、日本語と英語、スマホ（390px）とパソコン（1280px）の幅で開き、地が `#07091a` で、axe の色のコントラストの違反が 0。
+- E2E: 範囲の全部の画面を、OS のライトとダークの両方の設定、日本語と英語、スマホ（390px）とパソコン（1280px）の幅で開き、地が `#07091a`（`e2e/dark-theme.spec.ts`）で、axe の色のコントラストの違反が 0（`e2e/contrast.spec.ts`）。
 
 ## 2. ナビとヘッダー
 

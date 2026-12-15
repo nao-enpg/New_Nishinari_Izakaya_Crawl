@@ -250,7 +250,7 @@ description: "Task list for F9 デザイン刷新"
 - [X] T039 Opus のサブエージェントに、コードの独立したレビューを頼む（コントラスト、写真の部品の決まり、ナビとキーボードと帯、ログインの入口と `return_to`、紹介のスライドの読み上げ、CSP、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T040 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T041 に任せる。
 - [X] T041 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
-- [ ] T042 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F9 の行、`ROADMAP.md` の F9 の状態）。`specs/009-design-refresh/quickstart.md` の 1〜4 を流し、食い違いがあれば文書か実装を直す。
+- [X] T042 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F9 の行、`ROADMAP.md` の F9 の状態）。`specs/009-design-refresh/quickstart.md` の 1〜4 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T043 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T044 （Nao）関門2: 下書きの PR で、画面の撮影（SC-006）と、ナビと紹介の日英の文言を見て承認し、PR を Ready にしてマージする。
 
