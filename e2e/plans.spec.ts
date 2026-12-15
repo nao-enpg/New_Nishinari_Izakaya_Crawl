@@ -11,7 +11,7 @@ import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
   login: string;
@@ -132,13 +132,11 @@ function listPath(locale: Locale): string {
   return `/plans?locale=${locale}`;
 }
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」→ /login のボタンから、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 async function loginAs(page: Page, locale: Locale, googleSub: string, name = "合成の旅程表利用者"): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** 合成のユーザー1でログインする（読むだけ。名前を変えない） */
@@ -265,20 +263,38 @@ test.describe("旅程表一覧（未ログイン）", () => {
     await expect(main(page).getByRole("link", { name: TEXTS.ja.create, exact: true })).toHaveCount(0);
   });
 
-  test("ログインの流れで、旅程表の作成の画面に移る（日本語）", async ({ page }, testInfo) => {
+  // F9 から、「旅程表を作成(Googleログイン)」はその場でログインを始めず、/login へのふつうのリンク（FR-020、contracts/screens.md の 7、tasks.md T027）。
+  // /login のボタンでログインすると、作成の画面に移る
+  test("ログインの流れ（/login を経る）で、旅程表の作成の画面に移る（日本語）", async ({ page }, testInfo) => {
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の旅程表利用者" });
     await openList(page, "ja");
     await main(page).getByRole("link", { name: TEXTS.ja.createLogin, exact: true }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === "/login" && url.searchParams.get("locale") === "ja" && url.searchParams.get("return_to") === "/plans/new?locale=ja",
+    );
+    // その場でログインを始めていない（ログインの途中の印が無い）
+    expect(await page.evaluate(() => window.sessionStorage.getItem("login.pending"))).toBeNull();
+    await waitForHydration(page);
+    await loginPageButton(page, "ja").click();
+    await expect(navMypageLink(page, "ja")).toBeVisible();
     expect(placeOf(page)).toBe("/plans/new?locale=ja");
     await expect(fields(page, "ja").name).toBeVisible();
   });
 
-  test("ログインの流れで、旅程表の作成の画面に移る（英語の画面でも言語を保つ）", async ({ page }, testInfo) => {
+  // F9 から、「旅程表を作成(Googleログイン)」はその場でログインを始めず、/login へのふつうのリンク（FR-020、contracts/screens.md の 7、tasks.md T027）。
+  // /login のボタンでログインすると、作成の画面に移る
+  test("ログインの流れ（/login を経る）で、旅程表の作成の画面に移る（英語の画面でも言語を保つ）", async ({ page }, testInfo) => {
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の旅程表利用者" });
     await openList(page, "en");
     await main(page).getByRole("link", { name: TEXTS.en.createLogin, exact: true }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.en.mypage })).toBeVisible();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === "/login" && url.searchParams.get("locale") === "en" && url.searchParams.get("return_to") === "/plans/new?locale=en",
+    );
+    // その場でログインを始めていない（ログインの途中の印が無い）
+    expect(await page.evaluate(() => window.sessionStorage.getItem("login.pending"))).toBeNull();
+    await waitForHydration(page);
+    await loginPageButton(page, "en").click();
+    await expect(navMypageLink(page, "en")).toBeVisible();
     expect(placeOf(page)).toBe("/plans/new?locale=en");
     await expect(fields(page, "en").name).toBeVisible();
   });

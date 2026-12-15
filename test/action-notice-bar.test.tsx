@@ -1,10 +1,12 @@
 // 画面の下の帯（app/components/action-notice-bar.tsx）と、その状態（app/lib/auth/client-flash.tsx の ActionNoticeProvider）。
 // specs/007-error-notices の research.md R-01・R-05、contracts/screens.md の 2、data-model.md の 6、tasks.md T008。
-// workerd には DOM が無いので、ここで確かめるのは、状態の移り変わり（純粋な関数）・サーバーの描画・閉じた後のフォーカスの移り先（偽の要素）。
+// workerd には DOM が無いので、ここで確かめるのは、状態の移り変わり（純粋な関数）・サーバーの描画・閉じた後のフォーカスの移り先（偽の要素）と、
+// 最小の偽の DOM（test/helpers/fake-dom.ts）で描いたときに <html> に書く scroll-padding-bottom（F9。specs/009-design-refresh の tasks.md T017）。
 // 押したときの動き・移動で消えること・帯の高さの空きは、E2E（e2e/ の帯を使うテスト）で確かめる。
+import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActionNoticeBar, actionNoticeLoginHref } from "../app/components/action-notice-bar";
 import { messages } from "../app/i18n";
@@ -17,6 +19,7 @@ import {
   type ActionNoticeState,
   type ActionNoticeValue,
 } from "../app/lib/auth/client-flash";
+import { installFakeDom, mount, type FakeDocument, type FakeElement } from "./helpers/fake-dom";
 
 const NETWORK: NoticeSpec = { type: "danger", key: "action_network_failure" };
 const SESSION_EXPIRED: NoticeSpec = { type: "alert", key: "session_expired", login: true };
@@ -222,11 +225,13 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
     expect(html).toContain(`aria-label="${messages.en.action_notice.close}"`);
   });
 
-  it("画面の下に貼り付き、iPhone の下の端の余白を足す", () => {
+  // F9: 下のナビの上に出す（specs/009-design-refresh の contracts/screens.md の 1、research.md R-03、tasks.md T017）。
+  // ナビの分の高さは --nav-offset（スマホはナビの高さと iPhone の下の端の余白、768px 以上は 0）。帯の位置は bottom: var(--nav-offset)（style か Tailwind の class）
+  it("画面の下（スマホではナビの上）に貼り付く: bottom: var(--nav-offset)。bottom-0 ではない", () => {
     const html = render({ notice: NETWORK, id: 1, returnFocusTo: null });
     expect(html).toMatch(/\bfixed\b/);
-    expect(html).toMatch(/\bbottom-0\b/);
-    expect(html).toContain("env(safe-area-inset-bottom)");
+    expect(html).toMatch(/bottom:\s*var\(--nav-offset\)|\bbottom-\(--nav-offset\)|\bbottom-\[var\(--nav-offset\)\]/);
+    expect(html).not.toMatch(/\bbottom-0\b/);
   });
 
   it("印は読み上げない（aria-hidden）。種類ごとに印が違う", () => {
@@ -239,5 +244,102 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
       icons.add(icon.match(/\blucide-(?!react)[a-z-]+/g)!.join(" "));
     }
     expect(icons.size).toBe(4);
+  });
+});
+
+// F9: <html> の scroll-padding-bottom（specs/009-design-refresh の contracts/screens.md の 1、research.md R-03、tasks.md T017）。
+// <html> の scroll-padding-bottom は CSS で var(--nav-offset)（ナビの分）。帯が出ている間は、帯が calc(<帯の高さ>px + var(--nav-offset)) を書き、
+// 消えたら書いた値を外す（CSS の var(--nav-offset) に戻る）。帯の高さは ResizeObserver で測る（偽の ResizeObserver と偽の要素の高さで決める）
+describe("ActionNoticeBar が <html> に書く scroll-padding-bottom（偽の DOM で描く）", () => {
+  /** 偽の ResizeObserver（見ている要素と、呼び返しを覚える） */
+  let observers: { callback: ResizeObserverCallback; targets: FakeElement[] }[];
+  let document: FakeDocument;
+
+  beforeEach(() => {
+    ({ document } = installFakeDom());
+    document.defaultRectHeight = 52;
+    observers = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private readonly entry: { callback: ResizeObserverCallback; targets: FakeElement[] };
+        constructor(callback: ResizeObserverCallback) {
+          this.entry = { callback, targets: [] };
+          observers.push(this.entry);
+        }
+        observe(target: FakeElement) {
+          this.entry.targets.push(target);
+        }
+        unobserve(target: FakeElement) {
+          this.entry.targets = this.entry.targets.filter((t) => t !== target);
+        }
+        disconnect() {
+          this.entry.targets = [];
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function tree(state: ActionNoticeState) {
+    return (
+      <MemoryRouter initialEntries={["/profile?locale=ja"]}>
+        <ActionNoticeContext.Provider value={value(state)}>
+          <ActionNoticeBar />
+        </ActionNoticeContext.Provider>
+      </MemoryRouter>
+    );
+  }
+
+  /** <html> に書いてある scroll-padding-bottom（書いていなければ空） */
+  function inlineScrollPadding(): string {
+    const style = document.documentElement.style;
+    const camel = style.scrollPaddingBottom;
+    return typeof camel === "string" && camel !== "" ? camel : style.getPropertyValue("scroll-padding-bottom");
+  }
+
+  /** 帯の高さが変わった（見ている要素の高さを替えて、呼び返しを呼ぶ） */
+  async function resizeTo(height: number) {
+    await act(async () => {
+      for (const observer of observers) {
+        for (const target of observer.targets) target.rectHeight = height;
+        const entries = observer.targets.map((target) => ({
+          target,
+          contentRect: target.getBoundingClientRect(),
+          borderBoxSize: [{ blockSize: height, inlineSize: 0 }],
+          contentBoxSize: [{ blockSize: height, inlineSize: 0 }],
+        }));
+        if (entries.length > 0) observer.callback(entries as unknown as ResizeObserverEntry[], observer as unknown as ResizeObserver);
+      }
+    });
+  }
+
+  it("知らせが無いときは書かない（CSS の var(--nav-offset) のまま）", async () => {
+    await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    expect(inlineScrollPadding()).toBe("");
+  });
+
+  it("出したとき: calc(<帯の高さ>px + var(--nav-offset)) を書く", async () => {
+    const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
+    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset))");
+  });
+
+  it("帯の高さが変わったら、書く値も変わる", async () => {
+    const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    await view.rerender(tree({ notice: SESSION_EXPIRED, id: 1, returnFocusTo: null }));
+    await resizeTo(80);
+    expect(inlineScrollPadding()).toBe("calc(80px + var(--nav-offset))");
+  });
+
+  it("消えたら、書いた値を外す（空に戻し、CSS の var(--nav-offset) に任せる）", async () => {
+    const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
+    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset))");
+    await view.rerender(tree({ notice: null, id: 1, returnFocusTo: null }));
+    expect(inlineScrollPadding()).toBe("");
   });
 });

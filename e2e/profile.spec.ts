@@ -3,16 +3,21 @@
 // ログインは、テスト用ログイン（E2E のビルドだけ。setE2eLogin）で、テストごとに一意の googleSub（名前つき）を使う（並べて動き、名前を変えるため）。
 // ボタンやリンクを押す前に、画面が動き出した印（<html data-hydrated>）を待つ。
 // JavaScript を切った context は、JavaScript の動く context でログインした後、その Cookie を新しい context に入れて使う。
+// F9 から、ログインはナビの「ログイン」→ /login のボタン、マイページへはナビの「マイページ」、ログアウトはマイページの最後のボタン
+// （specs/009-design-refresh の contracts/screens.md の 2・8、FR-009、research.md R-10、tasks.md T013・T013a）。
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
-import { LEGACY_GOOGLE_SUB, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, loginViaNav, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
+  /** /login の画面の Google のログインのボタン（header.login） */
   login: string;
   mypage: string;
+  logout: string;
+  loggedOut: string;
   profile: string;
   editName: string;
   nameLabel: string;
@@ -37,6 +42,8 @@ const TEXTS: Record<Locale, Texts> = {
   ja: {
     login: "Googleログイン",
     mypage: "マイページ",
+    logout: "ログアウト",
+    loggedOut: "ログアウトしました",
     profile: "プロフィール",
     editName: "名前を編集",
     nameLabel: "名前",
@@ -58,6 +65,8 @@ const TEXTS: Record<Locale, Texts> = {
   en: {
     login: "Google Login",
     mypage: "My Page",
+    logout: "Logout",
+    loggedOut: "Logged out",
     profile: "Profile",
     editName: "Edit Name",
     nameLabel: "Name",
@@ -83,13 +92,11 @@ const SESSION_COOKIE = "__Host-session";
 const INITIAL_NAME = "合成のマイページ利用者";
 const LONG_NAME = "あ".repeat(51);
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」と /login のボタンで、一意の googleSub でログインする。ログイン中のナビになるまで待つ */
 async function loginAs(page: Page, locale: Locale, googleSub: string, name = INITIAL_NAME): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** ログインして、マイページを開き、動き出すのを待つ */
@@ -171,11 +178,11 @@ async function newContextWith(browser: Browser, baseURL: string, cookies: Cookie
 
 test.describe("マイページの表示", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: ヘッダーの「${TEXTS[locale].mypage}」から開くと、見出し・名前・「${TEXTS[locale].editName}」・「${TEXTS[locale].back}」が出る`, async ({ page }, testInfo) => {
+    test(`${locale}: ナビの「${TEXTS[locale].mypage}」から開くと、見出し・名前・「${TEXTS[locale].editName}」・「${TEXTS[locale].back}」が出る`, async ({ page }, testInfo) => {
       const texts = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       await waitForHydration(page);
-      await page.getByRole("banner").getByRole("link", { name: texts.mypage }).click();
+      await navMypageLink(page, locale).click();
 
       await expect(page).toHaveURL((url) => url.pathname === "/profile" && url.searchParams.get("locale") === locale);
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
@@ -193,6 +200,43 @@ test.describe("マイページの表示", () => {
     await main(page).getByRole("link", { name: TEXTS.en.back }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === "en");
   });
+});
+
+// ログアウト（F9。contracts/screens.md の 8、FR-009）。今のヘッダーのものと同じフォーム（/logout?locale=<言語> への POST、reloadDocument）を、
+// マイページの最後に置く。CSRF の確かめ（他のオリジンの POST は 403）は e2e/headers.spec.ts、ログアウトの後の画面と Cookie は e2e/auth.spec.ts
+test.describe("マイページのログアウト", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 「${TEXTS[locale].logout}」はマイページの最後の操作で、ヘッダーには無い。押すと /logout?locale=${locale} への POST でトップに移り、「${TEXTS[locale].loggedOut}」が出る`, async ({ page, context }, testInfo) => {
+      const texts = TEXTS[locale];
+      await openProfile(page, locale, uniqueGoogleSub(testInfo));
+
+      const logout = main(page).getByRole("button", { name: texts.logout, exact: true });
+      await expect(logout).toHaveCount(1);
+      await expect(logout).toBeVisible();
+      // ヘッダーには、ログアウト・マイページ・ログインが無い（言語の切り替えだけ）
+      const header = page.getByRole("banner");
+      await expect(header.getByRole("button", { name: texts.logout })).toHaveCount(0);
+      await expect(header.getByRole("link", { name: texts.mypage, exact: true })).toHaveCount(0);
+      // 最後: マイページの中のリンクとボタンのうち、最後のもの
+      await expect(main(page).locator("a[href], button").last()).toHaveAccessibleName(texts.logout);
+      // フォームは今のヘッダーのものと同じ（POST・言語つきの /logout）
+      const form = logout.locator("xpath=ancestor::form[1]");
+      await expect(form).toHaveAttribute("method", /^post$/i);
+      await expect(form).toHaveAttribute("action", `/logout?locale=${locale}`);
+
+      const request = page.waitForRequest((r) => new URL(r.url()).pathname === "/logout");
+      await logout.click();
+      const sent = await request;
+      expect(sent.method()).toBe("POST");
+      expect(new URL(sent.url()).searchParams.get("locale")).toBe(locale);
+
+      await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+      await expect(page.getByRole("status").filter({ hasText: texts.loggedOut })).toBeVisible();
+      await expect(navLoginLink(page, locale)).toBeVisible();
+      await expect(navMypageLink(page, locale)).toHaveCount(0);
+      expect((await context.cookies()).find((c) => c.name === SESSION_COOKIE)).toBeUndefined();
+    });
+  }
 });
 
 test.describe("その場の編集（JavaScript が動くとき）", () => {
@@ -475,7 +519,7 @@ test.describe("未ログインの誘導", () => {
       await waitForHydration(page);
       await page.getByRole("main").getByRole("button", { name: TEXTS.en.login }).click();
       await expect(page).toHaveURL((url) => url.pathname + url.search === `${path}?locale=en`);
-      await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.en.mypage })).toBeVisible();
+      await expect(navMypageLink(page, "en")).toBeVisible();
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(TEXTS.en.profile);
     });
   }

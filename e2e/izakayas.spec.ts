@@ -4,11 +4,14 @@
 // - 店名・タグ名・タグの組・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
 // - ログインはしない（ハートは US3）。合成のユーザー1のお気に入りは変えない
 // - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（サイト内の移動を確かめるため）。JavaScript を止めた context だけは待たない
+// - F9（specs/009-design-refresh の FR-011・FR-013・FR-014、SC-004、contracts/screens.md の 4、data-model.md の 5、tasks.md T020・T021）:
+//   カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、写真の部品の枠の幅（180〜300px）、
+//   部品を包むリンクや上に重なる要素が無いこと、帰属の dark-scheme-color="white" と枠の color-scheme: dark。ハートと追加の順だけはログインして確かめる
 import type { Browser, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, Record<"searchByName" | "hideSearchByName" | "searchByTags" | "hideSearchByTags" | "search" | "clearSearch" | "clearNarrowDown" | "photoAlt", string>> = {
   ja: {
@@ -423,6 +426,13 @@ test.describe("写真の部品: スマホ（390×844）", () => {
     const all = await placeElements(page);
     expect(new Set(all).size).toBe(all.length);
   });
+
+  test("F9: 作った写真の部品の帰属に dark-scheme-color=\"white\" があり、部品の枠は color-scheme: dark（数はスマホ 4 以下のまま）", async ({ page }) => {
+    await openList(page);
+    const initial = await settledPlaceElements(page);
+    expect(initial.length).toBeLessThanOrEqual(4);
+    await expectDarkPhotoParts(page, "gmp-place-details-compact");
+  });
 });
 
 test.describe("写真の部品: パソコン（1280×800）", () => {
@@ -472,6 +482,13 @@ test.describe("写真の部品: パソコン（1280×800）", () => {
     await expect(page.getByRole("img", { name: TEXTS.ja.photoAlt })).toHaveCount(0);
   });
 
+  test("F9: 作った写真の部品の帰属に dark-scheme-color=\"white\" があり、部品の枠は color-scheme: dark（数はパソコン 12 以下のまま）", async ({ page }) => {
+    await openList(page);
+    const initial = await settledPlaceElements(page);
+    expect(initial.length).toBeLessThanOrEqual(12);
+    await expectDarkPhotoParts(page, "gmp-place-details-compact");
+  });
+
   test("読み込みに失敗すると（e2e.google=fail）、代替の画像が出て、詳細へのリンクになる", async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
     await openList(page);
@@ -491,6 +508,114 @@ test.describe("写真の部品: パソコン（1280×800）", () => {
     await expect(first.getByRole("img", { name: TEXTS.ja.photoAlt })).toBeVisible();
     await expect(first.getByRole("link", { name: TEXTS.ja.photoAlt })).toHaveAttribute("href", `/izakayas/${LISTED_IDS[0]}?locale=ja`);
     expect((await placeElements(page)).length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * 作った写真の部品（tag）の全部で、帰属（gmp-place-attribution）に dark-scheme-color="white" があり、部品の枠（部品の親）の color-scheme が dark
+ * （F9。data-model.md の 5、docs/design.md の 7、FR-014）
+ */
+async function expectDarkPhotoParts(page: Page, tag: "gmp-place-details-compact" | "gmp-place-details"): Promise<void> {
+  const parts = await page.evaluate((name) => {
+    return [...document.querySelectorAll(name)].map((element) => ({
+      attributions: [...element.querySelectorAll("gmp-place-attribution")].map((a) => a.getAttribute("dark-scheme-color")),
+      frameScheme: element.parentElement === null ? null : getComputedStyle(element.parentElement).colorScheme,
+    }));
+  }, tag);
+  expect(parts.length).toBeGreaterThan(0);
+  for (const part of parts) {
+    expect(part.attributions).toEqual(["white"]);
+    expect(part.frameScheme).toBe("dark");
+  }
+}
+
+/** 写真の部品（最初の1つ）の枠（部品の親）の幅と、上に重なる要素・包むリンクが無いことを測る（部品を画面の真ん中に入れてから） */
+async function measurePhotoFrame(page: Page, tag: "gmp-place-details-compact" | "gmp-place-details") {
+  const part = page.locator(tag).first();
+  await expect(part).toBeAttached();
+  await part.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  return part.evaluate((element) => {
+    const frame = element.parentElement!;
+    const frameBox = frame.getBoundingClientRect();
+    const partBox = element.getBoundingClientRect();
+    // 枠の真ん中に出ている要素は、枠の中のもの（枠・部品・部品の子。外の要素が重なっていない）
+    const atFrame = document.elementFromPoint(frameBox.left + frameBox.width / 2, frameBox.top + frameBox.height / 2);
+    // 部品の真ん中に出ている要素は、部品かその子
+    const box = partBox.width > 0 && partBox.height > 0 ? partBox : frameBox;
+    const atPart = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return {
+      width: frameBox.width,
+      frameCenterInside: atFrame !== null && frame.contains(atFrame),
+      partCenterIsPart: atPart !== null && (atPart === element || element.contains(atPart)),
+      insideLink: element.closest("a") !== null,
+    };
+  });
+}
+
+// ---- カードの形（F9。contracts/screens.md の 4） --------------------------------------------------
+
+for (const viewport of [
+  { name: "スマホ", width: 390, height: 844 },
+  { name: "パソコン", width: 1280, height: 800 },
+] as const) {
+  test.describe(`F9 カードの形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("写真の部品の枠の幅が 180〜300px。部品はリンクに包まれず、上に重なる要素が無い", async ({ page }) => {
+      await openList(page);
+      await settledPlaceElements(page);
+      const frame = await measurePhotoFrame(page, "gmp-place-details-compact");
+      expect(frame.width).toBeGreaterThanOrEqual(180);
+      expect(frame.width).toBeLessThanOrEqual(300);
+      expect(frame.insideLink).toBe(false);
+      expect(frame.frameCenterInside).toBe(true);
+      expect(frame.partCenterIsPart).toBe(true);
+      await expect(page.locator("a:has(gmp-place-details-compact)")).toHaveCount(0);
+    });
+
+    test("ログイン中のカードの中の順は、店名のリンク → 写真の部品 → タグ → ハートと追加", async ({ page }, testInfo) => {
+      await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のカードの形の利用者" });
+      await open(page, "/", { locale: "ja" });
+      await loginViaNav(page, "ja");
+      await openList(page);
+      // タグのある最初の店のカード
+      const id = FIRST_PAGE_IDS.find((i) => tagIdsOf(i).length > 0)!;
+      const card = cards(page).filter({ has: page.getByRole("heading", { level: 2, name: nameOf(id), exact: true }) });
+      await expect(card).toHaveCount(1);
+      await expect(card.getByRole("button", { name: "お気に入り", exact: true })).toBeVisible();
+      const order = await card.evaluate((article) => {
+        const before = (a: Element | null, b: Element | null) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        const nameLink = article.querySelector("h2 a");
+        const photo = article.querySelector('[data-testid="place-photo"]');
+        const tags = article.querySelector("ul");
+        // ハートと追加（カードの中のボタン・選ぶ欄・フォーム）は、どれもタグの後
+        const actions = [...article.querySelectorAll("button, select, form")];
+        return {
+          nameBeforePhoto: before(nameLink, photo),
+          photoBeforeTags: before(photo, tags),
+          actions: actions.length,
+          actionsAfterTags: actions.every((action) => before(tags, action)),
+        };
+      });
+      expect(order.nameBeforePhoto).toBe(true);
+      expect(order.photoBeforeTags).toBe(true);
+      expect(order.actions).toBeGreaterThan(0);
+      expect(order.actionsAfterTags).toBe(true);
+    });
+  });
+}
+
+test.describe("F9 カードの並び: スマホ（390×844）", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("カードは1列（左の端がそろい、上から下へ並ぶ）", async ({ page }) => {
+    await openList(page);
+    const boxes = await cards(page).evaluateAll((articles) => articles.slice(0, 3).map((a) => a.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, bottom: r.bottom })));
+    expect(boxes.length).toBe(3);
+    for (let i = 1; i < boxes.length; i += 1) {
+      expect(Math.abs(boxes[i]!.x - boxes[0]!.x)).toBeLessThanOrEqual(1);
+      expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom);
+    }
   });
 });
 

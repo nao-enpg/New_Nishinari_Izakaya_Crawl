@@ -1,10 +1,13 @@
 // トップ（specs/001-foundation/spec.md の US1 シナリオ1・2・6、FR-002・FR-004・FR-014、contracts/locale.md）。
 // 文言は台帳（docs/legacy/source/locales/views.*.yml、docs/legacy/screens.md S00・S01）から起こした。
 // 新しい文言（X のロゴの alt。2026-12-05 に Nao が承認）は、辞書と同じ値を期待する。
-// Google のロゴは飾り（alt が空）で、ボタンの名前は「Googleログイン」だけ（D-028）。
+// F9（specs/009-design-refresh の FR-009・FR-010、contracts/screens.md の 1〜3、tasks.md T019）から、ヘッダーはサイト名と言語の切り替えだけで、
+// ログインはナビの「ログイン」（/login へのふつうのリンク）。Google のロゴ（飾り。D-028）は /login のボタンにだけ出る（e2e/auth.spec.ts で確かめる）。
+// トップは、上にネオンの写真（今の写真。スマホで画面の高さの 65% 程度）、その下側に見出しと説明、その下に入口の2枚。
 import type { Page } from "@playwright/test";
 
 import { expect, open, test, type Locale } from "./fixtures";
+import { mainNav, NAV_TEXTS } from "./helpers/login";
 
 interface TopTexts {
   siteName: string;
@@ -58,20 +61,40 @@ const X_SHARE_URL: Record<Locale, string> = {
   en: "https://x.com/intent/tweet?text=%23Nishinari_Izakaya_Crawl+https%3A%2F%2Fnishinari-izakaya.net",
 };
 
+/** 画面の中の写真の出どころ（CSS の背景の画像と、<img> の src・srcset）を、改行でつないで返す */
+async function photoSources(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    [
+      ...[...document.querySelectorAll<HTMLElement>("body *")].map((element) => getComputedStyle(element).backgroundImage).filter((value) => value !== "none"),
+      ...[...document.querySelectorAll<HTMLImageElement | HTMLSourceElement>("img, source")].flatMap((element) => [
+        element.getAttribute("src") ?? "",
+        element.getAttribute("srcset") ?? "",
+        element instanceof HTMLImageElement ? element.currentSrc : "",
+      ]),
+    ]
+      .filter((value) => value !== "")
+      .join("\n"),
+  );
+}
+
 async function expectTop(page: Page, locale: Locale) {
   const t = TEXTS[locale];
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
 
-  // ヘッダー（FR-002）
+  // ヘッダー（FR-002。F9 から、サイト名と言語の切り替えだけ。FR-009）
   const header = page.getByRole("banner");
   await expect(header.getByRole("link", { name: t.siteName, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);
   await expect(header.getByRole("link", { name: "JP", exact: true })).toBeVisible();
   await expect(header.getByRole("link", { name: "EN", exact: true })).toBeVisible();
-  // ログインは /login へのリンク（JavaScript が動けば、その場で始める。F3 の contracts/screens.md の「ヘッダー」）
-  const login = header.getByRole("link", { name: t.login, exact: true });
+  // ヘッダーの中に、Google のログインのリンク（ロゴつき）は無い
+  await expect(header.getByRole("link", { name: t.login, exact: true })).toHaveCount(0);
+  // ログインはナビの「ログイン」で、/login へのふつうのリンク（戻り先はトップ。言語を保つ。contracts/screens.md の 2・7）
+  const login = mainNav(page, locale).getByRole("link", { name: NAV_TEXTS[locale].login, exact: true });
   await expect(login).toBeVisible();
-  await expect(login).toHaveAttribute("href", new RegExp(`^/login\\?locale=${locale}&return_to=`));
-  await expect(login.locator("img")).toHaveAttribute("alt", "");
+  const href = new URL((await login.getAttribute("href"))!, "http://e2e.invalid");
+  expect(href.pathname).toBe("/login");
+  expect(href.searchParams.get("locale")).toBe(locale);
+  expect(href.searchParams.get("return_to")).toBe(`/?locale=${locale}`);
 
   // 見出し（Q-007: どちらの言語でも英語。日本語の画面では、その部分の言語を英語と示す）
   const heading = page.getByRole("heading", { level: 1 });
@@ -91,6 +114,8 @@ async function expectTop(page: Page, locale: Locale) {
     await expect(link).toHaveAttribute("href", card.href);
     await expect(link.getByRole("heading", { level: 2 })).toHaveText(card.name);
     await expect(link).toContainText(card.description);
+    // 説明は aria-describedby で読み上げる（今のまま。contracts/screens.md の 3）
+    await expect(link).toHaveAccessibleDescription(card.description);
   }
 
   // フッター（FR-004。トップだけに出す。Q-003）
@@ -128,31 +153,29 @@ test.describe("トップ（/）", () => {
   }
 
   for (const colorScheme of ["light", "dark"] as const) {
-    test(`キーボードでカードに移ると、写真の上でも見える二色の輪が出る（${colorScheme}）`, async ({ page }) => {
+    test(`キーボードでカードに移ると、シアンの2色の輪が出る（${colorScheme}）`, async ({ page }) => {
       await open(page, "/", { colorScheme });
       const card = page.getByRole("main").getByRole("link", { name: TEXTS.ja.izakaya, exact: true });
-      // Tab でカードまで進む（ヘッダーのリンクとボタンの後）
-      for (let i = 0; i < 10 && !(await card.evaluate((el) => el === document.activeElement)); i++) {
+      // Tab でカードまで進む（ヘッダーのサイト名・言語、ナビの後）
+      for (let i = 0; i < 15 && !(await card.evaluate((el) => el === document.activeElement)); i++) {
         await page.keyboard.press("Tab");
       }
       await expect(card).toBeFocused();
+      // 入口のカードは写真の上ではなく暗い地の上にある（F9。contracts/screens.md の 3）。
+      // フォーカスの輪は、シアン（--ring）の 2px の輪と、地の色の 2px の隙間（research.md R-07、docs/design.md の 5）。
+      // 輪は outline でも box-shadow でもよい。3:1 の確かめは e2e/contrast.spec.ts
       const ring = await card.evaluate((el) => {
         const style = getComputedStyle(el);
-        // 比べる色を、同じ変数を使った要素から読む（ブラウザの色の表し方に合わせるため）
         const probe = document.createElement("span");
         document.body.append(probe);
-        probe.style.color = "var(--photo-focus)";
-        const light = getComputedStyle(probe).color;
-        probe.style.color = "var(--photo-focus-shadow)";
-        const dark = getComputedStyle(probe).color;
+        probe.style.color = "var(--ring)";
+        const ringColor = getComputedStyle(probe).color;
         probe.remove();
-        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, shadow: style.boxShadow, light, dark };
+        return { style: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, shadow: style.boxShadow, ringColor };
       });
-      expect(ring.style).toBe("solid");
-      expect(ring.width).toBe("2px");
-      expect(ring.color).toBe(ring.light);
-      expect(ring.shadow).toContain(ring.dark);
-      expect(ring.shadow).toContain("6px");
+      const byOutline = ring.style === "solid" && ring.width === "2px" && ring.color === ring.ringColor;
+      const byShadow = ring.shadow.includes(ring.ringColor);
+      expect(byOutline || byShadow, `輪が --ring の色で出ていない: ${JSON.stringify(ring)}`).toBe(true);
     });
   }
 
@@ -163,14 +186,33 @@ test.describe("トップ（/）", () => {
 
   test("背景は写真（AVIF と JPEG、幅 1280 と 2560 から選ぶ）", async ({ page }) => {
     await open(page, "/");
-    const backgrounds = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>("body *")]
-        .map((element) => getComputedStyle(element).backgroundImage)
-        .filter((value) => value !== "none")
-        .join("\n"),
-    );
+    // 写真は CSS の背景か <img>（<picture>）のどちらで出してもよい（F9。今のネオンの写真。contracts/screens.md の 3）
+    const backgrounds = await photoSources(page);
     expect(backgrounds).toMatch(/\/images\/top-(1280|2560)\.(avif|jpg)/);
-    expect(backgrounds).toMatch(/\/images\/beer\.(avif|jpg)/);
-    expect(backgrounds).toMatch(/\/images\/cheers\.(avif|jpg)/);
+    // 入口のカードは「アイコン・名前・説明」で、写真を持たない（F9。contracts/screens.md の 3）
+    expect(backgrounds).not.toMatch(/\/images\/(beer|cheers)\./);
   });
+});
+
+// 写真の高さ（F9。FR-010、contracts/screens.md の 3: スマホで画面の高さの 65% 程度。55〜75% を許す）
+test.describe("トップの写真（スマホの幅 390×844）", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: ネオンの写真（top-*）の高さが、画面の高さの 55〜75%`, async ({ page }) => {
+      await open(page, "/", { locale, colorScheme: "dark" });
+      // 今のネオンの写真（/images/top-*）を出している要素（CSS の背景か <img>）のうち、いちばん高いもの
+      const ratio = await page.evaluate(() => {
+        const elements = [...document.querySelectorAll<HTMLElement>("body *")].filter((element) => {
+          if (/\/images\/top-/.test(getComputedStyle(element).backgroundImage)) return true;
+          return element instanceof HTMLImageElement && /\/images\/top-/.test(element.currentSrc || element.getAttribute("src") || "");
+        });
+        const heights = elements.map((element) => element.getBoundingClientRect().height);
+        return heights.length === 0 ? null : Math.max(...heights) / window.innerHeight;
+      });
+      expect(ratio, "ネオンの写真の要素が無い").not.toBeNull();
+      expect(ratio!).toBeGreaterThanOrEqual(0.55);
+      expect(ratio!).toBeLessThanOrEqual(0.75);
+    });
+  }
 });

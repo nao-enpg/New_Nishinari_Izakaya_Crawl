@@ -7,8 +7,8 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 import { expect, open, withLocaleParam, type ColorScheme, type Locale } from "../fixtures";
-import { F3_TEXTS, SYNTHETIC_NAME } from "./f3-screens";
-import { LEGACY_GOOGLE_SUB, setE2eLogin, waitForHydration } from "./login";
+import { SYNTHETIC_NAME } from "./f3-screens";
+import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, waitForHydration } from "./login";
 
 const TEXTS: Record<Locale, { showMap: string; nearby: string; searchByName: string; searchByTags: string; search: string; favorite: string; failed: string }> = {
   ja: {
@@ -97,13 +97,11 @@ async function setFakeGoogle(page: Page, instruction: string): Promise<void> {
   }, instruction);
 }
 
-/** トップから「Googleログイン」を押してログインし、ログイン中のヘッダーになるまで待つ */
+/** トップからナビの「ログイン」→ /login のボタンでログインし、ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 export async function loginAtTop(page: Page, locale: Locale, colorScheme: ColorScheme, googleSub: string, name: string): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name });
   await open(page, "/", { locale, colorScheme });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: F3_TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: F3_TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** パスを開き直して（ログインの知らせを消して）動き出すのを待つ */

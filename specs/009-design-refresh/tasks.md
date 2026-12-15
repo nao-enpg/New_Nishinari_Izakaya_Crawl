@@ -87,7 +87,7 @@ description: "Task list for F9 デザイン刷新"
 
 **Purpose**: 始める前の検査が通ることを確かめる。
 
-- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/009-design-refresh"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
+- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/009-design-refresh"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
 
 ---
 
@@ -99,8 +99,8 @@ description: "Task list for F9 デザイン刷新"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T002 [P] 配色のテストを直す `test/node/contrast.test.ts`（FR-003、data-model.md の 1）: `docs/design.md` の 1 のテーブルの「比」の列の組を全部確かめる（文字は 4.5:1、操作の部品の枠とフォーカスの輪は 3:1。飾りの線は確かめない）。組はテストの中に書き、値は `app/app.css` の `:root` から読む（16進を読めるようにする。oklch の読み方も残す）。ライトの組と `prefers-color-scheme` の分岐を確かめるテストは消す（R-01）。写真の上の組（`--photo-*`）のテストは今のまま。足す: `app/` の `.tsx`・`.ts`・`.css` に `dark:` の class と `@custom-variant dark` が無いこと（R-01）。
-- [ ] T003 [P] ナビの項目の単体テスト `test/nav-items.test.ts`（新しい。FR-006・FR-007、data-model.md の 2）:
+- [X] T002 [P] 配色のテストを直す `test/node/contrast.test.ts`（FR-003、data-model.md の 1）: `docs/design.md` の 1 のテーブルの「比」の列の組を全部確かめる（文字は 4.5:1、操作の部品の枠とフォーカスの輪は 3:1。飾りの線は確かめない）。組はテストの中に書き、値は `app/app.css` の `:root` から読む（16進を読めるようにする。oklch の読み方も残す）。ライトの組と `prefers-color-scheme` の分岐を確かめるテストは消す（R-01）。写真の上の組（`--photo-*`）のテストは今のまま。足す: `app/` の `.tsx`・`.ts`・`.css` に `dark:` の class と `@custom-variant dark` が無いこと（R-01）。
+- [X] T003 [P] ナビの項目の単体テスト `test/nav-items.test.ts`（新しい。FR-006・FR-007、data-model.md の 2）:
   - 未ログインとログイン中で4つ目が「ログイン」（`/login?locale=…&return_to=…`）と「マイページ」（`/profile`）に替わる。
   - 今いる項目: `/`、`/izakayas`、`/izakayas/12`、`/plans`、`/plans/new`、`/plans/3/edit`、`/profile`、`/profile/edit`、`/login`。規約・プライバシー・問い合わせ・エラーの画面ではどれも今いるとしない。
   - 戻り先は今の `pathname + search`（言語の指定とほかのクエリを含む。例: `/izakayas?locale=en&shown=20`）。`/login` にいるときは、今の `return_to` をそのまま引き継ぎ、無ければ付けない。値の確かめは関数でせず、`/login` の loader に任せる（data-model.md の 2）。href は `/login?locale=<言語>&return_to=<エンコードした値>` の並び。
@@ -123,8 +123,8 @@ description: "Task list for F9 デザイン刷新"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T007 [US1] E2E `e2e/dark-theme.spec.ts`（新しい。FR-001・FR-005、SC-002）: `colorScheme: "light"` と `"dark"` の両方で、範囲に入る全部の画面（plan.md の Scale/Scope）の `<html>` の地の色が同じ暗い色で、`color-scheme` が `dark`。入力欄と outline のボタンの計算後のスタイル（地・枠・文字の色）が、ライトとダークの設定で同じ（`dark:` の取り残しを見つける）。`reducedMotion: "reduce"` のとき、光の動き（`animation`・`transition` の長さ）が 0。
-- [ ] T008 [US1] `e2e/contrast.spec.ts` を直す（FR-003、SC-001）: 組を、スマホ（390×844）／パソコン（1280×800）× 日本語／英語 × OS のライト／ダークの設定に替え（FR-017・SC-001）、範囲に入る全部の画面（plan.md の Scale/Scope）で、自動の検査（axe の色のコントラスト）の違反が 0。フォーカスの輪（Tab で移したリンク・ボタン・入力欄）の 3:1 も確かめる。
+- [X] T007 [US1] E2E `e2e/dark-theme.spec.ts`（新しい。FR-001・FR-005、SC-002）: `colorScheme: "light"` と `"dark"` の両方で、範囲に入る全部の画面（plan.md の Scale/Scope）の `<html>` の地の色が同じ暗い色で、`color-scheme` が `dark`。入力欄と outline のボタンの計算後のスタイル（地・枠・文字の色）が、ライトとダークの設定で同じ（`dark:` の取り残しを見つける）。`reducedMotion: "reduce"` のとき、光の動き（`animation`・`transition` の長さ）が 0。
+- [X] T008 [US1] `e2e/contrast.spec.ts` を直す（FR-003、SC-001）: 組を、スマホ（390×844）／パソコン（1280×800）× 日本語／英語 × OS のライト／ダークの設定に替え（FR-017・SC-001）、範囲に入る全部の画面（plan.md の Scale/Scope）で、自動の検査（axe の色のコントラスト）の違反が 0。フォーカスの輪（Tab で移したリンク・ボタン・入力欄）の 3:1 も確かめる。
 
 ### Implementation for User Story 1
 
@@ -144,7 +144,7 @@ description: "Task list for F9 デザイン刷新"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T012 [P] [US2] E2E `e2e/bottom-nav.spec.ts`（新しい。FR-006〜FR-009、SC-003、contracts/screens.md の 1・2）:
+- [X] T012 [P] [US2] E2E `e2e/bottom-nav.spec.ts`（新しい。FR-006〜FR-009、SC-003、contracts/screens.md の 1・2）:
   - スマホの幅で、トップ・一覧・旅程表の一覧・マイページから、ほかの3つへナビの1回の押下で行ける。今いる項目に `aria-current="page"`。名前が読み上げで伝わる（`getByRole("link", { name })`）。押せる大きさ 48×44px 以上。
   - `?locale=en` で開くと、ナビのリンクが `locale=en` を保つ。JavaScript を止めても、ナビがふつうのリンクで動く。
   - 未ログインは4つ目が「ログイン」で、押すと `/login` の道で、クエリの `locale` と `return_to`（今の道とクエリ。言語の指定を含む）が合う（URL を分けて比べる）。英語の一覧 `/izakayas?locale=en&shown=20` から押してログインすると、同じ URL に戻る。ログイン中は「マイページ」。
@@ -152,8 +152,8 @@ description: "Task list for F9 デザイン刷新"
   - 入力欄にフォーカスし、`window.visualViewport` を差し替えて高さを 75% 未満にし `resize` を送ったとき、ナビが見えなくなり `inert` になる。戻すと出る。`scale` が 2 のとき（拡大しただけ）と、フォーカスが入力欄に無いときは隠れない。
   - パソコンの幅（1280）では下のナビが無く、ヘッダーに4項目が文字で並ぶ。名前 `nav.label` の navigation は、どの幅でも見えるのが1つだけ（ナビは `getByRole("navigation", { name })` で引く。フッターの `<nav>` は数えない）。
   - ヘッダーの右上は言語の切り替えだけ。サイト名はトップへのリンク。
-- [ ] T013 [P] [US2] E2E を直す `e2e/profile.spec.ts`・`e2e/auth.spec.ts`（contracts/screens.md の 8、FR-009）: ログアウトはマイページの最後のボタンで、`/logout` への POST・CSRF の確かめ・ログアウトの後の画面は今のまま。ヘッダーのログアウト・ログインを引いていた確かめは、ナビとマイページに引き直す（確かめる中身は変えない）。`/login` で今の `return_to` を引き継ぐ確かめ（`auth.spec.ts` の LOW-3）は、ナビの「ログイン」で残す。
-- [ ] T013a [US2] 共通の手順 `e2e/helpers/login.ts` に `loginViaNav(page, locale)`（ナビの「ログイン」→ `/login` → ログインのボタン → ナビの「マイページ」が出るまで待つ）と `logoutViaProfile(page)` を作り、ヘッダーの「Googleログイン」をその場で押してログインする所、`getByRole("banner")` の中のマイページ・ログアウトを引く所を、全部それに替える（research.md R-10。確かめる中身は弱めない）。直すファイル（2026-12-15 に grep した一覧。始める前に `header\.(login|logout|mypage)|getByRole\("banner"\)|loginAtTop|in-app-browser-header` で grep し直し、増えていれば足す）: `e2e/helpers/f3-screens.ts`・`f4-screens.ts`・`f5-screens.ts`・`f7-screens.ts`・`error-notices.ts`、`e2e/auth.spec.ts`・`contrast.spec.ts`・`error-notices-a11y.spec.ts`・`error-notices.spec.ts`・`errors.spec.ts`・`favorites.spec.ts`・`head-and-analytics.spec.ts`・`headers.spec.ts`・`izakaya-detail.spec.ts`・`izakaya-list-more.spec.ts`・`locale.spec.ts`・`map.spec.ts`・`nearby.spec.ts`・`opening-hours.spec.ts`・`plan-add.spec.ts`・`plan-edit.spec.ts`・`plan-journey.spec.ts`・`plan-reorder.spec.ts`・`plan-share.spec.ts`・`plans-bundle.spec.ts`・`plans-csrf.spec.ts`・`plans.spec.ts`・`profile.spec.ts`・`screenshots.spec.ts`・`top.spec.ts`。ヘッダーに出るアプリ内ブラウザの案内（`in-app-browser-header`）の確かめと撮影は、入口が無くなる（C-030）ので消し、`/login` の案内の確かめが残っていることを確かめる。T016 の前に済ませる。
+- [X] T013 [P] [US2] E2E を直す `e2e/profile.spec.ts`・`e2e/auth.spec.ts`（contracts/screens.md の 8、FR-009）: ログアウトはマイページの最後のボタンで、`/logout` への POST・CSRF の確かめ・ログアウトの後の画面は今のまま。ヘッダーのログアウト・ログインを引いていた確かめは、ナビとマイページに引き直す（確かめる中身は変えない）。`/login` で今の `return_to` を引き継ぐ確かめ（`auth.spec.ts` の LOW-3）は、ナビの「ログイン」で残す。
+- [X] T013a [US2] 共通の手順 `e2e/helpers/login.ts` に `loginViaNav(page, locale)`（ナビの「ログイン」→ `/login` → ログインのボタン → ナビの「マイページ」が出るまで待つ）と `logoutViaProfile(page)` を作り、ヘッダーの「Googleログイン」をその場で押してログインする所、`getByRole("banner")` の中のマイページ・ログアウトを引く所を、全部それに替える（research.md R-10。確かめる中身は弱めない）。直すファイル（2026-12-15 に grep した一覧。始める前に `header\.(login|logout|mypage)|getByRole\("banner"\)|loginAtTop|in-app-browser-header` で grep し直し、増えていれば足す）: `e2e/helpers/f3-screens.ts`・`f4-screens.ts`・`f5-screens.ts`・`f7-screens.ts`・`error-notices.ts`、`e2e/auth.spec.ts`・`contrast.spec.ts`・`error-notices-a11y.spec.ts`・`error-notices.spec.ts`・`errors.spec.ts`・`favorites.spec.ts`・`head-and-analytics.spec.ts`・`headers.spec.ts`・`izakaya-detail.spec.ts`・`izakaya-list-more.spec.ts`・`locale.spec.ts`・`map.spec.ts`・`nearby.spec.ts`・`opening-hours.spec.ts`・`plan-add.spec.ts`・`plan-edit.spec.ts`・`plan-journey.spec.ts`・`plan-reorder.spec.ts`・`plan-share.spec.ts`・`plans-bundle.spec.ts`・`plans-csrf.spec.ts`・`plans.spec.ts`・`profile.spec.ts`・`screenshots.spec.ts`・`top.spec.ts`。ヘッダーに出るアプリ内ブラウザの案内（`in-app-browser-header`）の確かめと撮影は、入口が無くなる（C-030）ので消し、`/login` の案内の確かめが残っていることを確かめる。T016 の前に済ませる。
 
 ### Implementation for User Story 2
 
@@ -175,10 +175,10 @@ description: "Task list for F9 デザイン刷新"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T019 [P] [US3] E2E を直す `e2e/top.spec.ts`（FR-010）: 今のネオンの写真が出る、見出しと説明、入口の2枚（「呑みに行く」→ `/izakayas`、「呑み計画を立てる」→ `/plans`）と `aria-describedby`。スマホで写真の高さが画面の 55〜75%。ヘッダーのログインのリンクとロゴの確かめは、ヘッダーの新しい中身（サイト名と言語）とナビに直す。
-- [ ] T020 [P] [US3] E2E を直す `e2e/izakayas.spec.ts`・`e2e/izakaya-detail.spec.ts`（FR-011・FR-012）: カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、詳細の順（店名とタグ → 写真の部品 → 3つのリンク → 紹介文）。選んだタグにチェックの印が残る。写真の部品の枠の幅が 390px と 1280px の幅で 180〜300px（詳細は 250〜400px）。写真の部品を包むリンクや、上に重なる要素が無い（部品の枠の中心の `elementFromPoint` が部品か、その子）。
-- [ ] T021 [US3] 写真の部品の数と見た目 `e2e/izakayas.spec.ts`（写真の要素を数えている今のテストのあたり。T020 と同じファイルなので T020 の後。FR-013・FR-014、SC-004）: 最初の画面で作る写真の部品がスマホ 4・パソコン 12 以下のまま。帰属の要素に `dark-scheme-color="white"`、部品の枠に `color-scheme: dark`。
-- [ ] T022 [P] [US3] 地図の E2E `e2e/map.spec.ts`（FR-018、contracts/screens.md の 10）: 偽物が記録した `mapOptions` に `colorScheme: "DARK"` がある（今の `toEqual` の確かめに足す）。読むライブラリは `maps`・`marker` のまま（`core` を読まない）。Map ID・読む回数は今のまま。
+- [X] T019 [P] [US3] E2E を直す `e2e/top.spec.ts`（FR-010）: 今のネオンの写真が出る、見出しと説明、入口の2枚（「呑みに行く」→ `/izakayas`、「呑み計画を立てる」→ `/plans`）と `aria-describedby`。スマホで写真の高さが画面の 55〜75%。ヘッダーのログインのリンクとロゴの確かめは、ヘッダーの新しい中身（サイト名と言語）とナビに直す。
+- [X] T020 [P] [US3] E2E を直す `e2e/izakayas.spec.ts`・`e2e/izakaya-detail.spec.ts`（FR-011・FR-012）: カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、詳細の順（店名とタグ → 写真の部品 → 3つのリンク → 紹介文）。選んだタグにチェックの印が残る。写真の部品の枠の幅が 390px と 1280px の幅で 180〜300px（詳細は 250〜400px）。写真の部品を包むリンクや、上に重なる要素が無い（部品の枠の中心の `elementFromPoint` が部品か、その子）。
+- [X] T021 [US3] 写真の部品の数と見た目 `e2e/izakayas.spec.ts`（写真の要素を数えている今のテストのあたり。T020 と同じファイルなので T020 の後。FR-013・FR-014、SC-004）: 最初の画面で作る写真の部品がスマホ 4・パソコン 12 以下のまま。帰属の要素に `dark-scheme-color="white"`、部品の枠に `color-scheme: dark`。
+- [X] T022 [P] [US3] 地図の E2E `e2e/map.spec.ts`（FR-018、contracts/screens.md の 10）: 偽物が記録した `mapOptions` に `colorScheme: "DARK"` がある（今の `toEqual` の確かめに足す）。読むライブラリは `maps`・`marker` のまま（`core` を読まない）。Map ID・読む回数は今のまま。
 
 ### Implementation for User Story 3
 
@@ -198,14 +198,14 @@ description: "Task list for F9 デザイン刷新"
 
 ### Tests for User Story 6（先に書き、失敗することを確かめる）
 
-- [ ] T026 [US6] E2E `e2e/login-intro.spec.ts`（新しい。FR-019・FR-020、contracts/screens.md の 6・7）:
+- [X] T026 [US6] E2E `e2e/login-intro.spec.ts`（新しい。FR-019・FR-020、contracts/screens.md の 6・7）:
   - 未ログインで `/login` を開くと、紹介（`aria-roledescription="carousel"`、4枚、各枚のラベル「1 / 4」など）と、その下の Google のログインのボタン。スマホの幅で、スライドとボタンが最初の画面に入る。
   - 次へ・前へのボタンと、横の並びにフォーカスがあるときの左右の矢印のキー（ブラウザのスクロール）で枚が替わる。並びは `tabindex="0"` と名前を持つ。端では押せない（`aria-disabled`）。勝手には送らない（5秒待っても1枚目）。種別の名前（`aria-roledescription`）が辞書の文言で、絵の SVG は読み上げに出ない。axe の違反が 0。
   - `reducedMotion: "reduce"` で `scroll-behavior` が滑らかにならない。JavaScript を止めると、4枚が縦に積まれ、前後のボタンが無い。
   - ナビの「ログイン」と「旅程表を作成(Googleログイン)」を押すと、Google のログインを始めずに `/login?locale=…&return_to=…`（戻り先は洗い出しのテーブルのとおり）。そこで偽の Google でログインすると、元の画面（旅程表は作成の画面）に戻る。
   - ログイン中に `/login` を開いたときは今の振る舞いのまま。
   - 英語で紹介の文言が英語になる。絵の中の店名は架空のもの。
-- [ ] T027 [US6] E2E を直す `e2e/auth.spec.ts`・`e2e/plans.spec.ts`・`e2e/error-notices.spec.ts`（アプリ内ブラウザの案内の確かめを含む）: ヘッダーのボタンや「旅程表を作成」で、その場で Google のログインを始めていた確かめを、`/login` を経る形に直す（確かめたいこと〈ログインの後に戻る先、アプリ内ブラウザの案内〉は変えない）。
+- [X] T027 [US6] E2E を直す `e2e/auth.spec.ts`・`e2e/plans.spec.ts`・`e2e/error-notices.spec.ts`（アプリ内ブラウザの案内の確かめを含む）: ヘッダーのボタンや「旅程表を作成」で、その場で Google のログインを始めていた確かめを、`/login` を経る形に直す（確かめたいこと〈ログインの後に戻る先、アプリ内ブラウザの案内〉は変えない）。
 
 ### Implementation for User Story 6
 
@@ -324,3 +324,16 @@ description: "Task list for F9 デザイン刷新"
 - 高: ナビの「ログイン」の戻り先から言語の指定を除いていた → 今と同じ `pathname + search`、`/login` では今の `return_to` を引き継ぐ（T003、data-model.md の 2）。
 - 中: ナビの DOM の置き場所（T015・T017）、href の並びと比べ方（T012）、地図の確かめと変えるファイル（T022・T025）、写真の部品を数えるファイル（T021。[P] を外した）、帯とナビの scroll-padding（T017）、入力中に隠すテストの作り方（T012）、T007・T008 と spec の組み合わせ（両方の OS の設定）、配色のテストの作り方と足りない変数（T002、design.md の 1）、ナビの4つ目の文言（`nav.login`。spec の FR-006）。
 - 低: ナビのランドマークの数え方、`placement: header` を消すタスク（T031 だけに）、Parallel の並び、画面の一覧の参照先、アイコンの名前（research.md R-08）、拡大 200% と長い店名（T038）、トップのヘッダーの確かめ（T019）。
+
+---
+
+## テストを先に書いたこと（2026-12-15）
+
+Nao の指示（「テスト終わったら止めて報告して」）で、実装の前に全部の Phase のテストを先に書き、ここで止めた。
+
+- 書いたテスト: T002・T003・T007・T008・T012・T013・T013a・T019〜T022・T026・T027。T017 と T025 のうちテストの部分（`test/action-notice-bar.test.tsx`・`test/place-photo.test.tsx`）も先に書いた（T017・T025 の実装の部分は残る）。単体テストのために、依存を足さない小さな偽の DOM `test/helpers/fake-dom.ts` を足した。
+- 今の実装での結果: 単体テストは新しいものだけが失敗（アプリ側 6 件と `test/nav-items.test.ts` の読み込み、Node 側 `test/node/contrast.test.ts` の 14 件）。ほかは全部通る。`pnpm typecheck` は `app/lib/nav-items.ts` が無いことだけで落ちる。E2E はこの環境に Chromium が無く流していない（型は通る）。実装の後に E2E を流し、書き方の誤りがあれば直す。
+- tasks に無かった判断:
+  - トップの入口のカードは「アイコン・名前・説明」（contracts/screens.md の 3）なので、ビールと乾杯の写真を確かめるのをやめ、カードのフォーカスの輪は写真の上の輪ではなく `--ring` の2色の輪（R-07）を確かめる形にした。
+  - ログアウトがマイページへ移るので、`auth.spec.ts` の「戻る」の確かめは、マイページへ戻り `/login` へ送られる形にした。Google のロゴの `alt=""` の確かめは `/login` のボタンへ移した。
+- 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。

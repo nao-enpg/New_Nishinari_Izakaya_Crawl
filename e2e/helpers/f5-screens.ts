@@ -104,7 +104,7 @@ function fields(page: Page, locale: Locale) {
   };
 }
 
-/** 新しい人でログインする（ヘッダーの「Googleログイン」から。ログイン中のヘッダーになるまで待つ） */
+/** 新しい人でログインする（ナビの「ログイン」→ /login のボタンから。ログイン中のナビになるまで待つ） */
 async function loginAsNewcomer(page: Page, options: Options): Promise<void> {
   await loginAtTop(page, options.locale, options.colorScheme, options.googleSub, SYNTHETIC_NAME[options.locale]);
 }

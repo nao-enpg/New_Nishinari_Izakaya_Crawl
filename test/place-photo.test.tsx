@@ -1,11 +1,22 @@
 // 写真の部品のサーバーの描画（specs/004-izakaya の contracts/google.md の「写真の部品」、research.md R-06、tasks.md T023）。
 // workerd には DOM が無いので、確かめるのはサーバーの描画だけ（設定が無ければ代替の画像、あれば空の枠）。
 // 画面に入ったときだけ要素を作ること・作り直さないこと・gmp-error で代替の画像に替わることは、E2E（T028）で確かめる。
+// F9: 帰属の要素に dark-scheme-color="white" を付けること（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、tasks.md T025）は、
+// 最小の偽の DOM（test/helpers/fake-dom.ts）で部品を描き、読み込み口を差し替えて、作った要素を見て確かめる。
+import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlacePhoto } from "../app/components/place-photo";
+import { placeElementSpec } from "../app/lib/google/place-elements";
+import { installFakeDom, mount, type FakeDocument, type FakeElement } from "./helpers/fake-dom";
+
+// 読み込み口は、すぐ読み終わったことにする（サーバーの描画のテストでは呼ばれない）
+vi.mock(import("../app/lib/google/maps-loader"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadGoogleLibraries: async () => {},
+}));
 
 const PLACE_ID = "synthetic-place-0001";
 
@@ -104,5 +115,64 @@ describe('variant="detail"（詳細。F6）も、サーバーの描画は card �
     expect(render("/izakayas", <PlacePhoto placeId={PLACE_ID} maps={maps} variant="card" />)).toBe(
       render("/izakayas", <PlacePhoto placeId={PLACE_ID} maps={maps} />),
     );
+  });
+});
+
+// F9: 帰属の色（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、research.md R-02、tasks.md T025）。
+// 子の組（app/lib/google/place-elements.ts）は変えず、place-photo.tsx で要素を作った後に、帰属（gmp-place-attribution）へ dark-scheme-color="white" を付ける
+describe('帰属の要素に dark-scheme-color="white" を付ける（偽の DOM で描く）', () => {
+  let document: FakeDocument;
+  /** 偽の IntersectionObserver が見ている枠と、その呼び返し */
+  let observed: { callback: IntersectionObserverCallback; target: FakeElement }[];
+
+  beforeEach(() => {
+    ({ document } = installFakeDom());
+    observed = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe(target: FakeElement) {
+          observed.push({ callback: this.callback, target });
+        }
+        unobserve() {}
+        disconnect() {
+          observed = observed.filter((entry) => entry.callback !== this.callback);
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** 枠が画面に入った（呼び返しを呼び、読み込みの後の処理まで流す） */
+  async function enterViewport() {
+    await act(async () => {
+      for (const { callback, target } of [...observed]) {
+        callback([{ isIntersecting: true, target } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      }
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
+  }
+
+  it.each(["card", "detail"] as const)("variant=%s: 帰属の要素だけに dark-scheme-color=\"white\"", async (variant) => {
+    const view = await mount(
+      document,
+      <MemoryRouter initialEntries={["/izakayas?locale=ja"]}>
+        <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} variant={variant} />
+      </MemoryRouter>,
+    );
+    await enterViewport();
+    const root = view.container.findAll(placeElementSpec(variant).tag)[0];
+    expect(root, "部品の要素が作られていない").toBeDefined();
+    const attribution = root!.findAll("gmp-place-attribution");
+    expect(attribution).toHaveLength(1);
+    expect(attribution[0]!.getAttribute("dark-scheme-color")).toBe("white");
+    // ほかの子には付けない
+    for (const child of root!.descendants()) {
+      if (child !== attribution[0]) expect(child.hasAttribute("dark-scheme-color"), child.tagName).toBe(false);
+    }
   });
 });

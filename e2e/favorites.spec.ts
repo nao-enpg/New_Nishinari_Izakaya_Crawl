@@ -9,7 +9,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { login: string; mypage: string; favorite: string; notFound: string; errorTitle: string }> = {
   ja: {
@@ -62,13 +62,11 @@ async function openList(page: Page, locale: Locale = "ja"): Promise<void> {
   await waitForHydration(page);
 }
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」→ /login のボタンから、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 async function loginAs(page: Page, locale: Locale, googleSub: string): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name: "合成のお気に入り利用者" });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** ログインして、一覧を開く */

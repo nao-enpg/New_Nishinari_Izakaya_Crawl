@@ -1,10 +1,12 @@
 // F3 の画面を「ある状態」にして開く部品（画面の撮影 e2e/screenshots.spec.ts とコントラストの検査 e2e/contrast.spec.ts が共有する。tasks.md T077）。
 // - ログインはテスト用ログイン（setE2eLogin）。名前は合成の名前だけ。googleSub はテストごとに一意（並べて動き、同じ D1 を使うため）
 // - どの関数も、画面が動き出す（<html data-hydrated>）のを待ってから返る。ボタンやリンクを押す前に、いつも待つ（contracts/screens.md）
+// - F9 から、ログインはナビの「ログイン」→ /login のボタン、ログアウトはマイページの最後のボタン（loginViaNav・logoutViaProfile。
+//   specs/009-design-refresh の research.md R-10、tasks.md T013a）。ヘッダーに出るアプリ内ブラウザの案内は、入口が無くなった（C-030）ので状態から外した
 import type { Page } from "@playwright/test";
 
 import { expect, open, withLocaleParam, type ColorScheme, type Locale } from "../fixtures";
-import { setE2eLogin, waitForHydration } from "./login";
+import { loginViaNav, logoutViaProfile, navLoginLink, navMypageLink, setE2eLogin, waitForHydration } from "./login";
 
 export const F3_TEXTS: Record<
   Locale,
@@ -51,7 +53,6 @@ export type F3State =
   | "profile-invalid"
   | "profile-edit"
   | "in-app-browser"
-  | "in-app-browser-header"
   | "flash-login-success"
   | "flash-logout"
   | "flash-profile-updated";
@@ -67,13 +68,11 @@ function main(page: Page) {
   return page.getByRole("main");
 }
 
-/** トップから「Googleログイン」を押してログインし、ログイン中のヘッダーになる（ログインの成功の知らせが出る）まで待つ */
+/** トップからナビの「ログイン」→ /login のボタンでログインし、ログイン中のナビになる（ログインの成功の知らせが出る）まで待つ */
 async function loginAtTop(page: Page, { locale, colorScheme, googleSub }: Options): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name: SYNTHETIC_NAME[locale] });
   await open(page, "/", { locale, colorScheme });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: F3_TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: F3_TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
   await expect(page.getByRole("status").filter({ hasText: F3_TEXTS[locale].loginSuccess })).toBeVisible();
 }
 
@@ -113,7 +112,7 @@ async function openF3StateInner(page: Page, state: F3State, options: Options): P
     case "header-logged-in": {
       await loginAtTop(page, options);
       await gotoAfterLogin(page, "/", locale);
-      await expect(page.getByRole("banner").getByRole("button", { name: texts.logout })).toBeVisible();
+      await expect(navMypageLink(page, locale)).toBeVisible();
       break;
     }
     case "profile": {
@@ -154,13 +153,6 @@ async function openF3StateInner(page: Page, state: F3State, options: Options): P
       await expect(main(page).locator("[role=status]")).not.toBeEmpty();
       break;
     }
-    case "in-app-browser-header": {
-      await open(page, "/", { locale, colorScheme });
-      await waitForHydration(page);
-      await page.getByRole("banner").getByRole("link", { name: texts.login }).click();
-      await expect(page.getByRole("banner").locator("[role=status]")).not.toBeEmpty();
-      break;
-    }
     case "flash-login-success": {
       await loginAtTop(page, options);
       break;
@@ -168,9 +160,9 @@ async function openF3StateInner(page: Page, state: F3State, options: Options): P
     case "flash-logout": {
       await loginAtTop(page, options);
       await gotoAfterLogin(page, "/", locale);
-      await page.getByRole("banner").getByRole("button", { name: texts.logout }).click();
+      await logoutViaProfile(page);
       await expect(page.getByRole("status").filter({ hasText: texts.loggedOut })).toBeVisible();
-      await expect(page.getByRole("banner").getByRole("link", { name: texts.login })).toBeVisible();
+      await expect(navLoginLink(page, locale)).toBeVisible();
       break;
     }
     case "flash-profile-updated": {

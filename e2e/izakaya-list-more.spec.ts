@@ -16,7 +16,7 @@ import type { Browser, BrowserContext, Page, Request } from "@playwright/test";
 import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
   Locale,
@@ -149,13 +149,11 @@ async function scrollToBottom(page: Page): Promise<string[]> {
   return settledPlaceElements(page);
 }
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」→ /login のボタンから、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 async function loginAsNewUser(page: Page, testInfo: Parameters<typeof uniqueGoogleSub>[0]): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の段階表示利用者" });
   await open(page, "/", { locale: "ja" });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+  await loginViaNav(page, "ja");
 }
 
 // ---- 前提 ---------------------------------------------------------------------------------------

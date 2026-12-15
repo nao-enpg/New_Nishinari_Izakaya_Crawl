@@ -11,7 +11,7 @@ import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
   Locale,
@@ -428,9 +428,7 @@ test.describe("ハートの状態は、近い10件を出して「戻る」でも
   async function openListAsNewUser(page: Page, testInfo: Parameters<typeof uniqueGoogleSub>[0]): Promise<void> {
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のハート利用者" });
     await open(page, "/", { locale: "ja" });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+    await loginViaNav(page, "ja");
     await openList(page);
   }
 

@@ -3,6 +3,8 @@
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
 // - 店名・タグ・座標は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
 // - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
+// - F9（specs/009-design-refresh の FR-018、contracts/screens.md の 10、research.md S-03、tasks.md T022）: 地図を作るときに colorScheme: "DARK" を渡す
+//   （偽物が記録する mapOptions に入る）。読むライブラリは maps・marker のまま（core を読まない）。Map ID・読む回数は今のまま
 import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
@@ -60,7 +62,8 @@ type E2eGoogle = {
   loads: number;
   libraries: string[];
   maps: number;
-  mapOptions: { center: { lat: number; lng: number }; zoom: number; mapId: string | null }[];
+  /** colorScheme は F9 から（地図を作るときに渡した値。偽物が記録する） */
+  mapOptions: { center: { lat: number; lng: number }; zoom: number; mapId: string | null; colorScheme?: string }[];
   markers: { title: string; lat: number; lng: number }[];
 };
 
@@ -137,7 +140,9 @@ test.describe("地図を開く", () => {
     await openMap(page);
     const record = await google(page);
     expect(record.libraries).toEqual(expect.arrayContaining(["maps", "marker"]));
-    expect(record.mapOptions).toEqual([{ center: MAP_CENTER, zoom: MAP_ZOOM, mapId: MAP_ID }]);
+    // 暗い配色は colorScheme で渡す。そのために core を読まない（S-03）
+    expect(record.libraries).not.toContain("core");
+    expect(record.mapOptions).toEqual([{ center: MAP_CENTER, zoom: MAP_ZOOM, mapId: MAP_ID, colorScheme: "DARK" }]);
     expect(record.loads).toBe(1);
     await expectMarkers(page, LISTED_IDS);
     // 座標の無い店・古い座標の店のピンは無い（合成データに、載せている店で有効な座標が無い店がある）

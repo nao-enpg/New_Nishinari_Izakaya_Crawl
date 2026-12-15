@@ -1,59 +1,71 @@
 // 配色のコントラストの自動の検査（specs/001-foundation/spec.md の US1 シナリオ6、FR-005・FR-035、research.md R-13）。
-// F1 の画面を、ライトとダーク × 日本語と英語で開き、axe の color-contrast の違反が無いことを確かめる。
-// F3 の画面（ログインの画面・ログイン中のヘッダー・マイページの表示と編集中・名前の編集の画面）も、同じ検査をする（tasks.md T077。D-019 は白地に白だった）。
+// F9（specs/009-design-refresh の FR-003・FR-017、SC-001、tasks.md T008）から、組は「スマホ（390×844）／パソコン（1280×800）× 日本語／英語 × OS のライト／ダークの設定」。
+// 暗い地だけになるので、OS のライトの設定でも同じ暗い地で違反が 0 であることを確かめる（research.md R-01）。範囲は plan.md の Scale/Scope の全部の画面
+// （トップ・居酒屋の一覧と詳細・旅程表の一覧・詳細・作成・編集・公開・マイページ・名前の編集・ログイン・問い合わせ・規約・プライバシー・エラーページ・404）。
+// F1 の画面を開き、axe の color-contrast の違反が無いことを確かめる。
+// F3 の画面（ログインの画面・ログイン中のナビ・マイページの表示と編集中・名前の編集の画面）も、同じ検査をする（tasks.md T077。D-019 は白地に白だった）。
 // F4 の画面（一覧・詳細・マイページのお気に入り。tasks.md T057）も同じ検査をする。
 // F5 の画面（旅程表一覧・作成〈失敗の知らせ〉・編集・詳細〈持ち主・他人の旅程表・載せていない店の印・並べ替えの失敗の知らせ〉・居酒屋一覧のプルダウン・マイページの旅程表。tasks.md T059）も同じ検査をする。axe が測るのは文字の色だけ（文字でない図形、たとえばハートの塗りや代替の画像のアイコンは測らない）。
 // F8 の居酒屋一覧の段階表示（件数の文とボタン「次の10件を表示」「残りの◯件を表示」が出た状態。最初の10件と、1回押した後の残りの5件。
 // specs/008-izakaya-list-more の research.md R-10、tasks.md T023。C-008 の 4.5:1）も同じ検査をする。状態は e2e/helpers/f8-screens.ts で開く。
 // F7 の画面の下の帯（種類ごと）と、欄の下の理由・残りの文字数の超過の色（specs/007-error-notices の tasks.md T041）も同じ検査をする。
+// フォーカスの輪（F9。docs/design.md の 1・5、research.md R-07）は、Tab で移したリンク・ボタン・入力欄の輪の色と、輪のすぐ外の地の色の比が 3:1 以上であることを、
+// 写真の背景の無い画面（居酒屋の一覧。店名検索の欄を開く）で確かめる（axe は輪を測らない）。
 // 写真の上の文字は axe が判定できない（「要確認」になる）ため、test/node/contrast.test.ts が地の色で確かめる。
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { expect, F1_PAGES, open, test, type Locale } from "./fixtures";
+import { expect, F1_PAGES, open, test, type ColorScheme, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { openF3State, type F3State } from "./helpers/f3-screens";
 import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openF8State, type F8State } from "./helpers/f8-screens";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
-for (const target of F1_PAGES) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`${target.name}（${target.path}）: ${colorScheme}・${locale}`, async ({ page }) => {
-        const response = await open(page, target.path, { locale, colorScheme });
-        expect(response?.status()).toBe(target.status);
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+/** 画面の幅（FR-017・SC-001。スマホ 390×844、パソコン 1280×800） */
+const DEVICES = [
+  { name: "スマホ", viewport: { width: 390, height: 844 } },
+  { name: "パソコン", viewport: { width: 1280, height: 800 } },
+] as const;
+/** OS の配色の設定（どちらでも暗い地で出る） */
+const COLOR_SCHEMES = ["light", "dark"] as const;
+const LOCALES = ["ja", "en"] as const;
+
+/** axe の color-contrast の違反が無いこと */
+async function expectNoContrastViolations(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+  const summary = results.violations.flatMap((violation) =>
+    violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
+  );
+  expect(summary).toEqual([]);
+}
+
+/** F1 の画面（トップ・問い合わせ・規約・プライバシー・404・500） */
+function defineF1Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F1_PAGES) {
+    test(`${target.name}（${target.path}）: ${colorScheme}・${locale}`, async ({ page }) => {
+      const response = await open(page, target.path, { locale, colorScheme });
+      expect(response?.status()).toBe(target.status);
+      await expectNoContrastViolations(page);
+    });
   }
 }
 
 const F3_SCREENS: readonly { name: string; state: F3State }[] = [
   { name: "ログインの画面（/login）", state: "login" },
-  { name: "ログイン中のトップ（ヘッダー）", state: "header-logged-in" },
+  { name: "ログイン中のトップ（ナビ）", state: "header-logged-in" },
   { name: "マイページ（表示）", state: "profile" },
   { name: "マイページ（その場の編集中）", state: "profile-inline-editing" },
   { name: "名前の編集の画面（/profile/edit）", state: "profile-edit" },
 ];
 
-for (const target of F3_SCREENS) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`F3 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
-        await openF3State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+function defineF3Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F3_SCREENS) {
+    test(`F3 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+      await openF3State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+      await expectNoContrastViolations(page);
+    });
   }
 }
 
@@ -74,18 +86,12 @@ const F4_SCREENS: readonly { name: string; state: F4State; photoFallback?: boole
   { name: "マイページのお気に入り（写真の代替の画像）", state: "profile-favorites", photoFallback: true },
 ];
 
-for (const target of F4_SCREENS) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`F4 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
-        await openF4State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo), photoFallback: target.photoFallback });
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+function defineF4Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F4_SCREENS) {
+    test(`F4 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+      await openF4State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo), photoFallback: target.photoFallback });
+      await expectNoContrastViolations(page);
+    });
   }
 }
 
@@ -103,18 +109,12 @@ const F5_SCREENS: readonly { name: string; state: F5State }[] = [
   { name: "マイページの旅程表", state: "profile-plans" },
 ];
 
-for (const target of F5_SCREENS) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`F5 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
-        await openF5State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+function defineF5Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F5_SCREENS) {
+    test(`F5 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+      await openF5State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+      await expectNoContrastViolations(page);
+    });
   }
 }
 
@@ -123,27 +123,21 @@ const F8_SCREENS: readonly { name: string; state: F8State }[] = [
   { name: "居酒屋一覧（1回押した後。件数の文と「残りの5件を表示」）", state: "remaining" },
 ];
 
-for (const target of F8_SCREENS) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`F8 ${target.name}: ${colorScheme}・${locale}`, async ({ page }) => {
-        await openF8State(page, target.state, { locale, colorScheme });
-        // 件数の文とボタンが、axe の測る範囲（画面の要素）に入っていることを先に確かめる
-        await expect(page.getByRole("main").getByRole("status")).toBeVisible();
-        await expect(page.getByTestId("izakaya-list-more")).toBeVisible();
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+function defineF8Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F8_SCREENS) {
+    test(`F8 ${target.name}: ${colorScheme}・${locale}`, async ({ page }) => {
+      await openF8State(page, target.state, { locale, colorScheme });
+      // 件数の文とボタンが、axe の測る範囲（画面の要素）に入っていることを先に確かめる
+      await expect(page.getByRole("main").getByRole("status")).toBeVisible();
+      await expect(page.getByTestId("izakaya-list-more")).toBeVisible();
+      await expectNoContrastViolations(page);
+    });
   }
 }
 
 // ---- F7 の帯と欄の下の理由（specs/007-error-notices の tasks.md T041） -----------------------------
 // 画面の下の帯の色（種類ごと: 失敗〈danger〉・ログインが切れた／現在地〈alert〉・注意〈notice〉）と、欄の下の理由・残りの文字数の超過の色を、
-// ライトとダーク × 日本語と英語で確かめる。写真の上の面（マイページなど）は axe が判定できないので、ここでは白地・黒地の画面（作成の画面）で見る
+// 幅 × OS の配色の設定 × 日本語と英語で確かめる。写真の上の面（マイページなど）は axe が判定できないので、ここでは写真の無い画面（作成の画面）で見る
 
 type F7State = "bar-danger" | "bar-alert" | "bar-notice" | "field-errors";
 
@@ -152,16 +146,14 @@ const F7_TEXTS = {
   en: { login: "Google Login", mypage: "My Page", favorite: "Favorite", nearby: "Show 10 Nearby from Current Location", planName: "Plan Title", planDescription: "Plan Description", create: "Create", down: "Move down" },
 } as const;
 
-async function openF7State(page: Page, state: F7State, options: { locale: Locale; colorScheme: "light" | "dark"; googleSub: string; baseURL: string }): Promise<void> {
+async function openF7State(page: Page, state: F7State, options: { locale: Locale; colorScheme: ColorScheme; googleSub: string; baseURL: string }): Promise<void> {
   const { locale, colorScheme } = options;
   const t = F7_TEXTS[locale];
   const main = page.getByRole("main");
   const login = async () => {
     await setE2eLogin(page, { result: "success", googleSub: options.googleSub, name: "合成のコントラストの確かめ" });
     await open(page, "/", { locale, colorScheme });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: t.login }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: t.mypage })).toBeVisible();
+    await loginViaNav(page, locale);
   };
   switch (state) {
     case "bar-danger": {
@@ -236,17 +228,160 @@ const F7_SCREENS: readonly { name: string; state: F7State }[] = [
   { name: "欄の下の理由と残りの文字数の超過（作成の画面）", state: "field-errors" },
 ];
 
-for (const target of F7_SCREENS) {
-  for (const colorScheme of ["light", "dark"] as const) {
-    for (const locale of ["ja", "en"] as const) {
-      test(`F7 ${target.name}: ${colorScheme}・${locale}`, async ({ page, baseURL }, testInfo) => {
-        await openF7State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo), baseURL: baseURL! });
-        const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-        const summary = results.violations.flatMap((violation) =>
-          violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`),
-        );
-        expect(summary).toEqual([]);
-      });
-    }
+function defineF7Tests(colorScheme: ColorScheme, locale: Locale): void {
+  for (const target of F7_SCREENS) {
+    test(`F7 ${target.name}: ${colorScheme}・${locale}`, async ({ page, baseURL }, testInfo) => {
+      await openF7State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo), baseURL: baseURL! });
+      await expectNoContrastViolations(page);
+    });
   }
+}
+
+
+// ---- フォーカスの輪（F9。docs/design.md の 1・5、research.md R-07、FR-003） -----------------------------
+// Tab で移した部品（リンク・ボタン・入力欄）の輪の色（outline か、広がりのある box-shadow。半透明なら地に重ねた色）と、
+// 輪のすぐ外の地の色（親から上へ、背景の色を重ねた色）の比を測る。輪のどれか1つが 3:1 以上であること。
+// Google の部品（名前に - を含む要素）は Google の見た目なので測らない。写真の背景のある画面は地の色が決まらないので、写真の無い居酒屋の一覧で測る
+
+type FocusKind = "link" | "button" | "input";
+interface FocusMeasure {
+  kind: FocusKind | null;
+  /** 測った要素の短い名前（失敗の文に出す。タグ・役割・文字の初め） */
+  label: string;
+  /** 輪の候補ごとの比（輪が無ければ空） */
+  ratios: number[];
+}
+
+/** 今フォーカスのある要素の輪を測る（ページの中で計算する） */
+async function measureFocusRing(page: Page): Promise<FocusMeasure | null> {
+  return page.evaluate(() => {
+    const element = document.activeElement as HTMLElement | null;
+    if (element === null || element === document.body || element === document.documentElement) return null;
+    if (element.tagName.includes("-")) return null;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    /** CSS の色（rgb・oklch・color-mix なども）を、sRGB の 0〜255 と不透明度 0〜1 にする */
+    const toRgba = (css: string): [number, number, number, number] => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = "rgba(0, 0, 0, 0)";
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a! / 255];
+    };
+    const over = (top: [number, number, number, number], bottom: [number, number, number]): [number, number, number] => [
+      top[0] * top[3] + bottom[0] * (1 - top[3]),
+      top[1] * top[3] + bottom[1] * (1 - top[3]),
+      top[2] * top[3] + bottom[2] * (1 - top[3]),
+    ];
+    const luminance = ([r, g, b]: [number, number, number]) => {
+      const channel = (v: number) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const ratio = (a: [number, number, number], b: [number, number, number]) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+      return (hi + 0.05) / (lo + 0.05);
+    };
+
+    // 輪のすぐ外の地: 親から上へ、背景の色を集め、上の層から重ねる（不透明になったところで止める。どこにも無ければ白）
+    const layers: [number, number, number, number][] = [];
+    for (let node = element.parentElement; node !== null; node = node.parentElement) {
+      const color = toRgba(getComputedStyle(node).backgroundColor);
+      if (color[3] > 0) layers.push(color);
+      if (color[3] >= 1) break;
+    }
+    let background: [number, number, number] = [255, 255, 255];
+    for (const layer of layers.reverse()) background = over(layer, background);
+
+    // 輪の候補: 見える outline と、外側に広がる box-shadow（inset でなく、広がり > 0）
+    const style = getComputedStyle(element);
+    const candidates: string[] = [];
+    if (style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 1) candidates.push(style.outlineColor);
+    const shadows: string[] = [];
+    let depth = 0;
+    let current = "";
+    for (const ch of style.boxShadow === "none" ? "" : style.boxShadow) {
+      if (ch === "(") depth += 1;
+      if (ch === ")") depth -= 1;
+      if (ch === "," && depth === 0) {
+        shadows.push(current.trim());
+        current = "";
+      } else current += ch;
+    }
+    if (current.trim() !== "") shadows.push(current.trim());
+    for (const shadow of shadows) {
+      if (/\binset\b/.test(shadow)) continue;
+      const color = shadow.match(/(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*(?:\([^()]*\)[^()]*)*\)|#[0-9a-fA-F]{3,8}/)?.[0];
+      if (color === undefined) continue;
+      const lengths = shadow.replace(color, "").match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
+      const spread = lengths[3] ?? 0;
+      if (spread > 0) candidates.push(color);
+    }
+    const ratios = candidates
+      .map(toRgba)
+      .filter((color) => color[3] > 0)
+      .map((color) => ratio(over(color, background), background));
+
+    const tag = element.tagName.toLowerCase();
+    const type = (element.getAttribute("type") ?? "").toLowerCase();
+    let kind: "link" | "button" | "input" | null = null;
+    if (tag === "a" && element.hasAttribute("href")) kind = "link";
+    else if (tag === "button" || tag === "summary" || (tag === "input" && ["submit", "button", "reset"].includes(type))) kind = "button";
+    else if (tag === "textarea" || tag === "select" || (tag === "input" && !["hidden", "checkbox", "radio", "submit", "button", "reset"].includes(type))) kind = "input";
+    const text = (element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 20);
+    return { kind, label: `${tag}${type === "" ? "" : `[${type}]`} ${text}`, ratios };
+  });
+}
+
+/** 居酒屋の一覧で店名検索の欄を開き、Tab で部品を移りながら輪を測る。リンク・ボタン・入力欄をそれぞれ1つ以上測り、どれも 3:1 以上 */
+function defineFocusRingTests(colorScheme: ColorScheme, locale: Locale): void {
+  test(`フォーカスの輪（居酒屋の一覧。Tab で移したリンク・ボタン・入力欄）が 3:1 以上: ${colorScheme}・${locale}`, async ({ page }) => {
+    await open(page, "/izakayas", { locale, colorScheme });
+    await waitForHydration(page);
+    // 店名検索の欄を開く（入力欄に Tab で移れるように）。押した後のフォーカスは欄の見出し（summary）で、次の Tab から入力欄へ移る
+    const nameSearch = page.getByTestId("name-search");
+    await nameSearch.locator("summary").click();
+    await expect(nameSearch).toHaveAttribute("open", "");
+
+    const measured: FocusMeasure[] = [];
+    for (let i = 0; i < 40; i += 1) {
+      await page.keyboard.press("Tab");
+      const result = await measureFocusRing(page);
+      if (result !== null && result.kind !== null) measured.push(result);
+      const kinds = new Set(measured.map((m) => m.kind));
+      if (kinds.size === 3 && measured.length >= 8) break;
+    }
+
+    for (const kind of ["link", "button", "input"] as const) {
+      expect(measured.filter((m) => m.kind === kind).length, `Tab で移った ${kind} が無い`).toBeGreaterThan(0);
+    }
+    const failures = measured
+      .filter((m) => m.ratios.length === 0 || Math.max(...m.ratios) < 3)
+      .map((m) => `${m.label}: ${m.ratios.length === 0 ? "輪が無い" : `比 ${Math.max(...m.ratios).toFixed(2)}`}`);
+    expect(failures).toEqual([]);
+  });
+}
+
+// 幅 × OS の配色の設定 × 言語の組で、全部の検査を回す（FR-017、SC-001）
+for (const device of DEVICES) {
+  test.describe(`${device.name}（${device.viewport.width}×${device.viewport.height}）`, () => {
+    test.use({ viewport: device.viewport });
+    for (const colorScheme of COLOR_SCHEMES) {
+      for (const locale of LOCALES) {
+        defineF1Tests(colorScheme, locale);
+        defineF3Tests(colorScheme, locale);
+        defineF4Tests(colorScheme, locale);
+        defineF5Tests(colorScheme, locale);
+        defineF8Tests(colorScheme, locale);
+        defineF7Tests(colorScheme, locale);
+        defineFocusRingTests(colorScheme, locale);
+      }
+    }
+  });
 }

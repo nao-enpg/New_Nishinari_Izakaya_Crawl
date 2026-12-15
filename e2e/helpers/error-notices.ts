@@ -7,7 +7,7 @@
 import type { Locator, Page, Route } from "@playwright/test";
 
 import { expect, open, type Locale } from "../fixtures";
-import { setE2eLogin, waitForHydration } from "./login";
+import { loginViaNav, setE2eLogin, waitForHydration } from "./login";
 
 export type ErrorNoticeTexts = {
   login: string;
@@ -107,13 +107,11 @@ export const ERROR_NOTICE_TEXTS: Record<Locale, ErrorNoticeTexts> = {
 
 export const main = (page: Page) => page.getByRole("main");
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」→ /login のボタンで、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 export async function loginAs(page: Page, locale: Locale, googleSub: string, name = "合成の誤りの確かめ"): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: ERROR_NOTICE_TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: ERROR_NOTICE_TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** 欄の aria-describedby の id が指す要素の文（並びのまま） */

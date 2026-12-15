@@ -121,7 +121,7 @@ const F3_SCENES: readonly F3Scene[] = [
   { slug: "header-logged-in", state: "header-logged-in", desktop: true },
   { slug: "login", state: "login", desktop: false },
   { slug: "in-app-browser", state: "in-app-browser", desktop: false, userAgent: IN_APP_USER_AGENT },
-  { slug: "in-app-browser-header", state: "in-app-browser-header", desktop: false, userAgent: IN_APP_USER_AGENT },
+  // ヘッダーに出るアプリ内ブラウザの案内（in-app-browser-header）は、F9 で入口が無くなった（C-030、specs/009-design-refresh の tasks.md T013a）ので撮らない
   { slug: "profile", state: "profile", desktop: true },
   { slug: "profile-inline-editing", state: "profile-inline-editing", desktop: false },
   { slug: "profile-invalid", state: "profile-invalid", desktop: false },

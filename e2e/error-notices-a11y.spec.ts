@@ -32,7 +32,7 @@ import {
   US2_TEXTS,
   waitForActionRoute,
 } from "./helpers/error-notices";
-import { reloadedBy, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginPageButton, navLoginLink, reloadedBy, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const NAME_50 = "あ".repeat(50);
@@ -121,10 +121,14 @@ const A11Y_CASES: A11yCase[] = [
     operation: "Google ログイン",
     failure: "通信の失敗（Google から戻った結果が network_error）",
     run: async ({ page, locale }) => {
+      // F9 から、ナビの「ログイン」で /login へ移り、/login のボタンで始める（tasks.md T013a）
       await setE2eLogin(page, { result: "network_error" });
       await open(page, "/contact", { locale });
       await waitForHydration(page);
-      const login = page.getByRole("banner").getByRole("link", { name: ERROR_NOTICE_TEXTS[locale].login });
+      await navLoginLink(page, locale).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/contact?locale=${locale}`);
+      await waitForHydration(page);
+      const login = loginPageButton(page, locale);
       await reloadedBy(page, () => login.click());
       return { kind: "bar", type: "danger", text: ACTION_NOTICE_TEXTS[locale].network, login: false, focus: { kind: "none" } };
     },
