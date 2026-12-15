@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -44,11 +44,23 @@
 // F7 の分だけを F7 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/007-error-notices/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f7
 //
+// F9（見た目の作り直し。specs/009-design-refresh の research.md S-05、tasks.md T038）の撮影は、テストの名前に `@f9` を付けて分けてある。
+// F9 から暗い配色だけ（ライトの配色が無い。憲法 1.1.0 の関門2）なので、配色で分けず、スマホ（390×844、DPR 2、ページ全体）とパソコン（1280×800、画面の上の部分）× 日本語／英語で撮る。
+// 合成データ（pnpm db:reset の後）と偽の Google で撮る。写真の部品（Places UI Kit）は F6 と同じく偽の姿（子の要素の名前が分かる形）で撮れる。本物の写真と帰属は staging で見る。
+// 状態は e2e/helpers/f9-screens.ts（openF9State）で開く: トップ・居酒屋一覧・居酒屋の詳細・ログイン（紹介の1枚目）は未ログイン、旅程表の一覧とマイページは合成のユーザー1（読むだけ）。
+// 名前は `<state>-<sp|pc>-<ja|en>.jpg`（state は top・izakayas・izakaya・login・plans・profile）。
+// あわせて spec の Edge Cases の2枚: スマホの幅で拡大 200% 相当（viewport 195×422、DPR 4）のログインの画面 `login-sp-ja-zoom200.jpg`（ナビとログインのボタンが押せる位置にあることも確かめる）と、
+// 長い店名（合成）が見出しの書体で折り返す詳細の画面 `izakaya-sp-ja-long-name.jpg`（合成データに長い店名が無いので、撮影の中で見出しの文字だけを替える。DB と偽の Google の応答は替えない）。
+// F9 の分だけを F9 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/009-design-refresh/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f9
+//
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+
+import type { Page } from "@playwright/test";
 
 import { expect, open, test, type ColorScheme, type Locale } from "./fixtures";
 import { openF3State, type F3State } from "./helpers/f3-screens";
@@ -56,7 +68,8 @@ import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openF7State, type F7State } from "./helpers/f7-screens";
 import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
-import { uniqueGoogleSub } from "./helpers/login";
+import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
+import { loginPageButton, navLoginLink, uniqueGoogleSub } from "./helpers/login";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -394,3 +407,69 @@ for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICE
     });
   }
 }
+
+// ---- F9（@f9）----
+
+/** F9 の撮影の名前の中の、端末の呼び方（F8 と同じ） */
+const F9_DEVICE_NAMES = F8_DEVICE_NAMES;
+
+const F9_STATES: readonly F9State[] = ["top", "izakayas", "izakaya", "login", "plans", "profile"];
+
+/** 撮る前のそろえ: 動き出した後の通信が止み、フォントが届くのを待つ（Google Fonts は本物に届ける。届かなければ端末のフォントで撮れる） */
+async function settleF9(page: Page): Promise<void> {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const state of F9_STATES) {
+    test.describe(`${device} f9 ${state}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `${state}-${F9_DEVICE_NAMES[device]}-${locale}.jpg`;
+        test(`${name} @f9`, async ({ page }) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF9State(page, state, locale);
+          await settleF9(page);
+          await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: settings.fullPage });
+        });
+      }
+    });
+  }
+}
+
+// spec の Edge Cases（tasks.md T038 の最後の文）: 拡大 200%（スマホの幅）のログインの画面。
+// 幅 390px の端末でブラウザの拡大を 200% にしたときと同じ CSS の幅（195px）と、同じ画素の細かさ（DPR 2 × 2 = 4）で開く
+test.describe("phone f9 login zoom200", () => {
+  test.use({ viewport: { width: 195, height: 422 }, deviceScaleFactor: 4 });
+
+  const name = "login-sp-ja-zoom200.jpg";
+  test(`${name} @f9`, async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF9State(page, "login", "ja");
+    await settleF9(page);
+    // ナビの「ログイン」と、ログインの画面のボタンが、見えていて、ほかの要素（下のナビなど）に覆われずに押せる（trial は押す手前の確かめだけで、押さない）
+    await expect(navLoginLink(page, "ja")).toBeVisible();
+    await navLoginLink(page, "ja").click({ trial: true });
+    await expect(loginPageButton(page, "ja")).toBeEnabled();
+    await loginPageButton(page, "ja").click({ trial: true });
+    // 確かめでスクロールした位置を先頭に戻してから、ページ全体を撮る
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: true });
+  });
+});
+
+// spec の Edge Cases: 長い店名（合成）が、詳細の見出しの書体で折り返す（スマホの幅。合成データに無いので、撮影の中で見出しの文字だけを替える）
+test.describe("phone f9 izakaya long name", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  const name = "izakaya-sp-ja-long-name.jpg";
+  test(`${name} @f9`, async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF9State(page, "izakaya", "ja");
+    await settleF9(page);
+    await replaceShopNameWithLong(page);
+    await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: true });
+  });
+});
