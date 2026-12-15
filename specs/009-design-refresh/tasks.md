@@ -128,9 +128,9 @@ description: "Task list for F9 デザイン刷新"
 
 ### Implementation for User Story 1
 
-- [ ] T009 [P] [US1] shadcn/ui の部品の見た目 `app/components/ui/button.tsx`・`card.tsx`・`input.tsx`・`textarea.tsx`・`label.tsx`・`alert.tsx`（`docs/design.md` の 5、FR-002）: ボタンの主・副・危険、カードの地と枠、入力欄の `--input-surface` と丸い角、フォーカスの輪（R-07。今の `ring-ring/50`・`outline-ring/50` を2色の輪に替える）。光は操作したところだけ（R-06）。
-- [ ] T010 [P] [US1] フラッシュと帯の知らせの色 `app/components/flash-message.tsx`・`flash-area.tsx`・`action-notice-bar.tsx`・`field-error.tsx`（暗い地の4種類。振る舞いと文言は今のまま）。
-- [ ] T011 [US1] 写真の背景の画面の上の枠 `app/components/photo-background.tsx`（暗い地。写真は今のまま。contracts/screens.md の 9）。T007・T008 のうち、この Phase の画面の分が通ることを確かめる（ほかは US2〜US4 で通す）。
+- [X] T009 [P] [US1] shadcn/ui の部品の見た目 `app/components/ui/button.tsx`・`card.tsx`・`input.tsx`・`textarea.tsx`・`label.tsx`・`alert.tsx`（`docs/design.md` の 5、FR-002）: ボタンの主・副・危険、カードの地と枠、入力欄の `--input-surface` と丸い角、フォーカスの輪（R-07。今の `ring-ring/50`・`outline-ring/50` を2色の輪に替える）。光は操作したところだけ（R-06）。
+- [X] T010 [P] [US1] フラッシュと帯の知らせの色 `app/components/flash-message.tsx`・`flash-area.tsx`・`action-notice-bar.tsx`・`field-error.tsx`（暗い地の4種類。振る舞いと文言は今のまま）。
+- [X] T011 [US1] 写真の背景の画面の上の枠 `app/components/photo-background.tsx`（暗い地。写真は今のまま。contracts/screens.md の 9）。T007・T008 のうち、この Phase の画面の分が通ることを確かめる（ほかは US2〜US4 で通す）。
 
 **Checkpoint**: 形は今のままで、色・書体・部品が新しい決まりになる。
 
@@ -336,4 +336,5 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
 - tasks に無かった判断:
   - トップの入口のカードは「アイコン・名前・説明」（contracts/screens.md の 3）なので、ビールと乾杯の写真を確かめるのをやめ、カードのフォーカスの輪は写真の上の輪ではなく `--ring` の2色の輪（R-07）を確かめる形にした。
   - ログアウトがマイページへ移るので、`auth.spec.ts` の「戻る」の確かめは、マイページへ戻り `/login` へ送られる形にした。Google のロゴの `alt=""` の確かめは `/login` のボタンへ移した。
+- T011 の補い（2026-12-15、実装のとき）: 写真の上の枠（`bg-photo-scrim`。問い合わせ・ログイン・マイページ・名前の編集）は既に暗い半透明の地で、`--photo-scrim` は design.md の 1 で「今の値のまま」。T011 では写真の層に暗い地を足すだけにし、枠の角・影などの見た目の直しは、ログインを T030、ほかを T033 でする。
 - 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。

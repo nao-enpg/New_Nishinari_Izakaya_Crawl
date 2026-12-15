@@ -15,6 +15,7 @@
   --font-heading: "RocknRoll One", var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-input-surface: var(--input-surface);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -25,6 +26,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -60,7 +62,11 @@
  */
 :root {
   color-scheme: dark;
-  --radius: 0.625rem;
+  /*
+   * 角の丸みの基準（docs/design.md の 4）。ボタン・入力欄の 12px（rounded-lg）にする。
+   * カードの 20px は部品（app/components/ui/card.tsx）に直に書く（この基準の倍率では 20px にならないため）
+   */
+  --radius: 0.75rem;
   /* 地・カード・入力欄の地 */
   --background: #07091a;
   --card: #0b0f24;
@@ -144,7 +150,18 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /*
+   * フォーカスの輪（docs/design.md の 1・2・5、research.md R-06・R-07）: シアン（--ring）の 2px の輪と、地の色の 2px の隙間
+   * （outline-offset の隙間には、部品のすぐ外の地の色が見える）。輪に弱い光（--glow-soft）を足す。
+   * 今までの半透明の輪（outline-ring/50・ring-ring/50）は地の上で 3:1 ぎりぎりなので使わない。
+   * 写真の上の輪（--photo-focus。トップのカード）は、部品の側の class（utilities の層）がこれより優先する
+   */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    box-shadow: var(--glow-soft);
   }
   html {
     @apply font-sans;

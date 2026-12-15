@@ -3,6 +3,7 @@
 // - 位置: position: fixed で画面の下。幅は本文と同じ（max-w-6xl）で、左右と下に余白。iPhone の下の端は env(safe-area-inset-bottom) を足す
 // - 中身（左から）: 種類の印・読み上げだけの種類の名前・文（ここにだけ role を付ける）、［ログインの画面へのリンク］、閉じるボタン（44×44 px）
 //   色・印・役割は FlashMessage と同じ（danger・alert は role="alert"、success・notice は role="status"）。フォーカスは動かさない
+// - 色（F9。docs/design.md の 1・4、tasks.md T010）: FlashMessage と同じ暗い地の4種類（--flash-*）。角 12px。影は付けない（暗い地では効かない）
 // - 知らせごとに key（番号）を替えて出し直す（同じ文が続いても読み上げ直す）
 // - 読み上げの場所（T056 のレビューで直した）: role="status" は中身ごと差し込むと読み上げられないことがあるので、中身の空の role="status" の要素を
 //   いつも置いておき（知らせが無いときも。場所を取らない）、中身だけを入れ替える。role="alert" は差し込みで読み上げられるので、知らせのときだけ置く。
@@ -96,7 +97,7 @@ export function ActionNoticeBar() {
         data-testid={notice !== null ? "action-notice" : undefined}
         className={cn("fixed inset-x-0 bottom-0 z-50", notice !== null ? "px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "pointer-events-none")}
       >
-        <div className={cn(style !== null && "mx-auto flex max-w-6xl items-center gap-2 rounded-lg border py-1 pr-1 pl-4 text-sm shadow-lg", style?.className)}>
+        <div className={cn(style !== null && "mx-auto flex max-w-6xl items-center gap-2 rounded-lg border py-1 pr-1 pl-4 text-sm", style?.className)}>
           {/* role="status" の場所（いつも置く。中身だけを入れ替える）。空の間は場所を取らない（absolute。display: none にはしない） */}
           <p role="status" className={style?.role === "status" ? textClassName : "absolute"}>
             {style?.role === "status" && content}
