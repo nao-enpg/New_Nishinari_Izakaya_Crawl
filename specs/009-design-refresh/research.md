@@ -30,7 +30,7 @@
 - **Decision（おすすめ）**: 今の Map ID はそのままにし、Google Cloud の「地図のスタイル」でダーク用のスタイルを作って同じ Map ID に付ける（Nao の作業）。コードは地図を作るときに `colorScheme: ColorScheme.DARK` を渡す（`core` のライブラリから読む）。
 - **Rationale**: 1つの Map ID には、ライト用とダーク用のスタイルを1つずつ付けられる（Google のスタイルの説明）。`colorScheme` は地図を作るときにだけ効く。Map ID が替わらないので、wrangler の `MAPS_MAP_ID` と環境ごとの値は変えない。読み込む回数（地図を開いたときだけ）と Map loads の数は今のまま。
 - **Alternatives considered**: ダーク用の Map ID を別に作る（vars が増え、staging と本番で2つずつ管理する）。JSON のスタイルをコードに埋め込む（Map ID と一緒には使えず、ベクターの地図とピンの部品で使えない）。
-- まだ確かめていないこと: スタイルを付けたことで費用が増えないか（Google の料金の説明で確かめる）。staging でダークの見た目になるか（マージの後）。
+- 費用（2026-12-15 に Google の説明を読んだ）: Maps JavaScript API の料金の説明では、地図は読み込むたびに Dynamic Maps の SKU で数える。Map ID とスタイルの説明にも、ウェブの地図でスタイルに別の料金があるとは書かれていない。地図を読む回数は変わらないので、Map loads の数と日次のクォータ（320）は今のまま。まだ確かめていないこと: 実際の請求に別の行が出ないか（マージの後、staging の請求の画面で Nao が見る。quickstart の 6）。staging でダークの見た目になるか（マージの後）。
 
 ## S-04 ログインの画面の紹介のスライド
 

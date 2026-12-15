@@ -1,0 +1,311 @@
+---
+
+description: "Task list for F9 デザイン刷新"
+---
+
+# Tasks: デザイン刷新（F9）
+
+**Input**: Design documents from `specs/009-design-refresh/`
+
+**Prerequisites**: plan.md, spec.md, research.md（S-01〜S-05、R-01〜R-10）, data-model.md, contracts/screens.md, quickstart.md, `docs/design.md`
+
+**Tests**: 憲法 VI と spec の FR-017 がテストを求めている。決まり（ナビの項目の選び方、配色の組のコントラスト）の単体テストと、各ユーザーストーリーの E2E（合成データ。Google への通信は差し替える）を実装の前に書き、失敗することを確かめる。D1 の文は変えないので、D1 の結合テストは足さない。
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+> **始める条件（憲法の関門1）**
+>
+> - **済み**:
+>   - ブランチ `feat/f9-design-refresh` の push と、下書きの PR #44（2026-12-14 Nao が許可）。
+>   - 見出しの書体（S-02）は RocknRoll One（2026-12-15 Nao が候補 A〜O から選んだ）。
+> - **まだ**:
+>   - plan の独立したレビュー、tasks の独立したレビュー、`/speckit-analyze`（CRITICAL 0・HIGH 0 まで）。
+>   - plan の選択 S-01・S-03〜S-05 の Nao の承認（PR #44 の本文）。
+>   - `checklists/review.md` の Nao の判定。
+>
+> **共通の決まり**
+>
+> - 依存を足さない（アイコンは今ある `lucide-react`。スライドはライブラリを使わない。S-04）。必要が出たら、止めて報告する。shadcn/ui の部品も足さない（今ある部品の見た目を替える）。
+> - 作業環境の外でする作業（Nao の承認・実機・Google Cloud の設定、CI の実行）は、説明の頭に「（Nao）」「（CI）」と書いた。そこで止まり、頼むことを Nao に伝える。CI を手で動かす前は、Nao に聞く。
+> - push の前に、次を流す（CLAUDE.md）。
+>   - `pnpm exec prisma generate`
+>   - `node scripts/check-migrations.ts`（F9 はマイグレーションを足さない）
+>   - `pnpm check:forbidden`
+>   - `pnpm typecheck`
+>   - `pnpm test`・`pnpm test:scripts`
+>   - `CLOUDFLARE_ENV=production pnpm build` と `node scripts/check-build-artifacts.ts`
+> - E2E は、その Phase で足した・直した spec のファイルだけを流す（例: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e e2e/bottom-nav.spec.ts`）。全部を流すのは T040。
+>   - E2E の前に `pnpm db:reset` で手元の D1 を作り直す。
+>   - Chromium を取れない環境では、E2E を流さず、回避もしない。GitHub Actions の CI に任せる（その前に Nao に聞く）。
+>   - E2E は `maps.googleapis.com` への要求を止め、起きたら失敗にする（F4 の contracts/google.md）。
+> - loader・action・D1 の文・URL・`return_to` の確かめ（`app/lib/auth/return-to.ts`）を変えない。
+> - 既にある E2E は、確かめる中身を弱めない（SC-005）。セレクタを替えるときは、役割と名前（`getByRole`）で引き直し、確かめる文と数は変えない。
+> - 写真の部品（Places UI Kit）は、部品が許す変数と帰属の色だけを替える。上に重ねない、リンクで包まない、最初の画面で作る数を増やさない（FR-013・FR-014）。
+> - テスト・スクリーンショット・紹介の絵は合成データと架空の店名だけを使う。実データの値（店名・place_id・API キー）は、コード・テスト・コミット・PR に書かない。
+> - 関数・部品・変数の名前は、data-model.md とこの文書に書いた名前のとおりにする（Phase ごとに別のサブエージェントが作るため）。変える必要が出たら、止めて報告する。
+> - 辞書のキーは、使う Phase で足す（`test/i18n.test.ts` の「使われていない訳語が無い」のため）。文言は案で、関門2で Nao が承認する（T043）。
+> - 本文とコメントは日本語で書き、「表」と言わず「テーブル」と言う。
+> - マージ済みの spec（`specs/001-*`〜`specs/008-*`）と、その撮影の画像は直さない（flow-forward）。
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- Include exact file paths in descriptions
+
+## Path Conventions
+
+- 1つのプロジェクト（plan.md の Project Structure）。
+  - 配色・書体: `app/app.css`、`app/root.tsx`
+  - 部品: `app/components/`（新しい: `bottom-nav.tsx`・`login-intro.tsx`）、`app/components/ui/`
+  - 決まり: `app/lib/nav-items.ts`（新しい）
+  - 画面: `app/routes/`、文言: `app/i18n/ja.ts`・`app/i18n/en.ts`
+- テストの置き場所:
+  - workerd 上のテスト: `test/`、Node 上のテスト: `test/node/`
+  - E2E: `e2e/`（共通の部品は `e2e/helpers/`）
+
+## ログインへの入口の洗い出し（contracts/screens.md の 7。2026-12-15）
+
+| 入口 | 場所 | 今 | F9 の後 |
+| --- | --- | --- | --- |
+| ヘッダーの「Googleログイン」 | `app/components/site-header.tsx`（`LoginButton`） | JavaScript があるとその場で Google のログインを始める。無いと `/login?locale&return_to=今の画面` | ヘッダーから消し、ナビの「ログイン」（`/login?locale&return_to=今の画面` へのふつうのリンク）にする |
+| 「旅程表を作成(Googleログイン)」 | `app/routes/plans.tsx`（`LoginStartButton`、戻り先 `/plans/new`） | JavaScript があるとその場で始める | `/login?locale&return_to=/plans/new` へのふつうのリンク |
+| 帯の知らせのログインのリンク（F7） | `app/components/action-notice-bar.tsx` | `/login?locale&return_to=今の画面` へのリンク | 今のまま |
+| 要ログインの画面・操作の誘導 | `app/lib/auth/require-user.server.ts`（302） | `/login?locale&return_to=戻り先` | 今のまま |
+| 旧 URL `/oauth/google` | `app/routes/oauth-google.tsx`（302） | `/login?locale` | 今のまま |
+| ログインの画面のボタン | `app/routes/login.tsx`（`LoginPageButton`） | その場で Google のログインを始める | 今のまま（紹介の下に置く。T026） |
+
+- その場で始める入口は上の2つだけ。どちらも `/login` へのリンクにし、Google のログインを始めるのは `/login` のボタンだけにする（FR-020、research.md R-04）。
+- アプリ内ブラウザの案内（`app/components/in-app-browser-notice.tsx`）の `placement: header` は、ヘッダーのボタンが無くなるので使わなくなる。`/login` の画面の案内は今のまま（T027）。
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: 始める前の検査が通ることを確かめる。
+
+- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/009-design-refresh"}` であることを確かめ、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が main のまま通ることを確かめる（通らなければ止めて報告する）。
+
+---
+
+## Phase 2: Foundational（Blocking Prerequisites）
+
+**Purpose**: 配色の変数・書体・暗い地の設定と、ナビの項目の決まり（data-model.md の 1・2）。どの画面もこれを使う。
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+### テスト（先に書き、失敗することを確かめる）
+
+- [ ] T002 [P] 配色のテストを直す `test/node/contrast.test.ts`（FR-003、data-model.md の 1）: `docs/design.md` の 1 のテーブルの「比」の列の組を全部確かめる（文字は 4.5:1、操作の部品の枠とフォーカスの輪は 3:1。飾りの線は確かめない）。値は `app/app.css` の `:root` から読む（今のテストの読み方のまま）。ライトの組と `prefers-color-scheme` の分岐を確かめるテストは消す（R-01）。
+- [ ] T003 [P] ナビの項目の単体テスト `test/nav-items.test.ts`（新しい。FR-006・FR-007、data-model.md の 2）:
+  - 未ログインとログイン中で4つ目が「ログイン」（`/login?return_to=…`）と「マイページ」（`/profile`）に替わる。
+  - 今いる項目: `/`、`/izakayas`、`/izakayas/12`、`/plans`、`/plans/new`、`/plans/3/edit`、`/profile`、`/profile/edit`、`/login`。規約・プライバシー・問い合わせ・エラーの画面ではどれも今いるとしない。
+  - `return_to` は今の道とクエリ（言語の指定を除く）。`/login` にいるときは付けない。`return_to` の確かめ（`app/lib/auth/return-to.ts`）が受け付けない値は付けない。
+
+### 実装
+
+- [ ] T004 配色と光の変数 `app/app.css`（data-model.md の 1、`docs/design.md` の 1・2）: `:root` に値を1組だけ置き、`@media (prefers-color-scheme: dark)` の分岐と `@custom-variant dark` を消す（R-01）。今ある `dark:` の class（`app/components/ui/button.tsx`・`input.tsx`・`textarea.tsx`・`app/components/profile-name-form.tsx`・`add-to-plan-form.tsx`・`app/routes/contact.tsx` の10か所）は、暗い側の値をふつうの class に移して `dark:` を消す（残すと OS のライトの設定で効かなくなる）。`color-scheme: dark`。今の変数の名前は残して値を替え、`--input-surface`・`--primary-strong`・`--accent-neon`・`--glow-soft`・`--glow`・`--nav-height` を足す。`@theme` の `--font-heading` を `"RocknRoll One", var(--font-sans)` にし、見出しの決まり（`font-weight: 400`・`font-synthesis: none`、長い名前は折り返す）を足す。動きを減らす設定で光の動きと滑らかなスクロールを止める（FR-005）。T002 が通ることを確かめる。
+- [ ] T005 `app/root.tsx`（FR-001・FR-004、contracts/screens.md の 1）: `<meta name="color-scheme" content="dark">` と `<meta name="theme-color" content="#07091a">`（ライトとダークの2つの `theme-color` があれば1つにする）。Google Fonts の読み込みの URL に `family=RocknRoll+One` を足す（描画を止めない今の読み方のまま。`<noscript>` も）。CSP は変えない（`test/csp-entry.test.tsx` が通るまま）。
+- [ ] T006 ナビの項目の決まり `app/lib/nav-items.ts`（新しい。`navItems`。data-model.md の 2）。T003 が通ることを確かめる。
+
+**Checkpoint**: 全部の画面が暗い地と新しい配色で出る（形はまだ今のまま）。既にある単体テストが通る。
+
+---
+
+## Phase 3: User Story 1 - どの画面も、落ち着いたネオン風の暗い見た目で読みやすい (Priority: P1) 🎯 MVP
+
+**Goal**: 部品（ボタン・カード・入力欄・フラッシュ・帯の知らせ・フォーカスの輪）が `docs/design.md` の決まりで出る。OS のライトの設定でも暗い。
+
+**Independent Test**: spec の US1 の Independent Test。
+
+### Tests for User Story 1（先に書き、失敗することを確かめる）
+
+- [ ] T007 [US1] E2E `e2e/dark-theme.spec.ts`（新しい。FR-001・FR-005、SC-002）: `colorScheme: "light"` と `"dark"` の両方で、トップ・一覧・ログイン・旅程表の一覧・マイページの `<html>` の地の色が同じ暗い色で、`color-scheme` が `dark`。`reducedMotion: "reduce"` のとき、光の動き（`animation`・`transition` の長さ）が 0。
+- [ ] T008 [US1] `e2e/contrast.spec.ts` を直す（FR-003、SC-001）: ライト／ダークの組を、スマホ（390×844）／パソコン（1280×800）× 日本語／英語の組に替え（どれも OS のライトの設定で開く。暗い地で出ることは T007 が OS のライトとダークの両方で確かめる。R-01）、範囲に入る全部の画面（spec の Clarifications の画面の一覧）で、自動の検査（axe の色のコントラスト）の違反が 0。フォーカスの輪（Tab で移したリンク・ボタン・入力欄）の 3:1 も確かめる。
+
+### Implementation for User Story 1
+
+- [ ] T009 [P] [US1] shadcn/ui の部品の見た目 `app/components/ui/button.tsx`・`card.tsx`・`input.tsx`・`textarea.tsx`・`label.tsx`・`alert.tsx`（`docs/design.md` の 5）: ボタンの主・副・危険、カードの地と枠、入力欄の `--input-surface` と丸い角、フォーカスの輪（R-07）。光は操作したところだけ（R-06）。
+- [ ] T010 [P] [US1] フラッシュと帯の知らせの色 `app/components/flash-message.tsx`・`flash-area.tsx`・`action-notice-bar.tsx`・`field-error.tsx`（暗い地の4種類。振る舞いと文言は今のまま）。
+- [ ] T011 [US1] 写真の背景の画面の上の枠 `app/components/photo-background.tsx`（暗い地。写真は今のまま。contracts/screens.md の 9）。T007・T008 のうち、この Phase の画面の分が通ることを確かめる（ほかは US2〜US4 で通す）。
+
+**Checkpoint**: 形は今のままで、色・書体・部品が新しい決まりになる。
+
+---
+
+## Phase 4: User Story 2 - 画面の下のナビで、どこからでも主な画面へ行ける (Priority: P1)
+
+**Goal**: スマホの下のナビ（4項目）、パソコンのヘッダーのナビ、ヘッダーは言語だけ、ログアウトはマイページへ。
+
+**Independent Test**: spec の US2 の Independent Test。
+
+### Tests for User Story 2（先に書き、失敗することを確かめる）
+
+- [ ] T012 [P] [US2] E2E `e2e/bottom-nav.spec.ts`（新しい。FR-006〜FR-009、SC-003、contracts/screens.md の 1・2）:
+  - スマホの幅で、トップ・一覧・旅程表の一覧・マイページから、ほかの3つへナビの1回の押下で行ける。今いる項目に `aria-current="page"`。名前が読み上げで伝わる（`getByRole("link", { name })`）。押せる大きさ 48×44px 以上。
+  - `?locale=en` で開くと、ナビのリンクが `locale=en` を保つ。JavaScript を止めても、ナビがふつうのリンクで動く。
+  - 未ログインは4つ目が「ログイン」で、押すと `/login?locale=ja&return_to=<今の画面>`。ログイン中は「マイページ」。
+  - 一覧の最後のカード・フッター・帯の知らせ（F7）がナビに隠れない（要素の下の端がナビの上の端より上。帯はナビの上に出る）。Tab で移した部品がナビの下に隠れない。
+  - 入力欄にフォーカスし、画面の高さを 75% 未満に縮めた（`page.setViewportSize`）とき、ナビが見えなくなり、フォーカスの順から外れる。戻すと出る。
+  - パソコンの幅（1280）では下のナビが無く、ヘッダーに4項目が文字で並ぶ。`<nav>` のランドマークは1つ。
+  - ヘッダーの右上は言語の切り替えだけ。サイト名はトップへのリンク。
+- [ ] T013 [P] [US2] E2E を直す `e2e/profile.spec.ts`・`e2e/auth.spec.ts`（contracts/screens.md の 8、FR-009）: ログアウトはマイページの最後のボタンで、`/logout` への POST・CSRF の確かめ・ログアウトの後の画面は今のまま。ヘッダーのログアウト・ログインを引いていた確かめは、ナビとマイページに引き直す（確かめる中身は変えない）。
+
+### Implementation for User Story 2
+
+- [ ] T014 [US2] 辞書のキー `nav.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
+- [ ] T015 [US2] ナビの部品 `app/components/bottom-nav.tsx`（新しい。`navItems` と `LocaleLink`、lucide のアイコン R-08）。スマホは下に貼り付き、パソコンはヘッダーの中に置く（1つの `<nav>` を CSS で置き替える。contracts/screens.md の 1）。入力中に隠す（`visualViewport`、R-03）。
+- [ ] T016 [US2] ヘッダー `app/components/site-header.tsx`（FR-009）: 左にサイト名、右に言語の切り替えだけ。`LoginButton`・ログアウト・マイページのリンクを外し、パソコンの幅でナビを入れる。アプリ内ブラウザの案内の `placement: header` を外す（洗い出しのテーブル）。
+- [ ] T017 [US2] 枠 `app/root.tsx`（`<main>` の最後の空きと `scroll-padding-bottom` にナビの高さ）と帯 `app/components/action-notice-bar.tsx`（スマホではナビの上。FR-008）。
+- [ ] T018 [US2] マイページの最後にログアウト `app/routes/profile.tsx`（今のヘッダーのフォームを移す。contracts/screens.md の 8）。T012・T013 が通ることを確かめる。
+
+**Checkpoint**: どの画面からでも主な4画面へ1回で行ける。
+
+---
+
+## Phase 5: User Story 3 - トップ・居酒屋一覧・居酒屋詳細が、モックの案2の形になる (Priority: P1)
+
+**Goal**: contracts/screens.md の 3〜5・10 の形。写真の部品の見た目と地図の暗い配色。
+
+**Independent Test**: spec の US3 の Independent Test。
+
+### Tests for User Story 3（先に書き、失敗することを確かめる）
+
+- [ ] T019 [P] [US3] E2E を直す `e2e/top.spec.ts`（FR-010）: 今のネオンの写真が出る、見出しと説明、入口の2枚（「呑みに行く」→ `/izakayas`、「呑み計画を立てる」→ `/plans`）と `aria-describedby`。スマホで写真の高さが画面の 55〜75%。
+- [ ] T020 [P] [US3] E2E を直す `e2e/izakayas.spec.ts`・`e2e/izakaya-detail.spec.ts`（FR-011・FR-012）: カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、詳細の順（店名とタグ → 写真の部品 → 3つのリンク → 紹介文）。写真の部品を包むリンクや、上に重なる要素が無い（部品の枠の中心の `elementFromPoint` が部品か、その子）。
+- [ ] T021 [P] [US3] 写真の部品の数と見た目 `e2e/performance.spec.ts`（または写真の要素を数えている今の E2E。FR-013・FR-014、SC-004）: 最初の画面で作る写真の部品がスマホ 4・パソコン 12 以下のまま。帰属の要素に `dark-scheme-color="white"`、部品の枠に `color-scheme: dark`。
+- [ ] T022 [P] [US3] 地図の単体テスト `test/node/maps-loader.test.ts`（または `test/` の地図の部品のテスト。FR-018、contracts/screens.md の 10）: 地図を作るときに `colorScheme: ColorScheme.DARK` を渡す。Map ID・読む回数は今のまま。
+
+### Implementation for User Story 3
+
+- [ ] T023 [P] [US3] トップ `app/routes/home.tsx`（contracts/screens.md の 3。写真は `public/images/` の今のもの）。
+- [ ] T024 [US3] 一覧 `app/routes/izakayas.tsx`・`app/components/izakaya-card.tsx`・`app/components/izakaya-list-more.tsx`・`app/components/favorite-button.tsx`（contracts/screens.md の 4。並び・振る舞い・F8 の段階表示は今のまま）。詳細 `app/routes/izakaya.tsx`（contracts/screens.md の 5）。
+- [ ] T025 [US3] 写真の部品の変数 `app/components/place-photo.tsx`（data-model.md の 5、`docs/design.md` の 7）と、地図 `app/components/izakaya-map.tsx`（`colorScheme`。`core` のライブラリから読む）。T019〜T022 が通ることを確かめる。
+
+**Checkpoint**: 主な3画面がモックの案2の形になる。
+
+---
+
+## Phase 6: User Story 6 - ログインしていない人に、ログインするとできることを紹介する (Priority: P2)
+
+**Goal**: ログインの画面に紹介のスライド（4枚）。どの入口からもログインの画面へ。
+
+**Independent Test**: spec の US6 の Independent Test。
+
+### Tests for User Story 6（先に書き、失敗することを確かめる）
+
+- [ ] T026 [US6] E2E `e2e/login-intro.spec.ts`（新しい。FR-019・FR-020、contracts/screens.md の 6・7）:
+  - 未ログインで `/login` を開くと、紹介（`aria-roledescription="carousel"`、4枚、各枚のラベル「1 / 4」など）と、その下の Google のログインのボタン。スマホの幅で、スライドとボタンが最初の画面に入る。
+  - 次へ・前へのボタンと、スライドにフォーカスがあるときの左右の矢印のキーで枚が替わる。端では押せない（`aria-disabled`）。勝手には送らない（5秒待っても1枚目）。
+  - `reducedMotion: "reduce"` で `scroll-behavior` が滑らかにならない。JavaScript を止めると、4枚が縦に積まれ、前後のボタンが無い。
+  - ナビの「ログイン」と「旅程表を作成(Googleログイン)」を押すと、Google のログインを始めずに `/login?locale=…&return_to=…`（戻り先は洗い出しのテーブルのとおり）。そこで偽の Google でログインすると、元の画面（旅程表は作成の画面）に戻る。
+  - ログイン中に `/login` を開いたときは今の振る舞いのまま。
+  - 英語で紹介の文言が英語になる。絵の中の店名は架空のもの。
+- [ ] T027 [US6] E2E を直す `e2e/auth.spec.ts`・`e2e/plans.spec.ts`・`e2e/error-notices.spec.ts`（アプリ内ブラウザの案内の確かめを含む）: ヘッダーのボタンや「旅程表を作成」で、その場で Google のログインを始めていた確かめを、`/login` を経る形に直す（確かめたいこと〈ログインの後に戻る先、アプリ内ブラウザの案内〉は変えない）。
+
+### Implementation for User Story 6
+
+- [ ] T028 [US6] 辞書のキー `login_intro.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
+- [ ] T029 [US6] 紹介の部品 `app/components/login-intro.tsx`（新しい。data-model.md の 4、research.md の S-04。CSS の scroll-snap、`IntersectionObserver`、絵はアプリの画面を簡単にした SVG で文字は辞書から）。
+- [ ] T030 [US6] ログインの画面 `app/routes/login.tsx`（紹介 → ボタン → 説明の順。contracts/screens.md の 6）。
+- [ ] T031 [US6] 入口 `app/components/login-button.tsx`・`app/routes/plans.tsx`（洗い出しのテーブル）: `LoginButton` を消し、`LoginStartButton` を `/login` へのふつうのリンク（ボタンの見た目）にする。`LoginPageButton` と `getLoginFlow` は今のまま。使わなくなった `in-app-browser-notice.tsx` の `placement: header` の分岐を消す。T026・T027 が通ることを確かめる。
+
+**Checkpoint**: 未ログインの人が、どの入口からでも紹介を見てからログインする。
+
+---
+
+## Phase 7: User Story 4 - ほかの画面も、同じ見た目の決まりで読める (Priority: P2)
+
+**Goal**: 範囲に入るほかの画面（contracts/screens.md の 9）を、構成・文言・操作は今のまま、新しい決まりで出す。
+
+**Independent Test**: spec の US4 の Independent Test。
+
+- [ ] T032 [US4] 旅程表の画面 `app/routes/plans.tsx`・`plan.tsx`・`plan-new.tsx`・`plan-edit.tsx`・`izakaya-plans.tsx` と部品 `app/components/plan-*.tsx`・`add-to-plan-form.tsx`・`delete-button.tsx`・`char-counter.tsx`（class の替えだけ。FR-015）。
+- [ ] T033 [P] [US4] マイページ・名前の編集・問い合わせ・規約・プライバシー・エラー・404 `app/routes/profile.tsx`・`profile-edit.tsx`・`contact.tsx`・`terms.tsx`・`privacy-policy.tsx`・`not-found.tsx`、`app/components/legal-document.tsx`・`error-page.tsx`・`profile-name-form.tsx`・`site-footer.tsx`。
+- [ ] T034 [US4] 既にある E2E の全部（`e2e/plan-*.spec.ts`・`plans*.spec.ts`・`profile.spec.ts`・`static-pages.spec.ts`・`errors.spec.ts`・`error-notices*.spec.ts`・`favorites.spec.ts`）を流し、確かめる中身を弱めずに通す（SC-005）。T008 のコントラストの検査が全部の画面で通ることを確かめる。
+
+**Checkpoint**: 範囲に入る全部の画面が、同じ配色・書体・部品で出る。
+
+---
+
+## Phase 8: User Story 5 - 見た目の決まりを `docs/design.md` に残す (Priority: P3)
+
+**Goal**: 実装で決まった値と決まりを `docs/design.md` に写し、撮影の決まりを改める。
+
+- [ ] T035 [P] [US5] `docs/design.md`（FR-016）を、実装で決まった値（ナビの高さ、光の値、部品の決まり）に合わせて直し、変更の履歴に足す。
+- [ ] T036 [P] [US5] 憲法の撮影の決まりを改める（S-05。Nao の承認の後）: `.specify/memory/constitution.md` の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」にし、版を 1.0.4 に、`docs/plan.md` の2章も同じに直す。
+- [ ] T037 [US5] `docs/architecture.md`（plan.md の Constitution Check の Technology & Platform）: 見た目の作り（暗い地だけ、書体、ナビ）、ログインの入口、地図のスタイルの節を直し、変更の履歴に足す。
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+**Purpose**: 撮影・レビュー・全部の検査・関門2。
+
+- [ ] T038 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f9-screens.ts`（`@f9`。主な画面〈トップ・一覧・詳細・ログイン・旅程表の一覧・マイページ〉× スマホ／パソコン × 日本語／英語。S-05）。冒頭の注の撮影の命令に `@f9` を足す。T037 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/009-design-refresh/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f9` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いことを確かめる。
+- [ ] T039 Opus のサブエージェントに、コードの独立したレビューを頼む（コントラスト、写真の部品の決まり、ナビとキーボードと帯、ログインの入口と `return_to`、紹介のスライドの読み上げ、CSP、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
+- [ ] T040 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T041 に任せる。
+- [ ] T041 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [ ] T042 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F9 の行、`ROADMAP.md` の F9 の状態）。`specs/009-design-refresh/quickstart.md` の 1〜4 を流し、食い違いがあれば文書か実装を直す。
+- [ ] T043 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+- [ ] T044 （Nao）関門2: 下書きの PR で、画面の撮影（SC-006）と、ナビと紹介の日英の文言を見て承認し、PR を Ready にしてマージする。
+
+---
+
+## Phase 10: Nao の準備とマージの後（staging の確認）
+
+**Purpose**: Google Cloud の設定と、実機と本物の Google での確認（quickstart の 5・6）。
+
+- [ ] T045 （Nao）Google Cloud の「地図のスタイル」でダーク用のスタイルを作り、今の Map ID（staging と本番）に付ける（quickstart の 5、research.md の S-03）。マージの前でも後でもよい。
+- [ ] T046 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome でのナビ・入力中・帯、地図のダーク、写真の部品と帰属、ナビの「ログイン」→ 紹介 → Google → 元の画面、数日後の請求の画面）。
+- [ ] T047 結果を `docs/staging-checks.md` の F9 に書く（件数と合否だけ。実データの値は書かない）。
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup（Phase 1）**: すぐ始められる（関門1の後）。
+- **Foundational（Phase 2）**: Setup の後。すべてのストーリーを止める。
+- **US1（Phase 3）**: Phase 2 の後。MVP。
+- **US2（Phase 4）**: US1 の後（ヘッダーと帯の色を US1 で替えた後に、置き場所を替える）。
+- **US3（Phase 5）**: US2 の後（ナビの高さを使う）。
+- **US6（Phase 6）**: US2 の後（ナビの「ログイン」を使う）。US3 と同じファイルを触らないので、US3 と並べてもよいが、サブエージェントには1つずつ渡す。
+- **US4（Phase 7）**: US2・US6 の後（`plans.tsx` を US6 で触るため）。
+- **US5（Phase 8）**: US4 の後（T036 は Nao の S-05 の承認の後なら、いつでもよい）。
+- **Polish（Phase 9）**: 全ストーリーの後。
+- **Phase 10**: T045 は関門1の後ならいつでも。T046・T047 は関門2とマージの後。
+
+### Within Each User Story
+
+- テストを先に書き、失敗することを確かめてから実装する。
+- 同じファイル（`app/root.tsx`・`app/components/action-notice-bar.tsx`・`app/routes/plans.tsx`・`app/routes/profile.tsx`・`e2e/auth.spec.ts`）を触るタスクは順に行う。
+
+### Parallel Opportunities
+
+- T002 と T003。T009 と T010。T012 と T013。T019〜T022。T023 と T024。T035 と T036。
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Phase 1・2 を済ませる。
+2. US1 を済ませ、コントラストの検査で確かめる（形は今のまま、色だけ新しい）。
+3. US2（ナビ）と US3（主な3画面）を足す。ここまでで、モックの案2の主な見た目がそろう。
+
+### サブエージェントへの渡し方（CLAUDE.md「作業の分担」）
+
+- 実装は Sonnet（effort high）に、Phase を1つずつ渡す。「（Nao）」「（CI）」のタスクと、Opus が自分でする T038 の確かめ・T039 は渡さない。
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies
+- [Story] label maps task to specific user story for traceability
+- Verify tests fail before implementing
+- Commit after each task or logical group（件名は `F9: …`）
+- Stop at any checkpoint to validate story independently
