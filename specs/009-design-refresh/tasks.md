@@ -157,11 +157,11 @@ description: "Task list for F9 デザイン刷新"
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] 辞書のキー `nav.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
-- [ ] T015 [US2] ナビの部品 `app/components/bottom-nav.tsx`（新しい。`navItems`、1〜3 とマイページは `LocaleLink`、「ログイン」は組み立てた href のふつうのリンク、lucide のアイコン R-08）。2つの描き方（ヘッダーの中の `hidden md:flex` と、root で `<header>` の外に置く下の `md:hidden`）。どちらも名前 `nav.label`（R-03、contracts/screens.md の 1）。入力中に隠す（3つの条件と `inert`。R-03）。
-- [ ] T016 [US2] ヘッダー `app/components/site-header.tsx`（FR-009）: 左にサイト名、右に言語の切り替えだけ。`LoginButton`・ログアウト・マイページのリンクを外し、パソコンの幅でナビ（ヘッダーの版）を入れる。`LoginButton` の部品そのものと案内の `placement: header` は T031 で消す。
-- [ ] T017 [US2] 枠 `app/root.tsx`（下のナビを `<header>` の外に置く。`<main>` の最後の空きと `<html>` の `scroll-padding-bottom` に `var(--nav-offset)`）と帯 `app/components/action-notice-bar.tsx`（`bottom: var(--nav-offset)`。`<html>` に書く `scrollPaddingBottom` を `calc(<帯の高さ>px + var(--nav-offset))` にし、消えたら書いた値を外す。スマホで下の余白を二重に足さない。FR-008、R-03）。単体テスト `test/action-notice-bar.test.tsx`（`bottom-0` と scroll-padding の確かめ）も合わせて直す。画面の高さいっぱいの枠（`min-h-[calc(100svh-3.5rem)]`。`error-page.tsx`・`home.tsx`・`contact.tsx`・`login.tsx`・`profile.tsx`・`profile-edit.tsx`）から `--nav-offset` も引く。
-- [ ] T018 [US2] マイページの最後にログアウト `app/routes/profile.tsx`（今のヘッダーのフォームを移す。contracts/screens.md の 8）。T012・T013 が通ることを確かめる。
+- [X] T014 [US2] 辞書のキー `nav.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
+- [X] T015 [US2] ナビの部品 `app/components/bottom-nav.tsx`（新しい。`navItems`、1〜3 とマイページは `LocaleLink`、「ログイン」は組み立てた href のふつうのリンク、lucide のアイコン R-08）。2つの描き方（ヘッダーの中の `hidden md:flex` と、root で `<header>` の外に置く下の `md:hidden`）。どちらも名前 `nav.label`（R-03、contracts/screens.md の 1）。入力中に隠す（3つの条件と `inert`。R-03）。
+- [X] T016 [US2] ヘッダー `app/components/site-header.tsx`（FR-009）: 左にサイト名、右に言語の切り替えだけ。`LoginButton`・ログアウト・マイページのリンクを外し、パソコンの幅でナビ（ヘッダーの版）を入れる。`LoginButton` の部品そのものと案内の `placement: header` は T031 で消す。
+- [X] T017 [US2] 枠 `app/root.tsx`（下のナビを `<header>` の外に置く。`<main>` の最後の空きと `<html>` の `scroll-padding-bottom` に `var(--nav-offset)`）と帯 `app/components/action-notice-bar.tsx`（`bottom: var(--nav-offset)`。`<html>` に書く `scrollPaddingBottom` を `calc(<帯の高さ>px + var(--nav-offset))` にし、消えたら書いた値を外す。スマホで下の余白を二重に足さない。FR-008、R-03）。単体テスト `test/action-notice-bar.test.tsx`（`bottom-0` と scroll-padding の確かめ）も合わせて直す。画面の高さいっぱいの枠（`min-h-[calc(100svh-3.5rem)]`。`error-page.tsx`・`home.tsx`・`contact.tsx`・`login.tsx`・`profile.tsx`・`profile-edit.tsx`）から `--nav-offset` も引く。
+- [X] T018 [US2] マイページの最後にログアウト `app/routes/profile.tsx`（今のヘッダーのフォームを移す。contracts/screens.md の 8）。T012・T013 が通ることを確かめる。
 
 **Checkpoint**: どの画面からでも主な4画面へ1回で行ける。
 
@@ -337,4 +337,5 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
   - トップの入口のカードは「アイコン・名前・説明」（contracts/screens.md の 3）なので、ビールと乾杯の写真を確かめるのをやめ、カードのフォーカスの輪は写真の上の輪ではなく `--ring` の2色の輪（R-07）を確かめる形にした。
   - ログアウトがマイページへ移るので、`auth.spec.ts` の「戻る」の確かめは、マイページへ戻り `/login` へ送られる形にした。Google のロゴの `alt=""` の確かめは `/login` のボタンへ移した。
 - T011 の補い（2026-12-15、実装のとき）: 写真の上の枠（`bg-photo-scrim`。問い合わせ・ログイン・マイページ・名前の編集）は既に暗い半透明の地で、`--photo-scrim` は design.md の 1 で「今の値のまま」。T011 では写真の層に暗い地を足すだけにし、枠の角・影などの見た目の直しは、ログインを T030、ほかを T033 でする。
+- US2 の実装のとき（2026-12-15）に直したテスト: `e2e/profile.spec.ts` のヘッダーにマイページが無いという確かめは、パソコンの幅ではヘッダーの版のナビにマイページがある（contracts/screens.md の 1）ので、「ナビの中にだけ1つ」に直した。`e2e/izakaya-detail.spec.ts` の「旅程表への追加は無い」は、ナビの「旅程表」と当たるので、本文（main）の中だけを見る形にした。ナビの下の空きは `<body>` の下の空き1か所にまとめた（本文の最後もトップのフッターも隠れない）。
 - 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。

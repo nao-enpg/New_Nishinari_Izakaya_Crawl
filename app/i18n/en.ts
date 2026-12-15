@@ -37,6 +37,13 @@ export const en = {
     locale_ja: "JP",
     locale_en: "EN",
   },
+  nav: {
+    label: "Main",
+    home: "Home",
+    search: "Search",
+    plans: "Plans",
+    login: "Log in",
+  },
   login: {
     heading: "Log in",
     description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",

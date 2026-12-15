@@ -80,7 +80,7 @@ export function ErrorPage(props: ErrorPageProps) {
 
 function ErrorFrame({ status, title, body, backToTop }: { status?: number; title: string; body: string; backToTop: string }) {
   return (
-    <main className="mx-auto flex min-h-[calc(100svh-3.5rem)] max-w-xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+    <main className="mx-auto flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] max-w-xl flex-col items-center justify-center gap-4 px-4 py-12 text-center">
       {status !== undefined && (
         <p aria-hidden="true" className="text-6xl font-bold tracking-wider text-primary md:text-7xl">
           {status}

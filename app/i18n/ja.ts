@@ -36,6 +36,15 @@ export const ja = {
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
   },
+  // 画面の下のナビとヘッダーのナビ（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3、tasks.md T014）。
+  // ログイン中の4つ目「マイページ」は header.mypage を使う
+  nav: {
+    label: "メイン",
+    home: "ホーム",
+    search: "さがす",
+    plans: "旅程表",
+    login: "ログイン",
+  },
   // /login の画面の文言（新しい文言。2026-12-07 に Nao が承認。tasks.md T059）
   login: {
     heading: "ログイン",

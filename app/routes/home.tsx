@@ -15,7 +15,7 @@ export default function Home() {
   const t = useT();
   const locale = useLocale();
   return (
-    <div className="flex min-h-[calc(100svh-3.5rem)] flex-col text-photo-foreground">
+    <div className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col text-photo-foreground">
       <PhotoBackground />
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 md:gap-12">
         <h1

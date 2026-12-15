@@ -18,7 +18,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
 export default function ProfileEdit({ loaderData }: Route.ComponentProps) {
   const t = useT();
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] items-center justify-center px-4 py-8">
       <PhotoBackground />
       <div className="w-full max-w-md space-y-6 rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
         <h1 className="text-center text-2xl font-bold">{t.profiles.profile}</h1>

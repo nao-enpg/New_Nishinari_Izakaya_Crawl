@@ -52,7 +52,7 @@ export default function Contact() {
   }
 
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem)] items-center justify-center px-4 py-8">
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] items-center justify-center px-4 py-8">
       <PhotoBackground />
       <div className="w-full max-w-md rounded-lg bg-photo-scrim p-6 text-photo-foreground shadow-lg md:p-8">
         <h1 className="mb-6 text-center text-2xl font-bold">{t.static_pages.contact.contact_form}</h1>

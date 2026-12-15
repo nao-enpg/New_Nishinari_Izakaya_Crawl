@@ -10,7 +10,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
-import { LEGACY_GOOGLE_SUB, loginViaNav, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, loginViaNav, NAV_TEXTS, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
   /** /login の画面の Google のログインのボタン（header.login） */
@@ -213,10 +213,14 @@ test.describe("マイページのログアウト", () => {
       const logout = main(page).getByRole("button", { name: texts.logout, exact: true });
       await expect(logout).toHaveCount(1);
       await expect(logout).toBeVisible();
-      // ヘッダーには、ログアウト・マイページ・ログインが無い（言語の切り替えだけ）
+      // ヘッダーには、ログアウトのボタンが無い。マイページのリンクは、パソコンの幅のナビ（ヘッダーの版）の中にだけある
+      // （contracts/screens.md の 1。このテストはパソコンの幅で動く。ナビの外の、今までのヘッダーのマイページのリンクは無い）
       const header = page.getByRole("banner");
       await expect(header.getByRole("button", { name: texts.logout })).toHaveCount(0);
-      await expect(header.getByRole("link", { name: texts.mypage, exact: true })).toHaveCount(0);
+      const headerMypage = header.getByRole("link", { name: texts.mypage, exact: true });
+      const navMypage = header.getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true }).getByRole("link", { name: texts.mypage, exact: true });
+      await expect(navMypage).toHaveCount(1);
+      await expect(headerMypage).toHaveCount(1);
       // 最後: マイページの中のリンクとボタンのうち、最後のもの
       await expect(main(page).locator("a[href], button").last()).toHaveAccessibleName(texts.logout);
       // フォームは今のヘッダーのものと同じ（POST・言語つきの /logout）

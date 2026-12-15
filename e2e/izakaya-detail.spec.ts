@@ -198,7 +198,8 @@ test.describe("詳細の中身（日本語）", () => {
     await expect(main.getByRole("button")).toHaveCount(0);
     await expect(main.locator("form")).toHaveCount(0);
     await expect(main.locator("[aria-pressed]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /お気に入り|旅程|Favorite|Plan/ })).toHaveCount(0);
+    // 本文の中だけを見る（画面の下のナビの「旅程表」は、F9 の共通のナビで、追加の操作ではない）
+    await expect(main.getByRole("link", { name: /お気に入り|旅程|Favorite|Plan/ })).toHaveCount(0);
     // フッターは無い（F1）
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
   });

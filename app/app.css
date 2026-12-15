@@ -163,8 +163,13 @@
     outline-offset: 2px;
     box-shadow: var(--glow-soft);
   }
+  /*
+   * Tab で移ったフォーカスとスクロールの止まる位置を、スマホの下のナビの上にする（contracts/screens.md の 1、research.md R-03。WCAG 2.4.11）。
+   * 画面の下の帯（F7）が出ている間は、帯が <html> に calc(<帯の高さ>px + var(--nav-offset)) を書く（action-notice-bar.tsx）
+   */
   html {
     @apply font-sans;
+    scroll-padding-bottom: var(--nav-offset);
   }
   body {
     @apply bg-background text-foreground;

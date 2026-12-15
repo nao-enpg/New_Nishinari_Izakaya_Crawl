@@ -1,5 +1,6 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
-// - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）
+// - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターはトップの画面だけが出す）、下のナビ（スマホの幅。specs/009-design-refresh の
+//   contracts/screens.md の 1・research.md R-03。<header> の外）。<body> の下の余白は var(--nav-offset)（本文の最後とトップのフッターがナビに隠れない）
 // - ErrorBoundary: エラーページ（404・500。ブラウザの中で画面を移るときの通信の失敗は通信の文。F7 の R-11）
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
@@ -31,6 +32,7 @@ import "./app.css";
 import { Analytics, GaScripts } from "~/components/analytics";
 import { RouteErrorPage } from "~/components/error-page";
 import { ActionNoticeBar } from "~/components/action-notice-bar";
+import { BottomNav } from "~/components/bottom-nav";
 import { FlashArea } from "~/components/flash-area";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale } from "~/i18n";
@@ -126,12 +128,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </noscript>
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} nonce={nonce} />}
       </head>
-      <body className="min-h-svh">
+      {/* 下の余白（pb-(--nav-offset)）: 本文の最後とトップのフッター（<main> の外）が、スマホの下のナビに隠れないように（contracts/screens.md の 1、research.md R-03） */}
+      <body className="min-h-svh pb-(--nav-offset)">
         <ActionNoticeProvider>
           <LoginFlowBridge />
           <SiteHeader />
           <FlashArea serverFlash={flash} />
           {children}
+          {/* 下のナビ（スマホの幅だけ）。ヘッダーの backdrop-blur の中では下に貼り付かないので <header> の外に置く。Tab の順は本文の後 */}
+          <BottomNav variant="bottom" />
           <ActionNoticeBar />
         </ActionNoticeProvider>
         <ScrollRestoration />
