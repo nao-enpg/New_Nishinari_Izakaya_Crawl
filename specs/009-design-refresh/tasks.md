@@ -249,7 +249,7 @@ description: "Task list for F9 デザイン刷新"
 - [ ] T038 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f9-screens.ts`（`@f9`。主な画面〈トップ・一覧・詳細・ログイン・旅程表の一覧・マイページ〉× スマホ／パソコン × 日本語／英語。S-05）。冒頭の注の撮影の命令に `@f9` を足す。T037 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/009-design-refresh/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f9` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いことを確かめる。あわせて、拡大 200%（スマホの幅）でナビとログインのボタンが使えること、長い店名（合成データ）が見出しの書体で折り返すことを、撮影と目で確かめる（spec の Edge Cases）。
 - [X] T039 Opus のサブエージェントに、コードの独立したレビューを頼む（コントラスト、写真の部品の決まり、ナビとキーボードと帯、ログインの入口と `return_to`、紹介のスライドの読み上げ、CSP、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [X] T040 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T041 に任せる。
-- [ ] T041 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
+- [X] T041 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T042 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F9 の行、`ROADMAP.md` の F9 の状態）。`specs/009-design-refresh/quickstart.md` の 1〜4 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T043 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T044 （Nao）関門2: 下書きの PR で、画面の撮影（SC-006）と、ナビと紹介の日英の文言を見て承認し、PR を Ready にしてマージする。
@@ -375,3 +375,4 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
     - 紹介の矢印のキー（`e2e/login-intro.spec.ts`）: 滑らかなスクロールの途中で次のキーを押すと、scroll-snap-stop: always で同じ枚に戻る。並びのスクロールが今の枚の位置に止まるのを待つ関数（`waitForSnapSettled`）を足し、2回目・3回目のキーの前に呼ぶ。
     - マイページの最後のフォーカス（`e2e/profile.spec.ts` の2つ）: 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンが main の最後、の2つを確かめる形にした（contracts/screens.md の 8、FR-009）。
     - トップのナビの「ログイン」の戻り先（`e2e/top.spec.ts`）: 期待を `/?locale=…` の決め打ちから、今の画面のパスとクエリにした（`app/lib/nav-items.ts`、data-model.md の 2）。実装は変えていない。
+- T041（2026-12-15、Nao の「CI を流して」）: 1 回目（f220c51）は check 通過・E2E 1052 通過 29 落ち。上の7つを直して 2 回目（cd6df77）は check・旧 SQL・E2E（1081 件）とも全部通過。
