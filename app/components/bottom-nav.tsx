@@ -178,7 +178,7 @@ function BottomBar() {
               <NavLink
                 item={item}
                 className={cn(
-                  "flex min-h-11 min-w-12 flex-1 flex-col items-center justify-center gap-0.5 text-xs",
+                  "flex min-h-11 min-w-12 flex-1 flex-col items-center justify-center gap-0.5 text-[13px]",
                   item.current ? CURRENT_TEXT : "text-muted-foreground hover:text-foreground",
                 )}
               >

@@ -236,9 +236,9 @@ description: "Task list for F9 デザイン刷新"
 
 **Goal**: 実装で決まった値と決まりを `docs/design.md` に写し、撮影の決まりを改める。
 
-- [ ] T035 [P] [US5] `docs/design.md`（FR-016。9 の写真の一覧からトップのカードのビールと乾杯を外す。`public/images/README.md` の用途の欄も直す）を、実装で決まった値（ナビの高さ、光の値、部品の決まり）に合わせて直し、変更の履歴に足す。
-- [ ] T036 [P] [US5] 憲法の撮影の決まりを改める（S-05。Nao の承認の後）: `.specify/memory/constitution.md` の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」にし、版を 1.1.0 に（Sync Impact Report は PR の本文に載せる）、`docs/plan.md` の2章も同じに直す。
-- [ ] T037 [US5] `docs/architecture.md`（plan.md の Constitution Check の Technology & Platform）: 見た目の作り（暗い地だけ、書体、ナビ）、ログインの入口、地図のスタイルの節を直し、変更の履歴に足す。
+- [X] T035 [P] [US5] `docs/design.md`（FR-016。9 の写真の一覧からトップのカードのビールと乾杯を外す。`public/images/README.md` の用途の欄も直す）を、実装で決まった値（ナビの高さ、光の値、部品の決まり）に合わせて直し、変更の履歴に足す。
+- [X] T036 [P] [US5] 憲法の撮影の決まりを改める（S-05。Nao の承認の後）: `.specify/memory/constitution.md` の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」にし、版を 1.1.0 に（Sync Impact Report は PR の本文に載せる）、`docs/plan.md` の2章も同じに直す。
+- [X] T037 [US5] `docs/architecture.md`（plan.md の Constitution Check の Technology & Platform）: 見た目の作り（暗い地だけ、書体、ナビ）、ログインの入口、地図のスタイルの節を直し、変更の履歴に足す。
 
 ---
 
@@ -350,4 +350,5 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
   - 並べ替えの「落とす場所はシアンの 2px の線」（docs/design.md の 5）: dnd-kit の並べ替えは、つかんだカードそのものが落とす場所へ動き、別の落とす場所の要素は描かない。構成を変えないため、つかんでいるカードにシアンの 2px の破線の枠と中の光（`--glow`）を付けて、その両方を兼ねた（影と不透明度はやめた。破線の形で色だけに頼らない）。
   - トップのフッター（`site-footer.tsx`）は、F9 から写真の下に置かれ写真に重ならないので、写真の上の半透明の地（`bg-photo-scrim`）をやめ、暗い地（`--background`）と上の飾りの線にした。文字は 12px から 13px に（docs/design.md の 3 の「小さい文字 13px より小さくしない」）。`app/app.css` の `--photo-scrim` のコメントから「トップのフッターの地も今はこれ」を消した。
   - 写真の上の枠の中の入力欄（問い合わせ・名前の入力欄）の `bg-background` を外し、部品の `--input-surface` の地にした（docs/design.md の 5）。
-  - 削除のボタン（`delete-button.tsx`）は `variant="outline"` のまま（`destructive` に替えるかは tasks に無いので替えていない）。
+  - 削除のボタン（`delete-button.tsx`）は、実装の担当は `variant="outline"` のまま残したが、その後 Claude が `destructive` にした（上の行）。
+- US5 の文書のとき（2026-12-15）: `docs/design.md` を実装に合わせた。5 の並べ替えは、US4 の記録のとおり「つかんでいる店は破線の枠と中の光、落とす場所はつかんだカードそのものが動いて示す（別の線は描かない）」に直した。削除のボタンは、今のコードのとおり `destructive` と書いた（US4 の記録に「`destructive` にした」と「`outline` のまま」の2行があり、後の行は古い）。下のナビの文字は 12px（`text-xs`）だったので、design.md の 3 の「小さい文字 13px より小さくしない」に合わせて 13px に直した（Claude）。`public/images/` のビールと乾杯の画像のファイルは消さず、README の用途の欄を「使っていない」にした。
