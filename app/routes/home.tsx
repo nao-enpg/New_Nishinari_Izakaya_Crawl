@@ -15,7 +15,6 @@ import { useId } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
 import { useLocale, useT } from "~/i18n";
-import { cn } from "~/lib/utils";
 
 export default function Home() {
   const t = useT();
@@ -80,10 +79,9 @@ function TopCard(props: { to: string; photoClassName: string; title: string; des
       to={props.to}
       aria-label={props.title}
       aria-describedby={descriptionId}
-      className={cn(
-        props.photoClassName,
-        "flex min-h-44 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4",
-      )}
+      // 写真のクラス（bg-photo-*）は cn に通さず、そのままつなぐ。cn（tailwind-merge と同じ合わせ方）は bg-photo-* を地の色のクラスと
+      // みなし、後ろの bg-card とぶつかるとして写真のほうを落とす（写真が出なくなる。e2e/top.spec.ts）。bg-card は写真が届く前と届かないときの地
+      className={`${props.photoClassName} flex min-h-44 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4`}
     >
       <div className="rounded-lg bg-photo-scrim p-3 md:p-4">
         <h2 className="text-lg leading-snug md:text-xl">{props.title}</h2>
