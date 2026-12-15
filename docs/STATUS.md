@@ -126,6 +126,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-14 | F9 デザイン刷新（Issue #15）を Spec Kit で始めた: モックは案2（トップの2つの入り口は今のまま）。clarify の1回目・2回目を Nao が決め、差分台帳 v0.27 に C-029（暗い配色だけ）・C-030（下のナビ・右上は言語だけ）・A-004（ログインの画面の紹介）を足した（承認）。Issue #23 は F9 に入れない。`feat/f9-design-refresh` への push を許可し、下書きの PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) を開いた | specs/009-design-refresh |
 | 2026-12-15 | F9 の関門1: 見出しの書体を RocknRoll One に決め（Nao が15案から選んだ）、plan の選択 S-01〜S-05 を全部おすすめどおりに承認し、チェックリストの 21 項目を全部 OK にした（Nao がチャットで答え、Nao の指示で Claude が PR #44 の本文に印を付けた） | specs/009-design-refresh |
 | 2026-12-15 | 画面の撮影を手で流すワークフロー「Screenshots」を main に足した（Nao の指示。PR #45 を Nao がマージ）。F9 の関門2の撮影は、Nao の指示で画像をリポジトリに入れず Figma にまとめ、PR にはリンクだけを貼る | PR [#45](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/45)、PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) |
+| 2026-12-15 | F9 の関門2の撮影を Nao が見て、トップの入口のカードは今までのビールと乾杯の写真のまま、フッターはやめてお問い合わせ・利用規約・プライバシーポリシーはログインの画面とマイページの一番下だけ、X の共有と © は出さない、と決めた（FR-021、C-031。差分台帳 v0.28）。converge の2回目で Converged、CI（fdebb64）は E2E 1093 件を含めて成功 | PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) |
 
 ## 終わっていないこと
 
