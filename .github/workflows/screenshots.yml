@@ -1,0 +1,55 @@
+name: Screenshots
+
+# 画面の撮影だけを行う（e2e/screenshots.spec.ts。project screenshots）。デプロイはしない。秘密の値は使わない。
+# - 自動では動かない。必要なときに Actions の画面から手動で実行する（2026-12-15 Nao「ワークフローで撮って」。F9 の関門2の撮影、specs/009-design-refresh の tasks.md T038）
+# - 合成データ（pnpm db:reset）と偽の Google で撮る。画像はリポジトリに入れず、artifact に残す（F9 の画像は Figma にまとめる）
+# - 撮る分はテストの名前の印で選ぶ（既定は @f9）
+
+on:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: "撮る分のテストの名前の印（例: @f9）"
+        required: true
+        default: "@f9"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    concurrency:
+      group: screenshots-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      SCREENSHOTS_DIR: screenshots-out
+      GREP: ${{ inputs.grep }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # 手元の D1 にマイグレーションと合成データを入れる（撮影のログインが合成のユーザー1を使うため）
+      - run: pnpm db:reset
+      - run: pnpm screenshots --grep "$GREP"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots-out/
+          if-no-files-found: warn
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
