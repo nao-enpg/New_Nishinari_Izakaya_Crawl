@@ -11,6 +11,7 @@
 //   そこで偽の Google でログインすると、元の画面（旅程表は作成の画面）に戻る
 // - ログイン中に /login を開いたときは今の振る舞いのまま（画面を出さずに return_to へ移る。紹介は出ない）
 // - 英語で紹介の文言が英語になる。絵の中の店名は架空のもの（合成データの店名も使わない）
+// - 拡大 200%（CSS の幅 195px）で、横のスクロールが出ず、次へのボタンが画面と紹介の中、G の印がログインのボタンの中にある（tasks.md T048）
 // 紹介の文言（login_intro.*）は辞書にまだ無いので、data-model.md の 3 のテーブルの案を、ここに文字で書く（文言は関門2で Nao が承認する案。変わったら、ここを合わせる）。
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
@@ -335,6 +336,52 @@ test.describe("動きを減らす設定（reducedMotion: reduce）", () => {
     await expectSlide(page, "ja", 1);
   });
 });
+
+// spec の Edge Cases（文字を大きくする設定〈拡大 200%〉。tasks.md T048）: 幅 390px のスマホでブラウザの拡大を 200% にしたときと同じ CSS の幅（195px）で開く。
+// 紹介の前後のボタンの行と Google のログインのボタンが枠からはみ出さず、横のスクロールが出ない
+const ZOOM200 = { width: 195, height: 422 } as const;
+
+/** 矩形 inner が、左右の向きで outer の中にある（四捨五入の誤差 0.5px まで許す） */
+function expectInsideHorizontally(inner: { x: number; width: number }, outer: { x: number; width: number }, message: string): void {
+  expect(inner.x, `${message}（左の端）`).toBeGreaterThanOrEqual(outer.x - 0.5);
+  expect(inner.x + inner.width, `${message}（右の端）`).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+}
+
+for (const locale of LOCALES) {
+  test.describe(`${locale}: 拡大 200%（CSS の幅 195px）の /login`, () => {
+    test.use({ viewport: ZOOM200 });
+
+    test("横のスクロールが出ず、次へのボタンは画面と紹介の中にあり、G の印はログインのボタンの中にある", async ({ page }) => {
+      await openLogin(page, locale);
+      await expect(intro(page, locale)).toBeVisible();
+
+      // ページに横のスクロールが無い
+      const widths = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(widths.scroll, "scrollWidth が clientWidth 以下").toBeLessThanOrEqual(widths.client);
+
+      // 次へのボタンは、画面の幅の中と、紹介（region）の矩形の中にある。前へのボタンも紹介の中
+      const next = nextButton(page, locale);
+      await expect(next).toBeVisible();
+      const nextBox = (await next.boundingBox())!;
+      expectInsideHorizontally(nextBox, { x: 0, width: ZOOM200.width }, "次へのボタンが画面の中");
+      const regionBox = (await intro(page, locale).boundingBox())!;
+      expectInsideHorizontally(nextBox, regionBox, "次へのボタンが紹介の中");
+      expectInsideHorizontally((await prevButton(page, locale).boundingBox())!, regionBox, "前へのボタンが紹介の中");
+
+      // Google のログインのボタンの G の印（飾りの img。alt は空）は、ボタンの矩形の中にある。ボタンも画面の中
+      const button = loginPageButton(page, locale);
+      await expect(button).toBeEnabled();
+      const buttonBox = (await button.boundingBox())!;
+      const logo = button.locator("img");
+      await expect(logo).toHaveCount(1);
+      expectInsideHorizontally((await logo.boundingBox())!, buttonBox, "G の印がボタンの中");
+      expectInsideHorizontally(buttonBox, { x: 0, width: ZOOM200.width }, "ログインのボタンが画面の中");
+    });
+  });
+}
 
 test("JavaScript を止めると、4枚が縦に積まれ、前後のボタンが無い", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL: baseURL!, javaScriptEnabled: false, viewport: MOBILE });

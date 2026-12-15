@@ -214,7 +214,7 @@ const PAIRS: Pair[] = [
   { label: "フラッシュ（失敗）", text: "flash-danger-foreground", ground: on("flash-danger"), minimum: 4.5 },
   { label: "フラッシュ（通知）", text: "flash-notice-foreground", ground: on("flash-notice"), minimum: 4.5 },
   { label: "フラッシュ（警告）", text: "flash-alert-foreground", ground: on("flash-alert"), minimum: 4.5 },
-  // 写真の上の文字（トップの見出し・説明・カード、問い合わせの枠）: 半透明の地を写真の上に重ねる（今のテストのまま）
+  // 写真の上の文字（トップの入口の写真のカード〈T049〉、問い合わせ・ログイン・マイページ・名前の編集の枠）: 半透明の地を写真の上に重ねる（今のテストのまま）
   ...(["white", "black"] as const).map(
     (photo): Pair => ({
       label: `写真の上の文字（${photo === "white" ? "白" : "黒"}い写真）`,
@@ -258,7 +258,7 @@ describe("暗い配色（app/app.css の :root）", () => {
     expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(pair.minimum);
   });
 
-  // 写真の上のフォーカスの輪（トップのカード）: 明るい輪を暗い輪で挟む二色の輪（WCAG 2.1 の 2.4.7・1.4.11、技法 C40）。
+  // 写真の上のフォーカスの輪（F1〜F8 のトップのカード。F9 からは base の層の輪を使い、変数だけ残す）: 明るい輪を暗い輪で挟む二色の輪（WCAG 2.1 の 2.4.7・1.4.11、技法 C40）。
   // 2色の間が 9:1 以上なら、写真がどんな色でも、どちらかの輪が写真に対して 3:1 以上になる（今のテストのまま）
   it("写真の上のフォーカスの輪: --photo-focus と --photo-focus-shadow の間が 9:1 以上", () => {
     const ratio = contrast(color("photo-focus"), color("photo-focus-shadow"));

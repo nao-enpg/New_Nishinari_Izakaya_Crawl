@@ -6,18 +6,16 @@
 //     写真は飾りなので読み上げない。CSS の背景なので、写真が届く前に文字とカードが出る（F1 の SC-006・R-18）。写真が届く前と届かないときは暗い地
 //   - 写真の下側（ぼかした地の上）に、見出し（見出しの書体。弱い光の text-shadow）と説明。写真の上に absolute で乗せず、通常の流れで
 //     負のマージンで重ねる（文字が伸びたら写真の下へ伸びる。文字の後ろは、ぼかしの濃い所か地の色。T039 のレビュー）
-//   - その下に入口のカード2枚（アイコン・名前・説明。写真は使わない）。スマホは縦に2枚、パソコンは横に2枚。
+//   - その下に入口のカード2枚（写真・名前・説明）。写真は今までのビール（呑みに行く）と乾杯（呑み計画を立てる）
+//     （2026-12-15 Nao が関門2で「今まで使っていた画像をそのまま継続利用」と決めた。tasks.md T049）。スマホは縦に2枚、パソコンは横に2枚。
 //     リンクの名前（aria-label。カードの見出しと同じ文言。D-007）と説明の読み上げ（aria-describedby）は今のまま。
-//     カードは暗い地の上にあるので、フォーカスの輪は base の層の2色の輪（シアンの 2px の輪と地の色の隙間。research.md R-07）。写真の上の輪（--photo-focus）は使わない
-import { Beer, ChevronRight, Route, type LucideIcon } from "lucide-react";
+//     フォーカスの輪は base の層の2色の輪（シアンの 2px の輪と、地の色に固めた 2px の隙間。research.md R-07、docs/design.md の 5）
 import { useId } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
 import { SiteFooter } from "~/components/site-footer";
 import { useLocale, useT } from "~/i18n";
-
-/** アイコンの線の太さ（docs/design.md の 5） */
-const ICON_STROKE_WIDTH = 1.75;
+import { cn } from "~/lib/utils";
 
 export default function Home() {
   const t = useT();
@@ -49,8 +47,18 @@ export default function Home() {
           <p className="max-w-2xl text-base leading-relaxed text-foreground md:text-lg">{t.static_pages.top.description}</p>
         </div>
         <div className="mx-auto grid w-full max-w-3xl gap-3 px-4 pt-6 pb-10 md:grid-cols-2 md:pt-8">
-          <TopCard to="/izakayas" icon={Beer} title={t.static_pages.top.izakaya} description={t.static_pages.top.izakaya_description} />
-          <TopCard to="/plans" icon={Route} title={t.static_pages.top.plan} description={t.static_pages.top.plan_description} />
+          <TopCard
+            to="/izakayas"
+            photoClassName="bg-photo-beer"
+            title={t.static_pages.top.izakaya}
+            description={t.static_pages.top.izakaya_description}
+          />
+          <TopCard
+            to="/plans"
+            photoClassName="bg-photo-cheers"
+            title={t.static_pages.top.plan}
+            description={t.static_pages.top.plan_description}
+          />
         </div>
       </main>
       <SiteFooter />
@@ -59,30 +67,32 @@ export default function Home() {
 }
 
 /**
- * 入口のカード（アイコン・名前・説明）。リンクの名前（aria-label）はカードの見出しと同じ文言（現行の aria-label の直書きを訳語に。D-007）、
- * 説明は aria-describedby で読み上げる。アイコンと右の矢印は飾りで読み上げない。
- * カードは --card の地・--border の線・角 20px（docs/design.md の 4・5）。名前は見出しの書体で、光る文字の色（--primary-strong）。枠の光と影は付けない
+ * 入口のカード（写真・名前・説明）。リンクの名前（aria-label）はカードの見出しと同じ文言（現行の aria-label の直書きを訳語に。D-007）、
+ * 説明は aria-describedby で読み上げる。
+ * - 写真は CSS の背景（app/app.css の .bg-photo-beer・.bg-photo-cheers）。写真が届く前に文字が出て、届く前と届かないときは --card の暗い地
+ * - 名前（見出しの書体）と説明は、写真の下側の半透明の暗い地（--photo-scrim）の上に --photo-foreground で載せる（写真が白でも黒でも読める。
+ *   比は test/node/contrast.test.ts の「写真の上の文字」）
+ * - 角 20px と --border の線（docs/design.md の 4・5）。光と影は付けない（2）。指したときは線をシアンにし、動きを減らす設定でなければ少し上へ動かす
+ * - フォーカスの輪は base の層の :focus-visible のまま（輪の隙間を地の色に固めるので、写真の明るさに左右されない）。transition は transform だけにし、輪を動かさない
  */
-function TopCard(props: { to: string; icon: LucideIcon; title: string; description: string }) {
+function TopCard(props: { to: string; photoClassName: string; title: string; description: string }) {
   const descriptionId = useId();
-  const Icon = props.icon;
   return (
     <LocaleLink
       to={props.to}
       aria-label={props.title}
       aria-describedby={descriptionId}
-      className="flex min-h-24 items-center gap-4 rounded-[20px] border bg-card p-4 text-card-foreground hover:bg-accent md:p-5"
+      className={cn(
+        props.photoClassName,
+        "flex min-h-44 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4",
+      )}
     >
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-        <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className="size-6" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-lg leading-snug text-primary-strong md:text-xl">{props.title}</h2>
-        <p id={descriptionId} className="mt-1 text-sm text-muted-foreground md:text-base">
+      <div className="rounded-lg bg-photo-scrim p-3 md:p-4">
+        <h2 className="text-lg leading-snug md:text-xl">{props.title}</h2>
+        <p id={descriptionId} className="mt-1 text-sm md:text-base">
           {props.description}
         </p>
       </div>
-      <ChevronRight aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className="size-5 shrink-0 text-muted-foreground" />
     </LocaleLink>
   );
 }

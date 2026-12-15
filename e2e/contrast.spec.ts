@@ -12,7 +12,8 @@
 // フォーカスの輪（F9。docs/design.md の 1・5、research.md R-07）は、Tab で移したリンク・ボタン・入力欄の輪の色と、輪のすぐ外の地の色の比が 3:1 以上であることを、
 // 写真の背景の無い画面（居酒屋の一覧。店名検索の欄を開く）で確かめる（axe は輪を測らない）。写真の上の半透明の枠の中の部品として、
 // /login の Google のログインのボタンも同じ測り方で確かめる（輪の隙間は地の色に固める。T039 のレビュー）。
-// 写真の上の文字は axe が判定できない（「要確認」になる）ため、test/node/contrast.test.ts が地の色で確かめる。
+// 写真の上の文字（トップの入口の写真のカード〈T049〉と、写真の上の枠）は axe が判定できない（「要確認」になる）ため、
+// test/node/contrast.test.ts が地の色（写真が白と黒のときの --photo-scrim）で確かめる。文字が --photo-scrim の地の上にあることは e2e/top.spec.ts が確かめる。
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 

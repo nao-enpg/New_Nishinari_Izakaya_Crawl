@@ -107,7 +107,7 @@
   /* 写真の上の文字（問い合わせ・ログイン・マイページ・名前の編集の枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
   --photo-scrim: oklch(0.19 0.035 262 / 0.72);
   --photo-foreground: oklch(0.98 0.01 250);
-  /* 写真の上のフォーカスの輪（F9 から、トップの入口のカードは暗い地の上にあり、base の層の輪を使う。今これを使う部品は無い）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
+  /* 写真の上のフォーカスの輪（F1〜F8 のトップの入口のカード。F9 から、写真のカードに戻した入口のカード〈T049〉も base の層の輪〈隙間を地の色に固める〉を使い、今これを使う部品は無い）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
   --photo-focus: oklch(0.98 0.01 250);
   --photo-focus-shadow: oklch(0.19 0.035 262);
   /* フラッシュと画面の下の帯（F7）の4種類（種類ごとの暗い地と明るい文字） */
@@ -140,6 +140,16 @@
     .bg-photo-top {
       background-image: image-set(url("/images/top-2560.avif") type("image/avif"), url("/images/top-2560.jpg") type("image/jpeg"));
     }
+  }
+  /*
+   * トップの入口のカードの写真（home.tsx の TopCard。呑みに行くはビール、呑み計画を立てるは乾杯）。
+   * F9 で一度外したが、2026-12-15 Nao が関門2で「今まで使っていた画像をそのまま継続利用」と決めたので、F1〜F8 と同じ形で戻した（tasks.md T049）
+   */
+  .bg-photo-beer {
+    background-image: image-set(url("/images/beer.avif") type("image/avif"), url("/images/beer.jpg") type("image/jpeg"));
+  }
+  .bg-photo-cheers {
+    background-image: image-set(url("/images/cheers.avif") type("image/avif"), url("/images/cheers.jpg") type("image/jpeg"));
   }
   /*
    * 写真の部品（Places UI Kit）を入れる枠（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、research.md R-02。FR-013）。

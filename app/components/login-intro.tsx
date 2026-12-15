@@ -270,7 +270,8 @@ export function LoginIntro() {
           </div>
         ))}
       </div>
-      <div className="login-intro-controls items-center justify-between gap-3">
+      {/* 前後のボタンは 44×44px のまま。狭い幅（拡大 200% のスマホ。CSS の幅 195px）では、点の欄が縮んで折り返し、次へのボタンが枠の外へ出ない（tasks.md T048） */}
+      <div className="login-intro-controls items-center justify-between gap-2">
         <Button
           type="button"
           variant="outline"
@@ -283,7 +284,7 @@ export function LoginIntro() {
           <ChevronLeft aria-hidden="true" strokeWidth={ICON_STROKE} className="size-5" />
         </Button>
         {/* 今の枚数の点（飾り。読み上げは各枚のラベル） */}
-        <div aria-hidden="true" className="flex items-center gap-2">
+        <div aria-hidden="true" className="flex min-w-0 flex-wrap items-center justify-center gap-2">
           {SLIDES.map((slide, index) => (
             <span key={slide.id} className={cn("size-2 rounded-full", index === current ? "bg-primary" : "bg-input")} />
           ))}

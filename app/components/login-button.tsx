@@ -8,7 +8,7 @@
 // ヘッダーの「Googleログイン」（LoginButton）は無くなり、ナビの「ログイン」（/login へのふつうのリンク。app/components/bottom-nav.tsx）になった。
 // Google のロゴは飾り（alt を空に）。ボタンの文字に「Google」があるので、読み上げが重ならないようにする（D-028）。
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
 import { InAppBrowserNotice } from "~/components/in-app-browser-notice";
@@ -64,7 +64,19 @@ function useLoginStart(): { busy: boolean; showNotice: boolean; start: (returnTo
   return { busy, showNotice, start };
 }
 
-// ロゴ（処理中は回る印）と「Googleログイン」の文字
+/**
+ * 欧文の文字のすぐ後に和文の文字が続く所に <wbr> を入れる（「Googleログイン」→「Google<wbr>ログイン」）。
+ * 文字の側は break-keep（和文の文字の間で折り返さない）と組み、狭い幅では「Google」と「ログイン」の境目でだけ折り返す
+ * （「Googleログ」「イン」のように語の途中で折れない）。<wbr> は読み上げの名前と textContent を変えない。英語は空白で折り返す
+ */
+function withScriptBreaks(text: string): ReactNode[] {
+  return text
+    .split(/(?<=[A-Za-z])(?=[^\u0000-\u007F])/u)
+    .flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, part]));
+}
+
+// ロゴ（処理中は回る印）と「Googleログイン」の文字。
+// ロゴは縮めない（shrink-0）。文字は狭い幅で折り返す（BUTTON_CLASS の whitespace-normal。tasks.md T048）
 function LoginButtonContent({ busy }: { busy: boolean }) {
   const t = useT();
   return (
@@ -72,14 +84,17 @@ function LoginButtonContent({ busy }: { busy: boolean }) {
       {busy ? (
         <LoaderCircle aria-hidden="true" className="size-6 animate-spin p-1 motion-reduce:animate-none" />
       ) : (
-        <img src="/images/web_dark_rd_na.svg" alt="" width={24} height={24} className="size-6" />
+        <img src="/images/web_dark_rd_na.svg" alt="" width={24} height={24} className="size-6 shrink-0" />
       )}
-      {t.header.login}
+      <span className="break-keep">{withScriptBreaks(t.header.login)}</span>
     </>
   );
 }
 
-const BUTTON_CLASS = "gap-1.5 pl-1 aria-disabled:pointer-events-none aria-disabled:opacity-50";
+// 狭い幅（拡大 200% のスマホ。CSS の幅 195px）では、ボタンを枠の幅までにして（max-w-full）文字を折り返し、高さを文字に合わせて伸ばす
+// （h-auto・min-h-11。押せる大きさの 44px は保つ）。ふつうの幅（390px・1280px）では今までどおり1行で、高さ 44px（tasks.md T048）
+const BUTTON_CLASS =
+  "h-auto min-h-11 max-w-full gap-1.5 py-1 pl-1 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 /**
  * /login の画面のボタン（tasks.md T057、contracts/screens.md の「ログインの画面」）。
