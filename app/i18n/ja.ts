@@ -51,6 +51,39 @@ export const ja = {
     description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
+  // /login の画面の紹介のスライド（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3・4、tasks.md T028）。
+  // 各枚の見出し（*.title）は data-model.md の案。説明（*.body）と絵の中の文字（illustration.*）は実装のときに作った案。
+  // 絵の中の店名と旅程表の名前は架空のもの（実在の店・合成データの店の名前を使わない）。`{n}`・`{total}` は fillMessage で埋める
+  login_intro: {
+    label: "ログインするとできること",
+    carousel: "スライドショー",
+    slide: "スライド",
+    slide_n: "{n} / {total}",
+    prev: "前へ",
+    next: "次へ",
+    favorites: {
+      title: "気になる店をお気に入りに",
+      body: "店のハートを押すと、お気に入りに入ります。あとで見返せます。",
+    },
+    plans: {
+      title: "呑み歩きの旅程表を作って並べる",
+      body: "行きたい店を旅程表に入れて、回る順に並べ替えられます。",
+    },
+    share: {
+      title: "公開して X で共有",
+      body: "旅程表を公開すると、X に投稿して友だちに見せられます。",
+    },
+    mypage: {
+      title: "マイページでまとめて見る",
+      body: "お気に入りの店と作った旅程表を、マイページでまとめて見られます。",
+    },
+    illustration: {
+      shop_1: "立ち呑み いろは",
+      shop_2: "串かつ ほたる",
+      shop_3: "おでん つきみ",
+      plan_name: "西成はしご酒",
+    },
+  },
   // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
   in_app_browser: {
     message: "このアプリの中のブラウザでは、Googleでログインできません。SafariやChromeなどの外部のブラウザで開き直してください。",

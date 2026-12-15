@@ -209,10 +209,10 @@ description: "Task list for F9 デザイン刷新"
 
 ### Implementation for User Story 6
 
-- [ ] T028 [US6] 辞書のキー `login_intro.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
-- [ ] T029 [US6] 紹介の部品 `app/components/login-intro.tsx`（新しい。data-model.md の 4、research.md の S-04、contracts/screens.md の 6。CSS の scroll-snap、`IntersectionObserver`、`@media (scripting: none)` で縦に積む、絵はアプリの画面を簡単にした SVG〈`aria-hidden`〉で文字は辞書から）。
-- [ ] T030 [US6] ログインの画面 `app/routes/login.tsx`（紹介 → ボタン → 説明の順。contracts/screens.md の 6）。
-- [ ] T031 [US6] 入口 `app/components/login-button.tsx`・`app/routes/plans.tsx`（洗い出しのテーブル）: `LoginButton` を消し、`LoginStartButton` を `/login` へのふつうのリンク（ボタンの見た目）にする。`LoginPageButton` と `getLoginFlow` は今のまま。使わなくなった `in-app-browser-notice.tsx` の `placement: header` の分岐を消す。T026・T027 が通ることを確かめる。
+- [X] T028 [US6] 辞書のキー `login_intro.*`（data-model.md の 3）を `app/i18n/ja.ts`・`app/i18n/en.ts` に足す。
+- [X] T029 [US6] 紹介の部品 `app/components/login-intro.tsx`（新しい。data-model.md の 4、research.md の S-04、contracts/screens.md の 6。CSS の scroll-snap、`IntersectionObserver`、`@media (scripting: none)` で縦に積む、絵はアプリの画面を簡単にした SVG〈`aria-hidden`〉で文字は辞書から）。
+- [X] T030 [US6] ログインの画面 `app/routes/login.tsx`（紹介 → ボタン → 説明の順。contracts/screens.md の 6）。
+- [X] T031 [US6] 入口 `app/components/login-button.tsx`・`app/routes/plans.tsx`（洗い出しのテーブル）: `LoginButton` を消し、`LoginStartButton` を `/login` へのふつうのリンク（ボタンの見た目）にする。`LoginPageButton` と `getLoginFlow` は今のまま。使わなくなった `in-app-browser-notice.tsx` の `placement: header` の分岐を消す。T026・T027 が通ることを確かめる。
 
 **Checkpoint**: 未ログインの人が、どの入口からでも紹介を見てからログインする。
 
@@ -338,6 +338,7 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
   - ログアウトがマイページへ移るので、`auth.spec.ts` の「戻る」の確かめは、マイページへ戻り `/login` へ送られる形にした。Google のロゴの `alt=""` の確かめは `/login` のボタンへ移した。
 - T011 の補い（2026-12-15、実装のとき）: 写真の上の枠（`bg-photo-scrim`。問い合わせ・ログイン・マイページ・名前の編集）は既に暗い半透明の地で、`--photo-scrim` は design.md の 1 で「今の値のまま」。T011 では写真の層に暗い地を足すだけにし、枠の角・影などの見た目の直しは、ログインを T030、ほかを T033 でする。
 - US2 の実装のとき（2026-12-15）に直したテスト: `e2e/profile.spec.ts` のヘッダーにマイページが無いという確かめは、パソコンの幅ではヘッダーの版のナビにマイページがある（contracts/screens.md の 1）ので、「ナビの中にだけ1つ」に直した。`e2e/izakaya-detail.spec.ts` の「旅程表への追加は無い」は、ナビの「旅程表」と当たるので、本文（main）の中だけを見る形にした。ナビの下の空きは `<body>` の下の空き1か所にまとめた（本文の最後もトップのフッターも隠れない）。
+- US6 の実装のとき（2026-12-15）: 紹介の本文と絵の中の架空の店名の文言は data-model.md に無かったので Claude が作った（`login_intro.*.body`・`login_intro.illustration.*`。関門2で Nao が日英の文言を見る）。アプリ内ブラウザの案内は `LoginPageButton` の中（ボタンのすぐ下）のままで、contracts/screens.md の 6 の「説明 → 案内」と順が少し違う（「LoginPageButton は今のまま」に合わせた）。
 - 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。
 - US3 の実装のとき（2026-12-15）に決めたこと:
   - 写真の部品の枠の幅（カード 180〜300px、詳細 250〜400px）は、`place-photo.tsx` の中ではなく、呼ぶ側（`izakaya-card.tsx`・`izakaya.tsx`）の入れ物で決めた。`test/place-photo.test.tsx` の「variant="detail" のサーバーの描画は card と同じ」を保つため。部品の CSS の変数と `color-scheme: dark` は、両方に共通の枠の class（`app/app.css` の `.place-photo-frame`）に置いた。

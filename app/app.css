@@ -164,6 +164,38 @@
   .place-photo-frame > gmp-place-details {
     border-radius: 16px;
   }
+  /*
+   * ログインの画面の紹介のスライド（app/components/login-intro.tsx、specs/009-design-refresh の contracts/screens.md の 6、research.md S-04）。
+   * 横の並びは CSS の scroll-snap で1枚ずつ止まる（ライブラリを足さない）。スクロールバーは出さない（前後のボタンと点で位置を伝える）。
+   * JavaScript が無いとき（scripting: none）は、4枚を縦に積み、前後のボタンと点を出さない。
+   * JavaScript があるときは、動き出す前から横の並びで描く（動き出した後に縦から横へ切り替えない）
+   */
+  .login-intro-track {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .login-intro-track > * {
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  @media (scripting: none) {
+    .login-intro-track {
+      flex-direction: column;
+      overflow: visible;
+      scroll-snap-type: none;
+    }
+    .login-intro-track > * {
+      flex: none;
+    }
+    .login-intro-controls {
+      display: none;
+    }
+  }
 }
 
 @layer base {
