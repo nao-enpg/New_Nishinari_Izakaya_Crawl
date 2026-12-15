@@ -1,19 +1,18 @@
 /*
- * 配色とフォント（specs/001-foundation/research.md R-06・S-01、技術検証 h の藍）。
- * - ダークは OS の設定（prefers-color-scheme）だけで切り替える。サイトでの切り替えのボタンは無い（現行に無い）
- * - 文字と地の組のコントラストは test/node/contrast.test.ts が確かめる（FR-005・FR-035）。色を変えたら、そのテストを流す
+ * 配色とフォント（specs/001-foundation/research.md R-06・S-01、specs/009-design-refresh の research.md R-01・S-02、docs/design.md）。
+ * - 暗い配色だけ（C-029）。OS の設定で替わる書き方（`@custom-variant dark`・`prefers-color-scheme` の分岐・`dark:` の class）は使わない
+ * - 文字と地の組のコントラストは test/node/contrast.test.ts が確かめる（F9 の FR-003）。色を変えたら、そのテストを流す
  */
 @import "tailwindcss" source(".");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
-
 @theme inline {
   /* BIZ UDPGothic は Google Fonts から描画を止めずに読む（app/root.tsx）。届くまでと、届かないときは端末の日本語フォント */
   --font-sans: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo",
     ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
+  /* 見出しの書体（S-02）。太さは 400 だけ。この書体に無い文字は、次の BIZ UDPGothic で出る */
+  --font-heading: "RocknRoll One", var(--font-sans);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -54,77 +53,71 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* ライト: のれんの藍。白地に藍 */
+/*
+ * 暗い配色だけ（specs/009-design-refresh の research.md R-01、data-model.md の 1、docs/design.md の 1・2。C-029）。
+ * OS のライト・ダークの設定によらず、この1組を使う。値は docs/design.md の 1 のテーブルと同じ16進で書く。
+ * 写真の上の組（--photo-*）とフラッシュ・帯の4種類（--flash-*）は、F9 の前の暗い側の値のまま。
+ */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --radius: 0.625rem;
-  --background: oklch(0.985 0.004 250);
-  --foreground: oklch(0.23 0.04 262);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.23 0.04 262);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.23 0.04 262);
-  --primary: oklch(0.4 0.12 262);
-  --primary-foreground: oklch(0.98 0.01 250);
-  --secondary: oklch(0.94 0.02 255);
-  --secondary-foreground: oklch(0.3 0.08 262);
-  --muted: oklch(0.95 0.012 255);
-  --muted-foreground: oklch(0.48 0.04 260);
-  --accent: oklch(0.94 0.02 255);
-  --accent-foreground: oklch(0.3 0.08 262);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0.02 255);
-  --input: oklch(0.89 0.02 255);
-  --ring: oklch(0.4 0.12 262);
-  /* ヘッダーの地（背景の 90%。トップでは写真の上に重なる） */
-  --header-background: oklch(0.985 0.004 250 / 0.9);
+  /* 地・カード・入力欄の地 */
+  --background: #07091a;
+  --card: #0b0f24;
+  --input-surface: #11162e;
+  /* 文字（地に 17.5、カードに 16.8）と弱い文字（8.1 ／ 7.8） */
+  --foreground: #eef1f8;
+  --muted-foreground: #9aa6c2;
+  --card-foreground: #eef1f8;
+  --popover: #0b0f24;
+  --popover-foreground: #eef1f8;
+  /* 差し色（シアン）: リンク・主なボタンの地・今いるナビの項目・フォーカスの輪。明るい側は光る文字 */
+  --primary: #4cc9e8;
+  --primary-strong: #8fe0f3;
+  --primary-foreground: #07091a;
+  /* アクセント（桃）: ハートが入っているときだけ */
+  --accent-neon: #f07ab4;
+  /* タグ・副のボタンの地と文字 */
+  --secondary: #1a2142;
+  --secondary-foreground: #d6dcef;
+  --muted: #11162e;
+  /* shadcn の --accent（メニューなどで指した項目の地）。桃の --accent-neon とは別 */
+  --accent: #1a2142;
+  --accent-foreground: #eef1f8;
+  --destructive: #ff8a8a;
+  /* 飾りの線（情報を持たない線だけ）と、操作の部品の枠（3:1。WCAG 1.4.11） */
+  --border: #2a3256;
+  --input: #5f6b9a;
+  --ring: #4cc9e8;
+  /* ヘッダーの地（#07091a の 85%。トップでは写真の上に重なる） */
+  --header-background: #07091ad9;
+  /* 光（ネオン）は2種類だけ（docs/design.md の 2、research.md R-06）。弱い: シアン 35%、中: シアン 55% */
+  --glow-soft: 0 0 8px #4cc9e859;
+  --glow: 0 0 14px #4cc9e88c;
+  /* 下のナビの高さ（contracts/screens.md の 1）と、ナビの分の高さ（スマホはナビの高さと iPhone の下の端の余白、768px 以上は 0。R-03） */
+  --nav-height: 64px;
+  --nav-offset: calc(var(--nav-height) + env(safe-area-inset-bottom));
   /* 写真の上の文字（トップの見出し・説明・カード、問い合わせの枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
   --photo-scrim: oklch(0.19 0.035 262 / 0.72);
   --photo-foreground: oklch(0.98 0.01 250);
   /* 写真の上のフォーカスの輪（トップのカード）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
   --photo-focus: oklch(0.98 0.01 250);
   --photo-focus-shadow: oklch(0.19 0.035 262);
-  /* フラッシュ（種類ごとの地と文字） */
-  --flash-success: oklch(0.95 0.05 155);
-  --flash-success-foreground: oklch(0.38 0.1 155);
-  --flash-danger: oklch(0.95 0.035 25);
-  --flash-danger-foreground: oklch(0.45 0.17 27);
-  --flash-notice: oklch(0.95 0.025 250);
-  --flash-notice-foreground: oklch(0.4 0.12 262);
-  --flash-alert: oklch(0.96 0.06 90);
-  --flash-alert-foreground: oklch(0.42 0.09 70);
+  /* フラッシュと画面の下の帯（F7）の4種類（種類ごとの暗い地と明るい文字） */
+  --flash-success: oklch(0.3 0.06 155);
+  --flash-success-foreground: oklch(0.9 0.08 155);
+  --flash-danger: oklch(0.3 0.08 25);
+  --flash-danger-foreground: oklch(0.88 0.07 25);
+  --flash-notice: oklch(0.3 0.06 262);
+  --flash-notice-foreground: oklch(0.9 0.04 250);
+  --flash-alert: oklch(0.32 0.06 80);
+  --flash-alert-foreground: oklch(0.92 0.08 90);
 }
 
-/* ダーク: 深い藍の地。ここに無い変数はライトの値を使う */
-@media (prefers-color-scheme: dark) {
+/* パソコンの幅（768px 以上）は下のナビを出さないので、ナビの分の高さは 0 */
+@media (min-width: 768px) {
   :root {
-    --background: oklch(0.19 0.035 262);
-    --foreground: oklch(0.93 0.015 250);
-    --card: oklch(0.23 0.04 262);
-    --card-foreground: oklch(0.93 0.015 250);
-    --popover: oklch(0.23 0.04 262);
-    --popover-foreground: oklch(0.93 0.015 250);
-    --primary: oklch(0.76 0.11 240);
-    --primary-foreground: oklch(0.2 0.05 262);
-    --secondary: oklch(0.29 0.045 262);
-    --secondary-foreground: oklch(0.92 0.02 250);
-    --muted: oklch(0.27 0.04 262);
-    --muted-foreground: oklch(0.74 0.03 250);
-    --accent: oklch(0.29 0.045 262);
-    --accent-foreground: oklch(0.92 0.02 250);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(0.9 0.03 250 / 12%);
-    --input: oklch(0.9 0.03 250 / 16%);
-    --ring: oklch(0.76 0.11 240);
-    --header-background: oklch(0.19 0.035 262 / 0.9);
-    --flash-success: oklch(0.3 0.06 155);
-    --flash-success-foreground: oklch(0.9 0.08 155);
-    --flash-danger: oklch(0.3 0.08 25);
-    --flash-danger-foreground: oklch(0.88 0.07 25);
-    --flash-notice: oklch(0.3 0.06 262);
-    --flash-notice-foreground: oklch(0.9 0.04 250);
-    --flash-alert: oklch(0.32 0.06 80);
-    --flash-alert-foreground: oklch(0.92 0.08 90);
+    --nav-offset: 0px;
   }
 }
 
@@ -162,5 +155,34 @@
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  /*
+   * 見出し（docs/design.md の 3・5、data-model.md の 1）: 見出しの書体。太さが1つなので 400 を明示し、偽の太字を作らせない。
+   * 長い名前は折り返す（字間を詰めたり縮めたりしない）
+   */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 400;
+    font-synthesis: none;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 動きを減らす設定（FR-005、research.md R-06）: 光の明滅・ふわっと出る動き・滑らかなスクロールを止める */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

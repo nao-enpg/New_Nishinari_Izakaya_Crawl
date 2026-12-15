@@ -77,7 +77,7 @@ export function ProfileNameForm({
           autoFocus={autoFocus || reason !== null}
           aria-invalid={reason !== null ? "true" : undefined}
           aria-describedby={reason !== null ? `${errorId} ${hintId}` : hintId}
-          className="h-10 scroll-mt-24 bg-background text-foreground dark:bg-background"
+          className="h-10 scroll-mt-24 bg-background text-foreground"
         />
         {reason !== null && (
           <FieldError id={errorId} message={fillMessage(t.field_errors[fieldErrorKey("profile", reason)], { max: NAME_MAX_GRAPHEMES })} tone="photo" />

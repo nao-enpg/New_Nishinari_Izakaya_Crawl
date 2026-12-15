@@ -71,7 +71,7 @@ export default function Contact() {
               required
               aria-invalid={emailInvalid ? "true" : undefined}
               aria-describedby={emailInvalid ? emailErrorId : undefined}
-              className="h-10 scroll-mt-24 bg-background text-foreground dark:bg-background"
+              className="h-10 scroll-mt-24 bg-background text-foreground"
             />
             {emailInvalid && <FieldError id={emailErrorId} message={t.field_errors[fieldErrorKey("contact", "email_blank")]} tone="photo" />}
           </div>
@@ -86,7 +86,7 @@ export default function Contact() {
               required
               aria-invalid={messageInvalid ? "true" : undefined}
               aria-describedby={messageInvalid ? messageErrorId : undefined}
-              className="h-32 scroll-mt-24 bg-background text-foreground dark:bg-background"
+              className="h-32 scroll-mt-24 bg-background text-foreground"
             />
             {messageInvalid && <FieldError id={messageErrorId} message={t.field_errors[fieldErrorKey("contact", "message_blank")]} tone="photo" />}
           </div>

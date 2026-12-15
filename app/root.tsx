@@ -82,13 +82,13 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, default
 export const meta: Route.MetaFunction = ({ loaderData, location }) =>
   buildMeta({ origin: loaderData?.origin, pathname: location.pathname, search: location.search });
 
-/** BIZ UDPGothic（太さ 400 と 700）。S-01 */
-const FONTS_CSS = "https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";
+/** BIZ UDPGothic（太さ 400 と 700。S-01）と、見出しの RocknRoll One（太さ 400 だけ。specs/009-design-refresh の S-02） */
+const FONTS_CSS = "https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=RocknRoll+One&display=swap";
 
 /**
  * Google Fonts の CSS を、描画を止めずに読む（S-01、FR-028）。
  * ふつうの <link rel="stylesheet"> だと、CSS が届くまで最初の描画が待たされ、Google が遅い・返ってこないと画面全体が出ない。
- * 文字は先に端末のフォントで出て、届いたら BIZ UDPGothic に替わる。JavaScript が無いときは <noscript> の <link> で読む。
+ * 文字は先に端末のフォントで出て、届いたら BIZ UDPGothic（見出しは RocknRoll One）に替わる。JavaScript が無いときは <noscript> の <link> で読む。
  */
 const LOAD_FONTS_SCRIPT = `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(FONTS_CSS)};document.head.appendChild(l)})();`;
 
@@ -113,7 +113,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <html lang={locale}>
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* viewport-fit=cover: 下のナビに iPhone の下の端の余白（env(safe-area-inset-bottom)）を足すため（specs/009-design-refresh の research.md R-03） */}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        {/* 暗い配色だけ（R-01、contracts/screens.md の 1）。ブラウザの部品と、iPhone の上の帯も暗くする */}
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#07091a" />
         <Meta />
         <Links />
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOAD_FONTS_SCRIPT }} />
