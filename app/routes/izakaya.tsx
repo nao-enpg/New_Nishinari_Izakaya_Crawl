@@ -8,11 +8,15 @@
 //   写真の場所の部品は詳しい版（variant="detail"。F6 の S-02）で、写真・曜日ごとの営業時間・帰属を部品が出す。タグ。3つのボタン（リンク。新しいタブ）。
 //   紹介文（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）
 // - 英語の画面では、店名・タグ・紹介文の要素に lang="ja"（日本語の画面では付けない）
+// - F9（specs/009-design-refresh の contracts/screens.md の 5、docs/design.md の 3〜5・7、FR-012・FR-013、tasks.md T024）: 順は、店名（h1。見出しの書体）とタグ →
+//   写真の部品（詳しい版。--card の地の枠の中で、部品の枠の幅は 250〜400px） → 3つのリンク（1行ずつ。アイコンと外へ出る印。リンクの中身と読み上げの名前は今の文言のまま。
+//   飾りのアイコンはリンクの外に重ねて置き、読み上げない） → 紹介文。中身・文言・URL は今のまま。タグの ul は本文の中の唯一の一覧（3つのリンクは一覧にしない）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
+import { ExternalLink, MapPin, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
+
 import { PlacePhoto } from "~/components/place-photo";
-import { Button } from "~/components/ui/button";
 import { useLocale, useT } from "~/i18n";
 import { getMapsConfig } from "~/lib/env.server";
 import { izakayaLinks } from "~/lib/izakaya-links";
@@ -42,25 +46,38 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   const lang = locale === "en" ? "ja" : undefined;
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-4 px-4 py-6">
-      <h1 lang={lang} className="text-2xl leading-snug font-bold break-words">
-        {shop.name}
-      </h1>
-      {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-      <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
-      {shop.tags.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {shop.tags.map((tag) => (
-            <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground">
-              {tag.name}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <ExternalButton href={links.googleMap}>{t.izakayas.show.google_map}</ExternalButton>
-        <ExternalButton href={links.directions}>{t.izakayas.show.direction_search}</ExternalButton>
-        <ExternalButton href={links.youtube}>{t.izakayas.show.youtube_search}</ExternalButton>
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
+      <div className="space-y-3">
+        <h1 lang={lang} className="text-[1.75rem] leading-tight break-words">
+          {shop.name}
+        </h1>
+        {shop.tags.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {shop.tags.map((tag) => (
+              <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
+                {tag.name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {/* --card の地の枠。部品の枠（PlacePhoto の中の div）の幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
+      <div className="rounded-[20px] border bg-card p-3">
+        <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
+          {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
+          <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <ExternalRow href={links.googleMap} icon={MapPin}>
+          {t.izakayas.show.google_map}
+        </ExternalRow>
+        <ExternalRow href={links.directions} icon={Navigation}>
+          {t.izakayas.show.direction_search}
+        </ExternalRow>
+        <ExternalRow href={links.youtube} icon={SquarePlay}>
+          {t.izakayas.show.youtube_search}
+        </ExternalRow>
       </div>
       {shop.description !== null && (
         <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
@@ -71,13 +88,35 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** 新しいタブで開くボタン（リンク）。opener を渡さない */
-function ExternalButton({ href, children }: { href: string; children: string }) {
+/** アイコンの線の太さ（docs/design.md の 5） */
+const ICON_STROKE_WIDTH = 1.75;
+
+/**
+ * 新しいタブで開くリンクの行（opener を渡さない）。左にアイコン、右に外へ出る印。どちらも飾りで読み上げない（名前は文字だけ）。
+ * リンクの中身は文字だけにし（読み上げの名前と、サーバーの描画の形は今のまま）、アイコンはリンクの上に重ねて置く（押してもリンクに届く）。
+ * 行は --card の地と --border の線、角 12px、押せる高さ 48px（44px 以上）。フォーカスの輪は base の層の2色の輪で、行の全体を囲む
+ */
+function ExternalRow({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: string }) {
   return (
-    <Button asChild size="lg">
-      <a href={href} target="_blank" rel="noopener noreferrer">
+    <div className="relative">
+      <Icon
+        aria-hidden="true"
+        strokeWidth={ICON_STROKE_WIDTH}
+        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-primary"
+      />
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-12 items-center rounded-lg border bg-card py-2 pr-11 pl-12 break-words text-card-foreground hover:bg-accent"
+      >
         {children}
       </a>
-    </Button>
+      <ExternalLink
+        aria-hidden="true"
+        strokeWidth={ICON_STROKE_WIDTH}
+        className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
   );
 }

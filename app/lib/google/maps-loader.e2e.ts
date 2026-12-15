@@ -36,7 +36,8 @@ interface E2eGoogleRecord {
   loads: number;
   libraries: string[];
   maps: number;
-  mapOptions: { center: LatLngLiteral; zoom: number; mapId: string | null }[];
+  /** colorScheme は F9 から（地図を作るときに渡された値。渡されなければ持たない。specs/009-design-refresh の research.md S-03） */
+  mapOptions: { center: LatLngLiteral; zoom: number; mapId: string | null; colorScheme?: string }[];
   markers: { title: string; lat: number; lng: number }[];
   /** 作った UI Kit の部品すべて（Compact と詳しい版。課金の件数）の place_id。作った順 */
   placeElements: string[];
@@ -89,7 +90,12 @@ function createFakeMapClass() {
   return class FakeMap {
     constructor(element: HTMLElement, options: MapOptions) {
       record.maps += 1;
-      record.mapOptions.push({ center: options.center, zoom: options.zoom, mapId: options.mapId ?? null });
+      record.mapOptions.push({
+        center: options.center,
+        zoom: options.zoom,
+        mapId: options.mapId ?? null,
+        ...(options.colorScheme === undefined ? {} : { colorScheme: options.colorScheme }),
+      });
       const box = document.createElement("div");
       box.dataset.testid = "e2e-map";
       box.style.minHeight = "100%";

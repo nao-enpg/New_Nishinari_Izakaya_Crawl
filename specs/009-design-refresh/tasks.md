@@ -182,9 +182,9 @@ description: "Task list for F9 デザイン刷新"
 
 ### Implementation for User Story 3
 
-- [ ] T023 [P] [US3] トップ `app/routes/home.tsx`（contracts/screens.md の 3。写真は `public/images/` の今のもの）。
-- [ ] T024 [US3] 一覧 `app/routes/izakayas.tsx`・`app/components/izakaya-card.tsx`・`app/components/izakaya-list-more.tsx`・`app/components/favorite-button.tsx`（contracts/screens.md の 4。並び・振る舞い・F8 の段階表示は今のまま）。詳細 `app/routes/izakaya.tsx`（contracts/screens.md の 5）。
-- [ ] T025 [US3] 写真の部品の変数と帰属の色 `app/components/place-photo.tsx`（data-model.md の 5、`docs/design.md` の 7。帰属の `dark-scheme-color="white"` を作った後に付け、単体テスト `test/place-photo.test.tsx` に足す）と、地図 `app/components/izakaya-map.tsx`・`app/lib/google/maps-types.ts`（MapOptions に `colorScheme`）・`app/lib/google/maps-loader.e2e.ts`（受け取った `colorScheme` を記録）。T019〜T022 が通ることを確かめる。
+- [X] T023 [P] [US3] トップ `app/routes/home.tsx`（contracts/screens.md の 3。写真は `public/images/` の今のもの）。
+- [X] T024 [US3] 一覧 `app/routes/izakayas.tsx`・`app/components/izakaya-card.tsx`・`app/components/izakaya-list-more.tsx`・`app/components/favorite-button.tsx`（contracts/screens.md の 4。並び・振る舞い・F8 の段階表示は今のまま）。詳細 `app/routes/izakaya.tsx`（contracts/screens.md の 5）。
+- [X] T025 [US3] 写真の部品の変数と帰属の色 `app/components/place-photo.tsx`（data-model.md の 5、`docs/design.md` の 7。帰属の `dark-scheme-color="white"` を作った後に付け、単体テスト `test/place-photo.test.tsx` に足す）と、地図 `app/components/izakaya-map.tsx`・`app/lib/google/maps-types.ts`（MapOptions に `colorScheme`）・`app/lib/google/maps-loader.e2e.ts`（受け取った `colorScheme` を記録）。T019〜T022 が通ることを確かめる。
 
 **Checkpoint**: 主な3画面がモックの案2の形になる。
 
@@ -236,7 +236,7 @@ description: "Task list for F9 デザイン刷新"
 
 **Goal**: 実装で決まった値と決まりを `docs/design.md` に写し、撮影の決まりを改める。
 
-- [ ] T035 [P] [US5] `docs/design.md`（FR-016）を、実装で決まった値（ナビの高さ、光の値、部品の決まり）に合わせて直し、変更の履歴に足す。
+- [ ] T035 [P] [US5] `docs/design.md`（FR-016。9 の写真の一覧からトップのカードのビールと乾杯を外す。`public/images/README.md` の用途の欄も直す）を、実装で決まった値（ナビの高さ、光の値、部品の決まり）に合わせて直し、変更の履歴に足す。
 - [ ] T036 [P] [US5] 憲法の撮影の決まりを改める（S-05。Nao の承認の後）: `.specify/memory/constitution.md` の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」にし、版を 1.1.0 に（Sync Impact Report は PR の本文に載せる）、`docs/plan.md` の2章も同じに直す。
 - [ ] T037 [US5] `docs/architecture.md`（plan.md の Constitution Check の Technology & Platform）: 見た目の作り（暗い地だけ、書体、ナビ）、ログインの入口、地図のスタイルの節を直し、変更の履歴に足す。
 
@@ -339,3 +339,7 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
 - T011 の補い（2026-12-15、実装のとき）: 写真の上の枠（`bg-photo-scrim`。問い合わせ・ログイン・マイページ・名前の編集）は既に暗い半透明の地で、`--photo-scrim` は design.md の 1 で「今の値のまま」。T011 では写真の層に暗い地を足すだけにし、枠の角・影などの見た目の直しは、ログインを T030、ほかを T033 でする。
 - US2 の実装のとき（2026-12-15）に直したテスト: `e2e/profile.spec.ts` のヘッダーにマイページが無いという確かめは、パソコンの幅ではヘッダーの版のナビにマイページがある（contracts/screens.md の 1）ので、「ナビの中にだけ1つ」に直した。`e2e/izakaya-detail.spec.ts` の「旅程表への追加は無い」は、ナビの「旅程表」と当たるので、本文（main）の中だけを見る形にした。ナビの下の空きは `<body>` の下の空き1か所にまとめた（本文の最後もトップのフッターも隠れない）。
 - 実装の注意: トップのフッターは `<main>` の外にある。`--nav-offset` を `<main>` の最後の空きにだけ足すとフッターがナビに隠れ、T012 のフッターの確かめが落ちる（T017 でフッターの下にも空きを足す）。
+- US3 の実装のとき（2026-12-15）に決めたこと:
+  - 写真の部品の枠の幅（カード 180〜300px、詳細 250〜400px）は、`place-photo.tsx` の中ではなく、呼ぶ側（`izakaya-card.tsx`・`izakaya.tsx`）の入れ物で決めた。`test/place-photo.test.tsx` の「variant="detail" のサーバーの描画は card と同じ」を保つため。部品の CSS の変数と `color-scheme: dark` は、両方に共通の枠の class（`app/app.css` の `.place-photo-frame`）に置いた。
+  - 詳細の3つのリンクの行のアイコンと外へ出る印は、`<a>` の外に重ねて置いた（`test/izakaya-page.test.tsx` がリンクの中身を文言だけと確かめているため。読み上げの名前も今のまま）。
+  - トップの入口のカードが写真を使わなくなったので、`app/app.css` の `.bg-photo-beer`・`.bg-photo-cheers` を消した。`public/images/` の `beer.*`・`cheers.*` は残した（`e2e/headers.spec.ts` が配信の型を確かめている。`public/images/README.md` の用途の欄と `docs/design.md` の 9 は、まだ「トップのカードの背景」「ビール、乾杯」のまま）。

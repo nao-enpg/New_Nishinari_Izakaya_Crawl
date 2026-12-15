@@ -27,6 +27,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);
+  --color-accent-neon: var(--accent-neon);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -103,10 +104,10 @@
   /* 下のナビの高さ（contracts/screens.md の 1）と、ナビの分の高さ（スマホはナビの高さと iPhone の下の端の余白、768px 以上は 0。R-03） */
   --nav-height: 64px;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  /* 写真の上の文字（トップの見出し・説明・カード、問い合わせの枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
+  /* 写真の上の文字（問い合わせ・ログイン・マイページ・名前の編集の枠。トップのフッターの地も今はこれ）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
   --photo-scrim: oklch(0.19 0.035 262 / 0.72);
   --photo-foreground: oklch(0.98 0.01 250);
-  /* 写真の上のフォーカスの輪（トップのカード）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
+  /* 写真の上のフォーカスの輪（F9 から、トップの入口のカードは暗い地の上にあり、base の層の輪を使う。今これを使う部品は無い）。明るい輪を暗い輪で挟み、写真が白でも黒でも見えるようにする（WCAG の技法 C40。2色の間は 9:1 以上） */
   --photo-focus: oklch(0.98 0.01 250);
   --photo-focus-shadow: oklch(0.19 0.035 262);
   /* フラッシュと画面の下の帯（F7）の4種類（種類ごとの暗い地と明るい文字） */
@@ -140,11 +141,28 @@
       background-image: image-set(url("/images/top-2560.avif") type("image/avif"), url("/images/top-2560.jpg") type("image/jpeg"));
     }
   }
-  .bg-photo-beer {
-    background-image: image-set(url("/images/beer.avif") type("image/avif"), url("/images/beer.jpg") type("image/jpeg"));
+  /*
+   * 写真の部品（Places UI Kit）を入れる枠（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、research.md R-02。FR-013）。
+   * 変えてよいのは、部品の CSS の変数・書体・枠の線と角の丸みだけ（帰属の色は place-photo.tsx が属性で付ける）。上に何も重ねない。
+   * 部品は既定で OS の設定に従うので、枠に color-scheme: dark を付けてダークで固める。テーブルに無い変数は Google のダークの既定に任せる
+   */
+  .place-photo-frame {
+    color-scheme: dark;
+    border-radius: 16px;
+    --gmp-mat-color-surface: var(--card);
+    --gmp-mat-color-on-surface: var(--foreground);
+    --gmp-mat-color-on-surface-variant: var(--muted-foreground);
+    --gmp-mat-color-primary: var(--primary);
+    --gmp-mat-color-positive: #7ee2a8;
+    --gmp-mat-color-negative: #ff8a8a;
+    --gmp-mat-color-neutral-container: var(--input-surface);
+    --gmp-mat-color-outline-decorative: var(--border);
+    --gmp-mat-font-family: var(--font-sans);
   }
-  .bg-photo-cheers {
-    background-image: image-set(url("/images/cheers.avif") type("image/avif"), url("/images/cheers.jpg") type("image/jpeg"));
+  /* 部品の枠の線の色は --gmp-mat-color-outline-decorative で決まる。角の丸みは部品そのものにも付ける（枠の角と合わせる） */
+  .place-photo-frame > gmp-place-details-compact,
+  .place-photo-frame > gmp-place-details {
+    border-radius: 16px;
   }
 }
 
@@ -156,7 +174,7 @@
    * フォーカスの輪（docs/design.md の 1・2・5、research.md R-06・R-07）: シアン（--ring）の 2px の輪と、地の色の 2px の隙間
    * （outline-offset の隙間には、部品のすぐ外の地の色が見える）。輪に弱い光（--glow-soft）を足す。
    * 今までの半透明の輪（outline-ring/50・ring-ring/50）は地の上で 3:1 ぎりぎりなので使わない。
-   * 写真の上の輪（--photo-focus。トップのカード）は、部品の側の class（utilities の層）がこれより優先する
+   * 写真の上の輪（--photo-focus）を使うときは、部品の側の class（utilities の層）がこれより優先する
    */
   :focus-visible {
     outline: 2px solid var(--ring);

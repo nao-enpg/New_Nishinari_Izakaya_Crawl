@@ -9,6 +9,8 @@
 // - 一覧の loader の値（favoriteId）が変わったとき（条件を変えた・読み直した）は、その値に合わせ直す
 // - 応答を受けたら onResult(favoriteId) で親に知らせる。一覧は、店ごとの「最後の応答」を持ち、カードが作り直されたとき
 //   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
+// - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・5）: ハートは入っているときだけ桃色（--accent-neon）の塗り。
+//   入っていないときは白抜きのまま（形の違いで伝える）。フォーカスの輪は base の層の2色の輪
 import { Heart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
@@ -97,7 +99,7 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
         aria-disabled={sending ? "true" : undefined}
         className="size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
-        <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-destructive text-destructive")} />
+        <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-accent-neon text-accent-neon")} />
         <span className="sr-only">{t.izakayas.favorite}</span>
       </Button>
     </form>

@@ -28,6 +28,10 @@
 //   JavaScript が動いていれば、修飾キー・中ボタンでない押下の既定の動きを止め、navigate（# なし、replace、preventScrollReset、defaultShouldRevalidate: false）で
 //   shown だけを置き換えた URL に移る（root と一覧の loader を呼ばない。.data の要求が出ない。shouldRevalidate は変えない）。
 //   素早く2回押したとき（描画の前の2回目）は、頼んだ件数（useRef）から10件を足す。足した最初の店の番号を useRef に置き、そのカードが出た後に見出しのリンクへ focus()
+// - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・2・5、FR-011・FR-014、tasks.md T024）: 並び・振る舞い・F8 の段階表示は今のまま。
+//   店名検索の欄は Input の見た目（--input-surface の地、角 12px）で、ボタンと同じ高さ。タグは丸い札。選んだタグは今のチェックの印を残し、
+//   シアンの枠と弱い光（--glow-soft）を足す（色だけで見分けさせない。WCAG 1.4.1）。カードはスマホの幅（768px 未満）で1列、パソコンの幅で2〜3列。
+//   フォーカスの輪は base の層の2色の輪（半透明の ring-ring/50 は使わない。research.md R-07）
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -231,7 +235,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               defaultValue={query.name}
               aria-label={t.izakayas.index.search_by_name}
               autoComplete="off"
-              className="h-9 max-w-xs min-w-40 flex-1"
+              className="max-w-xs min-w-40 flex-1"
             />
             {query.tagIds.map((id) => (
               <input key={id} type="hidden" name="q[tags_id_all][]" value={id} />
@@ -257,11 +261,11 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
                     aria-current={selected ? "true" : undefined}
                     lang={locale === "en" ? "ja" : undefined}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50",
-                      selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted",
+                      "inline-flex min-h-9 items-center gap-1 rounded-full border bg-secondary px-3 py-1 text-sm underline-offset-4 hover:underline",
+                      selected ? "border-primary text-primary-strong shadow-(--glow-soft)" : "border-border text-secondary-foreground",
                     )}
                   >
-                    {/* 色だけでなく、塗りと印のアイコンで選んでいることを示す */}
+                    {/* 色だけでなく、印のアイコンで選んでいることを示す（枠の色と弱い光は添えるだけ） */}
                     {selected && <Check aria-hidden="true" className="size-4" />}
                     {tag.name}
                   </Link>
@@ -300,7 +304,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       {showAddToPlan && <AddToPlanForm formId={addToPlanFormId} plans={plans} planRequiredFlashId={planRequiredFlashId} />}
 
       {visibleShops.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {/* key は店の番号（一覧の中の移動で、残った店の写真の要素を作り直さない） */}
           {visibleShops.map((shop) => (
             <IzakayaCard
@@ -314,7 +318,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               action={
                 isLoggedIn
                   ? (headingId) => (
-                      <>
+                      <div className="flex flex-wrap items-center gap-2">
                         <FavoriteButton
                           izakayaId={shop.id}
                           favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
@@ -322,7 +326,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
                         />
                         {/* 旅程表の「追加」（F5 US2）。共有のフォームがあるときだけ、ハートの後に置く */}
                         {showAddToPlan && <AddToPlanButton formId={addToPlanFormId} izakayaId={shop.id} headingId={headingId} />}
-                      </>
+                      </div>
                     )
                   : undefined
               }
@@ -350,13 +354,13 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
  */
 function Disclosure({ testId, label, hideLabel, children }: { testId: string; label: string; hideLabel: string; children: ReactNode }) {
   return (
-    <details data-testid={testId} className="group rounded-lg border bg-card text-card-foreground">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium outline-none select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+    <details data-testid={testId} className="group rounded-[20px] border bg-card text-card-foreground">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[20px] px-4 py-2 text-sm font-medium select-none hover:bg-muted [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
         <span className="group-open:hidden">{label}</span>
         <span className="hidden group-open:inline">{hideLabel}</span>
       </summary>
-      <div className="border-t p-3">{children}</div>
+      <div className="border-t p-4">{children}</div>
     </details>
   );
 }

@@ -18,7 +18,16 @@ export interface MapOptions {
   zoom: number;
   /** Map ID。AdvancedMarkerElement に要る。無ければ地図の場所を出さない（呼ぶ側で確かめる） */
   mapId?: string;
+  /**
+   * 地図の配色（`google.maps.ColorScheme` の値。地図を作るときにだけ効く）。F9 から "DARK" を渡し、Map ID に付けたダークのスタイルで出す
+   * （specs/009-design-refresh の FR-018、research.md S-03、contracts/screens.md の 10）。
+   * 列挙の値は文字列そのものなので、`core` のライブラリを読まずに文字列で渡す
+   */
+  colorScheme?: MapColorScheme;
 }
+
+/** `google.maps.ColorScheme` の値（DARK・LIGHT・FOLLOW_SYSTEM） */
+export type MapColorScheme = "DARK" | "LIGHT" | "FOLLOW_SYSTEM";
 
 /** 地図。使うメソッドは無いので、中身の無い型にする（`AdvancedMarkerElement` の `map` に渡すだけ） */
 export type GoogleMap = object;
