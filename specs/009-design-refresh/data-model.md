@@ -10,7 +10,7 @@ D1 のテーブル・列は変えない。ここに書くのは、画面の側�
 
 - `:root` に値を1組だけ置く（ライトの値と `@media (prefers-color-scheme: dark)` の分岐を消す）。`color-scheme: dark`。
 - 今の変数の名前（shadcn/ui の `--background`・`--primary` など、`--header-background`・`--photo-*`・`--flash-*`）は残し、値を替える。足す変数: `--input-surface`・`--primary-strong`・`--accent-neon`・`--glow-soft`・`--glow`・`--nav-height`。
-- `@theme` の `--font-heading` を見出しの書体（S-02）の並びにする（今は `var(--font-sans)`）。
+- `@theme` の `--font-heading` を `"RocknRoll One"` と `--font-sans` の並びにする（今は `var(--font-sans)`。S-02）。見出しは `font-weight: 400` と `font-synthesis: none`。
 - 配色のテスト（`test/node/contrast.test.ts`）は、design.md の 1 のテーブルの「比」の列の組を全部確かめる（文字は 4.5:1、操作の部品の枠とフォーカスの輪は 3:1）。
 
 ## 2. ナビの項目（`app/lib/nav-items.ts`）

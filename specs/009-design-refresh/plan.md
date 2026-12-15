@@ -13,7 +13,7 @@
 作り方の要点:
 
 - **道具は今のまま**（S-01・R-01）: Tailwind v4 と shadcn/ui の部品を使い続け、見た目の決まりを `app/app.css` の変数に集める。ライトの値と `prefers-color-scheme` の分岐を消し、`color-scheme: dark` にする。依存は足さない。
-- **見出しの書体を1つ足す**（S-02）: 見出しだけ Google Fonts の書体（候補を見比べて関門1で Nao が選ぶ）。本文は BIZ UDPGothic のまま。CSP は変えない。
+- **見出しの書体を1つ足す**（S-02）: 見出しだけ RocknRoll One（2026-12-15 Nao が15案から選んだ）。本文は BIZ UDPGothic のまま。CSP は変えない。
 - **下のナビ**（R-03）: 新しい部品 `BottomNav`。スマホは下に貼り付き、パソコンはヘッダーに文字で並ぶ。F7 の帯はナビの上。ヘッダーは「サイト名＋言語」だけにし、ログアウトはマイページへ移す。
 - **ログインの入口を `/login` にまとめる**（R-04）: ナビの「ログイン」と、ログインが要る操作の誘導を、全部ログインの画面へのリンクにする。戻り先の扱いは今のまま。
 - **紹介のスライド**（S-04）: `/login` に、横にめくる4枚（CSS の scroll-snap。ライブラリなし）と、いつも見える Google のログインのボタン。JavaScript が無いと縦に積む。
@@ -30,7 +30,7 @@
 **Primary Dependencies**
 
 - React Router 8.5、Tailwind CSS 4.3（`@theme` の変数）、shadcn/ui（`app/components/ui/` の6つ）、lucide-react（印）
-- Google Fonts（BIZ UDPGothic と、見出しの書体を1つ）
+- Google Fonts（BIZ UDPGothic と、見出しの RocknRoll One）
 - Maps JavaScript API（`colorScheme`。`core` のライブラリ）、Places UI Kit（CSS の変数）
 - **依存は足さない**
 
@@ -89,7 +89,7 @@
 | ID | 選択 | おすすめ | 台帳 |
 | --- | --- | --- | --- |
 | S-01 | 見た目の作り方 | **Tailwind v4 と shadcn/ui の部品を使い続け、見た目の決まりを `app/app.css` の変数に集める**。管理画面らしさは変数と部品の class で消す。依存を足さない | C-008 |
-| S-02 | 見出しの書体 | **候補 B: Zen Kaku Gothic New の 900**（見出しだけ。本文は BIZ UDPGothic のまま）。候補 A〜F は「見出しの書体の候補」のページで見比べられる | C-008 |
+| S-02 | 見出しの書体 | **L: RocknRoll One**（2026-12-15 Nao が候補 A〜O の15案から選んだ。見出しだけ。本文は BIZ UDPGothic のまま。無い文字は BIZ UDPGothic で出る） | C-008 |
 | S-03 | 地図の暗いスタイル | **今の Map ID にダークのスタイルを足し（Nao が Google Cloud で作る）、地図を作るときに `colorScheme: DARK`**。Map ID は替えない | C-029 |
 | S-04 | 紹介のスライドの作り | **ライブラリを足さず、CSS の scroll-snap と前後のボタンで作る**。勝手には送らない。JavaScript が無いと縦に積む | A-004 |
 | S-05 | 画面の撮影の決まり | **憲法の関門2の撮影を「スマホとパソコンの幅 × 日本語と英語」に改める**（ライトが無くなるため）。憲法 1.0.4、`docs/plan.md` 第2章も同じに | C-029 |
