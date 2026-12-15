@@ -99,7 +99,7 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 - **カード**（`ui/card.tsx`、店のカード `izakaya-card.tsx`・旅程表の店のカード `plan-item-card.tsx`）: `--card` の地、`--border` の線、角 20px、中の余白 16px（`size="sm"` は 12px）。影と光は付けない。白い地のカードは作らない。
 - **写真の上の枠**（問い合わせ・ログイン・マイページ・名前の編集）: 写真の背景の上に `--photo-scrim` の半透明の地、角 20px、`--border` の線、影なし。文字は `--photo-foreground`。
 - **タグ**: 丸い角の小さな札。選んだタグは今のチェックの印を残し、シアンの枠と弱い光を足す（色だけで見分けさせない）。
-- **フォーカスの輪**: `app/app.css` の base の層の `:focus-visible` だけで付ける（`outline: 2px solid var(--ring)`、`outline-offset: 2px`、`box-shadow: var(--glow-soft)`）。`outline-offset` の隙間に部品のすぐ外の地の色が見えるので、シアンの輪と地の色の隙間の2色になる。部品の側で `outline` を消さない。今の半透明の輪（`ring-ring/50`・`outline-ring/50`）は、地の上で 3:1 ぎりぎりなので使わない。写真の上の2色の輪（`--photo-focus`・`--photo-focus-shadow`）は変数だけ残し、今これを使う部品は無い（トップの入口のカードは写真を使わなくなり、暗い地の上の base の輪を使う）。
+- **フォーカスの輪**: `app/app.css` の base の層の `:focus-visible` だけで付ける（`outline: 2px solid var(--ring)`、`outline-offset: 2px`、`box-shadow: 0 0 0 2px var(--background), var(--glow-soft)`）。`outline-offset` の隙間を広がり 2px の box-shadow で地の色に塗るので、写真の上の半透明の枠の中でも、シアンの輪と地の色の隙間の2色になる。光は輪の外側に出る。部品の側で `outline` を消さない。今の半透明の輪（`ring-ring/50`・`outline-ring/50`）は、地の上で 3:1 ぎりぎりなので使わない。写真の上の2色の輪（`--photo-focus`・`--photo-focus-shadow`）は変数だけ残し、今これを使う部品は無い（トップの入口のカードは写真を使わなくなり、暗い地の上の base の輪を使う）。
 - **見出し**: base の層で h1〜h3・サイト名・入口の名前・店の名前に見出しの書体を付ける。`font-bold` は付けない（太さが1つのため）。
 - **並べ替え（旅程表）**: つかんでいる店は、シアンの 2px の破線の枠と中の光（`--glow`）。破線の形があるので、色だけに頼らない。落とす場所は、つかんだカードそのものがそこへ動いて示し、ほかのカードはずれて空く（dnd-kit の並べ替えの動き。別の線は描かない。影と不透明度は使わない）。下のナビの近くまで動かしたときは、今の端の自動スクロールのまま（`<body>` の下の空きに `--nav-offset` があるので、最後の店の下にも落とせる）。
 - **アイコン**: lucide、線の太さ 1.75。飾りのアイコンは読み上げない（`aria-hidden`）。
@@ -121,8 +121,10 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 | `--nav-offset` | `calc(var(--nav-height) + env(safe-area-inset-bottom))` | 0px | 下のナビの高さそのもの（上の線と下の端の余白を含む）、`<body>` の下の余白、`<html>` の `scroll-padding-bottom`、画面の下の帯（F7）の `bottom`、画面の高さいっぱいの枠（`100svh` から引く） |
 
 - 下の端の余白（`env(safe-area-inset-bottom)`）は、viewport の meta に `viewport-fit=cover` を付けて効かせる。
+- 幅の境目（768px）は、CSS でも Tailwind の md と同じ `@media (width >= 48rem)` で書く（ナビの `md:hidden`・`md:flex` とそろえる）。
+- 横向きの iPhone の左右の安全域: `<body>` に `padding-inline: env(safe-area-inset-left) env(safe-area-inset-right)`（`app/app.css`）。上に貼り付くヘッダー（sticky）は `<body>` の中なので、この余白を受ける。画面に貼り付く下のナビと帯（fixed）は受けないので、部品の側に同じ左右の余白を付ける（地は画面の端まで）。
 - ナビは、本文の最後・トップのフッター・画面の下の帯（F7）・フォーカスした部品・入力欄を隠さない。ナビの下の空きは `<body>` の下の余白1か所にまとめる（`<main>` の外にあるトップのフッターも隠れない）。帯はナビの上に出て、出ている間は `<html>` の `scroll-padding-bottom` に `calc(<帯の高さ>px + var(--nav-offset))` を書き、消えたら外す。
-- 入力中（スマホのキーボードが出ているとき）は、下のナビを隠す（見た目を消して `inert`）。フォーカスが入力欄にあり、`visualViewport` の高さが読み込んでからの `innerHeight` の最大の 75% 未満で、拡大率がほぼ 1 のときだけ。JavaScript が無いときは隠さない。
+- 入力中（スマホのキーボードが出ているとき）は、下のナビを隠す（見た目を消して `inert`）。フォーカスが入力欄（文字を打つ input・textarea・select・contenteditable。checkbox・radio・ボタンの類・range・color・file の input は除く）にあり、`visualViewport` の高さが読み込んでからの `innerHeight` の最大の 75% 未満で、拡大率がほぼ 1 のときだけ。画面の向きが変わったら（`orientationchange` か `innerWidth` の変化）、`innerHeight` の最大をそのときの値に取り直す。JavaScript が無いときは隠さない。
 
 ## 7. 写真の部品（Places UI Kit）
 
@@ -139,7 +141,7 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 | `--gmp-mat-color-neutral-container` | `--input-surface` |
 | `--gmp-mat-color-outline-decorative` | `--border` |
 | `--gmp-mat-font-family` | `--font-sans`（BIZ UDPGothic と同じ並び） |
-| 帰属 `dark-scheme-color` | white |
+| 帰属 `dark-scheme-color` ／ `light-scheme-color` | white ／ white（OS がライトの設定でも地は暗い） |
 
 - テーブルに無い変数（secondary-container・on-neutral-container・info など）は Google のダークの既定に任せる。
 - 幅: カード（Compact）は 180〜300px、詳細（詳しい版）は 250〜400px の内。幅は部品の中（`place-photo.tsx`）ではなく、呼ぶ側の入れ物で決める（`izakaya-card.tsx`・`plan-card.tsx`・`plan-item-card.tsx` は 180〜300px、`izakaya.tsx` は 250〜400px。カードがそれより広いときは真ん中に置く）。最初の画面で作る数はスマホ 4・パソコン 12 まで（今の上限）。
@@ -165,3 +167,4 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 - 2026-12-15: 見出しの書体を RocknRoll One に決めた（Nao）。
 - 2026-12-15: 独立したレビューを受けて、足りない変数、タグの印、フォーカスの輪、見出しの付け方、並べ替え、ナビの DOM と `--nav-offset` を足した。
 - 2026-12-15: F9 の実装（US1〜US4・US6）に合わせた。光の値と付ける所のテーブル、角の丸みのテーブル（`--radius` 12px、カード 20px、写真の部品の枠 16px）、ボタンの種類（削除は `destructive`）、フォーカスの輪の書き方（`outline` 2px と `outline-offset` 2px）、写真の上の枠、トップの入口のカード（写真を使わない）、フッター（暗い地・13px）、紹介のスライド、並べ替え（破線の枠と中の光。落とす場所に別の線は描かない）、ナビの高さ（`--nav-height` 64px と `--nav-offset`）と `<body>` の下の余白、写真の部品の枠（`.place-photo-frame`）と幅を決める所、地図のスタイル。9 の写真からトップのカードのビールと乾杯を外した。
+- 2026-12-15: F9 のコードのレビュー（T039）を受けて、幅の境目の書き方（`width >= 48rem`）、横向きの左右の安全域、フォーカスの輪の隙間を地の色に固めること、入力中の判定（文字を打つ input だけ・向きが変わったら取り直す）、帰属の `light-scheme-color` を足した。

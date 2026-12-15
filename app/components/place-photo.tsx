@@ -12,7 +12,8 @@
 // - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
 // - 作る時期の処理（画面に入ったとき・1回だけ作る）は variant で分けない。分けるのは、作る要素の名前と子だけ。
 // - F9（specs/009-design-refresh の FR-013、data-model.md の 5、docs/design.md の 7、research.md R-02、tasks.md T025）: 見た目は、部品を入れる枠の class
-//   （app/app.css の .place-photo-frame。color-scheme: dark・部品の CSS の変数・枠の線と角の丸み）と、帰属の要素の dark-scheme-color="white" だけで変える。
+//   （app/app.css の .place-photo-frame。color-scheme: dark・部品の CSS の変数・枠の線と角の丸み）と、帰属の要素の dark-scheme-color="white"・
+//   light-scheme-color="white"（OS がライトの設定でも暗い地で読める白。T039 のレビュー）だけで変える。
 //   子の組（app/lib/google/place-elements.ts）は変えず、帰属の要素を作るときに属性を付ける。枠の幅（カード 180〜300px、詳細 250〜400px）は、
 //   サーバーの描画を variant で分けないため、呼ぶ側（izakaya-card.tsx・izakaya.tsx）の入れ物で決める。
 import { ImageOff } from "lucide-react";
@@ -47,8 +48,12 @@ function createPlaceElement(placeId: string, variant: PlaceVariant): HTMLElement
   root.appendChild(request);
   for (const tag of spec.children) {
     const child = document.createElement(tag);
-    // 帰属（クレジット）の色は黒・白・灰色からしか選べない。暗い地で読める白にする（F9。docs/design.md の 7）
-    if (tag === "gmp-place-attribution") child.setAttribute("dark-scheme-color", "white");
+    // 帰属（クレジット）の色は黒・白・灰色からしか選べない。暗い地で読める白にする（F9。docs/design.md の 7）。
+    // OS がライトの設定のときも地は暗いので、light-scheme-color も白にする（T039 のレビュー）
+    if (tag === "gmp-place-attribution") {
+      child.setAttribute("dark-scheme-color", "white");
+      child.setAttribute("light-scheme-color", "white");
+    }
     root.appendChild(child);
   }
   return root;

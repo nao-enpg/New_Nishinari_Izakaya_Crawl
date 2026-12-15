@@ -10,7 +10,8 @@
 // specs/008-izakaya-list-more の research.md R-10、tasks.md T023。C-008 の 4.5:1）も同じ検査をする。状態は e2e/helpers/f8-screens.ts で開く。
 // F7 の画面の下の帯（種類ごと）と、欄の下の理由・残りの文字数の超過の色（specs/007-error-notices の tasks.md T041）も同じ検査をする。
 // フォーカスの輪（F9。docs/design.md の 1・5、research.md R-07）は、Tab で移したリンク・ボタン・入力欄の輪の色と、輪のすぐ外の地の色の比が 3:1 以上であることを、
-// 写真の背景の無い画面（居酒屋の一覧。店名検索の欄を開く）で確かめる（axe は輪を測らない）。
+// 写真の背景の無い画面（居酒屋の一覧。店名検索の欄を開く）で確かめる（axe は輪を測らない）。写真の上の半透明の枠の中の部品として、
+// /login の Google のログインのボタンも同じ測り方で確かめる（輪の隙間は地の色に固める。T039 のレビュー）。
 // 写真の上の文字は axe が判定できない（「要確認」になる）ため、test/node/contrast.test.ts が地の色で確かめる。
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
@@ -21,7 +22,7 @@ import { openF3State, type F3State } from "./helpers/f3-screens";
 import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openF8State, type F8State } from "./helpers/f8-screens";
-import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginPageButton, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 /** 画面の幅（FR-017・SC-001。スマホ 390×844、パソコン 1280×800） */
 const DEVICES = [
@@ -241,7 +242,8 @@ function defineF7Tests(colorScheme: ColorScheme, locale: Locale): void {
 // ---- フォーカスの輪（F9。docs/design.md の 1・5、research.md R-07、FR-003） -----------------------------
 // Tab で移した部品（リンク・ボタン・入力欄）の輪の色（outline か、広がりのある box-shadow。半透明なら地に重ねた色）と、
 // 輪のすぐ外の地の色（親から上へ、背景の色を重ねた色）の比を測る。輪のどれか1つが 3:1 以上であること。
-// Google の部品（名前に - を含む要素）は Google の見た目なので測らない。写真の背景のある画面は地の色が決まらないので、写真の無い居酒屋の一覧で測る
+// Google の部品（名前に - を含む要素）は Google の見た目なので測らない。写真の背景のある画面は地の色が決まらないので、写真の無い居酒屋の一覧で測る。
+// ただし写真の上の半透明の枠の中の部品は、/login の Google のログインのボタンを1つ測る（地の色は枠と、その下の <body> の地を重ねた色。T039 のレビュー）
 
 type FocusKind = "link" | "button" | "input";
 interface FocusMeasure {
@@ -365,6 +367,23 @@ function defineFocusRingTests(colorScheme: ColorScheme, locale: Locale): void {
       .filter((m) => m.ratios.length === 0 || Math.max(...m.ratios) < 3)
       .map((m) => `${m.label}: ${m.ratios.length === 0 ? "輪が無い" : `比 ${Math.max(...m.ratios).toFixed(2)}`}`);
     expect(failures).toEqual([]);
+  });
+
+  test(`フォーカスの輪（/login の Google のログインのボタン。写真の上の枠の中。Tab で移す）が 3:1 以上: ${colorScheme}・${locale}`, async ({ page }) => {
+    await open(page, "/login", { locale, colorScheme });
+    await waitForHydration(page);
+    const button = loginPageButton(page, locale);
+    await expect(button).toBeVisible();
+    // Tab でボタンまで進む（ヘッダー・紹介のスライドの後）
+    for (let i = 0; i < 40 && !(await button.evaluate((el) => el === document.activeElement)); i += 1) {
+      await page.keyboard.press("Tab");
+    }
+    await expect(button).toBeFocused();
+    const result = await measureFocusRing(page);
+    expect(result, "フォーカスのある要素を測れない").not.toBeNull();
+    expect(result!.kind, result!.label).toBe("button");
+    expect(result!.ratios.length, `${result!.label}: 輪が無い`).toBeGreaterThan(0);
+    expect(Math.max(...result!.ratios), result!.label).toBeGreaterThanOrEqual(3);
   });
 }
 

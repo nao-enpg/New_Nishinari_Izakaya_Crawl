@@ -51,6 +51,7 @@ export const en = {
   },
   login_intro: {
     label: "What you can do after logging in",
+    track: "Slides (use the left and right arrow keys)",
     carousel: "carousel",
     slide: "slide",
     slide_n: "{n} of {total}",
@@ -73,9 +74,9 @@ export const en = {
       body: "See your favorite shops and the plans you made together on My page.",
     },
     illustration: {
-      shop_1: "Iroha Standing Bar",
-      shop_2: "Kushikatsu Hotaru",
-      shop_3: "Oden Tsukimi",
+      shop_1: "Sample Standing Bar",
+      shop_2: "Kushikatsu Tameshi",
+      shop_3: "Oden Sample",
       plan_name: "Nishinari Bar Hop",
     },
   },

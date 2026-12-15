@@ -50,6 +50,7 @@ navItems(input: { pathname: string; search: string; locale: Locale; signedIn: bo
 | `nav.login` | ログイン | Log in |
 | `nav.mypage` | `header.mypage` を使う | — |
 | `login_intro.label` | ログインするとできること | What you can do after logging in |
+| `login_intro.track` | スライドの一覧（左右の矢印のキーで移ります） | Slides (use the left and right arrow keys) |
 | `login_intro.slide_n` | {n} / {total} | {n} of {total} |
 | `login_intro.prev` ／ `login_intro.next` | 前へ ／ 次へ | Previous ／ Next |
 | `login_intro.carousel` | スライドショー | carousel |
@@ -74,8 +75,8 @@ interface IntroSlide {
 ```
 
 - 4枚、この順。状態は「今の枚数」だけで、ブラウザの保存に残さない。スクロールの位置から決める（`IntersectionObserver`）。
-- 絵の中の店名は架空（例: 「立ち呑み いろは」「串かつ ほたる」）。英語の画面では英語の表記。絵の SVG は `aria-hidden="true"`（読み上げは各枚の見出しと説明で伝える）。
+- 絵の中の店名は、明らかに作り物と分かる架空の名前（「立ち呑み みほん」「串かつ ためし」「おでん サンプル」、英語は「Sample Standing Bar」「Kushikatsu Tameshi」「Oden Sample」。T039 のレビュー）。英語の画面では英語の表記。絵の SVG は `aria-hidden="true"`（読み上げは各枚の見出しと説明で伝える）。
 
 ## 5. 写真の部品の変数（`app/components/place-photo.tsx` の枠）
 
-design.md の 7 のテーブルを、部品を入れる枠の `style` か class で付ける。部品の子の組（`app/lib/google/place-elements.ts`）は変えない。帰属の要素に `dark-scheme-color="white"` を付ける。子は `createPlaceElement` がタグの名前だけで作るので、`place-photo.tsx` で作った後に帰属の要素へ属性を付け、単体テスト（`test/place-photo.test.tsx`）で確かめる。テーブルに無い変数（secondary-container・on-neutral-container・info など）は Google のダークの既定に任せる。変数の名前は、実装の中で Google の一覧と照らす。
+design.md の 7 のテーブルを、部品を入れる枠の `style` か class で付ける。部品の子の組（`app/lib/google/place-elements.ts`）は変えない。帰属の要素に `dark-scheme-color="white"` と `light-scheme-color="white"`（OS がライトの設定でも暗い地で読める白。T039 のレビュー）を付ける。子は `createPlaceElement` がタグの名前だけで作るので、`place-photo.tsx` で作った後に帰属の要素へ属性を付け、単体テスト（`test/place-photo.test.tsx`）で確かめる。テーブルに無い変数（secondary-container・on-neutral-container・info など）は Google のダークの既定に任せる。変数の名前は、実装の中で Google の一覧と照らす。

@@ -1,7 +1,7 @@
 // 画面の下の帯（specs/007-error-notices の research.md R-01・R-05、contracts/screens.md の 2、data-model.md の 6、tasks.md T013）。
 // 画面を移らずに出す知らせ（ブラウザ側の知らせすべて。S-01 の A）を、画面の下に貼り付けて出す。状態は app/lib/auth/client-flash.tsx。
 // - 位置: position: fixed で画面の下（bottom: var(--nav-offset)。スマホでは下のナビの上。specs/009-design-refresh の contracts/screens.md の 1、research.md R-03）。
-//   幅は本文と同じ（max-w-6xl）で、左右と下に余白。iPhone の下の端の余白は、スマホでは --nav-offset に入っているので二重に足さない
+//   幅は本文と同じ（max-w-6xl）で、左右と下に余白（左右は横向きの iPhone の左右の安全域も足す。T039 のレビュー）。iPhone の下の端の余白は、スマホでは --nav-offset に入っているので二重に足さない
 //   （下の余白は max(0.75rem, env(safe-area-inset-bottom) - var(--nav-offset))。パソコンの幅では --nav-offset が 0 なので、今までどおり下の端の余白を足す）
 // - 中身（左から）: 種類の印・読み上げだけの種類の名前・文（ここにだけ role を付ける）、［ログインの画面へのリンク］、閉じるボタン（44×44 px）
 //   色・印・役割は FlashMessage と同じ（danger・alert は role="alert"、success・notice は role="status"）。フォーカスは動かさない
@@ -100,7 +100,10 @@ export function ActionNoticeBar() {
         data-testid={notice !== null ? "action-notice" : undefined}
         className={cn(
           "fixed inset-x-0 bottom-(--nav-offset) z-50",
-          notice !== null ? "px-4 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-var(--nav-offset)))]" : "pointer-events-none",
+          // 左右の余白は 1rem と横向きの左右の安全域（fixed なので <body> の余白〈app/app.css〉を受けない。T039 のレビュー）
+          notice !== null
+            ? "pr-[calc(1rem+env(safe-area-inset-right))] pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-var(--nav-offset)))] pl-[calc(1rem+env(safe-area-inset-left))]"
+            : "pointer-events-none",
         )}
       >
         <div className={cn(style !== null && "mx-auto flex max-w-6xl items-center gap-2 rounded-lg border py-1 pr-1 pl-4 text-sm", style?.className)}>

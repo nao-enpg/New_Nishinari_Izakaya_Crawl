@@ -88,9 +88,9 @@ const JAPANESE = /[぀-ヿ㐀-鿿ｦ-ﾟ]/;
 function intro(page: Page, locale: Locale): Locator {
   return page.getByRole("region", { name: INTRO_TEXTS[locale].label, exact: true });
 }
-/** 各枚（role=group） */
+/** 各枚（role=group で、種別の名前が login_intro.slide のもの。横の並びも role=group だが種別の名前を持たない） */
 function slides(page: Page, locale: Locale): Locator {
-  return intro(page, locale).getByRole("group");
+  return intro(page, locale).locator(`[role="group"][aria-roledescription="${INTRO_TEXTS[locale].slide}"]`);
 }
 /** 横の並び（スクロールする欄。tabindex="0"） */
 function scroller(page: Page, locale: Locale): Locator {
@@ -113,7 +113,7 @@ function placeOf(page: Page): string {
 async function currentSlide(page: Page, locale: Locale): Promise<number> {
   return scroller(page, locale).evaluate((element) => {
     const area = element.getBoundingClientRect();
-    const groups = [...element.closest("section, [role='region']")!.querySelectorAll<HTMLElement>('[role="group"]')];
+    const groups = [...element.closest("section, [role='region']")!.querySelectorAll<HTMLElement>('[role="group"][aria-roledescription]')];
     let best = -1;
     let bestWidth = -1;
     groups.forEach((group, index) => {

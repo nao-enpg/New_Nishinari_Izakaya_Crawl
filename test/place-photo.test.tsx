@@ -1,7 +1,8 @@
 // 写真の部品のサーバーの描画（specs/004-izakaya の contracts/google.md の「写真の部品」、research.md R-06、tasks.md T023）。
 // workerd には DOM が無いので、確かめるのはサーバーの描画だけ（設定が無ければ代替の画像、あれば空の枠）。
 // 画面に入ったときだけ要素を作ること・作り直さないこと・gmp-error で代替の画像に替わることは、E2E（T028）で確かめる。
-// F9: 帰属の要素に dark-scheme-color="white" を付けること（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、tasks.md T025）は、
+// F9: 帰属の要素に dark-scheme-color="white" と light-scheme-color="white" を付けること（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、
+// tasks.md T025。light-scheme-color は T039 のレビューで足した）は、
 // 最小の偽の DOM（test/helpers/fake-dom.ts）で部品を描き、読み込み口を差し替えて、作った要素を見て確かめる。
 import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -119,8 +120,9 @@ describe('variant="detail"（詳細。F6）も、サーバーの描画は card �
 });
 
 // F9: 帰属の色（specs/009-design-refresh の data-model.md の 5、docs/design.md の 7、research.md R-02、tasks.md T025）。
-// 子の組（app/lib/google/place-elements.ts）は変えず、place-photo.tsx で要素を作った後に、帰属（gmp-place-attribution）へ dark-scheme-color="white" を付ける
-describe('帰属の要素に dark-scheme-color="white" を付ける（偽の DOM で描く）', () => {
+// 子の組（app/lib/google/place-elements.ts）は変えず、place-photo.tsx で要素を作った後に、帰属（gmp-place-attribution）へ dark-scheme-color="white" を付ける。
+// OS がライトの設定のときも暗い地で読めるよう、light-scheme-color="white" も付ける（T039 のレビュー）
+describe('帰属の要素に dark-scheme-color="white" と light-scheme-color="white" を付ける（偽の DOM で描く）', () => {
   let document: FakeDocument;
   /** 偽の IntersectionObserver が見ている枠と、その呼び返し */
   let observed: { callback: IntersectionObserverCallback; target: FakeElement }[];
@@ -157,7 +159,7 @@ describe('帰属の要素に dark-scheme-color="white" を付ける（偽の DOM
     });
   }
 
-  it.each(["card", "detail"] as const)("variant=%s: 帰属の要素だけに dark-scheme-color=\"white\"", async (variant) => {
+  it.each(["card", "detail"] as const)("variant=%s: 帰属の要素だけに dark-scheme-color=\"white\" と light-scheme-color=\"white\"", async (variant) => {
     const view = await mount(
       document,
       <MemoryRouter initialEntries={["/izakayas?locale=ja"]}>
@@ -170,9 +172,12 @@ describe('帰属の要素に dark-scheme-color="white" を付ける（偽の DOM
     const attribution = root!.findAll("gmp-place-attribution");
     expect(attribution).toHaveLength(1);
     expect(attribution[0]!.getAttribute("dark-scheme-color")).toBe("white");
+    expect(attribution[0]!.getAttribute("light-scheme-color")).toBe("white");
     // ほかの子には付けない
     for (const child of root!.descendants()) {
-      if (child !== attribution[0]) expect(child.hasAttribute("dark-scheme-color"), child.tagName).toBe(false);
+      if (child === attribution[0]) continue;
+      expect(child.hasAttribute("dark-scheme-color"), child.tagName).toBe(false);
+      expect(child.hasAttribute("light-scheme-color"), child.tagName).toBe(false);
     }
   });
 });

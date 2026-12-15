@@ -247,8 +247,8 @@ description: "Task list for F9 デザイン刷新"
 **Purpose**: 撮影・レビュー・全部の検査・関門2。
 
 - [ ] T038 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f9-screens.ts`（`@f9`。主な画面〈トップ・一覧・詳細・ログイン・旅程表の一覧・マイページ〉× スマホ／パソコン × 日本語／英語。S-05）。冒頭の注の撮影の命令に `@f9` を足す。T037 の後、`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/009-design-refresh/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f9` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いことを確かめる。あわせて、拡大 200%（スマホの幅）でナビとログインのボタンが使えること、長い店名（合成データ）が見出しの書体で折り返すことを、撮影と目で確かめる（spec の Edge Cases）。
-- [ ] T039 Opus のサブエージェントに、コードの独立したレビューを頼む（コントラスト、写真の部品の決まり、ナビとキーボードと帯、ログインの入口と `return_to`、紹介のスライドの読み上げ、CSP、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
-- [ ] T040 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T041 に任せる。
+- [X] T039 Opus のサブエージェントに、コードの独立したレビューを頼む（コントラスト、写真の部品の決まり、ナビとキーボードと帯、ログインの入口と `return_to`、紹介のスライドの読み上げ、CSP、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T040 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いことを確かめる。Chromium を取れないときは E2E を流さず、T041 に任せる。
 - [ ] T041 （CI）Nao に聞いてから、Actions の「CI」を PR のブランチで手動で動かす（`check` と `e2e`）。流したコミットと結果を PR の本文に書く。
 - [ ] T042 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F9 の行、`ROADMAP.md` の F9 の状態）。`specs/009-design-refresh/quickstart.md` の 1〜4 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T043 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
@@ -352,3 +352,16 @@ Nao の指示（「テスト終わったら止めて報告して」）で、実�
   - 写真の上の枠の中の入力欄（問い合わせ・名前の入力欄）の `bg-background` を外し、部品の `--input-surface` の地にした（docs/design.md の 5）。
   - 削除のボタン（`delete-button.tsx`）は、実装の担当は `variant="outline"` のまま残したが、その後 Claude が `destructive` にした（上の行）。
 - US5 の文書のとき（2026-12-15）: `docs/design.md` を実装に合わせた。5 の並べ替えは、US4 の記録のとおり「つかんでいる店は破線の枠と中の光、落とす場所はつかんだカードそのものが動いて示す（別の線は描かない）」に直した。削除のボタンは、今のコードのとおり `destructive` と書いた（US4 の記録に「`destructive` にした」と「`outline` のまま」の2行があり、後の行は古い）。下のナビの文字は 12px（`text-xs`）だったので、design.md の 3 の「小さい文字 13px より小さくしない」に合わせて 13px に直した（Claude）。`public/images/` のビールと乾杯の画像のファイルは消さず、README の用途の欄を「使っていない」にした。
+- T039 のレビューで直したこと（2026-12-15。Opus のレビューの指摘を、実装の担当が直した）:
+  - `app/app.css` の `--nav-offset` を 0 にする media と、トップの写真を 2560 幅に替える media の 768px を、Tailwind の md と同じ `@media (width >= 48rem)` にそろえた（ナビの `md:hidden`・`md:flex` と境目が同じ）。
+  - 横向きの iPhone の左右の安全域: `<body>` に `padding-inline: env(safe-area-inset-left) env(safe-area-inset-right)`（`app/app.css`）。ヘッダー（sticky）は `<body>` の中で余白を受ける。受けない下のナビ（`bottom-nav.tsx`）と帯（`action-notice-bar.tsx`。fixed）に同じ左右の余白を付けた。写真の背景（`photo-background.tsx`。飾りで画面全体を覆う）には付けていない。
+  - フォーカスの輪の隙間を地の色に固めた: base の層の `:focus-visible` に `box-shadow: 0 0 0 2px var(--background), var(--glow-soft)`（輪と offset は今のまま。光は輪の外側）。`e2e/contrast.spec.ts` に、写真の上の枠の中の `/login` の Google のログインのボタンの輪の確かめ（`/izakayas` と同じ測り方で 3:1 以上）を足した。
+  - トップの見出しと説明（`home.tsx`）を、写真の上の absolute をやめ、通常の流れで写真の下側に負のマージン（`-mt-36`）で重ねた。ぼかしの高さに最小（`min-h-80`。写真の最小の高さと同じ）を付け、文字が重なる所がいつも地の色の 85% 以上の濃さになるようにした。文字が伸びたら写真の下へ伸びる。写真の高さ（65svh）は今のまま。
+  - 紹介の横の並び（`login-intro.tsx`）の名前を、section と別のキー `login_intro.track`（ja「スライドの一覧（左右の矢印のキーで移ります）」、en「Slides (use the left and right arrow keys)」）にした。`role="group"` は付けていない（`e2e/login-intro.spec.ts` が紹介の中の group を4枚だけと数え、今の枚を group の順で決めているため。止めた点として報告）。data-model.md の 3 に足した。
+  - 写真の部品の帰属に `light-scheme-color="white"` も付けた（`place-photo.tsx`。OS がライトの設定でも暗い地で読める白）。`test/place-photo.test.tsx` に確かめを足した。
+  - 下のナビの入力中の判定を、文字を打つ input だけに絞った（checkbox・radio・button・submit・reset・range・color・file を除く。textarea・select・contenteditable は今のまま）。画面の向きが変わったら（`orientationchange` か `innerWidth` の変化）、`innerHeight` の最大をそのときの値に取り直す（`bottom-nav.tsx`）。
+  - 紹介の絵の中の架空の店名を、明らかに作り物と分かる名前にした（ja「立ち呑み みほん」「串かつ ためし」「おでん サンプル」、en「Sample Standing Bar」「Kushikatsu Tameshi」「Oden Sample」）。`e2e/login-intro.spec.ts` はこの文字を持っていない（合成データの店名が入っていないことだけを確かめる）ので、直していない。data-model.md の 4 の例も直した。
+  - 帯（F7）が入力中に浮く件は、見た目だけなので直していない（メインの判断）。
+  - `docs/design.md`（5・6・7 と履歴）と `docs/architecture.md`（帰属の色）を、上に合わせた。
+  - レビューの低5の続き（Claude）: 横の並びに `role="group"` を付け、E2E の「各枚」は種別の名前（`aria-roledescription` が `login_intro.slide`）を持つ group だけを数える形にした（並びの group を数えない）。
+- T040（2026-12-15）: E2E のほかは全部通った（prisma generate・check-migrations・check:forbidden・typecheck・単体 2436 件と Node の 505 件・本番のビルドと check-build-artifacts）。この環境に Chromium が無いので E2E は流さず、T041（CI）に任せる。

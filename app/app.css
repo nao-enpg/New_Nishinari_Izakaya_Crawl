@@ -121,8 +121,8 @@
   --flash-alert-foreground: oklch(0.92 0.08 90);
 }
 
-/* パソコンの幅（768px 以上）は下のナビを出さないので、ナビの分の高さは 0 */
-@media (min-width: 768px) {
+/* パソコンの幅（768px 以上）は下のナビを出さないので、ナビの分の高さは 0。境目は Tailwind の md（48rem）とそろえる（ナビの md:hidden・md:flex。T039 のレビュー） */
+@media (width >= 48rem) {
   :root {
     --nav-offset: 0px;
   }
@@ -130,13 +130,13 @@
 
 /*
  * 写真の背景（S-08、public/images/README.md）。AVIF を読めないブラウザは JPEG を使う。
- * トップの背景は、画面が広いか、高精細で中くらい以上の幅なら 2560 幅を使う。
+ * トップの背景は、画面が広いか、高精細で中くらい以上の幅なら 2560 幅を使う（中くらいの境目は Tailwind の md〈48rem〉とそろえる。T039 のレビュー）。
  */
 @layer components {
   .bg-photo-top {
     background-image: image-set(url("/images/top-1280.avif") type("image/avif"), url("/images/top-1280.jpg") type("image/jpeg"));
   }
-  @media (min-width: 1280px), (min-width: 768px) and (min-resolution: 2dppx) {
+  @media (min-width: 1280px), (width >= 48rem) and (min-resolution: 2dppx) {
     .bg-photo-top {
       background-image: image-set(url("/images/top-2560.avif") type("image/avif"), url("/images/top-2560.jpg") type("image/jpeg"));
     }
@@ -203,15 +203,18 @@
     @apply border-border;
   }
   /*
-   * フォーカスの輪（docs/design.md の 1・2・5、research.md R-06・R-07）: シアン（--ring）の 2px の輪と、地の色の 2px の隙間
-   * （outline-offset の隙間には、部品のすぐ外の地の色が見える）。輪に弱い光（--glow-soft）を足す。
+   * フォーカスの輪（docs/design.md の 1・2・5、research.md R-06・R-07）: シアン（--ring）の 2px の輪と、地の色の 2px の隙間。
+   * 隙間（outline-offset の 2px）は、広がり 2px の box-shadow で地の色（--background）に塗って固める。写真の上の半透明の枠の中でも、
+   * 隙間が写真の明るさに左右されず暗い色になる（T039 のレビュー）。輪の外側に弱い光（--glow-soft）を足す（outline は box-shadow の上に描かれる）。
    * 今までの半透明の輪（outline-ring/50・ring-ring/50）は地の上で 3:1 ぎりぎりなので使わない。
    * 写真の上の輪（--photo-focus）を使うときは、部品の側の class（utilities の層）がこれより優先する
    */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
-    box-shadow: var(--glow-soft);
+    box-shadow:
+      0 0 0 2px var(--background),
+      var(--glow-soft);
   }
   /*
    * Tab で移ったフォーカスとスクロールの止まる位置を、スマホの下のナビの上にする（contracts/screens.md の 1、research.md R-03。WCAG 2.4.11）。
@@ -221,8 +224,14 @@
     @apply font-sans;
     scroll-padding-bottom: var(--nav-offset);
   }
+  /*
+   * 左右の安全域（T039 のレビュー）: viewport-fit=cover（app/root.tsx）で、横向きの iPhone では画面の左右の端（ノッチ・角の丸み）まで描くので、
+   * 本文を左右の env(safe-area-inset-*) の内側に入れる。上に貼り付くヘッダー（sticky）は <body> の中なので、この余白を受ける。
+   * 画面に貼り付く下のナビと帯（fixed）は <body> の余白を受けないので、部品の側に同じ余白を付ける（bottom-nav.tsx・action-notice-bar.tsx）
+   */
   body {
     @apply bg-background text-foreground;
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {

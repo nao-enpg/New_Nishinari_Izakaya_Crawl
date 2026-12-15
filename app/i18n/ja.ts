@@ -53,9 +53,11 @@ export const ja = {
   },
   // /login の画面の紹介のスライド（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3・4、tasks.md T028）。
   // 各枚の見出し（*.title）は data-model.md の案。説明（*.body）と絵の中の文字（illustration.*）は実装のときに作った案。
-  // 絵の中の店名と旅程表の名前は架空のもの（実在の店・合成データの店の名前を使わない）。`{n}`・`{total}` は fillMessage で埋める
+  // 絵の中の店名と旅程表の名前は架空のもの（実在の店・合成データの店の名前を使わない。店名は明らかに作り物と分かる名前。T039 のレビュー）。`{n}`・`{total}` は fillMessage で埋める
   login_intro: {
     label: "ログインするとできること",
+    // 横の並び（スクロールする欄。tabindex="0"）の名前。section の名前（label）と別の言葉にする（T039 のレビュー）
+    track: "スライドの一覧（左右の矢印のキーで移ります）",
     carousel: "スライドショー",
     slide: "スライド",
     slide_n: "{n} / {total}",
@@ -78,9 +80,9 @@ export const ja = {
       body: "お気に入りの店と作った旅程表を、マイページでまとめて見られます。",
     },
     illustration: {
-      shop_1: "立ち呑み いろは",
-      shop_2: "串かつ ほたる",
-      shop_3: "おでん つきみ",
+      shop_1: "立ち呑み みほん",
+      shop_2: "串かつ ためし",
+      shop_3: "おでん サンプル",
       plan_name: "西成はしご酒",
     },
   },
