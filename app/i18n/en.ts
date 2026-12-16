@@ -249,4 +249,18 @@ export const en = {
     close: "Close",
     login: "Log in",
   },
+  oji: {
+    button: {
+      label: "Ask Nishinari Oji",
+    },
+    sheet: {
+      title: "Ask Nishinari Oji",
+      close: "Close",
+      thinking: "Oji is thinking…",
+      progress: "{n}/{total}",
+      progress_label: "Question {n} of {total}",
+      recommended_heading: "Oji's picks",
+      failed: "Oji couldn't answer. Close this and try again.",
+    },
+  },
 } satisfies Messages;

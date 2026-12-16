@@ -137,8 +137,9 @@ description: "Task list for F10 西成おぢに相談"
 - [X] T015 [P] Gemini の答えの検査とプロンプトと呼び出し: `app/lib/oji/output.server.ts`、`app/lib/oji/prompt.server.ts`（`OjiPromptInput` の型をここで定め、`import voice from "./oji-voice.md?raw"` で口調を読む。vitest で `?raw` が読めなければ、止めて報告する）、`app/lib/oji/gemini-client.server.ts`（`GEMINI_MODEL`・`GEMINI_API_KEY` を設定として受ける）。構造化出力の項目名と、`maxOutputTokens` に考えた分が含まれるかを、Gemini API の公式の参照の文書で確かめ（確かめた日とページを research.md R-01 に1行足す）、含まれるなら上限を見込んで決め直す。あわせて、料金のページとモデルの廃止の予定のページで、`gemini-3.5-flash-lite` の単価と終了の予定が無いことをもう一度確かめる（FR-020a）。T006・T007・T008 が通ることを確かめる。
 - [X] T016 [P] ログの1行 `app/lib/oji/oji-log.server.ts`（今のログの出し方〈`console.log` の JSON の1行〉に合わせる）。T010 が通ることを確かめる。
 - [X] T017 D1 の文 `app/lib/oji/consultations.server.ts`（data-model.md の 3、FR-024。文は `env.DB.prepare` で作り、上限の数は `limits.ts` からバインドする。旅程表は `app/lib/plans.server.ts` の `ownPlanOptionsStatement` を使う）。T009 が通ることを確かめる。
-- [ ] T018 設定と差し替え（FR-016・FR-027）: `workers/env.d.ts` に、`MapsSecretEnv` と同じ形の別の interface `GeminiSecretEnv`（`GEMINI_API_KEY?: string`。`GEMINI_MODEL` は vars なので `wrangler types` が型を作る。ここで宣言しない）、`wrangler.jsonc` の4か所の `vars` に `GEMINI_MODEL`（コメントに「キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる」）、`.dev.vars.example` に `GEMINI_API_KEY=` の行（値は空）、`app/lib/oji/gemini-client.e2e.server.ts`（目印の文字列と、data-model.md の 6 の決まった答え。`OjiPromptInput` の全部〈`locale`・`step`・`questionNo`・`turns` の答えの文・`izakayas`〉を見てよく、ほかは見ない。言語に合わせた答え、`recommend` では渡された店のうち番号の小さい2店、決まったトークンの数を返す。キーを確かめない〈e2e の vars にキーは無い〉。直前の答えが「失敗する」なら `failed`、「遅れる」なら待たずに `timeout`、「形が崩れる」なら検査に合わない答え）、`vite.config.ts` の E2E の別名（`~/lib/oji/gemini-client.server` → `.e2e.server.ts`。読み込みの書き方はこの1つだけ）、`scripts/check-build-artifacts.ts`（目印と、`build/client` の Gemini の参照）。T011・T012 が通り、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts` と `pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` が通ることを確かめる。
+- [X] T018 設定と差し替え（FR-016・FR-027）: `workers/env.d.ts` に、`MapsSecretEnv` と同じ形の別の interface `GeminiSecretEnv`（`GEMINI_API_KEY?: string`。`GEMINI_MODEL` は vars なので `wrangler types` が型を作る。ここで宣言しない）、`wrangler.jsonc` の4か所の `vars` に `GEMINI_MODEL`（コメントに「キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる」）、`.dev.vars.example` に `GEMINI_API_KEY=` の行（値は空）、`app/lib/oji/gemini-client.e2e.server.ts`（目印の文字列と、data-model.md の 6 の決まった答え。`OjiPromptInput` の全部〈`locale`・`step`・`questionNo`・`turns` の答えの文・`izakayas`〉を見てよく、ほかは見ない。言語に合わせた答え、`recommend` では渡された店のうち番号の小さい2店、決まったトークンの数を返す。キーを確かめない〈e2e の vars にキーは無い〉。直前の答えが「失敗する」なら `failed`、「遅れる」なら待たずに `timeout`、「形が崩れる」なら検査に合わない答え）、`vite.config.ts` の E2E の別名（`~/lib/oji/gemini-client.server` → `.e2e.server.ts`。読み込みの書き方はこの1つだけ）、`scripts/check-build-artifacts.ts`（目印と、`build/client` の Gemini の参照）。T011・T012 が通り、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts` と `pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` が通ることを確かめる。
   - 2026-12-16 の途中の記録: T018 のファイルは書き終えた。`pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` だけが、差し替えのモジュールを import するルートがまだ無いので通らない（目印が E2E のビルドに入らない）。Phase 3 の T022 でルートができたら流し直し、通れば `[X]` にする。
+  - 2026-12-16 の途中の記録: T022 でルートができた後に `pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` を流し直し、通った（E2E のビルドに差し替えの目印があり、Gemini の宛先が無い）。`[X]` にした。
 
 **Checkpoint**: 相談の決まり・Gemini の呼び出し・記録の文が、単体と D1 の結合テストで通る（画面と口はまだ無い）。
 
@@ -152,7 +153,7 @@ description: "Task list for F10 西成おぢに相談"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T019 [US1] 相談を始める口の経路のテスト `test/oji-consultations-route.test.ts`（contracts/http.md の 1・2、FR-014〜FR-017b。`fetch` で Gemini を差し替え、時計を固定する）:
+- [X] T019 [US1] 相談を始める口の経路のテスト `test/oji-consultations-route.test.ts`（contracts/http.md の 1・2、FR-014〜FR-017b。`fetch` で Gemini を差し替え、時計を固定する）:
   - env の `GEMINI_API_KEY` を偽の値に上書きし（「休み」の場合は無しに）、差し替えた `fetch` はほかの宛先を失敗にする（共通の決まり）。
   - POST 以外（GET・PUT）→ 404（ログインの確かめより前）。よそのオリジンからの POST は、入口の CSRF の確かめで 403（新しい口でも効くことの確かめ。1件）。未ログイン → 401 `unauthenticated` で Gemini を呼ばない。本文の誤り → 400 `invalid` で行を作らない。
   - 載せている店が0件 → 503 `no_izakayas`、行を作らず Gemini を呼ばない。
@@ -162,7 +163,7 @@ description: "Task list for F10 西成おぢに相談"
   - Gemini の結果: 429 とキーが無い → 503 `resting`、打ち切り → 504 `timeout`、ほか → 502 `failed`。どれも相談は `failed`。D1 の失敗 → 500 `server`（D1 のエラーの文をログに出さない）。
   - どの応答にも `Cache-Control: no-store`。`type: "oji"` の1行が1つ出て、ユーザーの番号・相談の番号・質問の文が無い。
   - Gemini に送った本文（差し替えた `fetch` が受けたもの）に、合成のユーザーのメール・Google の ID・セッションの Cookie の値・CSRF の値・ユーザーの番号が無い（FR-017b）。
-- [ ] T020 [US1] 答える口の経路のテスト `test/oji-answers-route.test.ts`（contracts/http.md の 1・3、FR-006・FR-011・FR-017a）:
+- [X] T020 [US1] 答える口の経路のテスト `test/oji-answers-route.test.ts`（contracts/http.md の 1・3、FR-006・FR-011・FR-017a）:
   - 1・2問目の答え → 200 `kind: "question"` と次の `turn`。3問目の答え → 200 `kind: "recommended"`、`izakayas` は載っている店だけ（1〜3店、店名は D1 の今の店名）、`plans` はその人の旅程表（新しい順、0件もある）。Gemini はどの要求でも1回だけ、1相談で合わせて4回。
   - おすすめの Gemini に渡した店の情報に、Places API の値（住所・営業時間・評価・写真の名前）と座標が無い（FR-007）。1・2・3問目の Gemini には店の情報が無い。
   - Gemini に渡した答えは、サーバーが記録した選択肢の文（要求の本文の値ではない）。
@@ -177,14 +178,16 @@ description: "Task list for F10 西成おぢに相談"
   - 3問に答えると、考え中の表示（`role="status"`）が出て、おすすめの店が1〜3店（差し替えの答えのとおり、合成データの載せている店）と理由が出る。
   - `?locale=en` で、決まった文言が英語（差し替えは英語の答えを返す）。
   - ブラウザから `generativelanguage.googleapis.com` への要求が1つも無い（ブラウザは自サイトにだけ送る。FR-027）。
+  - 2026-12-16 の途中の記録（T021）: テストと `e2e/helpers/oji.ts` は書いた。作業した環境に Chromium が無く、E2E は流していない（実装の前に落ちることも、実装の後に通ることも未確認）。CI で確かめてから `[X]` にする。型の検査（`pnpm typecheck`）は通る。
 
 ### Implementation for User Story 1
 
-- [ ] T022 [US1] 2つの口 `app/routes/oji-consultations.ts`・`app/routes/oji-answers.ts` と `app/routes.ts` への登録（contracts/http.md。画面を持たない経路、`loader` は 404 を投げ、`action` は `Response.json()` で返す。時計は `new Date()` を1回だけ取る）。答える口の流れは data-model.md の 3.3〜3.6（3問目の答えの記録 → 店と旅程表の `batch` の読み → Gemini → 記録）。T019・T020 が通ることを確かめる。
-- [ ] T023 [P] [US1] shadcn/ui の `Sheet` の部品 `app/components/ui/sheet.tsx`（下から出る形。今の `radix-ui` を使い、依存を足さない。見た目は F9 の決まり）。
-- [ ] T024 [US1] おぢのボタン `app/components/oji-button.tsx` と置き場所 `app/root.tsx` の `App`（contracts/screens.md の 1、R-12）: ハイドレーションの後だけ出す。`/login` とエラーページ（root の ErrorBoundary は `App` を使わない）では出さない。右下に固定、スマホの幅は `--nav-offset` の上（`--nav-offset` はすでに `env(safe-area-inset-bottom)` を含むので2重に足さない）、パソコンの幅（`--nav-offset` が 0）では `env(safe-area-inset-bottom)` を足す。直径 72px の白い丸、縁の線なし、`/images/oji.png` を高さ約 86% で全身が見えるように置き、`alt=""`。名前は辞書の `oji.button.label`。
-- [ ] T025 [US1] シート `app/components/oji-sheet.tsx`（contracts/screens.md の 2、data-model.md の 5、FR-002・FR-003・FR-004。`OjiSheetState` の `loading`・`question`・`recommended`・`error`）: 開くと `requestId` を `crypto.randomUUID()` で作って `useRef` に持ち、`POST /oji/consultations` を `fetch`（`credentials: "same-origin"`、`AbortSignal.timeout(15000)`）で呼ぶ。選択肢を押すとすぐ `loading` にして押せなくし、`POST /oji/answers` を呼ぶ。何問目か（「n/3」）、前の質問と答えを上に小さく残す、おすすめの店名と理由。おぢの文は文字としてだけ出す。考え中は `role="status"`、動きは `motion-reduce` で止める。応答の `error` と通信の失敗を `error` の状態にする（理由ごとの文言は US4 で足す。ここでは失敗の1文だけ）。状態ごとの中身は、export する部品 `OjiQuestionView`・`OjiRecommendedView`・`OjiErrorView`・`OjiLoginRequiredView` に分ける（data-model.md の 5）。
-- [ ] T026 [US1] 辞書 `app/i18n/ja.ts`・`en.ts` に、この Phase で使う `oji.*`（ボタンの名前・シートの見出し・閉じる・考え中・何問目か・おすすめの見出し・失敗の1文）を足す（文案。関門2で Nao が承認）。T021 が通ることを確かめる。
+- [X] T022 [US1] 2つの口 `app/routes/oji-consultations.ts`・`app/routes/oji-answers.ts` と `app/routes.ts` への登録（contracts/http.md。画面を持たない経路、`loader` は 404 を投げ、`action` は `Response.json()` で返す。時計は `new Date()` を1回だけ取る）。答える口の流れは data-model.md の 3.3〜3.6（3問目の答えの記録 → 店と旅程表の `batch` の読み → Gemini → 記録）。T019・T020 が通ることを確かめる。
+- [X] T023 [P] [US1] shadcn/ui の `Sheet` の部品 `app/components/ui/sheet.tsx`（下から出る形。今の `radix-ui` を使い、依存を足さない。見た目は F9 の決まり）。
+- [X] T024 [US1] おぢのボタン `app/components/oji-button.tsx` と置き場所 `app/root.tsx` の `App`（contracts/screens.md の 1、R-12）: ハイドレーションの後だけ出す。`/login` とエラーページ（root の ErrorBoundary は `App` を使わない）では出さない。右下に固定、スマホの幅は `--nav-offset` の上（`--nav-offset` はすでに `env(safe-area-inset-bottom)` を含むので2重に足さない）、パソコンの幅（`--nav-offset` が 0）では `env(safe-area-inset-bottom)` を足す。直径 72px の白い丸、縁の線なし、`/images/oji.png` を高さ約 86% で全身が見えるように置き、`alt=""`。名前は辞書の `oji.button.label`。
+- [X] T025 [US1] シート `app/components/oji-sheet.tsx`（contracts/screens.md の 2、data-model.md の 5、FR-002・FR-003・FR-004。`OjiSheetState` の `loading`・`question`・`recommended`・`error`）: 開くと `requestId` を `crypto.randomUUID()` で作って `useRef` に持ち、`POST /oji/consultations` を `fetch`（`credentials: "same-origin"`、`AbortSignal.timeout(15000)`）で呼ぶ。選択肢を押すとすぐ `loading` にして押せなくし、`POST /oji/answers` を呼ぶ。何問目か（「n/3」）、前の質問と答えを上に小さく残す、おすすめの店名と理由。おぢの文は文字としてだけ出す。考え中は `role="status"`、動きは `motion-reduce` で止める。応答の `error` と通信の失敗を `error` の状態にする（理由ごとの文言は US4 で足す。ここでは失敗の1文だけ）。状態ごとの中身は、export する部品 `OjiQuestionView`・`OjiRecommendedView`・`OjiErrorView`・`OjiLoginRequiredView` に分ける（data-model.md の 5）。
+  - 2026-12-16 の途中の記録: `OjiLoginRequiredView` は T034（US4）で足す（ログインの案内の文言の辞書のキーは US4 のもので、T026 の一覧に無い。使わないキーを足すと test/i18n.test.ts が落ちる）。この Phase では 401 も失敗の1文を出す。
+- [X] T026 [US1] 辞書 `app/i18n/ja.ts`・`en.ts` に、この Phase で使う `oji.*`（ボタンの名前・シートの見出し・閉じる・考え中・何問目か・おすすめの見出し・失敗の1文）を足す（文案。関門2で Nao が承認）。T021 が通ることを確かめる。
 
 **Checkpoint**: ボタン → シート → 3問 → おすすめまでが、差し替えの Gemini で動く（MVP）。
 

@@ -1,0 +1,310 @@
+// 相談のシート（specs/010-oji-consult の contracts/screens.md の 2、contracts/http.md の 4、data-model.md の 5、research.md R-02・R-06・R-12、
+// FR-002〜FR-005・FR-012、tasks.md T025）。
+// - shadcn/ui の Sheet（app/components/ui/sheet.tsx。下から出る）の中身。開いたボタンと Sheet の根は app/components/oji-button.tsx
+// - 開くと requestId を crypto.randomUUID() で作って useRef に持ち、POST /oji/consultations を fetch で呼ぶ（credentials: "same-origin"、
+//   AbortSignal.timeout(15000)。root の loader を呼び直さない。plan の Complexity Tracking）。選択肢を押すとすぐ loading にして押せなくし、POST /oji/answers を呼ぶ
+// - 何問目か（「n/3」。読み上げは「3問中n問目」）、前の質問と答えは上に小さく残す、おすすめの店名と理由
+// - おぢの文（あいさつ・質問・選択肢・理由）は文字としてだけ出す（React が逃がす。dangerouslySetInnerHTML を使わない。R-06）
+// - 考え中は role="status" の欄（いつも置き、考え中のときだけ文を入れる。読み上げに伝わる）。絵の動きは motion-reduce で止める
+// - 応答の error と通信の失敗（fetch が投げた・JSON でない応答）は error の状態にする。理由ごとの文言とログインの案内は US4（tasks.md T034）で足し、
+//   ここでは失敗の1文だけを出す
+// - 状態ごとの中身は、export する部品（OjiQuestionView・OjiRecommendedView・OjiErrorView）に分ける（Radix の Sheet は portal なので、
+//   サーバーの描画の部品のテストでは中身が出ないため。data-model.md の 5）
+// - 閉じたら closed に戻す（届いた応答は捨てる。FR-012）
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
+import { useLocale, useT, type Messages } from "~/i18n";
+import { fillMessage } from "~/i18n/fill";
+import { OJI_QUESTION_COUNT } from "~/lib/oji/limits";
+import { cn } from "~/lib/utils";
+
+/** シートの状態（data-model.md の 5。保存しない） */
+export type OjiSheetState =
+  | { kind: "closed" }
+  | { kind: "login_required" }
+  | { kind: "loading"; step: "start" | "answer" }
+  | {
+      kind: "question";
+      consultationId: number;
+      turn: 1 | 2 | 3;
+      greeting: string | null;
+      question: string;
+      choices: string[];
+      history: { question: string; answer: string }[];
+    }
+  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[]; plans: { id: number; name: string | null }[] }
+  | {
+      kind: "error";
+      reason: "limited_user" | "limited_site" | "resting" | "no_izakayas" | "timeout" | "failed" | "network";
+      retryAt?: string;
+    };
+
+type QuestionState = Extract<OjiSheetState, { kind: "question" }>;
+type RecommendedState = Extract<OjiSheetState, { kind: "recommended" }>;
+type ErrorState = Extract<OjiSheetState, { kind: "error" }>;
+
+/** ブラウザの待ちの上限（ミリ秒。contracts/http.md の 4） */
+const REQUEST_TIMEOUT_MS = 15_000;
+
+type PostResult = { kind: "response"; status: number; body: unknown } | { kind: "network" };
+
+/** 自サイトの口に JSON を送る。通信の失敗・時間切れ・JSON でない応答は network */
+async function postJson(path: string, payload: unknown): Promise<PostResult> {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    try {
+      return { kind: "response", status: response.status, body: await response.json() };
+    } catch {
+      return { kind: "network" };
+    }
+  } catch {
+    return { kind: "network" };
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+const isTurn = (value: unknown): value is 1 | 2 | 3 => value === 1 || value === 2 || value === 3;
+
+/** 失敗の応答を error の状態にする（contracts/http.md の 1 の一覧） */
+function errorStateFrom(result: PostResult): ErrorState {
+  if (result.kind === "network" || !isRecord(result.body)) return { kind: "error", reason: "network" };
+  const body = result.body;
+  switch (body.error) {
+    case "limited":
+      return {
+        kind: "error",
+        reason: body.scope === "user" ? "limited_user" : "limited_site",
+        ...(typeof body.retryAt === "string" ? { retryAt: body.retryAt } : {}),
+      };
+    case "resting":
+    case "no_izakayas":
+    case "timeout":
+      return { kind: "error", reason: body.error };
+    default:
+      return { kind: "error", reason: "failed" };
+  }
+}
+
+/** 始める口の成功の応答を、1問目の状態にする。形が違えば null */
+function firstQuestionFrom(body: unknown): QuestionState | null {
+  if (!isRecord(body) || body.ok !== true) return null;
+  const { consultationId, greeting, question, choices } = body;
+  if (typeof consultationId !== "number" || typeof question !== "string" || !isStringArray(choices)) return null;
+  return {
+    kind: "question",
+    consultationId,
+    turn: 1,
+    greeting: typeof greeting === "string" ? greeting : null,
+    question,
+    choices,
+    history: [],
+  };
+}
+
+/** 答える口の成功の応答を、次の質問かおすすめの状態にする。形が違えば null */
+function nextStateFrom(body: unknown, previous: QuestionState, choice: number): QuestionState | RecommendedState | null {
+  if (!isRecord(body) || body.ok !== true) return null;
+  if (body.kind === "question") {
+    const { turn, question, choices } = body;
+    if (!isTurn(turn) || typeof question !== "string" || !isStringArray(choices)) return null;
+    return {
+      kind: "question",
+      consultationId: previous.consultationId,
+      turn,
+      greeting: null,
+      question,
+      choices,
+      history: [...previous.history, { question: previous.question, answer: previous.choices[choice] ?? "" }],
+    };
+  }
+  if (body.kind === "recommended") {
+    const { intro, izakayas, plans } = body;
+    if (typeof intro !== "string" || !Array.isArray(izakayas) || !Array.isArray(plans)) return null;
+    const shops = izakayas.filter(
+      (shop): shop is { id: number; name: string; reason: string } =>
+        isRecord(shop) && typeof shop.id === "number" && typeof shop.name === "string" && typeof shop.reason === "string",
+    );
+    const planOptions = plans.filter(
+      (plan): plan is { id: number; name: string | null } => isRecord(plan) && typeof plan.id === "number" && (typeof plan.name === "string" || plan.name === null),
+    );
+    if (shops.length === 0) return null;
+    return {
+      kind: "recommended",
+      intro,
+      izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })),
+      plans: planOptions.map(({ id, name }) => ({ id, name })),
+    };
+  }
+  return null;
+}
+
+/** 相談の状態と、口の呼び出し（開いている間だけ動く） */
+function useOjiConsultation(open: boolean) {
+  const locale = useLocale();
+  const [state, setState] = useState<OjiSheetState>({ kind: "closed" });
+  const requestId = useRef<string | null>(null);
+  // 閉じた・始め直した後に届いた応答を捨てるための番号
+  const generation = useRef(0);
+
+  const start = useCallback(async () => {
+    generation.current += 1;
+    const current = generation.current;
+    requestId.current = crypto.randomUUID();
+    setState({ kind: "loading", step: "start" });
+    const result = await postJson("/oji/consultations", { requestId: requestId.current, locale });
+    if (generation.current !== current) return;
+    const first = result.kind === "response" && result.status === 200 ? firstQuestionFrom(result.body) : null;
+    setState(first ?? errorStateFrom(result));
+  }, [locale]);
+
+  useEffect(() => {
+    if (open) {
+      void start();
+      return;
+    }
+    generation.current += 1;
+    requestId.current = null;
+    setState({ kind: "closed" });
+    // 開いたときだけ始める（言語が変わったら、画面を移るので閉じる。FR-012）
+  }, [open]);
+
+  const answer = useCallback(async (previous: QuestionState, choice: number) => {
+    const current = generation.current;
+    setState({ kind: "loading", step: "answer" });
+    const result = await postJson("/oji/answers", { consultationId: previous.consultationId, turn: previous.turn, choice });
+    if (generation.current !== current) return;
+    const next = result.kind === "response" && result.status === 200 ? nextStateFrom(result.body, previous, choice) : null;
+    setState(next ?? errorStateFrom(result));
+  }, []);
+
+  return { state, answer };
+}
+
+/** シートの中身（Sheet の根と開くボタンは oji-button.tsx） */
+export function OjiSheet({ open }: { open: boolean }) {
+  const t = useT();
+  const { state, answer } = useOjiConsultation(open);
+  const loading = state.kind === "loading";
+
+  return (
+    <SheetContent closeLabel={t.oji.sheet.close} aria-describedby={undefined}>
+      <SheetHeader className="flex-row items-center gap-3 border-b pr-16">
+        <img src="/images/oji.png" alt="" width={58} height={124} className="h-10 w-auto shrink-0" />
+        <SheetTitle>{t.oji.sheet.title}</SheetTitle>
+      </SheetHeader>
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {loading && (
+          <div className="flex flex-1 items-center justify-center py-8">
+            <img
+              src="/images/oji.png"
+              alt=""
+              width={58}
+              height={124}
+              className="h-24 w-auto motion-safe:animate-pulse motion-reduce:animate-none"
+            />
+          </div>
+        )}
+        {state.kind === "question" && (
+          <OjiQuestionView state={state} t={t} disabled={loading} onChoose={(choice) => void answer(state, choice)} />
+        )}
+        {state.kind === "recommended" && <OjiRecommendedView state={state} t={t} />}
+        {state.kind === "error" && <OjiErrorView state={state} t={t} />}
+        {/* 考え中の知らせ（いつも置き、考え中のときだけ文を入れる） */}
+        <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
+          {loading ? t.oji.sheet.thinking : ""}
+        </p>
+      </div>
+    </SheetContent>
+  );
+}
+
+/** 質問（あいさつは1問目だけ、何問目か、前の質問と答え、質問、選択肢のボタン） */
+export function OjiQuestionView({
+  state,
+  t,
+  disabled,
+  onChoose,
+}: {
+  state: QuestionState;
+  t: Messages;
+  disabled: boolean;
+  onChoose: (choice: number) => void;
+}) {
+  const values = { n: state.turn, total: OJI_QUESTION_COUNT };
+  return (
+    <div className="flex flex-col gap-4">
+      {state.history.length > 0 && (
+        <ol className="flex flex-col gap-2 text-[13px] text-muted-foreground">
+          {state.history.map((item, index) => (
+            <li key={index} className="flex flex-col gap-0.5">
+              <span>{item.question}</span>
+              <span className="text-foreground">{item.answer}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {state.greeting !== null && <p>{state.greeting}</p>}
+      <p className="text-sm text-muted-foreground">
+        <span aria-hidden="true">{fillMessage(t.oji.sheet.progress, values)}</span>
+        <span className="sr-only">{fillMessage(t.oji.sheet.progress_label, values)}</span>
+      </p>
+      <p className="text-lg">{state.question}</p>
+      <div className="flex flex-col gap-2">
+        {state.choices.map((choice, index) => (
+          <button
+            key={index}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChoose(index)}
+            className="min-h-11 rounded-lg border border-input bg-transparent px-4 py-2 text-left text-foreground hover:bg-input-surface disabled:pointer-events-none disabled:opacity-50"
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** おすすめ（前置き、店ごとの店名と理由） */
+export function OjiRecommendedView({ state, t }: { state: RecommendedState; t: Messages }) {
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="oji-recommended-heading">
+      <h3 id="oji-recommended-heading" className="text-lg">
+        {t.oji.sheet.recommended_heading}
+      </h3>
+      <p>{state.intro}</p>
+      <ul className="flex flex-col gap-3">
+        {state.izakayas.map((shop) => (
+          <li key={shop.id}>
+            <article aria-labelledby={`oji-shop-${shop.id}`} className="flex flex-col gap-1 rounded-[20px] border bg-background p-4">
+              <h4 id={`oji-shop-${shop.id}`} className="font-heading text-base">
+                {shop.name}
+              </h4>
+              <p data-oji-reason="" className="text-sm text-muted-foreground">
+                {shop.reason}
+              </p>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 失敗の知らせ（理由ごとの文言は US4 で足す。ここでは失敗の1文だけ） */
+export function OjiErrorView({ t }: { state: ErrorState; t: Messages }) {
+  return (
+    <p role="alert" className="text-destructive">
+      {t.oji.sheet.failed}
+    </p>
+  );
+}

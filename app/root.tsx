@@ -34,6 +34,7 @@ import { RouteErrorPage } from "~/components/error-page";
 import { ActionNoticeBar } from "~/components/action-notice-bar";
 import { BottomNav } from "~/components/bottom-nav";
 import { FlashArea } from "~/components/flash-area";
+import { OjiButton } from "~/components/oji-button";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale } from "~/i18n";
 import { ActionNoticeProvider, useActionNotice } from "~/lib/auth/client-flash";
@@ -193,6 +194,8 @@ export default function App() {
     <>
       <Analytics measurementId={gaMeasurementId} />
       <Outlet />
+      {/* おぢのボタン（specs/010-oji-consult の contracts/screens.md の 1。エラーページでは App を使わないので出ない） */}
+      <OjiButton />
     </>
   );
 }

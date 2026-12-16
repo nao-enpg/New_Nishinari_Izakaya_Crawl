@@ -278,4 +278,21 @@ export const ja = {
     close: "閉じる",
     login: "ログイン",
   },
+  // 西成おぢに相談（F10。specs/010-oji-consult の contracts/screens.md、tasks.md T026。案で、関門2で Nao が承認する）。
+  // おぢの文（あいさつ・質問・選択肢・理由）は Gemini が作るので、ここには置かない。`{n}`・`{total}` は fillMessage で埋める
+  oji: {
+    button: {
+      label: "西成おぢに相談",
+    },
+    sheet: {
+      title: "西成おぢに相談",
+      close: "閉じる",
+      thinking: "おぢが考え中…",
+      // 何問目か（見える文字は「1/3」、読み上げは「3問中1問目」）
+      progress: "{n}/{total}",
+      progress_label: "{total}問中{n}問目",
+      recommended_heading: "おぢのおすすめ",
+      failed: "おぢがうまく答えられませんでした。閉じてから、もう一度相談してください。",
+    },
+  },
 } as const;
