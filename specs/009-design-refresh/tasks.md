@@ -260,9 +260,10 @@ description: "Task list for F9 デザイン刷新"
 
 **Purpose**: Google Cloud の設定と、実機と本物の Google での確認（quickstart の 5・6）。
 
-- [ ] T045 （Nao）Google Cloud の「地図のスタイル」でダーク用のスタイルを作り、今の Map ID（staging と本番）に付ける（quickstart の 5、research.md の S-03）。マージの前でも後でもよい。
-- [ ] T046 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome でのナビ・入力中・帯、地図のダーク、写真の部品と帰属、ナビの「ログイン」→ 紹介 → Google → 元の画面、数日後の請求の画面）。
-- [ ] T047 結果を `docs/staging-checks.md` の F9 に書く（件数と合否だけ。実データの値は書かない）。
+- [X] T045 （Nao）Google Cloud の「地図のスタイル」でダーク用のスタイルを作り、今の Map ID（staging と本番）に付ける（quickstart の 5、research.md の S-03）。マージの前でも後でもよい。
+- [X] T046 （Nao）「Deploy staging」を main で動かし（マイグレーションは無い）、quickstart の 6 を確かめる（iPhone の Safari と Android の Chrome でのナビ・入力中・帯、地図のダーク、写真の部品と帰属、ナビの「ログイン」→ 紹介 → Google → 元の画面、数日後の請求の画面）。
+- [X] T047 結果を `docs/staging-checks.md` の F9 に書く（件数と合否だけ。実データの値は書かない）。
+- T045〜T047（2026-12-16）: PR #44 のマージ（`00ca3a9`）の後、Nao が staging で確かめて合格とした（結果は `docs/staging-checks.md` の F9）。地図は Map ID に地図のスタイルを付けなくても暗い見た目で出ていたので、T045 の作業は行わないことにした（Nao が確かめた）。請求の画面の確かめ（quickstart の 6 の3つ目）は数日後に残る。
 
 ---
 
