@@ -17,6 +17,7 @@
 //   動き出した後は結果（reasons）が届くたびに focus()。欄に scroll-margin-top（上に貼り付くヘッダーに隠れない）
 // - 欄の下に残りの文字数（CharCounter。旅程タイトル 50・説明 500。動き出す前は今の決まりの説明 plans.form.*_hint。R-09）。
 //   決まりの説明と残りの文字数は、欄の説明（aria-describedby）にもする。送ることは止めない（maxLength を付けない）
+// - F9（specs/009-design-refresh の docs/design.md の 5、FR-015、tasks.md T032）: 構成・文言・操作は今のまま。1行の欄は部品（ui/input.tsx）の高さ 44px のまま使う（h-10 で縮めない）
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigation } from "react-router";
 
@@ -154,7 +155,7 @@ export function PlanForm({ action, operation, defaultValues, multiline = false, 
           autoFocus={firstInvalid === "name"}
           aria-invalid={nameReason !== null ? "true" : undefined}
           aria-describedby={nameReason !== null ? `${nameErrorId} ${nameHintId}` : nameHintId}
-          className="h-10 scroll-mt-24"
+          className="scroll-mt-24"
         />
         {nameReason !== null && (
           <FieldError id={nameErrorId} message={fillMessage(t.field_errors[fieldErrorKey("plan", nameReason)], { max: PLAN_NAME_MAX_GRAPHEMES })} />
@@ -173,7 +174,7 @@ export function PlanForm({ action, operation, defaultValues, multiline = false, 
         {multiline ? (
           <Textarea {...descriptionProps} rows={4} className="scroll-mt-24" />
         ) : (
-          <Input {...descriptionProps} type="text" className="h-10 scroll-mt-24" />
+          <Input {...descriptionProps} type="text" className="scroll-mt-24" />
         )}
         {descriptionReason !== null && (
           <FieldError

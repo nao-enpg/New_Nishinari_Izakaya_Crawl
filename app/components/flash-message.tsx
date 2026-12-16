@@ -6,7 +6,10 @@ import type { FlashType } from "~/lib/flash";
 import { cn } from "~/lib/utils";
 import { useT } from "~/i18n";
 
-/** 種類ごとの読み上げの役割・印・色（画面の下の帯〈action-notice-bar.tsx〉も同じものを使う） */
+/**
+ * 種類ごとの読み上げの役割・印・色（画面の下の帯〈action-notice-bar.tsx〉も同じものを使う）。
+ * 色は暗い地の4種類（F9。docs/design.md の 1。種類ごとの暗い地〈--flash-*〉に明るい文字、枠は文字の色の 30%）。比は test/node/contrast.test.ts
+ */
 export const FLASH_STYLES: Record<FlashType, { role: "status" | "alert"; Icon: LucideIcon; className: string }> = {
   success: { role: "status", Icon: CircleCheck, className: "border-flash-success-foreground/30 bg-flash-success text-flash-success-foreground" },
   danger: { role: "alert", Icon: CircleX, className: "border-flash-danger-foreground/30 bg-flash-danger text-flash-danger-foreground" },

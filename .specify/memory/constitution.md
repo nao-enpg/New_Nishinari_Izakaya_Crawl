@@ -206,7 +206,7 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
   - CI で、型チェック・禁止パターンの検査・テスト（E2E を含む）・ビルドが通った。
   - 実装の中で出した文案（規約の追記など）を、Nao が承認した。
   - 独立したサブエージェントがコードをレビューし、Nao が PR を承認した。Nao が見るのは、PR の説明、
-    CI の結果、主な画面の撮影（ライト／ダーク、日本語／英語。合成データで撮る）。
+    CI の結果、主な画面の撮影（スマホとパソコンの幅 × 日本語と英語。合成データで撮る）。
 - 実機と本物の API での確認（技術検証 d・e・f など）と、staging での Workers の制約の実測（CPU 時間など）
   は、マージの後に staging で行い、結果を `docs/staging-checks.md` に書く。P5 の統合検証でまとめて
   確かめる。機能の関門には含めない。そこで不具合が見つかったら、spec を作らない小さな修正の PR で直し、
@@ -238,4 +238,4 @@ analyze と converge で違反として扱わない（承認は、関門1で Nao
   plan の Complexity Tracking に理由を書き、関門1で Nao の承認を得る。
 - 守られているかは、plan の Constitution Check、analyze、converge、PR のレビューで確かめる。
 
-**Version**: 1.0.3 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-06
+**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-15

@@ -7,6 +7,8 @@
 //   帯に「地図を読み込めませんでした」（danger・map_load_failure。noticeKeyFor("map_load", …)）を出す（開き直すたびに出す。読み直しのボタンは付けない。
 //   specs/007-error-notices の research.md R-02、tasks.md T040）。
 // - 地図の権利の表示と Google のロゴは、地図が出すまま（上に何も重ねない。FR-027）。店の座標はログに出さない。
+// - F9（specs/009-design-refresh の FR-018、contracts/screens.md の 10、research.md S-03、tasks.md T025）: 地図を作るときに colorScheme: "DARK" を渡し、
+//   Map ID に付けたダークのスタイルで出す（core のライブラリは読まない。Map ID・ピン・開く操作・読む回数は今のまま）。
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -70,7 +72,8 @@ export function IzakayaMap({ open, maps, markers }: IzakayaMapProps) {
         const [{ Map }, { AdvancedMarkerElement }] = await Promise.all([googleMaps.importLibrary("maps"), googleMaps.importLibrary("marker")]);
         const frame = frameRef.current;
         if (!mountedRef.current || !frame) return;
-        mapRef.current = new Map(frame, { center: MAP_CENTER, zoom: MAP_ZOOM, mapId });
+        // 暗い配色（F9 の FR-018、contracts/screens.md の 10）。Map ID に付けたダークのスタイルで出す。core は読まない（research.md S-03）
+        mapRef.current = new Map(frame, { center: MAP_CENTER, zoom: MAP_ZOOM, mapId, colorScheme: "DARK" });
         markerClassRef.current = AdvancedMarkerElement;
         setStatus("ready");
       } catch {

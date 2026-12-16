@@ -8,7 +8,7 @@
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
   login: string;
@@ -83,9 +83,7 @@ const main = (page: Page) => page.getByRole("main");
 async function loginAs(page: Page, locale: Locale, googleSub: string): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name: "合成の共有利用者" });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** 作成の画面で作り、詳細に移るまで待って、番号を返す（新しい人でログインした後に使う） */

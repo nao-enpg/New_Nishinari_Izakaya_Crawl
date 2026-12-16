@@ -1,56 +1,76 @@
 // トップ（`/`。FR-014、docs/legacy/screens.md S01、docs/legacy/source/static_pages/top.html.erb）。
-// - 画面いっぱいの写真の背景（ヘッダーの下にも続く）、見出し、説明の帯、カード2枚、フッター（トップだけ。Q-003）
 // - 見出し「Welcome to DEEP OSAKA」は、どちらの言語でも英語（Q-007）。日本語の画面では、その部分の言語を英語と示す
-// - 写真の上の文字には半透明の地（photo-scrim）を敷く（research.md R-06。写真が白でも黒でも読める）
-// - 写真は CSS の背景なので、写真が届く前に文字とカードが出る（SC-006、research.md R-18）
+// - フッターは無い（F9 から。2026-12-15 Nao が関門2で決めた。FR-021、C-031。スマホで見える範囲を広く取るため）。
+//   お問い合わせ・利用規約・プライバシーポリシーへのリンクは、ログインの画面とマイページの一番下（app/components/legal-links.tsx）
+// - F9（specs/009-design-refresh の contracts/screens.md の 3、research.md R-05、docs/design.md の 2・3・5・9、FR-010、tasks.md T023）:
+//   - 上に今のネオンの写真（public/images/top-*。CSS の背景 .bg-photo-top）を、スマホで画面の高さの 65%、パソコンで 70% に出し、下側を地の色へぼかす。
+//     写真は飾りなので読み上げない。CSS の背景なので、写真が届く前に文字とカードが出る（F1 の SC-006・R-18）。写真が届く前と届かないときは暗い地
+//   - 写真の下側（ぼかした地の上）に、見出し（見出しの書体。弱い光の text-shadow）と説明。写真の上に absolute で乗せず、通常の流れで
+//     負のマージンで重ねる（文字が伸びたら写真の下へ伸びる。文字の後ろは、ぼかしの濃い所か地の色。T039 のレビュー）
+//   - その下に入口のカード2枚（写真・名前・説明）。写真は今までのビール（呑みに行く）と乾杯（呑み計画を立てる）
+//     （2026-12-15 Nao が関門2で「今まで使っていた画像をそのまま継続利用」と決めた。tasks.md T049）。スマホは縦に2枚、パソコンは横に2枚。
+//     リンクの名前（aria-label。カードの見出しと同じ文言。D-007）と説明の読み上げ（aria-describedby）は今のまま。
+//     フォーカスの輪は base の層の2色の輪（シアンの 2px の輪と、地の色に固めた 2px の隙間。research.md R-07、docs/design.md の 5）
 import { useId } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
-import { PhotoBackground } from "~/components/photo-background";
-import { SiteFooter } from "~/components/site-footer";
-import { cn } from "~/lib/utils";
 import { useLocale, useT } from "~/i18n";
 
 export default function Home() {
   const t = useT();
   const locale = useLocale();
   return (
-    <div className="flex min-h-[calc(100svh-3.5rem)] flex-col text-photo-foreground">
-      <PhotoBackground />
-      <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 md:gap-12">
+    // 画面の高さいっぱい（ヘッダーとスマホの下のナビの分を引く）。下のナビの分の空きは <body> の下の余白（root.tsx）が持つ
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col">
+      <div aria-hidden="true" className="relative">
+        {/* 今のネオンの写真（飾り）。高さはスマホで画面の 65%、パソコンで 70%。届く前と届かないときは暗い地 */}
+        <div className="bg-photo-top h-[65svh] min-h-80 bg-background bg-cover bg-center md:h-[70svh]" />
+        {/*
+          写真の下側を地の色へぼかす（光で読みやすさを足さない）。高さは写真の 2/3 で、20rem（写真の最小の高さ）より低くしない。
+          下の 45%（55% から下。20rem の 45% = 9rem 以上）は地の色の 85% 以上の濃さ。見出しと説明は、この濃い所（-mt-36 = 9rem）に重ねる
+        */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 min-h-80 bg-linear-to-b from-transparent via-background/85 via-55% to-background" />
+      </div>
+      {/*
+        見出しと説明（T039 のレビュー）: 写真の上に absolute で乗せず、通常の流れで写真の下側に負のマージンで重ねる。
+        背の低い画面・横向き・200% の拡大で文字が伸びたときは、写真の下（地の色の上）へ伸びる（上の写真へは伸びない）。
+        文字の後ろは、ぼかしの濃い所（地の色の 85% 以上）か地の色
+      */}
+      <div className="relative mx-auto -mt-36 flex w-full max-w-4xl flex-col items-center gap-3 px-4 text-center md:gap-4">
         <h1
           lang={locale === "ja" ? "en" : undefined}
-          className="rounded-lg bg-photo-scrim px-4 py-2 text-center text-5xl font-bold md:text-8xl"
+          className="text-[2rem] leading-tight text-foreground [text-shadow:var(--glow-soft)] md:text-[2.75rem]"
         >
           {t.static_pages.top.welcome}
         </h1>
-        <p className="max-w-4xl rounded bg-photo-scrim p-2 text-center text-lg font-bold md:p-4 md:text-2xl">
-          {t.static_pages.top.description}
-        </p>
-        <div className="grid w-full max-w-3xl grid-cols-2 gap-4">
-          <TopCard
-            to="/izakayas"
-            photoClassName="bg-photo-beer"
-            title={t.static_pages.top.izakaya}
-            description={t.static_pages.top.izakaya_description}
-          />
-          <TopCard
-            to="/plans"
-            photoClassName="bg-photo-cheers"
-            title={t.static_pages.top.plan}
-            description={t.static_pages.top.plan_description}
-          />
-        </div>
-      </main>
-      <SiteFooter />
-    </div>
+        <p className="max-w-2xl text-base leading-relaxed text-foreground md:text-lg">{t.static_pages.top.description}</p>
+      </div>
+      <div className="mx-auto grid w-full max-w-3xl gap-3 px-4 pt-6 pb-10 md:grid-cols-2 md:pt-8">
+        <TopCard
+          to="/izakayas"
+          photoClassName="bg-photo-beer"
+          title={t.static_pages.top.izakaya}
+          description={t.static_pages.top.izakaya_description}
+        />
+        <TopCard
+          to="/plans"
+          photoClassName="bg-photo-cheers"
+          title={t.static_pages.top.plan}
+          description={t.static_pages.top.plan_description}
+        />
+      </div>
+    </main>
   );
 }
 
 /**
- * 写真の背景つきのカード。リンクの名前（aria-label）はカードの見出しと同じ文言（現行の aria-label の直書きを訳語に。D-007）、
+ * 入口のカード（写真・名前・説明）。リンクの名前（aria-label）はカードの見出しと同じ文言（現行の aria-label の直書きを訳語に。D-007）、
  * 説明は aria-describedby で読み上げる。
- * フォーカスの輪は、明るい輪（outline）を暗い輪（box-shadow）で挟む二色にする（写真の上でも見える。app/app.css の --photo-focus）。
+ * - 写真は CSS の背景（app/app.css の .bg-photo-beer・.bg-photo-cheers）。写真が届く前に文字が出て、届く前と届かないときは --card の暗い地
+ * - 名前（見出しの書体）と説明は、写真の下側の半透明の暗い地（--photo-scrim）の上に --photo-foreground で載せる（写真が白でも黒でも読める。
+ *   比は test/node/contrast.test.ts の「写真の上の文字」）
+ * - 角 20px と --border の線（docs/design.md の 4・5）。光と影は付けない（2）。指したときは線をシアンにし、動きを減らす設定でなければ少し上へ動かす
+ * - フォーカスの輪は base の層の :focus-visible のまま（輪の隙間を地の色に固めるので、写真の明るさに左右されない）。transition は transform だけにし、輪を動かさない
  */
 function TopCard(props: { to: string; photoClassName: string; title: string; description: string }) {
   const descriptionId = useId();
@@ -59,13 +79,12 @@ function TopCard(props: { to: string; photoClassName: string; title: string; des
       to={props.to}
       aria-label={props.title}
       aria-describedby={descriptionId}
-      className={cn(
-        props.photoClassName,
-        "flex min-h-36 flex-col justify-end overflow-hidden rounded-xl bg-cover bg-center p-3 shadow-xl ring-1 ring-white/20 transition-transform hover:-translate-y-0.5 focus-visible:shadow-[0_0_0_6px_var(--photo-focus-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-photo-focus md:min-h-52 md:p-6",
-      )}
+      // 写真のクラス（bg-photo-*）は cn に通さず、そのままつなぐ。cn（tailwind-merge と同じ合わせ方）は bg-photo-* を地の色のクラスと
+      // みなし、後ろの bg-card とぶつかるとして写真のほうを落とす（写真が出なくなる。e2e/top.spec.ts）。bg-card は写真が届く前と届かないときの地
+      className={`${props.photoClassName} flex min-h-44 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4`}
     >
-      <div className="rounded-md bg-photo-scrim p-2 md:p-3">
-        <h2 className="text-base font-bold md:text-xl">{props.title}</h2>
+      <div className="rounded-lg bg-photo-scrim p-3 md:p-4">
+        <h2 className="text-lg leading-snug md:text-xl">{props.title}</h2>
         <p id={descriptionId} className="mt-1 text-sm md:text-base">
           {props.description}
         </p>

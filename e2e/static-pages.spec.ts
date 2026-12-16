@@ -77,7 +77,7 @@ test.describe("問い合わせ（/contact）", () => {
       await expect(form).toHaveAttribute("action", FORM_ACTION);
       await expect(form).toHaveAttribute("method", "post");
 
-      // フッターはトップだけ（Q-003）
+      // フッターは無い（F9 から、どの画面にも出さない。FR-021、C-031）
       await expect(page.getByRole("contentinfo")).toHaveCount(0);
     });
   }

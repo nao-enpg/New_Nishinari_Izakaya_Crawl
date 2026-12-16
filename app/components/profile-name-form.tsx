@@ -12,6 +12,8 @@
 //   マイページは 422 の結果のときだけ focusToken を替える（app/lib/profile-inline.ts。通信・サーバーの失敗の帯ではフォーカスを動かさない。FR-009）。
 //   上に貼り付くヘッダーに隠れないよう scroll-margin-top を付ける
 // - 欄の下に残りの文字数（CharCounter。動き出す前は決まりの説明 profiles.name_hint。R-09）
+// - F9（specs/009-design-refresh の docs/design.md の 1・5、FR-015、tasks.md T033）: 入力欄は部品（ui/input.tsx）の見た目のまま（--input-surface の地）、
+//   欄と「更新」は 44px の高さ（h-10 で縮めない）
 import { useEffect, useId, useRef, useState } from "react";
 import { Form, type FetcherWithComponents } from "react-router";
 
@@ -77,7 +79,7 @@ export function ProfileNameForm({
           autoFocus={autoFocus || reason !== null}
           aria-invalid={reason !== null ? "true" : undefined}
           aria-describedby={reason !== null ? `${errorId} ${hintId}` : hintId}
-          className="h-10 scroll-mt-24 bg-background text-foreground dark:bg-background"
+          className="scroll-mt-24"
         />
         {reason !== null && (
           <FieldError id={errorId} message={fillMessage(t.field_errors[fieldErrorKey("profile", reason)], { max: NAME_MAX_GRAPHEMES })} tone="photo" />
@@ -88,7 +90,7 @@ export function ProfileNameForm({
         type="submit"
         size="lg"
         aria-disabled={submitting ? "true" : undefined}
-        className="h-10 w-full text-base font-bold aria-disabled:opacity-50 aria-disabled:hover:bg-primary"
+        className="w-full text-base font-bold aria-disabled:opacity-50 aria-disabled:hover:bg-primary"
       >
         {t.profiles.edit.submit}
       </Button>

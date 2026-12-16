@@ -36,11 +36,55 @@ export const ja = {
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
   },
+  // 画面の下のナビとヘッダーのナビ（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3、tasks.md T014）。
+  // ログイン中の4つ目「マイページ」は header.mypage を使う
+  nav: {
+    label: "メイン",
+    home: "ホーム",
+    search: "さがす",
+    plans: "旅程表",
+    login: "ログイン",
+  },
   // /login の画面の文言（新しい文言。2026-12-07 に Nao が承認。tasks.md T059）
   login: {
     heading: "ログイン",
     description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
+  },
+  // /login の画面の紹介のスライド（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3・4、tasks.md T028）。
+  // 各枚の見出し（*.title）は data-model.md の案。説明（*.body）と絵の中の文字（illustration.*）は実装のときに作った案。
+  // 絵の中の店名と旅程表の名前は架空のもの（実在の店・合成データの店の名前を使わない。店名は明らかに作り物と分かる名前。T039 のレビュー）。`{n}`・`{total}` は fillMessage で埋める
+  login_intro: {
+    label: "ログインするとできること",
+    // 横の並び（スクロールする欄。tabindex="0"）の名前。section の名前（label）と別の言葉にする（T039 のレビュー）
+    track: "スライドの一覧（左右の矢印のキーで移ります）",
+    carousel: "スライドショー",
+    slide: "スライド",
+    slide_n: "{n} / {total}",
+    prev: "前へ",
+    next: "次へ",
+    favorites: {
+      title: "気になる店をお気に入りに",
+      body: "店のハートを押すと、お気に入りに入ります。あとで見返せます。",
+    },
+    plans: {
+      title: "呑み歩きの旅程表を作って並べる",
+      body: "行きたい店を旅程表に入れて、回る順に並べ替えられます。",
+    },
+    share: {
+      title: "公開して X で共有",
+      body: "旅程表を公開すると、X に投稿して友だちに見せられます。",
+    },
+    mypage: {
+      title: "マイページでまとめて見る",
+      body: "お気に入りの店と作った旅程表を、マイページでまとめて見られます。",
+    },
+    illustration: {
+      shop_1: "立ち呑み みほん",
+      shop_2: "串かつ ためし",
+      shop_3: "おでん サンプル",
+      plan_name: "西成はしご酒",
+    },
   },
   // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
   in_app_browser: {
@@ -148,15 +192,16 @@ export const ja = {
       },
     },
   },
+  // 今のフッターのリンクの訳語。F9 からフッターは無く、ログインの画面とマイページの一番下のリンク（app/components/legal-links.tsx）で使う
+  // （FR-021、C-031。©・X の共有のタグと alt は使わなくなったので外した）
   footer: {
-    title: "©西成泥酔旅行",
     contact: "お問い合わせ",
     terms_of_use: "利用規約",
     privacy_policy: "プライバシーポリシー",
-    tag: "#西成泥酔旅行",
-    // X の共有のリンクの中身はロゴの画像だけなので、alt がリンクの名前になる（現行は「X Logo」の直書き。D-007）。
-    // 新しい文言（2026-12-05 に Nao が承認）
-    x_logo_alt: "Xで共有",
+  },
+  // ログインの画面とマイページの一番下の、3つのリンクの並びの名前（<nav> の aria-label。新しい文言。案。F9 の FR-021）
+  legal_links: {
+    label: "サイトの情報",
   },
   // エラーページ（C-013・Q-006。新しい文言。2026-12-05 に Nao が承認）。404 と 405 は not_found、それ以外は server_error
   errors: {

@@ -4,6 +4,8 @@
 // - 店名・タグ名・紹介文・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
 // - ログインはしない（詳細にお気に入りと旅程表への追加は無い）。合成のユーザー1のお気に入りは変えない
 // - リンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ
+// - F9（specs/009-design-refresh の FR-012・FR-014、contracts/screens.md の 5、tasks.md T020）: 順（店名とタグ → 写真の部品 → 3つのリンク〈1行ずつ〉→ 紹介文）と、
+//   写真の部品の枠の幅（250〜400px。390px と 1280px の幅）、部品を包むリンクや上に重なる要素が無いこと
 import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
@@ -196,7 +198,8 @@ test.describe("詳細の中身（日本語）", () => {
     await expect(main.getByRole("button")).toHaveCount(0);
     await expect(main.locator("form")).toHaveCount(0);
     await expect(main.locator("[aria-pressed]")).toHaveCount(0);
-    await expect(page.getByRole("link", { name: /お気に入り|旅程|Favorite|Plan/ })).toHaveCount(0);
+    // 本文の中だけを見る（画面の下のナビの「旅程表」は、F9 の共通のナビで、追加の操作ではない）
+    await expect(main.getByRole("link", { name: /お気に入り|旅程|Favorite|Plan/ })).toHaveCount(0);
     // フッターは無い（F1）
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
   });
@@ -360,3 +363,68 @@ test.describe("写真の読み込みに失敗しても（e2e.google=fail）、�
     for (const link of Object.values(buttons(page, "ja"))) await expectNewTabLink(link);
   });
 });
+
+// ---- 詳細の形（F9。contracts/screens.md の 5） ---------------------------------------------------
+
+for (const viewport of [
+  { name: "スマホ", width: 390, height: 844 },
+  { name: "パソコン", width: 1280, height: 800 },
+] as const) {
+  test.describe(`F9 詳細の形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("順は、店名（h1）とタグ → 写真の部品 → 3つのリンク（1行ずつ）→ 紹介文", async ({ page }) => {
+      const id = WITH_DESCRIPTION_ID;
+      await openDetail(page, id);
+      await expect.poll(async () => (await placeElements(page)).length).toBe(1);
+      const links = buttons(page, "ja");
+      const order = await page.getByRole("main").evaluate((main) => {
+        const before = (a: Element | null, b: Element | null) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        const h1 = main.querySelector("h1");
+        const tags = main.querySelector("ul");
+        const photo = main.querySelector('[data-testid="place-photo"]');
+        const external = [...main.querySelectorAll('a[target="_blank"]')];
+        const descriptionElement = main.querySelector('[data-testid="shop-description"]');
+        return {
+          h1BeforeTags: before(h1, tags),
+          tagsBeforePhoto: before(tags, photo),
+          photoBeforeLinks: external.length > 0 && external.every((link) => before(photo, link)),
+          linksBeforeDescription: external.length > 0 && external.every((link) => before(link, descriptionElement)),
+        };
+      });
+      expect(order).toEqual({ h1BeforeTags: true, tagsBeforePhoto: true, photoBeforeLinks: true, linksBeforeDescription: true });
+
+      // 3つのリンクは1行ずつ（Google マップ → 行き方 → YouTube の順に、上から下へ）
+      const boxes = [];
+      for (const link of [links.googleMap, links.directions, links.youtube]) boxes.push((await link.boundingBox())!);
+      for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
+    });
+
+    test("写真の部品の枠の幅が 250〜400px。部品はリンクに包まれず、上に重なる要素が無い", async ({ page }) => {
+      await openDetail(page, WITH_DESCRIPTION_ID);
+      await expect.poll(async () => (await placeElements(page)).length).toBe(1);
+      const part = page.locator("gmp-place-details").first();
+      await part.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      const frame = await part.evaluate((element) => {
+        const parent = element.parentElement!;
+        const frameBox = parent.getBoundingClientRect();
+        const partBox = element.getBoundingClientRect();
+        // 枠の真ん中に出ている要素は枠の中のもの。部品の真ん中に出ている要素は、部品かその子
+        const atFrame = document.elementFromPoint(frameBox.left + frameBox.width / 2, frameBox.top + frameBox.height / 2);
+        const box = partBox.width > 0 && partBox.height > 0 ? partBox : frameBox;
+        const atPart = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return {
+          width: frameBox.width,
+          frameCenterInside: atFrame !== null && parent.contains(atFrame),
+          partCenterIsPart: atPart !== null && (atPart === element || element.contains(atPart)),
+          insideLink: element.closest("a") !== null,
+        };
+      });
+      expect(frame.width).toBeGreaterThanOrEqual(250);
+      expect(frame.width).toBeLessThanOrEqual(400);
+      expect(frame.insideLink).toBe(false);
+      expect(frame.frameCenterInside).toBe(true);
+      expect(frame.partCenterIsPart).toBe(true);
+    });
+  });
+}

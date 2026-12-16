@@ -6,7 +6,7 @@
 import type { Page, Response } from "@playwright/test";
 
 import { expect, open, test } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 /** dnd-kit の印の文字 */
 const DND_MARK = "DndLiveRegion";
@@ -56,9 +56,7 @@ test.describe("dnd-kit は旅程表の詳細の経路にだけ入る", () => {
     // ログインして、マイページと旅程表の詳細
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の束の確かめの利用者" });
     await open(page, "/", { locale: "ja" });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+    await loginViaNav(page, "ja");
 
     const profile = await scriptBodiesWhileOpening(page, "/profile");
     expect(profile.urls.length).toBeGreaterThan(0);

@@ -14,6 +14,9 @@
 //     欄で旅程表を選ぶと理由は消える（nextPlanRequired）
 //   - JavaScript が無い: サーバーの 303 の後の一覧で、root の loader のフラッシュが izakaya_plans_plan_required のとき（planRequiredFlashId）、欄の下に理由と autofocus
 //   欄に scroll-margin-top（上に貼り付くヘッダーに隠れない）
+// - F9（specs/009-design-refresh の docs/design.md の 1・4・5、research.md R-07、FR-015、tasks.md T032）: 構成・文言・操作は今のまま、class だけ替える。
+//   欄は入力欄（app/components/ui/input.tsx）と同じ見た目（--input-surface の地・--input の枠・角 12px・高さ 44px。誤りは枠を失敗の色）。
+//   フォーカスの輪は base の層の2色の輪（今までの半透明の輪 ring-ring/50 と outline-none は使わない）。「追加」も 44px の高さ
 import { useEffect, useId, useRef, useState } from "react";
 
 import { FieldError } from "~/components/field-error";
@@ -91,7 +94,7 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null }: Add
         autoFocus={fromServer}
         aria-invalid={planRequired ? "true" : undefined}
         aria-describedby={planRequired ? errorId : undefined}
-        className="h-10 w-full min-w-0 scroll-mt-24 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+        className="h-11 w-full min-w-0 scroll-mt-24 rounded-lg border border-input bg-input-surface px-3 text-base text-foreground aria-invalid:border-destructive md:text-sm"
       >
         <option value="">{t.izakayas.index.select_plan}</option>
         {plans.map((plan) => (
@@ -126,7 +129,7 @@ export function AddToPlanButton({ formId, izakayaId, headingId }: AddToPlanButto
       value={String(izakayaId)}
       variant="outline"
       size="lg"
-      className="h-10 px-4"
+      className="h-11 px-4"
       aria-labelledby={`${addLabelId} ${headingId}`}
     >
       <span id={addLabelId}>{t.izakayas.index.add_izakaya}</span>

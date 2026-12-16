@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
   login: string;
@@ -106,12 +106,10 @@ for (const locale of LOCALES) {
     const t = TEXTS[locale];
     const planName = `合成の通しの旅程表 ${uniqueGoogleSub(testInfo).slice(-10)}`;
 
-    // ログイン（最初のページはトップ。ヘッダーの「Googleログイン」）
+    // ログイン（最初のページはトップ。ナビの「ログイン」→ /login のボタン。F9）
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の通しの利用者" });
     await open(page, "/", { locale });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: t.login }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: t.mypage })).toBeVisible();
+    await loginViaNav(page, locale);
 
     // トップの「呑み計画を立てる」→ 旅程表一覧の「旅程表を作成」→ 作成の画面
     await waitForHydration(page);

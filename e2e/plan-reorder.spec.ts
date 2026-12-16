@@ -11,7 +11,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
   login: string;
@@ -98,13 +98,11 @@ async function itemIds(page: Page): Promise<number[]> {
     .evaluateAll((forms) => forms.map((form) => Number(new URL((form as HTMLFormElement).action).pathname.split("/").at(-1))));
 }
 
-/** ヘッダーの「Googleログイン」から、一意の googleSub でログインする。ログイン中のヘッダーになるまで待つ */
+/** ナビの「ログイン」→ /login のボタンから、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
 async function loginAs(page: Page, locale: Locale, googleSub: string): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub, name: "合成の旅程表利用者" });
   await open(page, "/", { locale });
-  await waitForHydration(page);
-  await page.getByRole("banner").getByRole("link", { name: TEXTS[locale].login }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].mypage })).toBeVisible();
+  await loginViaNav(page, locale);
 }
 
 /** 旅程表を作って番号を返す（新しい人でログインした後に使う） */
@@ -916,9 +914,7 @@ test.describe("持ち主の操作が出ないところ", () => {
     // 合成のユーザー1でログインして読むだけ（並べ替えない）
     await setE2eLogin(page, { result: "success", googleSub: "synthetic-user-0001", name: "合成ユーザー1" });
     await open(page, "/", { locale: "ja" });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.login }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage })).toBeVisible();
+    await loginViaNav(page, "ja");
 
     const unlistedPlan = SYNTHETIC_SEED_DATASET.plans.find((p) => p.userId === 1 && p.name?.includes("載せていない店"))!;
     await page.goto(`/plans/${unlistedPlan.id}?locale=ja`);

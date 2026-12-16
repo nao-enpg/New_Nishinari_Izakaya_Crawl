@@ -37,10 +37,48 @@ export const en = {
     locale_ja: "JP",
     locale_en: "EN",
   },
+  nav: {
+    label: "Main",
+    home: "Home",
+    search: "Search",
+    plans: "Plans",
+    login: "Log in",
+  },
   login: {
     heading: "Log in",
     description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
+  },
+  login_intro: {
+    label: "What you can do after logging in",
+    track: "Slides (use the left and right arrow keys)",
+    carousel: "carousel",
+    slide: "slide",
+    slide_n: "{n} of {total}",
+    prev: "Previous",
+    next: "Next",
+    favorites: {
+      title: "Save shops you like",
+      body: "Tap the heart on a shop to add it to your favorites and look back at it later.",
+    },
+    plans: {
+      title: "Build and order a crawl plan",
+      body: "Add the shops you want to visit to a plan and arrange them in the order you'll go.",
+    },
+    share: {
+      title: "Publish and share on X",
+      body: "Publish a plan and post it on X to show it to your friends.",
+    },
+    mypage: {
+      title: "See everything on My page",
+      body: "See your favorite shops and the plans you made together on My page.",
+    },
+    illustration: {
+      shop_1: "Sample Standing Bar",
+      shop_2: "Kushikatsu Tameshi",
+      shop_3: "Oden Sample",
+      plan_name: "Nishinari Bar Hop",
+    },
   },
   // アプリ内ブラウザの案内（新しい文言。2026-12-07 に Nao が承認。URL をコピーするボタンは付けない。tasks.md T070。契約: contracts/screens.md）
   in_app_browser: {
@@ -140,12 +178,12 @@ export const en = {
     },
   },
   footer: {
-    title: "©Nishinari Izakaya Crawl",
     contact: "Contact Us",
     terms_of_use: "Terms of Use",
     privacy_policy: "Privacy Policy",
-    tag: "#Nishinari_Izakaya_Crawl",
-    x_logo_alt: "Share on X",
+  },
+  legal_links: {
+    label: "Site information",
   },
   errors: {
     not_found: {

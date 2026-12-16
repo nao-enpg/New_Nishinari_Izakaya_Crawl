@@ -6,7 +6,8 @@
 //   plan[description] だけを読む（plan[user_id] などは読まない）→ 検証（app/lib/plans/rules.ts）→ 作成。持ち主はログイン中のユーザーだけ。
 //   通らなければ 422 の { failure: "validation", values, reasons }（何も作らない。この画面が、入れた値の入った作成のフォームを描く。URL は /plans のまま）。
 //   作れたら 303 で /plans/<新しい番号>?locale=<言語> と Cookie の知らせ（notice・plans_create_success）
-// - 画面: 上に「旅程表を作成」（ログイン中。作成の画面へのリンク）か「旅程表を作成(Googleログイン)」（未ログイン。ログインの後に作成の画面へ移る。S-04）。
+// - 画面: 上に「旅程表を作成」（ログイン中。作成の画面へのリンク）か「旅程表を作成(Googleログイン)」（未ログイン。F9 から /login へのふつうのリンクで、/login でログインした後に作成の画面へ移る。S-04、
+//   specs/009-design-refresh の FR-020・tasks.md T031）。
 //   続けてカードの並び（1〜3列。0 件なら何も出さない）。旅程表一覧には見出しを足さない（現行に無い。R-16）
 import { env } from "cloudflare:workers";
 import { data, redirect, type ShouldRevalidateFunctionArgs } from "react-router";

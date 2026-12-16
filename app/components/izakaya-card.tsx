@@ -7,6 +7,9 @@
 // 一覧の中の移動で写真の要素を作り直さないよう、呼ぶ側でカードの key を店の番号にする。
 // - 任意の anchorId（F8。specs/008-izakaya-list-more の data-model.md の 4）: 一覧のカードだけが渡す。`<article id>` にし、「次の10件を表示」の # と
 //   押した後のフォーカスの先に使う。貼り付くヘッダー（site-header.tsx の sticky）に隠れないよう scroll-margin-top を付ける。マイページのカードは渡さない
+// - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 3〜5・7、FR-011・FR-013、tasks.md T024）: 上から店名（見出しの書体。h2 は base の層）、
+//   写真の部品、タグ、差し込み口（ハートと追加）。カードは --card の地・--border の線・角 20px・中の余白 16px で、枠の光と影は付けない。
+//   写真の部品の枠は幅 180〜300px（Compact の推奨の幅）で、カードがそれより広いときは真ん中に置く（入れ物の div で決める。部品の上には何も重ねない）
 import { useId, type ReactNode } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
@@ -41,18 +44,16 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
       id={anchorId}
       aria-labelledby={headingId}
       // ヘッダーの高さ（最小 3.5rem と余白）より大きい余白を、# とフォーカスで動いたときの上に取る
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-sm", anchorId !== undefined && "scroll-mt-24")}
+      className={cn("flex flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground", anchorId !== undefined && "scroll-mt-24")}
     >
-      <h2 id={headingId} className="text-lg leading-snug font-bold break-words">
-        <LocaleLink
-          to={detailPath}
-          lang={lang}
-          className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
+      <h2 id={headingId} className="text-lg leading-snug break-words">
+        <LocaleLink to={detailPath} lang={lang} className="rounded-sm underline-offset-4 hover:underline">
           {name}
         </LocaleLink>
       </h2>
-      <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
+      <div className="mx-auto w-full max-w-[300px] min-w-[180px]">
+        <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
+      </div>
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (

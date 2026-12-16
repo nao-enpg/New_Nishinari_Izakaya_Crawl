@@ -1,14 +1,18 @@
 // 画面の下の帯（specs/007-error-notices の research.md R-01・R-05、contracts/screens.md の 2、data-model.md の 6、tasks.md T013）。
 // 画面を移らずに出す知らせ（ブラウザ側の知らせすべて。S-01 の A）を、画面の下に貼り付けて出す。状態は app/lib/auth/client-flash.tsx。
-// - 位置: position: fixed で画面の下。幅は本文と同じ（max-w-6xl）で、左右と下に余白。iPhone の下の端は env(safe-area-inset-bottom) を足す
+// - 位置: position: fixed で画面の下（bottom: var(--nav-offset)。スマホでは下のナビの上。specs/009-design-refresh の contracts/screens.md の 1、research.md R-03）。
+//   幅は本文と同じ（max-w-6xl）で、左右と下に余白（左右は横向きの iPhone の左右の安全域も足す。T039 のレビュー）。iPhone の下の端の余白は、スマホでは --nav-offset に入っているので二重に足さない
+//   （下の余白は max(0.75rem, env(safe-area-inset-bottom) - var(--nav-offset))。パソコンの幅では --nav-offset が 0 なので、今までどおり下の端の余白を足す）
 // - 中身（左から）: 種類の印・読み上げだけの種類の名前・文（ここにだけ role を付ける）、［ログインの画面へのリンク］、閉じるボタン（44×44 px）
 //   色・印・役割は FlashMessage と同じ（danger・alert は role="alert"、success・notice は role="status"）。フォーカスは動かさない
+// - 色（F9。docs/design.md の 1・4、tasks.md T010）: FlashMessage と同じ暗い地の4種類（--flash-*）。角 12px。影は付けない（暗い地では効かない）
 // - 知らせごとに key（番号）を替えて出し直す（同じ文が続いても読み上げ直す）
 // - 読み上げの場所（T056 のレビューで直した）: role="status" は中身ごと差し込むと読み上げられないことがあるので、中身の空の role="status" の要素を
 //   いつも置いておき（知らせが無いときも。場所を取らない）、中身だけを入れ替える。role="alert" は差し込みで読み上げられるので、知らせのときだけ置く。
 //   知らせが無いときは、帯の見た目・data-testid="action-notice"・ボタン・リンクを出さない（帯は見えない）
 // - 下の空き: 帯の高さを ResizeObserver で測り、本文の最後に同じ高さの空きを置き、<html> に scroll-padding-bottom を付ける
-//   （一番下の内容も帯の上までスクロールでき、Tab で移ったフォーカスが帯に隠れない。WCAG 2.4.11）
+//   （一番下の内容も帯の上までスクロールでき、Tab で移ったフォーカスが帯に隠れない。WCAG 2.4.11）。
+//   書く値は calc(<帯の高さ>px + var(--nav-offset))（ナビの分を上書きして消さない）。帯が消えたら書いた値を外し、CSS の var(--nav-offset)（app.css）に戻る
 // - 閉じるボタン: 押すと消える。押したときに閉じるボタンにフォーカスがあれば、帯を出した操作の要素（画面に残っていれば）か本文の見出しへ移す
 import { X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -59,7 +63,7 @@ export function ActionNoticeBar() {
   useEffect(() => {
     if (height <= 0) return;
     const root = document.documentElement;
-    root.style.scrollPaddingBottom = `${height}px`;
+    root.style.scrollPaddingBottom = `calc(${height}px + var(--nav-offset))`;
     return () => {
       root.style.scrollPaddingBottom = "";
     };
@@ -94,9 +98,15 @@ export function ActionNoticeBar() {
       <div
         ref={barRef}
         data-testid={notice !== null ? "action-notice" : undefined}
-        className={cn("fixed inset-x-0 bottom-0 z-50", notice !== null ? "px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "pointer-events-none")}
+        className={cn(
+          "fixed inset-x-0 bottom-(--nav-offset) z-50",
+          // 左右の余白は 1rem と横向きの左右の安全域（fixed なので <body> の余白〈app/app.css〉を受けない。T039 のレビュー）
+          notice !== null
+            ? "pr-[calc(1rem+env(safe-area-inset-right))] pb-[max(0.75rem,calc(env(safe-area-inset-bottom)-var(--nav-offset)))] pl-[calc(1rem+env(safe-area-inset-left))]"
+            : "pointer-events-none",
+        )}
       >
-        <div className={cn(style !== null && "mx-auto flex max-w-6xl items-center gap-2 rounded-lg border py-1 pr-1 pl-4 text-sm shadow-lg", style?.className)}>
+        <div className={cn(style !== null && "mx-auto flex max-w-6xl items-center gap-2 rounded-lg border py-1 pr-1 pl-4 text-sm", style?.className)}>
           {/* role="status" の場所（いつも置く。中身だけを入れ替える）。空の間は場所を取らない（absolute。display: none にはしない） */}
           <p role="status" className={style?.role === "status" ? textClassName : "absolute"}>
             {style?.role === "status" && content}

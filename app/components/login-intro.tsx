@@ -1,0 +1,306 @@
+// ログインの画面の紹介のスライド（specs/009-design-refresh の FR-019、contracts/screens.md の 6、data-model.md の 3・4、research.md S-04、tasks.md T029）。
+// - 4枚（お気に入り → 旅程表を作って並べる → 公開して X で共有 → マイページ）。状態は「今の枚数」だけで、ブラウザの保存に残さない
+// - 読み上げ: 全体は <section>（名前 login_intro.label を持つので role は region）に aria-roledescription（login_intro.carousel）。
+//   各枚は role="group"・aria-roledescription（login_intro.slide）・aria-label（login_intro.slide_n。「1 / 4」など）。
+//   横の並び（スクロールする欄）は tabindex="0" と名前（login_intro.track。section の名前と別の言葉。T039 のレビュー）を持ち、
+//   フォーカスがあるときの左右の矢印のキーはブラウザのスクロールで動く（自前のキーの処理は足さない。scroll-snap で1枚ずつ止まる）。
+//   並びも role="group"（T039 の後の直し）。aria-roledescription は付けないので、e2e/login-intro.spec.ts の枚の数え方
+//   （[role="group"][aria-roledescription]）には入らない
+// - 今の枚数は、スクロールの位置から IntersectionObserver で決める（前後のボタンの aria-disabled と、飾りの点に使う）。勝手には送らない
+// - 前後のボタンは、押した時点のスクロールの位置にいちばん近い枚から1枚動かす。滑らかに動くかは CSS の scroll-behavior に任せる
+//   （動きを減らす設定では滑らかにしない。motion-safe と app/app.css の prefers-reduced-motion）
+// - JavaScript が無いとき（@media (scripting: none)。app/app.css の .login-intro-*）: 4枚を縦に積み、前後のボタンと点は出さない。
+//   JavaScript があるときは最初から横の並びで描く（動き出した後に縦から横へ切り替えない）
+// - 絵はアプリの画面を簡単にした SVG（aria-hidden。読み上げは各枚の見出しと説明）。文字は辞書から（英語の画面では英語）。
+//   店名と旅程表の名前は架空のもの（login_intro.illustration.*）。色は docs/design.md の 1 の変数（class で付ける。インラインの style は使わない）
+import { ChevronLeft, ChevronRight, GripVertical, Heart, Route, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { Button } from "~/components/ui/button";
+import { useT, type Messages } from "~/i18n";
+import { fillMessage } from "~/i18n/fill";
+import { cn } from "~/lib/utils";
+
+/** 紹介の1枚（data-model.md の 4。文言は辞書の道筋を省略せずに書く〈test/i18n.test.ts が使われているキーを文字で探すため〉） */
+interface IntroSlide {
+  id: "favorites" | "plans" | "share" | "mypage";
+  title: (t: Messages) => string;
+  body: (t: Messages) => string;
+  illustration: (t: Messages) => ReactNode;
+}
+
+const ICON_STROKE = 1.75;
+
+// ---- 絵（アプリの画面を簡単にしたもの。viewBox は 280×150） -----------------------------------------------------
+
+/** 絵の外枠（飾り。読み上げない） */
+function Illustration({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 280 150" aria-hidden="true" focusable="false" className="block h-auto w-full" fontSize={12}>
+      <rect x="0.5" y="0.5" width="279" height="149" rx="16" className="fill-background stroke-border" />
+      {children}
+    </svg>
+  );
+}
+
+/** 店のカード（写真の場所・店名・ハート）。favorite はハートが入っているか */
+function ShopRow({ y, name, favorite }: { y: number; name: string; favorite: boolean }) {
+  return (
+    <g>
+      <rect x="14" y={y} width="252" height="56" rx="12" className="fill-card stroke-border" />
+      <rect x="24" y={y + 10} width="52" height="36" rx="8" className="fill-input-surface" />
+      <text x="88" y={y + 26} className="fill-foreground">
+        {name}
+      </text>
+      <rect x="88" y={y + 34} width="40" height="10" rx="5" className="fill-secondary" />
+      <rect x="134" y={y + 34} width="30" height="10" rx="5" className="fill-secondary" />
+      <Heart
+        x={234}
+        y={y + 17}
+        width={22}
+        height={22}
+        strokeWidth={ICON_STROKE}
+        aria-hidden="true"
+        className={favorite ? "fill-accent-neon text-accent-neon" : "text-muted-foreground"}
+      />
+    </g>
+  );
+}
+
+function FavoritesIllustration({ t }: { t: Messages }) {
+  return (
+    <Illustration>
+      <ShopRow y={14} name={t.login_intro.illustration.shop_1} favorite />
+      <ShopRow y={80} name={t.login_intro.illustration.shop_2} favorite={false} />
+    </Illustration>
+  );
+}
+
+function PlansIllustration({ t }: { t: Messages }) {
+  const shops = [t.login_intro.illustration.shop_1, t.login_intro.illustration.shop_2, t.login_intro.illustration.shop_3];
+  return (
+    <Illustration>
+      <Route x={14} y={10} width={18} height={18} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-primary" />
+      <text x="38" y="24" className="fill-foreground">
+        {t.login_intro.illustration.plan_name}
+      </text>
+      {shops.map((shop, index) => {
+        const y = 36 + index * 36;
+        return (
+          <g key={shop}>
+            <rect x="14" y={y} width="252" height="30" rx="10" className={index === 1 ? "fill-card stroke-primary" : "fill-card stroke-border"} />
+            <circle cx="32" cy={y + 15} r="9" className="fill-secondary" />
+            <text x="32" y={y + 19} textAnchor="middle" fontSize={11} className="fill-secondary-foreground">
+              {index + 1}
+            </text>
+            <text x="50" y={y + 19} className="fill-foreground">
+              {shop}
+            </text>
+            <GripVertical x={240} y={y + 6} width={18} height={18} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-muted-foreground" />
+          </g>
+        );
+      })}
+    </Illustration>
+  );
+}
+
+function ShareIllustration({ t }: { t: Messages }) {
+  return (
+    <Illustration>
+      <rect x="14" y="14" width="252" height="122" rx="14" className="fill-card stroke-border" />
+      <text x="28" y="40" className="fill-foreground">
+        {t.login_intro.illustration.plan_name}
+      </text>
+      <rect x="28" y="52" width="56" height="20" rx="10" className="fill-secondary stroke-primary" />
+      <text x="56" y="66" textAnchor="middle" fontSize={11} className="fill-secondary-foreground">
+        {t.plans.show.public_true}
+      </text>
+      <rect x="28" y="82" width="150" height="8" rx="4" className="fill-input-surface" />
+      <rect x="28" y="96" width="110" height="8" rx="4" className="fill-input-surface" />
+      <rect x="172" y="104" width="82" height="24" rx="8" className="fill-primary" />
+      <text x="213" y="120" textAnchor="middle" fontSize={11} className="fill-primary-foreground">
+        {t.plans.show.x_share}
+      </text>
+    </Illustration>
+  );
+}
+
+function MypageIllustration({ t }: { t: Messages }) {
+  return (
+    <Illustration>
+      <UserRound x={14} y={10} width={18} height={18} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-primary" />
+      <text x="38" y="24" className="fill-foreground">
+        {t.header.mypage}
+      </text>
+      <text x="14" y="50" fontSize={11} className="fill-muted-foreground">
+        {t.profiles.show.favorite_izakaya}
+      </text>
+      <rect x="14" y="56" width="252" height="28" rx="10" className="fill-card stroke-border" />
+      <Heart x={22} y={62} width={16} height={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="fill-accent-neon text-accent-neon" />
+      <text x="46" y="74" className="fill-foreground">
+        {t.login_intro.illustration.shop_1}
+      </text>
+      <text x="14" y="104" fontSize={11} className="fill-muted-foreground">
+        {t.profiles.show.plan_list}
+      </text>
+      <rect x="14" y="110" width="252" height="28" rx="10" className="fill-card stroke-border" />
+      <Route x={22} y={116} width={16} height={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-primary" />
+      <text x="46" y="128" className="fill-foreground">
+        {t.login_intro.illustration.plan_name}
+      </text>
+    </Illustration>
+  );
+}
+
+/** 4枚。この順（data-model.md の 4） */
+const SLIDES: readonly IntroSlide[] = [
+  {
+    id: "favorites",
+    title: (t) => t.login_intro.favorites.title,
+    body: (t) => t.login_intro.favorites.body,
+    illustration: (t) => <FavoritesIllustration t={t} />,
+  },
+  {
+    id: "plans",
+    title: (t) => t.login_intro.plans.title,
+    body: (t) => t.login_intro.plans.body,
+    illustration: (t) => <PlansIllustration t={t} />,
+  },
+  {
+    id: "share",
+    title: (t) => t.login_intro.share.title,
+    body: (t) => t.login_intro.share.body,
+    illustration: (t) => <ShareIllustration t={t} />,
+  },
+  {
+    id: "mypage",
+    title: (t) => t.login_intro.mypage.title,
+    body: (t) => t.login_intro.mypage.body,
+    illustration: (t) => <MypageIllustration t={t} />,
+  },
+];
+
+// ---- 部品 ---------------------------------------------------------------------------------------------------
+
+/** 横の並びのスクロールの位置に、いちばん近い枚の番号（0 から） */
+function nearestIndex(track: HTMLElement, items: readonly HTMLElement[]): number {
+  let best = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  items.forEach((item, index) => {
+    const distance = Math.abs(item.offsetLeft - track.scrollLeft);
+    if (distance < bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+export function LoginIntro() {
+  const t = useT();
+  const total = SLIDES.length;
+  const [current, setCurrent] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // 今の枚数: 横の並びの中で、いちばん広く見えている枚（IntersectionObserver。並びを根にする）
+  useEffect(() => {
+    const track = trackRef.current;
+    const items = slideRefs.current.filter((item): item is HTMLDivElement => item !== null);
+    if (track === null || items.length === 0 || typeof IntersectionObserver === "undefined") return;
+    const ratios = new Map<Element, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) ratios.set(entry.target, entry.intersectionRatio);
+        let best = 0;
+        let bestRatio = -1;
+        items.forEach((item, index) => {
+          const ratio = ratios.get(item) ?? 0;
+          if (ratio > bestRatio) {
+            best = index;
+            bestRatio = ratio;
+          }
+        });
+        setCurrent(best);
+      },
+      { root: track, threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const item of items) observer.observe(item);
+    return () => observer.disconnect();
+  }, []);
+
+  /** 押した時点の位置から delta 枚動かす（端より先へは動かさない） */
+  function move(delta: -1 | 1): void {
+    const track = trackRef.current;
+    const items = slideRefs.current.filter((item): item is HTMLDivElement => item !== null);
+    if (track === null || items.length === 0) return;
+    const from = nearestIndex(track, items);
+    const to = Math.min(Math.max(from + delta, 0), items.length - 1);
+    if (to === from) return;
+    // behavior は指定しない（CSS の scroll-behavior に任せる。動きを減らす設定では滑らかにしない）
+    track.scrollTo({ left: items[to]!.offsetLeft });
+  }
+
+  const atStart = current === 0;
+  const atEnd = current === total - 1;
+
+  return (
+    <section aria-roledescription={t.login_intro.carousel} aria-label={t.login_intro.label} className="space-y-3 text-left">
+      <div
+        ref={trackRef}
+        role="group"
+        tabIndex={0}
+        aria-label={t.login_intro.track}
+        className="login-intro-track relative gap-3 rounded-[20px] motion-safe:scroll-smooth"
+      >
+        {SLIDES.map((slide, index) => (
+          <div
+            key={slide.id}
+            ref={(element) => {
+              slideRefs.current[index] = element;
+            }}
+            role="group"
+            aria-roledescription={t.login_intro.slide}
+            aria-label={fillMessage(t.login_intro.slide_n, { n: index + 1, total })}
+            className="flex flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground"
+          >
+            {slide.illustration(t)}
+            <h2 className="text-xl leading-tight">{slide.title(t)}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{slide.body(t)}</p>
+          </div>
+        ))}
+      </div>
+      {/* 前後のボタンは 44×44px のまま。狭い幅（拡大 200% のスマホ。CSS の幅 195px）では、点の欄が縮んで折り返し、次へのボタンが枠の外へ出ない（tasks.md T048） */}
+      <div className="login-intro-controls items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t.login_intro.prev}
+          aria-disabled={atStart ? "true" : undefined}
+          className="aria-disabled:opacity-50"
+          onClick={() => move(-1)}
+        >
+          <ChevronLeft aria-hidden="true" strokeWidth={ICON_STROKE} className="size-5" />
+        </Button>
+        {/* 今の枚数の点（飾り。読み上げは各枚のラベル） */}
+        <div aria-hidden="true" className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+          {SLIDES.map((slide, index) => (
+            <span key={slide.id} className={cn("size-2 rounded-full", index === current ? "bg-primary" : "bg-input")} />
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t.login_intro.next}
+          aria-disabled={atEnd ? "true" : undefined}
+          className="aria-disabled:opacity-50"
+          onClick={() => move(1)}
+        >
+          <ChevronRight aria-hidden="true" strokeWidth={ICON_STROKE} className="size-5" />
+        </Button>
+      </div>
+    </section>
+  );
+}

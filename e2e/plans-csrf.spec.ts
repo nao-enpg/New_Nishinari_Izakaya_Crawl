@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test } from "./fixtures";
-import { setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const EVIL_ORIGIN = "https://evil.example";
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
@@ -39,9 +39,7 @@ test.describe("他のオリジンからの旅程表の書き込みは 403", () =
     const planName = `合成の CSRF の旅程表 ${suffix}`;
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の CSRF の利用者" });
     await open(page, "/", { locale: "ja" });
-    await waitForHydration(page);
-    await page.getByRole("banner").getByRole("link", { name: "Googleログイン" }).click();
-    await expect(page.getByRole("banner").getByRole("link", { name: "マイページ" })).toBeVisible();
+    await loginViaNav(page, "ja");
 
     // 旅程表を作り（非公開）、店を3つ足す（サイトのオリジンの Origin で。ログインの Cookie が付く）
     await open(page, "/plans/new", { locale: "ja" });

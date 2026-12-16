@@ -29,7 +29,7 @@ import {
   waitForActionRoute,
   waitForDiscovered,
 } from "./helpers/error-notices";
-import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { loginPageButton, navMypageLink, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const SESSION_COOKIE = "__Host-session";
@@ -727,7 +727,9 @@ test.describe("画面の下の帯の動き（US2）", () => {
     const lastBox = (await last.boundingBox())!;
     expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(barBox.y + 1);
 
-    // Tab で移ったフォーカスの要素も帯に隠れない（scroll-padding-bottom）
+    // Tab で移ったフォーカスの要素も帯に隠れない（scroll-padding-bottom）。
+    // 隠れないは「フォーカスの要素の矩形が帯の矩形と重ならない」こと。帯より上（一覧のカード）か、
+    // 帯より下（画面の下に貼り付いたナビのリンク。最後のハートの次の Tab の先）のどちらか。重なっていれば落とす
     await last.focus();
     for (let i = 0; i < 3; i += 1) {
       await page.keyboard.press("Tab");
@@ -739,7 +741,14 @@ test.describe("画面の下の帯の動き（US2）", () => {
       });
       if (focused === null) break; // 帯の中の部品（ログイン・閉じる）に入った
       const currentBar = (await bar.boundingBox())!;
-      expect(focused.bottom).toBeLessThanOrEqual(currentBar.y + 1);
+      const barTop = currentBar.y;
+      const barBottom = currentBar.y + currentBar.height;
+      const above = focused.bottom <= barTop + 1;
+      const below = focused.top >= barBottom - 1;
+      expect(
+        above || below,
+        `フォーカスの要素（top ${focused.top}、bottom ${focused.bottom}）が帯（top ${barTop}、bottom ${barBottom}）と重なる`,
+      ).toBe(true);
     }
 
     // 時間では消えない（数秒待っても残る）
@@ -761,7 +770,7 @@ test.describe("画面の下の帯の動き（US2）", () => {
     await last.click();
     await expect(noticeAlert(page, n.server)).toBeVisible();
     await restore();
-    await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.mypage }).click();
+    await navMypageLink(page, "ja").click();
     await expect(page).toHaveURL(/\/profile\?locale=ja$/);
     await expect(bar).toHaveCount(0);
   });
@@ -789,8 +798,9 @@ test.describe("ログインが切れた（US2）", () => {
       await loginLink.click();
       await expect(page).toHaveURL((url) => url.pathname === "/login");
       await waitForHydration(page);
-      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
-      await expect(page.getByRole("banner").getByRole("link", { name: t.mypage })).toBeVisible();
+      // F9 から、/login で Google のログインを始めるのは画面の中のボタンだけ（ヘッダーにログインは無い。tasks.md T027）
+      await loginPageButton(page, locale).click();
+      await expect(navMypageLink(page, locale)).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
 
       // 名前のその場の編集
@@ -828,7 +838,7 @@ test.describe("ログインが切れた（US2）", () => {
       await expect(actionNotice(page)).toHaveCount(0);
       // ログインすると作成の画面（書きかけは戻らない）
       await waitForHydration(page);
-      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
+      await loginPageButton(page, locale).click();
       await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
       await expect(planFields(page, locale).name).toHaveValue("");
 
@@ -841,7 +851,7 @@ test.describe("ログインが切れた（US2）", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/plans?locale=${locale}`);
       await expect(page.getByRole("alert").filter({ hasText: n.sessionExpired })).toBeVisible();
       await waitForHydration(page);
-      await page.getByRole("banner").getByRole("link", { name: t.login }).click();
+      await loginPageButton(page, locale).click();
       await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
       // 消えていない
       await expect(main(page).getByRole("article", { name, exact: true })).toBeVisible();

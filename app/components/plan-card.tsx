@@ -4,6 +4,9 @@
 // - 操作の列: 「見る」（詳細へのリンク。読み上げの名前は「ボタンの文字 + 見出し」。同じ名前のボタンが並ぶため）。
 //   持ち主（ownerActions。旅程表一覧の持ち主のカードだけ）には、「編集」（編集の画面へのリンク）と「削除」（US3 の DeleteButton。確認つき。画面が動き出すまで disabled。
 //   JavaScript が無いと消せない。C-022）も出す。読み上げの名前は、どれも「ボタンの文字 + 見出し」。マイページのカードは渡さない（「見る」だけ。FR-023）
+// - F9（specs/009-design-refresh の contracts/screens.md の 9、docs/design.md の 4・5・7、FR-013・FR-015、tasks.md T032）: 構成・文言・操作は今のまま、class だけ替える。
+//   カードは --card の地・--border の線・角 20px・中の余白 16px で、影は付けない。見出しは base の層の書体（font-bold は付けない）。
+//   写真の部品の枠は、一覧のカード（izakaya-card.tsx）と同じく入れ物の div で幅 180〜300px にし、カードがそれより広いときは真ん中に置く（部品の上には何も重ねない）
 import { useId } from "react";
 
 import { DeleteButton } from "~/components/delete-button";
@@ -32,12 +35,14 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
   const showId = useId();
   const editId = useId();
   return (
-    <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-sm">
-      <h2 id={headingId} className="text-lg leading-snug font-bold break-words">
+    <article aria-labelledby={headingId} className="flex flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground">
+      <h2 id={headingId} className="text-lg leading-snug break-words">
         <PlanName name={name} />
       </h2>
       {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。操作は「見る」だけ） */}
-      <PlacePhoto placeId={coverPlaceId} maps={maps} />
+      <div className="mx-auto w-full max-w-[300px] min-w-[180px]">
+        <PlacePhoto placeId={coverPlaceId} maps={maps} />
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="lg" className="h-11 px-4">
           <LocaleLink to={`/plans/${id}`} aria-labelledby={`${showId} ${headingId}`}>
