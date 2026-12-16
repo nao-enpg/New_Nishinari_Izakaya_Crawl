@@ -12,17 +12,17 @@ model OjiConsultation {
   id          Int      @id @default(autoincrement())
   /// 誰の相談か（セッションから。Gemini には渡さない。FR-017b）
   userId      Int      @map("user_id")
-  /// ブラウザが相談ごとに作る UUID（二重送信の確かめ）
+  /// シートが相談ごとに1回作る UUID（二重送信の確かめ。data-model の 5）
   requestId   String   @map("request_id")
   /// ja か en
   locale      String
   /// in_progress・recommended・limited・rejected・failed（2 の状態の移り方）
   status      String
-  /// 回数に数えるか（1: 数える。上限で断った行は 0）
+  /// 回数に数えるか（1: 数える。上限で断った行は 0。上限で断った行は1人1日1行まで。3.1）
   counted     Boolean
   /// 日本時間の日付 YYYY-MM-DD（回数の「1日」）
   dayJst      String   @map("day_jst")
-  /// Gemini を呼んだ回数（最大4。FR-017）
+  /// Gemini を呼んだ回数（1問目・2問目・3問目・おすすめで、多くて4。FR-017）
   geminiCalls Int      @default(0) @map("gemini_calls")
   /// Gemini が数えた入力と出力のトークンの合計（費用の確かめ。S-08）
   inputTokens  Int     @default(0) @map("input_tokens")
@@ -91,12 +91,14 @@ model OjiRecommendation {
   ├─ 上限 ──────────────→ limited（counted = 0。Gemini を呼ばない）
   └─ 上限の中 ──→ in_progress（counted = 1）
                     ├─ Gemini の失敗・時間切れ・検査に合わない ─→ failed
-                    ├─ 選択肢に無い答え・形の違う本文 ─────────→ rejected（Gemini を呼ばない）
-                    ├─ 次の質問 ───────────────────────────→ in_progress のまま（やりとりを1行足す）
-                    └─ おすすめ ───────────────────────────→ recommended（すすめた店を足す）
+                    ├─ 選択肢の数以上の答え ───────────────→ rejected（Gemini を呼ばない）
+                    ├─ 1・2問目の答え → 次の質問 ─────────────→ in_progress のまま（やりとりを1行足す）
+                    └─ 3問目の答え → おすすめ ────────────────→ recommended（すすめた店を足す）
 ```
 
+- 形の違う本文（`invalid`）は相談の状態を変えない（どの相談か分からないことがあるため）。
 - `in_progress` 以外の相談には、答えを受けない（409）。シートを閉じた相談は `in_progress` のまま残る。
+- 質問はいつも3問（2026-12-16 Nao）。何問目の次に何をするかは問の番号だけで決まり、Gemini に決めさせない（R-02）。
 - `geminiCalls` が 4 に達した相談で、さらに呼ぶ必要が出たら（本来は起きない）、失敗にする。
 
 ## 3. 文（`app/lib/oji/consultations.server.ts`）
@@ -115,14 +117,17 @@ FROM (
     (SELECT COUNT(*) FROM oji_consultations WHERE user_id = ?1 AND day_jst = ?4 AND counted = 1) < 20
     AND (SELECT COUNT(*) FROM oji_consultations WHERE day_jst = ?4 AND counted = 1) < 500 AS ok
 )
-WHERE 1
+WHERE NOT EXISTS (SELECT 1 FROM oji_consultations WHERE user_id = ?1 AND request_id = ?2)
+  AND (ok OR NOT EXISTS (SELECT 1 FROM oji_consultations WHERE user_id = ?1 AND day_jst = ?4 AND status = 'limited'))
 ON CONFLICT (user_id, request_id) DO NOTHING
 RETURNING id, status;
 ```
 
 - 上限の 20 と 500 は定数（`app/lib/oji/limits.ts`）からバインドする（上の文では見やすさのため数字で書いた）。
-- 行が返らなければ二重送信。`SELECT id, status FROM oji_consultations WHERE user_id = ?1 AND request_id = ?2` で今の行を読み、その状態を返す（数え直さない）。
-- `limited` なら Gemini を呼ばずに 429 を返す。
+- `WHERE` の1つ目（同じ `requestId` の行が無い）で、二重送信のときに行を作ろうとしない（`ON CONFLICT` だけだと、AUTOINCREMENT の番号が進むことがある。`ON CONFLICT` は同時に届いた2つのための守りとして残す）。
+- `WHERE` の2つ目で、上限で断った行（`limited`）は1人1日1行までにする（上限に当たってから何度押しても行が増えない。列と索引は増やさずにできる）。
+- 行が返らなければ、`SELECT id, status FROM oji_consultations WHERE user_id = ?1 AND request_id = ?2` で今の行を読む。有れば二重送信として、その状態を返す（数え直さない。contracts/http.md の 2）。無ければ、その日の `limited` の行がすでにあったので 429。
+- `limited` なら Gemini を呼ばずに 429 を返す。`scope` は、その人のその日の数を読み直して、20 以上なら `user`、でなければ `site`。
 
 ### 3.2 1問目を記録する
 
@@ -132,6 +137,8 @@ Gemini の答えが検査を通ったら、`env.DB.batch` で次の2つ:
 2. `UPDATE oji_consultations SET gemini_calls = gemini_calls + 1, input_tokens = input_tokens + ?, output_tokens = output_tokens + ?, updated_at = ? WHERE id = ? AND user_id = ?`
 
 ### 3.3 答えを記録する（FR-017a）
+
+相談の番号は本文の `consultationId`（URL に載せない。contracts/http.md の 3）。
 
 1. 読む: その人の進行中の相談の、まだ答えていない最後のやりとりと、それまでのやりとり。
 
@@ -160,6 +167,9 @@ Gemini の答えが検査を通ったら、`env.DB.batch` で次の2つ:
 
 ### 3.5 おすすめを記録する
 
+3問目の答えを記録した後、Gemini を呼ぶ前に、店の一覧（3.7）とその人の旅程表（F5 の `ownPlanOptionsStatement`）を1回の `env.DB.batch` で読む。旅程表は応答の `plans` にする。
+
+
 `env.DB.batch` で、すすめた店を1〜3行 `INSERT … SELECT … WHERE EXISTS (その人の進行中の相談)` と、`UPDATE oji_consultations SET status = 'recommended', gemini_calls = …, … WHERE id = ? AND user_id = ? AND status = 'in_progress'`。店の番号は、検査（R-06）で載っている店に絞ったものだけ。
 
 ### 3.6 失敗・断りを記録する
@@ -169,6 +179,10 @@ Gemini の答えが検査を通ったら、`env.DB.batch` で次の2つ:
 ### 3.7 おすすめに渡す店（R-09）
 
 一覧と同じ条件（place_id が付き、非表示でない）の店の番号・店名・紹介文・タグの名前（言語の列）を読む。紹介文は 80 字に切ってから渡す（切るのはアプリで。D1 の文は今の一覧の文と同じ形を使う）。
+
+### 3.8 `batch` の原子性のテスト
+
+- 3.2・3.4・3.5 の `batch` は、途中の文が失敗したら全部が無かったことになる（D1 の `batch` の決まり）。D1 の結合テストで、2つ目の文をわざと失敗させ（例: 制約に反する値）、1つ目のやりとりの行やすすめた店の行が残らないことを確かめる。
 
 ## 4. 日本時間の日付（`app/lib/oji/day-jst.ts`）
 
@@ -183,16 +197,17 @@ type OjiSheetState =
   | { kind: "closed" }
   | { kind: "login_required" }
   | { kind: "loading"; step: "start" | "answer" }
-  | { kind: "question"; consultationId: number; turn: number; greeting: string | null; question: string; choices: string[]; history: { question: string; answer: string }[] }
-  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[] }
+  | { kind: "question"; consultationId: number; turn: 1 | 2 | 3; greeting: string | null; question: string; choices: string[]; history: { question: string; answer: string }[] }
+  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[]; plans: { id: number; name: string }[] }
   | { kind: "error"; reason: "limited_user" | "limited_site" | "resting" | "timeout" | "failed" | "network"; retryAt?: string };
 ```
 
-- `requestId` は「相談を始める」を押すたびに `crypto.randomUUID()` で作り、部品の中だけに持つ。
+- `requestId` は、シートを開いたときと「もう一度相談する」を押したときに `crypto.randomUUID()` で1回作り、`useRef` に持つ（同じ相談の始め直しの送信では同じ値を使う）。
+- 送っている間（`loading`）は、選択肢と「もう一度相談する」を押せなくする。
 - 閉じる・画面を移る・言語を切り替えると `closed` に戻す（FR-012）。
 
 ## 6. 合成データ（テスト）
 
 - 店は今の合成データ（載せている店 25 店。F8）のまま。足さない。
-- E2E の差し替えの Gemini（`gemini-client.e2e.ts`）は、決まったあいさつ・質問・選択肢と、載せている店のうち番号の小さい2店をすすめる答えを返す。1問目の選択肢に「失敗する」「遅れる」「形が崩れる」を含め、直前の答えがそれなら、それぞれ 502・時間切れ・検査に合わない答えになるようにして、E2E で知らせを確かめる（差し替えが見るのは `OjiPromptInput` の答えの文だけ）。
-- 回数の上限の E2E は、その日の `oji_consultations` の行を 20 行入れてから始める（入れ方は tasks で決める。上限の数え方そのものは D1 の結合テストで確かめる）。
+- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）は、決まったあいさつ・質問・選択肢と、載せている店のうち番号の小さい2店をすすめる答えを返す。1問目の選択肢に「失敗する」「遅れる」「形が崩れる」を含め、直前の答えがそれなら、それぞれ 502・時間切れ・検査に合わない答えになるようにして、E2E で知らせを確かめる（差し替えが見るのは `OjiPromptInput` の答えの文だけ）。
+- 回数の上限の E2E は、上限の確かめだけに使う E2E 用のユーザーを1人足し、そのユーザーのその日の `oji_consultations` の行を 20 行入れてから始める（ほかの E2E のユーザーと分け、順や並べて流すことで結果が変わらないようにする。入れ方は tasks で決める）。サイト全体の 500 回の上限は、D1 の結合テストだけで確かめる。

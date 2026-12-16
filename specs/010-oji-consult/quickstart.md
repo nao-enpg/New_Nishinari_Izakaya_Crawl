@@ -38,9 +38,9 @@ CLOUDFLARE_ENV=staging pnpm build && pnpm check:build
 
 - 差し替えのモジュールと、ブラウザ向けの出力の Gemini の参照が無いこと。
 
-## 4. CPU（手元）
+## 4. CPU の目安（手元）
 
-- `wrangler dev` で、おすすめまでの相談を流し、各要求の CPU が 10ms に収まることを見る（research.md R-08）。
+- 手元の `wrangler dev` は、このプロジェクトでは CPU の時間を出さない。単体テストで、おすすめの要求の組み立て（155 店分の店の一覧の文字列と答えの検査）にかかる時間を測り、目安として tasks の記録に書く。本当の CPU 時間はマージの後に staging で見る（8。research.md R-08）。
 
 ## 5. 撮影
 
@@ -68,7 +68,9 @@ pnpm screenshots
 ## 8. staging での確かめ（Nao の実機）
 
 - iPhone の Safari と Android の Chrome で: ボタンの位置（下のナビ・帰属を隠さない）、相談の流れ、おすすめの質、「旅程表に追加」。
-- 最後の答えからおすすめまで 10 秒以内（SC-003）。
+- 3問目の答えからおすすめまで 10 秒以内（SC-003）。
+- Workers Logs（またはダッシュボード）で、`/oji/answers` のおすすめの要求の CPU 時間が 10ms に収まること（R-08）。`docs/staging-checks.md` に結果を書く。
+- Workers Logs の `type: "oji"` の行に、ユーザーの番号・相談の番号・質問や答えの文が無いこと（R-10）。
 - D1 に記録が残り、メール・Google の ID などが無いこと（SC-006）:
 
   ```sh
@@ -76,3 +78,4 @@ pnpm screenshots
   ```
 
 - 数日後に Google AI Studio の使用量で、1相談あたりの費用（見積もり約0.009ドル）を確かめる。
+- 月の支払いの上限に達したときに Gemini が返す応答（状態の番号と中身）を、分かった時点で `docs/staging-checks.md` に書く（contracts/gemini.md の 4。今は 429 として「おぢは休み」にしている）。

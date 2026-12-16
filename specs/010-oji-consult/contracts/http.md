@@ -2,18 +2,41 @@
 
 **Spec**: [../spec.md](../spec.md) | **Plan**: [../plan.md](../plan.md)
 
-どちらの口も、画面を描かない経路（F5 の並べ替えと同じ）。入口（`workers/app.ts`）の CSRF の確かめ（同じオリジン）とセッションの仕組みをそのまま通る。応答は JSON（`data()` で返し、投げない）。`loader` は、いつも 404。
+どちらの口も、画面を持たない経路（resource route。`app/routes/oji-*.ts` に `loader` と `action` だけを置き、既定の部品を書き出さない）。`loader` は 404 を投げる（F5 の口と同じ）。応答は `Response.json()` で返す（投げない）。入口（`workers/app.ts`）の CSRF の確かめ（同じオリジン）とセッションの仕組みをそのまま通る。
+
+F5 の並べ替え（`useFetcher` と `runServerAction`）と作りを変える理由は plan の Complexity Tracking。シートは `fetch` で呼び、root の `loader` を呼び直さない。
 
 共通:
 
 - 方法: `POST` だけ。ほかは 404（ログインの確かめより前）。
-- ログイン: `userContext` が null なら 401 `{ ok: false, error: "unauthenticated" }`（Gemini を呼ばない）。
-- 本文: `Content-Type: application/json`。1,024 バイトまで（`readLimitedBody`）。超える・JSON でない・形が違う（zod の `strict`）なら 400 `{ ok: false, error: "invalid" }`。
+- 本文: `Content-Type: application/json`。1,024 バイトまで（`readLimitedBody`）。
+- ログイン: `userContext` が null なら 401（Gemini を呼ばない）。相談の途中でも同じ（シートはログインの案内に替える）。
 - 誰の相談かは、セッションのユーザーの番号だけで決める。本文・クエリ・ヘッダーにユーザーの値を受けない（FR-017b）。
-- ログは research.md R-10 の項目だけ。
+- 相談の番号は本文で受け、URL のパスに載せない（要求のログの `path` と Cloudflare が付ける URL に残さない。R-10）。
+- ログは research.md R-10 の1行（`type: "oji"`）と、ふつうの要求の1行だけ。
 - 応答に `Cache-Control: no-store`。
+- 1つの要求で呼ぶ Gemini は多くて1回（R-02）。
 
-## 1. `POST /oji/consultations`（相談を始める）
+## 1. 応答の状態の一覧（両方の口で共通）
+
+| 状態 | `error` | 相談の状態の変わり方 | シートの表示 |
+| --- | --- | --- | --- |
+| 200 | 無し（`ok: true`） | 1問目・次の質問・おすすめ（下の 2・3） | 質問・おすすめ |
+| 400 | `invalid` | 変えない（本文が読めない・JSON でない・形が違う〈zod の `strict`〉・長すぎる） | 失敗（もう一度相談できる） |
+| 400 | `rejected` | `in_progress` → `rejected`（選択肢の数以上の `choice`。FR-017a） | 失敗（もう一度相談できる） |
+| 401 | `unauthenticated` | 変えない | ログインの案内（戻り先は今の画面） |
+| 404 | `not_found` | 変えない（その人の進行中の相談が無い。ほかの人の相談も 404） | 失敗（もう一度相談できる） |
+| 409 | `conflict` | 変えない（二重送信・答え済み・`turn` が違う・すでに終わった相談） | 失敗（もう一度相談できる。シートは送っている間ボタンを止めるので、ふつうは届かない） |
+| 429 | `limited` | 新しい行を作らないか `limited` の行（下の 2） | 上限（その人／サイト）といつからまた使えるか |
+| 500 | `server` | 変えないか、失敗の記録に失敗した | 失敗（もう一度相談できる） |
+| 502 | `failed` | `in_progress` → `failed` | 失敗（もう一度相談できる） |
+| 503 | `resting` | `in_progress` → `failed`（Gemini の 429・キーが無い） | おぢは休み |
+| 504 | `timeout` | `in_progress` → `failed` | 時間切れ（もう一度相談できる） |
+
+- 500 は、経路が D1 の失敗を捕まえて返す（F5 の並べ替えと同じく `buildDetaillessErrorLog` の1行。D1 のエラーの文は出さない）。
+- 429 の本文: `{ ok: false, error: "limited", scope: "user" | "site", retryAt: "<ISO 8601>" }`。
+
+## 2. `POST /oji/consultations`（相談を始める）
 
 要求の本文:
 
@@ -21,51 +44,52 @@
 { "requestId": "<UUID>", "locale": "ja" }
 ```
 
-- `requestId`: UUID の形だけ。`locale`: `ja` か `en`。
+- `requestId`: UUID の形だけ。シートを開いたとき（と「もう一度相談する」を押したとき）に1回作り、その相談の間は同じ値を使う（data-model.md の 5）。`locale`: `ja` か `en`。
 
-応答:
+成功（200）: `{ ok: true, consultationId, turn: 1, greeting, question, choices: string[] }`
 
-| 状態 | 本文 | いつ |
-| --- | --- | --- |
-| 200 | `{ ok: true, consultationId, turn: 1, greeting, question, choices: string[] }` | 1問目ができた |
-| 200 | 二重送信: 1回目の相談が 1問目まで進んでいればその1問目。まだなら 409 | 同じ `requestId` の2回目 |
-| 401 | `unauthenticated` | ログインしていない |
-| 400 | `invalid` | 本文が合わない |
-| 409 | `conflict` | 二重送信で、1回目がまだ終わっていない・すでに先へ進んだ |
-| 429 | `{ ok: false, error: "limited", scope: "user" \| "site", retryAt: "<ISO 8601>" }` | 1人20回・サイト500回の上限（Gemini を呼ばない） |
-| 503 | `resting` | Gemini の 429・キーが無い |
-| 504 | `timeout` | 時間切れ |
-| 502 | `failed` | Gemini の失敗・形の崩れ・検査に合わない |
+同じ `requestId` の2回目（二重送信。数え直さない、Gemini を呼ばない）:
 
-## 2. `POST /oji/consultations/:id/answers`（答える）
+| 1回目の行 | 応答 |
+| --- | --- |
+| `in_progress` で1問目があり、まだ答えていない | 200 でその1問目 |
+| `in_progress` で1問目がまだ無い・答え済み | 409 `conflict` |
+| `limited` | 429 `limited`（今の時刻で `scope` と `retryAt` を出し直す） |
+| `failed`・`rejected` | 502 `failed` |
+| `recommended` | 409 `conflict` |
+| 無い（その日の `limited` の行がすでにあって、新しい行を作らなかった） | 429 `limited` |
 
-- `:id` は `^[1-9][0-9]{0,8}$` だけ（ほかは 404）。
+- 上限に当たった要求は、その人のその日の `limited` の行が無ければ1行作り、あれば作らない（data-model.md の 3.1）。どちらも 429。
+
+## 3. `POST /oji/answers`（答える）
 
 要求の本文:
 
 ```json
-{ "turn": 1, "choice": 0 }
+{ "consultationId": 12, "turn": 1, "choice": 0 }
 ```
 
-- `turn`: 1〜3 の整数。`choice`: 0〜4 の整数。ほかの項目は断る。
+- `consultationId`: 1〜999,999,999 の整数。`turn`: 1〜3 の整数。`choice`: 0〜4 の整数。ほかの項目は断る（`invalid`）。
 
-応答:
+成功（200）:
 
-| 状態 | 本文 | いつ |
-| --- | --- | --- |
-| 200 | `{ ok: true, kind: "question", turn, question, choices }` | 次の質問ができた |
-| 200 | `{ ok: true, kind: "recommended", intro, izakayas: [{ id, name, reason }] }` | おすすめができた（1〜3店。店名は D1 の今の店名） |
-| 401 | `unauthenticated` | ログインしていない |
-| 404 | `not_found` | その人の進行中の相談が無い（ほかの人の相談の番号も 404） |
-| 409 | `conflict` | `turn` が最後の質問と違う・答え済み（二重送信） |
-| 400 | `invalid` | 本文が合わない。`choice` が出した選択肢の数以上なら、相談を `rejected` にする（FR-017a） |
-| 503・504・502 | `resting`・`timeout`・`failed` | 1 と同じ。相談は `failed` |
+| 答えた問 | 本文 |
+| --- | --- |
+| 1・2 | `{ ok: true, kind: "question", turn: 2 か 3, question, choices }` |
+| 3 | `{ ok: true, kind: "recommended", intro, izakayas: [{ id, name, reason }], plans: [{ id, name }] }` |
 
-- 次の質問かおすすめかは、サーバーが決める（R-02）: 1つ目の答えの後は質問、2つ目の後は Gemini の判断（質問か十分か）、3つ目の後はおすすめ。
-- おすすめの店の番号は、載っている店に絞ったもの（FR-006）。1店も残らなければ `failed`。
+- 次が質問かおすすめかは、答えた問の番号だけで決まる（R-02。1・2問目の後は次の質問、3問目の後はおすすめ）。
+- `izakayas` は1〜3店。載っている店に絞ったもの（FR-006）。店名は D1 の今の店名。1店も残らなければ 502 `failed`。
+- `plans` は、その人の旅程表の番号と名前（F5 の `ownPlanOptionsStatement` と同じ文。新しい順。0 件もある）。「旅程表に追加」の選び先（下の 4）。
 
-## 3. 画面からの呼び方
+## 4. 画面からの呼び方
 
-- シートの部品が `fetch`（同じオリジン、`credentials: "same-origin"`）で呼ぶ。`useFetcher` は使わない（root の loader を呼び直さないため。シートを開いたままで、ほかの画面の状態を変えない）。
-- 通信の失敗は `{ error: "network" }` としてシートで知らせる。
-- 「旅程表に追加」は F5 の口（`/izakaya_plans`）をそのまま使う（この契約に含めない）。
+- シートの部品が `fetch`（同じオリジン、`credentials: "same-origin"`、`AbortSignal.timeout(15000)`）で呼ぶ。15 秒で届かなければ通信の失敗（`network`）としてシートで知らせる（Gemini の 8 秒の打ち切りと D1 の時間を足しても届くはずの長さ）。
+- 送っている間は選択肢と「もう一度相談する」を押せなくする（二重送信をシートでも止める）。
+- 通信の失敗（`fetch` が投げた・JSON でない応答）は `network`、上の表の状態はその `error` として扱う。
+- 「詳細を見る」は、シートを閉じて `/izakayas/:id`（今の言語のまま）へ移る。
+- 「旅程表に追加」は、F5 の口（`POST /izakaya_plans?locale=<言語>`。本文の名前は `izakaya_plan[plan_id]` と `izakaya_plan[izakaya_id]`）へのふつうのフォームの送信（`AddToPlanForm` と同じ形）:
+  - 成功: F5 のとおり、その旅程表の詳細へ 303 で移り、F5 の知らせが出る（シートは画面の移動で閉じる）。
+  - 旅程表を選んでいない: 送らずに欄の下に理由を出す（F7 と同じ）。
+  - 旅程表が 0 件（`plans` が空）: 選ぶ欄の代わりに、旅程表を作る画面（`/plans/new`）への案内を出す。
+  - ログインが切れていた: F5 の口が F3 の決まりでログインの画面へ移す（戻り先は F5 のとおり居酒屋一覧）。
