@@ -34,4 +34,5 @@
 - 2026-12-16（specify）: [NEEDS CLARIFICATION] が3つ残る（FR-003 答え方、FR-014 使える人、FR-020 Gemini の料金の枠）。ROADMAP の「clarify で聞く」に当たるので、推測で埋めず `/speckit-clarify` で Nao に聞く。ほかの2つ（記録に残すものと期間、回数の上限の値）は Assumptions に「clarify で聞く」と書いた。
 - 2026-12-16（clarify 1回目）: Nao の答えで3つの印を消した。残りはモデルの選択（FR-020a。clarify の2回目）。
 - 2026-12-16（clarify 2回目）: Nao がモデルを Gemini 3.5 Flash-Lite に決めた（FR-020a）。clarify で聞くことは残っていない。次は plan。
+- 2026-12-16（モックの後）: Nao が、シート（案A）・右下のボタン・いらすとやの絵・おじさん構文の口調に決めた（FR-001・FR-001a・FR-002・FR-005a、`oji-voice.md`）。
 - Gemini・D1・Worker・CSP の名前は、Issue #24 と憲法（III・IV・II）が求める技術上の要件とその根拠として書いた（憲法の「Development Workflow & Quality Gates」により、「実装の詳細を含まない」に反するものとしない）。
