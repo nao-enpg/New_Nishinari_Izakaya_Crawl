@@ -84,7 +84,7 @@
 
 ## Selections for Gate 1
 
-**未承認**（Nao の承認を待つ）。中身と比べた案は [research.md](research.md)。承認を受けたら、spec の Assumptions に決定を写す。
+**2026-12-16 Nao の答え**: S-01（毎回作る）・S-02（店の一覧はおすすめの1回だけ。「さっき回答した」）・S-05（「入れる。最終的にプライベート repo にする」）を Nao が決めた。S-03・S-04・S-06・S-07・S-08 は、データの持ち方とコードの書き方で、これまでの Nao の答え（回数・記録・口調の md・モデル・5ドルの上限）から決まるものとしておすすめのとおりにした（Nao には「これまでの答えで決まり」と伝え、異論は無かった。PR #47 のレビューで Nao が確かめる）。中身と比べた案は [research.md](research.md)。決定は spec の Assumptions に写した。
 
 | ID | 選択 | おすすめ | 台帳 |
 | --- | --- | --- | --- |
@@ -92,17 +92,18 @@
 | S-02 | 呼び方と回数 | **自サイトの口2つ**（`POST /oji/consultations`・`POST /oji/consultations/:id/answers`）。Gemini は1相談で最大4回。店の情報はおすすめの1回だけに渡す。認証はサーバーがセッションで付け、Gemini には渡さない | A-005 |
 | S-03 | 回数の数え方 | **相談の記録の行を数える**。始めるときに1つの `INSERT … SELECT … WHERE` で上限を確かめて行を作る。日は日本時間の日付の列 `day_jst`。上限で断った相談も記録する（数えない） | 無し |
 | S-04 | 記録のテーブル | **3つのテーブル**（相談・やりとり・すすめた店）。消す処理は作らない（FR-023） | 無し |
-| S-05 | おぢの絵の置き場所 | **GitHub の secret に絵を入れ、デプロイのビルドで `public/images/oji.png` に書く**。リポジトリには入れない。手元・E2E・撮影は自前の仮の絵 | 無し |
+| S-05 | おぢの絵の置き場所 | **`public/images/oji.png` としてリポジトリに入れる**（2026-12-16 Nao。リポジトリは最終的にプライベートにする）。手元・E2E・撮影も本物の絵 | 無し |
 | S-06 | 口調の文書の置き場所 | **`app/lib/oji/oji-voice.md` に移し、`?raw` で読む**。specs の文書は移した先を指す一文にする | 無し |
 | S-07 | Gemini の呼び方 | **SDK を足さず `fetch` で REST を呼ぶ**。構造化出力・考える量は minimal・出力の上限・8 秒の打ち切り | 無し |
 | S-08 | 費用の見積もり | **1相談 約0.009ドル、5ドルで月に約550回**。500回の日が続くと月の途中で Google の上限で止まり、シートで「休み」を知らせる | 無し |
 
 ### Nao に知らせること
 
-- **絵の置き場所**（S-05）: いらすとやは素材そのものの再配布を禁じている。公開リポジトリに絵のファイルを入れると、だれでもリポジトリから素材を取り出せるので、入れない案をおすすめにした。サイトで絵を出すことは「利用」の範囲。代わりに、Nao が PC で `gh secret set OJI_IMAGE_PNG_BASE64` を1回だけ行う（quickstart の 7）。いちばん簡単なのはリポジトリに入れる案で、Nao が問題ないと判断するならそれでもよい（research.md S-05）。
+- **絵の置き場所**（S-05）: Nao の決定でリポジトリに入れる。プライベートにするまでの間は、公開リポジトリから素材を取り出せる（いらすとやの再配布の禁止との関係は Nao が承知の上）。プライベートにするのは Nao の手の作業（時期は Nao が決める）。
+- **リポジトリをプライベートにする前に確かめること**（Nao の作業。2026-12-16 時点の GitHub の料金表は確かめていない）: Actions の実行時間の無料枠（公開リポジトリは数えないが、プライベートは月の上限がある。CI の check・e2e・撮影・デプロイが毎回使う）、ブランチの保護やルールセットが今のプランでプライベートでも使えるか、コードスキャンなど公開リポジトリだけ無料の機能を使っていないか。
 - **月の途中で止まりうる**（S-08）: サイト全体の 500 回を毎日使い切ると月に約15,000回で、5ドルを超える。そのときは Google の上限で止まり、月が替わるまでおぢは休む（spec の Assumptions のとおり）。
 - **Gemini の generateContent は「旧来の」API と書かれている**: 後継として Interactions API が案内されているが、終わる日は出ていない（2026-12-16 確かめ）。終わる予定が出たら ROADMAP に切り替えを足す（FR-020a と同じ扱い）。
-- **Nao の作業**: マージの後に、staging の Workers の secret に `GEMINI_API_KEY` を入れる、Google AI Studio で月の上限5ドルを確かめる、S-05 の絵の secret を入れる、staging で本物の相談を確かめる（quickstart の 6〜8）。規約とプライバシーポリシーの追記の文案の承認（FR-025）。
+- **Nao の作業**: マージの後に、staging の Workers の secret に `GEMINI_API_KEY` を入れる、Google AI Studio で月の上限5ドルを確かめる、staging で本物の相談を確かめる（quickstart の 6・8）。リポジトリのプライベート化（時期は Nao）。規約とプライバシーポリシーの追記の文案の承認（FR-025）。
 
 ## Project Structure
 
@@ -152,10 +153,8 @@ app/
     └── consultations.server.ts          # D1 の文（回数つきの作成、答えの記録、次のやりとり、おすすめ、失敗）
 prisma/schema.prisma                     # OjiConsultation・OjiConsultationTurn・OjiRecommendation
 migrations/0003_oji_consult.sql          # prisma migrate diff で作る
-public/images/oji-placeholder.svg        # 自前の仮の絵（S-05）
-scripts/write-oji-image.ts               # デプロイのビルドの前に secret から public/images/oji.png を書く（S-05）
-scripts/deploy.sh                        # 1/4 のビルドの前に write-oji-image を流す
-.github/workflows/deploy-*.yml           # deploy.sh の環境変数に OJI_IMAGE_PNG_BASE64 を渡す1行
+public/images/oji.png                    # いらすとやの絵を高さ 124px に縮めたもの（S-05）
+public/images/README.md                  # oji.png の元と使う所を足す
 workers/env.d.ts                         # GEMINI_API_KEY?: string
 wrangler.jsonc                           # vars に GEMINI_MODEL（gemini-3.5-flash-lite）
 vite.config.ts                           # e2e のビルドで gemini-client を差し替える別名
@@ -170,7 +169,6 @@ docs/poc/2026-11-14-cost-estimate.md     # Gemini の見積もり
 ### CI に足すもの
 
 - 足すジョブは無い。`check` と `e2e` が F10 のテストを流す。
-- デプロイの2つのワークフローで、`scripts/deploy.sh` に secret `OJI_IMAGE_PNG_BASE64` を環境変数で渡す（secret が無ければ仮の絵のまま。S-05）。
 - `scripts/check-build-artifacts.ts` に、ブラウザ向けの出力に `generativelanguage.googleapis.com` と `GEMINI_API_KEY` の名前が無いことを足す。
 
 ## Complexity Tracking
@@ -182,5 +180,4 @@ docs/poc/2026-11-14-cost-estimate.md     # Gemini の見積もり
 | 項目 | なぜ要るか | より簡単な案を採らない理由 |
 | --- | --- | --- |
 | Gemini を SDK でなく `fetch` で呼ぶ（S-07） | 依存を足さない（憲法）。Workers の Free の CPU とバンドルの大きさを増やさない | `@google/genai` は便利だが、使うのは1つの呼び出しだけで、依存を足す理由にならない |
-| 絵をビルドのときに secret から書く（S-05） | 公開リポジトリに素材のファイルを入れない（いらすとやの再配布の禁止） | リポジトリに入れるのが最も簡単だが、素材の取り出しができてしまう |
 | 1相談で Gemini を最大4回呼ぶ（S-02） | 質問を毎回作る（Nao の決定）。店の情報をおすすめの1回だけに渡して量を減らす | 1回で全部を作ると、答えを照らし合わせられない（FR-017a） |

@@ -60,11 +60,12 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 
 | 案 | 中身 | 良い点 | 悪い点 |
 | --- | --- | --- | --- |
-| **A（おすすめ）** | 絵を base64 にして GitHub の Actions の secret `OJI_IMAGE_PNG_BASE64` に入れる（Nao が PC で `gh secret set` を1回）。`scripts/deploy.sh` がビルドの前に `public/images/oji.png` に書く。secret が無い環境（手元・CI・E2E・撮影）は自前の仮の絵（`public/images/oji-placeholder.svg`。白い丸の中の簡単な人の形）を出す | リポジトリに素材が入らない。Cloudflare 側に新しい仕組みが要らない。サイトの見た目は本物の絵 | Nao の作業が1つ増える（PC で1回）。撮影と E2E は仮の絵で撮る。手元のデプロイ（Nao の PC）でも同じ環境変数が要る |
+| A（おすすめだった） | 絵を base64 にして GitHub の Actions の secret `OJI_IMAGE_PNG_BASE64` に入れる（Nao が PC で `gh secret set` を1回）。`scripts/deploy.sh` がビルドの前に `public/images/oji.png` に書く。secret が無い環境（手元・CI・E2E・撮影）は自前の仮の絵（`public/images/oji-placeholder.svg`。白い丸の中の簡単な人の形）を出す | リポジトリに素材が入らない。Cloudflare 側に新しい仕組みが要らない。サイトの見た目は本物の絵 | Nao の作業が1つ増える（PC で1回）。撮影と E2E は仮の絵で撮る。手元のデプロイ（Nao の PC）でも同じ環境変数が要る |
 | B | Cloudflare R2 に絵を置き、Worker が自サイトの URL で出す | リポジトリに入らない | R2 を使い始める設定（支払い方法の登録が要る場合がある）と、バケットの割り当て・出す経路のコードが増える |
-| C | `public/images/oji.png` としてリポジトリに入れる（今の旧サイトの絵と同じ置き方） | いちばん簡単。撮影も本物の絵 | 素材の取り出しができ、再配布に当たると読まれうる |
+| **C（Nao が決めた）** | `public/images/oji.png` としてリポジトリに入れる（今の旧サイトの絵と同じ置き方） | いちばん簡単。撮影も本物の絵 | 素材の取り出しができ、再配布に当たると読まれうる。リポジトリをプライベートにすれば当たらない |
 
-- 絵の大きさ: 丸は 72px、絵は全身が入る高さ（丸の 86% 前後、約 62px）。高解像度の画面のために高さ 124px（2倍）に縮めた PNG を使う（元の絵は 373×800）。縮めるのは Nao が secret に入れる前（quickstart の 7 に手順）。
+- 2026-12-16 Nao: 「入れる。最終的にプライベート repo にする」。C に決めた。プライベート化は Nao の手の作業（plan の「Nao に知らせること」）。
+- 絵の大きさ: 丸は 72px、絵は全身が入る高さ（丸の 86% 前後、約 62px）。高解像度の画面のために高さ 124px（2倍）に縮めた PNG を使う（元の絵は 373×800）。実装で縮めて `public/images/oji.png` に置き、`public/images/README.md` に元と縮め方を書く。
 - 代わりの文（alt）は、ボタンの読み上げ用の名前があるので空にする（絵は飾り。FR-001 の名前で伝わる）。FR-026 の「代わりの文」は、ボタンの名前で満たす。
 - 台帳: 無し（見た目の部品）。
 

@@ -48,7 +48,7 @@ CLOUDFLARE_ENV=staging pnpm build && pnpm check:build
 pnpm screenshots
 ```
 
-- 絵は仮の絵で撮る（S-05）。
+- 絵は本物の絵（`public/images/oji.png`。S-05）。
 
 ## 6. staging の Gemini の設定（マージの後。Nao）
 
@@ -61,16 +61,9 @@ pnpm screenshots
 
 3. 本番は公開の準備（P7）のときに同じ手順で入れる。
 
-## 7. おぢの絵（S-05 がおすすめのとおりなら。Nao、PC で1回）
+## 7. リポジトリのプライベート化（Nao。時期は Nao が決める）
 
-1. いらすとやの絵を、高さ 124px の PNG に縮める（例: `sips --resampleHeight 124 stand1_front07_ojisan.png --out oji.png`）。
-2. GitHub の secret に入れる（リポジトリには入れない）:
-
-   ```sh
-   base64 -i oji.png | gh secret set OJI_IMAGE_PNG_BASE64 --repo nao-enpg/New_Nishinari_Izakaya_Crawl
-   ```
-
-3. 次のデプロイ（Deploy staging）から本物の絵が出る。手元から `scripts/deploy.sh` を流すときは、同じ値を環境変数 `OJI_IMAGE_PNG_BASE64` に入れる。
+- 前に plan の「Nao に知らせること」の確かめ（Actions の無料枠・ブランチの保護・公開だけ無料の機能）を見る。
 
 ## 8. staging での確かめ（Nao の実機）
 
