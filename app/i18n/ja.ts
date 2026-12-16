@@ -292,6 +292,9 @@ export const ja = {
       progress: "{n}/{total}",
       progress_label: "{total}問中{n}問目",
       recommended_heading: "おぢのおすすめ",
+      // おすすめの店ごとの、店の詳細へのリンク（US2。FR-010）と、旅程表が無い人への案内の文（FR-011。リンクの文字は plans.index.create_plan）
+      show_detail: "詳細を見る",
+      no_plans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
       failed: "おぢがうまく答えられませんでした。閉じてから、もう一度相談してください。",
     },
   },

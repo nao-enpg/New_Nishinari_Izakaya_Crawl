@@ -4,6 +4,7 @@
 // - 開くと requestId を crypto.randomUUID() で作って useRef に持ち、POST /oji/consultations を fetch で呼ぶ（credentials: "same-origin"、
 //   AbortSignal.timeout(15000)。root の loader を呼び直さない。plan の Complexity Tracking）。選択肢を押すとすぐ loading にして押せなくし、POST /oji/answers を呼ぶ
 // - 何問目か（「n/3」。読み上げは「3問中n問目」）、前の質問と答えは上に小さく残す、おすすめの店名と理由
+// - おすすめから「詳細を見る」（シートを閉じて店の詳細へ）と「旅程表に追加」（F5 の部品と口をそのまま使う）（US2。tasks.md T029）
 // - おぢの文（あいさつ・質問・選択肢・理由）は文字としてだけ出す（React が逃がす。dangerouslySetInnerHTML を使わない。R-06）
 // - 考え中は role="status" の欄（いつも置き、考え中のときだけ文を入れる。読み上げに伝わる）。絵の動きは motion-reduce で止める
 // - 応答の error と通信の失敗（fetch が投げた・JSON でない応答）は error の状態にする。理由ごとの文言とログインの案内は US4（tasks.md T034）で足し、
@@ -11,8 +12,11 @@
 // - 状態ごとの中身は、export する部品（OjiQuestionView・OjiRecommendedView・OjiErrorView）に分ける（Radix の Sheet は portal なので、
 //   サーバーの描画の部品のテストでは中身が出ないため。data-model.md の 5）
 // - 閉じたら closed に戻す（届いた応答は捨てる。FR-012）
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
+import { LocaleLink } from "~/components/locale-link";
+import { Button } from "~/components/ui/button";
 import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { useLocale, useT, type Messages } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
@@ -188,8 +192,8 @@ function useOjiConsultation(open: boolean) {
   return { state, answer };
 }
 
-/** シートの中身（Sheet の根と開くボタンは oji-button.tsx） */
-export function OjiSheet({ open }: { open: boolean }) {
+/** シートの中身（Sheet の根と開くボタンは oji-button.tsx。onClose はシートを閉じる。「詳細を見る」で使う） */
+export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const { state, answer } = useOjiConsultation(open);
   const loading = state.kind === "loading";
@@ -215,7 +219,7 @@ export function OjiSheet({ open }: { open: boolean }) {
         {state.kind === "question" && (
           <OjiQuestionView state={state} t={t} disabled={loading} onChoose={(choice) => void answer(state, choice)} />
         )}
-        {state.kind === "recommended" && <OjiRecommendedView state={state} t={t} />}
+        {state.kind === "recommended" && <OjiRecommendedView state={state} t={t} onShowDetail={onClose} />}
         {state.kind === "error" && <OjiErrorView state={state} t={t} />}
         {/* 考え中の知らせ（いつも置き、考え中のときだけ文を入れる） */}
         <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
@@ -274,27 +278,63 @@ export function OjiQuestionView({
   );
 }
 
-/** おすすめ（前置き、店ごとの店名と理由） */
-export function OjiRecommendedView({ state, t }: { state: RecommendedState; t: Messages }) {
+/**
+ * おすすめ（前置き、旅程表を選ぶ欄、店ごとのカード。FR-009〜FR-011、contracts/http.md の 4、contracts/screens.md の 2、tasks.md T029）
+ * - 店ごとのカード: 店名・理由・「詳細を見る」・「追加」。写真の部品（Places UI Kit）と地図は出さない（FR-009）
+ * - 「詳細を見る」: その店の詳細（/izakayas/:id。LocaleLink で今の言語のまま）へのリンク。押すと onShowDetail でシートを閉じてから移る（FR-010）。
+ *   読み上げの名前は「詳細を見る + 店名」（同じ名前のリンクが並ぶため。plan-card.tsx の「見る」と同じ）
+ * - 「旅程表に追加」: F5 の部品（app/components/add-to-plan-form.tsx）をそのまま使い回す。新しい口を作らない（FR-011）。
+ *   シートの中に旅程表を選ぶ欄（AddToPlanForm。POST /izakaya_plans?locale=<言語> への同じオリジンのふつうのフォーム）を1つ置き、
+ *   店ごとの「追加」（AddToPlanButton。form 属性でその欄のフォームに結ぶ。読み上げの名前は「追加 + 店名」）で送る。
+ *   旅程表を選んでいないときは、送らずに欄の下に理由を出す（AddToPlanForm の F7 の決まりのまま）。送った後は F5 の口が 303 で移す
+ *   （成功は旅程表の詳細と知らせ、ログイン切れはログインの画面。シートは画面の移動で閉じる）
+ * - 旅程表が無い（plans が空）ときは、欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内
+ */
+export function OjiRecommendedView({ state, t, onShowDetail }: { state: RecommendedState; t: Messages; onShowDetail?: () => void }) {
+  const idPrefix = useId();
+  const formId = `${idPrefix}-add-to-plan`;
+  const hasPlans = state.plans.length > 0;
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="oji-recommended-heading">
-      <h3 id="oji-recommended-heading" className="text-lg">
+    <section className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
+      <h3 id={`${idPrefix}-heading`} className="text-lg">
         {t.oji.sheet.recommended_heading}
       </h3>
       <p>{state.intro}</p>
+      {hasPlans ? (
+        <AddToPlanForm formId={formId} plans={state.plans} />
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-muted-foreground">{t.oji.sheet.no_plans}</p>
+          <Button asChild variant="outline" size="lg" className="h-11 px-4">
+            <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>
+          </Button>
+        </div>
+      )}
       <ul className="flex flex-col gap-3">
-        {state.izakayas.map((shop) => (
-          <li key={shop.id}>
-            <article aria-labelledby={`oji-shop-${shop.id}`} className="flex flex-col gap-1 rounded-[20px] border bg-background p-4">
-              <h4 id={`oji-shop-${shop.id}`} className="font-heading text-base">
-                {shop.name}
-              </h4>
-              <p data-oji-reason="" className="text-sm text-muted-foreground">
-                {shop.reason}
-              </p>
-            </article>
-          </li>
-        ))}
+        {state.izakayas.map((shop) => {
+          const headingId = `${idPrefix}-shop-${shop.id}`;
+          const detailId = `${headingId}-detail`;
+          return (
+            <li key={shop.id}>
+              <article aria-labelledby={headingId} className="flex flex-col gap-2 rounded-[20px] border bg-background p-4">
+                <h4 id={headingId} className="font-heading text-base break-words">
+                  {shop.name}
+                </h4>
+                <p data-oji-reason="" className="text-sm text-muted-foreground">
+                  {shop.reason}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline" size="lg" className="h-11 px-4">
+                    <LocaleLink to={`/izakayas/${shop.id}`} onClick={onShowDetail} aria-labelledby={`${detailId} ${headingId}`}>
+                      <span id={detailId}>{t.oji.sheet.show_detail}</span>
+                    </LocaleLink>
+                  </Button>
+                  {hasPlans && <AddToPlanButton formId={formId} izakayaId={shop.id} headingId={headingId} />}
+                </div>
+              </article>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

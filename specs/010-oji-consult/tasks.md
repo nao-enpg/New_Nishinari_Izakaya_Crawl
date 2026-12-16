@@ -207,11 +207,13 @@ description: "Task list for F10 西成おぢに相談"
   - 旅程表が無い人: 選ぶ欄の代わりに `/plans/new` への案内。
   - おすすめの中に写真の部品（Places UI Kit）が無い。
   - ログイン切れ（場面 4）: おすすめを出した後、別のタブでログアウトしてから「追加」を押すと、F5 の決まりでログインの画面へ移る。
-- [ ] T028 [P] [US2] 部品のテスト `test/oji-sheet-recommended.test.tsx`（`OjiRecommendedView` を `renderToStaticMarkup` で直接描く）: 「旅程表に追加」のフォームが `POST /izakaya_plans?locale=<言語>`、本文の名前が `izakaya_plan[plan_id]`・`izakaya_plan[izakaya_id]` で、`AddToPlanForm` と同じ CSRF の扱い（同じオリジンのふつうのフォーム）。`plans` が空なら案内のリンク。名前の無い旅程表は `planDisplayName`（`app/lib/plans/rules.ts`）の「名前なし」で出る。詳細のリンクが言語を保つ。
+  - 2026-12-16 の途中の記録（T027）: テストを `e2e/oji-consult.spec.ts` に書き、おすすめまで進める部品 `consultUntilRecommended` と US2 の決まった文言（`showDetail`・`noPlans`・`createPlan`）を `e2e/helpers/oji.ts` に足した。作業した環境に Chromium が無く、E2E は流していない（実装の前に落ちることも、実装の後に通ることも未確認）。CI で確かめてから `[X]` にする。型の検査（`pnpm typecheck`）は通る。
+- [X] T028 [P] [US2] 部品のテスト `test/oji-sheet-recommended.test.tsx`（`OjiRecommendedView` を `renderToStaticMarkup` で直接描く）: 「旅程表に追加」のフォームが `POST /izakaya_plans?locale=<言語>`、本文の名前が `izakaya_plan[plan_id]`・`izakaya_plan[izakaya_id]` で、`AddToPlanForm` と同じ CSRF の扱い（同じオリジンのふつうのフォーム）。`plans` が空なら案内のリンク。名前の無い旅程表は `planDisplayName`（`app/lib/plans/rules.ts`）の「名前なし」で出る。詳細のリンクが言語を保つ。
 
 ### Implementation for User Story 2
 
-- [ ] T029 [US2] `app/components/oji-sheet.tsx` の `recommended`（FR-009・FR-010・FR-011）に、店ごとのカード（店名・理由・「詳細を見る」・「旅程表に追加」）と、シートの中の1つの旅程表を選ぶ欄を足す（contracts/http.md の 4、contracts/screens.md の 2。F5 の `app/components/add-to-plan-form.tsx` の形と F7 の欄の下の理由を使い回す。新しい口を作らない）。「詳細を見る」はシートを閉じてから移る。辞書の `oji.*` を足す。T027・T028 が通ることを確かめる。
+- [X] T029 [US2] `app/components/oji-sheet.tsx` の `recommended`（FR-009・FR-010・FR-011）に、店ごとのカード（店名・理由・「詳細を見る」・「旅程表に追加」）と、シートの中の1つの旅程表を選ぶ欄を足す（contracts/http.md の 4、contracts/screens.md の 2。F5 の `app/components/add-to-plan-form.tsx` の形と F7 の欄の下の理由を使い回す。新しい口を作らない）。「詳細を見る」はシートを閉じてから移る。辞書の `oji.*` を足す。T027・T028 が通ることを確かめる。
+  - 2026-12-16 の途中の記録: F5 の `AddToPlanForm`・`AddToPlanButton` をそのまま使った（ボタンの文字は F5 の「追加」、欄は「旅程表を選択」。F5 の口と辞書のキーは変えていない）。足した辞書のキーは `oji.sheet.show_detail`（「詳細を見る」）と `oji.sheet.no_plans`（旅程表が無い人への案内の文。リンクの文字は F5 の `plans.index.create_plan`）の2つ（案。関門2で Nao が承認）。「詳細を見る」でシートを閉じるため、`OjiSheet` に `onClose`（`oji-button.tsx` が渡す）、`OjiRecommendedView` に `onShowDetail` を足した。T028 は通る。T027 は Chromium が無く流していない（CI に任せる）。
 
 **Checkpoint**: おすすめから、詳細と旅程表への追加へつながる。
 

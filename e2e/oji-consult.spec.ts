@@ -1,17 +1,20 @@
 // 西成おぢに相談（specs/010-oji-consult の spec.md の US1 の受け入れの場面 1〜6、FR-001〜FR-005・FR-027、SC-001・SC-002、
-// contracts/screens.md の 1・2、tasks.md T021）。
+// contracts/screens.md の 1・2、tasks.md T021）。US2（おすすめから詳細と旅程表へ。FR-009〜FR-011、contracts/http.md の 4、tasks.md T027）も、ここに足す。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替えの Gemini（app/lib/oji/gemini-client.e2e.server.ts。外に通信しない）だけを使う
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - Gemini を呼ぶのはサーバーなので、ブラウザの要求の差し替えでは止められない。本物を呼ばないことはビルドの検査（scripts/check-build-artifacts.ts の
 //   --expect-present）で守り、ここでは、ブラウザから generativelanguage.googleapis.com への要求が無いことだけを確かめる
 // - 店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む。差し替えは、載せている店のうち番号の小さい2店（1・2）をすすめる
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { ACTION_NOTICE_TEXTS } from "./helpers/action-notice";
+import { createPlan } from "./helpers/error-notices";
 import { waitForHydration } from "./helpers/login";
 import {
   chooseOjiAnswer,
+  consultUntilRecommended,
   loginAsNewPerson,
   OJI_STUB,
   OJI_TEXTS,
@@ -167,5 +170,127 @@ test.describe("英語（場面 6、FR-005）", () => {
     ]);
     await expect(sheet.getByRole("button", { name: OJI_TEXTS.en.close, exact: true })).toBeVisible();
     expect(geminiRequests()).toBe(0);
+  });
+});
+
+// ---- US2: おすすめから詳細と旅程表へ（場面 1〜4、FR-009〜FR-011、contracts/http.md の 4） ---------------------------------
+
+/** F5 の文言（旅程表の選ぶ欄・追加・知らせ・欄の下の理由）。今ある辞書の訳語のまま（izakayas.index.*・flash.messages.*） */
+const F5_TEXTS: Record<Locale, { selectPlan: string; add: string; added: string; planRequired: string; logout: string }> = {
+  ja: { selectPlan: "旅程表を選択", add: "追加", added: "旅程表に追加しました。", planRequired: "追加する旅程表を選んでください。", logout: "ログアウト" },
+  en: { selectPlan: "Select Itinerary", add: "Add", added: "Added to the itinerary.", planRequired: "Choose an itinerary to add to.", logout: "Logout" },
+};
+
+/** シートの中の、旅程表を選ぶ欄（1つだけ）と、店ごとの「追加」（読み上げの名前は「追加 + 店名」） */
+const sheetSelect = (sheet: Locator, locale: Locale) => sheet.getByRole("combobox", { name: F5_TEXTS[locale].selectPlan, exact: true });
+const sheetAdd = (sheet: Locator, locale: Locale, shopName: string) =>
+  sheet.getByRole("button", { name: `${F5_TEXTS[locale].add} ${shopName}`, exact: true });
+
+/** 旅程表の詳細の店の見出し（並べた順） */
+async function planItemNames(page: Page): Promise<string[]> {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  return (await main.getByRole("article").getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
+}
+
+test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011）", () => {
+  test("「詳細を見る」で、シートが閉じて、その店の詳細（今の言語のまま）へ移る（場面 1、FR-010）", async ({ page }, testInfo) => {
+    const locale: Locale = "en";
+    await loginAsNewPerson(page, testInfo, locale);
+    const sheet = await consultUntilRecommended(page, locale);
+    const card = sheet.getByRole("article", { name: nameOf(1), exact: true });
+    await card.getByRole("link", { name: `${OJI_TEXTS[locale].showDetail} ${nameOf(1)}`, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/izakayas/1\\?locale=${locale}$`));
+    await expect(ojiSheet(page, locale)).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(nameOf(1));
+  });
+
+  test("旅程表がある人: シートの欄で旅程表を選んで店の「追加」を押すと、その旅程表の詳細へ移り、最後にその店があり、F5 の知らせが出る（場面 2、FR-011）", async ({ page }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    const planId = await createPlan(page, locale, "合成のおぢの旅程表");
+    await open(page, "/", { locale });
+    const sheet = await consultUntilRecommended(page, locale);
+
+    // 選ぶ欄はシートの中に1つ。最初は「旅程表を選択」、続けて自分の旅程表
+    await expect(sheetSelect(sheet, locale)).toHaveCount(1);
+    await expect(sheetSelect(sheet, locale)).toHaveValue("");
+    await sheetSelect(sheet, locale).selectOption({ label: "合成のおぢの旅程表" });
+    await sheetAdd(sheet, locale, nameOf(2)).click();
+
+    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
+    await expect(ojiSheet(page, locale)).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: F5_TEXTS[locale].added })).toBeVisible();
+    expect(await planItemNames(page)).toEqual([nameOf(2)]);
+  });
+
+  test("旅程表を選ばずに「追加」を押すと、送らずに、シートの欄の下に理由が出る（場面 2、F7 の欄の下の理由）", async ({ page }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    const planId = await createPlan(page, locale, "合成の選ばないおぢの旅程表");
+    await open(page, "/", { locale });
+    let posted = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/izakaya_plans")) posted += 1;
+    });
+    const sheet = await consultUntilRecommended(page, locale);
+
+    await sheetAdd(sheet, locale, nameOf(1)).click();
+    const select = sheetSelect(sheet, locale);
+    await expect(select).toHaveAttribute("aria-invalid", "true");
+    const reasonId = ((await select.getAttribute("aria-describedby")) ?? "").split(" ")[0]!;
+    await expect(sheet.locator(`[id="${reasonId}"]`)).toHaveText(F5_TEXTS[locale].planRequired);
+    await expect(select).toBeFocused();
+    // シートは開いたまま、画面も移らない
+    await expect(ojiSheet(page, locale)).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+    expect(posted).toBe(0);
+
+    await page.goto(`/plans/${planId}?locale=${locale}`);
+    expect(await planItemNames(page)).toEqual([]);
+  });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: 旅程表が無い人には、選ぶ欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内が出る（場面 3）`, async ({ page }, testInfo) => {
+      await loginAsNewPerson(page, testInfo, locale);
+      const sheet = await consultUntilRecommended(page, locale);
+      await expect(sheet.getByText(OJI_TEXTS[locale].noPlans, { exact: true })).toBeVisible();
+      await expect(sheet.getByRole("link", { name: OJI_TEXTS[locale].createPlan, exact: true })).toHaveAttribute("href", `/plans/new?locale=${locale}`);
+      await expect(sheet.getByRole("combobox")).toHaveCount(0);
+      await expect(sheet.getByRole("button", { name: new RegExp(`^${F5_TEXTS[locale].add} `) })).toHaveCount(0);
+    });
+  }
+
+  test("おすすめの中に、写真の部品（Places UI Kit）と地図が無い（FR-009）", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    await createPlan(page, "ja", "合成のおぢの旅程表");
+    await open(page, "/", { locale: "ja" });
+    const sheet = await consultUntilRecommended(page, "ja");
+    expect(await readOjiRecommendations(sheet)).toHaveLength(2);
+    expect(await sheet.evaluate((element) => [...element.querySelectorAll("*")].filter((el) => el.tagName.toLowerCase().startsWith("gmp-")).length)).toBe(0);
+    await expect(sheet.locator("iframe")).toHaveCount(0);
+    // 絵は見出しのおぢだけ（店の写真は無い）
+    await expect(sheet.getByRole("article").locator("img")).toHaveCount(0);
+  });
+
+  test("おすすめを出した後に、別のタブでログアウトしてから「追加」を押すと、F5 の決まりでログインの画面へ移る（場面 4）", async ({ page, context }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    await createPlan(page, locale, "合成のおぢの旅程表");
+    await open(page, "/", { locale });
+    const sheet = await consultUntilRecommended(page, locale);
+
+    // 別のタブ（同じ Cookie）で、マイページの最後のボタンからログアウトする
+    const other = await context.newPage();
+    await other.goto(`/profile?locale=${locale}`);
+    await waitForHydration(other);
+    await other.getByRole("main").getByRole("button", { name: F5_TEXTS[locale].logout, exact: true }).click();
+    await expect(other).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+    await other.close();
+
+    await sheetSelect(sheet, locale).selectOption({ label: "合成のおぢの旅程表" });
+    await sheetAdd(sheet, locale, nameOf(1)).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas?locale=${locale}`);
+    await expect(page.getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS[locale].sessionExpired })).toBeVisible();
   });
 });

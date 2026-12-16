@@ -8,7 +8,22 @@ import { open, type Locale } from "../fixtures";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./login";
 
 /** 決まった文言（辞書の oji.* の案） */
-export const OJI_TEXTS: Record<Locale, { button: string; title: string; close: string; thinking: string; recommended: string; failed: string }> = {
+export const OJI_TEXTS: Record<
+  Locale,
+  {
+    button: string;
+    title: string;
+    close: string;
+    thinking: string;
+    recommended: string;
+    failed: string;
+    /** おすすめの店ごとの「詳細を見る」（US2） */
+    showDetail: string;
+    /** 旅程表が無い人への案内の文と、旅程表を作る画面へのリンク（F5 の plans.index.create_plan。US2） */
+    noPlans: string;
+    createPlan: string;
+  }
+> = {
   ja: {
     button: "西成おぢに相談",
     title: "西成おぢに相談",
@@ -16,6 +31,9 @@ export const OJI_TEXTS: Record<Locale, { button: string; title: string; close: s
     thinking: "おぢが考え中…",
     recommended: "おぢのおすすめ",
     failed: "おぢがうまく答えられませんでした。閉じてから、もう一度相談してください。",
+    showDetail: "詳細を見る",
+    noPlans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
+    createPlan: "旅程表を作成",
   },
   en: {
     button: "Ask Nishinari Oji",
@@ -24,6 +42,9 @@ export const OJI_TEXTS: Record<Locale, { button: string; title: string; close: s
     thinking: "Oji is thinking…",
     recommended: "Oji's picks",
     failed: "Oji couldn't answer. Close this and try again.",
+    showDetail: "See details",
+    noPlans: "Create an itinerary to add these picks to it.",
+    createPlan: "Create Itinerary",
   },
 };
 
@@ -100,4 +121,17 @@ export async function readOjiRecommendations(sheet: Locator): Promise<{ name: st
     result.push({ name, reason });
   }
   return result;
+}
+
+/** シートを開き、3問に（それぞれ最初の選べる答えで）答えて、おすすめが出るまで進める（US2 から。1問目の「失敗する」などは選ばない） */
+export async function consultUntilRecommended(page: Page, locale: Locale = "ja"): Promise<Locator> {
+  const sheet = await openOjiSheet(page, locale);
+  const choices = OJI_STUB[locale].choices;
+  await chooseOjiAnswer(sheet, choices[0][0]!);
+  await expect(sheet.getByText(OJI_STUB[locale].questions[1], { exact: true })).toBeVisible();
+  await chooseOjiAnswer(sheet, choices[1][0]!);
+  await expect(sheet.getByText(OJI_STUB[locale].questions[2], { exact: true })).toBeVisible();
+  await chooseOjiAnswer(sheet, choices[2][0]!);
+  await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
+  return sheet;
 }

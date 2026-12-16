@@ -40,7 +40,7 @@ export function OjiButton() {
           <span className="sr-only">{t.oji.button.label}</span>
         </button>
       </SheetTrigger>
-      <OjiSheet open={open} />
+      <OjiSheet open={open} onClose={() => setOpen(false)} />
     </Sheet>
   );
 }
