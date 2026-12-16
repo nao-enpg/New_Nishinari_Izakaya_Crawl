@@ -52,6 +52,8 @@ pnpm screenshots
 
 ## 6. staging の Gemini の設定（マージの後。Nao）
 
+> 2026-12-16 に Nao が前倒しで済ませた（Nao の知らせ）: staging の secret `GEMINI_API_KEY` を入れた。Google AI Studio の支払いは前払いのクレジットで、月の上限 ¥800（約5ドルのハードリミット）、残高が ¥1 を下回ると ¥800 を補充する設定。コードが staging に出るまで、キーは使われない。
+
 1. Google AI Studio で、このプロジェクトの月の支払いの上限が5ドルになっていることを確かめる。
 2. staging の Worker に secret を入れる（値は画面に出さない）:
 

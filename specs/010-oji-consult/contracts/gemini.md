@@ -29,7 +29,7 @@ x-goog-api-key: ${GEMINI_API_KEY}
 }
 ```
 
-- 構造化出力の項目名（`responseMimeType`＋`responseJsonSchema` か、ほかの名前か）は、実装のときに API の参照の文書で確かめ、単体テストで固定する。
+- 構造化出力の項目名は、2026-12-16 に公式の文書（structured-output の REST の例）で確かめ、`generationConfig.responseFormat.text` の `mimeType: "APPLICATION_JSON"` と `schema` にした（research.md R-01）。単体テスト（`test/oji-prompt.test.ts`・`test/oji-gemini-client.test.ts`）で固定した。本物の API が受けることは staging で確かめる（quickstart の 8）。
 - `tools` を付けない（関数呼び出し・検索・URL の読み込みを使わない）。
 - `maxOutputTokens`: 質問 512、おすすめ 768。この上限に考えた分のトークンが含まれるかは、実装のときに API の参照の文書で確かめ、含まれるなら考えた分を見込んで決める。`finishReason` が `STOP` でない答え（`MAX_TOKENS` など）は失敗にする（下の 4）。
 

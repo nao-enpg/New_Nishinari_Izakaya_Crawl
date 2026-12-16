@@ -17,28 +17,29 @@ datasource db {
 
 /// 店
 model Izakaya {
-  id                Int          @id @default(autoincrement())
-  name              String
-  description       String?
-  sortOrder         Int          @map("sort_order")
-  hidden            Boolean      @default(false)
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  description        String?
+  sortOrder          Int                 @map("sort_order")
+  hidden             Boolean             @default(false)
   /// 今使う Google の店の ID。定期の処理が新しい ID に置き換える（FR-031）
-  placeId           String?      @unique @map("place_id")
+  placeId            String?             @unique @map("place_id")
   /// 店の確認のテーブルで Nao が選んだ place_id。取り込みだけが書く（S-05）
-  sheetPlaceId      String?      @unique @map("sheet_place_id")
+  sheetPlaceId       String?             @unique @map("sheet_place_id")
   /// place_id の確認の結果（not_found・conflict）。問題が無ければ NULL（S-06）
-  placeIdStatus     String?      @map("place_id_status")
+  placeIdStatus      String?             @map("place_id_status")
   /// 緯度・経度・取得日時は、3つとも有るか3つとも無い。取得から 30 日まで（FR-005、C-007）
-  lat               Float?
-  lng               Float?
-  locationFetchedAt DateTime?    @map("location_fetched_at")
+  lat                Float?
+  lng                Float?
+  locationFetchedAt  DateTime?           @map("location_fetched_at")
   /// 定期の処理が最後に Google に問い合わせた日時（S-06）
-  locationCheckedAt DateTime?    @map("location_checked_at")
-  createdAt         DateTime     @map("created_at")
-  updatedAt         DateTime     @map("updated_at")
-  tags              IzakayaTag[]
-  planItems         PlanItem[]
-  favorites         Favorite[]
+  locationCheckedAt  DateTime?           @map("location_checked_at")
+  createdAt          DateTime            @map("created_at")
+  updatedAt          DateTime            @map("updated_at")
+  tags               IzakayaTag[]
+  planItems          PlanItem[]
+  favorites          Favorite[]
+  ojiRecommendations OjiRecommendation[]
 
   @@map("izakayas")
 }
@@ -69,15 +70,16 @@ model IzakayaTag {
 
 /// ユーザー。メールアドレスとパスワードは持たない（C-018・D-X05）。ログインにだけ要る列は F3 で足す
 model User {
-  id        Int        @id @default(autoincrement())
-  name      String
+  id               Int               @id @default(autoincrement())
+  name             String
   /// Google アカウントの ID（旧 DB の authentications.uid。FR-011）
-  googleSub String     @unique @map("google_sub")
-  createdAt DateTime   @map("created_at")
-  updatedAt DateTime   @map("updated_at")
-  plans     Plan[]
-  favorites Favorite[]
-  sessions  Session[]
+  googleSub        String            @unique @map("google_sub")
+  createdAt        DateTime          @map("created_at")
+  updatedAt        DateTime          @map("updated_at")
+  plans            Plan[]
+  favorites        Favorite[]
+  sessions         Session[]
+  ojiConsultations OjiConsultation[]
 
   @@map("users")
 }
@@ -150,4 +152,76 @@ model DbMeta {
   value String
 
   @@map("db_meta")
+}
+
+/// おぢへの相談（F10。specs/010-oji-consult の data-model.md）。1相談1行。数える行でもある（S-03）
+model OjiConsultation {
+  id              Int                   @id @default(autoincrement())
+  /// 誰の相談か（セッションから。Gemini には渡さない。FR-017b）
+  userId          Int                   @map("user_id")
+  /// シートが相談ごとに1回作る UUID（二重送信の確かめ。data-model の 5）
+  requestId       String                @map("request_id")
+  /// ja か en
+  locale          String
+  /// in_progress・recommended・limited・rejected・failed（data-model の 2 の状態の移り方）
+  status          String
+  /// 回数に数えるか（1: 数える。上限で断った行は 0。上限で断った行は1人1日1行まで。data-model の 3.1）
+  counted         Boolean
+  /// 日本時間の日付 YYYY-MM-DD（回数の「1日」）
+  dayJst          String                @map("day_jst")
+  /// Gemini を呼んだ回数（1問目・2問目・3問目・おすすめで、多くて4。FR-017）
+  geminiCalls     Int                   @default(0) @map("gemini_calls")
+  /// Gemini が数えた入力と出力のトークンの合計（費用の確かめ。S-08）
+  inputTokens     Int                   @default(0) @map("input_tokens")
+  outputTokens    Int                   @default(0) @map("output_tokens")
+  createdAt       DateTime              @map("created_at")
+  updatedAt       DateTime              @map("updated_at")
+  user            User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  turns           OjiConsultationTurn[]
+  recommendations OjiRecommendation[]
+
+  @@unique([userId, requestId], map: "oji_consultations_user_id_request_id_key")
+  @@index([userId, dayJst], map: "oji_consultations_user_id_day_jst_idx")
+  @@index([dayJst], map: "oji_consultations_day_jst_idx")
+  @@map("oji_consultations")
+}
+
+/// 相談の中の質問と答えの1組（FR-017a の照らし合わせに使う）
+model OjiConsultationTurn {
+  id             Int             @id @default(autoincrement())
+  consultationId Int             @map("consultation_id")
+  /// 何問目か（1〜3）
+  turnNo         Int             @map("turn_no")
+  /// 1問目だけ: おぢのあいさつ
+  greeting       String?
+  /// おぢが作った質問
+  question       String
+  /// サーバーが出した選択肢（Gemini が作り、検査を通ったもの）。JSON の文字列の配列（2〜5個）
+  choicesJson    String          @map("choices_json")
+  /// 利用者が選んだ選択肢の番号（0 から）。答える前は null
+  answerIndex    Int?            @map("answer_index")
+  createdAt      DateTime        @map("created_at")
+  answeredAt     DateTime?       @map("answered_at")
+  consultation   OjiConsultation @relation(fields: [consultationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([consultationId, turnNo], map: "oji_consultation_turns_consultation_id_turn_no_key")
+  @@map("oji_consultation_turns")
+}
+
+/// 相談ですすめた店（1〜3店）
+model OjiRecommendation {
+  id             Int             @id @default(autoincrement())
+  consultationId Int             @map("consultation_id")
+  izakayaId      Int             @map("izakaya_id")
+  /// 出した順（0 から）
+  position       Int
+  /// おぢの一言の理由
+  reason         String
+  createdAt      DateTime        @map("created_at")
+  consultation   OjiConsultation @relation(fields: [consultationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  izakaya        Izakaya         @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([consultationId, position], map: "oji_recommendations_consultation_id_position_key")
+  @@index([izakayaId], map: "oji_recommendations_izakaya_id_idx")
+  @@map("oji_recommendations")
 }

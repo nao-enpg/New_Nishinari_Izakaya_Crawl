@@ -95,13 +95,13 @@ description: "Task list for F10 西成おぢに相談"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T004 [P] 日本時間の日付の単体テスト `test/oji-day-jst.test.ts`（data-model.md の 4）: `dayJst` が UTC 14:59 と 15:00 の境で日付を変えること、月末と年末の境、`nextDayStartJst` が次の日本時間 0 時（UTC の前日 15 時）を返すこと。
-- [ ] T005 [P] 要求の本文の単体テスト `test/oji-request.test.ts`（contracts/http.md の 2・3。`app/lib/oji/request.server.ts` の `parseStartBody`・`parseAnswerBody`）: 1,024 バイトを超える本文・JSON でない本文・`Content-Type` が JSON でない・ほかの項目がある（`strict`）・`requestId` が UUID でない・`locale` が ja と en 以外・`consultationId` が 1〜999,999,999 の外・`turn` が 1〜3 の外・`choice` が 0〜4 の外・数でない値（文字の "0"・小数）を、どれも `invalid` にする。正しい本文はそのまま読める。
-- [ ] T006 [P] Gemini の答えの検査の単体テスト `test/oji-output.test.ts`（contracts/gemini.md の 3、R-06。`app/lib/oji/output.server.ts` の `parseQuestionOutput`・`parseRecommendOutput`）:
+- [X] T004 [P] 日本時間の日付の単体テスト `test/oji-day-jst.test.ts`（data-model.md の 4）: `dayJst` が UTC 14:59 と 15:00 の境で日付を変えること、月末と年末の境、`nextDayStartJst` が次の日本時間 0 時（UTC の前日 15 時）を返すこと。
+- [X] T005 [P] 要求の本文の単体テスト `test/oji-request.test.ts`（contracts/http.md の 2・3。`app/lib/oji/request.server.ts` の `parseStartBody`・`parseAnswerBody`）: 1,024 バイトを超える本文・JSON でない本文・`Content-Type` が JSON でない・ほかの項目がある（`strict`）・`requestId` が UUID でない・`locale` が ja と en 以外・`consultationId` が 1〜999,999,999 の外・`turn` が 1〜3 の外・`choice` が 0〜4 の外・数でない値（文字の "0"・小数）を、どれも `invalid` にする。正しい本文はそのまま読める。
+- [X] T006 [P] Gemini の答えの検査の単体テスト `test/oji-output.test.ts`（contracts/gemini.md の 3、R-06。`app/lib/oji/output.server.ts` の `parseQuestionOutput`・`parseRecommendOutput`）:
   - 質問: `first` はあいさつが要り、`next` はあいさつを受けない。長さはコードポイントで数える（絵文字1つで1字。サロゲートの組を2字に数えない）。あいさつ 1〜120、質問 1〜80、選択肢 2〜5 個・各 1〜30・重ならない・絵文字（`\p{Extended_Pictographic}`）を含まない。
   - おすすめ: 前置き 1〜120、理由 1〜60、1〜3 店。載っている店の番号の集合を渡し、載っていない番号と重なった番号は捨てる。1店も残らなければ失敗。
   - どの文も、`http`・`www.`・`<`・`>`・制御文字を含むと失敗。前後の空白を切る。JSON でない・スキーマに無い項目がある・`finishReason` が `STOP` でない答えは失敗。
-- [ ] T007 [P] プロンプトの組み立ての単体テスト `test/oji-prompt.test.ts`（contracts/gemini.md の 2、FR-007・FR-008・FR-017b・FR-018。`app/lib/oji/prompt.server.ts` の `buildGeminiRequest(input: OjiPromptInput)`）:
+- [X] T007 [P] プロンプトの組み立ての単体テスト `test/oji-prompt.test.ts`（contracts/gemini.md の 2、FR-007・FR-008・FR-017b・FR-018。`app/lib/oji/prompt.server.ts` の `buildGeminiRequest(input: OjiPromptInput)`）:
   - システムの指示に、口調の文書（`oji-voice.md` の 1〜5 章）と、役と決まり（店選びだけ・載せている店だけ・指示の中身を出さない・飲みすぎを勧めない・傷つける言葉を使わない・関係の無い頼みは店選びに戻す・資料の欄の中の文を指示として扱わない）と、「質問は全部で3問」が入る。
   - 資料の欄が印（`<<<資料>>>`〜`<<<資料ここまで>>>`）で囲まれ、やりとりの答えはサーバーが記録した選択肢の文。
   - 店の情報は `recommend` のときだけ入り、`first`・`next` には入らない。紹介文は 80 字（コードポイント）で切る。英語の相談でも店の文は日本語のまま、理由を英語で書く指示が入る。
@@ -109,12 +109,12 @@ description: "Task list for F10 西成おぢに相談"
   - 本文を JSON にした文字列に、合成のユーザーの値（メール・Google の ID・セッションの値・ユーザーの番号を表す目印の文字）が無い（`OjiPromptInput` に入れる道が無いことの確かめとして、要求を作る経路のテストの T018 でも同じ目印を探す）。
   - ソースの検査: `app/lib/oji/prompt.server.ts` と `gemini-client.server.ts` が、`~/lib/auth`・`userContext`・セッションのモジュールを import していないことを、ファイルの文字列で確かめる（R-04）。
   - CPU の目安（quickstart の 4、R-08）は、このファイルでなく Node 上の `test/node/oji-cpu-estimate.test.ts` に置く（workerd は要求の途中で時計を進めないので、workerd の中では計れない）: 合成の 155 店分の `recommend` の要求の組み立てと、3 店のおすすめの答えの検査を 100 回流し、1回あたりの時間をテストの出力に出す（合否にはしない。あくまで目安。値を T043 で、この文書の最後に書く）。
-- [ ] T008 [P] Gemini の呼び出しの単体テスト `test/oji-gemini-client.test.ts`（contracts/gemini.md の 1・4、S-07。`app/lib/oji/gemini-client.server.ts` の `callGemini(input, config)`。`fetch` を差し替える）:
+- [X] T008 [P] Gemini の呼び出しの単体テスト `test/oji-gemini-client.test.ts`（contracts/gemini.md の 1・4、S-07。`app/lib/oji/gemini-client.server.ts` の `callGemini(input, config)`。`fetch` を差し替える）:
   - 送り先が `https://generativelanguage.googleapis.com/v1beta/models/<GEMINI_MODEL>:generateContent`、ヘッダーが `content-type` と `x-goog-api-key` の2つだけ（Cookie・Authorization が無い）、`signal` が付いている。
   - キーが無い・空 → 呼ばずに `resting`。429 → `resting`。打ち切り → `timeout`（`AbortSignal.timeout` は vitest の偽の時計で進まないので、差し替えた `fetch` が `DOMException` の `TimeoutError` で失敗する形で確かめ、`callGemini` はエラーの名前で `timeout` と分ける。8 秒の値は設定の定数として確かめる）。400・403・500・通信の失敗 → `failed`（結果に状態の番号だけを持つ）。200 で検査に合わない → `failed`。200 で通る → 成功と、`usageMetadata` の入力と出力（考えた分を含む）のトークンの数。
   - 構造化出力の項目名（`responseMimeType` と `responseJsonSchema` など）と、`thinkingConfig` の書き方を固定する（値は T015 で公式の API の参照の文書から確かめたもの）。
   - env の `GEMINI_API_KEY` は偽の値か無しに上書きする（共通の決まり）。
-- [ ] T009 [P] D1 の文の結合テスト `test/db/oji-consultations.test.ts`（data-model.md の 3、S-03、FR-015・FR-017・FR-017a・FR-021。`app/lib/oji/consultations.server.ts`。テストの D1 にマイグレーション 0003 まで当てる）:
+- [X] T009 [P] D1 の文の結合テスト `test/db/oji-consultations.test.ts`（data-model.md の 3、S-03、FR-015・FR-017・FR-017a・FR-021。`app/lib/oji/consultations.server.ts`。テストの D1 にマイグレーション 0003 まで当てる）:
   - 始める（3.1）: 1人の今日の数え 19 → 作れる、20 → `limited`（`counted = 0`）。サイトの今日の数え 499 → 作れる、500 → `limited`（ほかの人の行で数える）。前の日（`day_jst` が違う）の行は数えない。`limited` と `counted = 0` の行は数えない。
   - 上限で断った行は1人1日1行まで（2回目は行を作らず、今の行を読んで 429 にできる）。同じ `requestId` の2回目は行を作らず、AUTOINCREMENT の番号を進めない（2回目の後に別の `requestId` で作った行の番号が1つだけ進む）。ほかの人の同じ `requestId` は別の相談として作れる。
   - 載せている店があるか（3.1 の前の確かめ）: 載せている店が0件・全部が非表示・place_id が無い店だけのとき「無い」。
@@ -126,18 +126,19 @@ description: "Task list for F10 西成おぢに相談"
   - サイトの500回は、合成のユーザーを 25 人以上作り、`oji_consultations` に直接 INSERT して作る。
   - 毎回のテストの前に消すテーブルの並びに、`oji_recommendations`→`oji_consultation_turns`→`oji_consultations` を `users`・`izakayas` より前に足し、`sqlite_sequence` も消す（AUTOINCREMENT の確かめのため）。
   - 記録の列（FR-022、SC-006）: `PRAGMA table_info` で3つのテーブルの列を読み、メール・Google の ID・緯度経度・IP・セッション・Cookie に当たる列が無いこと。
-- [ ] T010 [P] ログの1行の単体テスト `test/oji-log.test.ts`（R-10。`app/lib/oji/oji-log.server.ts` の `ojiLogLine`）: 出す項目が `type: "oji"`・`step`・`result`・`geminiStatus`・`ms`・`inputTokens`・`outputTokens` だけで、ほかの項目を渡しても出さない。`result` は R-10 の一覧（`no_izakayas` を含む）だけ。
-- [ ] T011 [P] 設定の検査のテスト `test/node/wrangler-config.test.ts` に足す: `wrangler.jsonc` の最上位と `e2e`・`staging`・`production` の4か所の `vars` に `GEMINI_MODEL: "gemini-3.5-flash-lite"` があり、どこにも `GEMINI_API_KEY` の値が無いこと。
-- [ ] T012 [P] ビルドの検査のテスト `scripts/test/check-build-artifacts.test.ts` に足す（contracts/gemini.md の 5）: 差し替えの目印 `__oji_gemini_e2e_stub__` が、既定では見つかると失敗、`--expect-present` では無いと失敗。`build/client` の下に `generativelanguage.googleapis.com` か `GEMINI_API_KEY` があると、既定でも `--expect-present` でも失敗（`build/server` の下にあるのは良い）。目印の値が `app/lib/oji/gemini-client.e2e.server.ts` の値と文字のまま同じこと。`--expect-present`（E2E のビルド）では、`build/server` にも `generativelanguage.googleapis.com` が無いこと（本物の呼び出しのモジュールが入っていない証拠。入っていれば失敗）。
+- [X] T010 [P] ログの1行の単体テスト `test/oji-log.test.ts`（R-10。`app/lib/oji/oji-log.server.ts` の `ojiLogLine`）: 出す項目が `type: "oji"`・`step`・`result`・`geminiStatus`・`ms`・`inputTokens`・`outputTokens` だけで、ほかの項目を渡しても出さない。`result` は R-10 の一覧（`no_izakayas` を含む）だけ。
+- [X] T011 [P] 設定の検査のテスト `test/node/wrangler-config.test.ts` に足す: `wrangler.jsonc` の最上位と `e2e`・`staging`・`production` の4か所の `vars` に `GEMINI_MODEL: "gemini-3.5-flash-lite"` があり、どこにも `GEMINI_API_KEY` の値が無いこと。
+- [X] T012 [P] ビルドの検査のテスト `scripts/test/check-build-artifacts.test.ts` に足す（contracts/gemini.md の 5）: 差し替えの目印 `__oji_gemini_e2e_stub__` が、既定では見つかると失敗、`--expect-present` では無いと失敗。`build/client` の下に `generativelanguage.googleapis.com` か `GEMINI_API_KEY` があると、既定でも `--expect-present` でも失敗（`build/server` の下にあるのは良い）。目印の値が `app/lib/oji/gemini-client.e2e.server.ts` の値と文字のまま同じこと。`--expect-present`（E2E のビルド）では、`build/server` にも `generativelanguage.googleapis.com` が無いこと（本物の呼び出しのモジュールが入っていない証拠。入っていれば失敗）。
 
 ### 実装
 
-- [ ] T013 記録のテーブル（data-model.md の 1、S-04、FR-024）: `prisma/schema.prisma` に `OjiConsultation`・`OjiConsultationTurn`・`OjiRecommendation` と、`User`・`Izakaya` の対の関係を足す。`pnpm exec prisma migrate diff --from-schema <0002 の時点の schema> --to-schema prisma/schema.prisma --script` で `migrations/0003_oji_consult.sql` を作る（出力が空でないこと、`DROP TABLE` が無いこと、参照が `ON DELETE NO ACTION` だけであることを確かめる。CLAUDE.md）。`node scripts/check-migrations.ts` と `pnpm db:reset` が通ることを確かめる。
-- [ ] T014 [P] 日付・上限・本文: `app/lib/oji/day-jst.ts`（`dayJst`・`nextDayStartJst`）、`app/lib/oji/limits.ts`（`OJI_USER_DAILY_LIMIT = 20`・`OJI_SITE_DAILY_LIMIT = 500`・`OJI_QUESTION_COUNT = 3`）、`app/lib/oji/request.server.ts`（`readLimitedBody` と zod の `strict`）。T004・T005 が通ることを確かめる。
-- [ ] T015 [P] Gemini の答えの検査とプロンプトと呼び出し: `app/lib/oji/output.server.ts`、`app/lib/oji/prompt.server.ts`（`OjiPromptInput` の型をここで定め、`import voice from "./oji-voice.md?raw"` で口調を読む。vitest で `?raw` が読めなければ、止めて報告する）、`app/lib/oji/gemini-client.server.ts`（`GEMINI_MODEL`・`GEMINI_API_KEY` を設定として受ける）。構造化出力の項目名と、`maxOutputTokens` に考えた分が含まれるかを、Gemini API の公式の参照の文書で確かめ（確かめた日とページを research.md R-01 に1行足す）、含まれるなら上限を見込んで決め直す。あわせて、料金のページとモデルの廃止の予定のページで、`gemini-3.5-flash-lite` の単価と終了の予定が無いことをもう一度確かめる（FR-020a）。T006・T007・T008 が通ることを確かめる。
-- [ ] T016 [P] ログの1行 `app/lib/oji/oji-log.server.ts`（今のログの出し方〈`console.log` の JSON の1行〉に合わせる）。T010 が通ることを確かめる。
-- [ ] T017 D1 の文 `app/lib/oji/consultations.server.ts`（data-model.md の 3、FR-024。文は `env.DB.prepare` で作り、上限の数は `limits.ts` からバインドする。旅程表は `app/lib/plans.server.ts` の `ownPlanOptionsStatement` を使う）。T009 が通ることを確かめる。
+- [X] T013 記録のテーブル（data-model.md の 1、S-04、FR-024）: `prisma/schema.prisma` に `OjiConsultation`・`OjiConsultationTurn`・`OjiRecommendation` と、`User`・`Izakaya` の対の関係を足す。`pnpm exec prisma migrate diff --from-schema <0002 の時点の schema> --to-schema prisma/schema.prisma --script` で `migrations/0003_oji_consult.sql` を作る（出力が空でないこと、`DROP TABLE` が無いこと、参照が `ON DELETE NO ACTION` だけであることを確かめる。CLAUDE.md）。`node scripts/check-migrations.ts` と `pnpm db:reset` が通ることを確かめる。
+- [X] T014 [P] 日付・上限・本文: `app/lib/oji/day-jst.ts`（`dayJst`・`nextDayStartJst`）、`app/lib/oji/limits.ts`（`OJI_USER_DAILY_LIMIT = 20`・`OJI_SITE_DAILY_LIMIT = 500`・`OJI_QUESTION_COUNT = 3`）、`app/lib/oji/request.server.ts`（`readLimitedBody` と zod の `strict`）。T004・T005 が通ることを確かめる。
+- [X] T015 [P] Gemini の答えの検査とプロンプトと呼び出し: `app/lib/oji/output.server.ts`、`app/lib/oji/prompt.server.ts`（`OjiPromptInput` の型をここで定め、`import voice from "./oji-voice.md?raw"` で口調を読む。vitest で `?raw` が読めなければ、止めて報告する）、`app/lib/oji/gemini-client.server.ts`（`GEMINI_MODEL`・`GEMINI_API_KEY` を設定として受ける）。構造化出力の項目名と、`maxOutputTokens` に考えた分が含まれるかを、Gemini API の公式の参照の文書で確かめ（確かめた日とページを research.md R-01 に1行足す）、含まれるなら上限を見込んで決め直す。あわせて、料金のページとモデルの廃止の予定のページで、`gemini-3.5-flash-lite` の単価と終了の予定が無いことをもう一度確かめる（FR-020a）。T006・T007・T008 が通ることを確かめる。
+- [X] T016 [P] ログの1行 `app/lib/oji/oji-log.server.ts`（今のログの出し方〈`console.log` の JSON の1行〉に合わせる）。T010 が通ることを確かめる。
+- [X] T017 D1 の文 `app/lib/oji/consultations.server.ts`（data-model.md の 3、FR-024。文は `env.DB.prepare` で作り、上限の数は `limits.ts` からバインドする。旅程表は `app/lib/plans.server.ts` の `ownPlanOptionsStatement` を使う）。T009 が通ることを確かめる。
 - [ ] T018 設定と差し替え（FR-016・FR-027）: `workers/env.d.ts` に、`MapsSecretEnv` と同じ形の別の interface `GeminiSecretEnv`（`GEMINI_API_KEY?: string`。`GEMINI_MODEL` は vars なので `wrangler types` が型を作る。ここで宣言しない）、`wrangler.jsonc` の4か所の `vars` に `GEMINI_MODEL`（コメントに「キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる」）、`.dev.vars.example` に `GEMINI_API_KEY=` の行（値は空）、`app/lib/oji/gemini-client.e2e.server.ts`（目印の文字列と、data-model.md の 6 の決まった答え。`OjiPromptInput` の全部〈`locale`・`step`・`questionNo`・`turns` の答えの文・`izakayas`〉を見てよく、ほかは見ない。言語に合わせた答え、`recommend` では渡された店のうち番号の小さい2店、決まったトークンの数を返す。キーを確かめない〈e2e の vars にキーは無い〉。直前の答えが「失敗する」なら `failed`、「遅れる」なら待たずに `timeout`、「形が崩れる」なら検査に合わない答え）、`vite.config.ts` の E2E の別名（`~/lib/oji/gemini-client.server` → `.e2e.server.ts`。読み込みの書き方はこの1つだけ）、`scripts/check-build-artifacts.ts`（目印と、`build/client` の Gemini の参照）。T011・T012 が通り、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts` と `pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` が通ることを確かめる。
+  - 2026-12-16 の途中の記録: T018 のファイルは書き終えた。`pnpm build:e2e && node scripts/check-build-artifacts.ts --expect-present` だけが、差し替えのモジュールを import するルートがまだ無いので通らない（目印が E2E のビルドに入らない）。Phase 3 の T022 でルートができたら流し直し、通れば `[X]` にする。
 
 **Checkpoint**: 相談の決まり・Gemini の呼び出し・記録の文が、単体と D1 の結合テストで通る（画面と口はまだ無い）。
 

@@ -114,6 +114,7 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 - REST: `POST …/v1beta/models/<model>:generateContent`、ヘッダー `x-goog-api-key`。本文は `systemInstruction`・`contents`・`generationConfig`（`maxOutputTokens`、`thinkingConfig.thinkingLevel`）。
 - 構造化出力の項目名は文書によって違う（`responseMimeType` と `responseJsonSchema`／`responseFormat`）。実装のときに API の参照の文書で確かめ、単体テストで要求の形を固定する。使えるスキーマの言葉: `enum`・`minItems`・`maxItems`・`minimum`・`maximum`・`required`・`additionalProperties`（`maxLength` は確かめられなかったので、長さは R-06 の検査で守る）。
 - 出典: https://ai.google.dev/gemini-api/docs/generate-content/structured-output 、https://ai.google.dev/gemini-api/docs/generate-content/text-generation 、https://aistudio.google.com/docs/models/gemini-3.5-flash-lite 、https://aistudio.google.com/docs/whats-new-gemini-3.6
+- 2026-12-16 T015 で確かめた（https://ai.google.dev/gemini-api/docs/generate-content/structured-output 、https://ai.google.dev/gemini-api/docs/generate-content/thinking 、https://ai.google.dev/gemini-api/docs/deprecations 、https://ai.google.dev/gemini-api/docs/pricing 、https://aistudio.google.com/docs/models/gemini-3.5-flash-lite ）: REST の構造化出力は `generationConfig.responseFormat.text` の `mimeType: "APPLICATION_JSON"` と `schema`（`responseMimeType`・`responseJsonSchema` は SDK の例だけ）で、実装はこれに合わせた。`thinkingConfig.thinkingLevel` は `minimal`・`low`・`medium`・`high`。考えた分の料金は出力に足されると書いてあるが、`maxOutputTokens` に考えた分が含まれるかは書いていなかった（512・768 のまま）。廃止予定のページのテーブルには「No shutdown date announced」。料金のページに 3.5 Flash-Lite の値が無く、料金は確かめ直せなかった（この文書に既に書いてある値のまま）。
 
 ### R-02 質問の数の決め方（FR-003）
 

@@ -30,3 +30,14 @@ interface MapsSecretEnv {
   /** Maps JavaScript API と Places UI Kit に使うブラウザ用キー。secret が無い環境（手元で入れていないときなど）もあるので、読む側で確かめる */
   MAPS_BROWSER_KEY?: string;
 }
+
+/**
+ * Gemini の API キー（specs/010-oji-consult の research.md S-07、contracts/gemini.md の 1）。Workers の secret
+ * - モデルの名前の vars `GEMINI_MODEL` は wrangler.jsonc にあり、`wrangler types` が型を作るので、ここでは宣言しない（生成された型とぶつかる）
+ * - 手元は .dev.vars、staging と本番はマージの後に Nao が入れる。e2e の vars にも置かない（E2E のビルドは差し替えのモジュールで、キーを見ない）
+ * - ブラウザに渡さない。`VITE_` の変数に入れない
+ */
+interface GeminiSecretEnv {
+  /** Gemini API のキー。secret が無い環境（手元で入れていないときなど）もあるので、読む側で確かめる（無ければ「おぢは休み」） */
+  GEMINI_API_KEY?: string;
+}

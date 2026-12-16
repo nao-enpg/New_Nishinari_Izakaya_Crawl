@@ -1,0 +1,596 @@
+// 相談の記録の文の結合テスト（app/lib/oji/consultations.server.ts。specs/010-oji-consult の data-model.md の 3、research.md S-03・R-03・R-05、
+// FR-015・FR-017・FR-017a・FR-021・FR-022、tasks.md T009）。ローカルの D1（マイグレーション 0003 まで。合成データ。モックにしない）で確かめる。
+// 合成データは scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET（ユーザー 1〜3、載せている店・非表示の店・place_id の無い店）。
+// サイトの 500 回は、合成のユーザーを 25 人足し、oji_consultations に直接 INSERT して作る。
+import { env } from "cloudflare:workers";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+
+import { toDbDateTime } from "../../app/lib/db-datetime";
+import {
+  endConsultation,
+  hasListedIzakayas,
+  readConsultationTurns,
+  readRecommendSources,
+  recordAnswer,
+  recordRecommendations,
+  recordTurn,
+  startConsultation,
+} from "../../app/lib/oji/consultations.server";
+import { OJI_SITE_DAILY_LIMIT, OJI_USER_DAILY_LIMIT } from "../../app/lib/oji/limits";
+import { ownPlanOptionsStatement } from "../../app/lib/plans.server";
+import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+
+const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
+/** 日本時間 2026-12-16 の昼 */
+const NOW = new Date("2026-12-16T03:00:00.000Z");
+const DAY = "2026-12-16";
+const PREVIOUS_DAY = "2026-12-15";
+const USAGE = { inputTokens: 3000, outputTokens: 190 };
+
+const OJI_TABLES = ["oji_recommendations", "oji_consultation_turns", "oji_consultations"];
+const TABLES = [...OJI_TABLES, "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"];
+
+let uuidCounter = 0;
+/** 合成の requestId（UUID の形） */
+function newRequestId(): string {
+  uuidCounter += 1;
+  return `00000000-0000-4000-8000-${uuidCounter.toString(16).padStart(12, "0")}`;
+}
+
+beforeEach(async () => {
+  await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
+  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+});
+
+afterAll(async () => {
+  // ほかのファイルのテストが users・izakayas を消せるように、相談の行を残さない
+  await env.DB.batch(OJI_TABLES.map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
+});
+
+type ConsultationRow = {
+  id: number;
+  user_id: number;
+  request_id: string;
+  locale: string;
+  status: string;
+  counted: number;
+  day_jst: string;
+  gemini_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+};
+
+async function consultationRows(): Promise<ConsultationRow[]> {
+  return (
+    await env.DB.prepare(
+      `SELECT id, user_id, request_id, locale, status, counted, day_jst, gemini_calls, input_tokens, output_tokens FROM oji_consultations ORDER BY id`,
+    ).all<ConsultationRow>()
+  ).results;
+}
+
+async function count(table: string): Promise<number> {
+  return (await env.DB.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).first<{ n: number }>())!.n;
+}
+
+/** 合成のユーザーを足す（番号 from から n 人） */
+async function addUsers(from: number, n: number): Promise<number[]> {
+  const ids = Array.from({ length: n }, (_, i) => from + i);
+  await env.DB.batch(
+    ids.map((id) =>
+      env.DB.prepare(`INSERT INTO users (id, name, google_sub, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)`).bind(
+        id,
+        `合成ユーザー${id}`,
+        `synthetic-oji-user-${id}`,
+        toDbDateTime(SEED_TIME),
+      ),
+    ),
+  );
+  return ids;
+}
+
+/** 相談の行を直接入れる（数えの準備） */
+async function insertConsultations(
+  userId: number,
+  n: number,
+  options: { day?: string; status?: string; counted?: 0 | 1 } = {},
+): Promise<void> {
+  if (n === 0) return;
+  const statements = Array.from({ length: n }, () =>
+    env.DB.prepare(
+      `INSERT INTO oji_consultations (user_id, request_id, locale, status, counted, day_jst, gemini_calls, input_tokens, output_tokens, created_at, updated_at) ` +
+        `VALUES (?1, ?2, 'ja', ?3, ?4, ?5, 0, 0, 0, ?6, ?6)`,
+    ).bind(userId, newRequestId(), options.status ?? "recommended", options.counted ?? 1, options.day ?? DAY, toDbDateTime(NOW)),
+  );
+  // D1 の batch は大きすぎないように分ける
+  for (let i = 0; i < statements.length; i += 50) await env.DB.batch(statements.slice(i, i + 50));
+}
+
+async function start(userId: number, requestId = newRequestId(), locale: "ja" | "en" = "ja", now = NOW) {
+  return startConsultation(env.DB, { userId, requestId, locale, now });
+}
+
+/** 始めて、1問目を記録した相談を作る */
+async function startedWithFirstTurn(userId = 1): Promise<number> {
+  const result = await start(userId);
+  if (result.kind !== "started") throw new Error("始められなかった");
+  const ok = await recordTurn(env.DB, {
+    consultationId: result.consultationId,
+    userId,
+    turnNo: 1,
+    greeting: "やあ、おぢだヨ",
+    question: "何人で、呑むのカナ？",
+    choices: ["ひとり", "2〜3人", "4人以上"],
+    usage: USAGE,
+    now: NOW,
+  });
+  expect(ok).toBe(true);
+  return result.consultationId;
+}
+
+describe("定数", () => {
+  it("1人1日 20 回、サイト全体で1日 500 回", () => {
+    expect(OJI_USER_DAILY_LIMIT).toBe(20);
+    expect(OJI_SITE_DAILY_LIMIT).toBe(500);
+  });
+});
+
+describe("載せている店があるか（3.1 の前の確かめ）", () => {
+  it("合成データには載せている店がある", async () => {
+    expect(await hasListedIzakayas(env.DB)).toBe(true);
+  });
+
+  it("店が0件なら無い", async () => {
+    await env.DB.batch(["plan_items", "favorites", "izakaya_tags", "izakayas"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
+    expect(await hasListedIzakayas(env.DB)).toBe(false);
+  });
+
+  it("全部が非表示なら無い", async () => {
+    await env.DB.prepare(`UPDATE izakayas SET hidden = 1`).run();
+    expect(await hasListedIzakayas(env.DB)).toBe(false);
+  });
+
+  it("place_id が無い店だけなら無い", async () => {
+    await env.DB.prepare(`UPDATE izakayas SET place_id = NULL`).run();
+    expect(await hasListedIzakayas(env.DB)).toBe(false);
+  });
+});
+
+describe("始める（3.1。回数の確かめと作成）", () => {
+  it("作った行: in_progress・counted 1・日本時間の日付・Gemini の回数とトークンは 0", async () => {
+    const requestId = newRequestId();
+    const result = await start(1, requestId, "en");
+    expect(result.kind).toBe("started");
+    const rows = await consultationRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      user_id: 1,
+      request_id: requestId,
+      locale: "en",
+      status: "in_progress",
+      counted: 1,
+      day_jst: DAY,
+      gemini_calls: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+    if (result.kind === "started") expect(result.consultationId).toBe(rows[0]!.id);
+  });
+
+  it("日は日本時間で決まる（UTC 15:00 は次の日）", async () => {
+    await start(1, newRequestId(), "ja", new Date("2026-12-16T15:00:00.000Z"));
+    expect((await consultationRows())[0]!.day_jst).toBe("2026-12-17");
+  });
+
+  it("1人の今日の数え 19 → 作れる、20 → limited（counted = 0 の行を作る）、scope は user", async () => {
+    await insertConsultations(1, 19);
+    expect((await start(1)).kind).toBe("started");
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+    const limited = (await consultationRows()).filter((r) => r.status === "limited");
+    expect(limited).toHaveLength(1);
+    expect(limited[0]).toMatchObject({ user_id: 1, counted: 0, day_jst: DAY });
+  });
+
+  it("サイトの今日の数え 499 → 作れる、500 → limited（ほかの人の行で数える）、scope は site", async () => {
+    const users = await addUsers(101, 25);
+    for (const userId of users) await insertConsultations(userId, OJI_USER_DAILY_LIMIT);
+    // 500 行から1行を前の日に移して 499 にする
+    await env.DB.prepare(`UPDATE oji_consultations SET day_jst = ?1 WHERE id = (SELECT MIN(id) FROM oji_consultations)`).bind(PREVIOUS_DAY).run();
+    expect((await start(1)).kind).toBe("started");
+    expect(await start(2)).toEqual({ kind: "limited", scope: "site" });
+    expect((await consultationRows()).filter((r) => r.counted === 1 && r.day_jst === DAY)).toHaveLength(OJI_SITE_DAILY_LIMIT);
+  });
+
+  it("前の日（day_jst が違う）の行は数えない", async () => {
+    await insertConsultations(1, 30, { day: PREVIOUS_DAY });
+    expect((await start(1)).kind).toBe("started");
+  });
+
+  it("limited と counted = 0 の行は数えない", async () => {
+    await insertConsultations(1, 19);
+    await insertConsultations(1, 5, { status: "limited", counted: 0 });
+    expect((await start(1)).kind).toBe("started");
+  });
+
+  it("失敗・断った相談（counted = 1）は数えたまま", async () => {
+    await insertConsultations(1, 10, { status: "failed" });
+    await insertConsultations(1, 10, { status: "rejected" });
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+  });
+
+  it("上限で断った行は1人1日1行まで（2回目は行を作らず、limited を返す）", async () => {
+    await insertConsultations(1, 20);
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+    const before = await count("oji_consultations");
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+    expect(await count("oji_consultations")).toBe(before);
+  });
+
+  it("前の日に limited の行があっても、今日の limited の行は作る", async () => {
+    await insertConsultations(1, 1, { day: PREVIOUS_DAY, status: "limited", counted: 0 });
+    await insertConsultations(1, 20);
+    expect(await start(1)).toEqual({ kind: "limited", scope: "user" });
+    expect((await consultationRows()).filter((r) => r.status === "limited" && r.day_jst === DAY)).toHaveLength(1);
+  });
+
+  it("同じ requestId の2回目は行を作らず、AUTOINCREMENT の番号を進めない", async () => {
+    const requestId = newRequestId();
+    const first = await start(1, requestId);
+    expect(first.kind).toBe("started");
+    const second = await start(1, requestId);
+    expect(second).toMatchObject({ kind: "existing", status: "in_progress", firstTurn: null });
+    expect(await count("oji_consultations")).toBe(1);
+    const third = await start(1);
+    if (first.kind !== "started" || third.kind !== "started") throw new Error("始められなかった");
+    expect(third.consultationId).toBe(first.consultationId + 1);
+  });
+
+  it("同じ requestId の2回目は、1問目があればそれを返す（答え済みかも）", async () => {
+    const requestId = newRequestId();
+    const first = await start(1, requestId);
+    if (first.kind !== "started") throw new Error("始められなかった");
+    await recordTurn(env.DB, {
+      consultationId: first.consultationId,
+      userId: 1,
+      turnNo: 1,
+      greeting: "やあ",
+      question: "何人？",
+      choices: ["ひとり", "ふたり"],
+      usage: USAGE,
+      now: NOW,
+    });
+    expect(await start(1, requestId)).toEqual({
+      kind: "existing",
+      consultationId: first.consultationId,
+      status: "in_progress",
+      firstTurn: { greeting: "やあ", question: "何人？", choices: ["ひとり", "ふたり"], answered: false },
+    });
+    await recordAnswer(env.DB, { consultationId: first.consultationId, userId: 1, turnNo: 1, choice: 1, now: NOW });
+    expect(await start(1, requestId)).toMatchObject({ kind: "existing", firstTurn: { answered: true } });
+  });
+
+  it("同じ requestId の2回目は、状態をそのまま返す（failed・recommended）", async () => {
+    const requestId = newRequestId();
+    const first = await start(1, requestId);
+    if (first.kind !== "started") throw new Error("始められなかった");
+    await endConsultation(env.DB, { consultationId: first.consultationId, userId: 1, status: "failed", geminiCalls: 1, usage: USAGE, now: NOW });
+    expect(await start(1, requestId)).toMatchObject({ kind: "existing", status: "failed" });
+  });
+
+  it("同じ requestId の limited の行の2回目は limited（数え直さない）", async () => {
+    await insertConsultations(1, 20);
+    const requestId = newRequestId();
+    expect(await start(1, requestId)).toEqual({ kind: "limited", scope: "user" });
+    const before = await count("oji_consultations");
+    expect(await start(1, requestId)).toEqual({ kind: "limited", scope: "user" });
+    expect(await count("oji_consultations")).toBe(before);
+  });
+
+  it("ほかの人の同じ requestId は、別の相談として作れる", async () => {
+    const requestId = newRequestId();
+    expect((await start(1, requestId)).kind).toBe("started");
+    expect((await start(2, requestId)).kind).toBe("started");
+    expect((await consultationRows()).map((r) => [r.user_id, r.request_id])).toEqual([
+      [1, requestId],
+      [2, requestId],
+    ]);
+  });
+});
+
+describe("1問目・次の質問を記録する（3.2・3.4）", () => {
+  it("やりとりの行が入り、gemini_calls とトークンが足される", async () => {
+    const id = await startedWithFirstTurn(1);
+    const turn = await env.DB.prepare(`SELECT turn_no, greeting, question, choices_json, answer_index FROM oji_consultation_turns WHERE consultation_id = ?1`)
+      .bind(id)
+      .first();
+    expect(turn).toEqual({
+      turn_no: 1,
+      greeting: "やあ、おぢだヨ",
+      question: "何人で、呑むのカナ？",
+      choices_json: JSON.stringify(["ひとり", "2〜3人", "4人以上"]),
+      answer_index: null,
+    });
+    expect((await consultationRows())[0]).toMatchObject({ gemini_calls: 1, input_tokens: 3000, output_tokens: 190 });
+
+    await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 0, now: NOW });
+    expect(
+      await recordTurn(env.DB, {
+        consultationId: id,
+        userId: 1,
+        turnNo: 2,
+        greeting: null,
+        question: "お腹は？",
+        choices: ["がっつり", "少し"],
+        usage: { inputTokens: 100, outputTokens: 10 },
+        now: NOW,
+      }),
+    ).toBe(true);
+    expect((await consultationRows())[0]).toMatchObject({ gemini_calls: 2, input_tokens: 3100, output_tokens: 200 });
+    expect(await count("oji_consultation_turns")).toBe(2);
+  });
+
+  it("ほかの人の相談には、やりとりの行も数えの更新も入らない", async () => {
+    const result = await start(1);
+    if (result.kind !== "started") throw new Error("始められなかった");
+    const ok = await recordTurn(env.DB, {
+      consultationId: result.consultationId,
+      userId: 2,
+      turnNo: 1,
+      greeting: "やあ",
+      question: "何人？",
+      choices: ["a", "b"],
+      usage: USAGE,
+      now: NOW,
+    });
+    expect(ok).toBe(false);
+    expect(await count("oji_consultation_turns")).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ gemini_calls: 0, input_tokens: 0, output_tokens: 0 });
+  });
+
+  it("in_progress でない相談には、やりとりの行も数えの更新も入らない", async () => {
+    const result = await start(1);
+    if (result.kind !== "started") throw new Error("始められなかった");
+    await endConsultation(env.DB, { consultationId: result.consultationId, userId: 1, status: "failed", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
+    const ok = await recordTurn(env.DB, {
+      consultationId: result.consultationId,
+      userId: 1,
+      turnNo: 1,
+      greeting: "やあ",
+      question: "何人？",
+      choices: ["a", "b"],
+      usage: USAGE,
+      now: NOW,
+    });
+    expect(ok).toBe(false);
+    expect(await count("oji_consultation_turns")).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 0, input_tokens: 0 });
+  });
+});
+
+describe("答えを記録する（3.3）", () => {
+  it("その人の相談のやりとりと状態を読む（選択肢は配列で）", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await readConsultationTurns(env.DB, id, 1)).toEqual({
+      status: "in_progress",
+      locale: "ja",
+      geminiCalls: 1,
+      turns: [{ turnNo: 1, question: "何人で、呑むのカナ？", choices: ["ひとり", "2〜3人", "4人以上"], answerIndex: null }],
+    });
+  });
+
+  it("ほかの人の相談・無い相談は読めない（null）", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await readConsultationTurns(env.DB, id, 2)).toBeNull();
+    expect(await readConsultationTurns(env.DB, id + 100, 1)).toBeNull();
+  });
+
+  it("終わった相談も読める（状態で 409 を分けるため）", async () => {
+    const id = await startedWithFirstTurn(1);
+    await endConsultation(env.DB, { consultationId: id, userId: 1, status: "rejected", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
+    expect(await readConsultationTurns(env.DB, id, 1)).toMatchObject({ status: "rejected" });
+  });
+
+  it("答えを書き、同じ答えの2回目は変わった行が 0（false）", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 2, now: NOW })).toBe(true);
+    expect(await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 2, now: NOW })).toBe(false);
+    expect(await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 0, now: NOW })).toBe(false);
+    const turn = await env.DB.prepare(`SELECT answer_index, answered_at FROM oji_consultation_turns WHERE consultation_id = ?1`).bind(id).first();
+    expect(turn).toEqual({ answer_index: 2, answered_at: toDbDateTime(NOW) });
+  });
+
+  it("ほかの人の相談・in_progress でない相談の答えは書かない", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await recordAnswer(env.DB, { consultationId: id, userId: 2, turnNo: 1, choice: 0, now: NOW })).toBe(false);
+    await endConsultation(env.DB, { consultationId: id, userId: 1, status: "failed", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
+    expect(await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 0, now: NOW })).toBe(false);
+    expect((await env.DB.prepare(`SELECT answer_index FROM oji_consultation_turns`).first<{ answer_index: number | null }>())!.answer_index).toBeNull();
+  });
+});
+
+describe("おすすめ（3.5・3.7）", () => {
+  it("店の一覧は、載せている店だけ（番号・店名・紹介文・タグの名前）。旅程表は ownPlanOptionsStatement と同じ並び", async () => {
+    const sources = await readRecommendSources(env.DB, 1);
+    const listed = (
+      await env.DB.prepare(`SELECT id, name, description FROM izakayas WHERE hidden = 0 AND place_id IS NOT NULL ORDER BY sort_order, id`).all<{
+        id: number;
+        name: string;
+        description: string | null;
+      }>()
+    ).results;
+    expect(sources.izakayas.map((s) => s.id)).toEqual(listed.map((s) => s.id));
+    expect(sources.izakayas.map((s) => s.name)).toEqual(listed.map((s) => s.name));
+    // 非表示（8）と place_id の無い店（7）は入らない
+    expect(sources.izakayas.map((s) => s.id)).not.toContain(7);
+    expect(sources.izakayas.map((s) => s.id)).not.toContain(8);
+    // 紹介文は NULL を空の文字にする
+    expect(sources.izakayas.find((s) => s.id === 2)!.description).toBe("");
+    // タグの名前（表示順）
+    expect(sources.izakayas.find((s) => s.id === 4)!.tags).toEqual(["朝から", "カラオケ", "ホルモン"]);
+    expect(sources.izakayas.find((s) => s.id === 1)!.tags).toEqual(["立ち飲み", "安い"]);
+
+    const plans = (await ownPlanOptionsStatement(env.DB, 1).all<{ id: number; name: string | null }>()).results;
+    expect(sources.plans).toEqual(plans.map((p) => ({ id: p.id, name: p.name })));
+    expect(sources.plans.length).toBeGreaterThan(0);
+  });
+
+  it("旅程表はその人の分だけ（0 件もある）", async () => {
+    expect((await readRecommendSources(env.DB, 3)).plans).toEqual([]);
+    const user2 = await readRecommendSources(env.DB, 2);
+    const own = (await env.DB.prepare(`SELECT id FROM plans WHERE user_id = 2`).all<{ id: number }>()).results.map((r) => r.id);
+    expect(user2.plans.map((p) => p.id).sort()).toEqual(own.sort());
+  });
+
+  it("すすめた店の行と recommended への更新（gemini_calls とトークンも足す）", async () => {
+    const id = await startedWithFirstTurn(1);
+    const ok = await recordRecommendations(env.DB, {
+      consultationId: id,
+      userId: 1,
+      picks: [
+        { izakayaId: 4, reason: "朝から、呑めるヨ" },
+        { izakayaId: 1, reason: "安いヨ" },
+      ],
+      usage: { inputTokens: 12000, outputTokens: 400 },
+      now: NOW,
+    });
+    expect(ok).toBe(true);
+    const rows = (
+      await env.DB.prepare(`SELECT consultation_id, izakaya_id, position, reason FROM oji_recommendations ORDER BY position`).all()
+    ).results;
+    expect(rows).toEqual([
+      { consultation_id: id, izakaya_id: 4, position: 0, reason: "朝から、呑めるヨ" },
+      { consultation_id: id, izakaya_id: 1, position: 1, reason: "安いヨ" },
+    ]);
+    expect((await consultationRows())[0]).toMatchObject({ status: "recommended", gemini_calls: 2, input_tokens: 15000, output_tokens: 590 });
+  });
+
+  it("ほかの人の相談・in_progress でない相談には、すすめた店も更新も入らない", async () => {
+    const id = await startedWithFirstTurn(1);
+    const pick = { consultationId: id, picks: [{ izakayaId: 1, reason: "安いヨ" }], usage: USAGE, now: NOW };
+    expect(await recordRecommendations(env.DB, { ...pick, userId: 2 })).toBe(false);
+    expect(await count("oji_recommendations")).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "in_progress", gemini_calls: 1 });
+
+    await endConsultation(env.DB, { consultationId: id, userId: 1, status: "failed", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
+    expect(await recordRecommendations(env.DB, { ...pick, userId: 1 })).toBe(false);
+    expect(await count("oji_recommendations")).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 1 });
+  });
+});
+
+describe("失敗・断り（3.6）", () => {
+  it("failed・rejected に変え、Gemini の回数とトークンを足す", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await endConsultation(env.DB, { consultationId: id, userId: 1, status: "failed", geminiCalls: 1, usage: { inputTokens: 50, outputTokens: 5 }, now: NOW })).toBe(true);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 2, input_tokens: 3050, output_tokens: 195 });
+
+    const other = await startedWithFirstTurn(1);
+    expect(await endConsultation(env.DB, { consultationId: other, userId: 1, status: "rejected", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW })).toBe(true);
+    expect((await consultationRows())[1]).toMatchObject({ status: "rejected", gemini_calls: 1 });
+  });
+
+  it("in_progress でない相談・ほかの人の相談は変えない", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await endConsultation(env.DB, { consultationId: id, userId: 2, status: "failed", geminiCalls: 1, usage: USAGE, now: NOW })).toBe(false);
+    expect((await consultationRows())[0]).toMatchObject({ status: "in_progress", gemini_calls: 1 });
+    await endConsultation(env.DB, { consultationId: id, userId: 1, status: "rejected", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
+    expect(await endConsultation(env.DB, { consultationId: id, userId: 1, status: "failed", geminiCalls: 1, usage: USAGE, now: NOW })).toBe(false);
+    expect((await consultationRows())[0]).toMatchObject({ status: "rejected", gemini_calls: 1 });
+  });
+});
+
+describe("batch の原子性（3.8）", () => {
+  // テストの中だけで作る一時的なトリガー。相談の行の UPDATE（batch の2つ目以降の文）を失敗させる
+  const TRIGGER = `CREATE TRIGGER oji_consultations_batch_test BEFORE UPDATE ON oji_consultations BEGIN SELECT RAISE(ABORT, 'synthetic oji batch failure'); END`;
+  const dropTrigger = () => env.DB.prepare(`DROP TRIGGER IF EXISTS oji_consultations_batch_test`).run();
+
+  it("1問目（3.2）: 2つ目の文が失敗したら、やりとりの行が残らない", async () => {
+    const result = await start(1);
+    if (result.kind !== "started") throw new Error("始められなかった");
+    await env.DB.prepare(TRIGGER).run();
+    try {
+      await expect(
+        recordTurn(env.DB, {
+          consultationId: result.consultationId,
+          userId: 1,
+          turnNo: 1,
+          greeting: "やあ",
+          question: "何人？",
+          choices: ["a", "b"],
+          usage: USAGE,
+          now: NOW,
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await dropTrigger();
+    }
+    expect(await count("oji_consultation_turns")).toBe(0);
+  });
+
+  it("次の質問（3.4）: 2つ目の文が失敗したら、やりとりの行が残らない", async () => {
+    const id = await startedWithFirstTurn(1);
+    await recordAnswer(env.DB, { consultationId: id, userId: 1, turnNo: 1, choice: 0, now: NOW });
+    await env.DB.prepare(TRIGGER).run();
+    try {
+      await expect(
+        recordTurn(env.DB, { consultationId: id, userId: 1, turnNo: 2, greeting: null, question: "お腹は？", choices: ["a", "b"], usage: USAGE, now: NOW }),
+      ).rejects.toThrow();
+    } finally {
+      await dropTrigger();
+    }
+    expect(await count("oji_consultation_turns")).toBe(1);
+  });
+
+  it("おすすめ（3.5）: 状態の更新が失敗したら、すすめた店の行が残らない", async () => {
+    const id = await startedWithFirstTurn(1);
+    await env.DB.prepare(TRIGGER).run();
+    try {
+      await expect(
+        recordRecommendations(env.DB, {
+          consultationId: id,
+          userId: 1,
+          picks: [
+            { izakayaId: 1, reason: "a" },
+            { izakayaId: 4, reason: "b" },
+          ],
+          usage: USAGE,
+          now: NOW,
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await dropTrigger();
+    }
+    expect(await count("oji_recommendations")).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "in_progress" });
+  });
+});
+
+describe("記録の列（FR-022、SC-006）", () => {
+  it.each(OJI_TABLES)("%s に、メール・Google の ID・緯度経度・IP・セッション・Cookie に当たる列が無い", async (table) => {
+    const columns = (await env.DB.prepare(`SELECT name FROM pragma_table_info(?1)`).bind(table).all<{ name: string }>()).results.map((c) => c.name);
+    expect(columns.length).toBeGreaterThan(0);
+    for (const column of columns) {
+      expect(column).not.toMatch(/mail|google|sub|lat|lng|lon|location|ip|session|cookie|token_value|id_token/i);
+    }
+  });
+
+  it("相談の列は data-model.md の 1 のとおり", async () => {
+    const columns = (await env.DB.prepare(`SELECT name FROM pragma_table_info('oji_consultations') ORDER BY cid`).all<{ name: string }>()).results.map(
+      (c) => c.name,
+    );
+    expect(columns).toEqual([
+      "id",
+      "user_id",
+      "request_id",
+      "locale",
+      "status",
+      "counted",
+      "day_jst",
+      "gemini_calls",
+      "input_tokens",
+      "output_tokens",
+      "created_at",
+      "updated_at",
+    ]);
+  });
+});

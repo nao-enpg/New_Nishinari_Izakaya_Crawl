@@ -147,6 +147,24 @@ describe("Maps の設定（vars と secret の置き場）", () => {
   });
 });
 
+// Gemini の設定の置き場（specs/010-oji-consult の research.md S-07、tasks.md T011・T018）。
+// - モデルの名前 GEMINI_MODEL は秘密ではないので vars に置く。vars は環境に引き継がれないので、4か所すべてに書く
+// - API キー GEMINI_API_KEY は Workers の secret（手元は .dev.vars、staging と本番はマージの後に Nao が入れる）。wrangler.jsonc のどこにも書かない
+describe("Gemini の設定（vars と secret の置き場）", () => {
+  it.each(ENVIRONMENTS)("%s の vars の GEMINI_MODEL は gemini-3.5-flash-lite", (name) => {
+    expect(envConfig(name).vars?.GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
+  });
+
+  it.each(ENVIRONMENTS)("%s の vars に GEMINI_API_KEY は無い（secret）", (name) => {
+    expect(envConfig(name).vars ?? {}).not.toHaveProperty("GEMINI_API_KEY");
+  });
+
+  it("wrangler.jsonc のどこにも、GEMINI_API_KEY の値が無い（名前を書くのはコメントだけ）", () => {
+    const text = readFileSync(`${ROOT}wrangler.jsonc`, "utf8");
+    expect(text).not.toMatch(/"GEMINI_API_KEY"\s*:/);
+  });
+});
+
 describe("scripts/deploy.sh", () => {
   const script = readFileSync(`${ROOT}scripts/deploy.sh`, "utf8");
 
