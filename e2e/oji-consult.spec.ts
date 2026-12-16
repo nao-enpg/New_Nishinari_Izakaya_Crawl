@@ -1,6 +1,7 @@
 // 西成おぢに相談（specs/010-oji-consult の spec.md の US1 の受け入れの場面 1〜6、FR-001〜FR-005・FR-027、SC-001・SC-002、
 // contracts/screens.md の 1・2、tasks.md T021）。US2（おすすめから詳細と旅程表へ。FR-009〜FR-011、contracts/http.md の 4、tasks.md T027）と、
-// US3（一時的なやりとり。FR-012・FR-013、data-model.md の 5、tasks.md T030）も、ここに足す。
+// US3（一時的なやりとり。FR-012・FR-013、data-model.md の 5、tasks.md T030）と、US4（守り。FR-014・FR-015・FR-019、
+// contracts/http.md の 1、contracts/screens.md の 2、data-model.md の 6、tasks.md T032）も、ここに足す。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替えの Gemini（app/lib/oji/gemini-client.e2e.server.ts。外に通信しない）だけを使う
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - Gemini を呼ぶのはサーバーなので、ブラウザの要求の差し替えでは止められない。本物を呼ばないことはビルドの検査（scripts/check-build-artifacts.ts の
@@ -12,15 +13,17 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS } from "./helpers/action-notice";
 import { createPlan } from "./helpers/error-notices";
-import { waitForHydration } from "./helpers/login";
+import { loginPageButton, mainNav, navMypageLink, NAV_TEXTS, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import {
   chooseOjiAnswer,
   closeOjiSheet,
   consultUntilRecommended,
+  countOjiRequests,
   loginAsNewPerson,
   OJI_STUB,
   OJI_TEXTS,
   ojiButton,
+  ojiRetryAtText,
   ojiSheet,
   openOjiSheet,
   readOjiRecommendations,
@@ -442,5 +445,181 @@ test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
     const reopened = await openOjiSheet(page, "en");
     await expectFreshConsultation(reopened, "en");
     expectDistinctRequestIds(startIds(), 2);
+  });
+});
+
+// ---- US4: 回数の上限などでおぢを守る（場面 1〜4、FR-014・FR-015・FR-019、SC-004、contracts/http.md の 1） -------------------------
+
+/** 別のタブ（同じ Cookie）で、マイページの最後のボタンからログアウトする */
+async function logoutInAnotherTab(page: Page, locale: Locale): Promise<void> {
+  const other = await page.context().newPage();
+  await other.goto(`/profile?locale=${locale}`);
+  await waitForHydration(other);
+  await other.getByRole("main").getByRole("button", { name: NAV_TEXTS[locale].logout, exact: true }).click();
+  await expect(other).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+  await other.close();
+}
+
+/** シートの中のログインの案内（文と、ログインの画面へのリンク）。リンクの戻り先は今の画面 */
+async function expectLoginGuide(sheet: Locator, locale: Locale, returnTo: string): Promise<Locator> {
+  await expect(sheet.getByText(OJI_TEXTS[locale].loginRequired, { exact: true })).toBeVisible();
+  const link = sheet.getByRole("link", { name: OJI_TEXTS[locale].login, exact: true });
+  await expect(link).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(returnTo)}`);
+  // 選択肢・おすすめ・「もう一度相談する」は無い
+  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true })).toHaveCount(0);
+  return link;
+}
+
+/** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
+async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+  return page.evaluate(
+    async ({ path, body }) => {
+      const response = await fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+    },
+    { path, body },
+  );
+}
+
+test.describe("ログインしていない人（US4、FR-014）", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: ボタンを押すと、シートにログインの案内が出て、口への要求が出ない。リンクからログインすると元の画面へ戻る`, async ({ page }, testInfo) => {
+      const ojiRequests = countOjiRequests(page);
+      await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のおぢの相談者" });
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+
+      await ojiButton(page, locale).click();
+      const sheet = ojiSheet(page, locale);
+      await expect(sheet).toBeVisible();
+      const link = await expectLoginGuide(sheet, locale, `/izakayas?locale=${locale}`);
+      expect(ojiRequests()).toBe(0);
+
+      // リンクからログインすると、元の画面（居酒屋一覧）へ戻り、相談できる
+      await link.click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas?locale=${locale}`);
+      await waitForHydration(page);
+      await loginPageButton(page, locale).click();
+      await expect(navMypageLink(page, locale)).toBeVisible();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("locale") === locale);
+      expect(ojiRequests()).toBe(0);
+      await openOjiSheet(page, locale);
+    });
+  }
+
+  test("相談の途中に、別のタブでログアウトしてから答えると、シートがログインの案内に替わる（contracts/http.md の 1 の 401）", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    const sheet = await openOjiSheet(page, "ja");
+    await logoutInAnotherTab(page, "ja");
+
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/oji/answers" && r.request().method() === "POST");
+    await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
+    expect((await answered).status()).toBe(401);
+    await expectLoginGuide(sheet, "ja", "/?locale=ja");
+    await expect(sheet.getByRole("alert")).toHaveCount(0);
+  });
+});
+
+test.describe("1人1日の上限（US4 の場面 1、FR-015、data-model.md の 6）", () => {
+  test("20 回始めた人がボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い", async ({ page }, testInfo) => {
+    const geminiRequests = countGeminiRequests(page);
+    // 上限の確かめだけに使う合成の新しい人
+    await loginAsNewPerson(page, testInfo, "ja");
+    for (let i = 0; i < 20; i += 1) {
+      const { status } = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
+      expect(status, `${i + 1} 回目`).toBe(200);
+    }
+
+    const limited = page.waitForResponse((r) => new URL(r.url()).pathname === "/oji/consultations" && r.request().method() === "POST");
+    await ojiButton(page, "ja").click();
+    const response = await limited;
+    expect(response.status()).toBe(429);
+    const body = (await response.json()) as { error?: unknown; scope?: unknown; retryAt?: unknown };
+    expect(body).toMatchObject({ error: "limited", scope: "user" });
+    expect(typeof body.retryAt).toBe("string");
+
+    const sheet = ojiSheet(page, "ja");
+    const alert = sheet.getByRole("alert");
+    await expect(alert).toContainText(OJI_TEXTS.ja.limitedUser);
+    await expect(alert).toContainText(ojiRetryAtText(body.retryAt as string, "ja"));
+    await expect(sheet.getByRole("button", { name: OJI_TEXTS.ja.retry, exact: true })).toHaveCount(0);
+    await expect(sheet.getByText(OJI_STUB.ja.questions[0], { exact: true })).toHaveCount(0);
+
+    // シートを閉じれば、ナビと後ろの画面が使える
+    await sheet.getByRole("button", { name: OJI_TEXTS.ja.close, exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await mainNav(page, "ja").getByRole("link", { name: NAV_TEXTS.ja.search, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+    await expect(page.getByRole("main")).toBeVisible();
+    expect(geminiRequests()).toBe(0);
+  });
+});
+
+test.describe("Gemini の失敗・時間切れ・形の崩れ（US4 の場面 3、FR-019、SC-004）", () => {
+  const CASES = [
+    { choice: "失敗する", text: OJI_TEXTS.ja.failed, label: "失敗" },
+    { choice: "遅れる", text: OJI_TEXTS.ja.timeout, label: "時間切れ" },
+    { choice: "形が崩れる", text: OJI_TEXTS.ja.failed, label: "失敗" },
+  ] as const;
+
+  for (const { choice, text, label } of CASES) {
+    test(`1問目で「${choice}」を選ぶと、${label}の知らせと「もう一度相談する」が出る。押すと新しい相談、閉じればナビと後ろの画面が使える`, async ({ page }, testInfo) => {
+      const startIds = recordOjiStartRequests(page);
+      await loginAsNewPerson(page, testInfo, "ja");
+      const sheet = await openOjiSheet(page, "ja");
+      await chooseOjiAnswer(sheet, choice);
+
+      await expect(sheet.getByRole("alert")).toHaveText(text);
+      const retry = sheet.getByRole("button", { name: OJI_TEXTS.ja.retry, exact: true });
+      await expect(retry).toBeVisible();
+
+      // 「もう一度相談する」で、新しい相談（新しい requestId）が始まる（FR-013）
+      await retry.click();
+      await expectFreshConsultation(sheet, "ja");
+      await expect(sheet.getByRole("alert")).toHaveCount(0);
+      expectDistinctRequestIds(startIds(), 2);
+
+      await sheet.getByRole("button", { name: OJI_TEXTS.ja.close, exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await mainNav(page, "ja").getByRole("link", { name: NAV_TEXTS.ja.plans, exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/plans");
+      await expect(page.getByRole("main")).toBeVisible();
+    });
+  }
+
+  test("英語の画面でも、失敗の知らせが英語で出る", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "en");
+    const sheet = await openOjiSheet(page, "en");
+    await chooseOjiAnswer(sheet, "Delay");
+    await expect(sheet.getByRole("alert")).toHaveText(OJI_TEXTS.en.timeout);
+    await expect(sheet.getByRole("button", { name: OJI_TEXTS.en.retry, exact: true })).toBeVisible();
+  });
+});
+
+test.describe("選択肢に無い答え（US4 の場面 4、FR-017a）", () => {
+  test("受けた選択肢の数を超える choice を送ると 400 rejected、その後の答えは 409", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    const start = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
+    expect(start.status).toBe(200);
+    const consultationId = start.json.consultationId as number;
+
+    const second = await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: 0 });
+    expect(second.status).toBe(200);
+    expect(second.json).toMatchObject({ ok: true, kind: "question", turn: 2 });
+    const choices = second.json.choices as string[];
+    expect(choices).toHaveLength(OJI_STUB.ja.choices[1].length);
+
+    // 2問目の選択肢は3つ（0〜2）。3 は選択肢に無い
+    const rejected = await postOji(page, "/oji/answers", { consultationId, turn: 2, choice: choices.length });
+    expect(rejected).toEqual({ status: 400, json: { ok: false, error: "rejected" } });
+
+    const after = await postOji(page, "/oji/answers", { consultationId, turn: 2, choice: 0 });
+    expect(after).toEqual({ status: 409, json: { ok: false, error: "conflict" } });
   });
 });

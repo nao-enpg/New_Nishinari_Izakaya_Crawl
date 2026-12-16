@@ -22,8 +22,14 @@ export const OJI_TEXTS: Record<
     /** 旅程表が無い人への案内の文と、旅程表を作る画面へのリンク（F5 の plans.index.create_plan。US2） */
     noPlans: string;
     createPlan: string;
-    /** おすすめの後の「もう一度相談する」（US3。FR-013） */
+    /** おすすめの後と失敗の知らせの「もう一度相談する」（US3・US4。FR-013・FR-019） */
     retry: string;
+    /** 未ログイン・ログイン切れのときの案内の文と、ログインの画面へのリンク（F9 のナビと同じ nav.login。US4。FR-014） */
+    loginRequired: string;
+    login: string;
+    /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈20〉を埋めたもの） */
+    limitedUser: string;
+    timeout: string;
   }
 > = {
   ja: {
@@ -32,11 +38,15 @@ export const OJI_TEXTS: Record<
     close: "閉じる",
     thinking: "おぢが考え中…",
     recommended: "おぢのおすすめ",
-    failed: "おぢがうまく答えられませんでした。閉じてから、もう一度相談してください。",
+    failed: "おぢがうまく答えられませんでした。もう一度相談してください。",
     showDetail: "詳細を見る",
     noPlans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
     createPlan: "旅程表を作成",
     retry: "もう一度相談する",
+    loginRequired: "ログインすると、おぢに相談できます。",
+    login: "ログイン",
+    limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日20回までです。",
+    timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
   },
   en: {
     button: "Ask Nishinari Oji",
@@ -44,11 +54,15 @@ export const OJI_TEXTS: Record<
     close: "Close",
     thinking: "Oji is thinking…",
     recommended: "Oji's picks",
-    failed: "Oji couldn't answer. Close this and try again.",
+    failed: "Oji couldn't answer. Please ask again.",
     showDetail: "See details",
     noPlans: "Create an itinerary to add these picks to it.",
     createPlan: "Create Itinerary",
     retry: "Ask again",
+    loginRequired: "Log in to ask Oji.",
+    login: "Log in",
+    limitedUser: "Oji's done for today. You can ask up to 20 times a day.",
+    timeout: "Oji took too long to answer. Please ask again.",
   },
 };
 
@@ -169,4 +183,27 @@ export function recordOjiStartRequests(page: Page): () => string[] {
     ids.push(typeof body === "object" && body !== null && "requestId" in body && typeof body.requestId === "string" ? body.requestId : "");
   });
   return () => [...ids];
+}
+
+/**
+ * 上限の知らせの「いつからまた使えるか」の文（辞書 oji.sheet.retry_at と oji.sheet.retry_time の案。US4。FR-015）。
+ * retryAt（429 の本文。ISO 8601）を日本時間（UTC+9。夏時間なし）で出す。変わったら、ここを合わせる
+ */
+export function ojiRetryAtText(retryAt: string, locale: Locale): string {
+  const jst = new Date(new Date(retryAt).getTime() + 9 * 60 * 60 * 1000);
+  const month = jst.getUTCMonth() + 1;
+  const day = jst.getUTCDate();
+  const time = `${jst.getUTCHours()}:${String(jst.getUTCMinutes()).padStart(2, "0")}`;
+  if (locale === "ja") return `${month}月${day}日 ${time}（日本時間）から、また相談できます。`;
+  const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short" }).format(jst);
+  return `You can ask again from ${monthName} ${day}, ${time} (Japan time).`;
+}
+
+/** 相談の口（/oji/ で始まる道）へ出た要求の数を数える（US4。未ログインでは口を呼ばない。FR-014） */
+export function countOjiRequests(page: Page): () => number {
+  let count = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/oji/")) count += 1;
+  });
+  return () => count;
 }

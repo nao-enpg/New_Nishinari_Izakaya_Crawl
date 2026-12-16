@@ -7,23 +7,32 @@
 // - おすすめから「詳細を見る」（シートを閉じて店の詳細へ）と「旅程表に追加」（F5 の部品と口をそのまま使う）（US2。tasks.md T029）
 // - おぢの文（あいさつ・質問・選択肢・理由）は文字としてだけ出す（React が逃がす。dangerouslySetInnerHTML を使わない。R-06）
 // - 考え中は role="status" の欄（いつも置き、考え中のときだけ文を入れる。読み上げに伝わる）。絵の動きは motion-reduce で止める
-// - 応答の error と通信の失敗（fetch が投げた・JSON でない応答）は error の状態にする。理由ごとの文言とログインの案内は US4（tasks.md T034）で足し、
-//   ここでは失敗の1文だけを出す
-// - 状態ごとの中身は、export する部品（OjiQuestionView・OjiRecommendedView・OjiErrorView）に分ける（Radix の Sheet は portal なので、
-//   サーバーの描画の部品のテストでは中身が出ないため。data-model.md の 5）
+// - 守り（US4。FR-014・FR-015・FR-019、contracts/http.md の 1、research.md R-07・R-12、tasks.md T034）:
+//   - ログインしていない（root の loader の isLoggedIn）ときは、開いても口を呼ばずに login_required（ログインの案内）にする。
+//     相談の途中で 401 が返ったときも login_required に替える。案内のリンクの戻り先は F9 のナビの「ログイン」と同じ（navItems() の account の href）
+//   - 応答の error ごとの知らせ（ojiFailureState。limited は scope で limited_user／limited_site、resting・no_izakayas・timeout・failed、
+//     ほかの 4xx・5xx は failed、fetch が投げた・JSON でない応答は network）。知らせは role="alert"（F7 の帯と同じ読み上げ・色と印）。
+//     上限では、いつからまた使えるか（retryAt）を日本時間で出す。「もう一度相談する」は timeout・failed・network だけに出す
+//   - ログインの案内・知らせに、ユーザーの番号などの値を出さない（出すのは辞書の文と retryAt の時刻だけ）
+// - 状態ごとの中身は、export する部品（OjiQuestionView・OjiRecommendedView・OjiErrorView・OjiLoginRequiredView）に分ける（Radix の Sheet は
+//   portal なので、サーバーの描画の部品のテストでは中身が出ないため。data-model.md の 5）
 // - 相談は一時的なやりとり（US3。FR-012・FR-013、tasks.md T031）: 閉じたら closed に戻し、requestId を捨てる（届いた応答も捨てる）。
 //   開くたびと「もう一度相談する」で新しい requestId を作る（beginOjiSession・discardOjiSession）。画面の移動（pathname と search の変化。
 //   言語の切り替えを含む）で閉じるのは、開け閉めを持つ oji-button.tsx が ojiLocationKey の変化で行う。送っている間は「もう一度相談する」も押せない
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useLocation, useRouteLoaderData } from "react-router";
 
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
+import { FLASH_STYLES } from "~/components/flash-message";
 import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
-import { useLocale, useT, type Messages } from "~/i18n";
+import { useLocale, useT, type Locale, type Messages } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
-import { OJI_QUESTION_COUNT } from "~/lib/oji/limits";
+import { navItems } from "~/lib/nav-items";
+import { OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
 import { cn } from "~/lib/utils";
+import type { loader as rootLoader } from "~/root";
 
 /** シートの状態（data-model.md の 5。保存しない） */
 export type OjiSheetState =
@@ -53,10 +62,11 @@ type ErrorState = Extract<OjiSheetState, { kind: "error" }>;
 /** ブラウザの待ちの上限（ミリ秒。contracts/http.md の 4） */
 const REQUEST_TIMEOUT_MS = 15_000;
 
-type PostResult = { kind: "response"; status: number; body: unknown } | { kind: "network" };
+/** 口を呼んだ結果。JSON でない応答は、状態の番号を残して body を null にする（401 はログインの案内にするため） */
+export type OjiPostResult = { kind: "response"; status: number; body: unknown } | { kind: "network" };
 
-/** 自サイトの口に JSON を送る。通信の失敗・時間切れ・JSON でない応答は network */
-async function postJson(path: string, payload: unknown): Promise<PostResult> {
+/** 自サイトの口に JSON を送る。通信の失敗・時間切れは network */
+async function postJson(path: string, payload: unknown): Promise<OjiPostResult> {
   try {
     const response = await fetch(path, {
       method: "POST",
@@ -68,7 +78,7 @@ async function postJson(path: string, payload: unknown): Promise<PostResult> {
     try {
       return { kind: "response", status: response.status, body: await response.json() };
     } catch {
-      return { kind: "network" };
+      return { kind: "response", status: response.status, body: null };
     }
   } catch {
     return { kind: "network" };
@@ -79,8 +89,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 const isTurn = (value: unknown): value is 1 | 2 | 3 => value === 1 || value === 2 || value === 3;
 
-/** 失敗の応答を error の状態にする（contracts/http.md の 1 の一覧） */
-function errorStateFrom(result: PostResult): ErrorState {
+/**
+ * 成功でない応答を、シートの状態にする（contracts/http.md の 1 の一覧、data-model.md の 5）。
+ * - 401 → login_required（本文に関わらない）
+ * - limited → scope で limited_user／limited_site（retryAt は文字のときだけ持つ）。resting・no_izakayas・timeout はそのまま
+ * - ほかの 4xx・5xx（invalid・rejected・not_found・conflict・server・failed、知らない error、形の違う 200）→ failed
+ * - 通信の失敗・時間切れ・JSON でない応答（本文がオブジェクトでない）→ network
+ */
+export function ojiFailureState(result: OjiPostResult): ErrorState | { kind: "login_required" } {
+  if (result.kind === "response" && result.status === 401) return { kind: "login_required" };
   if (result.kind === "network" || !isRecord(result.body)) return { kind: "error", reason: "network" };
   const body = result.body;
   switch (body.error) {
@@ -180,6 +197,8 @@ export function ojiLocationKey(location: { pathname: string; search: string; has
 /** 相談の状態と、口の呼び出し（開いている間だけ動く） */
 function useOjiConsultation(open: boolean) {
   const locale = useLocale();
+  // ログイン中か（root の loader。エラーページでは無いが、ボタンはエラーページに出ない。無ければ、ログインしていない側にする）
+  const signedIn = useRouteLoaderData<typeof rootLoader>("root")?.isLoggedIn ?? false;
   const [state, setState] = useState<OjiSheetState>({ kind: "closed" });
   const session = useRef<OjiSession>(OJI_SESSION_CLOSED);
   // 送っている間（loading の間）は、次の送信（選択肢・「もう一度相談する」）を受けない（二重押しを止める）
@@ -194,10 +213,17 @@ function useOjiConsultation(open: boolean) {
     if (session.current.generation !== generation) return;
     sending.current = false;
     const first = result.kind === "response" && result.status === 200 ? firstQuestionFrom(result.body) : null;
-    setState(first ?? errorStateFrom(result));
+    setState(first ?? ojiFailureState(result));
   }, [locale]);
 
   useEffect(() => {
+    if (open && !signedIn) {
+      // ログインしていない: 口を呼ばずにログインの案内（FR-014）
+      session.current = discardOjiSession(session.current);
+      sending.current = false;
+      setState({ kind: "login_required" });
+      return;
+    }
     if (open) {
       void start();
       return;
@@ -217,7 +243,7 @@ function useOjiConsultation(open: boolean) {
     if (session.current.generation !== generation) return;
     sending.current = false;
     const next = result.kind === "response" && result.status === 200 ? nextStateFrom(result.body, previous, choice) : null;
-    setState(next ?? errorStateFrom(result));
+    setState(next ?? ojiFailureState(result));
   }, []);
 
   /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
@@ -259,7 +285,8 @@ export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void
         {state.kind === "recommended" && (
           <OjiRecommendedView state={state} t={t} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
         )}
-        {state.kind === "error" && <OjiErrorView state={state} t={t} />}
+        {state.kind === "error" && <OjiErrorView state={state} t={t} onRetry={retry} retryDisabled={loading} />}
+        {state.kind === "login_required" && <OjiLoginRequiredView t={t} />}
         {/* 考え中の知らせ（いつも置き、考え中のときだけ文を入れる） */}
         <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
           {loading ? t.oji.sheet.thinking : ""}
@@ -396,11 +423,107 @@ export function OjiRecommendedView({
   );
 }
 
-/** 失敗の知らせ（理由ごとの文言は US4 で足す。ここでは失敗の1文だけ） */
-export function OjiErrorView({ t }: { state: ErrorState; t: Messages }) {
+/** 「もう一度相談する」を出す理由（contracts/screens.md の 2。上限・休み・店が無いときは出さない） */
+const RETRYABLE_REASONS: ReadonlySet<ErrorState["reason"]> = new Set(["timeout", "failed", "network"]);
+
+/** 理由ごとの文（辞書 oji.sheet.errors。test/i18n.test.ts が道筋を探すので、キーごとに書く） */
+function errorText(t: Messages, reason: ErrorState["reason"]): string {
+  switch (reason) {
+    case "limited_user":
+      return fillMessage(t.oji.sheet.errors.limited_user, { limit: OJI_USER_DAILY_LIMIT });
+    case "limited_site":
+      return t.oji.sheet.errors.limited_site;
+    case "resting":
+      return t.oji.sheet.errors.resting;
+    case "no_izakayas":
+      return t.oji.sheet.errors.no_izakayas;
+    case "timeout":
+      return t.oji.sheet.errors.timeout;
+    case "failed":
+      return t.oji.sheet.errors.failed;
+    case "network":
+      return t.oji.sheet.errors.network;
+  }
+}
+
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * いつからまた使えるか（retryAt。ISO 8601）を日本時間（UTC+9。夏時間なし）の文にする。読めなければ null。
+ * 端末の時間帯に関わらず日本時間で出す（「1日」は日本時間の 0 時で区切る。FR-015）
+ */
+function retryAtText(t: Messages, locale: Locale, retryAt: string | undefined): string | null {
+  if (retryAt === undefined) return null;
+  const time = new Date(retryAt).getTime();
+  if (!Number.isFinite(time)) return null;
+  const jst = new Date(time + JST_OFFSET_MS);
+  const values = {
+    m: jst.getUTCMonth() + 1,
+    mon: new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ja-JP", { timeZone: "UTC", month: "short" }).format(jst),
+    d: jst.getUTCDate(),
+    h: jst.getUTCHours(),
+    mm: String(jst.getUTCMinutes()).padStart(2, "0"),
+  };
+  return fillMessage(t.oji.sheet.retry_at, { time: fillMessage(t.oji.sheet.retry_time, values) });
+}
+
+/**
+ * 失敗の知らせ（US4。FR-015・FR-019、contracts/screens.md の 2、research.md R-07）
+ * - 理由ごとの文を、role="alert" の知らせに出す（F7 の帯と同じ読み上げ。色と印は FLASH_STYLES。上限・休み・店が無いは注意、ほかはエラー）
+ * - 上限（その人・サイト）は、いつからまた使えるかを日本時間で足す
+ * - timeout・failed・network だけ「もう一度相談する」を出す（押すと onRetry で新しい相談。送っている間は押せない）
+ */
+export function OjiErrorView({
+  state,
+  t,
+  onRetry,
+  retryDisabled = false,
+}: {
+  state: ErrorState;
+  t: Messages;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}) {
+  const locale = useLocale();
+  const limited = state.reason === "limited_user" || state.reason === "limited_site";
+  const retryable = RETRYABLE_REASONS.has(state.reason);
+  const sentences = [errorText(t, state.reason), limited ? retryAtText(t, locale, state.retryAt) : null].filter(
+    (sentence): sentence is string => sentence !== null,
+  );
+  const { Icon, className } = FLASH_STYLES[retryable ? "danger" : "alert"];
   return (
-    <p role="alert" className="text-destructive">
-      {t.oji.sheet.failed}
-    </p>
+    <div className="flex flex-col gap-3">
+      <div role="alert" className={cn("flex items-start gap-2 rounded-lg border px-4 py-3 text-sm", className)}>
+        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <p>{sentences.join(locale === "en" ? " " : "")}</p>
+      </div>
+      {retryable && (
+        <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={retryDisabled} onClick={onRetry}>
+          {t.oji.sheet.retry}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * ログインの案内（US4。FR-014、contracts/screens.md の 2、research.md R-12）
+ * - ログインすると相談できる文と、ログインの画面へのリンク。口は呼ばない
+ * - リンクは F9 のナビの「ログイン」と同じ（navItems() が未ログインのときに返す account の href。戻り先は今の pathname + search）。
+ *   言語の指定まで付けた完全な URL なので、LocaleLink でなくふつうのリンクにする（bottom-nav.tsx の NavLink と同じ）
+ */
+export function OjiLoginRequiredView({ t }: { t: Messages }) {
+  const { pathname, search } = useLocation();
+  const locale = useLocale();
+  const account = navItems({ pathname, search, locale, signedIn: false }).find((item) => item.id === "account");
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p>{t.oji.sheet.login_required}</p>
+      {account !== undefined && (
+        <Button asChild size="lg" className="h-11 px-4">
+          <a href={account.href}>{t.nav.login}</a>
+        </Button>
+      )}
+    </div>
   );
 }
