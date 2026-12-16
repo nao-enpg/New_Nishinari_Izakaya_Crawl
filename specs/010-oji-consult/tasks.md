@@ -81,9 +81,9 @@ description: "Task list for F10 西成おぢに相談"
 
 **Purpose**: 始める前の検査が通ることを確かめ、絵と口調の文書を置く。
 
-- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/010-oji-consult"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が今のブランチのまま通ることを確かめる（通らなければ止めて報告する）。
-- [ ] T002 [P] 口調の文書を移す（S-06、FR-005a）: `specs/010-oji-consult/oji-voice.md` の中身を `app/lib/oji/oji-voice.md` に移し、specs の文書は「実装の後は `app/lib/oji/oji-voice.md` が正。直すときはそちらを直す」という一文だけにする。中身の「使わない書き方」と「守ること」は変えない（変えるのは Nao の承認の後）。
-- [ ] T003 [P] おぢの絵を置く（S-05、FR-001a・FR-026）: Issue #24 の、いらすとやの「立っているおじさんのイラスト」（元 373×800 の PNG）を、縦横の比を保って高さ 124px に縮め（色と形は変えない。透過はそのまま）、`public/images/oji.png` に置く。`public/images/README.md` に、元（いらすとや・Issue #24）、縮め方、使う所（おぢのボタンとシートの見出し）、リポジトリをプライベートにする予定（Nao が時期を決める）を足す。元の絵が手に入らなければ、止めて報告する。
+- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/010-oji-consult"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が今のブランチのまま通ることを確かめる（通らなければ止めて報告する）。
+- [X] T002 [P] 口調の文書を移す（S-06、FR-005a）: `specs/010-oji-consult/oji-voice.md` の中身を `app/lib/oji/oji-voice.md` に移し、specs の文書は「実装の後は `app/lib/oji/oji-voice.md` が正。直すときはそちらを直す」という一文だけにする。中身の「使わない書き方」と「守ること」は変えない（変えるのは Nao の承認の後）。
+- [X] T003 [P] おぢの絵を置く（S-05、FR-001a・FR-026）: Issue #24 の、いらすとやの「立っているおじさんのイラスト」（元 373×800 の PNG）を、縦横の比を保って高さ 124px に縮め（色と形は変えない。透過はそのまま）、`public/images/oji.png` に置く。`public/images/README.md` に、元（いらすとや・Issue #24）、縮め方、使う所（おぢのボタンとシートの見出し）、リポジトリをプライベートにする予定（Nao が時期を決める）を足す。元の絵が手に入らなければ、止めて報告する。
 
 ---
 
