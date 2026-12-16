@@ -127,6 +127,7 @@ Actions の履歴: （2026-12-04）旧 DB の調査は実行済み。（2026-12-
 | 2026-12-15 | F9 の関門1: 見出しの書体を RocknRoll One に決め（Nao が15案から選んだ）、plan の選択 S-01〜S-05 を全部おすすめどおりに承認し、チェックリストの 21 項目を全部 OK にした（Nao がチャットで答え、Nao の指示で Claude が PR #44 の本文に印を付けた） | specs/009-design-refresh |
 | 2026-12-15 | 画面の撮影を手で流すワークフロー「Screenshots」を main に足した（Nao の指示。PR #45 を Nao がマージ）。F9 の関門2の撮影は、Nao の指示で画像をリポジトリに入れず Figma にまとめ、PR にはリンクだけを貼る | PR [#45](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/45)、PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) |
 | 2026-12-15 | F9 の関門2の撮影を Nao が見て、トップの入口のカードは今までのビールと乾杯の写真のまま、フッターはやめてお問い合わせ・利用規約・プライバシーポリシーはログインの画面とマイページの一番下だけ、X の共有と © は出さない、と決めた（FR-021、C-031。差分台帳 v0.28）。converge の2回目で Converged、CI（fdebb64）は E2E 1093 件を含めて成功 | PR [#44](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/44) |
+| 2026-12-16 | F9 をマージした（PR #44 を Nao がマージ。`00ca3a9`）。staging での確認を Nao が合格とした（地図は Map ID の作業なしで暗い見た目。請求の画面の確かめは数日後） | [staging-checks.md](staging-checks.md) |
 
 ## 終わっていないこと
 

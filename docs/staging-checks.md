@@ -160,6 +160,21 @@
 
 - Nao が A・B・C を「すべておけ」と伝えた。
 
+## F9 デザイン刷新
+
+**2026-12-16**（Nao が確かめ、Claude が記録）。出したもの: main の `00ca3a9`（PR #44 のマージ。Deploy staging の run 49710661389）。マイグレーションは無い。確かめた点は `specs/009-design-refresh/quickstart.md` の 6（tasks.md の T046）。
+
+| 番号 | 確かめたこと | 結果 |
+| --- | --- | --- |
+| 1 | iPhone の Safari と Android の Chrome で、ナビが下の端の余白の上に出る。入力中はナビが隠れる。帯がナビの上に出る | 合格 |
+| 2 | 地図が暗い見た目で出る | 合格 |
+| 3 | 写真の部品が暗い見た目で、帰属が白で読める | 合格 |
+| 4 | ナビの「ログイン」→ 紹介 → Google のログイン（本物）→ 元の画面に戻る | 合格 |
+| 5 | 数日後に、Google Cloud の請求の画面で、地図に Dynamic Maps 以外の行が出ていない（research の S-03） | 未（数日後） |
+
+- Nao が 1〜4 を「確認おけ」と伝えた。
+- 地図は、Map ID に地図のスタイルを付けなくても暗い見た目で出ていた（Nao が確かめた）。そのため、quickstart の 5 の Map ID の作業（tasks.md の T045）は行わない。
+
 ## CSP と Permissions-Policy（Issue #38、差分台帳 A-003）
 
 **2026-12-14**（Nao が確かめ、Claude が記録）。出したもの: main の `cd07702`（PR #40 のマージ。「Deploy staging」は成功）。1〜6 は合格。7 は GA が本番にしか無いので、P7 の公開の後に確かめる。E2E は Maps・Firebase・GA が偽物か止めてあるので、本物の Google の通信先はここで確かめる。CSP は強制で、違反の報告の口が無いので、ブラウザの開発者ツールのコンソール（「Refused to …」「Content Security Policy」の行）で見る。
