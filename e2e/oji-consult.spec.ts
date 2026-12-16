@@ -1,5 +1,6 @@
 // 西成おぢに相談（specs/010-oji-consult の spec.md の US1 の受け入れの場面 1〜6、FR-001〜FR-005・FR-027、SC-001・SC-002、
-// contracts/screens.md の 1・2、tasks.md T021）。US2（おすすめから詳細と旅程表へ。FR-009〜FR-011、contracts/http.md の 4、tasks.md T027）も、ここに足す。
+// contracts/screens.md の 1・2、tasks.md T021）。US2（おすすめから詳細と旅程表へ。FR-009〜FR-011、contracts/http.md の 4、tasks.md T027）と、
+// US3（一時的なやりとり。FR-012・FR-013、data-model.md の 5、tasks.md T030）も、ここに足す。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替えの Gemini（app/lib/oji/gemini-client.e2e.server.ts。外に通信しない）だけを使う
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - Gemini を呼ぶのはサーバーなので、ブラウザの要求の差し替えでは止められない。本物を呼ばないことはビルドの検査（scripts/check-build-artifacts.ts の
@@ -14,6 +15,7 @@ import { createPlan } from "./helpers/error-notices";
 import { waitForHydration } from "./helpers/login";
 import {
   chooseOjiAnswer,
+  closeOjiSheet,
   consultUntilRecommended,
   loginAsNewPerson,
   OJI_STUB,
@@ -22,6 +24,8 @@ import {
   ojiSheet,
   openOjiSheet,
   readOjiRecommendations,
+  recordOjiStartRequests,
+  type OjiCloseWay,
 } from "./helpers/oji";
 
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
@@ -292,5 +296,151 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await sheetAdd(sheet, locale, nameOf(1)).click();
     await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas?locale=${locale}`);
     await expect(page.getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS[locale].sessionExpired })).toBeVisible();
+  });
+});
+
+// ---- US3: 相談は一時的なやりとり（場面 1〜3、FR-012・FR-013、data-model.md の 5） ---------------------------------------------
+
+/** 新しい相談の始め（あいさつと1問目と「1/3」。前の質問と答えは残っていない）が出ていることを確かめる */
+async function expectFreshConsultation(sheet: Locator, locale: Locale): Promise<void> {
+  await expect(sheet.getByText(OJI_STUB[locale].greeting, { exact: true })).toBeVisible();
+  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toBeVisible();
+  await expect(sheet.getByText("1/3", { exact: true })).toBeVisible();
+  await expect(sheet.getByText(OJI_STUB[locale].questions[1], { exact: true })).toHaveCount(0);
+  await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toHaveCount(0);
+}
+
+/** requestId がどれも UUID の形で、重なっていない */
+function expectDistinctRequestIds(ids: string[], count: number): void {
+  expect(ids).toHaveLength(count);
+  for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  expect(new Set(ids).size).toBe(count);
+}
+
+/** シートを開いている間、後ろの画面は読み上げから外れて押せない。画面の部品のクリックの出来事だけを送る（リンクの移動は React Router が受ける） */
+async function clickBehindSheet(link: Locator): Promise<void> {
+  await link.dispatchEvent("click", { button: 0 });
+}
+
+const CLOSE_WAYS: readonly { way: OjiCloseWay; label: string }[] = [
+  { way: "button", label: "閉じるボタン" },
+  { way: "escape", label: "Esc" },
+  { way: "backdrop", label: "背景" },
+];
+
+test.describe("閉じたら消える（US3 の場面 1・2、FR-012）", () => {
+  for (const { way, label } of CLOSE_WAYS) {
+    test(`相談の途中に${label}で閉じると、フォーカスがボタンに戻り、開き直すとあいさつと1問目から（新しい requestId）`, async ({ page }, testInfo) => {
+      const startIds = recordOjiStartRequests(page);
+      await loginAsNewPerson(page, testInfo, "ja");
+      const sheet = await openOjiSheet(page, "ja");
+      await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][1]!);
+      await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
+
+      await closeOjiSheet(page, sheet, way, "ja");
+      await expect(ojiButton(page, "ja")).toBeFocused();
+
+      const reopened = await openOjiSheet(page, "ja");
+      await expectFreshConsultation(reopened, "ja");
+      expectDistinctRequestIds(startIds(), 2);
+    });
+
+    test(`おすすめの後に${label}で閉じると、フォーカスがボタンに戻り、開き直すとあいさつと1問目から（新しい requestId）`, async ({ page }, testInfo) => {
+      const startIds = recordOjiStartRequests(page);
+      await loginAsNewPerson(page, testInfo, "ja");
+      const sheet = await consultUntilRecommended(page, "ja");
+
+      await closeOjiSheet(page, sheet, way, "ja");
+      await expect(ojiButton(page, "ja")).toBeFocused();
+
+      const reopened = await openOjiSheet(page, "ja");
+      await expectFreshConsultation(reopened, "ja");
+      expect(await readOjiRecommendations(reopened)).toEqual([]);
+      expectDistinctRequestIds(startIds(), 2);
+    });
+  }
+});
+
+test.describe("「もう一度相談する」（US3 の場面 3、FR-013）", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: おすすめの後に「もう一度相談する」を押すと、新しい相談（あいさつと1問目。新しい requestId）が始まる`, async ({ page }, testInfo) => {
+      const startIds = recordOjiStartRequests(page);
+      await loginAsNewPerson(page, testInfo, locale);
+      const sheet = await consultUntilRecommended(page, locale);
+      await sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true }).click();
+      await expectFreshConsultation(sheet, locale);
+      await expect(sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true })).toHaveCount(0);
+      expectDistinctRequestIds(startIds(), 2);
+
+      // 新しい相談も最後まで進められる
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[0][0]!);
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[1][0]!);
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[2][0]!);
+      await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
+      expect(startIds()).toHaveLength(2);
+    });
+  }
+
+  test("「もう一度相談する」を続けて2回押しても、始める要求は1つ（送っている間は押せない）", async ({ page }, testInfo) => {
+    const startIds = recordOjiStartRequests(page);
+    await loginAsNewPerson(page, testInfo, "ja");
+    const sheet = await consultUntilRecommended(page, "ja");
+    expect(startIds()).toHaveLength(1);
+
+    const response = page.waitForResponse((r) => new URL(r.url()).pathname === "/oji/consultations" && r.request().method() === "POST");
+    await sheet.getByRole("button", { name: OJI_TEXTS.ja.retry, exact: true }).dblclick();
+    await response;
+    await expectFreshConsultation(sheet, "ja");
+    expectDistinctRequestIds(startIds(), 2);
+  });
+});
+
+test.describe("二重押し（spec の Edge Cases）", () => {
+  test("おぢのボタンを続けて2回押しても、始める要求は1つ", async ({ page }, testInfo) => {
+    const startIds = recordOjiStartRequests(page);
+    await loginAsNewPerson(page, testInfo, "ja");
+    await waitForHydration(page);
+    const response = page.waitForResponse((r) => new URL(r.url()).pathname === "/oji/consultations" && r.request().method() === "POST");
+    await ojiButton(page, "ja").dblclick();
+    await response;
+    // 2回目の押下で要求が出るなら、1つ目の応答より前に出ている
+    expectDistinctRequestIds(startIds(), 1);
+  });
+});
+
+test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
+  test("ナビで画面を移ると、シートが閉じている。開き直すと新しい相談", async ({ page }, testInfo) => {
+    const startIds = recordOjiStartRequests(page);
+    await loginAsNewPerson(page, testInfo, "ja");
+    const sheet = await openOjiSheet(page, "ja");
+    await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
+    await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
+
+    const plansLink = page.getByRole("banner").getByRole("link", { name: "旅程表", exact: true, includeHidden: true });
+    await clickBehindSheet(plansLink);
+    await expect(page).toHaveURL((url) => url.pathname === "/plans" && url.searchParams.get("locale") === "ja");
+    await expect(ojiSheet(page, "ja")).toHaveCount(0);
+    await expect(page.getByRole("main")).toBeVisible();
+
+    const reopened = await openOjiSheet(page, "ja");
+    await expectFreshConsultation(reopened, "ja");
+    expectDistinctRequestIds(startIds(), 2);
+  });
+
+  test("言語を切り替えると、シートが閉じている。開き直すと、切り替えた言語の新しい相談", async ({ page }, testInfo) => {
+    const startIds = recordOjiStartRequests(page);
+    await loginAsNewPerson(page, testInfo, "ja", "/izakayas");
+    const sheet = await consultUntilRecommended(page, "ja");
+
+    const enLink = page.getByRole("banner").getByRole("link", { name: "EN", exact: true, includeHidden: true });
+    await clickBehindSheet(enLink);
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("locale") === "en");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(sheet).toHaveCount(0);
+    await expect(ojiSheet(page, "en")).toHaveCount(0);
+
+    const reopened = await openOjiSheet(page, "en");
+    await expectFreshConsultation(reopened, "en");
+    expectDistinctRequestIds(startIds(), 2);
   });
 });

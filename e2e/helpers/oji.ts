@@ -22,6 +22,8 @@ export const OJI_TEXTS: Record<
     /** 旅程表が無い人への案内の文と、旅程表を作る画面へのリンク（F5 の plans.index.create_plan。US2） */
     noPlans: string;
     createPlan: string;
+    /** おすすめの後の「もう一度相談する」（US3。FR-013） */
+    retry: string;
   }
 > = {
   ja: {
@@ -34,6 +36,7 @@ export const OJI_TEXTS: Record<
     showDetail: "詳細を見る",
     noPlans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
     createPlan: "旅程表を作成",
+    retry: "もう一度相談する",
   },
   en: {
     button: "Ask Nishinari Oji",
@@ -45,6 +48,7 @@ export const OJI_TEXTS: Record<
     showDetail: "See details",
     noPlans: "Create an itinerary to add these picks to it.",
     createPlan: "Create Itinerary",
+    retry: "Ask again",
   },
 };
 
@@ -134,4 +138,35 @@ export async function consultUntilRecommended(page: Page, locale: Locale = "ja")
   await chooseOjiAnswer(sheet, choices[2][0]!);
   await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
   return sheet;
+}
+
+/** シートの閉じ方（US3 の場面 1。閉じるボタン・Esc・背景） */
+export type OjiCloseWay = "button" | "escape" | "backdrop";
+
+/** シートを閉じ、シートが消えるまで待つ */
+export async function closeOjiSheet(page: Page, sheet: Locator, way: OjiCloseWay, locale: Locale = "ja"): Promise<void> {
+  switch (way) {
+    case "button":
+      await sheet.getByRole("button", { name: OJI_TEXTS[locale].close, exact: true }).click();
+      break;
+    case "escape":
+      await page.keyboard.press("Escape");
+      break;
+    case "backdrop":
+      // シートは下から出て、画面の上の端は背景（暗くした覆い）
+      await page.mouse.click(8, 8);
+      break;
+  }
+  await expect(sheet).toHaveCount(0);
+}
+
+/** 始める口（POST /oji/consultations）へ出た要求の requestId を、出た順に集める（US3。開くたびに新しい requestId） */
+export function recordOjiStartRequests(page: Page): () => string[] {
+  const ids: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || new URL(request.url()).pathname !== "/oji/consultations") return;
+    const body: unknown = request.postDataJSON();
+    ids.push(typeof body === "object" && body !== null && "requestId" in body && typeof body.requestId === "string" ? body.requestId : "");
+  });
+  return () => [...ids];
 }

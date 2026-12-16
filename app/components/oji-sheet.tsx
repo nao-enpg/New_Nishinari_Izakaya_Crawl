@@ -11,7 +11,9 @@
 //   ここでは失敗の1文だけを出す
 // - 状態ごとの中身は、export する部品（OjiQuestionView・OjiRecommendedView・OjiErrorView）に分ける（Radix の Sheet は portal なので、
 //   サーバーの描画の部品のテストでは中身が出ないため。data-model.md の 5）
-// - 閉じたら closed に戻す（届いた応答は捨てる。FR-012）
+// - 相談は一時的なやりとり（US3。FR-012・FR-013、tasks.md T031）: 閉じたら closed に戻し、requestId を捨てる（届いた応答も捨てる）。
+//   開くたびと「もう一度相談する」で新しい requestId を作る（beginOjiSession・discardOjiSession）。画面の移動（pathname と search の変化。
+//   言語の切り替えを含む）で閉じるのは、開け閉めを持つ oji-button.tsx が ojiLocationKey の変化で行う。送っている間は「もう一度相談する」も押せない
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
@@ -150,21 +152,47 @@ function nextStateFrom(body: unknown, previous: QuestionState, choice: number): 
   return null;
 }
 
+/**
+ * 相談の区切り（data-model.md の 5。保存しない）
+ * - requestId: 始める口に送る値。開いたときと「もう一度相談する」を押したときに1回作る。閉じている間は null
+ * - generation: 閉じた・始め直した後に届いた応答を捨てるための番号。始めるたびと閉じるたびに進める
+ */
+export type OjiSession = { generation: number; requestId: string | null };
+
+/** 閉じている（一度も開いていない）ときの区切り */
+export const OJI_SESSION_CLOSED: OjiSession = { generation: 0, requestId: null };
+
+/** 新しい相談を始める（開いたとき・「もう一度相談する」）。新しい requestId を作り、番号を進める */
+export function beginOjiSession(session: OjiSession, newRequestId: () => string = () => crypto.randomUUID()): OjiSession {
+  return { generation: session.generation + 1, requestId: newRequestId() };
+}
+
+/** 閉じる。requestId を捨て、番号を進める（閉じる前に送った要求の応答は、番号が合わないので捨てる。FR-012） */
+export function discardOjiSession(session: OjiSession): OjiSession {
+  return { generation: session.generation + 1, requestId: null };
+}
+
+/** 画面の移動を見分ける値（pathname と search。言語の切り替えは ?locale= の変化。# だけの変化は移動としない。FR-012） */
+export function ojiLocationKey(location: { pathname: string; search: string; hash?: string }): string {
+  return JSON.stringify([location.pathname, location.search]);
+}
+
 /** 相談の状態と、口の呼び出し（開いている間だけ動く） */
 function useOjiConsultation(open: boolean) {
   const locale = useLocale();
   const [state, setState] = useState<OjiSheetState>({ kind: "closed" });
-  const requestId = useRef<string | null>(null);
-  // 閉じた・始め直した後に届いた応答を捨てるための番号
-  const generation = useRef(0);
+  const session = useRef<OjiSession>(OJI_SESSION_CLOSED);
+  // 送っている間（loading の間）は、次の送信（選択肢・「もう一度相談する」）を受けない（二重押しを止める）
+  const sending = useRef(false);
 
   const start = useCallback(async () => {
-    generation.current += 1;
-    const current = generation.current;
-    requestId.current = crypto.randomUUID();
+    session.current = beginOjiSession(session.current);
+    const { generation, requestId } = session.current;
+    sending.current = true;
     setState({ kind: "loading", step: "start" });
-    const result = await postJson("/oji/consultations", { requestId: requestId.current, locale });
-    if (generation.current !== current) return;
+    const result = await postJson("/oji/consultations", { requestId, locale });
+    if (session.current.generation !== generation) return;
+    sending.current = false;
     const first = result.kind === "response" && result.status === 200 ? firstQuestionFrom(result.body) : null;
     setState(first ?? errorStateFrom(result));
   }, [locale]);
@@ -174,28 +202,37 @@ function useOjiConsultation(open: boolean) {
       void start();
       return;
     }
-    generation.current += 1;
-    requestId.current = null;
+    session.current = discardOjiSession(session.current);
+    sending.current = false;
     setState({ kind: "closed" });
     // 開いたときだけ始める（言語が変わったら、画面を移るので閉じる。FR-012）
   }, [open]);
 
   const answer = useCallback(async (previous: QuestionState, choice: number) => {
-    const current = generation.current;
+    if (sending.current) return;
+    const { generation } = session.current;
+    sending.current = true;
     setState({ kind: "loading", step: "answer" });
     const result = await postJson("/oji/answers", { consultationId: previous.consultationId, turn: previous.turn, choice });
-    if (generation.current !== current) return;
+    if (session.current.generation !== generation) return;
+    sending.current = false;
     const next = result.kind === "response" && result.status === 200 ? nextStateFrom(result.body, previous, choice) : null;
     setState(next ?? errorStateFrom(result));
   }, []);
 
-  return { state, answer };
+  /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
+  const retry = useCallback(() => {
+    if (sending.current) return;
+    void start();
+  }, [start]);
+
+  return { state, answer, retry };
 }
 
 /** シートの中身（Sheet の根と開くボタンは oji-button.tsx。onClose はシートを閉じる。「詳細を見る」で使う） */
 export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
-  const { state, answer } = useOjiConsultation(open);
+  const { state, answer, retry } = useOjiConsultation(open);
   const loading = state.kind === "loading";
 
   return (
@@ -219,7 +256,9 @@ export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void
         {state.kind === "question" && (
           <OjiQuestionView state={state} t={t} disabled={loading} onChoose={(choice) => void answer(state, choice)} />
         )}
-        {state.kind === "recommended" && <OjiRecommendedView state={state} t={t} onShowDetail={onClose} />}
+        {state.kind === "recommended" && (
+          <OjiRecommendedView state={state} t={t} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
+        )}
         {state.kind === "error" && <OjiErrorView state={state} t={t} />}
         {/* 考え中の知らせ（いつも置き、考え中のときだけ文を入れる） */}
         <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
@@ -289,8 +328,22 @@ export function OjiQuestionView({
  *   旅程表を選んでいないときは、送らずに欄の下に理由を出す（AddToPlanForm の F7 の決まりのまま）。送った後は F5 の口が 303 で移す
  *   （成功は旅程表の詳細と知らせ、ログイン切れはログインの画面。シートは画面の移動で閉じる）
  * - 旅程表が無い（plans が空）ときは、欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内
+ * - 最後に「もう一度相談する」（FR-013、US3。tasks.md T031）。フォームに結ばないふつうのボタンで、押すと onRetry で新しい相談を始める。
+ *   送っている間（retryDisabled）は押せない
  */
-export function OjiRecommendedView({ state, t, onShowDetail }: { state: RecommendedState; t: Messages; onShowDetail?: () => void }) {
+export function OjiRecommendedView({
+  state,
+  t,
+  onShowDetail,
+  onRetry,
+  retryDisabled = false,
+}: {
+  state: RecommendedState;
+  t: Messages;
+  onShowDetail?: () => void;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}) {
   const idPrefix = useId();
   const formId = `${idPrefix}-add-to-plan`;
   const hasPlans = state.plans.length > 0;
@@ -336,6 +389,9 @@ export function OjiRecommendedView({ state, t, onShowDetail }: { state: Recommen
           );
         })}
       </ul>
+      <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={retryDisabled} onClick={onRetry}>
+        {t.oji.sheet.retry}
+      </Button>
     </section>
   );
 }

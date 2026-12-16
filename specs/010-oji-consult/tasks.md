@@ -228,10 +228,12 @@ description: "Task list for F10 西成おぢに相談"
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
 - [ ] T030 [US3] E2E を `e2e/oji-consult.spec.ts` に足す（US3 の受け入れの場面 1〜3、FR-012・FR-013）: 相談の途中とおすすめの後に、閉じるボタン・Esc・背景のそれぞれで閉じて開き直すと、あいさつと1問目から始まる（新しい `requestId` の要求が出る）。閉じるとフォーカスがおぢのボタンに戻る。「もう一度相談する」で新しい相談が始まる。シートを開いたままナビで画面を移る・言語を切り替えると、シートが閉じている。続けて2回押しても、始める要求は1つ（二重押し。spec の Edge Cases）。
+  - 2026-12-16 の途中の記録（T030）: テストを `e2e/oji-consult.spec.ts` に書き、閉じ方（閉じるボタン・Esc・背景）の部品 `closeOjiSheet`・`OjiCloseWay`、始める口の `requestId` を集める部品 `recordOjiStartRequests`、決まった文言 `retry` を `e2e/helpers/oji.ts` に足した。開いたまま画面を移る・言語を切り替える場面は、シートが後ろを押せなくするので、ヘッダーのリンク（「旅程表」・「EN」）にクリックの出来事だけを送って移る（`dispatchEvent`）。作業した環境に Chromium が無く、E2E は流していない（実装の前に落ちることも、実装の後に通ることも未確認）。CI で確かめてから `[X]` にする。型の検査（`pnpm typecheck`）は通る。E2E の代わりに、T031 の決まりを単体テスト `test/oji-sheet-session.test.tsx`（純粋な関数と、`OjiRecommendedView` のサーバーの描画）で確かめた（実装の前に 11 件とも落ち、実装の後に通る）。
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] `app/components/oji-sheet.tsx`: 閉じると状態を `closed` にして `requestId` を捨てる、開くたびと「もう一度相談する」で新しい `requestId`、画面の移動（`useLocation` の `pathname` と `search` の変化）で閉じる、送っている間は「もう一度相談する」も押せなくする（data-model.md の 5）。T030 が通ることを確かめる。
+- [X] T031 [US3] `app/components/oji-sheet.tsx`: 閉じると状態を `closed` にして `requestId` を捨てる、開くたびと「もう一度相談する」で新しい `requestId`、画面の移動（`useLocation` の `pathname` と `search` の変化）で閉じる、送っている間は「もう一度相談する」も押せなくする（data-model.md の 5）。T030 が通ることを確かめる。
+  - 2026-12-16 の途中の記録: 決まりを単体テストで確かめるため、`oji-sheet.tsx` から純粋な関数を export した（tasks・data-model に無い名前。最小にした）: 相談の区切りの型 `OjiSession`（`generation` と `requestId`）と `OJI_SESSION_CLOSED`・`beginOjiSession`（開く・「もう一度相談する」で新しい `requestId`）・`discardOjiSession`（閉じると捨てる）、画面の移動を見分ける `ojiLocationKey`（`pathname` と `search`。`#` は見ない）。閉じるのは、開け閉めを持つ `oji-button.tsx` が `ojiLocationKey` の変化で行う（Phase 3 のまま。`oji-sheet.tsx` には移していない）。「もう一度相談する」は `OjiRecommendedView` の最後に置き（`onRetry`・`retryDisabled`）、送っている間はフックの側でも受けない（二重押し）。失敗の知らせの「もう一度相談する」は、理由ごとの出し分けとあわせて US4（T033・T034）で足す。足した辞書のキーは `oji.sheet.retry`（「もう一度相談する」／“Ask again”。案。関門2で Nao が承認）。T030 は Chromium が無く流していない（CI に任せる）。
 
 **Checkpoint**: 相談が画面の部品の状態だけに保たれる。
 

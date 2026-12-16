@@ -262,6 +262,7 @@ export const en = {
       recommended_heading: "Oji's picks",
       show_detail: "See details",
       no_plans: "Create an itinerary to add these picks to it.",
+      retry: "Ask again",
       failed: "Oji couldn't answer. Close this and try again.",
     },
   },
