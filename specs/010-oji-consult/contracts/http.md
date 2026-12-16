@@ -31,6 +31,7 @@ F5 の並べ替え（`useFetcher` と `runServerAction`）と作りを変える�
 | 500 | `server` | 変えないか、失敗の記録に失敗した | 失敗（もう一度相談できる） |
 | 502 | `failed` | `in_progress` → `failed` | 失敗（もう一度相談できる） |
 | 503 | `resting` | `in_progress` → `failed`（Gemini の 429・キーが無い） | おぢは休み |
+| 503 | `no_izakayas` | 行を作らない（相談を始めるときに、載せている店が0件。Gemini を呼ばない。spec の Edge Cases） | 今はすすめられる店が無い（もう一度相談するは出さない） |
 | 504 | `timeout` | `in_progress` → `failed` | 時間切れ（もう一度相談できる） |
 
 - 500 は、経路が D1 の失敗を捕まえて返す（F5 の並べ替えと同じく `buildDetaillessErrorLog` の1行。D1 のエラーの文は出さない）。
@@ -60,6 +61,7 @@ F5 の並べ替え（`useFetcher` と `runServerAction`）と作りを変える�
 | 無い（その日の `limited` の行がすでにあって、新しい行を作らなかった） | 429 `limited` |
 
 - 上限に当たった要求は、その人のその日の `limited` の行が無ければ1行作り、あれば作らない（data-model.md の 3.1）。どちらも 429。
+- 回数の文より前に、載せている店が1つでもあるかを読む（data-model.md の 3.1）。0件なら行を作らず、Gemini を呼ばずに 503 `no_izakayas`（数えない）。
 
 ## 3. `POST /oji/answers`（答える）
 

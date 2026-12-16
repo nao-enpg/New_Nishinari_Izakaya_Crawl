@@ -119,7 +119,7 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 
 - 質問はいつも3問（2026-12-16 Nao の「3問きくで固定する。最後かはユーザーにきかない」）。1問目は始める口、2問目と3問目は1・2問目の答えの後、おすすめは3問目の答えの後。次に何をするかは問の番号だけで決め、Gemini にも利用者にも「これで最後か」を聞かない。
 - 1つの要求で Gemini を呼ぶのは1回だけ。Gemini の1回の打ち切りは 8 秒で、ブラウザの待ちは 15 秒（contracts/http.md の 4）。
-- 何問目かの表示は「1/3」でなく「1問目」にする（3問目があるか分からないため。文言は実装で Nao が承認）。
+- 何問目かの表示は「1/3」にする（質問はいつも3問なので、全部の数を出せる。3問の固定の前は「1問目」としていた。文言は実装で Nao が承認）。
 
 ### R-03 回数の文の作り（S-03）
 
@@ -154,7 +154,7 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 | 429（上限・使いすぎ） | `failed` | 503 `{ error: "resting" }` | おぢは休み（月が替わるまで、または少し後で） |
 | 時間切れ（8 秒） | `failed` | 504 `{ error: "timeout" }` | 時間がかかりすぎた。もう一度相談できる |
 | 5xx・通信の失敗・形の崩れ・検査に合わない | `failed` | 502 `{ error: "failed" }` | うまく答えられなかった。もう一度相談できる |
-| キーが無い（secret が無い環境） | 作らない | 503 `{ error: "resting" }` | おぢは休み |
+| キーが無い（secret が無い環境） | `failed`（行は作って数える。Gemini の呼び出しの前に分かるが、ほかの休みと同じ扱いにする。contracts/http.md の 1） | 503 `{ error: "resting" }` | おぢは休み |
 
 - どれもシートの中だけで知らせ、ページは止めない。失敗した相談は回数に数えたまま（S-03）。
 
@@ -173,7 +173,7 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 ### R-10 記録とログ（FR-021・FR-022）
 
 - 記録に入れるもの: data-model.md のとおり。IP・Cookie・セッション・メール・Google の ID・位置は入れない。
-- ログは、要求ごとの1行（`type: "request"`。F1）のほかに、相談の口ごとに1行 `type: "oji"` を足す。項目は `step`（`start`・`answer`）・`result`（`ok`・`limited`・`invalid`・`rejected`・`conflict`・`not_found`・`resting`・`timeout`・`failed`・`server`）・`geminiStatus`（Gemini の応答の状態の番号。呼ばなかったら無し）・`ms`・`inputTokens`・`outputTokens` だけ。ユーザーの番号・相談の番号・本文・質問・選択肢・理由は出さない（`docs/architecture.md` の 8 節に足す）。
+- ログは、要求ごとの1行（`type: "request"`。F1）のほかに、相談の口ごとに1行 `type: "oji"` を足す。項目は `step`（`start`・`answer`）・`result`（`ok`・`limited`・`invalid`・`rejected`・`conflict`・`not_found`・`resting`・`no_izakayas`・`timeout`・`failed`・`server`）・`geminiStatus`（Gemini の応答の状態の番号。呼ばなかったら無し）・`ms`・`inputTokens`・`outputTokens` だけ。ユーザーの番号・相談の番号・本文・質問・選択肢・理由は出さない（`docs/architecture.md` の 8 節に足す）。
 - 相談の番号は URL のパスに載せず、本文で受ける（要求の1行の `path` と、Cloudflare が付ける URL に残さないため。contracts/http.md）。
 
 ### R-11 計測（GA4）

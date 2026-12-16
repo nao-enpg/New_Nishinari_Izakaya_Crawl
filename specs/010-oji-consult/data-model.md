@@ -88,6 +88,7 @@ model OjiRecommendation {
 
 ```text
 （始める）
+  ├─ 載せている店が0件 ──→ 行を作らない（503 no_izakayas。Gemini を呼ばない。数えない）
   ├─ 上限 ──────────────→ limited（counted = 0。Gemini を呼ばない）
   └─ 上限の中 ──→ in_progress（counted = 1）
                     ├─ Gemini の失敗・時間切れ・検査に合わない ─→ failed
@@ -99,7 +100,7 @@ model OjiRecommendation {
 - 形の違う本文（`invalid`）は相談の状態を変えない（どの相談か分からないことがあるため）。
 - `in_progress` 以外の相談には、答えを受けない（409）。シートを閉じた相談は `in_progress` のまま残る。
 - 質問はいつも3問（2026-12-16 Nao）。何問目の次に何をするかは問の番号だけで決まり、Gemini に決めさせない（R-02）。
-- `geminiCalls` が 4 に達した相談で、さらに呼ぶ必要が出たら（本来は起きない）、失敗にする。
+- `geminiCalls` が 4 に達した相談で、さらに呼ぶ必要が出たら（本来は起きない）、失敗にする（T020 で確かめる）。
 
 ## 3. 文（`app/lib/oji/consultations.server.ts`）
 
@@ -123,6 +124,7 @@ ON CONFLICT (user_id, request_id) DO NOTHING
 RETURNING id, status;
 ```
 
+- この文の前に、載せている店が1つでもあるか（3.7 と同じ条件の `SELECT 1 … LIMIT 1`）を読む。0件なら、この文を流さず 503 `no_izakayas`（spec の Edge Cases。contracts/http.md の 1）。
 - 上限の 20 と 500 は定数（`app/lib/oji/limits.ts`）からバインドする（上の文では見やすさのため数字で書いた）。
 - `WHERE` の1つ目（同じ `requestId` の行が無い）で、二重送信のときに行を作ろうとしない（`ON CONFLICT` だけだと、AUTOINCREMENT の番号が進むことがある。`ON CONFLICT` は同時に届いた2つのための守りとして残す）。
 - `WHERE` の2つ目で、上限で断った行（`limited`）は1人1日1行までにする（上限に当たってから何度押しても行が増えない。列と索引は増やさずにできる）。
@@ -140,16 +142,16 @@ Gemini の答えが検査を通ったら、`env.DB.batch` で次の2つ:
 
 相談の番号は本文の `consultationId`（URL に載せない。contracts/http.md の 3）。
 
-1. 読む: その人の進行中の相談の、まだ答えていない最後のやりとりと、それまでのやりとり。
+1. 読む: その人の相談（状態を問わない）のやりとりと、相談の状態。
 
    ```sql
-   SELECT t.turn_no, t.question, t.choices_json, t.answer_index, c.locale, c.gemini_calls
+   SELECT t.turn_no, t.question, t.choices_json, t.answer_index, c.locale, c.gemini_calls, c.status
    FROM oji_consultation_turns t JOIN oji_consultations c ON c.id = t.consultation_id
-   WHERE c.id = ?1 AND c.user_id = ?2 AND c.status = 'in_progress'
+   WHERE c.id = ?1 AND c.user_id = ?2
    ORDER BY t.turn_no;
    ```
 
-   行が無い → 404。最後の行の `turn_no` が本文の `turn` と違う、または答え済み → 409。`choice` が選択肢の数以上 → 3.6 で `rejected` にして 400。
+   行が無い（その人の相談でない・無い）→ 404。相談が `in_progress` でない（終わった・断った・失敗した）→ 409。最後の行の `turn_no` が本文の `turn` と違う、または答え済み → 409。`choice` が選択肢の数以上 → 3.6 で `rejected` にして 400。
 
 2. 書く（二重送信は2回目の変わった行が 0）:
 
@@ -199,15 +201,16 @@ type OjiSheetState =
   | { kind: "loading"; step: "start" | "answer" }
   | { kind: "question"; consultationId: number; turn: 1 | 2 | 3; greeting: string | null; question: string; choices: string[]; history: { question: string; answer: string }[] }
   | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[]; plans: { id: number; name: string }[] }
-  | { kind: "error"; reason: "limited_user" | "limited_site" | "resting" | "timeout" | "failed" | "network"; retryAt?: string };
+  | { kind: "error"; reason: "limited_user" | "limited_site" | "resting" | "no_izakayas" | "timeout" | "failed" | "network"; retryAt?: string };
 ```
 
 - `requestId` は、シートを開いたときと「もう一度相談する」を押したときに `crypto.randomUUID()` で1回作り、`useRef` に持つ（同じ相談の始め直しの送信では同じ値を使う）。
 - 送っている間（`loading`）は、選択肢と「もう一度相談する」を押せなくする。
+- 状態ごとの中身は、`oji-sheet.tsx` から export する部品に分ける（Radix の Sheet は portal なので、サーバーの描画の部品のテストでは中身が出ないため）: `OjiQuestionView`・`OjiRecommendedView`・`OjiErrorView`・`OjiLoginRequiredView`。部品のテストはこれらを直接描く。
 - 閉じる・画面を移る・言語を切り替えると `closed` に戻す（FR-012）。
 
 ## 6. 合成データ（テスト）
 
 - 店は今の合成データ（載せている店 25 店。F8）のまま。足さない。
 - E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）は、決まったあいさつ・質問・選択肢と、載せている店のうち番号の小さい2店をすすめる答えを返す。1問目の選択肢に「失敗する」「遅れる」「形が崩れる」を含め、直前の答えがそれなら、それぞれ 502・時間切れ・検査に合わない答えになるようにして、E2E で知らせを確かめる（差し替えが見るのは `OjiPromptInput` の答えの文だけ）。
-- 回数の上限の E2E は、上限の確かめだけに使う E2E 用のユーザーを1人足し、そのユーザーのその日の `oji_consultations` の行を 20 行入れてから始める（ほかの E2E のユーザーと分け、順や並べて流すことで結果が変わらないようにする。入れ方は tasks で決める）。サイト全体の 500 回の上限は、D1 の結合テストだけで確かめる。
+- 回数の上限の E2E は、上限の確かめだけに使う E2E 用のユーザーを1人足し、そのユーザーで始める口を 20 回呼んでから始める（ほかの E2E のユーザーと分け、順や並べて流すことで結果が変わらないようにする。入れ方は tasks の T032: 合成の新しい人でログインし、画面の中の `fetch` で別の `requestId` を 20 回送る。差し替えの Gemini なので外に通信しない）。サイト全体の 500 回の上限は、D1 の結合テストだけで確かめる。
