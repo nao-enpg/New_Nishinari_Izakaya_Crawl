@@ -46,9 +46,12 @@ F10 の共通の決まり（POST だけ、JSON の本文 1,024 バイトまで�
 | 残りの店（載せている店 − すすめた店）が 0 | 200 `{ ok: true, kind: "exhausted", othersLeft }`（Gemini を呼ばない。回を使わない） |
 | 相談が無い・ほかの人の相談 | 404 `not_found` |
 | `recommended` でない相談・二重送信・すでに使った回・前の回を飛ばした回 | 409 `conflict`（Gemini を呼ばない） |
-| Gemini の失敗・時間切れ・休み・検査に合わない | 502・504・503。相談は `recommended` のまま、回は使ったものとして数える（research.md R-11） |
+| Gemini の失敗・時間切れ・休み・検査に合わない | 502・504・503。本文は F10 の失敗の形に `othersLeft` を足す。相談は `recommended` のまま、回は使ったものとして数える（research.md R-11） |
+| ログインしていない | 401 `login_required`（F10 と同じ） |
 
-- `othersLeft` は `2 − others_count`。0 になったら画面はボタンを出さない。3回目はここに届いても 400（`round` が 1〜2 でない）か 409。
+- 確かめの順は、本文 → ログイン → 相談の持ち主（404）→ 状態と回（409）→ 残りの店（`exhausted`）→ 持ち分（data-model.md の 3.4）。`exhausted` は、持ち主と状態と回を確かめた後にだけ返す。
+- `othersLeft` は `2 − others_count`。0 になったら画面はボタンを出さない。3回目はここに届いても 400（`round` が 1〜2 でない）か 409。409 の本文にも、読めたときは `othersLeft` を入れる。
+- 画面は次に送る `round` を `3 − othersLeft` で決める（失敗の後も、応答の `othersLeft` に合わせる）。409 を受けたら、その本文の `othersLeft` に合わせてボタンを直し、前のおすすめは残す。時間切れで応答が無いときは、回を1つ使ったものとして `othersLeft` を1減らす（送り直しが 409 になるのを避ける）。
 - 回数に数えない（FR-021）。
 - ログの `step` は `others`、`result` に `none`・`exhausted` を足す。
 - `intro` と `izakayas[].reason` は検査を通ったおぢの文。`izakayas[].name` は D1 の今の店名。

@@ -50,7 +50,7 @@ pnpm build && pnpm exec tsx scripts/check-build-artifacts.ts
 
 ## 6. マイグレーション（マージの後。Nao）
 
-- staging に `0004_oji_variety.sql` を入れる（F10 の 0003 と同じ手順。足すだけの変更で、入れたら戻せない）。本番はリリースのとき。
+- staging に `0004_oji_variety.sql` を入れる。入れ方は F10 の 0003 と同じで、Nao が手で動かすデプロイ（`scripts/deploy.sh`）が Worker の前に `wrangler d1 migrations apply` で当てる。足すだけの変更で、入れたら戻せない。本番はリリースのとき。
 
 ## 7. staging での確かめ（Nao の実機。結果は `docs/staging-checks.md` の F11 の節）
 

@@ -56,6 +56,7 @@ type OjiVariety = {
 
 - `time` は、相談を始めたときの値を記録として残すもの（題材の重みに使った値）。各要求の Gemini への要求には、その要求を受けた時の日本時間で計算し直した時の情報を入れる（spec の Edge Cases「その要求を受けた時の日本時間で決める」）。
 - 読むときは zod で形を確かめる。形が合わない（文書から題材を消した後の古い相談など）ときは、その相談の要求をつまみ・題材なしで作る（F10 の要求と同じ形）。
+- おまかせを選んだかどうかは、`variety_json` でなく、記録した答えの文が辞書のおまかせの文（相談の言語）と同じかで決める（`variety_json` が読めなくても、おまかせを本当の答えとして Gemini に渡さないため。独立したレビューの L7）。
 
 ## 3. 文（`app/lib/oji/consultations.server.ts`）
 
@@ -81,6 +82,8 @@ WHERE id = ?1 AND user_id = ?2 AND status = 'in_progress' AND kind = 'normal'
 - 変わった行が1なら持ち分。0 なら、相談を読み直して 404（無い・ほかの人）か 409（二重送信・答え始めた・終わった）。
 - 記録は F10 の `recordRecommendations`（`round = 0`）。1問目の答えは空のまま。
 - 1問目に答えた後（`recordAnswer` の文）は、`kind = 'normal'` の相談だけに書けるよう、条件に `kind = 'normal'` を足す（きまぐれと答えが同時に届いたとき、どちらか一方だけが通る）。
+- `readConsultationTurns` は相談の `kind` も返す。答える口は、`kind = 'pick'` なら答えの照らし合わせより前に 409 を返す（書き換えた答えで、進行中のきまぐれの相談を `rejected` にしないため）。`endConsultation` の文の条件にも `kind = 'normal'` を足す。独立したレビューの M5（2026-12-17）。
+- きまぐれの持ち分を取った後に Worker が止まると、その相談は `kind = 'pick'`・`in_progress` のまま残る。数えた1回は戻らないが、ほかの相談には影響しないので、そのままにする（F10 の途中で止まった相談と同じ扱い）。
 
 ### 3.4 ほかの店もの回を持ち分にする（新しい。FR-020。research.md R-11）
 
@@ -90,21 +93,27 @@ WHERE id = ?1 AND user_id = ?2 AND status = 'recommended' AND others_count = ?3 
 ```
 
 - `?3` は本文の `round`（1・2）。変わった行が1なら持ち分。0 なら 404 か 409。
-- この前に、相談・やりとり・すすめた店を1回の `batch` で読む（`readOthersSources`: 相談の `kind`・`locale`・`variety_json`・`others_count`、やりとり、すすめた店の番号、載せている店とタグ、その人の旅程表）。
+- この前に、相談・やりとり・すすめた店を1回の `batch` で読む（`readOthersSources`: 相談の `user_id`・`status`・`kind`・`locale`・`variety_json`・`others_count`、やりとり、すすめた店の番号、載せている店とタグ。旅程表は読まない。応答に使わないため）。
+- 確かめの順: 読んだ相談が無い・ほかの人 → 404、`status` が `recommended` でない・`others_count` が `round - 1` でない → 409、残りの店が 0 → 200 `exhausted`（回を使わない）、それから上の文で持ち分を取る（独立したレビューの M4）。
+- 1回目の Gemini を待っている間に2回目が届くと（別のタブ・ブラウザの時間切れの後の送り直し）、2回目も持ち分を取れる。2回目が読んだ「すすめた店」には1回目の店がまだ無いので、同じ店を選ぶことがある。これは 3.5 の書き方で守る（同じ店は記録せず、応答にも出さない）。
 
 ### 3.5 ほかの店もを記録する（新しい）
 
-- `batch()` の1回で: すすめた店の行（`round` = 本文の回、`position` = 相談のすすめた店の数から続き）を足し、相談の Gemini の回数とトークンを足す。どの文も条件に `user_id = ?` と `status = 'recommended'` と `others_count = round` を入れる。
+- `batch()` の1回で、店ごとに1つの文ですすめた店の行を足し、相談の Gemini の回数とトークンを足す。
+  - 店の行: `INSERT INTO oji_recommendations (consultation_id, izakaya_id, round, position, reason, …) SELECT ?1, ?2, ?3, (SELECT COALESCE(MAX(position), -1) + 1 FROM oji_recommendations WHERE consultation_id = ?1), ?4, … WHERE EXISTS (SELECT 1 FROM oji_consultations WHERE id = ?1 AND user_id = ?5 AND status = 'recommended') AND NOT EXISTS (SELECT 1 FROM oji_recommendations WHERE consultation_id = ?1 AND izakaya_id = ?2) RETURNING izakaya_id, position`。`position` は文の中で決めるので、2つの回が重なっても一意の索引に当たらない。同じ店は2度記録しない。
+  - 回数とトークン: 条件は `id = ?` と `user_id = ?` だけ（`others_count` を条件にしない。重なった回の分も必ず残す）。
+- 応答の店は、`RETURNING` で返った（本当に記録した）店だけ。記録した店が 0 なら `none` として返す（Gemini が店を返したのに、重なった回がすべて先に記録していたとき）。
 - `none`（0 店）のときは、行を足さずに回数とトークンだけを足す。
 - 失敗（Gemini の失敗・時間切れ・休み・検査に合わない）のときも、回数とトークンだけを足す。状態は `recommended` のまま（F10 の `settleConsultation` は使わない）。
+- 2つの回が重なる場合の結合テストを書く（独立したレビューの H1。2026-12-17）。
 
 ### 3.6 次の質問を記録する（F10 の `recordTurn` を変える）
 
-- 答えた問の行の `reaction` を書く `UPDATE` を、同じ `batch()` に足す（検査を通ったときだけ。捨てたら書かない）。
+- 答えた問の行の `reaction` を書く `UPDATE` を、同じ `batch()` に足す（検査を通ったときだけ。捨てたら書かない）。文: `UPDATE oji_consultation_turns SET reaction = ?3 WHERE consultation_id = ?1 AND turn_no = ?2 AND EXISTS (SELECT 1 FROM oji_consultations WHERE id = ?1 AND user_id = ?4 AND status = 'in_progress')`。
 
 ### 3.7 おすすめを記録する（F10 の `recordRecommendations` を変える）
 
-- 3問目の行の `reaction` を書く `UPDATE` を、同じ `batch()` の、状態を変える文より前に足す。
+- 3問目の行の `reaction` を書く `UPDATE`（3.6 と同じ文で `turn_no = 3`）を、同じ `batch()` の、状態を変える文より前に足す（状態がまだ `in_progress` の間に書くため）。
 - `round` を引数に足す（最初とおまかせは 0）。
 
 ## 4. 時の情報（`app/lib/oji/time-of-day.ts`。純粋な関数）
@@ -161,5 +170,6 @@ type OjiRecommendRound =
 ## 6. 合成データ（テスト）
 
 - 店は今の合成データ（載せている店 25 店）のまま。
-- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）に足す: `next` と `recommend` の答えに反応の一言、`mode: "pick"` に番号の最も小さい載せている店、`mode: "others"` に「まだすすめていない店のうち番号の小さい2店」。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）を返し、`others` の2回目は 0 店（`none`）を返す目印を持つ。
+- E2E のビルドでは、相談の始めに選ぶもの（`planVariety`）も差し替える（`variety.e2e.server.ts`。本物の乱数を使わない）。決まった組: 1問目は選択肢5個・おまかせ無し、2問目は3個・おまかせ有り、3問目は4個・おまかせ無し。題材・つまみ・お題は固定の名前。F10 の E2E が当てにしている1問目の試しの答え（「失敗する」「遅れる」「形が崩れる」）が乱数で消えないようにする（独立したレビューの H2）。本番と staging のビルドに差し替えが入らないことは、F10 と同じビルドの検査で確かめる。
+- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）は、要求の `choiceCount` の数の選択肢を返し、試しの答えを先頭に置く。足すもの: `next` と `recommend` の答えに反応の一言、`mode: "pick"` に、要求で渡された店のうち番号の最も小さい店（すすめた店を除いた後の一覧から選ぶので、きまぐれの後の「ほかの店も」でも新しい店になる）、`mode: "others"` に「まだすすめていない店のうち番号の小さい2店」。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）を返し、`others` の2回目は 0 店（`none`）を返す目印を持つ。
 - 単体テストの乱数は種から決まる列（research.md R-02）。時刻は固定の `Date`（平日の朝・土曜の昼・祝日・深夜・季節の境目）。

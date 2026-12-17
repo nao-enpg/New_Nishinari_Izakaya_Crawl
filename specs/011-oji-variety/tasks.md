@@ -19,11 +19,11 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 >   - spec と clarify（2026-12-17 Nao。きまぐれは1問目の画面・近道は回数に数えない・考える量は最初から low・題材は店データにある軸だけ）。
 >   - plan の決める点 S-01「出す」・S-02「祝日も入れる」（2026-12-17 Nao）。
 >   - plan の S-03・S-05・S-06・S-07 を Nao が承認（2026-12-17「5列の中身をおしえて、あとはおけ」）。
+>   - S-04（マイグレーション 0004 の5列）を Nao が承認（2026-12-17「承認」）。
+>   - 設計に関わっていないエージェントの独立したレビュー（高 2・中 6・低 9）を受けて反映した（この文書の最後）。
 > - **残り**:
->   - S-04（マイグレーション 0004 の5列）の Nao の承認。中身は 2026-12-17 に説明済み。承認までは T010・T011 に手を付けない。
 >   - `checklists/review.md` の Nao の判定。
 >   - `/speckit-analyze` で CRITICAL・HIGH が無いこと。
->   - 設計に関わっていないエージェントの独立したレビューと、その反映。
 >
 > **共通の決まり**
 >
@@ -63,12 +63,12 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03、data-model.md の 2）
 - [ ] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（contracts/gemini.md の 1〜3）
 - [ ] T007 [P] `test/oji-output.test.ts` に足す: `reaction` の検査（60 字・禁止の印・絵文字の決まり。合わなければ反応だけ null）、おまかせの文と重なる選択肢で落ちること、pick は1店・others は 0〜3 店で載っている店の番号だけ（contracts/gemini.md の 4、research.md R-06・R-09）
-- [ ] T008 [P] `test/oji-consultations-db.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談と今の相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
+- [ ] T008 [P] `test/db/oji-consultations.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談・今の相談・断った相談・言語の違う相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、「ほかの店も」の1回目と2回目が重なっても同じ店を2度記録せず `position` がぶつからず回数とトークンが両方残ること、きまぐれの相談の `endConsultation` が何も変えないこと、反応の `UPDATE` が他人と終わった相談に書かないこと、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
 - [ ] T009 [P] `test/oji-log.test.ts` に足す: `step` の pick・others と `result` の none・exhausted、1行に文が入らないこと（research.md R-13）
 
 ### 実装
 
-- [ ] T010 （Nao の S-04 承認の後）`prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。`node scripts/check-migrations.ts` が通ること（data-model.md の 1）
+- [ ] T010 `prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。中身が `ALTER TABLE … ADD COLUMN` の5つだけで、テーブルの作り直しが無いことを確かめる。`node scripts/check-migrations.ts` が通ること（data-model.md の 1）
 - [ ] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
 - [ ] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
 - [ ] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
@@ -76,12 +76,12 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
 - [ ] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
 - [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`）を作り、T005 を通す
-- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す
+- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す。F10 のテストのうち、考える量 `minimal` と出力の上限 512・768 を確かめている `test/oji-prompt.test.ts` の箇所を、新しい値に直す
 - [ ] T019 `app/lib/oji/consultations.server.ts` に、前回の質問の読み・`variety_json` の記録・きまぐれと回の持ち分・反応と回の記録の文を足す（T011 の後）。T008 を通す
 - [ ] T020 [P] `app/lib/oji/oji-log.server.ts` と `request.server.ts`（pick・others の本文）を変え、T009 を通す
-- [ ] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（題材に応じた質問・反応・1店・0〜3店・0店）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しが入らないことの検査が通ること
+- [ ] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（`choiceCount` の数の選択肢で試しの答えを先頭・題材に応じた質問・反応・1店・0〜3店・0店）を足し、E2E のビルドだけで使う `app/lib/oji/variety.e2e.server.ts`（決まった組）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しと本物の乱数の選び方が入らず、staging と本番のビルドに差し替えが入らないことの検査が通ること
 
-**Checkpoint**: 部品がそろい、F10 の単体・結合・E2E（`e2e/oji-consult.spec.ts`）がそのまま通る。
+**Checkpoint**: 部品がそろう。F10 の単体・結合・E2E（`e2e/oji-consult.spec.ts`）は、T018 で直した値の箇所のほかは、そのまま通る。
 
 ---
 
@@ -93,8 +93,8 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 - [ ] T022 [P] [US1] `test/oji-consultations-route.test.ts` に足す: 始める口が前回の質問を回数の文より前に1回読み、`planVariety` の結果を記録し、二重送信では読んだ値を使わないこと（FR-002・FR-006、research.md R-08）
 - [ ] T023 [P] [US1] `test/oji-answers-route.test.ts` に足す: 答える口が記録の `variety_json` を読み直し（引き直さない）、要求の時の情報をその要求の時刻で計算し、おまかせの問ではサーバーが辞書の `oji.omakaseChoice` を最後に足すこと。形の合わない `variety_json` ではつまみ・題材なしの要求にすること（FR-004・FR-005、data-model.md の 2）
-- [ ] T024 [US1] `e2e/oji-variety.spec.ts` を作り、US1 の E2E（題材に応じた質問が順に出る・おまかせの選択肢が最後に出る）を書く
-- [ ] T025 [US1] `app/routes/oji-consultations.ts` と `app/routes/oji-answers.ts` を変え、`app/i18n/ja.ts`・`en.ts` に `oji.omakaseChoice` を足す（文案は T045）。T022〜T024 を通す
+- [ ] T024 [US1] `e2e/oji-variety.spec.ts` を作り、US1 の E2E（決まった組で、題材に応じた質問が順に出る・2問目におまかせの選択肢が最後に出る）を日本語と英語で書く
+- [ ] T025 [US1] `app/routes/oji-consultations.ts` と `app/routes/oji-answers.ts` を変え、`app/i18n/ja.ts`・`en.ts` に `oji.omakaseChoice` を足す（T045 で Nao が承認した文言）。答える口は `kind = 'pick'` の相談に、照らし合わせより前に 409 を返す。T022〜T024 を通す
 - [ ] T026 [US1] `e2e/oji-consult.spec.ts` を、質問と選択肢が変わっても通るように直す（固定の文でなく、役割と数で待つ）
 
 **Checkpoint**: US1 だけで、相談ごとに違う流れの質問が出る。
@@ -109,7 +109,8 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 - [ ] T027 [P] [US2] 経路のテストに足す: 応答の `reaction`、捨てたときの null、記録の場所（FR-009〜FR-012、contracts/http.md の 2）
 - [ ] T028 [P] [US2] `test/oji-sheet-reaction.test.tsx`: 反応の吹き出しが次の質問の上に出る、null なら出ない、読み上げの順（contracts/screens.md）
-- [ ] T029 [US2] 経路と `app/components/oji-sheet.tsx` を変え、T027・T028 と US2 の E2E（`e2e/oji-variety.spec.ts` に足す）を通す
+- [ ] T029a [US2] `e2e/oji-variety.spec.ts` に US2 の E2E（反応の吹き出し・捨てた反応で相談が続く）を足し、失敗を確かめる
+- [ ] T029 [US2] 経路と `app/components/oji-sheet.tsx` を変え、T027・T028・T029a を通す。`rounds` の形に変わる `test/oji-sheet-recommended.test.tsx` も直す
 
 ---
 
@@ -129,7 +130,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 **Goal**: 考えている間の表示を、辞書の束からブラウザで選ぶ。
 
 - [ ] T032 [P] [US4] `test/oji-sheet-thinking.test.tsx`: 待つたびに束の中の文が出る（乱数を差し替えて確かめる）、読み上げの文が束の文になる（FR-017、research.md R-14）
-- [ ] T033 [US4] `app/i18n/ja.ts`・`en.ts` に `oji.sheet.thinkingPhrases`（日英 6 文ずつ。文案は T045）を足し、`oji-sheet.tsx` を変えて T032 を通す
+- [ ] T033 [US4] `app/i18n/ja.ts`・`en.ts` に `oji.sheet.thinkingPhrases`（日英 6 文ずつ。T045 で Nao が承認した文言）を足し、`oji-sheet.tsx` を変えて T032 を通す
 
 ---
 
@@ -139,9 +140,10 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで contracts/http.md の 3 の状態の一覧のすべて（使える時・二重送信・他人・未ログイン・1問目の後でない・Gemini の失敗）を確かめる。E2E でボタンから1店のおすすめと詳細・旅程表への追加を確かめる。
 
-- [ ] T034 [P] [US5] `test/oji-pick-route.test.ts`: contracts/http.md の 3 の状態の一覧のすべて、回数に数えないこと、きまぐれにした相談に答える口が 409 を返すこと（FR-018・FR-019、research.md R-10）
+- [ ] T034 [P] [US5] `test/oji-pick-route.test.ts`: contracts/http.md の 3 の状態の一覧のすべて（401 を含む）、回数に数えないこと、きまぐれにした相談に答える口が書き換えた答えでも 409 を返し相談を `rejected` にしないこと（FR-018・FR-019、research.md R-10）
 - [ ] T035 [P] [US5] `test/oji-sheet-pick.test.tsx`: ボタンが1問目の画面にだけ出る、送っている間に止まる、フォーカスの移り方（contracts/screens.md）
-- [ ] T036 [US5] `app/routes/oji-pick.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.pick.*` を足して T034・T035 と US5 の E2E を通す
+- [ ] T036a [US5] `e2e/oji-variety.spec.ts` に US5 の E2E（1問目のきまぐれ → 1店 → 詳細と旅程表への追加）を足し、失敗を確かめる
+- [ ] T036 [US5] `app/routes/oji-pick.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.pick.*`（T045 の文言）を足して T034・T035・T036a を通す
 
 ---
 
@@ -151,9 +153,10 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで contracts/http.md の 4 の状態の一覧のすべて（recommended・none・exhausted・二重送信・失敗しても回を使う）を確かめ、すすめた店が出ないことをサーバーの側で確かめる（SC-005）。
 
-- [ ] T037 [P] [US6] `test/oji-others-route.test.ts`: contracts/http.md の 4 の状態の一覧のすべて、使い切りは Gemini を呼ばずに 200、0 店は none、失敗しても回を使い状態は recommended のまま、きまぐれの後は1店ずつ（FR-020・FR-021、research.md S-01・R-11）
+- [ ] T037 [P] [US6] `test/oji-others-route.test.ts`: contracts/http.md の 4 の状態の一覧のすべて（401 を含む）と確かめの順（`exhausted` は持ち主・状態・回の後）、使い切りは Gemini を呼ばずに 200、0 店は none、失敗しても回を使い状態は recommended のままで本文に `othersLeft`、きまぐれの後は1店ずつ、記録できた店だけを返すこと（FR-020・FR-021、research.md S-01・R-11）
 - [ ] T038 [P] [US6] `test/oji-sheet-others.test.tsx`: 前のおすすめを残したまま続きに出す、残りの回数、使い切りの知らせ、フォーカスの移り方（contracts/screens.md、data-model.md の 5）
-- [ ] T039 [US6] `app/routes/oji-others.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.others.*` を足して T037・T038 と US6 の E2E を通す
+- [ ] T039a [US6] `e2e/oji-variety.spec.ts` に US6 の E2E（ふつうの相談で2回・使い切り・きまぐれの後の1店・0 店の知らせ）を足し、失敗を確かめる
+- [ ] T039 [US6] `app/routes/oji-others.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.others.*`（T045 の文言）を足して T037・T038・T039a を通す
 
 ---
 
@@ -164,7 +167,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
 - [ ] T043 `e2e/screenshots.spec.ts` に、反応の吹き出し・きまぐれ・「ほかの店も」の撮影を足し（390px とパソコン、日英）、`specs/011-oji-variety/screenshots/` に撮る（SC-007）
 - [ ] T044 CPU の目安を手元で測る（quickstart の 4。おすすめの要求の組み立てが F10 から大きく増えていないこと。FR-024）
-- [ ] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る
+- [ ] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る。Phase 2 の T015 と一緒に聞き、T025 より前に済ませる
 - [ ] T046 設計に関わっていないエージェントに、実装の差分を独立してレビューしてもらい、指摘を直す
 - [ ] T047 （CI）push の前の検査をすべて流し、全部の E2E を流して、feat のブランチの CI が通ることを確かめる
 - [ ] T048 （Nao）関門2: 撮影と確かめの結果を見せて承認を得る。main へのマージは Nao が手でする
@@ -191,7 +194,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - **US4（Phase 6）**: Phase 2 の後。`oji-sheet.tsx` を触るので US2 の後に1つずつ。
 - **US5（Phase 7）**: US1 の後。`oji-sheet.tsx` を触るので US4 の後。
 - **US6（Phase 8）**: US5 の後（きまぐれの後の「ほかの店も」を確かめるため）。
-- **Polish（Phase 9）**: 全ストーリーの後。T040〜T042 と T045 はいつでも。
+- **Polish（Phase 9）**: 全ストーリーの後。T040〜T042 はいつでも。T045 は T015 と一緒に、T025 より前。
 - **Phase 10**: 関門2とマージの後。
 
 ### Within Each User Story
@@ -227,3 +230,21 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - Verify tests fail before implementing
 - Commit after each task or logical group（件名は `F11: …`）
 - Stop at any checkpoint to validate story independently
+
+---
+
+## 独立したレビューで直したこと
+
+2026-12-17、plan と tasks を、設計に関わっていないエージェントが読んで確かめた（読むだけ。高 2・中 6・低 9）。直したこと:
+
+- **高**
+  - 「ほかの店も」の2つの回が重なると、同じ店が2度出る・`position` がぶつかる・回数とトークンが残らない → 店の行は文の中で `position` を決め、同じ店を記録しない条件を足し、記録できた店だけを返す。回数とトークンは持ち主だけを条件に必ず残す（data-model.md の 3.4・3.5、T008・T037）。
+  - E2E で乱数の選び方を決められず、F10 の E2E の試しの答えが消えることがある → E2E のビルドだけ、選ぶものを決まった組に差し替え、差し替えの Gemini は `choiceCount` に合わせて試しの答えを先頭に置く（data-model.md の 6、T021・T024）。
+- **中**
+  - 前回の質問に、断った相談と言語の違う相談が入りうる → 文の条件に足した（research.md R-08、T008）。
+  - 選択肢の数の決まりが3か所で違った → 1つにそろえた（spec の FR-004、contracts/gemini.md の 4）。
+  - 費用: 近道を使った相談が SC-006 の基準の外になることを明記し、きまぐれの見込みの違い（minimal と low）を書き分けた。1人が毎日上限まで使ったときの月の費用は Nao に確かめる。
+  - 「ほかの店も」の確かめの順と、失敗の後の送り直し → 順を決め、失敗と 409 の本文に `othersLeft` を入れ、画面の合わせ方を書いた（contracts/http.md の 4）。
+  - 書き換えた答えで、進行中のきまぐれの相談が `rejected` になりうる → 答える口がきまぐれの相談に先に 409 を返し、`endConsultation` に条件を足した（data-model.md の 3.3、T025・T034）。
+  - F10 のテストの直しと、E2E を実装の前に書くことがタスクに無かった。文言の承認が実装より後だった → T018・T029 に直しを足し、T029a・T036a・T039a を分け、T045 を T025 より前にした。
+- **低**: 列の数の書き違い（4列 → 5列）、承認の状態のずれ、spec の Key Entities と FR-013、テストのファイルの名前、差し替えのきまぐれの店の選び方、「1問目の後」の言い方、`variety_json` が読めないときのおまかせ、反応の `UPDATE` の条件、0004 の中身の確かめ・デプロイの手順の書き方・401 と英語の E2E・使わない旅程表の読み・止まったきまぐれの相談の扱い。
