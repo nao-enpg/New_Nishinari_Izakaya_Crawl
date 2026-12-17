@@ -41,6 +41,7 @@ import { callGemini, type GeminiCallResult, type GeminiUsage } from "~/lib/oji/g
 import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT } from "~/lib/oji/limits";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
 import type { OjiPromptInput } from "~/lib/oji/prompt.server";
+import { cryptoRandom, shuffle } from "~/lib/oji/random";
 import { parseAnswerBody } from "~/lib/oji/request.server";
 import { timeOfDayJst } from "~/lib/oji/time-of-day";
 import { parseVariety } from "~/lib/oji/variety";
@@ -237,7 +238,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
         step: "recommend",
         mode: "normal",
         turns,
-        izakayas: sources.izakayas,
+        // 店の並びを相談ごとに混ぜる（一覧の先頭の店に偏らないように。F11 US3、research.md R-07。全店のまま）
+        izakayas: shuffle(sources.izakayas, cryptoRandom()),
         time: timeOfDayJst(now),
         knobs: variety?.knobs ?? {},
         wantReaction: true,

@@ -129,8 +129,9 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 要求の組み立ての単体テストで、種によって並びが変わり、全店が入り、紹介文の空の店に印が付くことを確かめる。偏りの大きさは staging で測る（SC-003）。
 
-- [ ] T030 [P] [US3] `test/oji-prompt.test.ts` に足す: 並びの混ぜ方と全店、紹介文が空の店の書き方（FR-014〜FR-016、research.md R-07）
-- [ ] T031 [US3] `app/lib/oji/prompt.server.ts` と答える口のおすすめの要求を変え、T030 を通す
+- [X] T030 [P] [US3] `test/oji-prompt.test.ts` に足す: 並びの混ぜ方と全店、紹介文が空の店の書き方（FR-014〜FR-016、research.md R-07）
+- [X] T031 [US3] `app/lib/oji/prompt.server.ts` と答える口のおすすめの要求を変え、T030 を通す
+  - 記録（2026-12-17、メインのセッション）: 並びを混ぜるのは答える口（乱数を作る経路）で、`shuffle(sources.izakayas, cryptoRandom())` を要求に渡す。テストは `test/oji-answers-route.test.ts` の「F11 US3」（乱数で並びが変わり全店が1回ずつ入る・次の質問では乱数を使わない。実装の前に並びが同じで失敗）と、`test/oji-prompt.test.ts` の紹介文が空の店の印（空白だけの紹介文に印が付かず失敗 → `trim` を足して通した）
 
 ---
 

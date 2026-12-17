@@ -794,3 +794,36 @@ describe("F11 US2: 答えるたびに、おぢがひとこと反応する（FR-0
     expect((await reactionRows(id)).map((row) => row.reaction)).toEqual([null]);
   });
 });
+
+describe("F11 US3: おすすめの要求の店の並びを相談ごとに混ぜる（FR-014〜FR-016、research.md R-07）", () => {
+  /** 要求の資料の欄の店の行の番号（出た順） */
+  const shopIdsOf = (text: string): number[] =>
+    dataSectionOf(text)
+      .split("\n")
+      .filter((line) => line.startsWith("- 番号 "))
+      .map((line) => Number(line.slice("- 番号 ".length).split("｜")[0]));
+
+  it("乱数で並びが変わり、どの並びでも載せている店が全部、1回ずつ入る", async () => {
+    const orders: number[][] = [];
+    const listed = await listedIds();
+    for (const value of [0, 0.99]) {
+      await clearOjiTables();
+      const id = await consultationAtTurn3();
+      fixRandom(() => value);
+      const captured = stubGemini(() => geminiResponse(RECOMMEND_OUTPUT));
+      expect((await call(answer(id, 3, 0))).response.status).toBe(200);
+      const ids = shopIdsOf(sentPrompt(captured[0]!).text);
+      expect([...ids].sort((a, b) => a - b)).toEqual(listed);
+      orders.push(ids);
+    }
+    expect(orders[0]).not.toEqual(orders[1]);
+  });
+
+  it("混ぜるのはおすすめの要求だけ（次の質問の要求では乱数を使わない）", async () => {
+    const id = await consultationAtTurn1();
+    const random = fixRandom(() => 0.5);
+    stubGemini(() => geminiResponse(SECOND_OUTPUT));
+    expect((await call(answer(id, 1, 0))).response.status).toBe(200);
+    expect(random.calls()).toBe(0);
+  });
+});

@@ -417,6 +417,24 @@ describe("F11: 時の情報・題材・選択肢の数・つまみ・お題・�
     expect(systemText(buildGeminiRequest(firstJa))).toContain("## 6. 近況のお題");
   });
 
+  it("紹介文が空の店は、紹介の欄に「紹介文なし」の印を書き、店は落とさない（F11 US3、research.md R-07）", () => {
+    const data = dataSection(
+      userText(
+        buildGeminiRequest({
+          ...recommendJa,
+          izakayas: [
+            { id: 1, name: "架空酒場", description: "", tags: ["合成タグ"] },
+            { id: 2, name: "架空食堂", description: "   ", tags: [] },
+            { id: 3, name: "架空バー", description: "合成の紹介", tags: [] },
+          ],
+        }),
+      ),
+    );
+    expect(data).toContain("- 番号 1｜店名 架空酒場｜紹介 （紹介文なし。タグで判断してよい）｜タグ 合成タグ");
+    expect(data).toContain("- 番号 2｜店名 架空食堂｜紹介 （紹介文なし。タグで判断してよい）｜タグ （無し）");
+    expect(data).toContain("- 番号 3｜店名 架空バー｜紹介 合成の紹介｜タグ （無し）");
+  });
+
   it("システムの指示に、題材・反応・紹介文の無い店・つまみの決まりが足される", () => {
     const system = systemText(buildGeminiRequest(firstJa));
     expect(system).toContain("この回の題材に沿って");

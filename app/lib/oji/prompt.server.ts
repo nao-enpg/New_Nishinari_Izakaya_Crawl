@@ -186,7 +186,8 @@ function dataSection(input: OjiPromptInput): string {
     lines.push("", "店の一覧（番号｜店名｜紹介｜タグ）:");
     for (const shop of input.izakayas ?? []) {
       // 空白をまとめてから切る（まとめて縮んだ分も 80 字に数える）
-      const description = truncate(escapeData(shop.description), DESCRIPTION_MAX);
+      // 空白だけの紹介文は、紹介文が無い店として扱う（F11 US3、research.md R-07）
+      const description = truncate(escapeData(shop.description).trim(), DESCRIPTION_MAX);
       const tags = shop.tags.map(escapeData).join("、");
       lines.push(`- 番号 ${shop.id}｜店名 ${escapeData(shop.name)}｜紹介 ${description || "（紹介文なし。タグで判断してよい）"}｜タグ ${tags || "（無し）"}`);
     }
