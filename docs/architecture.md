@@ -466,6 +466,16 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
   - 店の追加（`parseAddItem`）は、旅程表を選んでいない（`plan_required`。`flash=alert:izakaya_plans_plan_required` を欄の下に出す）と、ほかの形の誤り・無い・他人の・載せていない（`invalid` ほか。どれも同じ `flash=danger:izakaya_plans_create_failure`）を分ける（S-02・R-08）。
 - Workers Free の上限（T7）: 居酒屋一覧にプルダウンを1つ足した分と、旅程表の一覧・詳細の CPU は、`specs/005-plans/research.md` の R-12 で見積もった。staging での測定は、マージの後に `docs/staging-checks.md` の F5 に書く（旅程表の詳細・一覧とも、見積もりは暖まった状態で 1〜2ms。居酒屋一覧は、旅程表 10 件のログイン中で、2026-12-12 に計った見込みが F4 の一覧 + 0.4〜1.1ms、遅い1割 約 4〜8ms〈R-12。各カードにプルダウンを描く形は基準を超えたので、一覧の上に1つにした。C-024〉）。D1 の読み取りは、旅程表の一覧・詳細・マイページとも1回（詳細は `batch()` の2文）。
 
+### おぢの相談の記録を見る（F10。`specs/010-oji-consult/`。FR-021〜FR-023）
+
+- 相談の記録（`oji_consultations`・`oji_consultation_turns`・`oji_recommendations`）は、乱用やおかしなおすすめを後から調べるための証跡。利用者に見せる画面と、管理の画面は作らない。Nao が必要なときに D1 で直接見る（FR-023）。
+- 記録にメール・Google の ID・緯度経度・IP・セッション ID・Cookie は入らない（FR-022。`test/db/oji-records.test.ts` で確かめる）。見た結果（質問・答え・理由の文）を PR・Issue・リポジトリの記録に写さない。
+- 直近の相談の結果を見る文（quickstart.md の 8。本番は `--env production`）:
+
+  ```sh
+  pnpm exec wrangler d1 execute DB --env staging --remote --command "SELECT status, counted, day_jst, gemini_calls, input_tokens, output_tokens FROM oji_consultations ORDER BY id DESC LIMIT 5"
+  ```
+
 ### 番号の振り方と日時の形
 
 - 番号は `INTEGER PRIMARY KEY AUTOINCREMENT`。旧 DB の行は旧番号のまま、新しい行は番号の記録（`sqlite_sequence`）の続き。消した番号は使わない。取り込みは、番号の記録を旧 DB の続き（移行データのレポートの「新しい番号の振り始め」）まで上げる（S-04）。

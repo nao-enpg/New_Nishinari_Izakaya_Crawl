@@ -274,11 +274,11 @@ description: "Task list for F10 西成おぢに相談"
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T035 [US5] D1 の結合テスト `test/db/oji-records.test.ts`（US5 の受け入れの場面 1・2、FR-021・FR-022、SC-006）: 2つの口の経路を、差し替えた Gemini で始めからおすすめまで流し、相談の行（日時・言語・ユーザーの番号・`recommended`・`gemini_calls = 4`・トークン）、やりとりの3行（質問・選択肢・答えの番号）、すすめた店の行（番号・順・理由）が残ること。`limited`・`rejected`・`failed` の相談もそれぞれの結果で残ること。どの行の値にも合成のメール・Google の ID・セッションの値が無いこと。流した間に出たログ（`console.log` と `console.error` を捕まえる）に、答えと質問の文・ユーザーの番号・相談の番号が無いこと。
+- [X] T035 [US5] D1 の結合テスト `test/db/oji-records.test.ts`（US5 の受け入れの場面 1・2、FR-021・FR-022、SC-006）: 2つの口の経路を、差し替えた Gemini で始めからおすすめまで流し、相談の行（日時・言語・ユーザーの番号・`recommended`・`gemini_calls = 4`・トークン）、やりとりの3行（質問・選択肢・答えの番号）、すすめた店の行（番号・順・理由）が残ること。`limited`・`rejected`・`failed` の相談もそれぞれの結果で残ること。どの行の値にも合成のメール・Google の ID・セッションの値が無いこと。流した間に出たログ（`console.log` と `console.error` を捕まえる）に、答えと質問の文・ユーザーの番号・相談の番号が無いこと。
 
 ### Implementation for User Story 5
 
-- [ ] T036 [US5] T035 が今の実装で通ることを確かめる（足りなければ `app/lib/oji/consultations.server.ts` と2つの口を直す）。Nao が記録を見る文（quickstart の 8 の `SELECT`）を `docs/architecture.md` の 14 節に足す（管理の画面は作らない。FR-023）。
+- [X] T036 [US5] T035 が今の実装で通ることを確かめる（足りなければ `app/lib/oji/consultations.server.ts` と2つの口を直す）。Nao が記録を見る文（quickstart の 8 の `SELECT`）を `docs/architecture.md` の 14 節に足す（管理の画面は作らない。FR-023）。
 
 **Checkpoint**: 記録とログが FR-021・FR-022 のとおり。
 
