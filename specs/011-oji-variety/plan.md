@@ -72,7 +72,7 @@ F10 の相談の流れ（あいさつ → 3問 → おすすめ）と守り（�
 | V. Bilingual ja/en | 合格 | 足す決まった文言（待つ間の一言・おまかせ・2つのボタン・知らせ）は辞書に日英で置く（文案は Nao が承認）。おぢの文は相談の言語で作らせる |
 | VI. Test Coverage | 合格 | FR-022 のテストを tasks で実装の前に置く: 乱数と時刻を固定した単体、ローカル D1 の結合、Gemini を差し替えた E2E（US1〜US6、4つの幅と言語） |
 | Technology & Platform | 合格 | 構成は変えない。依存を足さない。architecture.md の 4 節（URL の表に2つの口）・8 節（ログの `step`・`result`）・14 節（足す列）と費用の見積もり（v0.5）を実装の PR で直す |
-| Workflow & Gates | 関門1の途中 | spec の `Input` に ROADMAP の ID（F11）がある。clarify は 2026-12-17 に Nao が4つ決めた。plan の S-01〜S-07 は 2026-12-17 に Nao が決めた・承認した。analyze は CRITICAL・HIGH 0（2026-12-17）。残りは、チェックリストの Nao の判定。独立したレビューは受けて反映した（tasks.md の最後） |
+| Workflow & Gates | 合格（関門1。2026-12-17） | spec の `Input` に ROADMAP の ID（F11）がある。clarify は 2026-12-17 に Nao が4つ決めた。plan の S-01〜S-07 は 2026-12-17 に Nao が決めた・承認した。analyze は CRITICAL・HIGH 0、チェックリストの16項目は Nao が全部 OK と判定（どちらも 2026-12-17）。関門1を通った。独立したレビューは受けて反映した（tasks.md の最後） |
 
 **Post-design re-check（Phase 1 の後）**: 合格（2026-12-17）。data-model と contracts で決めたこと（足す5列、持ち分の文、2つの口の形、要求の材料と答えの形、画面の状態）は上の根拠に含めた。違反は無い。
 
