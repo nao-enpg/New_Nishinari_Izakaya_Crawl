@@ -21,9 +21,10 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 >   - plan の S-03・S-05・S-06・S-07 を Nao が承認（2026-12-17「5列の中身をおしえて、あとはおけ」）。
 >   - S-04（マイグレーション 0004 の5列）を Nao が承認（2026-12-17「承認」）。
 >   - 設計に関わっていないエージェントの独立したレビュー（高 2・中 6・低 9）を受けて反映した（この文書の最後）。
+>   - 1人1日の上限を20回から10回に下げる（2026-12-17 Nao「1日10回に下げる」。S-08・FR-021a）。
+>   - `/speckit-analyze`（2026-12-17）: CRITICAL 0・HIGH 0。見つけた MEDIUM 2・LOW 3（FR-021 に古い上限の20回が残っていた、research.md R-11 の確かめの順が古いままだった、明示の番号が無い要件〈FR-003・FR-007〉、足す列の制約の明示の引用が無かった、「1問目の後だけ」の言い方の残り）を直した。FR-001〜FR-024（FR-008a・FR-021a を含む）と SC-001〜SC-007 のすべてに、対応するタスクがある。
 > - **残り**:
 >   - `checklists/review.md` の Nao の判定。
->   - `/speckit-analyze` で CRITICAL・HIGH が無いこと。
 >
 > **共通の決まり**
 >
@@ -60,25 +61,26 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T002 [P] `test/oji-random.test.ts`: 種を固定した `mulberry32` の決まった列、重み付きの選び方（重み0を選ばない・除外）、Fisher–Yates の混ぜ方が並びを保ったまま全要素を含むこと（research.md R-02・R-07）
 - [ ] T003 [P] `test/oji-time-of-day.test.ts`: 日本時間の曜日（平日・土曜・日曜祝日）・時間帯の境目（4:59・5:00・10:59・11:00・15:59・16:00・17:59・18:00・22:59・23:00）・季節の境目、2026〜2028年の祝日の一覧（振替休日・国民の休日・春分と秋分を含む）との一致（FR-005、research.md S-02・R-04、data-model.md の 4）
 - [ ] T004 [P] `test/oji-voice-config.test.ts`: `oji-topics.md` と `oji-voice.md` の読み解き（題材・関わるタグ・時の重み、つまみの選べる値、「6. 近況のお題」）、重みが 0.5〜3 で 0 が無いこと、関西弁・半角カタカナ・長さに選ぶ値があれば落ちること、「5. 見本」に質問の見本が無いこと（FR-001・FR-008、research.md S-05）
-- [ ] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03、data-model.md の 2）
-- [ ] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（contracts/gemini.md の 1〜3）
+- [ ] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、時の重みで題材が選ばれやすくなること（重みは 0 にしない）、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03・R-04、data-model.md の 2 の `OjiVariety.topics`・`OjiVariety.choiceCounts`〈2〜5、おまかせの問は 2〜4〉・`OjiVariety.omakase`・`OjiVariety.knobs`・`OjiVariety.greetingTopic`・`OjiVariety.time`）
+- [ ] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（FR-005〜FR-007、contracts/gemini.md の 1〜3）
 - [ ] T007 [P] `test/oji-output.test.ts` に足す: `reaction` の検査（60 字・禁止の印・絵文字の決まり。合わなければ反応だけ null）、おまかせの文と重なる選択肢で落ちること、pick は1店・others は 0〜3 店で載っている店の番号だけ（contracts/gemini.md の 4、research.md R-06・R-09）
 - [ ] T008 [P] `test/db/oji-consultations.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談・今の相談・断った相談・言語の違う相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、「ほかの店も」の1回目と2回目が重なっても同じ店を2度記録せず `position` がぶつからず回数とトークンが両方残ること、きまぐれの相談の `endConsultation` が何も変えないこと、反応の `UPDATE` が他人と終わった相談に書かないこと、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
 - [ ] T009 [P] `test/oji-log.test.ts` に足す: `step` の pick・others と `result` の none・exhausted、1行に文が入らないこと（research.md R-13）
 
 ### 実装
 
-- [ ] T010 `prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。中身が `ALTER TABLE … ADD COLUMN` の5つだけで、テーブルの作り直しが無いことを確かめる。`node scripts/check-migrations.ts` が通ること（data-model.md の 1）
+- [ ] T010 `prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。中身が `ALTER TABLE … ADD COLUMN` の5つだけで、テーブルの作り直しが無いことを確かめる。`node scripts/check-migrations.ts` が通ること（data-model.md の 1 の `OjiConsultation.kind`〈既定 normal、値は normal・pick〉・`OjiConsultation.varietyJson`〈NULL 可〉・`OjiConsultation.othersCount`〈既定 0、0〜2〉・`OjiConsultationTurn.reaction`〈NULL 可〉・`OjiRecommendation.round`〈既定 0、0〜2〉）
 - [ ] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
 - [ ] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
 - [ ] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
 - [ ] T014 `app/lib/oji/oji-topics.md` の案と、`oji-voice.md` の「1. つまみ」の選ぶ値の列・「5. 見本」の書き換え・「6. 近況のお題」の案を書く（題材は research.md R-05 の6つ。「公衆トイレ」は入れない）
 - [ ] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
 - [ ] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
-- [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`）を作り、T005 を通す
-- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す。F10 のテストのうち、考える量 `minimal` と出力の上限 512・768 を確かめている `test/oji-prompt.test.ts` の箇所を、新しい値に直す
+- [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`。data-model.md の 2 の `OjiVariety` の各項目と制約）を作り、T005 を通す
+- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す（FR-007・FR-009・FR-010）。F10 のテストのうち、考える量 `minimal` と出力の上限 512・768 を確かめている `test/oji-prompt.test.ts` の箇所を、新しい値に直す
 - [ ] T019 `app/lib/oji/consultations.server.ts` に、前回の質問の読み・`variety_json` の記録・きまぐれと回の持ち分・反応と回の記録の文を足す（T011 の後）。T008 を通す
 - [ ] T020 [P] `app/lib/oji/oji-log.server.ts` と `request.server.ts`（pick・others の本文）を変え、T009 を通す
+- [ ] T020a [P] 1人1日の上限を10回にする（FR-021a）: 先に `test/db/oji-consultations.test.ts`・`test/oji-sheet-errors.test.tsx`・`test/db/oji-records.test.ts` の上限の値と、`e2e/helpers/oji.ts` の上限の知らせの文（「1人1日10回まで」「up to 10 times a day」）を直して失敗を確かめ、`app/lib/oji/limits.ts` の `OJI_USER_DAILY_LIMIT` を 10 にして通す
 - [ ] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（`choiceCount` の数の選択肢で試しの答えを先頭・題材に応じた質問・反応・1店・0〜3店・0店）を足し、E2E のビルドだけで使う `app/lib/oji/variety.e2e.server.ts`（決まった組）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しと本物の乱数の選び方が入らず、staging と本番のビルドに差し替えが入らないことの検査が通ること
 
 **Checkpoint**: 部品がそろう。F10 の単体・結合・E2E（`e2e/oji-consult.spec.ts`）は、T018 で直した値の箇所のほかは、そのまま通る。
@@ -162,7 +164,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] `docs/architecture.md` の 4 節（URL の表に2つの口）・8 節（ログの `step`・`result`）・14 節（足す列）を直す
+- [ ] T040 [P] `docs/architecture.md` の 4 節（URL の表に2つの口・1人の上限10回）・7 節と 9 節（1人の上限10回）・8 節（ログの `step`・`result`）・11 節（E2E の選ぶものの差し替え）・14 節（足す列）を直す
 - [ ] T041 [P] `docs/poc/2026-11-14-cost-estimate.md` を v0.5 にし、F11 の節（low の費用・近道の費用）を足す（FR-023）
 - [ ] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
 - [ ] T043 `e2e/screenshots.spec.ts` に、反応の吹き出し・きまぐれ・「ほかの店も」の撮影を足し（390px とパソコン、日英）、`specs/011-oji-variety/screenshots/` に撮る（SC-007）
@@ -204,7 +206,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ### Parallel Opportunities
 
-- T002〜T009（別のファイル）。T012・T013。T022・T023。T027・T028。T034・T035。T037・T038。T040・T041・T042。
+- T002〜T009（別のファイル）。T012・T013。T020a。T022・T023。T027・T028。T034・T035。T037・T038。T040・T041・T042。
 
 ---
 

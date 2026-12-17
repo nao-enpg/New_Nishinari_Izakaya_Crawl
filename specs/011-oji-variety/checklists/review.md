@@ -67,5 +67,5 @@
 
 ## 外の API の規約と費用
 
-- [ ] CHK016 考える量 low の費用（1相談・近道を使った相談）、出力の上限、時間切れの決まりと、staging で測る項目（待ち・費用・CPU・偏り）が書かれているか？ [Measurability, Spec §FR-007・FR-023・FR-024, SC-003・SC-006・SC-006a]
+- [ ] CHK016 考える量 low の費用（1相談・近道を使った相談・1人が毎日上限の10回まで使ったときの月の最大）、出力の上限、時間切れの決まりと、staging で測る項目（待ち・費用・CPU・偏り）が書かれているか？ [Measurability, Spec §FR-007・FR-023・FR-024, SC-003・SC-006・SC-006a]
   - 根拠: research.md の S-06・S-07・R-12、quickstart の 7、plan の Performance Goals。
