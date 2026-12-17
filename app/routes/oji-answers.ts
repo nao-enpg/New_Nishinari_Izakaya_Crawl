@@ -19,6 +19,10 @@
 // - 形の合わない variety_json（F10 の相談・文書から消した題材）では、題材・選択肢の数・つまみ・おまかせなしの要求にする（F10 と同じ形）
 // - 時の情報は、その要求を受けた時の日本時間で計算する（記録の time は使わない）
 // - おまかせを選んだ答えかは、記録した答えの文が辞書のおまかせの文（相談の言語）と同じかで決める（variety_json が読めなくても見分ける）
+// - 反応の一言（specs/011-oji-variety の contracts/http.md の 2、data-model.md の 3.6・3.7、research.md R-09・R-13、FR-009〜FR-012、tasks.md T029）:
+//   次の質問とおすすめの要求で、いつも直前の答えへの反応を求める（wantReaction）。検査（parseReaction）を通った反応だけを応答の reaction に入れ、
+//   答えた問の行に記録する（次の質問の行の追加・おすすめの記録と同じ batch）。合わない反応は null にして、相談はそのまま続ける（SC-004）。
+//   反応の文はログに出さない。おすすめの応答には「ほかの店も」の残りの回数（othersLeft。初めは OJI_OTHERS_MAX）を入れる
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/oji-answers";
@@ -34,7 +38,7 @@ import {
   settleConsultation,
 } from "~/lib/oji/consultations.server";
 import { callGemini, type GeminiCallResult, type GeminiUsage } from "~/lib/oji/gemini-client.server";
-import { OJI_QUESTION_COUNT } from "~/lib/oji/limits";
+import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT } from "~/lib/oji/limits";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
 import type { OjiPromptInput } from "~/lib/oji/prompt.server";
 import { parseAnswerBody } from "~/lib/oji/request.server";
@@ -53,15 +57,17 @@ export function loader(): never {
   throw new Response(null, { status: 404, headers: NO_STORE });
 }
 
-/** 応答の本文（contracts/http.md の 1・3） */
+/** 応答の本文（contracts/http.md の 1・3。F11 で reaction と othersLeft を足した） */
 type AnswerResponseBody =
-  | { ok: true; kind: "question"; turn: 2 | 3; question: string; choices: string[] }
+  | { ok: true; kind: "question"; turn: 2 | 3; reaction: string | null; question: string; choices: string[] }
   | {
       ok: true;
       kind: "recommended";
+      reaction: string | null;
       intro: string;
       izakayas: { id: number; name: string; reason: string }[];
       plans: { id: number; name: string | null }[];
+      othersLeft: number;
     }
   | {
       ok: false;
@@ -190,6 +196,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
           turns,
           time: timeOfDayJst(now),
           knobs: variety?.knobs ?? {},
+          wantReaction: true,
           ...(topic !== undefined ? { topic: { name: topic.name, tags: topic.tags } } : {}),
           ...(variety !== null ? { choiceCount: variety.choiceCounts[index] } : {}),
         },
@@ -198,6 +205,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
       );
       if (!gemini.ok || gemini.output.kind !== "question") return await failFromGemini(gemini);
       const { question, choices } = gemini.output;
+      // 反応は検査を通ったものだけ（合わなければ null。答えた問の行に、次の問の行と同じ batch で書く）
+      const reaction = gemini.output.reaction ?? null;
       const recorded = await recordTurn(env.DB, {
         consultationId,
         userId: user.id,
@@ -205,12 +214,13 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
         greeting: null,
         question,
         choices,
+        reaction,
         usage: gemini.usage,
         now,
       });
       if (!recorded) return await conflictAfterGemini(gemini);
       settled = true;
-      return respond({ ok: true, kind: "question", turn: nextTurn, question, choices }, 200, {
+      return respond({ ok: true, kind: "question", turn: nextTurn, reaction, question, choices }, 200, {
         result: "ok",
         geminiStatus: gemini.status,
         usage: gemini.usage,
@@ -222,7 +232,16 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     // 載せている店が 0 件（相談の途中で店が外れた）: すすめられる店が無いので、Gemini を呼ばずに失敗にする
     if (sources.izakayas.length === 0) return await fail("failed", null);
     gemini = await callGemini(
-      { locale: consultation.locale, step: "recommend", turns, izakayas: sources.izakayas, time: timeOfDayJst(now), knobs: variety?.knobs ?? {} },
+      {
+        locale: consultation.locale,
+        step: "recommend",
+        mode: "normal",
+        turns,
+        izakayas: sources.izakayas,
+        time: timeOfDayJst(now),
+        knobs: variety?.knobs ?? {},
+        wantReaction: true,
+      },
       geminiConfig,
     );
     if (!gemini.ok || gemini.output.kind !== "recommend") return await failFromGemini(gemini);
@@ -231,10 +250,14 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     const names = new Map(sources.izakayas.map((shop) => [shop.id, shop.name]));
     const picks = gemini.output.picks.filter((pick) => names.has(pick.id));
     if (picks.length === 0) return await fail("failed", gemini);
+    // 3問目の答えへの反応（検査を通ったものだけ。3問目の行に、すすめた店と同じ batch で書く）
+    const reaction = gemini.output.reaction ?? null;
     const recorded = await recordRecommendations(env.DB, {
       consultationId,
       userId: user.id,
       picks: picks.map((pick) => ({ izakayaId: pick.id, reason: pick.reason })),
+      round: 0,
+      reaction,
       usage: gemini.usage,
       now,
     });
@@ -244,9 +267,11 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
       {
         ok: true,
         kind: "recommended",
+        reaction,
         intro: gemini.output.intro,
         izakayas: picks.map((pick) => ({ id: pick.id, name: names.get(pick.id)!, reason: pick.reason })),
         plans: sources.plans.map((plan) => ({ id: plan.id, name: plan.name })),
+        othersLeft: OJI_OTHERS_MAX,
       },
       200,
       { result: "ok", geminiStatus: gemini.status, usage: gemini.usage },

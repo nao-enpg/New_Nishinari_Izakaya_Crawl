@@ -9,3 +9,5 @@ export const OJI_USER_DAILY_LIMIT = 10;
 export const OJI_SITE_DAILY_LIMIT = 500;
 /** 1回の相談で聞く質問の数（3問で固定。次に何をするかは問の番号だけで決める） */
 export const OJI_QUESTION_COUNT = 3;
+/** 1回の相談で「ほかの店も」を使える回数（specs/011-oji-variety の FR-020。応答の othersLeft の初めの値） */
+export const OJI_OTHERS_MAX = 2;

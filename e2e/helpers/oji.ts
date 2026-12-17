@@ -81,6 +81,8 @@ export const OJI_STUB: Record<
     choices: [string[], string[], string[]];
     intro: string;
     reasons: [string, string];
+    /** 反応の一言（F11 US2。直前の答えが「反応を崩す」なら出ない） */
+    reaction: string;
   }
 > = {
   ja: {
@@ -92,6 +94,7 @@ export const OJI_STUB: Record<
     ],
     intro: "それなら、この2軒が、いいと思うヨ😎👍",
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
+    reaction: "いいネ😎 わかったヨ🍺",
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
@@ -102,12 +105,18 @@ export const OJI_STUB: Record<
     ],
     intro: "Then these two should be good 😎👍",
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
+    reaction: "Nice 😎 Got it 🍺",
   },
 };
 
 /** 質問の囲み（何問目かと質問の文。data-oji-question） */
 export function ojiQuestionBox(sheet: Locator): Locator {
   return sheet.locator("[data-oji-question]");
+}
+
+/** おぢの反応の吹き出し（data-oji-reaction。F11 US2） */
+export function ojiReaction(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-reaction]");
 }
 
 /** 今の問の選択肢のボタン（質問の囲みのすぐ後の欄の中のボタン） */

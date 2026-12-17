@@ -24,6 +24,12 @@
 //   シートを開いたときの1問目では移さない（開いたときは Radix が中の最初の操作〈閉じるボタン〉へ移し、1問目が出てもそこに残る）。
 //   失敗の知らせは role="alert" で読み上げるので、フォーカスは移さない
 // - onCloseAutoFocus（閉じた後にフォーカスをどこへ戻すか）は、開け閉めを持つ oji-button.tsx から受けて、そのまま Radix に渡す
+// F11 US2（specs/011-oji-variety の contracts/screens.md、contracts/http.md の 2、data-model.md の 5、research.md R-15、FR-009〜FR-011、tasks.md T029）:
+// - 反応の吹き出し（OjiReactionBubble）: 答える口の応答の reaction（文字列でなければ null）を状態に持ち、2問目・3問目では質問の上、
+//   おすすめでは前置きの上に出す。null なら出さない。Gemini が作った文なので、文字としてだけ出す（React が逃がす）。
+//   質問では、フォーカスを移す囲み（data-oji-question）の先頭に置く（読み上げは反応、「3問中n問目」、質問の順）。
+//   おすすめでは、見出し（フォーカスの移り先）のすぐ後に置く。出るときの動きは motion-safe のときだけで、motion-reduce で止める
+// - おすすめの状態は、回ごとの並び（rounds）にした（data-model.md の 5）。今は最初の回だけ。「ほかの店も」の回（見出し・none・exhausted の文）は US6 で足す
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
@@ -35,9 +41,18 @@ import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { useLocale, useT, type Locale, type Messages } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { navItems } from "~/lib/nav-items";
-import { OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
+import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
 import { cn } from "~/lib/utils";
 import type { loader as rootLoader } from "~/root";
+
+/** 失敗の知らせの理由（data-model.md の 5） */
+export type OjiErrorReason = "limited_user" | "limited_site" | "resting" | "no_izakayas" | "timeout" | "failed" | "network";
+
+/** おすすめの1回分（最初のおすすめ・きまぐれ・「ほかの店も」。data-model.md の 5） */
+export type OjiRecommendRound =
+  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[] }
+  | { kind: "none"; intro: string }
+  | { kind: "exhausted" };
 
 /** シートの状態（data-model.md の 5。保存しない） */
 export type OjiSheetState =
@@ -49,16 +64,28 @@ export type OjiSheetState =
       consultationId: number;
       turn: 1 | 2 | 3;
       greeting: string | null;
+      /** 直前の答えへのおぢの反応（1問目と、捨てたときは null。F11） */
+      reaction: string | null;
       question: string;
       choices: string[];
       history: { question: string; answer: string }[];
     }
-  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[]; plans: { id: number; name: string | null }[] }
   | {
-      kind: "error";
-      reason: "limited_user" | "limited_site" | "resting" | "no_izakayas" | "timeout" | "failed" | "network";
-      retryAt?: string;
-    };
+      kind: "recommended";
+      consultationId: number;
+      /** 3問目の答えへの反応（きまぐれと、捨てたときは null。F11） */
+      reaction: string | null;
+      /** 最初のおすすめと「ほかの店も」の結果を、出た順に（F11） */
+      rounds: OjiRecommendRound[];
+      plans: { id: number; name: string | null }[];
+      /** 「ほかの店も」をあと何回押せるか（0〜2。F11） */
+      othersLeft: number;
+      /** 「ほかの店も」を送っている間（F11） */
+      othersLoading: boolean;
+      /** 「ほかの店も」の失敗（前のおすすめは残す。F11） */
+      othersError: OjiErrorReason | null;
+    }
+  | { kind: "error"; reason: OjiErrorReason; retryAt?: string };
 
 type QuestionState = Extract<OjiSheetState, { kind: "question" }>;
 type RecommendedState = Extract<OjiSheetState, { kind: "recommended" }>;
@@ -131,14 +158,22 @@ function firstQuestionFrom(body: unknown): QuestionState | null {
     consultationId,
     turn: 1,
     greeting: typeof greeting === "string" ? greeting : null,
+    reaction: null,
     question,
     choices,
     history: [],
   };
 }
 
-/** 答える口の成功の応答を、次の質問かおすすめの状態にする。形が違えば null */
-function nextStateFrom(body: unknown, previous: QuestionState, choice: number): QuestionState | RecommendedState | null {
+/** 応答の反応（文字列のときだけ。ほかは null。中身の検査はサーバーが済ませている） */
+const reactionOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+/** 「ほかの店も」の残りの回数（0〜OJI_OTHERS_MAX の整数のときだけ。ほかは 0〈ボタンを出さない〉） */
+const othersLeftOf = (value: unknown): number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= OJI_OTHERS_MAX ? value : 0;
+
+/** 答える口の成功の応答を、次の質問かおすすめの状態にする。形が違えば null（F11: 反応と、おすすめの回の並び・残りの回数を持つ） */
+export function ojiNextStateFrom(body: unknown, previous: QuestionState, choice: number): QuestionState | RecommendedState | null {
   if (!isRecord(body) || body.ok !== true) return null;
   if (body.kind === "question") {
     const { turn, question, choices } = body;
@@ -148,6 +183,7 @@ function nextStateFrom(body: unknown, previous: QuestionState, choice: number): 
       consultationId: previous.consultationId,
       turn,
       greeting: null,
+      reaction: reactionOf(body.reaction),
       question,
       choices,
       history: [...previous.history, { question: previous.question, answer: previous.choices[choice] ?? "" }],
@@ -166,9 +202,13 @@ function nextStateFrom(body: unknown, previous: QuestionState, choice: number): 
     if (shops.length === 0) return null;
     return {
       kind: "recommended",
-      intro,
-      izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })),
+      consultationId: previous.consultationId,
+      reaction: reactionOf(body.reaction),
+      rounds: [{ kind: "recommended", intro, izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })) }],
       plans: planOptions.map(({ id, name }) => ({ id, name })),
+      othersLeft: othersLeftOf(body.othersLeft),
+      othersLoading: false,
+      othersError: null,
     };
   }
   return null;
@@ -251,7 +291,7 @@ function useOjiConsultation(open: boolean) {
     const result = await postJson("/oji/answers", { consultationId: previous.consultationId, turn: previous.turn, choice });
     if (session.current.generation !== generation) return;
     sending.current = false;
-    const next = result.kind === "response" && result.status === 200 ? nextStateFrom(result.body, previous, choice) : null;
+    const next = result.kind === "response" && result.status === 200 ? ojiNextStateFrom(result.body, previous, choice) : null;
     setState(next ?? ojiFailureState(result));
   }, []);
 
@@ -318,7 +358,23 @@ export function OjiSheet({
 }
 
 /**
- * 質問（あいさつは1問目だけ、何問目か、前の質問と答え、質問、選択肢のボタン）。
+ * おぢの反応の吹き出し（F11 US2。contracts/screens.md）。おぢの小さな絵（飾り。alt は空）の横に、反応の文を文字としてだけ出す。
+ * 出るときの短い動きは motion-safe のときだけ（motion-reduce で止める）
+ */
+function OjiReactionBubble({ text }: { text: string }) {
+  return (
+    <div
+      data-oji-reaction=""
+      className="flex items-start gap-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200 motion-reduce:animate-none"
+    >
+      <img src="/images/oji.png" alt="" width={58} height={124} className="h-10 w-auto shrink-0" />
+      <p className="min-w-0 rounded-[20px] border bg-background px-4 py-2 break-words">{text}</p>
+    </div>
+  );
+}
+
+/**
+ * 質問（あいさつは1問目だけ、何問目か、前の質問と答え、反応〈2・3問目〉、質問、選択肢のボタン）。
  * autoFocus のときは、出たとき（と問が替わったとき）に「何問目か」と質問の文の囲み（tabIndex={-1}）へフォーカスを移す
  */
 export function OjiQuestionView({
@@ -352,8 +408,9 @@ export function OjiQuestionView({
         </ol>
       )}
       {state.greeting !== null && <p>{state.greeting}</p>}
-      {/* フォーカスの移り先（何問目かと質問の文。読み上げは「3問中n問目」と質問） */}
+      {/* フォーカスの移り先（直前の答えへの反応・何問目か・質問の文。読み上げは反応、「3問中n問目」、質問の順） */}
       <div ref={focusRef} tabIndex={-1} data-oji-question="" className="flex flex-col gap-4 rounded-md">
+        {state.reaction !== null && <OjiReactionBubble text={state.reaction} />}
         <p className="text-sm text-muted-foreground">
           <span aria-hidden="true">{fillMessage(t.oji.sheet.progress, values)}</span>
           <span className="sr-only">{fillMessage(t.oji.sheet.progress_label, values)}</span>
@@ -414,12 +471,15 @@ export function OjiRecommendedView({
   }, [autoFocus, state]);
   const formId = `${idPrefix}-add-to-plan`;
   const hasPlans = state.plans.length > 0;
+  const first = state.rounds[0];
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
       <h3 ref={headingRef} id={`${idPrefix}-heading`} tabIndex={-1} className="rounded-md text-lg">
         {t.oji.sheet.recommended_heading}
       </h3>
-      <p>{state.intro}</p>
+      {/* 3問目の答えへの反応（見出しの後・前置きの前。null なら出さない） */}
+      {state.reaction !== null && <OjiReactionBubble text={state.reaction} />}
+      {first !== undefined && first.kind !== "exhausted" && <p>{first.intro}</p>}
       {hasPlans ? (
         <AddToPlanForm formId={formId} plans={state.plans} />
       ) : (
@@ -430,36 +490,60 @@ export function OjiRecommendedView({
           </Button>
         </div>
       )}
-      <ul className="flex flex-col gap-3">
-        {state.izakayas.map((shop) => {
-          const headingId = `${idPrefix}-shop-${shop.id}`;
-          const detailId = `${headingId}-detail`;
-          return (
-            <li key={shop.id}>
-              <article aria-labelledby={headingId} className="flex flex-col gap-2 rounded-[20px] border bg-background p-4">
-                <h4 id={headingId} className="font-heading text-base break-words">
-                  {shop.name}
-                </h4>
-                <p data-oji-reason="" className="text-sm text-muted-foreground">
-                  {shop.reason}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline" size="lg" className="h-11 px-4">
-                    <LocaleLink to={`/izakayas/${shop.id}`} onClick={onShowDetail} aria-labelledby={`${detailId} ${headingId}`}>
-                      <span id={detailId}>{t.oji.sheet.show_detail}</span>
-                    </LocaleLink>
-                  </Button>
-                  {hasPlans && <AddToPlanButton formId={formId} izakayaId={shop.id} headingId={headingId} />}
-                </div>
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      {first?.kind === "recommended" && (
+        <OjiShopCards shops={first.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} />
+      )}
+      {/* 「ほかの店も」の回（rounds の2つ目から。見出し・none・exhausted の文と一緒に US6 で出す） */}
       <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={retryDisabled} onClick={onRetry}>
         {t.oji.sheet.retry}
       </Button>
     </section>
+  );
+}
+
+/** おすすめの店のカードの並び（1回分。店ごとに店名・理由・「詳細を見る」・「追加」） */
+function OjiShopCards({
+  shops,
+  idPrefix,
+  formId,
+  hasPlans,
+  t,
+  onShowDetail,
+}: {
+  shops: { id: number; name: string; reason: string }[];
+  idPrefix: string;
+  formId: string;
+  hasPlans: boolean;
+  t: Messages;
+  onShowDetail?: () => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {shops.map((shop) => {
+        const headingId = `${idPrefix}-shop-${shop.id}`;
+        const detailId = `${headingId}-detail`;
+        return (
+          <li key={shop.id}>
+            <article aria-labelledby={headingId} className="flex flex-col gap-2 rounded-[20px] border bg-background p-4">
+              <h4 id={headingId} className="font-heading text-base break-words">
+                {shop.name}
+              </h4>
+              <p data-oji-reason="" className="text-sm text-muted-foreground">
+                {shop.reason}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="lg" className="h-11 px-4">
+                  <LocaleLink to={`/izakayas/${shop.id}`} onClick={onShowDetail} aria-labelledby={`${detailId} ${headingId}`}>
+                    <span id={detailId}>{t.oji.sheet.show_detail}</span>
+                  </LocaleLink>
+                </Button>
+                {hasPlans && <AddToPlanButton formId={formId} izakayaId={shop.id} headingId={headingId} />}
+              </div>
+            </article>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

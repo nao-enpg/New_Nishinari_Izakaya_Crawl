@@ -3,6 +3,7 @@
 // Radix の Sheet は portal なので、状態ごとの部品を直接描く（data-model.md の 5）。workerd には DOM が無いので、確かめるのはサーバーの描画だけ
 // （test/add-to-plan-form.test.tsx に倣う）。押したときに送らないこと・シートが閉じて移ることは E2E（e2e/oji-consult.spec.ts の T027）で確かめる。
 // 合成データだけを使う（店名・旅程表名は架空のもの）。
+// F11（specs/011-oji-variety の data-model.md の 5、tasks.md T029）: おすすめの状態は回の並び（rounds）になった。ここは最初の回だけを描く。
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -12,13 +13,19 @@ import { messages, type Locale } from "../app/i18n";
 
 type RecommendedState = Extract<OjiSheetState, { kind: "recommended" }>;
 
+const SHOPS = [
+  { id: 3, name: "架空酒場いち", reason: "合成の理由その1" },
+  { id: 11, name: "<b>架空</b>酒場に", reason: "合成の理由<i>その2</i>" },
+];
+
 const STATE: RecommendedState = {
   kind: "recommended",
-  intro: "合成の前置きだヨ",
-  izakayas: [
-    { id: 3, name: "架空酒場いち", reason: "合成の理由その1" },
-    { id: 11, name: "<b>架空</b>酒場に", reason: "合成の理由<i>その2</i>" },
-  ],
+  consultationId: 12,
+  reaction: null,
+  rounds: [{ kind: "recommended", intro: "合成の前置きだヨ", izakayas: SHOPS }],
+  othersLeft: 2,
+  othersLoading: false,
+  othersError: null,
   plans: [
     { id: 9, name: "合成の旅程表B" },
     { id: 4, name: null },
@@ -56,7 +63,7 @@ describe("おすすめの「旅程表に追加」（F5 の口へのふつうの�
     const formId = /<form[^>]* id="([^"]*)"/.exec(html)![1]!;
     const buttons = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].filter((m) => m[1]!.includes('name="izakaya_plan[izakaya_id]"'));
     expect(buttons).toHaveLength(2);
-    for (const [index, shop] of STATE.izakayas.entries()) {
+    for (const [index, shop] of SHOPS.entries()) {
       const attrs = buttons[index]![1]!;
       expect(attrs).toContain('type="submit"');
       expect(attrs).toContain(`form="${formId}"`);
@@ -103,7 +110,7 @@ describe("おすすめの「詳細を見る」（FR-010）", () => {
   it("店ごとに、その店の詳細（/izakayas/:id）へのリンク。言語を保つ。読み上げの名前は「詳細を見る + 店名」", () => {
     for (const locale of ["ja", "en"] as const) {
       const html = render(locale);
-      for (const shop of STATE.izakayas) {
+      for (const shop of SHOPS) {
         const link = new RegExp(`<a([^>]*) href="/izakayas/${shop.id}\\?locale=${locale}"([^>]*)>(.*?)</a>`).exec(html);
         expect(link, `${locale} ${shop.id}`).not.toBeNull();
         expect(link![3]).toContain(messages[locale].oji.sheet.show_detail);

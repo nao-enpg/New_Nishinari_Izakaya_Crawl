@@ -126,7 +126,7 @@ describe("1・2問目の答え → 次の質問（200 の question）", () => {
     const captured = stubGemini(() => geminiResponse(SECOND_OUTPUT));
     const outcome = await call(answer(id, 1, 1));
     expect(outcome.response.status).toBe(200);
-    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, ...SECOND_OUTPUT });
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, ...SECOND_OUTPUT });
     expect(captured).toHaveLength(1);
     const turns = await turnRows();
     expect(turns.map((t) => [t.turn_no, t.answer_index, t.greeting])).toEqual([
@@ -182,12 +182,14 @@ describe("相談の全部（始める → 3問 → おすすめ）", () => {
     expect(last.json).toEqual({
       ok: true,
       kind: "recommended",
+      reaction: null,
       intro: RECOMMEND_OUTPUT.intro,
       izakayas: [
         { id: 2, name: nameOf(2), reason: "サクッと呑めるヨ" },
         { id: 1, name: nameOf(1), reason: "つまみがうまいヨ" },
       ],
       plans: plans.map((p) => ({ id: p.id, name: p.name })),
+      othersLeft: 2,
     });
     expect(captured).toHaveLength(4);
     expect((await consultationRows())[0]).toMatchObject({ status: "recommended", gemini_calls: 4 });
@@ -587,7 +589,7 @@ describe("F11: 記録の選んだ値で次を聞く（FR-002〜FR-005・FR-008�
     const outcome = await call(answer(id, 1, 0));
     expect(outcome.response.status).toBe(200);
     const choices = [...SECOND_OUTPUT.choices, omakase];
-    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, question: SECOND_OUTPUT.question, choices });
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, question: SECOND_OUTPUT.question, choices });
     expect((await turnRows())[1]!.choices_json).toBe(JSON.stringify(choices));
     expect(sentPrompt(captured[0]!).text.includes(omakase)).toBe(false);
   });
@@ -597,7 +599,7 @@ describe("F11: 記録の選んだ値で次を聞く（FR-002〜FR-005・FR-008�
     await setVarietyJson(id, JSON.stringify({ ...recordedVariety(), omakase: [false, false, false] }));
     stubGemini(() => geminiResponse(SECOND_OUTPUT));
     const outcome = await call(answer(id, 1, 0));
-    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, ...SECOND_OUTPUT });
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, ...SECOND_OUTPUT });
   });
 
   it("おまかせを選んだ答えは、後の要求の資料の欄で「この題材は条件にしない」として渡す（3問目・おすすめ）", async () => {
@@ -633,7 +635,7 @@ describe("F11: 記録の選んだ値で次を聞く（FR-002〜FR-005・FR-008�
     await setVarietyJson(id, json);
     const captured = stubGemini(() => geminiResponse(SECOND_OUTPUT));
     const outcome = await call(answer(id, 1, 0));
-    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, ...SECOND_OUTPUT });
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, ...SECOND_OUTPUT });
     const { text, schema } = sentPrompt(captured[0]!);
     expect(text.includes("問目の題材:")).toBe(false);
     expect(/選択肢は \d+ 個/.test(text)).toBe(false);
@@ -655,5 +657,140 @@ describe("F11: 記録の選んだ値で次を聞く（FR-002〜FR-005・FR-008�
     expect(fetchSpy.calls()).toBe(0);
     expect((await consultationRows())[0]).toMatchObject({ status: "in_progress", gemini_calls: 1 });
     expect((await turnRows())[0]!.answer_index).toBeNull();
+  });
+});
+
+// ---- F11 US2: 反応の一言（specs/011-oji-variety の contracts/http.md の 2、contracts/gemini.md の 4、data-model.md の 3.6・3.7、
+// research.md R-09・R-13、FR-009〜FR-012・SC-004、tasks.md T027） --------------------------------------------------------------
+
+/** 答えた問の行の反応（問の番号の順） */
+async function reactionRows(consultationId: number): Promise<{ turn_no: number; reaction: string | null }[]> {
+  return (
+    await env.DB.prepare(`SELECT turn_no, reaction FROM oji_consultation_turns WHERE consultation_id = ?1 ORDER BY turn_no`)
+      .bind(consultationId)
+      .all<{ turn_no: number; reaction: string | null }>()
+  ).results;
+}
+
+/** 2問目まで進んだ相談（1問目は答え済み。Gemini の回数 2） */
+async function consultationAtTurn2(userId = MARKED_USER_ID): Promise<number> {
+  const id = await insertConsultation(userId, { status: "in_progress", geminiCalls: 2 });
+  await insertTurn(id, 1, { question: FIRST_OUTPUT.question, choices: FIRST_OUTPUT.choices, answerIndex: 1 });
+  await insertTurn(id, 2, { question: SECOND_OUTPUT.question, choices: SECOND_OUTPUT.choices });
+  return id;
+}
+
+/** 合成の反応の一言（前後の空白は検査で切る） */
+const REACTION = "そりゃええネ😎🍺";
+const requiredOf = (schema: Record<string, unknown>) => (schema as { required: string[] }).required;
+const propertiesOf = (schema: Record<string, unknown>) => (schema as { properties: Record<string, unknown> }).properties;
+
+describe("F11 US2: 答えるたびに、おぢがひとこと反応する（FR-009〜FR-012）", () => {
+  it.each([
+    [1, "1問目の答え → 2問目", consultationAtTurn1, SECOND_OUTPUT, 2],
+    [2, "2問目の答え → 3問目", consultationAtTurn2, THIRD_OUTPUT, 3],
+  ] as const)(
+    "%s: %s。要求で反応を求め、応答の reaction に検査を通った反応を入れ、答えた問の行に記録する。ログに反応の文を出さない",
+    async (answeredTurn, _name, prepare, output, nextTurn) => {
+      const id = await prepare();
+      const captured = stubGemini(() => geminiResponse({ ...output, reaction: `  ${REACTION}  ` }));
+      const outcome = await call(answer(id, answeredTurn, 0));
+      expect(outcome.response.status).toBe(200);
+      expect(outcome.json).toEqual({ ok: true, kind: "question", turn: nextTurn, reaction: REACTION, question: output.question, choices: output.choices });
+      // 要求: 反応を書く指示と、答えの形の reaction（必須）
+      const { text, schema } = sentPrompt(captured[0]!);
+      expect(text).toContain("直前の答えへの反応の一言（reaction）も書く。");
+      expect(propertiesOf(schema)).toHaveProperty("reaction");
+      expect(requiredOf(schema)).toContain("reaction");
+      // 記録: 答えた問の行だけに反応。次の問の行はまだ答えていないので NULL
+      const rows = await reactionRows(id);
+      expect(rows.find((row) => row.turn_no === answeredTurn)!.reaction).toBe(REACTION);
+      expect(rows.find((row) => row.turn_no === nextTurn)!.reaction).toBeNull();
+      expect(rows.filter((row) => row.turn_no < answeredTurn).every((row) => row.reaction === null)).toBe(true);
+      // ログの1行に反応の文が無い（R-13）
+      expect(expectOneOjiLine(outcome, [REACTION, "そりゃ"])).toMatchObject({ step: "answer", result: "ok" });
+    },
+  );
+
+  it("3問目の答え → おすすめ。要求で3問目の答えへの反応を求め、応答の reaction と othersLeft: 2。3問目の行に記録する", async () => {
+    const id = await consultationAtTurn3();
+    const captured = stubGemini(() => geminiResponse({ ...RECOMMEND_OUTPUT, reaction: REACTION }));
+    const outcome = await call(answer(id, 3, 0));
+    expect(outcome.response.status).toBe(200);
+    expect(outcome.json).toMatchObject({
+      ok: true,
+      kind: "recommended",
+      reaction: REACTION,
+      intro: RECOMMEND_OUTPUT.intro,
+      othersLeft: 2,
+    });
+    expect((outcome.json as { izakayas: { id: number }[] }).izakayas.map((shop) => shop.id)).toEqual([2, 1]);
+    const { text, schema } = sentPrompt(captured[0]!);
+    expect(text).toContain("3問目の答えへの反応の一言（reaction）も書く。");
+    expect(propertiesOf(schema)).toHaveProperty("reaction");
+    expect(requiredOf(schema)).toContain("reaction");
+    expect(await reactionRows(id)).toEqual([
+      { turn_no: 1, reaction: null },
+      { turn_no: 2, reaction: null },
+      { turn_no: 3, reaction: REACTION },
+    ]);
+    expect((await consultationRows())[0]).toMatchObject({ status: "recommended", gemini_calls: 4 });
+    expect(expectOneOjiLine(outcome, [REACTION, "そりゃ"])).toMatchObject({ step: "answer", result: "ok" });
+  });
+
+  const BAD_REACTIONS: [string, unknown][] = [
+    ["リンクを含む", `http://example.invalid ${REACTION}`],
+    ["www. を含む", `www.example.invalid ${REACTION}`],
+    ["HTML の印を含む", "<b>ええネ</b>"],
+    ["61 字", "あ".repeat(61)],
+    ["空白だけ", "   "],
+    ["制御文字を含む", "ええネ\u0007"],
+    ["書く向きの文字を含む", "ええネ\u202E"],
+    ["文字列でない（数）", 42],
+    ["null", null],
+  ];
+
+  it.each(BAD_REACTIONS)("次の質問: 反応が合わない（%s）→ 反応だけ捨てて null。質問・選択肢は出し、相談は続く（SC-004）", async (_name, bad) => {
+    const id = await consultationAtTurn1();
+    stubGemini(() => geminiResponse({ ...SECOND_OUTPUT, reaction: bad }));
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(200);
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, ...SECOND_OUTPUT });
+    expect((await reactionRows(id)).map((row) => row.reaction)).toEqual([null, null]);
+    expect((await consultationRows())[0]).toMatchObject({ status: "in_progress", gemini_calls: 2 });
+    expect(expectOneOjiLine(outcome)).toMatchObject({ result: "ok" });
+  });
+
+  it("次の質問: 反応が無い答えも、ほかが合えば通す（reaction は null）", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(() => geminiResponse(SECOND_OUTPUT));
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(200);
+    expect(outcome.json).toEqual({ ok: true, kind: "question", turn: 2, reaction: null, ...SECOND_OUTPUT });
+    expect((await reactionRows(id)).map((row) => row.reaction)).toEqual([null, null]);
+  });
+
+  it.each(BAD_REACTIONS)("おすすめ: 反応が合わない（%s）→ 反応だけ捨てて null。店はすすめ、相談は recommended", async (_name, bad) => {
+    const id = await consultationAtTurn3();
+    stubGemini(() => geminiResponse({ ...RECOMMEND_OUTPUT, reaction: bad }));
+    const outcome = await call(answer(id, 3, 0));
+    expect(outcome.response.status).toBe(200);
+    expect(outcome.json).toMatchObject({ ok: true, kind: "recommended", reaction: null, intro: RECOMMEND_OUTPUT.intro, othersLeft: 2 });
+    expect((outcome.json as { izakayas: unknown[] }).izakayas).toHaveLength(2);
+    expect((await reactionRows(id)).map((row) => row.reaction)).toEqual([null, null, null]);
+    expect((await consultationRows())[0]).toMatchObject({ status: "recommended", gemini_calls: 4 });
+    expect(await recommendationRows()).toHaveLength(2);
+  });
+
+  it("Gemini の答えを記録できなかった（ほかの要求が相談を終えた）→ 409。反応も記録しない", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(async () => {
+      await env.DB.prepare(`UPDATE oji_consultations SET status = 'failed' WHERE id = ?1`).bind(id).run();
+      return geminiResponse({ ...SECOND_OUTPUT, reaction: REACTION });
+    });
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(409);
+    expect(outcome.json).toEqual({ ok: false, error: "conflict" });
+    expect((await reactionRows(id)).map((row) => row.reaction)).toEqual([null]);
   });
 });

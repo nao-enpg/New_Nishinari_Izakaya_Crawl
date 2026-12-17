@@ -115,10 +115,11 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで反応が応答に入り、答えた問の行に記録され、合わない反応は捨てて相談が続くことを確かめる（SC-004）。E2E で吹き出しが出ることを確かめる。
 
-- [ ] T027 [P] [US2] 経路のテストに足す: 応答の `reaction`、捨てたときの null、記録の場所（FR-009〜FR-012、contracts/http.md の 2）
-- [ ] T028 [P] [US2] `test/oji-sheet-reaction.test.tsx`: 反応の吹き出しが次の質問の上に出る、null なら出ない、読み上げの順（contracts/screens.md）
-- [ ] T029a [US2] `e2e/oji-variety.spec.ts` に US2 の E2E（反応の吹き出し・捨てた反応で相談が続く）を足し、失敗を確かめる
-- [ ] T029 [US2] 経路と `app/components/oji-sheet.tsx` を変え、T027・T028・T029a を通す。`rounds` の形に変わる `test/oji-sheet-recommended.test.tsx` も直す
+- [X] T027 [P] [US2] 経路のテストに足す: 応答の `reaction`、捨てたときの null、記録の場所（FR-009〜FR-012、contracts/http.md の 2）
+- [X] T028 [P] [US2] `test/oji-sheet-reaction.test.tsx`: 反応の吹き出しが次の質問の上に出る、null なら出ない、読み上げの順（contracts/screens.md）
+- [X] T029a [US2] `e2e/oji-variety.spec.ts` に US2 の E2E（反応の吹き出し・捨てた反応で相談が続く）を足し、失敗を確かめる
+- [X] T029 [US2] 経路と `app/components/oji-sheet.tsx` を変え、T027・T028・T029a を通す。`rounds` の形に変わる `test/oji-sheet-recommended.test.tsx` も直す
+  - 記録（2026-12-17、実装の作業）: T027（`test/oji-answers-route.test.ts` に 23 件）と T028（`test/oji-sheet-reaction.test.tsx` の 11 件）を先に書き、実装の前に落ちることを確かめた（T027 は 23 件。今の答える口が反応を求めず、strict の形の検査で `reaction` の付いた答えが 502 になる・応答に `reaction` が無い。T028 は 10 件。吹き出しが無い・`ojiNextStateFrom` が無い・`rounds` が無い）。T029 で答える口が次の質問とおすすめでいつも反応を求め（`wantReaction`）、検査を通った反応を応答と答えた問の行に入れるようにした。おすすめの応答には contracts/http.md の 2 のとおり `othersLeft: 2`（`OJI_OTHERS_MAX` を `limits.ts` に足した）を入れた。シートは data-model.md の 5 の形（質問の `reaction`、おすすめの `consultationId`・`reaction`・`rounds`・`othersLeft`・`othersLoading`・`othersError`）にし、吹き出し（`data-oji-reaction`。おぢの小さな絵と文。`motion-safe` のときだけ動き、`motion-reduce:animate-none`）を質問の囲みの先頭とおすすめの見出しの後に置いた。おすすめは最初の回だけを描く（「ほかの店も」の回は US6）。辞書に文言は足していない。F10 の応答の期待（`reaction: null`・`othersLeft: 2`）と、シートのテストの状態の形（`oji-sheet-recommended`・`oji-sheet-focus`・`oji-sheet-session`）を直した。T029a の E2E（日英で、吹き出しの位置とフォーカス・「反応を崩す」で吹き出しが出ずに相談が続くこと）は、このコンテナに Chromium が無いため流していない（型の確かめと、差し替えの答え・画面の印との読み合わせだけ）。CI で流す
 
 ---
 

@@ -100,9 +100,13 @@ type RecommendedState = Extract<OjiSheetState, { kind: "recommended" }>;
 
 const STATE: RecommendedState = {
   kind: "recommended",
-  intro: "合成の前置きだヨ",
-  izakayas: [{ id: 3, name: "架空酒場いち", reason: "合成の理由その1" }],
+  consultationId: 12,
+  reaction: null,
+  rounds: [{ kind: "recommended", intro: "合成の前置きだヨ", izakayas: [{ id: 3, name: "架空酒場いち", reason: "合成の理由その1" }] }],
   plans: [],
+  othersLeft: 2,
+  othersLoading: false,
+  othersError: null,
 };
 
 function render(locale: Locale, props: { retryDisabled?: boolean } = {}): string {
