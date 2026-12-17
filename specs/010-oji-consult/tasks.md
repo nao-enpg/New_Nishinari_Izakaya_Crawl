@@ -294,7 +294,7 @@ description: "Task list for F10 西成おぢに相談"
 - [ ] T039 [P] CSP が変わらないことを確かめる（FR-027）: `test/csp-entry.test.tsx`・`test/security-headers.test.ts`・`e2e/csp.spec.ts` が直さずに通ること、シートを使う E2E で CSP の違反の報告が無いこと。
 - [X] T040 文書を写す（plan の Constitution Check の Technology & Platform）: `docs/architecture.md`（4 節の URL のテーブルに2つの口、7 節に `GEMINI_API_KEY` と CSP を変えないこと、8 節にログの `type: "oji"`、9 節に `GEMINI_MODEL` と `GEMINI_API_KEY`、11 節に差し替えとビルドの検査、14 節にテーブル3つとマイグレーション 0003）、`docs/poc/2026-11-14-cost-estimate.md`（Gemini の見積もり。S-08）、`docs/staging-checks.md` に F10 の確かめの枠（quickstart の 6・8。結果は空）。
 - [ ] T041 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f10-screens.ts`（`@f10`。相談する画面は `e2e/helpers/oji.ts` で新しい人としてログインし、上限の画面だけの人で 20 回を使う。contracts/screens.md の 3: 一覧の上のボタン、1問目、おすすめ、上限の知らせ、ログインの案内 × スマホ／パソコン × 日本語／英語）。`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いこと、絵の全身が丸の中に見えることを確かめる。拡大 200%（スマホの幅）でシートの選択肢と閉じるボタンが使えること、長い選択肢（30 字）と長い店名（合成データ）が折り返すことも確かめる。
-- [ ] T042 Opus のサブエージェントに、コードの独立したレビューを頼む（Gemini への要求にユーザーの値が無いこと、答えの照らし合わせ、回数の文と二重送信、持ち主の確かめ、`batch` の原子性、ログと記録の個人の値、キーがブラウザに出ないこと、差し替えが staging と本番に入らないこと、CSP、シートのフォーカスと読み上げ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
+- [X] T042 Opus のサブエージェントに、コードの独立したレビューを頼む（Gemini への要求にユーザーの値が無いこと、答えの照らし合わせ、回数の文と二重送信、持ち主の確かめ、`batch` の原子性、ログと記録の個人の値、キーがブラウザに出ないこと、差し替えが staging と本番に入らないこと、CSP、シートのフォーカスと読み上げ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T043 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`CLOUDFLARE_ENV=staging pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と `pnpm build:e2e` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いこと。T007 の CPU の目安の値を、この文書の最後に書く。Chromium を取れないときは E2E を流さず、T044 に任せる。
 - [ ] T044 （CI）Actions の「CI」を PR のブランチで動かす（`check` と `e2e`）。流したコミットと結果を PR #47 の本文に書く。
 - [X] T045 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F10 の行、`ROADMAP.md` の F10 の状態）。`specs/010-oji-consult/quickstart.md` の 0〜5 を流し、食い違いがあれば文書か実装を直す。
@@ -383,3 +383,16 @@ description: "Task list for F10 西成おぢに相談"
 - 高: 相談する E2E と撮影で、どの人を使うかが無く、1人1日20回に当たりうる → `e2e/helpers/oji.ts` で `uniqueGoogleSub` の新しい人としてログインする決まりと、E2E と撮影の前の `pnpm db:reset`（サイトの500回）を共通の決まりに足した（T021・T041）。
 - 中: vitest が `.dev.vars` の本物のキーを読む（env を偽の値か無しに上書き、差し替えた `fetch` はほかの宛先を失敗に）、`AbortSignal.timeout` が偽の時計で進まない（`TimeoutError` で確かめる）、workerd では CPU を計れない（目安は `test/node/oji-cpu-estimate.test.ts`）、ブラウザの要求の差し替えではサーバーの Gemini の呼び出しを止められない（E2E のビルドの `build/server` に本物の呼び出しが無いことを `--expect-present` で確かめる）、`GEMINI_MODEL` は `wrangler types` が型を作る（`env.d.ts` には `GeminiSecretEnv` だけ）、E2E の差し替えが言語・何問目か・店・トークンの数を見る必要（`OjiPromptInput` の全部を見てよい、キーを確かめない、「遅れる」は待たない）、Radix の Sheet はサーバーの描画で中身が出ない（状態ごとの部品 `OjiQuestionView`・`OjiRecommendedView`・`OjiErrorView`・`OjiLoginRequiredView` を export。data-model.md の 5）、US2 の場面 4（ログイン切れで追加）の E2E が無かった（T027）。
 - 低: `batch` の失敗の起こし方（一時的なトリガー）とサイトの500回の作り方と消すテーブルの並び（T009）、research.md の古い記述（R-02 の「1問目」→「1/3」、R-07 のキーが無いときの記録）、500 のエラーページにボタンが無いこと（T021）、ログインの案内の戻り先（`navItems()` の `account` の `href`。T034）、`--nav-offset` と `safe-area` の2重（T024）、[P] と並びの矛盾（T026・T013・T036 と T040）、`console.error` も捕まえる（T035）、差分台帳の JavaScript が要る機能（T048）、名前の無い旅程表（T028）、`gemini_calls` が 4 のときとよそのオリジンの POST の確かめ（T019・T020）。
+
+---
+
+## 実装の後の独立したレビューで直したこと（T042。2026-12-17）
+
+別のエージェントがコードを読んで確かめた（読むだけ。高 0・中 3・低 6）。直したこと:
+
+- 中: Gemini が答えた後（費用がかかった後）に D1 の書き込みが失敗したり、競う要求に先を越されたりすると、Gemini の回数とトークンが記録に残らず、500 のときは相談が進行中のまま残った → `settleConsultation`（data-model.md の 3.6a）で、回数とトークンを足し、進行中なら failed にする。応答の状態の番号は変えない（contracts/http.md）。
+- 中: 答えを選ぶと、押したボタンが消えて、次の質問とおすすめが読み上げられなかった → 2問目からとおすすめで、質問の文・見出しにフォーカスを移す（contracts/screens.md の 2）。
+- 中: ボタン（72px と余白）が、画面の一番下の右の中身を隠しうる（CI の SC-007 の E2E で、旅程表の並べ替えのボタンが重なって落ちた）→ ボタンを出している間、`--oji-button-space` の分を `<body>` の下の余白と `scroll-padding-bottom` に足す（contracts/screens.md の 1）。画面の高さいっぱいの枠（トップ・問い合わせ・マイページ・名前の編集）は、その分を引いて、スクロールが出ないようにした。
+- 低: Gemini に送る店のデータの改行と区切りの文字を整える（contracts/gemini.md）、Gemini の文の双方向の制御文字を断る、おすすめのときに載せている店が0件なら Gemini を呼ばない、画面を移ってシートが閉じたときにフォーカスをボタンに戻さない、プライバシーポリシーの記録の項目に利用量を足す（文案）。
+- 低（直さない）: 規約の「18 歳未満は使えない」は、画面での年齢の確かめをしない（規約の決まりだけ）。関門2で Nao に伝える。
+
