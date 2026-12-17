@@ -34,3 +34,4 @@
 - 2026-12-17（specify）: [NEEDS CLARIFICATION] が3つ残る（FR-007 考える量の扱い、FR-019「おぢのきまぐれ」の置き場所、FR-021 2つの近道の回数の数え方）。Nao の判断が要るので、推測で埋めず `/speckit-clarify` で1つずつ聞く。題材の候補をデータにある軸だけにするか（FR-002）は Assumptions に書き、clarify で確かめる。
 - Gemini・D1・Workers の CPU 時間・temperature の名前は、F10 と同じく、憲法（II・IV・VI）が求める技術上の要件とその根拠として書いた（憲法の「Development Workflow & Quality Gates」により、「実装の詳細を含まない」に反するものとしない）。
 - 2026-12-17（clarify 1回目）: Nao が「おぢのきまぐれ」を1問目の画面に置くと決めた（FR-019）。残る印は FR-007 と FR-021。
+- 2026-12-17（clarify 1回目の2問目）: Nao が近道2つを追加では数えないと決めた（FR-021。「ほかの店も」は1相談2回まで）。残る印は FR-007。
