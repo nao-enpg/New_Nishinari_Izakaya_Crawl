@@ -1,0 +1,165 @@
+# Data Model: 西成おぢの質問と答えに変化を持たせる（F11）
+
+**Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Date**: 2026-12-17
+
+F10 の data-model（`specs/010-oji-consult/data-model.md`）の決まりをそのまま守る: `$transaction` を使わない（1つの文か `env.DB.batch`）、連鎖削除を使わない、持ち主の確かめは書く文の条件の中、マイグレーションは `prisma migrate diff` で作る、要求の中では `env.DB` の文を使う。
+
+## 1. 足す列（prisma/schema.prisma。マイグレーション `migrations/0004_oji_variety.sql`。足すだけ）
+
+```prisma
+model OjiConsultation {
+  // …F10 の列はそのまま…
+  /// normal（ふつうの相談）か pick（おぢのきまぐれ）。きまぐれの口が 1 問目の後に pick に変える（3.3）
+  kind         String  @default("normal")
+  /// 相談の始めに選んだ値の名前（2 の形の JSON）。F10 の相談の行は NULL
+  varietyJson  String? @map("variety_json")
+  /// 「ほかの店も」を使った回数（0〜2）。回の持ち分の文に使う（3.4）
+  othersCount  Int     @default(0) @map("others_count")
+}
+
+model OjiConsultationTurn {
+  // …F10 の列はそのまま…
+  /// その問の答えへのおぢの反応の一言（検査を通ったものだけ。捨てたとき・まだ答えていないとき・F10 の行は NULL）
+  reaction     String?
+}
+
+model OjiRecommendation {
+  // …F10 の列はそのまま…
+  /// 何回目のおすすめか（0: 最初のおすすめ・きまぐれ、1・2: 「ほかの店も」）
+  round        Int     @default(0)
+}
+```
+
+- 足す SQL は `ALTER TABLE … ADD COLUMN` の5つ（既定値つき、または NULL 可）。F10 の行はそのまま読める（`kind = 'normal'`・`others_count = 0`・`round = 0`・NULL）。
+- `oji_recommendations` の一意の索引 `(consultation_id, position)` はそのまま。`position` は相談の中で通しの番号にする（最初が 0〜2、「ほかの店も」の店はその続き）。
+- 索引は足さない（research.md R-08）。
+- `kind` と `round` の値は、アプリの型（`"normal" | "pick"`、`0 | 1 | 2`）と書く文の条件で守る（D1 の CHECK は付けない。F10 の `status` と同じ）。
+
+## 2. `variety_json` の形（`app/lib/oji/variety.ts`）
+
+```ts
+type OjiVariety = {
+  /** 3問の題材の名前（oji-topics.md の「題材」の列の値。重ならない） */
+  topics: [string, string, string];
+  /** 各問で Gemini に作らせる選択肢の数（おまかせを除く。2〜5。おまかせの問は、足した後も 5 個までになるよう 2〜4） */
+  choiceCounts: [number, number, number];
+  /** 各問におまかせの選択肢を足すか */
+  omakase: [boolean, boolean, boolean];
+  /** 口調のつまみの名前と選んだ値（oji-voice.md の「1. つまみ」の名前と値。揺らすつまみだけ） */
+  knobs: Record<string, string>;
+  /** 近況のお題（oji-voice.md の「6. 近況のお題」の項目） */
+  greetingTopic: string;
+  /** 相談を始めたときの時の情報（言葉だけ。日付と時刻は入れない） */
+  time: { day: "平日" | "土曜" | "日曜祝日"; band: "朝" | "昼" | "夕方" | "夜" | "深夜"; season: "春" | "夏" | "秋" | "冬" };
+};
+```
+
+- `time` は、相談を始めたときの値を記録として残すもの（題材の重みに使った値）。各要求の Gemini への要求には、その要求を受けた時の日本時間で計算し直した時の情報を入れる（spec の Edge Cases「その要求を受けた時の日本時間で決める」）。
+- 読むときは zod で形を確かめる。形が合わない（文書から題材を消した後の古い相談など）ときは、その相談の要求をつまみ・題材なしで作る（F10 の要求と同じ形）。
+
+## 3. 文（`app/lib/oji/consultations.server.ts`）
+
+### 3.1 相談を始める（F10 の 3.1 を変える）
+
+- `startConsultation` の `INSERT … SELECT` に `variety_json` を足す（回数の確かめの文はそのまま）。選んだ値は、行を作る前に経路の関数が `planVariety` で作る（前回の1問目の題材を除くため、先に 3.2 を読む）。
+- 二重送信（同じ `requestId`）の応答は F10 のまま。記録の `variety_json` は1回目のもの。
+
+### 3.2 前回の相談の質問を読む（新しい。FR-006。research.md R-08）
+
+- 始める口が、回数の文より前に、同じ人の最新の「1問目のある」相談の質問の文（1〜3問目）と `variety_json` を1つの文で読む（今の相談の行はまだ無いので、今の相談は入らない。同じ `requestId` の二重送信のときは、読んだ値を使わない）。
+- 返すもの: `{ questions: string[]; firstTopic: string | null }`。無ければ `{ questions: [], firstTopic: null }`。
+
+### 3.3 きまぐれを始める（新しい。FR-019。research.md R-10）
+
+```sql
+UPDATE oji_consultations SET kind = 'pick', updated_at = ?3
+WHERE id = ?1 AND user_id = ?2 AND status = 'in_progress' AND kind = 'normal'
+  AND EXISTS (SELECT 1 FROM oji_consultation_turns WHERE consultation_id = ?1 AND turn_no = 1 AND answer_index IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM oji_consultation_turns WHERE consultation_id = ?1 AND turn_no = 2)
+```
+
+- 変わった行が1なら持ち分。0 なら、相談を読み直して 404（無い・ほかの人）か 409（二重送信・答え始めた・終わった）。
+- 記録は F10 の `recordRecommendations`（`round = 0`）。1問目の答えは空のまま。
+- 1問目に答えた後（`recordAnswer` の文）は、`kind = 'normal'` の相談だけに書けるよう、条件に `kind = 'normal'` を足す（きまぐれと答えが同時に届いたとき、どちらか一方だけが通る）。
+
+### 3.4 ほかの店もの回を持ち分にする（新しい。FR-020。research.md R-11）
+
+```sql
+UPDATE oji_consultations SET others_count = others_count + 1, updated_at = ?4
+WHERE id = ?1 AND user_id = ?2 AND status = 'recommended' AND others_count = ?3 - 1
+```
+
+- `?3` は本文の `round`（1・2）。変わった行が1なら持ち分。0 なら 404 か 409。
+- この前に、相談・やりとり・すすめた店を1回の `batch` で読む（`readOthersSources`: 相談の `kind`・`locale`・`variety_json`・`others_count`、やりとり、すすめた店の番号、載せている店とタグ、その人の旅程表）。
+
+### 3.5 ほかの店もを記録する（新しい）
+
+- `batch()` の1回で: すすめた店の行（`round` = 本文の回、`position` = 相談のすすめた店の数から続き）を足し、相談の Gemini の回数とトークンを足す。どの文も条件に `user_id = ?` と `status = 'recommended'` と `others_count = round` を入れる。
+- `none`（0 店）のときは、行を足さずに回数とトークンだけを足す。
+- 失敗（Gemini の失敗・時間切れ・休み・検査に合わない）のときも、回数とトークンだけを足す。状態は `recommended` のまま（F10 の `settleConsultation` は使わない）。
+
+### 3.6 次の質問を記録する（F10 の `recordTurn` を変える）
+
+- 答えた問の行の `reaction` を書く `UPDATE` を、同じ `batch()` に足す（検査を通ったときだけ。捨てたら書かない）。
+
+### 3.7 おすすめを記録する（F10 の `recordRecommendations` を変える）
+
+- 3問目の行の `reaction` を書く `UPDATE` を、同じ `batch()` の、状態を変える文より前に足す。
+- `round` を引数に足す（最初とおまかせは 0）。
+
+## 4. 時の情報（`app/lib/oji/time-of-day.ts`。純粋な関数）
+
+- `timeOfDayJst(now: Date): OjiVariety["time"]`。日本時間で、曜日（祝日は `isJapaneseHoliday` で決める）・時間帯・季節を返す（research.md R-04）。
+- `isJapaneseHoliday(date: { y: number; m: number; d: number }): boolean`: 日付の決まった祝日、第n月曜の祝日、春分の日・秋分の日（計算式。1980〜2099 年で正しい式）、振替休日（祝日が日曜なら、次の祝日でない日）、国民の休日（前後が祝日の平日）。2026〜2028 年の祝日の一覧（内閣府の公表の値）でテストする。
+
+## 5. 画面の状態（`app/components/oji-sheet.tsx`。保存しない）
+
+F10 の `OjiSheetState` を次のように変える。
+
+```ts
+type OjiSheetState =
+  | { kind: "closed" }
+  | { kind: "login_required" }
+  | { kind: "loading"; step: "start" | "answer" | "pick"; phrase: string }
+  | {
+      kind: "question";
+      consultationId: number;
+      turn: 1 | 2 | 3;
+      greeting: string | null;
+      /** 直前の答えへのおぢの反応（1問目と、捨てたときは null） */
+      reaction: string | null;
+      question: string;
+      choices: string[];
+      history: { question: string; answer: string }[];
+    }
+  | {
+      kind: "recommended";
+      consultationId: number;
+      /** 3問目の答えへの反応（きまぐれと、捨てたときは null） */
+      reaction: string | null;
+      /** 最初のおすすめと「ほかの店も」の結果を、出た順に */
+      rounds: OjiRecommendRound[];
+      plans: { id: number; name: string | null }[];
+      /** 「ほかの店も」をあと何回押せるか（0〜2） */
+      othersLeft: number;
+      /** 「ほかの店も」を送っている間 */
+      othersLoading: boolean;
+      /** 「ほかの店も」の失敗（前のおすすめは残す） */
+      othersError: ErrorReason | null;
+    }
+  | { kind: "error"; reason: ErrorReason; retryAt?: string };
+
+type OjiRecommendRound =
+  | { kind: "recommended"; intro: string; izakayas: { id: number; name: string; reason: string }[] }
+  | { kind: "none"; intro: string }
+  | { kind: "exhausted" };
+```
+
+- `phrase` は `loading` に入るときに、辞書の `oji.sheet.thinkingPhrases` から選ぶ（research.md R-14）。
+- 「ほかの店も」を送っている間と、2回使った後は、そのボタンを出さないか押せなくする。「ほかの店も」の待つ間の一言は、ボタンの下に `role="status"` で出す。
+
+## 6. 合成データ（テスト）
+
+- 店は今の合成データ（載せている店 25 店）のまま。
+- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）に足す: `next` と `recommend` の答えに反応の一言、`mode: "pick"` に番号の最も小さい載せている店、`mode: "others"` に「まだすすめていない店のうち番号の小さい2店」。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）を返し、`others` の2回目は 0 店（`none`）を返す目印を持つ。
+- 単体テストの乱数は種から決まる列（research.md R-02）。時刻は固定の `Date`（平日の朝・土曜の昼・祝日・深夜・季節の境目）。
