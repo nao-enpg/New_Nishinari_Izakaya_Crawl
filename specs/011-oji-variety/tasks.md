@@ -139,8 +139,9 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Goal**: 考えている間の表示を、辞書の束からブラウザで選ぶ。
 
-- [ ] T032 [P] [US4] `test/oji-sheet-thinking.test.tsx`: 待つたびに束の中の文が出る（乱数を差し替えて確かめる）、読み上げの文が束の文になる（FR-017、research.md R-14）
-- [ ] T033 [US4] `app/i18n/ja.ts`・`en.ts` に `oji.sheet.thinkingPhrases`（日英 6 文ずつ。T045 で Nao が承認した文言）を足し、`oji-sheet.tsx` を変えて T032 を通す
+- [X] T032 [P] [US4] `test/oji-sheet-thinking.test.tsx`: 待つたびに束の中の文が出る（乱数を差し替えて確かめる）、読み上げの文が束の文になる（FR-017、research.md R-14）
+- [X] T033 [US4] `app/i18n/ja.ts`・`en.ts` に `oji.sheet.thinkingPhrases`（日英 6 文ずつ。T045 で Nao が承認した文言）を足し、`oji-sheet.tsx` を変えて T032 を通す
+  - 記録（2026-12-17）: 考え中の状態に一言の番号（`phrase`）を持たせ、`ojiLoadingState` が入るたびに選ぶ（`OjiSheet` の `random`、ふだんは `Math.random`）。読み上げの欄は `OjiThinkingStatus` に分けた。束は配列なので、`test/i18n.test.ts` の「道筋を省略せずに書かなくてよいキー」に `oji.sheet.thinkingPhrases` を足した（日英の数と空でないことは T032 が確かめる）。E2E の考え中の確かめ（`e2e/oji-consult.spec.ts`）は、束のどれか1つとの一致に変えた。T032 は実装の前に、`thinkingPhrases` と `ojiLoadingState` が無いことで落ちるのを確かめた
 
 ---
 

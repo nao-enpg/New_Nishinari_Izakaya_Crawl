@@ -16,7 +16,8 @@ export const OJI_TEXTS: Record<
     button: string;
     title: string;
     close: string;
-    thinking: string;
+    /** 待つ間の一言の束（F11 US4。考え中に入るたびにどれか1つが出る。辞書の oji.sheet.thinkingPhrases と同じ並び） */
+    thinkingPhrases: readonly string[];
     recommended: string;
     failed: string;
     /** おすすめの店ごとの「詳細を見る」（US2） */
@@ -38,7 +39,14 @@ export const OJI_TEXTS: Record<
     button: "西成おぢに相談",
     title: "西成おぢに相談",
     close: "閉じる",
-    thinking: "おぢが考え中…",
+    thinkingPhrases: [
+      "おぢが考え中…",
+      "おぢが、店の一覧をめくってるヨ…",
+      "おぢが、腕を組んで考えてるヨ…",
+      "おぢが、うーんと、うなってるヨ…",
+      "おぢが、思い出してるトコ…",
+      "おぢが、メモを見返してるヨ…",
+    ],
     recommended: "おぢのおすすめ",
     failed: "おぢがうまく答えられませんでした。もう一度相談してください。",
     showDetail: "詳細を見る",
@@ -54,7 +62,14 @@ export const OJI_TEXTS: Record<
     button: "Ask Nishinari Oji",
     title: "Ask Nishinari Oji",
     close: "Close",
-    thinking: "Oji is thinking…",
+    thinkingPhrases: [
+      "Oji is thinking…",
+      "Oji is flipping through the shop list…",
+      "Oji is mulling it over…",
+      "Oji is humming and hawing…",
+      "Oji is trying to remember…",
+      "Oji is checking the notes…",
+    ],
     recommended: "Oji's picks",
     failed: "Oji couldn't answer. Please ask again.",
     showDetail: "See details",
@@ -264,4 +279,10 @@ export async function postOji(page: Page, path: "/oji/consultations" | "/oji/ans
     },
     { path, body },
   );
+}
+
+/** 待つ間の一言の束のどれか1つと、ちょうど一致する（F11 US4。どれが出るかは乱数で決まる） */
+export function ojiThinkingPattern(locale: Locale): RegExp {
+  const escaped = OJI_TEXTS[locale].thinkingPhrases.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`^(?:${escaped.join("|")})$`);
 }

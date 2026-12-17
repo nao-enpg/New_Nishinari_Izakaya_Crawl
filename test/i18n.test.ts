@@ -93,8 +93,10 @@ const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**",
  *   `serializeFlash({ key })` で決めるので、画面のコードに道筋を省略せずに書かれない（F3 の data-model.md の 4）
  * - field_errors: 欄の下の理由（F7）。fieldErrorKey（app/lib/field-errors.ts）が理由から返すキーで引く（t.field_errors[key]）。
  *   キーの一覧は test/field-errors.test.ts が、返すキーと辞書のキーが一致することで確かめる（specs/007-error-notices の data-model.md の 5）
+ * - oji.sheet.thinkingPhrases: 待つ間の一言の束（F11 US4）。考え中に入るたびに乱数で番号を選んで引く（t.oji.sheet.thinkingPhrases[phrase]）。
+ *   日英の数と空でないことは test/oji-sheet-thinking.test.tsx が確かめる（specs/011-oji-variety の research.md R-14）
  */
-const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./];
+const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./, /^oji\.sheet\.thinkingPhrases\./];
 
 describe("使われていない訳語が無い（FR-013）", () => {
   it("画面のコードが読み込めている", () => {

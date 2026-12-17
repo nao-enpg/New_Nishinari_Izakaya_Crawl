@@ -35,6 +35,7 @@ import {
   ojiQuestionBox,
   ojiQuestionText,
   ojiRetryAtText,
+  ojiThinkingPattern,
   ojiSheet,
   openOjiSheet,
   postOji,
@@ -148,7 +149,7 @@ test.describe("相談の流れ（場面 2〜5、FR-002〜FR-004）", () => {
     await delayAnswers(page, 800);
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[2][0]!);
     const status = sheet.getByRole("status");
-    await expect(status).toHaveText(OJI_TEXTS.ja.thinking);
+    await expect(status).toHaveText(ojiThinkingPattern("ja"));
 
     await expect(sheet.getByRole("heading", { name: OJI_TEXTS.ja.recommended, exact: true })).toBeVisible();
     await expect(sheet.getByText(OJI_STUB.ja.intro, { exact: true })).toBeVisible();

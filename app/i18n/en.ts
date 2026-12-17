@@ -257,7 +257,14 @@ export const en = {
     sheet: {
       title: "Ask Nishinari Oji",
       close: "Close",
-      thinking: "Oji is thinking…",
+      thinkingPhrases: [
+        "Oji is thinking…",
+        "Oji is flipping through the shop list…",
+        "Oji is mulling it over…",
+        "Oji is humming and hawing…",
+        "Oji is trying to remember…",
+        "Oji is checking the notes…",
+      ],
       progress: "{n}/{total}",
       progress_label: "Question {n} of {total}",
       recommended_heading: "Oji's picks",

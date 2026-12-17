@@ -6,7 +6,7 @@
 // - 何問目か（「n/3」。読み上げは「3問中n問目」）、前の質問と答えは上に小さく残す、おすすめの店名と理由
 // - おすすめから「詳細を見る」（シートを閉じて店の詳細へ）と「旅程表に追加」（F5 の部品と口をそのまま使う）（US2。tasks.md T029）
 // - おぢの文（あいさつ・質問・選択肢・理由）は文字としてだけ出す（React が逃がす。dangerouslySetInnerHTML を使わない。R-06）
-// - 考え中は role="status" の欄（いつも置き、考え中のときだけ文を入れる。読み上げに伝わる）。絵の動きは motion-reduce で止める
+// - 考え中は role="status" の欄（いつも置き、考え中のときだけ、入るたびに束から選んだ一言を入れる〈F11 US4〉。読み上げに伝わる）。絵の動きは motion-reduce で止める
 // - 守り（US4。FR-014・FR-015・FR-019、contracts/http.md の 1、research.md R-07・R-12、tasks.md T034）:
 //   - ログインしていない（root の loader の isLoggedIn）ときは、開いても口を呼ばずに login_required（ログインの案内）にする。
 //     相談の途中で 401 が返ったときも login_required に替える。案内のリンクの戻り先は F9 のナビの「ログイン」と同じ（navItems() の account の href）
@@ -38,7 +38,7 @@ import { FLASH_STYLES } from "~/components/flash-message";
 import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
-import { useLocale, useT, type Locale, type Messages } from "~/i18n";
+import { messages, useLocale, useT, type Locale, type Messages } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { navItems } from "~/lib/nav-items";
 import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
@@ -58,7 +58,8 @@ export type OjiRecommendRound =
 export type OjiSheetState =
   | { kind: "closed" }
   | { kind: "login_required" }
-  | { kind: "loading"; step: "start" | "answer" }
+  /** phrase は待つ間の一言の番号（辞書の oji.sheet.thinkingPhrases。考え中に入るたびに選ぶ。F11 US4） */
+  | { kind: "loading"; step: "start" | "answer"; phrase: number }
   | {
       kind: "question";
       consultationId: number;
@@ -240,7 +241,7 @@ export function ojiLocationKey(location: { pathname: string; search: string; has
 }
 
 /** 相談の状態と、口の呼び出し（開いている間だけ動く） */
-function useOjiConsultation(open: boolean) {
+function useOjiConsultation(open: boolean, random: () => number) {
   const locale = useLocale();
   // ログイン中か（root の loader。エラーページでは無いが、ボタンはエラーページに出ない。無ければ、ログインしていない側にする）
   const signedIn = useRouteLoaderData<typeof rootLoader>("root")?.isLoggedIn ?? false;
@@ -255,13 +256,13 @@ function useOjiConsultation(open: boolean) {
     session.current = beginOjiSession(session.current);
     const { generation, requestId } = session.current;
     sending.current = true;
-    setState({ kind: "loading", step: "start" });
+    setState(ojiLoadingState("start", random));
     const result = await postJson("/oji/consultations", { requestId, locale });
     if (session.current.generation !== generation) return;
     sending.current = false;
     const first = result.kind === "response" && result.status === 200 ? firstQuestionFrom(result.body) : null;
     setState(first ?? ojiFailureState(result));
-  }, [locale]);
+  }, [locale, random]);
 
   useEffect(() => {
     setMoveFocus(false);
@@ -287,13 +288,13 @@ function useOjiConsultation(open: boolean) {
     const { generation } = session.current;
     sending.current = true;
     setMoveFocus(true);
-    setState({ kind: "loading", step: "answer" });
+    setState(ojiLoadingState("answer", random));
     const result = await postJson("/oji/answers", { consultationId: previous.consultationId, turn: previous.turn, choice });
     if (session.current.generation !== generation) return;
     sending.current = false;
     const next = result.kind === "response" && result.status === 200 ? ojiNextStateFrom(result.body, previous, choice) : null;
     setState(next ?? ojiFailureState(result));
-  }, []);
+  }, [random]);
 
   /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
   const retry = useCallback(() => {
@@ -313,13 +314,16 @@ export function OjiSheet({
   open,
   onClose,
   onCloseAutoFocus,
+  random = Math.random,
 }: {
   open: boolean;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
+  /** 待つ間の一言を選ぶ乱数（0 以上 1 未満。ふだんは Math.random。F11 US4、research.md R-14） */
+  random?: () => number;
 }) {
   const t = useT();
-  const { state, answer, retry, moveFocus } = useOjiConsultation(open);
+  const { state, answer, retry, moveFocus } = useOjiConsultation(open, random);
   const loading = state.kind === "loading";
 
   return (
@@ -348,12 +352,29 @@ export function OjiSheet({
         )}
         {state.kind === "error" && <OjiErrorView state={state} t={t} onRetry={retry} retryDisabled={loading} />}
         {state.kind === "login_required" && <OjiLoginRequiredView t={t} />}
-        {/* 考え中の知らせ（いつも置き、考え中のときだけ文を入れる） */}
-        <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
-          {loading ? t.oji.sheet.thinking : ""}
-        </p>
+        <OjiThinkingStatus state={state} t={t} />
       </div>
     </SheetContent>
+  );
+}
+
+/**
+ * 考え中の状態（F11 US4。research.md R-14、FR-017）。考え中に入るたびに、待つ間の一言の束（辞書の oji.sheet.thinkingPhrases。日英で同じ数）から
+ * 1つ選ぶ。random は 0 以上 1 未満を返す関数（ふだんは Math.random。テストでは固定する）。1 が返っても束の外には出さない
+ */
+export function ojiLoadingState(step: "start" | "answer", random: () => number = Math.random): OjiSheetState {
+  const count = messages.ja.oji.sheet.thinkingPhrases.length;
+  const phrase = Math.min(count - 1, Math.max(0, Math.floor(random() * count)));
+  return { kind: "loading", step, phrase };
+}
+
+/** 考え中の知らせ（いつも置き、考え中のときだけ選んだ一言を入れる。読み上げは role="status"。F10・F11 US4） */
+export function OjiThinkingStatus({ state, t }: { state: OjiSheetState; t: Messages }) {
+  const loading = state.kind === "loading";
+  return (
+    <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
+      {loading ? (t.oji.sheet.thinkingPhrases[state.phrase] ?? t.oji.sheet.thinkingPhrases[0]) : ""}
+    </p>
   );
 }
 
