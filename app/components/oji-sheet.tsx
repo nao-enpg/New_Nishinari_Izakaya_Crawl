@@ -19,6 +19,11 @@
 // - 相談は一時的なやりとり（US3。FR-012・FR-013、tasks.md T031）: 閉じたら closed に戻し、requestId を捨てる（届いた応答も捨てる）。
 //   開くたびと「もう一度相談する」で新しい requestId を作る（beginOjiSession・discardOjiSession）。画面の移動（pathname と search の変化。
 //   言語の切り替えを含む）で閉じるのは、開け閉めを持つ oji-button.tsx が ojiLocationKey の変化で行う。送っている間は「もう一度相談する」も押せない
+// - フォーカス（contracts/screens.md の 2。WCAG 2.4.3・4.1.3）: 選択肢・「もう一度相談する」を押すと、押したボタンが考え中の表示で消えるので、
+//   次の質問（「3問中n問目」と質問の文の囲み）か、おすすめの見出しへフォーカスを移す（tabIndex={-1}。移ると読み上げられる）。
+//   シートを開いたときの1問目では移さない（開いたときは Radix が中の最初の操作〈閉じるボタン〉へ移し、1問目が出てもそこに残る）。
+//   失敗の知らせは role="alert" で読み上げるので、フォーカスは移さない
+// - onCloseAutoFocus（閉じた後にフォーカスをどこへ戻すか）は、開け閉めを持つ oji-button.tsx から受けて、そのまま Radix に渡す
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
@@ -203,6 +208,8 @@ function useOjiConsultation(open: boolean) {
   const session = useRef<OjiSession>(OJI_SESSION_CLOSED);
   // 送っている間（loading の間）は、次の送信（選択肢・「もう一度相談する」）を受けない（二重押しを止める）
   const sending = useRef(false);
+  // 次に出る質問・おすすめへフォーカスを移すか（選択肢・「もう一度相談する」を押した後だけ。開いたときの1問目では移さない）
+  const [moveFocus, setMoveFocus] = useState(false);
 
   const start = useCallback(async () => {
     session.current = beginOjiSession(session.current);
@@ -217,6 +224,7 @@ function useOjiConsultation(open: boolean) {
   }, [locale]);
 
   useEffect(() => {
+    setMoveFocus(false);
     if (open && !signedIn) {
       // ログインしていない: 口を呼ばずにログインの案内（FR-014）
       session.current = discardOjiSession(session.current);
@@ -238,6 +246,7 @@ function useOjiConsultation(open: boolean) {
     if (sending.current) return;
     const { generation } = session.current;
     sending.current = true;
+    setMoveFocus(true);
     setState({ kind: "loading", step: "answer" });
     const result = await postJson("/oji/answers", { consultationId: previous.consultationId, turn: previous.turn, choice });
     if (session.current.generation !== generation) return;
@@ -249,20 +258,32 @@ function useOjiConsultation(open: boolean) {
   /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
   const retry = useCallback(() => {
     if (sending.current) return;
+    setMoveFocus(true);
     void start();
   }, [start]);
 
-  return { state, answer, retry };
+  return { state, answer, retry, moveFocus };
 }
 
-/** シートの中身（Sheet の根と開くボタンは oji-button.tsx。onClose はシートを閉じる。「詳細を見る」で使う） */
-export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * シートの中身（Sheet の根と開くボタンは oji-button.tsx。onClose はシートを閉じる。「詳細を見る」で使う。
+ * onCloseAutoFocus は閉じた後のフォーカスの戻し方〈Radix〉。画面を移って閉じたときに、ボタンへ戻さないために oji-button.tsx が渡す）
+ */
+export function OjiSheet({
+  open,
+  onClose,
+  onCloseAutoFocus,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
+}) {
   const t = useT();
-  const { state, answer, retry } = useOjiConsultation(open);
+  const { state, answer, retry, moveFocus } = useOjiConsultation(open);
   const loading = state.kind === "loading";
 
   return (
-    <SheetContent closeLabel={t.oji.sheet.close} aria-describedby={undefined}>
+    <SheetContent closeLabel={t.oji.sheet.close} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
       <SheetHeader className="flex-row items-center gap-3 border-b pr-16">
         <img src="/images/oji.png" alt="" width={58} height={124} className="h-10 w-auto shrink-0" />
         <SheetTitle>{t.oji.sheet.title}</SheetTitle>
@@ -280,10 +301,10 @@ export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void
           </div>
         )}
         {state.kind === "question" && (
-          <OjiQuestionView state={state} t={t} disabled={loading} onChoose={(choice) => void answer(state, choice)} />
+          <OjiQuestionView state={state} t={t} disabled={loading} autoFocus={moveFocus} onChoose={(choice) => void answer(state, choice)} />
         )}
         {state.kind === "recommended" && (
-          <OjiRecommendedView state={state} t={t} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
+          <OjiRecommendedView state={state} t={t} autoFocus={moveFocus} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
         )}
         {state.kind === "error" && <OjiErrorView state={state} t={t} onRetry={retry} retryDisabled={loading} />}
         {state.kind === "login_required" && <OjiLoginRequiredView t={t} />}
@@ -296,19 +317,28 @@ export function OjiSheet({ open, onClose }: { open: boolean; onClose: () => void
   );
 }
 
-/** 質問（あいさつは1問目だけ、何問目か、前の質問と答え、質問、選択肢のボタン） */
+/**
+ * 質問（あいさつは1問目だけ、何問目か、前の質問と答え、質問、選択肢のボタン）。
+ * autoFocus のときは、出たとき（と問が替わったとき）に「何問目か」と質問の文の囲み（tabIndex={-1}）へフォーカスを移す
+ */
 export function OjiQuestionView({
   state,
   t,
   disabled,
+  autoFocus = false,
   onChoose,
 }: {
   state: QuestionState;
   t: Messages;
   disabled: boolean;
+  autoFocus?: boolean;
   onChoose: (choice: number) => void;
 }) {
   const values = { n: state.turn, total: OJI_QUESTION_COUNT };
+  const focusRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (autoFocus) focusRef.current?.focus();
+  }, [autoFocus, state.consultationId, state.turn]);
   return (
     <div className="flex flex-col gap-4">
       {state.history.length > 0 && (
@@ -322,11 +352,14 @@ export function OjiQuestionView({
         </ol>
       )}
       {state.greeting !== null && <p>{state.greeting}</p>}
-      <p className="text-sm text-muted-foreground">
-        <span aria-hidden="true">{fillMessage(t.oji.sheet.progress, values)}</span>
-        <span className="sr-only">{fillMessage(t.oji.sheet.progress_label, values)}</span>
-      </p>
-      <p className="text-lg">{state.question}</p>
+      {/* フォーカスの移り先（何問目かと質問の文。読み上げは「3問中n問目」と質問） */}
+      <div ref={focusRef} tabIndex={-1} data-oji-question="" className="flex flex-col gap-4 rounded-md">
+        <p className="text-sm text-muted-foreground">
+          <span aria-hidden="true">{fillMessage(t.oji.sheet.progress, values)}</span>
+          <span className="sr-only">{fillMessage(t.oji.sheet.progress_label, values)}</span>
+        </p>
+        <p className="text-lg">{state.question}</p>
+      </div>
       <div className="flex flex-col gap-2">
         {state.choices.map((choice, index) => (
           <button
@@ -357,26 +390,33 @@ export function OjiQuestionView({
  * - 旅程表が無い（plans が空）ときは、欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内
  * - 最後に「もう一度相談する」（FR-013、US3。tasks.md T031）。フォームに結ばないふつうのボタンで、押すと onRetry で新しい相談を始める。
  *   送っている間（retryDisabled）は押せない
+ * - autoFocus のときは、出たときに見出し（tabIndex={-1}）へフォーカスを移す（3問目の選択肢が消えるため）
  */
 export function OjiRecommendedView({
   state,
   t,
+  autoFocus = false,
   onShowDetail,
   onRetry,
   retryDisabled = false,
 }: {
   state: RecommendedState;
   t: Messages;
+  autoFocus?: boolean;
   onShowDetail?: () => void;
   onRetry?: () => void;
   retryDisabled?: boolean;
 }) {
   const idPrefix = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (autoFocus) headingRef.current?.focus();
+  }, [autoFocus, state]);
   const formId = `${idPrefix}-add-to-plan`;
   const hasPlans = state.plans.length > 0;
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
-      <h3 id={`${idPrefix}-heading`} className="text-lg">
+      <h3 ref={headingRef} id={`${idPrefix}-heading`} tabIndex={-1} className="rounded-md text-lg">
         {t.oji.sheet.recommended_heading}
       </h3>
       <p>{state.intro}</p>

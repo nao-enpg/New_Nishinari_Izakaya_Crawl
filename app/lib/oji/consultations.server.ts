@@ -307,3 +307,23 @@ export async function endConsultation(
     .run();
   return (result.meta.changes ?? 0) > 0;
 }
+
+/**
+ * Gemini を呼んだ後（費用がかかった後）に記録が書けなかったときの後始末（3.6a。research.md R-10）。その人の相談に、Gemini の回数と
+ * トークンを足し、まだ進行中なら failed にする（ほかの要求がすでに終えた相談は、状態を変えずに回数とトークンだけを足す）。
+ * 失敗で終えるとき（3.6 の failed）も、これを使う（ほかの要求が先に終えていても、使った分を残すため）。変えられたら true
+ */
+export async function settleConsultation(
+  db: Pick<D1Database, "prepare">,
+  args: { consultationId: number; userId: number; geminiCalls: 0 | 1; usage: OjiUsage; now: Date },
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE oji_consultations SET status = CASE WHEN status = 'in_progress' THEN 'failed' ELSE status END, ` +
+        `gemini_calls = gemini_calls + ?1, input_tokens = input_tokens + ?2, output_tokens = output_tokens + ?3, updated_at = ?4 ` +
+        `WHERE id = ?5 AND user_id = ?6`,
+    )
+    .bind(args.geminiCalls, args.usage.inputTokens, args.usage.outputTokens, toDbDateTime(args.now), args.consultationId, args.userId)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
+}

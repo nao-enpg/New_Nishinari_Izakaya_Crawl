@@ -3,7 +3,7 @@
 // ローカルの D1（合成データ）で確かめる。action を直接呼ぶ。共通の部品は test/helpers/oji-route.ts（Gemini の差し替え・時計・キーの上書き・ログ）。
 // 相談の準備は、相談とやりとりの行を直接入れるか、始める口（app/routes/oji-consultations.ts）から始める。
 import { env } from "cloudflare:workers";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "../app/lib/auth/user-context";
 import { ownPlanOptionsStatement } from "../app/lib/plans.server";
@@ -30,6 +30,7 @@ import {
   stubNoFetch,
   timeoutError,
   turnRows,
+  USAGE,
   USER_1,
   USER_2,
 } from "./helpers/oji-route";
@@ -51,9 +52,20 @@ async function listedIds(): Promise<number[]> {
 
 beforeEach(resetOjiRouteTest);
 
+/** Gemini が答えた後の記録の失敗を起こすトリガー（やりとりの行・すすめた店の行を足せない。相談の行の更新を止める） */
+const TURN_INSERT_TRIGGER = `CREATE TRIGGER oji_turns_insert_route_test BEFORE INSERT ON oji_consultation_turns BEGIN SELECT RAISE(ABORT, 'synthetic_oji_turn_insert_failure'); END`;
+const RECOMMEND_INSERT_TRIGGER = `CREATE TRIGGER oji_recommend_insert_route_test BEFORE INSERT ON oji_recommendations BEGIN SELECT RAISE(ABORT, 'synthetic_oji_recommend_failure'); END`;
+const CONSULTATION_UPDATE_TRIGGER = `CREATE TRIGGER oji_consultation_update_route_test BEFORE UPDATE ON oji_consultations BEGIN SELECT RAISE(ABORT, 'synthetic_oji_settle_failure'); END`;
+const TEST_TRIGGERS = [
+  "oji_turns_route_test",
+  "oji_turns_insert_route_test",
+  "oji_recommend_insert_route_test",
+  "oji_consultation_update_route_test",
+];
+
 afterEach(async () => {
   restoreOjiRouteTest();
-  await env.DB.prepare(`DROP TRIGGER IF EXISTS oji_turns_route_test`).run();
+  for (const name of TEST_TRIGGERS) await env.DB.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
 });
 
 afterAll(clearOjiTables);
@@ -360,5 +372,151 @@ describe("D1 の失敗（500）", () => {
     for (const forbidden of ["synthetic_oji_answer_failure", "ABORT", String(MARKED_USER_ID)]) {
       expect(outcome.errorLines[0]!.includes(forbidden), forbidden).toBe(false);
     }
+  });
+});
+
+// Gemini が答えた（費用がかかった）後に、記録が書けなかったとき（M1。research.md R-10、data-model.md の 3.6a）。
+// 応答の状態の番号は contracts/http.md のまま（409・500）。使った Gemini の回数とトークンは相談の行に足し、進行中なら failed にする
+describe("Gemini の答えの後の記録の失敗（使った回数とトークンを残す）", () => {
+  it("Gemini ok → 次の質問を記録できない（ほかの要求が相談を終えた）→ 409 の conflict。回数とトークンは足す（状態はほかの要求のまま）", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(async () => {
+      // Gemini を待っている間に、ほかの要求が相談を終えた
+      await env.DB.prepare(`UPDATE oji_consultations SET status = 'rejected' WHERE id = ?1`).bind(id).run();
+      return geminiResponse(SECOND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(409);
+    expect(outcome.json).toEqual({ ok: false, error: "conflict" });
+    expect((await consultationRows())[0]).toMatchObject({
+      status: "rejected",
+      gemini_calls: 2,
+      input_tokens: USAGE.inputTokens,
+      output_tokens: USAGE.outputTokens,
+    });
+    expect(expectOneOjiLine(outcome, [SECOND_OUTPUT.question])).toMatchObject({ result: "conflict", geminiStatus: 200, ...USAGE });
+    expect((await turnRows()).map((t) => t.turn_no)).toEqual([1]);
+  });
+
+  it("Gemini ok → おすすめを記録できない（ほかの要求が相談を終えた）→ 409 の conflict。回数とトークンは足す", async () => {
+    const id = await consultationAtTurn3();
+    stubGemini(async () => {
+      await env.DB.prepare(`UPDATE oji_consultations SET status = 'failed' WHERE id = ?1`).bind(id).run();
+      return geminiResponse(RECOMMEND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 3, 0));
+    expect(outcome.response.status).toBe(409);
+    expect((await consultationRows())[0]).toMatchObject({
+      status: "failed",
+      gemini_calls: 4,
+      input_tokens: USAGE.inputTokens,
+      output_tokens: USAGE.outputTokens,
+    });
+    expect(await recommendationRows()).toEqual([]);
+  });
+
+  it("Gemini ok → D1 が投げる（やりとりの行）→ 500 の server。相談は failed で、回数とトークンを足す（後の答えが 409 で止まらない）", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(async () => {
+      await env.DB.prepare(TURN_INSERT_TRIGGER).run();
+      return geminiResponse(SECOND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(500);
+    expect(outcome.json).toEqual({ ok: false, error: "server" });
+    expect((await consultationRows())[0]).toMatchObject({
+      status: "failed",
+      gemini_calls: 2,
+      input_tokens: USAGE.inputTokens,
+      output_tokens: USAGE.outputTokens,
+    });
+    expect(expectOneOjiLine(outcome, ["synthetic_oji_turn_insert_failure"])).toMatchObject({ result: "server", geminiStatus: 200, ...USAGE });
+    expect(outcome.errorLines).toHaveLength(1);
+    for (const forbidden of ["synthetic_oji_turn_insert_failure", "ABORT", String(MARKED_USER_ID)]) {
+      expect(outcome.errorLines[0]!.includes(forbidden), forbidden).toBe(false);
+    }
+  });
+
+  it("Gemini ok → D1 が投げる（すすめた店の行）→ 500 の server。相談は failed で、回数とトークンを足す", async () => {
+    const id = await consultationAtTurn3();
+    stubGemini(async () => {
+      await env.DB.prepare(RECOMMEND_INSERT_TRIGGER).run();
+      return geminiResponse(RECOMMEND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 3, 0));
+    expect(outcome.response.status).toBe(500);
+    expect((await consultationRows())[0]).toMatchObject({
+      status: "failed",
+      gemini_calls: 4,
+      input_tokens: USAGE.inputTokens,
+      output_tokens: USAGE.outputTokens,
+    });
+    expect(await recommendationRows()).toEqual([]);
+  });
+
+  it("答えを記録した後、店の読みで D1 が投げる（Gemini を呼ぶ前）→ 500 の server。相談は failed（回数は足さない）", async () => {
+    const id = await consultationAtTurn3();
+    const fetchSpy = stubNoFetch();
+    vi.spyOn(env.DB, "batch").mockRejectedValueOnce(new Error("synthetic_oji_batch_failure"));
+    const outcome = await call(answer(id, 3, 1));
+    expect(outcome.response.status).toBe(500);
+    expect(fetchSpy.calls()).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 3, input_tokens: 0, output_tokens: 0 });
+    expect((await turnRows()).map((t) => t.answer_index)).toEqual([1, 0, 1]);
+    expect(outcome.errorLines).toHaveLength(1);
+    expect(outcome.errorLines[0]!.includes("synthetic_oji_batch_failure")).toBe(false);
+  });
+
+  it("後始末の書き込みも失敗したら、500 のまま。どの失敗の行にも D1 のエラーの文が無い", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(async () => {
+      await env.DB.prepare(TURN_INSERT_TRIGGER).run();
+      await env.DB.prepare(CONSULTATION_UPDATE_TRIGGER).run();
+      return geminiResponse(SECOND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(500);
+    expect(outcome.json).toEqual({ ok: false, error: "server" });
+    expect(expectOneOjiLine(outcome)).toMatchObject({ result: "server" });
+    expect(outcome.errorLines).toHaveLength(2);
+    for (const line of outcome.errorLines) {
+      expect(JSON.parse(line)).toMatchObject({ type: "error", name: "Error" });
+      for (const forbidden of ["synthetic_oji_turn_insert_failure", "synthetic_oji_settle_failure", "ABORT", String(MARKED_USER_ID)]) {
+        expect(line.includes(forbidden), forbidden).toBe(false);
+      }
+    }
+  });
+});
+
+describe("409 の後始末の失敗", () => {
+  it("ほかの要求が相談を終え、後始末の書き込みも失敗しても 409 のまま。失敗の1行は status 409 で、D1 のエラーの文が無い", async () => {
+    const id = await consultationAtTurn1();
+    stubGemini(async () => {
+      await env.DB.prepare(`UPDATE oji_consultations SET status = 'rejected' WHERE id = ?1`).bind(id).run();
+      await env.DB.prepare(CONSULTATION_UPDATE_TRIGGER).run();
+      return geminiResponse(SECOND_OUTPUT);
+    });
+    const outcome = await call(answer(id, 1, 0));
+    expect(outcome.response.status).toBe(409);
+    expect(outcome.json).toEqual({ ok: false, error: "conflict" });
+    expect(outcome.errorLines).toHaveLength(1);
+    expect(JSON.parse(outcome.errorLines[0]!)).toMatchObject({ type: "error", status: 409, name: "Error" });
+    expect(outcome.errorLines[0]!.includes("synthetic_oji_settle_failure")).toBe(false);
+  });
+});
+
+// おすすめのときに載せている店が 0 件（相談の途中で店が非表示になった）: Gemini を呼ばずに失敗（費用をかけない。L6）
+describe("おすすめのときに載せている店が 0 件", () => {
+  it("502 の failed。Gemini を呼ばず、相談は failed（回数は足さない）", async () => {
+    const id = await consultationAtTurn3();
+    await env.DB.prepare(`UPDATE izakayas SET hidden = 1`).run();
+    const fetchSpy = stubNoFetch();
+    const outcome = await call(answer(id, 3, 0));
+    expect(outcome.response.status).toBe(502);
+    expect(outcome.json).toEqual({ ok: false, error: "failed" });
+    expect(fetchSpy.calls()).toBe(0);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 3 });
+    expect(expectOneOjiLine(outcome)).toMatchObject({ result: "failed" });
+    expect(expectOneOjiLine(outcome)).not.toHaveProperty("geminiStatus");
   });
 });

@@ -184,7 +184,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const plainFailure = actionData && "reason" in actionData ? actionData : null;
 
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col items-center justify-center gap-6 px-4 py-8">
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset)-var(--oji-button-space,0px))] flex-col items-center justify-center gap-6 px-4 py-8">
       <PhotoBackground />
       <div className="w-full max-w-md space-y-6 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
         <h1 className="text-center text-2xl">{t.profiles.profile}</h1>

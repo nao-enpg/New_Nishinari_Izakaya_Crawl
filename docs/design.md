@@ -124,7 +124,7 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 - 下の端の余白（`env(safe-area-inset-bottom)`）は、viewport の meta に `viewport-fit=cover` を付けて効かせる。
 - 幅の境目（768px）は、CSS でも Tailwind の md と同じ `@media (width >= 48rem)` で書く（ナビの `md:hidden`・`md:flex` とそろえる）。
 - 横向きの iPhone の左右の安全域: `<body>` に `padding-inline: env(safe-area-inset-left) env(safe-area-inset-right)`（`app/app.css`）。上に貼り付くヘッダー（sticky）は `<body>` の中なので、この余白を受ける。画面に貼り付く下のナビと帯（fixed）は受けないので、部品の側に同じ左右の余白を付ける（地は画面の端まで）。
-- ナビは、本文の最後（ログインの画面とマイページの一番下のリンクを含む）・画面の下の帯（F7）・フォーカスした部品・入力欄を隠さない。ナビの下の空きは `<body>` の下の余白1か所にまとめる（フッターは無いので、どの画面も本文〈`<main>`〉が最後）。帯はナビの上に出て、出ている間は `<html>` の `scroll-padding-bottom` に `calc(<帯の高さ>px + var(--nav-offset))` を書き、消えたら外す。
+- ナビは、本文の最後（ログインの画面とマイページの一番下のリンクを含む）・画面の下の帯（F7）・フォーカスした部品・入力欄を隠さない。ナビの下の空きは `<body>` の下の余白1か所にまとめる（フッターは無いので、どの画面も本文〈`<main>`〉が最後）。帯はナビの上に出て、出ている間は `<html>` の `scroll-padding-bottom` に `calc(<帯の高さ>px + var(--nav-offset) + var(--oji-button-space, 0px))` を書き、消えたら外す。F10 の右下のおぢのボタンを出している間は、`<html>` の `--oji-button-space`（`calc(72px + 1rem)`）を `<body>` の下の余白と `scroll-padding-bottom` に足し、画面の高さいっぱいの枠から引く（specs/010-oji-consult の contracts/screens.md の 1）。
 - 入力中（スマホのキーボードが出ているとき）は、下のナビを隠す（見た目を消して `inert`）。フォーカスが入力欄（文字を打つ input・textarea・select・contenteditable。checkbox・radio・ボタンの類・range・color・file の input は除く）にあり、`visualViewport` の高さが読み込んでからの `innerHeight` の最大の 75% 未満で、拡大率がほぼ 1 のときだけ。画面の向きが変わったら（`orientationchange` か `innerWidth` の変化）、`innerHeight` の最大をそのときの値に取り直す。JavaScript が無いときは隠さない。
 
 ## 7. 写真の部品（Places UI Kit）

@@ -5,13 +5,16 @@
 //   （無ければ 503 no_izakayas。行を作らない）→ 始める（startConsultation。上限なら 429、同じ requestId なら二重送信の応答）→ Gemini（1回だけ）→ 記録
 // - 誰の相談かは、セッションのユーザーの番号だけで決める。Gemini への要求は OjiPromptInput（ユーザーの値を持てない型）だけで作る（FR-017b、R-04）
 // - 時計は new Date() を1回だけ取り、文と日付に渡す。応答はどれも Cache-Control: no-store
+// - 記録の失敗の後始末（research.md R-10、data-model.md の 3.6a）: 相談の行を作った後に、Gemini の答えを記録できなかった（409。ほかの要求が相談を
+//   終えた）か D1 が投げた（500）ときは、使った Gemini の回数とトークンを相談の行に足し、まだ進行中なら failed にする（settleConsultation）。
+//   後始末はできるだけ行い、失敗しても応答の状態の番号は変えない（失敗の名前だけの1行を足す）
 // - ログは type: "oji" の1行（ojiLogLine。ユーザーの番号・相談の番号・本文・質問を出さない）。D1 の失敗は、F5 と同じ buildDetaillessErrorLog の1行
 //   （D1 のエラーの文を出さない）。401 と方法の 404 は、R-10 の result の一覧に無いので type: "oji" の行を出さない（ふつうの要求の1行だけ）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/oji-consultations";
 import { userContext } from "~/lib/auth/user-context";
-import { endConsultation, hasListedIzakayas, recordTurn, startConsultation } from "~/lib/oji/consultations.server";
+import { hasListedIzakayas, recordTurn, settleConsultation, startConsultation } from "~/lib/oji/consultations.server";
 import { nextDayStartJst } from "~/lib/oji/day-jst";
 import { callGemini, type GeminiCallResult, type GeminiUsage } from "~/lib/oji/gemini-client.server";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
@@ -34,6 +37,12 @@ type StartResponseBody =
 
 /** Gemini の失敗の理由ごとの状態の番号（R-07） */
 const FAILURE_STATUS = { resting: 503, timeout: 504, failed: 502 } as const;
+
+/** Gemini の回数に足すか（キーが無くて呼ばなかったときだけ 0） */
+function geminiCallsOf(result: GeminiCallResult | null): 0 | 1 {
+  if (result === null) return 0;
+  return result.ok || result.status !== null || result.reason !== "resting" ? 1 : 0;
+}
 
 export async function action({ request, context }: Route.ActionArgs): Promise<Response> {
   // 受けない方法は 404（ログインの確かめより前。未ログインでも 404）
@@ -66,6 +75,21 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
 
   const now = new Date();
   let gemini: GeminiCallResult | null = null;
+  // 作った相談の番号と、この要求の Gemini の回数とトークンを記録に入れたか（後始末が要るかの見分け）
+  let createdId: number | null = null;
+  let settled = false;
+
+  /** 後始末（3.6a）。投げない。失敗したら名前だけの1行（D1 のエラーの文を出さない） */
+  const settleBestEffort = async (consultationId: number, status: 409 | 500) => {
+    try {
+      await settleConsultation(env.DB, { consultationId, userId: user.id, geminiCalls: geminiCallsOf(gemini), usage: gemini?.usage ?? NO_USAGE, now });
+      settled = true;
+    } catch (error) {
+      // 失敗の1行の status は、返す応答の状態の番号（409 か 500）
+      console.error(formatErrorLog(buildDetaillessErrorLog(request, error, status)));
+    }
+  };
+
   try {
     if (!(await hasListedIzakayas(env.DB))) return respond({ ok: false, error: "no_izakayas" }, 503, { result: "no_izakayas" });
 
@@ -99,6 +123,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     }
 
     const consultationId = started.consultationId;
+    createdId = consultationId;
     gemini = await callGemini(
       { locale, step: "first", questionNo: 1, turns: [] },
       { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY },
@@ -106,9 +131,9 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
 
     if (!gemini.ok || gemini.output.kind !== "question" || gemini.output.greeting === null) {
       const reason = gemini.ok ? "failed" : gemini.reason;
-      // キーが無くて呼ばなかったときだけ、Gemini の回数を足さない
-      const called = gemini.ok || gemini.status !== null || gemini.reason !== "resting";
-      await endConsultation(env.DB, { consultationId, userId: user.id, status: "failed", geminiCalls: called ? 1 : 0, usage: gemini.usage, now });
+      // 失敗で終える（3.6 の failed。キーが無くて呼ばなかったときだけ、Gemini の回数を足さない。ほかの要求が先に終えていても、使った分は足す。3.6a）
+      await settleConsultation(env.DB, { consultationId, userId: user.id, geminiCalls: geminiCallsOf(gemini), usage: gemini.usage, now });
+      settled = true;
       return respond({ ok: false, error: reason }, FAILURE_STATUS[reason], { result: reason, geminiStatus: gemini.status, usage: gemini.usage });
     }
 
@@ -123,7 +148,12 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
       usage: gemini.usage,
       now,
     });
-    if (!recorded) return respond({ ok: false, error: "conflict" }, 409, { result: "conflict", geminiStatus: gemini.status, usage: gemini.usage });
+    if (!recorded) {
+      // 1問目を記録できなかった（ほかの要求が相談を終えた）: 409 のまま、使った分を足す
+      await settleBestEffort(consultationId, 409);
+      return respond({ ok: false, error: "conflict" }, 409, { result: "conflict", geminiStatus: gemini.status, usage: gemini.usage });
+    }
+    settled = true;
     return respond({ ok: true, consultationId, turn: 1, greeting, question, choices }, 200, {
       result: "ok",
       geminiStatus: gemini.status,
@@ -132,6 +162,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
   } catch (error) {
     // D1 のエラーの文は値を含みうるので出さない。名前だけの1行
     console.error(formatErrorLog(buildDetaillessErrorLog(request, error)));
+    // 相談の行を作った後なら、後始末（使った Gemini の回数とトークンを足し、進行中なら failed にする。3.6a）
+    if (createdId !== null && !settled) await settleBestEffort(createdId, 500);
     return respond({ ok: false, error: "server" }, 500, { result: "server", geminiStatus: gemini?.status ?? null, usage: gemini?.usage });
   }
 }

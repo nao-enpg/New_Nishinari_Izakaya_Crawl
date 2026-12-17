@@ -148,10 +148,18 @@ describe("parseQuestionOutput（質問）", () => {
     ["改行（制御文字）", "1行目\n2行目"],
     ["タブ（制御文字）", "a\tb"],
     ["NUL（制御文字）", "a\u0000b"],
+    ["書く向きの上書き（U+202E）", "a\u202Eb"],
+    ["書く向きの埋め込み（U+202A）", "a\u202Ab"],
+    ["書く向きの隔離（U+2066）", "a\u2066b"],
+    ["書く向きの隔離の終わり（U+2069）", "a\u2069b"],
   ])("どの文も、%s を含むと失敗", (_name, bad) => {
     expect(parseQuestionOutput({ ...FIRST, greeting: bad }, "first")).toBeNull();
     expect(parseQuestionOutput({ ...NEXT, question: bad }, "next")).toBeNull();
     expect(parseQuestionOutput({ ...NEXT, choices: [bad.slice(0, 30), "ふたり"] }, "next")).toBeNull();
+  });
+
+  it("ゼロ幅接合子（U+200D。絵文字の組み合わせに使う）は、質問とあいさつに入れてよい", () => {
+    expect(parseQuestionOutput({ greeting: "やあ👨\u200D🍳", question: "何人カナ？", choices: ["ひとり", "2〜3人"] }, "first")).not.toBeNull();
   });
 
   it("文字でない値は失敗", () => {

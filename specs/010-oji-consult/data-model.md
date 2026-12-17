@@ -178,6 +178,22 @@ Gemini の答えが検査を通ったら、`env.DB.batch` で次の2つ:
 
 `UPDATE oji_consultations SET status = ?1, gemini_calls = gemini_calls + ?2, input_tokens = …, output_tokens = …, updated_at = ?3 WHERE id = ?4 AND user_id = ?5 AND status = 'in_progress'`（`?1` は `failed` か `rejected`）。
 
+2026-12-17（レビューの M1）から、この文を使うのは `rejected` だけ。`failed` は 3.6a の文で終える（ほかの要求が先に終えていても、使った分を残すため）。
+
+### 3.6a 記録の失敗の後始末（`settleConsultation`）
+
+Gemini を呼んだ後（費用がかかった後）に記録が書けなかったとき（やりとり・すすめた店の記録が 0 行〈ほかの要求が相談を終えた〉、D1 が投げた）と、失敗で終えるとき:
+
+```sql
+UPDATE oji_consultations SET status = CASE WHEN status = 'in_progress' THEN 'failed' ELSE status END,
+  gemini_calls = gemini_calls + ?1, input_tokens = input_tokens + ?2, output_tokens = output_tokens + ?3, updated_at = ?4
+WHERE id = ?5 AND user_id = ?6;
+```
+
+- 進行中なら `failed` にし（D1 が投げた後も、後の答えが 409 で止まらない）、終わった相談は状態を変えずに回数とトークンだけを足す。
+- 経路は、記録の失敗の後のこの文をできるだけ行い（失敗しても応答の状態の番号は変えない。失敗の名前だけの1行を足す）、相談の行を作る前・答えを記録する前の失敗では呼ばない。
+- おすすめのときに載せている店が 0 件なら、Gemini を呼ばずにこの文で `failed` にする（費用をかけない）。
+
 ### 3.7 おすすめに渡す店（R-09）
 
 一覧と同じ条件（place_id が付き、非表示でない）の店の番号・店名・紹介文・タグの名前（言語の列）を読む。紹介文は 80 字に切ってから渡す（切るのはアプリで。D1 の文は今の一覧の文と同じ形を使う）。

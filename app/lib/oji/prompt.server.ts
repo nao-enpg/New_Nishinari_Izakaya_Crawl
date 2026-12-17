@@ -108,9 +108,15 @@ const SYSTEM_INSTRUCTION = [
   voiceChapters(voiceDocument),
 ].join("\n");
 
-/** 資料の中の文から、印に使う記号（< と >）を全角に替える（資料の欄から抜け出せないように） */
+/**
+ * 資料の中の文（やりとりと店の値）を、資料の欄の形を崩さない文にする
+ * - 印に使う記号（< と >）は全角（＜ と ＞）に替える（資料の欄から抜け出せないように）
+ * - 空白と改行（\s の続き）は半角の空白1つにまとめる（値の改行で、資料の行が増えたり、ほかの行に見えたりしないように）
+ * - 資料の形の区切りに使う全角の記号（店の行の ｜ と、選択肢の ／）は、半角の | と / に替える（値の中の区切りが、形の区切りに見えないように。
+ *   半角の | と / は資料の形では使わない）
+ */
 function escapeData(value: string): string {
-  return value.replaceAll("<", "＜").replaceAll(">", "＞");
+  return value.replaceAll("<", "＜").replaceAll(">", "＞").replace(/\s+/g, " ").replaceAll("｜", "|").replaceAll("／", "/");
 }
 
 /** 紹介文を 80 字（コードポイント）で切る */
@@ -132,7 +138,8 @@ function dataSection(input: OjiPromptInput): string {
   if (input.step === "recommend") {
     lines.push("", "店の一覧（番号｜店名｜紹介｜タグ）:");
     for (const shop of input.izakayas ?? []) {
-      const description = escapeData(truncate(shop.description, DESCRIPTION_MAX));
+      // 空白をまとめてから切る（まとめて縮んだ分も 80 字に数える）
+      const description = truncate(escapeData(shop.description), DESCRIPTION_MAX);
       const tags = shop.tags.map(escapeData).join("、");
       lines.push(`- 番号 ${shop.id}｜店名 ${escapeData(shop.name)}｜紹介 ${description || "（無し）"}｜タグ ${tags || "（無し）"}`);
     }

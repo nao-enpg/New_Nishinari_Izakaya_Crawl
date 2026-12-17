@@ -17,8 +17,11 @@ const CHOICE_MAX = 30;
 const INTRO_MAX = 120;
 const REASON_MAX = 60;
 
-/** どの文にも入れてはいけないもの: リンクの印（http・www.）、HTML の印（< >）、制御文字 */
-const FORBIDDEN = /http|www\.|[<>]|\p{Cc}/iu;
+/**
+ * どの文にも入れてはいけないもの: リンクの印（http・www.）、HTML の印（< >）、制御文字、書く向きの上書き・埋め込み・隔離の文字
+ * （U+202A〜U+202E・U+2066〜U+2069。見た目の並びを入れ替えて、読み手を欺けるため）。ゼロ幅接合子（U+200D）は絵文字の組み合わせに使うので止めない
+ */
+const FORBIDDEN = /http|www\.|[<>]|\p{Cc}|[\u202A-\u202E\u2066-\u2069]/iu;
 /** 選択肢に入れてはいけない絵文字（oji-voice.md の「選択肢と店名には絵文字を入れない」） */
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
 

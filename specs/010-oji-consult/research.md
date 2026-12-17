@@ -176,6 +176,7 @@ spec の `## Clarifications`（2026-12-16 に Nao が決めたこと）は比べ
 - 記録に入れるもの: data-model.md のとおり。IP・Cookie・セッション・メール・Google の ID・位置は入れない。
 - ログは、要求ごとの1行（`type: "request"`。F1）のほかに、相談の口ごとに1行 `type: "oji"` を足す。項目は `step`（`start`・`answer`）・`result`（`ok`・`limited`・`invalid`・`rejected`・`conflict`・`not_found`・`resting`・`no_izakayas`・`timeout`・`failed`・`server`）・`geminiStatus`（Gemini の応答の状態の番号。呼ばなかったら無し）・`ms`・`inputTokens`・`outputTokens` だけ。ユーザーの番号・相談の番号・本文・質問・選択肢・理由は出さない（`docs/architecture.md` の 8 節に足す）。
 - 相談の番号は URL のパスに載せず、本文で受ける（要求の1行の `path` と、Cloudflare が付ける URL に残さないため。contracts/http.md）。
+- 使った Gemini の回数とトークンは、記録が書けなかったとき（409・500）も相談の行に足す（data-model.md の 3.6a。2026-12-17、レビューの M1）。費用の確かめ（S-08）が、記録の失敗で欠けないため。この後始末の失敗は、名前だけの失敗の1行（D1 のエラーの文を出さない）。
 
 ### R-11 計測（GA4）
 

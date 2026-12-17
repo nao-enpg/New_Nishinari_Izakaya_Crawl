@@ -14,6 +14,7 @@ import {
   recordAnswer,
   recordRecommendations,
   recordTurn,
+  settleConsultation,
   startConsultation,
 } from "../../app/lib/oji/consultations.server";
 import { OJI_SITE_DAILY_LIMIT, OJI_USER_DAILY_LIMIT } from "../../app/lib/oji/limits";
@@ -496,6 +497,30 @@ describe("失敗・断り（3.6）", () => {
     await endConsultation(env.DB, { consultationId: id, userId: 1, status: "rejected", geminiCalls: 0, usage: { inputTokens: 0, outputTokens: 0 }, now: NOW });
     expect(await endConsultation(env.DB, { consultationId: id, userId: 1, status: "failed", geminiCalls: 1, usage: USAGE, now: NOW })).toBe(false);
     expect((await consultationRows())[0]).toMatchObject({ status: "rejected", gemini_calls: 1 });
+  });
+});
+
+describe("記録の失敗の後始末（3.6a）", () => {
+  it("進行中の相談は failed にし、Gemini の回数とトークンを足す", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await settleConsultation(env.DB, { consultationId: id, userId: 1, geminiCalls: 1, usage: { inputTokens: 50, outputTokens: 5 }, now: NOW })).toBe(true);
+    expect((await consultationRows())[0]).toMatchObject({ status: "failed", gemini_calls: 2, input_tokens: 3050, output_tokens: 195 });
+  });
+
+  it("終わった相談は、状態を変えずに回数とトークンだけを足す", async () => {
+    for (const status of ["recommended", "rejected", "failed"] as const) {
+      const id = await startedWithFirstTurn(1);
+      await env.DB.prepare(`UPDATE oji_consultations SET status = ?1 WHERE id = ?2`).bind(status, id).run();
+      expect(await settleConsultation(env.DB, { consultationId: id, userId: 1, geminiCalls: 1, usage: USAGE, now: NOW })).toBe(true);
+      const row = (await consultationRows()).find((r) => r.id === id)!;
+      expect(row, status).toMatchObject({ status, gemini_calls: 2, input_tokens: 6000, output_tokens: 380 });
+    }
+  });
+
+  it("ほかの人の相談は変えない（持ち主の確かめは文の条件の中）", async () => {
+    const id = await startedWithFirstTurn(1);
+    expect(await settleConsultation(env.DB, { consultationId: id, userId: 2, geminiCalls: 1, usage: USAGE, now: NOW })).toBe(false);
+    expect((await consultationRows())[0]).toMatchObject({ status: "in_progress", gemini_calls: 1, input_tokens: 3000, output_tokens: 190 });
   });
 });
 

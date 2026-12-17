@@ -20,8 +20,8 @@ export default function Home() {
   const t = useT();
   const locale = useLocale();
   return (
-    // 画面の高さいっぱい（ヘッダーとスマホの下のナビの分を引く）。下のナビの分の空きは <body> の下の余白（root.tsx）が持つ
-    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset))] flex-col">
+    // 画面の高さいっぱい（ヘッダーとスマホの下のナビとおぢのボタンの分を引く）。下のナビとボタンの分の空きは <body> の下の余白（root.tsx）が持つ
+    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset)-var(--oji-button-space,0px))] flex-col">
       <div aria-hidden="true" className="relative">
         {/* 今のネオンの写真（飾り）。高さはスマホで画面の 65%、パソコンで 70%。届く前と届かないときは暗い地 */}
         <div className="bg-photo-top h-[65svh] min-h-80 bg-background bg-cover bg-center md:h-[70svh]" />

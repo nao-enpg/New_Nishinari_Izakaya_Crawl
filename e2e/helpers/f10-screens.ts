@@ -40,9 +40,9 @@ export const LONG_CHOICE = "合成の長い選択肢の確かめ用でちどり�
 
 // ---- 部品 -------------------------------------------------------------------------------------
 
-/** おぢの絵が読み込まれるのを待つ（撮影で絵が空にならないため） */
-async function waitForOjiImage(page: Page, locale: Locale): Promise<void> {
-  const image = ojiButton(page, locale).locator("img");
+/** おぢの絵が読み込まれるのを待つ（撮影で絵が空にならないため）。シートを開いている間はボタンが読み上げから外れ、役割では探せないので、絵の要素で探す */
+async function waitForOjiImage(page: Page): Promise<void> {
+  const image = page.locator('img[src="/images/oji.png"]').first();
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
 }
 
@@ -59,7 +59,7 @@ async function openList(page: Page, locale: Locale): Promise<void> {
 export async function openF10State(page: Page, state: F10State, locale: Locale, testInfo: TestInfo): Promise<void> {
   await page.emulateMedia({ colorScheme: COLOR_SCHEME });
   await openF10StateInner(page, state, locale, testInfo);
-  await waitForOjiImage(page, locale);
+  await waitForOjiImage(page);
   await waitForAnimations(page);
 }
 

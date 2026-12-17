@@ -44,9 +44,13 @@ const TRIGGER = `CREATE TRIGGER oji_consultations_route_test BEFORE INSERT ON oj
 
 beforeEach(resetOjiRouteTest);
 
+/** Gemini が答えた後に、1問目のやりとりの行を足せなくするトリガー */
+const TURN_INSERT_TRIGGER = `CREATE TRIGGER oji_start_turns_insert_route_test BEFORE INSERT ON oji_consultation_turns BEGIN SELECT RAISE(ABORT, 'synthetic_oji_start_turn_failure'); END`;
+
 afterEach(async () => {
   restoreOjiRouteTest();
   await env.DB.prepare(`DROP TRIGGER IF EXISTS oji_consultations_route_test`).run();
+  await env.DB.prepare(`DROP TRIGGER IF EXISTS oji_start_turns_insert_route_test`).run();
 });
 
 afterAll(clearOjiTables);
@@ -349,6 +353,43 @@ describe("D1 の失敗（500）", () => {
     expect(fetchSpy.calls()).toBe(0);
     expect(outcome.errorLines).toHaveLength(1);
     for (const forbidden of ["synthetic_oji_route_failure", "ABORT", String(MARKED_USER_ID)]) {
+      expect(outcome.errorLines[0]!.includes(forbidden), forbidden).toBe(false);
+    }
+  });
+});
+
+// Gemini が答えた（費用がかかった）後に、記録が書けなかったとき（M1。research.md R-10、data-model.md の 3.6a）。
+// 応答の状態の番号は contracts/http.md のまま（409・500）。使った Gemini の回数とトークンは相談の行に足し、進行中なら failed にする
+describe("Gemini の答えの後の記録の失敗（使った回数とトークンを残す）", () => {
+  it("Gemini ok → 1問目を記録できない（ほかの要求が相談を終えた）→ 409 の conflict。回数とトークンは足す", async () => {
+    stubGemini(async () => {
+      await env.DB.prepare(`UPDATE oji_consultations SET status = 'failed'`).run();
+      return geminiResponse(FIRST_OUTPUT);
+    });
+    const outcome = await call(start());
+    expect(outcome.response.status).toBe(409);
+    expect(outcome.json).toEqual({ ok: false, error: "conflict" });
+    expect(await consultationRows()).toEqual([
+      expect.objectContaining({ status: "failed", gemini_calls: 1, input_tokens: USAGE.inputTokens, output_tokens: USAGE.outputTokens }),
+    ]);
+    expect(expectOneOjiLine(outcome, [FIRST_OUTPUT.question])).toMatchObject({ result: "conflict", geminiStatus: 200, ...USAGE });
+    expect(await turnRows()).toEqual([]);
+  });
+
+  it("Gemini ok → D1 が投げる → 500 の server。相談は failed で、回数とトークンを足す。失敗の行に D1 のエラーの文が無い", async () => {
+    stubGemini(async () => {
+      await env.DB.prepare(TURN_INSERT_TRIGGER).run();
+      return geminiResponse(FIRST_OUTPUT);
+    });
+    const outcome = await call(start());
+    expect(outcome.response.status).toBe(500);
+    expect(outcome.json).toEqual({ ok: false, error: "server" });
+    expect(await consultationRows()).toEqual([
+      expect.objectContaining({ status: "failed", gemini_calls: 1, input_tokens: USAGE.inputTokens, output_tokens: USAGE.outputTokens }),
+    ]);
+    expect(expectOneOjiLine(outcome, ["synthetic_oji_start_turn_failure"])).toMatchObject({ result: "server", geminiStatus: 200, ...USAGE });
+    expect(outcome.errorLines).toHaveLength(1);
+    for (const forbidden of ["synthetic_oji_start_turn_failure", "ABORT", String(MARKED_USER_ID)]) {
       expect(outcome.errorLines[0]!.includes(forbidden), forbidden).toBe(false);
     }
   });
