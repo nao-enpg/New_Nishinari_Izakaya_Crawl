@@ -19,6 +19,7 @@ import { nextDayStartJst } from "~/lib/oji/day-jst";
 import { callGemini, type GeminiCallResult, type GeminiUsage } from "~/lib/oji/gemini-client.server";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
 import { parseStartBody } from "~/lib/oji/request.server";
+import { timeOfDayJst } from "~/lib/oji/time-of-day";
 import { buildDetaillessErrorLog, formatErrorLog } from "../../workers/request-log";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -125,7 +126,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     const consultationId = started.consultationId;
     createdId = consultationId;
     gemini = await callGemini(
-      { locale, step: "first", questionNo: 1, turns: [] },
+      // F11 の Phase 2 では、時の情報だけを足す（選んだ値〈題材・つまみ・お題〉を渡すのは Phase 3）
+      { locale, step: "first", questionNo: 1, turns: [], time: timeOfDayJst(now), knobs: {} },
       { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY },
     );
 

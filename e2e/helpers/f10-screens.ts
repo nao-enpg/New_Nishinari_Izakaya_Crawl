@@ -7,9 +7,9 @@
 //   - button: 一覧の上のボタン（未ログイン。シートは開かない）
 //   - question: 1問目（あいさつ・「1/3」・質問・選択肢）
 //   - recommended: おすすめ（店ごとのカードと、旅程表を選ぶ欄。旅程表を1つ作ってから相談する）
-//   - limited: 1人1日の上限の知らせ（この状態だけの新しい人で、画面の中の fetch で相談を 20 回始めてから、ボタンを押す）
+//   - limited: 1人1日の上限の知らせ（この状態だけの新しい人で、画面の中の fetch で相談を 10 回〈F11 で 20 から下げた〉始めてから、ボタンを押す）
 //   - login: ログインの案内（未ログインでボタンを押す。口は呼ばない）
-// - 相談する状態は、どれも e2e/helpers/oji.ts の loginAsNewPerson で、テストごとに新しい人（uniqueGoogleSub）としてログインする（1人1日20回に当たらない）
+// - 相談する状態は、どれも e2e/helpers/oji.ts の loginAsNewPerson で、テストごとに新しい人（uniqueGoogleSub）としてログインする（1人1日10回に当たらない）
 // - spec の Edge Cases の確かめ（tasks.md T041 の最後の文）: 長い選択肢（30 字）と長い店名は、差し替えの Gemini と合成データに無いので、
 //   撮影の中でシートの文字だけを合成の長い文に替える（replaceWithLongOjiTexts）。DB と差し替えの応答は替えない
 import type { Page, TestInfo } from "@playwright/test";
@@ -86,9 +86,9 @@ async function openF10StateInner(page: Page, state: F10State, locale: Locale, te
       break;
     }
     case "limited": {
-      // 上限の確かめだけに使う合成の新しい人。画面の中の fetch で、相談を 20 回始める（Gemini は差し替え）
+      // 上限の確かめだけに使う合成の新しい人。画面の中の fetch で、相談を 10 回始める（Gemini は差し替え。上限は F11 の FR-021a で 10）
       await loginAsNewPerson(page, testInfo, locale, "/izakayas");
-      for (let i = 0; i < 20; i += 1) {
+      for (let i = 0; i < 10; i += 1) {
         const { status } = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale });
         expect(status, `${i + 1} 回目`).toBe(200);
       }

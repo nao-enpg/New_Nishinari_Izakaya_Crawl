@@ -30,7 +30,7 @@ F10 の相談の流れ（あいさつ → 3問 → おすすめ）と守り（�
 
 **Primary Dependencies**: React Router 8.5（画面を持たない経路を2つ足す）、zod 4.6.7、Gemini API（REST `generateContent`、`gemini-3.5-flash-lite`）。**依存は足さない**（祝日の計算も自前。S-02）
 
-**Storage**: D1。`oji_consultations` に `kind`・`variety_json`・`others_count`、`oji_consultation_turns` に `reaction`、`oji_recommendations` に `round`（data-model.md）。マイグレーション `migrations/0004_oji_variety.sql` は `prisma migrate diff` で作る（足すだけ）。変化の元は文書 `app/lib/oji/oji-topics.md`・`oji-voice.md` と辞書
+**Storage**: D1。`oji_consultations` に `kind`・`variety_json`・`others_count`、`oji_consultation_turns` に `reaction`、`oji_recommendations` に `round`（data-model.md）。マイグレーション `migrations/0004_oji_variety.sql` は足すだけ（`prisma migrate diff` がテーブルの作り直しを出したため、`ADD COLUMN` の5つを手で書き、`check-migrations.ts` で schema.prisma との一致を確かめた。tasks.md T010 の記録）。変化の元は文書 `app/lib/oji/oji-topics.md`・`oji-voice.md` と辞書
 
 **Testing**
 
@@ -66,7 +66,7 @@ F10 の相談の流れ（あいさつ → 3問 → おすすめ）と守り（�
 | 原則 | 判定 | 根拠 |
 | --- | --- | --- |
 | I. Legacy Parity | 合格 | 現行（Rails 版）に当たる機能は無い。差分台帳 A-005 に F11 で足すものを書き足した（v0.31。spec の Legacy Coverage）。現行の URL と画面は変えない |
-| II. Data Integrity on D1 | 合格 | 書く処理は1つの文か `env.DB.batch`。きまぐれと「ほかの店も」の持ち分は1つの `UPDATE … WHERE` の条件で取る（二重送信は変わった行の数で分かる。data-model.md の 3.3・3.4）。持ち主の確かめは文の条件（`user_id = ?`）。マイグレーション 0004 は足すだけで、`prisma migrate diff` から |
+| II. Data Integrity on D1 | 合格 | 書く処理は1つの文か `env.DB.batch`。きまぐれと「ほかの店も」の持ち分は1つの `UPDATE … WHERE` の条件で取る（二重送信は変わった行の数で分かる。data-model.md の 3.3・3.4）。持ち主の確かめは文の条件（`user_id = ?`）。マイグレーション 0004 は足すだけの `ADD COLUMN` 5つ（diff が作り直しを出したため手で書き、`check-migrations.ts` の食い違いの検査で確かめる） |
 | III. Security & Privacy | 合格 | 2つの口は F10 と同じく CSRF・ログイン・本文の大きさ・zod の strict を通る。Gemini への要求はユーザーの値を持てない型のまま（足すのはサーバーが選んだ名前と、同じ人の前回の質問の文だけ。番号・日時は渡さない）。前回の質問は資料の欄に入れ、指示として扱わせない。記録の `variety_json` は選んだ値の名前だけ。ログに文を出さない。他人と未ログインで近道を使えないことをテストする |
 | IV. Google Terms & External APIs | 合格 | 考える量 low の費用を見積もった（S-07。月5ドルの上限の中）。ふつうの相談の呼び出しは4回のまま。近道は1相談2回までに抑えた。Gemini の失敗はシートの中だけで知らせる |
 | V. Bilingual ja/en | 合格 | 足す決まった文言（待つ間の一言・おまかせ・2つのボタン・知らせ）は辞書に日英で置く（文案は Nao が承認）。おぢの文は相談の言語で作らせる |
@@ -151,7 +151,7 @@ app/
     ├── oji-log.server.ts                # step（pick・others）と result（none・exhausted）
     └── consultations.server.ts          # 前回の質問、きまぐれと回の持ち分、記録の文の変更
 prisma/schema.prisma                     # 5列を足す
-migrations/0004_oji_variety.sql          # prisma migrate diff で作る
+migrations/0004_oji_variety.sql          # ADD COLUMN の5つ（手で書き、check-migrations.ts で確かめる）
 test/                                    # 単体と D1 の結合（FR-022）
 e2e/oji-variety.spec.ts                  # US1〜US6
 docs/architecture.md                     # 4・8・14 節

@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Date**: 2026-12-17
 
-F10 の data-model（`specs/010-oji-consult/data-model.md`）の決まりをそのまま守る: `$transaction` を使わない（1つの文か `env.DB.batch`）、連鎖削除を使わない、持ち主の確かめは書く文の条件の中、マイグレーションは `prisma migrate diff` で作る、要求の中では `env.DB` の文を使う。
+F10 の data-model（`specs/010-oji-consult/data-model.md`）の決まりをそのまま守る: `$transaction` を使わない（1つの文か `env.DB.batch`）、連鎖削除を使わない、持ち主の確かめは書く文の条件の中、マイグレーションは `prisma migrate diff` で作る（ただし 0004 は、diff がテーブルの作り直しを出したため、`ADD COLUMN` の5つを手で書き、`check-migrations.ts` で schema.prisma との一致を確かめた。tasks.md T010 の記録）、要求の中では `env.DB` の文を使う。
 
 ## 1. 足す列（prisma/schema.prisma。マイグレーション `migrations/0004_oji_variety.sql`。足すだけ）
 
@@ -171,5 +171,5 @@ type OjiRecommendRound =
 
 - 店は今の合成データ（載せている店 25 店）のまま。
 - E2E のビルドでは、相談の始めに選ぶもの（`planVariety`）も差し替える（`variety.e2e.server.ts`。本物の乱数を使わない）。決まった組: 1問目は選択肢5個・おまかせ無し、2問目は3個・おまかせ有り、3問目は4個・おまかせ無し。題材・つまみ・お題は固定の名前。F10 の E2E が当てにしている1問目の試しの答え（「失敗する」「遅れる」「形が崩れる」）が乱数で消えないようにする（独立したレビューの H2）。本番と staging のビルドに差し替えが入らないことは、F10 と同じビルドの検査で確かめる。
-- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）は、要求の `choiceCount` の数の選択肢を返し、試しの答えを先頭に置く。足すもの: `next` と `recommend` の答えに反応の一言、`mode: "pick"` に、要求で渡された店のうち番号の最も小さい店（すすめた店を除いた後の一覧から選ぶので、きまぐれの後の「ほかの店も」でも新しい店になる）、`mode: "others"` に「まだすすめていない店のうち番号の小さい2店」。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）を返し、`others` の2回目は 0 店（`none`）を返す目印を持つ。
+- E2E の差し替えの Gemini（`gemini-client.e2e.server.ts`）は、要求の `choiceCount` の数の選択肢を返し、試しの答えを先頭に置く。足すもの: `next` と `recommend` の答えに反応の一言、`mode: "pick"` に、要求で渡された店のうち番号の最も小さい店（すすめた店を除いた後の一覧から選ぶので、きまぐれの後の「ほかの店も」でも新しい店になる）、`mode: "others"` に「まだすすめていない店のうち番号の小さい2店」。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）を返す。3問目の選択肢は「反応を崩す」「ほかは無し」（英語 "No others"）を先頭に置き、3問目の答えが「ほかは無し」なら `others` は 0 店（`none`）を返す（回の番号は材料に無いため、答えを目印にする。2026-12-17）。
 - 単体テストの乱数は種から決まる列（research.md R-02）。時刻は固定の `Date`（平日の朝・土曜の昼・祝日・深夜・季節の境目）。

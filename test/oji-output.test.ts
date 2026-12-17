@@ -3,7 +3,7 @@
 // 合わない答えは失敗（null）にする。呼び直さない。長さはコードポイントの数で数える。値は合成のもの。
 import { describe, expect, it } from "vitest";
 
-import { parseQuestionOutput, parseRecommendOutput, readGeminiJson } from "../app/lib/oji/output.server";
+import { parseQuestionOutput, parseReaction, parseRecommendOutput, readGeminiJson } from "../app/lib/oji/output.server";
 
 const FIRST = { greeting: "やあ、おぢだヨ", question: "何人で、呑むのカナ？", choices: ["ひとり", "2〜3人", "4人以上"] };
 const NEXT = { question: "お腹は、どれくらい、空いてるカナ？", choices: ["がっつり", "つまみ程度"] };
@@ -241,5 +241,156 @@ describe("parseRecommendOutput（おすすめ）", () => {
   it("オブジェクトでない答えは失敗", () => {
     expect(parseRecommendOutput(null, LISTED)).toBeNull();
     expect(parseRecommendOutput([RECOMMEND], LISTED)).toBeNull();
+  });
+});
+
+// ここから F11（specs/011-oji-variety の contracts/gemini.md の 4、research.md R-06・R-09・R-11、FR-004・FR-009・FR-010・FR-020、SC-004、tasks.md T007）。
+describe("F11: 反応の一言（parseReaction と、反応を求めたときの検査）", () => {
+  const OPTIONS = { wantReaction: true } as const;
+
+  it("反応は前後の空白を切って 1〜60 字（コードポイント）なら残す", () => {
+    expect(parseReaction(" 立ち呑みカ〜、いいネ ")).toBe("立ち呑みカ〜、いいネ");
+    expect(parseReaction(repeat("あ", 60))).toBe(repeat("あ", 60));
+    expect(parseReaction(repeat("🍺", 60))).toBe(repeat("🍺", 60));
+  });
+
+  it("反応には絵文字を入れてよい（選択肢と違う。ゼロ幅接合子の組み合わせも）", () => {
+    expect(parseReaction("いいネ😎🍺")).toBe("いいネ😎🍺");
+    expect(parseReaction("まかされたヨ👨\u200D🍳")).toBe("まかされたヨ👨\u200D🍳");
+  });
+
+  it.each([
+    ["61 字", repeat("あ", 61)],
+    ["空", ""],
+    ["空白だけ", "   "],
+    ["http", "http://example.invalid"],
+    ["www.", "www.example.invalid"],
+    ["<", "<b>"],
+    [">", "a > b"],
+    ["改行", "1行目\n2行目"],
+    ["書く向きの上書き", "a\u202Eb"],
+  ])("反応が %s なら null", (_name, bad) => {
+    expect(parseReaction(bad)).toBeNull();
+  });
+
+  it("文字列でない・無い反応は null", () => {
+    expect(parseReaction(undefined)).toBeNull();
+    expect(parseReaction(null)).toBeNull();
+    expect(parseReaction(3)).toBeNull();
+    expect(parseReaction(["いいネ"])).toBeNull();
+  });
+
+  it("next: 反応が合えば反応つき、合わなければ反応だけ null で、質問と選択肢はそのまま通す（SC-004）", () => {
+    expect(parseQuestionOutput({ ...NEXT, reaction: "いいネ😎" }, "next", OPTIONS)).toEqual({ greeting: null, ...NEXT, reaction: "いいネ😎" });
+    for (const reaction of [repeat("あ", 61), "http://example.invalid", 5, null]) {
+      expect(parseQuestionOutput({ ...NEXT, reaction }, "next", OPTIONS), String(reaction)).toEqual({ greeting: null, ...NEXT, reaction: null });
+    }
+    expect(parseQuestionOutput(NEXT, "next", OPTIONS)).toEqual({ greeting: null, ...NEXT, reaction: null });
+  });
+
+  it("next: 反応が合っても、質問か選択肢が合わなければ答え全体が失敗", () => {
+    expect(parseQuestionOutput({ ...NEXT, question: "", reaction: "いいネ" }, "next", OPTIONS)).toBeNull();
+    expect(parseQuestionOutput({ ...NEXT, choices: ["a"], reaction: "いいネ" }, "next", OPTIONS)).toBeNull();
+  });
+
+  it("反応を求めないとき（F10 の形）は、reaction のある答えはスキーマに無い項目として失敗", () => {
+    expect(parseQuestionOutput({ ...NEXT, reaction: "いいネ" }, "next")).toBeNull();
+    expect(parseRecommendOutput({ ...RECOMMEND, reaction: "いいネ" }, LISTED)).toBeNull();
+  });
+
+  it("おすすめ（normal）: 反応が合えば反応つき、合わなければ反応だけ null", () => {
+    expect(parseRecommendOutput({ ...RECOMMEND, reaction: "いいネ😎" }, LISTED, { mode: "normal", wantReaction: true })).toEqual({
+      ...RECOMMEND,
+      reaction: "いいネ😎",
+    });
+    expect(parseRecommendOutput({ ...RECOMMEND, reaction: "<b>" }, LISTED, { mode: "normal", wantReaction: true })).toEqual({
+      ...RECOMMEND,
+      reaction: null,
+    });
+  });
+});
+
+describe("F11: おまかせの選択肢（R-06）", () => {
+  const OMAKASE = "おぢにおまかせ";
+
+  it("サーバーがおまかせの文を最後に足す", () => {
+    expect(parseQuestionOutput({ ...NEXT, choices: ["合成A", "合成B"] }, "next", { omakaseText: OMAKASE })).toEqual({
+      greeting: null,
+      question: NEXT.question,
+      choices: ["合成A", "合成B", OMAKASE],
+    });
+    expect(parseQuestionOutput(FIRST, "first", { omakaseText: OMAKASE })?.choices).toEqual([...FIRST.choices, OMAKASE]);
+  });
+
+  it("Gemini の選択肢におまかせと同じ文（前後の空白を切って比べる）があれば、答え全体が失敗", () => {
+    expect(parseQuestionOutput({ ...NEXT, choices: ["合成A", OMAKASE] }, "next", { omakaseText: OMAKASE })).toBeNull();
+    expect(parseQuestionOutput({ ...NEXT, choices: [` ${OMAKASE} `, "合成A"] }, "next", { omakaseText: OMAKASE })).toBeNull();
+    expect(parseQuestionOutput({ ...NEXT, choices: ["Up to Oji", "合成A"] }, "next", { omakaseText: "Up to Oji" })).toBeNull();
+  });
+
+  it("Gemini の分が5個で返ったら、後ろを切って、足した後の合計を5個にする", () => {
+    const five = ["合成1", "合成2", "合成3", "合成4", "合成5"];
+    expect(parseQuestionOutput({ ...NEXT, choices: five }, "next", { omakaseText: OMAKASE })?.choices).toEqual([
+      "合成1",
+      "合成2",
+      "合成3",
+      "合成4",
+      OMAKASE,
+    ]);
+  });
+
+  it("おまかせでない問では、Gemini の選択肢におまかせと同じ文があっても通す（F10 の検査のまま）", () => {
+    expect(parseQuestionOutput({ ...NEXT, choices: ["合成A", OMAKASE] }, "next")?.choices).toEqual(["合成A", OMAKASE]);
+  });
+
+  it("おまかせを足しても、反応の検査は別に行う", () => {
+    expect(parseQuestionOutput({ ...NEXT, choices: ["合成A", "合成B"], reaction: "いいネ" }, "next", { omakaseText: OMAKASE, wantReaction: true })).toEqual({
+      greeting: null,
+      question: NEXT.question,
+      choices: ["合成A", "合成B", OMAKASE],
+      reaction: "いいネ",
+    });
+  });
+});
+
+describe("F11: きまぐれ（pick）とほかの店も（others）の店の数（R-10・R-11）", () => {
+  it("pick: 載っている店がちょうど1店なら通る", () => {
+    expect(parseRecommendOutput({ intro: "前置き", picks: [{ id: 5, reason: "理由" }] }, LISTED, { mode: "pick" })).toEqual({
+      intro: "前置き",
+      picks: [{ id: 5, reason: "理由" }],
+    });
+  });
+
+  it("pick: 0 店・2 店・載っていない店は失敗", () => {
+    expect(parseRecommendOutput({ intro: "前置き", picks: [] }, LISTED, { mode: "pick" })).toBeNull();
+    expect(parseRecommendOutput(RECOMMEND, LISTED, { mode: "pick" })).toBeNull();
+    expect(parseRecommendOutput({ intro: "前置き", picks: [{ id: 99, reason: "無い店" }] }, LISTED, { mode: "pick" })).toBeNull();
+  });
+
+  it("others: 0 店なら店の無い答え（none）として通る", () => {
+    expect(parseRecommendOutput({ intro: "合う店が無いヨ", picks: [] }, LISTED, { mode: "others" })).toEqual({ intro: "合う店が無いヨ", picks: [] });
+  });
+
+  it("others: 1〜3 店で、載っていない店（除いた店を含む）の番号は捨てる", () => {
+    expect(parseRecommendOutput(RECOMMEND, LISTED, { mode: "others" })).toEqual(RECOMMEND);
+    expect(
+      parseRecommendOutput({ intro: "前置き", picks: [{ id: 99, reason: "除いた店" }, { id: 3, reason: "残る店" }] }, LISTED, { mode: "others" }),
+    ).toEqual({ intro: "前置き", picks: [{ id: 3, reason: "残る店" }] });
+  });
+
+  it("others: 店を返したのに全部捨てたなら失敗。4 店は失敗", () => {
+    expect(parseRecommendOutput({ intro: "前置き", picks: [{ id: 99, reason: "除いた店" }] }, LISTED, { mode: "others" })).toBeNull();
+    const four = [3, 5, 8, 13].map((id) => ({ id, reason: "よい" }));
+    expect(parseRecommendOutput({ intro: "前置き", picks: four }, LISTED, { mode: "others" })).toBeNull();
+  });
+
+  it("others と pick は反応を受けない（reaction のある答えは失敗）", () => {
+    expect(parseRecommendOutput({ ...RECOMMEND, reaction: "いいネ" }, LISTED, { mode: "others" })).toBeNull();
+    expect(parseRecommendOutput({ intro: "前置き", picks: [{ id: 5, reason: "理由" }], reaction: "いいネ" }, LISTED, { mode: "pick" })).toBeNull();
+  });
+
+  it("normal（既定）は F10 のまま 1〜3 店で、0 店は失敗", () => {
+    expect(parseRecommendOutput({ intro: "前置き", picks: [] }, LISTED, { mode: "normal" })).toBeNull();
+    expect(parseRecommendOutput(RECOMMEND, LISTED, { mode: "normal" })).toEqual(RECOMMEND);
   });
 });

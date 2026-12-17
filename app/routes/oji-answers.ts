@@ -30,6 +30,7 @@ import { OJI_QUESTION_COUNT } from "~/lib/oji/limits";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
 import type { OjiPromptInput } from "~/lib/oji/prompt.server";
 import { parseAnswerBody } from "~/lib/oji/request.server";
+import { timeOfDayJst } from "~/lib/oji/time-of-day";
 import { buildDetaillessErrorLog, formatErrorLog } from "../../workers/request-log";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -152,7 +153,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
       const answer = answerIndex === null ? undefined : row.choices[answerIndex];
       // 前の問が答えていない・記録の選択肢に無い（本来は起きない）なら失敗にする
       if (answer === undefined) return await fail("failed", null);
-      turns.push({ question: row.question, choices: row.choices, answer });
+      // F11 の Phase 2 では、おまかせの選択肢をまだ出さない（おまかせの答えの見分けは Phase 3 で足す）
+      turns.push({ question: row.question, choices: row.choices, answer, omakase: false });
     }
 
     const config = { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY };
@@ -162,7 +164,7 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     if (turn < OJI_QUESTION_COUNT) {
       // 1・2問目の後: 次の質問
       const nextTurn = (turn + 1) as 2 | 3;
-      gemini = await callGemini({ locale: consultation.locale, step: "next", questionNo: nextTurn, turns }, config);
+      gemini = await callGemini({ locale: consultation.locale, step: "next", questionNo: nextTurn, turns, time: timeOfDayJst(now), knobs: {} }, config);
       if (!gemini.ok || gemini.output.kind !== "question") return await failFromGemini(gemini);
       const { question, choices } = gemini.output;
       const recorded = await recordTurn(env.DB, {
@@ -188,7 +190,10 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     const sources = await readRecommendSources(env.DB, user.id);
     // 載せている店が 0 件（相談の途中で店が外れた）: すすめられる店が無いので、Gemini を呼ばずに失敗にする
     if (sources.izakayas.length === 0) return await fail("failed", null);
-    gemini = await callGemini({ locale: consultation.locale, step: "recommend", turns, izakayas: sources.izakayas }, config);
+    gemini = await callGemini(
+      { locale: consultation.locale, step: "recommend", turns, izakayas: sources.izakayas, time: timeOfDayJst(now), knobs: {} },
+      config,
+    );
     if (!gemini.ok || gemini.output.kind !== "recommend") return await failFromGemini(gemini);
 
     // 検査（R-06）で載っている店に絞ってある。店名は D1 の今の店名

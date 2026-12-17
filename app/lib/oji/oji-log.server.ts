@@ -2,6 +2,8 @@
 // 要求ごとの1行（type: "request"。F1）のほかに、相談の口ごとに1行 type: "oji" を出す（console.log の JSON の1行。今のログの出し方と同じ）。
 // 出すのは決まった項目だけ（step・result・geminiStatus・ms・inputTokens・outputTokens）。ユーザーの番号・相談の番号・本文・質問・選択肢・理由・
 // Gemini の応答の中身は、引数に余計な項目があっても出さない（項目を1つずつ写す。app/lib/auth/auth-log.server.ts と同じやり方）。
+// F11（specs/011-oji-variety の research.md R-13）: step に pick（きまぐれ）・others（ほかの店も）、result に none（0 店）・exhausted（残りの店が無い）を足した。
+// 前置き・理由・反応・題材・前回の質問・回の番号は出さない。
 
 /** result の一覧（R-10） */
 export const OJI_LOG_RESULTS = [
@@ -16,13 +18,19 @@ export const OJI_LOG_RESULTS = [
   "timeout",
   "failed",
   "server",
+  "none",
+  "exhausted",
 ] as const;
 
 export type OjiLogResult = (typeof OJI_LOG_RESULTS)[number];
 
+/** step の一覧（F11 で pick・others を足した） */
+const OJI_LOG_STEPS = ["start", "answer", "pick", "others"] as const;
+export type OjiLogStep = (typeof OJI_LOG_STEPS)[number];
+
 export type OjiLogInput = {
-  /** start: 相談を始める口、answer: 答える口 */
-  step: "start" | "answer";
+  /** start: 相談を始める口、answer: 答える口、pick: きまぐれの口、others: ほかの店もの口 */
+  step: OjiLogStep;
   result: OjiLogResult;
   /** Gemini の応答の状態の番号。呼ばなかった・応答が無かったときは無し */
   geminiStatus?: number;
@@ -34,7 +42,7 @@ export type OjiLogInput = {
 
 export type OjiLog = {
   type: "oji";
-  step: "start" | "answer";
+  step: OjiLogStep;
   result: OjiLogResult;
   geminiStatus?: number;
   ms: number;
@@ -43,6 +51,7 @@ export type OjiLog = {
 };
 
 const RESULTS: ReadonlySet<string> = new Set(OJI_LOG_RESULTS);
+const STEPS: ReadonlySet<string> = new Set(OJI_LOG_STEPS);
 
 /** 数でない・有限でない値は 0 にし、整数に丸める */
 function count(value: unknown): number {
@@ -53,7 +62,8 @@ function count(value: unknown): number {
 export function ojiLogLine(input: OjiLogInput): string {
   const log: OjiLog = {
     type: "oji",
-    step: input.step === "answer" ? "answer" : "start",
+    // 型の外から一覧に無い値が来ても、その文は出さない
+    step: STEPS.has(input.step) ? input.step : "start",
     // 型の外から一覧に無い値が来ても、その文は出さない
     result: RESULTS.has(input.result) ? input.result : "server",
     ms: count(input.ms),

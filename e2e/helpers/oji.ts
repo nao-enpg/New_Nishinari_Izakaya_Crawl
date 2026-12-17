@@ -1,5 +1,5 @@
 // 西成おぢに相談の E2E の共通の部品（specs/010-oji-consult の tasks.md T021、contracts/screens.md、data-model.md の 6）。
-// - 相談するテストは、どれも uniqueGoogleSub の新しい人でログインする（1人1日 20 回に当たらないように。合成の旧ユーザーを使わない）
+// - 相談するテストは、どれも uniqueGoogleSub の新しい人でログインする（1人1日 10 回に当たらないように。合成の旧ユーザーを使わない）
 // - Gemini は E2E のビルドの差し替え（app/lib/oji/gemini-client.e2e.server.ts）が決まった答えを返す。ここに同じ文を写す（変わったら、ここを合わせる）
 // - 決まった文言（oji.*）は辞書の案（app/i18n/ja.ts・en.ts。関門2で Nao が承認する）。変わったら、ここを合わせる
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
@@ -27,7 +27,7 @@ export const OJI_TEXTS: Record<
     /** 未ログイン・ログイン切れのときの案内の文と、ログインの画面へのリンク（F9 のナビと同じ nav.login。US4。FR-014） */
     loginRequired: string;
     login: string;
-    /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈20〉を埋めたもの） */
+    /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈10。F11 の FR-021a で 20 から下げた〉を埋めたもの） */
     limitedUser: string;
     timeout: string;
   }
@@ -45,7 +45,7 @@ export const OJI_TEXTS: Record<
     retry: "もう一度相談する",
     loginRequired: "ログインすると、おぢに相談できます。",
     login: "ログイン",
-    limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日20回までです。",
+    limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日10回までです。",
     timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
   },
   en: {
@@ -61,7 +61,7 @@ export const OJI_TEXTS: Record<
     retry: "Ask again",
     loginRequired: "Log in to ask Oji.",
     login: "Log in",
-    limitedUser: "Oji's done for today. You can ask up to 20 times a day.",
+    limitedUser: "Oji's done for today. You can ask up to 10 times a day.",
     timeout: "Oji took too long to answer. Please ask again.",
   },
 };

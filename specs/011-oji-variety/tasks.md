@@ -48,7 +48,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 ブランチ `feat/f11-oji-variety` を main（cd3c489 以降）に合わせ、`pnpm install`・`pnpm db:reset`・`pnpm test` が今の状態で通ることを確かめる（依存は足さない）
+- [X] T001 ブランチ `feat/f11-oji-variety` を main（cd3c489 以降）に合わせ、`pnpm install`・`pnpm db:reset`・`pnpm test` が今の状態で通ることを確かめる（依存は足さない）
 
 ---
 
@@ -58,31 +58,36 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ### テスト（先に書いて失敗を確かめる）
 
-- [ ] T002 [P] `test/oji-random.test.ts`: 種を固定した `mulberry32` の決まった列、重み付きの選び方（重み0を選ばない・除外）、Fisher–Yates の混ぜ方が並びを保ったまま全要素を含むこと（research.md R-02・R-07）
-- [ ] T003 [P] `test/oji-time-of-day.test.ts`: 日本時間の曜日（平日・土曜・日曜祝日）・時間帯の境目（4:59・5:00・10:59・11:00・15:59・16:00・17:59・18:00・22:59・23:00）・季節の境目、2026〜2028年の祝日の一覧（振替休日・国民の休日・春分と秋分を含む）との一致（FR-005、research.md S-02・R-04、data-model.md の 4）
-- [ ] T004 [P] `test/oji-voice-config.test.ts`: `oji-topics.md` と `oji-voice.md` の読み解き（題材・関わるタグ・時の重み、つまみの選べる値、「6. 近況のお題」）、重みが 0.5〜3 で 0 が無いこと、関西弁・半角カタカナ・長さに選ぶ値があれば落ちること、「5. 見本」に質問の見本が無いこと（FR-001・FR-008、research.md S-05）
-- [ ] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、時の重みで題材が選ばれやすくなること（重みは 0 にしない）、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03・R-04、data-model.md の 2 の `OjiVariety.topics`・`OjiVariety.choiceCounts`〈2〜5、おまかせの問は 2〜4〉・`OjiVariety.omakase`・`OjiVariety.knobs`・`OjiVariety.greetingTopic`・`OjiVariety.time`）
-- [ ] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（FR-005〜FR-007、contracts/gemini.md の 1〜3）
-- [ ] T007 [P] `test/oji-output.test.ts` に足す: `reaction` の検査（60 字・禁止の印・絵文字の決まり。合わなければ反応だけ null）、おまかせの文と重なる選択肢で落ちること、pick は1店・others は 0〜3 店で載っている店の番号だけ（contracts/gemini.md の 4、research.md R-06・R-09）
-- [ ] T008 [P] `test/db/oji-consultations.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談・今の相談・断った相談・言語の違う相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、「ほかの店も」の1回目と2回目が重なっても同じ店を2度記録せず `position` がぶつからず回数とトークンが両方残ること、きまぐれの相談の `endConsultation` が何も変えないこと、反応の `UPDATE` が他人と終わった相談に書かないこと、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
-- [ ] T009 [P] `test/oji-log.test.ts` に足す: `step` の pick・others と `result` の none・exhausted、1行に文が入らないこと（research.md R-13）
+- [X] T002 [P] `test/oji-random.test.ts`: 種を固定した `mulberry32` の決まった列、重み付きの選び方（重み0を選ばない・除外）、Fisher–Yates の混ぜ方が並びを保ったまま全要素を含むこと（research.md R-02・R-07）
+- [X] T003 [P] `test/oji-time-of-day.test.ts`: 日本時間の曜日（平日・土曜・日曜祝日）・時間帯の境目（4:59・5:00・10:59・11:00・15:59・16:00・17:59・18:00・22:59・23:00）・季節の境目、2026〜2028年の祝日の一覧（振替休日・国民の休日・春分と秋分を含む）との一致（FR-005、research.md S-02・R-04、data-model.md の 4）
+- [X] T004 [P] `test/oji-voice-config.test.ts`: `oji-topics.md` と `oji-voice.md` の読み解き（題材・関わるタグ・時の重み、つまみの選べる値、「6. 近況のお題」）、重みが 0.5〜3 で 0 が無いこと、関西弁・半角カタカナ・長さに選ぶ値があれば落ちること、「5. 見本」に質問の見本が無いこと（FR-001・FR-008、research.md S-05）
+- [X] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、時の重みで題材が選ばれやすくなること（重みは 0 にしない）、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03・R-04、data-model.md の 2 の `OjiVariety.topics`・`OjiVariety.choiceCounts`〈2〜5、おまかせの問は 2〜4〉・`OjiVariety.omakase`・`OjiVariety.knobs`・`OjiVariety.greetingTopic`・`OjiVariety.time`）
+- [X] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（FR-005〜FR-007、contracts/gemini.md の 1〜3）
+- [X] T007 [P] `test/oji-output.test.ts` に足す: `reaction` の検査（60 字・禁止の印・絵文字の決まり。合わなければ反応だけ null）、おまかせの文と重なる選択肢で落ちること、pick は1店・others は 0〜3 店で載っている店の番号だけ（contracts/gemini.md の 4、research.md R-06・R-09）
+- [X] T008 [P] `test/db/oji-consultations.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談・今の相談・断った相談・言語の違う相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、「ほかの店も」の1回目と2回目が重なっても同じ店を2度記録せず `position` がぶつからず回数とトークンが両方残ること、きまぐれの相談の `endConsultation` が何も変えないこと、反応の `UPDATE` が他人と終わった相談に書かないこと、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
+- [X] T009 [P] `test/oji-log.test.ts` に足す: `step` の pick・others と `result` の none・exhausted、1行に文が入らないこと（research.md R-13）
 
 ### 実装
 
-- [ ] T010 `prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。中身が `ALTER TABLE … ADD COLUMN` の5つだけで、テーブルの作り直しが無いことを確かめる。`node scripts/check-migrations.ts` が通ること（data-model.md の 1 の `OjiConsultation.kind`〈既定 normal、値は normal・pick〉・`OjiConsultation.varietyJson`〈NULL 可〉・`OjiConsultation.othersCount`〈既定 0、0〜2〉・`OjiConsultationTurn.reaction`〈NULL 可〉・`OjiRecommendation.round`〈既定 0、0〜2〉）
-- [ ] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
-- [ ] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
-- [ ] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
+- [X] T010 `prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。中身が `ALTER TABLE … ADD COLUMN` の5つだけで、テーブルの作り直しが無いことを確かめる。`node scripts/check-migrations.ts` が通ること（data-model.md の 1 の `OjiConsultation.kind`〈既定 normal、値は normal・pick〉・`OjiConsultation.varietyJson`〈NULL 可〉・`OjiConsultation.othersCount`〈既定 0、0〜2〉・`OjiConsultationTurn.reaction`〈NULL 可〉・`OjiRecommendation.round`〈既定 0、0〜2〉）
+  - 記録（2026-12-17、実装の作業）: `prisma migrate diff` の出力は、`oji_consultation_turns` の `reaction` だけが `ADD COLUMN` で、既定値つきの NOT NULL の4列（`kind`・`others_count`・`round`）のために `oji_consultations` と `oji_recommendations` の作り直し（RedefineTables）になった。止めて判断を待つ。代わりに `ALTER TABLE … ADD COLUMN` の5つだけを手で書いた案を `migrations/0004_oji_variety.sql` に置き（未承認）、`node scripts/check-migrations.ts` の6項目（スキーマとの食い違いが無いことを含む）が通ることと、`pnpm db:reset` で当たることを確かめた。採るかどうかは未決
+  - 決定（2026-12-17、メインのセッション）: 手書きの案を採る。Nao が承認したのは「足すだけの5列、作り直し無し」（S-04）で、`prisma migrate diff` の出力（作り直し）はそれに反する。SQLite の `ADD COLUMN … NOT NULL DEFAULT` は既存の行に既定値が入り、`check-migrations.ts` の食い違いの検査で schema.prisma と一致することを確かめた。data-model.md・plan.md の「`prisma migrate diff` で作る」に、0004 は手で書いた旨を足した
+- [X] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
+- [X] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
+- [X] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
 - [X] T014 `app/lib/oji/oji-topics.md` の案と、`oji-voice.md` の「1. つまみ」の選ぶ値の列・「5. 見本」の書き換え・「6. 近況のお題」の案を書く（題材は research.md R-05 の6つ。「公衆トイレ」は入れない）
-- [ ] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
-- [ ] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
-- [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`。data-model.md の 2 の `OjiVariety` の各項目と制約）を作り、T005 を通す
-- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す（FR-007・FR-009・FR-010）。F10 のテストのうち、考える量 `minimal` と出力の上限 512・768 を確かめている `test/oji-prompt.test.ts` の箇所を、新しい値に直す
-- [ ] T019 `app/lib/oji/consultations.server.ts` に、前回の質問の読み・`variety_json` の記録・きまぐれと回の持ち分・反応と回の記録の文を足す（T011 の後）。T008 を通す
-- [ ] T020 [P] `app/lib/oji/oji-log.server.ts` と `request.server.ts`（pick・others の本文）を変え、T009 を通す
-- [ ] T020a [P] 1人1日の上限を10回にする（FR-021a）: 先に `test/db/oji-consultations.test.ts`・`test/oji-sheet-errors.test.tsx`・`test/db/oji-records.test.ts` の上限の値と、`e2e/helpers/oji.ts` の上限の知らせの文（「1人1日10回まで」「up to 10 times a day」）を直して失敗を確かめ、`app/lib/oji/limits.ts` の `OJI_USER_DAILY_LIMIT` を 10 にして通す
-- [ ] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（`choiceCount` の数の選択肢で試しの答えを先頭・題材に応じた質問・反応・1店・0〜3店・0店）を足し、E2E のビルドだけで使う `app/lib/oji/variety.e2e.server.ts`（決まった組）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しと本物の乱数の選び方が入らず、staging と本番のビルドに差し替えが入らないことの検査が通ること
+- [X] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
+  - 記録（2026-12-17）: Nao がチャットで「この文案でOK」と答えた（題材6つ・口調の見本・相談ごとに選ぶ値・近況のお題10個。3374e91 の文書のまま）
+- [X] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
+- [X] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`。data-model.md の 2 の `OjiVariety` の各項目と制約）を作り、T005 を通す
+- [X] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す（FR-007・FR-009・FR-010）。F10 のテストのうち、考える量 `minimal` と出力の上限 512・768 を確かめている `test/oji-prompt.test.ts` の箇所を、新しい値に直す
+- [X] T019 `app/lib/oji/consultations.server.ts` に、前回の質問の読み・`variety_json` の記録・きまぐれと回の持ち分・反応と回の記録の文を足す（T011 の後）。T008 を通す
+- [X] T020 [P] `app/lib/oji/oji-log.server.ts` と `request.server.ts`（pick・others の本文）を変え、T009 を通す
+- [X] T020a [P] 1人1日の上限を10回にする（FR-021a）: 先に `test/db/oji-consultations.test.ts`・`test/oji-sheet-errors.test.tsx`・`test/db/oji-records.test.ts` の上限の値と、`e2e/helpers/oji.ts` の上限の知らせの文（「1人1日10回まで」「up to 10 times a day」）を直して失敗を確かめ、`app/lib/oji/limits.ts` の `OJI_USER_DAILY_LIMIT` を 10 にして通す
+- [X] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（`choiceCount` の数の選択肢で試しの答えを先頭・題材に応じた質問・反応・1店・0〜3店・0店）を足し、E2E のビルドだけで使う `app/lib/oji/variety.e2e.server.ts`（決まった組）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しと本物の乱数の選び方が入らず、staging と本番のビルドに差し替えが入らないことの検査が通ること
 
+  - 記録（2026-12-17、実装の作業）: 差し替えの答え（`choiceCount` の数・試しの答えを先頭・題材の質問・反応・「反応を崩す」・pick の1店・others の2店）と `variety.e2e.server.ts`・別名を足し、`test/oji-e2e-stubs.test.ts` で確かめた。E2E のビルドの検査（`--expect-present`）は通った。残り: 「others の2回目は 0 店（none）」の目印（差し替えが見てよい材料に回の番号が無く、決め方が data-model.md に無い）と、このコンテナに Chromium が無くて E2E を流せていないこと
+  - 決定（2026-12-17、メインのセッション）: 「0 店（none）」の目印は、回の番号ではなく3問目の試しの答え「ほかは無し」（英語 "No others"）にした（契約を変えないため）。3問目の選択肢は「反応を崩す」「ほかは無し」を先頭に置く。others で3問目の答えがそれなら 0 店を返す。ふつうのおすすめは変えない。`test/oji-e2e-stubs.test.ts` に2件足し、実装の前に失敗することを確かめた。data-model.md の 6 を直した。E2E は CI で流す
 **Checkpoint**: 部品がそろう。F10 の単体・結合・E2E（`e2e/oji-consult.spec.ts`）は、T018 で直した値の箇所のほかは、そのまま通る。
 
 ---
@@ -169,7 +174,15 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
 - [ ] T043 `e2e/screenshots.spec.ts` に、反応の吹き出し・きまぐれ・「ほかの店も」の撮影を足し（390px とパソコン、日英）、`specs/011-oji-variety/screenshots/` に撮る（SC-007）
 - [ ] T044 CPU の目安を手元で測る（quickstart の 4。おすすめの要求の組み立てが F10 から大きく増えていないこと。FR-024）
-- [ ] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る。Phase 2 の T015 と一緒に聞き、T025 より前に済ませる
+- [X] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る。Phase 2 の T015 と一緒に聞き、T025 より前に済ませる
+  - 記録（2026-12-17）: Nao がチャットで「この文案でOK」と答えた。承認した文言（日本語／英語）:
+    - `oji.sheet.thinkingPhrases`: おぢが考え中…／おぢが、店の一覧をめくってるヨ…／おぢが、腕を組んで考えてるヨ…／おぢが、うーんと、うなってるヨ…／おぢが、思い出してるトコ…／おぢが、メモを見返してるヨ…。英語は同じ順で Oji is thinking… / Oji is flipping through the shop list… / Oji is mulling it over… / Oji is humming and hawing… / Oji is trying to remember… / Oji is checking the notes…
+    - `oji.omakaseChoice`: おぢにおまかせ／Up to Oji
+    - `oji.pick.button`: おぢのきまぐれ／Oji's pick
+    - `oji.others.button`: ほかの店も／Show me others
+    - 「ほかの店も」の回の見出し: ほかのおすすめ その{n}／More picks ({n})
+    - `oji.others.exhausted`: おぢがすすめられる店は、もう全部出したヨ。／Oji has no more shops to suggest.
+    - 「ほかの店も」の失敗: ほかの店を探せませんでした。前のおすすめは残っています。／Oji couldn't find more shops. Your earlier picks are still here.
 - [ ] T046 設計に関わっていないエージェントに、実装の差分を独立してレビューしてもらい、指摘を直す
 - [ ] T047 （CI）push の前の検査をすべて流し、全部の E2E を流して、feat のブランチの CI が通ることを確かめる
 - [ ] T048 （Nao）関門2: 撮影と確かめの結果を見せて承認を得る。main へのマージは Nao が手でする

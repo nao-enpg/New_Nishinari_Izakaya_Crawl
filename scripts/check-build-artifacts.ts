@@ -17,7 +17,9 @@
 //
 // F10（specs/010-oji-consult の contracts/gemini.md の 5、tasks.md T018）で、次を足す。
 // - Gemini の差し替え（app/lib/oji/gemini-client.e2e.server.ts）の目印の値: 既定では、どのファイル（`.map` を含む）にも無ければ 0。--expect-present では、どこかに無ければ 1。
-//   値は app/lib/oji/gemini-client.e2e.server.ts の同じ値と、文字のまま合わせる（同じテストが2つの値の一致を確かめる）
+//   値は app/lib/oji/gemini-client.e2e.server.ts の同じ値と、文字のまま合わせる（同じテストが2つの値の一致を確かめる）。
+//   F11（specs/011-oji-variety の data-model.md の 6）: 相談の始めに選ぶものの差し替え（app/lib/oji/variety.e2e.server.ts）も同じ値を持つので、
+//   staging・本番のビルドに入っていないことも、この検査で確かめる（同じテストが3つの値の一致を確かめる）
 // - ブラウザ向けの出力（出力の下の client/）: `generativelanguage.googleapis.com` と `GEMINI_API_KEY` の名前が、どのファイル（`.map` を含む）にも無いこと。両方の向きで確かめる
 // - --expect-present では、サーバーの出力（出力の下の server/）の `.map` 以外のファイルに `generativelanguage.googleapis.com` が無いこと
 //   （E2E のビルドに本物の呼び出しのモジュールが入っていないことの確かめ。`.map` を除くのは、`__e2e/login` と同じく、コメントを含むソースが入るため）。

@@ -519,11 +519,12 @@ test.describe("ログインしていない人（US4、FR-014）", () => {
 });
 
 test.describe("1人1日の上限（US4 の場面 1、FR-015、data-model.md の 6）", () => {
-  test("20 回始めた人がボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い", async ({ page }, testInfo) => {
+  // 1人1日の上限は F11 で 20 → 10 に下げた（specs/011-oji-variety の FR-021a、tasks.md T020a）
+  test("10 回始めた人がボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い", async ({ page }, testInfo) => {
     const geminiRequests = countGeminiRequests(page);
     // 上限の確かめだけに使う合成の新しい人
     await loginAsNewPerson(page, testInfo, "ja");
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const { status } = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
       expect(status, `${i + 1} 回目`).toBe(200);
     }

@@ -8,8 +8,11 @@ import { describe, expect, it } from "vitest";
 type PromptInput = {
   locale: "ja" | "en";
   step: "recommend";
-  turns: { question: string; choices: string[]; answer: string }[];
+  turns: { question: string; choices: string[]; answer: string; omakase: boolean }[];
   izakayas: { id: number; name: string; description: string; tags: string[] }[];
+  // F11 で足した材料（specs/011-oji-variety の contracts/gemini.md の 2）
+  time: { day: string; band: string; season: string };
+  knobs: Record<string, string>;
 };
 type PromptModule = { buildGeminiRequest(input: PromptInput): unknown };
 type OutputModule = {
@@ -32,9 +35,9 @@ const izakayas = Array.from({ length: SHOP_COUNT }, (_, i) => ({
 }));
 
 const turns = [
-  { question: "何人で、呑むのカナ？", choices: ["ひとり", "2〜3人", "4人以上"], answer: "2〜3人" },
-  { question: "お腹は、どれくらい、空いてるカナ？", choices: ["がっつり", "つまみ程度", "呑むだけ"], answer: "つまみ程度" },
-  { question: "雰囲気は、どうカナ？", choices: ["静か", "にぎやか"], answer: "にぎやか" },
+  { question: "何人で、呑むのカナ？", choices: ["ひとり", "2〜3人", "4人以上"], answer: "2〜3人", omakase: false },
+  { question: "お腹は、どれくらい、空いてるカナ？", choices: ["がっつり", "つまみ程度", "呑むだけ"], answer: "つまみ程度", omakase: false },
+  { question: "雰囲気は、どうカナ？", choices: ["静か", "にぎやか"], answer: "にぎやか", omakase: false },
 ];
 
 /** Gemini の応答の見本（3 店のおすすめ） */
@@ -67,7 +70,7 @@ describe("CPU の目安（合否にしない）", () => {
     const prompt = (await import(/* @vite-ignore */ PROMPT_PATH)) as PromptModule;
     const output = (await import(/* @vite-ignore */ OUTPUT_PATH)) as OutputModule;
     const listed = new Set(izakayas.map((shop) => shop.id));
-    const input: PromptInput = { locale: "ja", step: "recommend", turns, izakayas };
+    const input: PromptInput = { locale: "ja", step: "recommend", turns, izakayas, time: { day: "平日", band: "夜", season: "冬" }, knobs: {} };
 
     // 1回目（読み込みの直後の準備の分）を外す
     JSON.stringify(prompt.buildGeminiRequest(input));

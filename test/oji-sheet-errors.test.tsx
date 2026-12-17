@@ -77,9 +77,11 @@ describe("失敗の知らせ（OjiErrorView。FR-015・FR-019）", () => {
     }
   });
 
-  it("1人の上限の文は、1日の回数（20）を出す", () => {
-    expect(reasonText("ja", "limited_user")).toContain(String(OJI_USER_DAILY_LIMIT));
-    expect(reasonText("en", "limited_user")).toContain(String(OJI_USER_DAILY_LIMIT));
+  // F11 で 20 → 10 に下げた（specs/011-oji-variety の FR-021a・S-08、tasks.md T020a）
+  it("1人の上限の文は、1日の回数（10）を出す", () => {
+    expect(OJI_USER_DAILY_LIMIT).toBe(10);
+    expect(reasonText("ja", "limited_user")).toContain("1人1日10回まで");
+    expect(reasonText("en", "limited_user")).toContain("up to 10 times a day");
     expect(renderError("ja", { kind: "error", reason: "limited_user" })).not.toContain("{limit}");
   });
 

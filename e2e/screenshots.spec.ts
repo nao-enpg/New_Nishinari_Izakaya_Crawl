@@ -57,7 +57,7 @@
 // F10（西成おぢに相談。specs/010-oji-consult の contracts/screens.md の 3、tasks.md T041）の撮影は、テストの名前に `@f10` を付けて分けてある。
 // F9 と同じく暗い配色だけで、スマホ（390×844、DPR 2）とパソコン（1280×800）× 日本語／英語で撮る。ボタンとシートは画面に固定なので、どちらも画面（ビューポート）を撮る。
 // 合成データ（pnpm db:reset の後）と偽の Google と差し替えの Gemini で撮る。状態は e2e/helpers/f10-screens.ts（openF10State）で開く:
-// 一覧の上のボタン・1問目・おすすめ・上限の知らせは新しい人（上限は、その撮影だけの人で 20 回を使う）、ログインの案内は未ログイン。
+// 一覧の上のボタン・1問目・おすすめ・上限の知らせは新しい人（上限は、その撮影だけの人で 10 回を使う）、ログインの案内は未ログイン。
 // 名前は `oji-<state>-<sp|pc>-<ja|en>.jpg`（state は button・question・recommended・limited・login）。
 // あわせて spec の Edge Cases の3枚: スマホの幅で拡大 200% 相当（viewport 195×422、DPR 4）の1問目 `oji-question-sp-ja-zoom200.jpg`（選択肢と閉じるボタンが押せる位置にあることも確かめる）、
 // 長い選択肢（30 字）の1問目 `oji-question-sp-ja-long-choice.jpg` と、長い店名のおすすめ `oji-recommended-sp-ja-long-name.jpg`（どちらも撮影の中でシートの文字だけを替える）。

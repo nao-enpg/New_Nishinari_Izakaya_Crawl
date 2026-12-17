@@ -57,7 +57,8 @@ describe("ojiLogLine", () => {
     }
   });
 
-  it("result は R-10 の一覧だけ（no_izakayas を含む）", () => {
+  // F11 で none・exhausted を足した（specs/011-oji-variety の research.md R-13、tasks.md T009）
+  it("result は R-10 の一覧だけ（no_izakayas と、F11 の none・exhausted を含む）", () => {
     expect([...OJI_LOG_RESULTS]).toEqual([
       "ok",
       "limited",
@@ -70,6 +71,8 @@ describe("ojiLogLine", () => {
       "timeout",
       "failed",
       "server",
+      "none",
+      "exhausted",
     ]);
     for (const result of OJI_LOG_RESULTS) {
       expect(JSON.parse(ojiLogLine({ step: "start", result, ms: 1, inputTokens: 0, outputTokens: 0 })).result).toBe(result);
@@ -82,10 +85,11 @@ describe("ojiLogLine", () => {
     expect(line).not.toContain("合成の自由な文");
   });
 
-  it("step は start か answer だけ（型の外から渡された文は出さない）", () => {
+  // F11 で pick・others を足した（specs/011-oji-variety の research.md R-13、tasks.md T009）
+  it("step は start・answer・pick・others だけ（型の外から渡された文は出さない）", () => {
     const line = ojiLogLine({ step: "合成" as OjiLogInput["step"], result: "ok", ms: 1, inputTokens: 0, outputTokens: 0 });
     expect(line).not.toContain("合成");
-    expect(["start", "answer"]).toContain(JSON.parse(line).step);
+    expect(["start", "answer", "pick", "others"]).toContain(JSON.parse(line).step);
   });
 
   it("数でない geminiStatus・トークンの数は出さない・0 にする", () => {
@@ -102,5 +106,46 @@ describe("ojiLogLine", () => {
     expect(parsed).not.toHaveProperty("geminiStatus");
     expect(parsed.inputTokens).toBe(0);
     expect(parsed.outputTokens).toBe(0);
+  });
+});
+
+// ここから F11（specs/011-oji-variety の research.md R-13、tasks.md T009）
+describe("ojiLogLine（F11: きまぐれとほかの店も）", () => {
+  it.each(["pick", "others"] as const)("step %s を出す", (step) => {
+    const parsed = JSON.parse(ojiLogLine({ step, result: "ok", geminiStatus: 200, ms: 7, inputTokens: 10, outputTokens: 20 }));
+    expect(parsed).toEqual({ type: "oji", step, result: "ok", geminiStatus: 200, ms: 7, inputTokens: 10, outputTokens: 20 });
+  });
+
+  it("ほかの店もの result none（0 店）と exhausted（残りの店が無い）を出す", () => {
+    expect(JSON.parse(ojiLogLine({ step: "others", result: "none", geminiStatus: 200, ms: 1, inputTokens: 1, outputTokens: 1 })).result).toBe("none");
+    expect(JSON.parse(ojiLogLine({ step: "others", result: "exhausted", ms: 1, inputTokens: 0, outputTokens: 0 }))).toEqual({
+      type: "oji",
+      step: "others",
+      result: "exhausted",
+      ms: 1,
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+  });
+
+  it("1行に文（前置き・理由・反応・題材・前回の質問・回の番号）が入らない", () => {
+    const polluted = {
+      step: "others",
+      result: "none",
+      geminiStatus: 200,
+      ms: 3,
+      inputTokens: 4,
+      outputTokens: 5,
+      intro: "合成の前置きの文",
+      reaction: "合成の反応の文",
+      topic: "合成の題材",
+      previousQuestions: ["合成の前回の質問"],
+      round: 2,
+      consultationId: 8642,
+    } as unknown as OjiLogInput;
+    const line = ojiLogLine(polluted);
+    expect(line).not.toContain("\n");
+    expect(Object.keys(JSON.parse(line)).sort()).toEqual(["geminiStatus", "inputTokens", "ms", "outputTokens", "result", "step", "type"]);
+    for (const secret of ["合成の前置き", "合成の反応", "合成の題材", "合成の前回", "8642", "round"]) expect(line).not.toContain(secret);
   });
 });

@@ -176,6 +176,12 @@ model OjiConsultation {
   outputTokens    Int                   @default(0) @map("output_tokens")
   createdAt       DateTime              @map("created_at")
   updatedAt       DateTime              @map("updated_at")
+  /// F11: normal（ふつうの相談）か pick（おぢのきまぐれ）。きまぐれの口が1問目の後に pick に変える（specs/011-oji-variety の data-model の 3.3）
+  kind            String                @default("normal")
+  /// F11: 相談の始めに選んだ値の名前（data-model の 2 の形の JSON）。F10 の相談の行は NULL
+  varietyJson     String?               @map("variety_json")
+  /// F11: 「ほかの店も」を使った回数（0〜2）。回の持ち分の文に使う（data-model の 3.4）
+  othersCount     Int                   @default(0) @map("others_count")
   user            User                  @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   turns           OjiConsultationTurn[]
   recommendations OjiRecommendation[]
@@ -202,6 +208,8 @@ model OjiConsultationTurn {
   answerIndex    Int?            @map("answer_index")
   createdAt      DateTime        @map("created_at")
   answeredAt     DateTime?       @map("answered_at")
+  /// F11: その問の答えへのおぢの反応の一言（検査を通ったものだけ。捨てたとき・まだ答えていないとき・F10 の行は NULL）
+  reaction       String?
   consultation   OjiConsultation @relation(fields: [consultationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([consultationId, turnNo], map: "oji_consultation_turns_consultation_id_turn_no_key")
@@ -218,6 +226,8 @@ model OjiRecommendation {
   /// おぢの一言の理由
   reason         String
   createdAt      DateTime        @map("created_at")
+  /// F11: 何回目のおすすめか（0: 最初のおすすめ・きまぐれ、1・2: 「ほかの店も」）
+  round          Int             @default(0)
   consultation   OjiConsultation @relation(fields: [consultationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   izakaya        Izakaya         @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
