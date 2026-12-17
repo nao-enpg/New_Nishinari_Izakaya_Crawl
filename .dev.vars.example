@@ -12,3 +12,8 @@ FIREBASE_API_KEY=
 # HTTP リファラーを localhost だけに制限した、開発用のキーを入れる。staging と本番では Workers の secret として入れる（wrangler.jsonc には書かない）。
 # 値は空のままでよい（空なら、写真の部品と地図の場所が表示を落とすだけで、ページは動く）。
 MAPS_BROWSER_KEY=
+
+# Gemini API のキー（西成おぢに相談で使う。specs/010-oji-consult の research.md S-07）。
+# staging と本番では Workers の secret として入れる（wrangler.jsonc には書かない）。モデルの名前は wrangler.jsonc の vars の GEMINI_MODEL。
+# 値は空のままでよい（空なら、おぢのシートは「おぢは休み」になる）。本物を試すときだけ入れ、値をチャットやリポジトリに書かない。
+GEMINI_API_KEY=

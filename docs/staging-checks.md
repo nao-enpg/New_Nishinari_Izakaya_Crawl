@@ -175,6 +175,23 @@
 - Nao が 1〜4 を「確認おけ」と伝えた。
 - 地図は、Map ID に地図のスタイルを付けなくても暗い見た目で出ていた（Nao が確かめた）。そのため、quickstart の 5 の Map ID の作業（tasks.md の T045）は行わない。
 
+## F10 西成おぢに相談
+
+**（まだ。マージの後に書く）**（Nao が確かめ、Claude が記録）。出したもの: （マージのコミットと Deploy staging の run）。マイグレーションは `0003_oji_consult.sql`（相談の記録の3つのテーブル）。確かめる点は `specs/010-oji-consult/quickstart.md` の 6 と 8。記録の中身（質問・答え・理由の文）は、ここに写さない（件数と合否だけ）。
+
+| 番号 | 確かめたこと | 結果 |
+| --- | --- | --- |
+| 1 | Google AI Studio で、このプロジェクトの月の支払いの上限が5ドル（ハードリミット）になっている（quickstart の 6 の 1） | |
+| 2 | staging の Worker に secret `GEMINI_API_KEY` が入っている（quickstart の 6 の 2。2026-12-16 に Nao が入れたと知らせた。値は見ない） | |
+| 3 | iPhone の Safari と Android の Chrome で、おぢのボタンが下のナビ・写真の部品と地図の Google の帰属を隠さない | |
+| 4 | 同じ2つで、相談の流れ（あいさつ → 3問 → おすすめ）、おすすめの質、「旅程表に追加」 | |
+| 5 | 3問目の答えからおすすめまで 10 秒以内（SC-003） | |
+| 6 | Workers Logs（またはダッシュボード）で、`/oji/answers` のおすすめの要求の CPU 時間が 10ms に収まる（research.md の R-08） | |
+| 7 | Workers Logs の `type: "oji"` の行に、ユーザーの番号・相談の番号・質問や答えの文が無い（R-10） | |
+| 8 | D1 に記録が残り、メール・Google の ID などが無い（SC-006。quickstart の 8 の `SELECT status, counted, day_jst, gemini_calls, input_tokens, output_tokens …`） | |
+| 9 | 数日後に Google AI Studio の使用量で、1相談あたりの費用（見積もり約0.009ドル。`docs/poc/2026-11-14-cost-estimate.md` の第3章） | |
+| 10 | 月の支払いの上限に達したときに Gemini が返す応答（状態の番号と中身）。分かった時点で書く（contracts/gemini.md の 4。今は 429 として「おぢは休み」にしている） | |
+
 ## CSP と Permissions-Policy（Issue #38、差分台帳 A-003）
 
 **2026-12-14**（Nao が確かめ、Claude が記録）。出したもの: main の `cd07702`（PR #40 のマージ。「Deploy staging」は成功）。1〜6 は合格。7 は GA が本番にしか無いので、P7 の公開の後に確かめる。E2E は Maps・Firebase・GA が偽物か止めてあるので、本物の Google の通信先はここで確かめる。CSP は強制で、違反の報告の口が無いので、ブラウザの開発者ツールのコンソール（「Refused to …」「Content Security Policy」の行）で見る。

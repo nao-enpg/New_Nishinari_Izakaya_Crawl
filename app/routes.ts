@@ -32,6 +32,9 @@ export default [
   route("profile", "routes/profile.tsx", { caseSensitive: true }),
   route("profile/edit", "routes/profile-edit.tsx", { caseSensitive: true }),
   route("oauth/google", "routes/oauth-google.tsx", { caseSensitive: true }),
+  // 西成おぢに相談の口（F10。画面を持たない経路。POST だけ。specs/010-oji-consult の contracts/http.md）
+  route("oji/consultations", "routes/oji-consultations.ts", { caseSensitive: true }),
+  route("oji/answers", "routes/oji-answers.ts", { caseSensitive: true }),
   route("__e2e/server-error", "routes/e2e-server-error.tsx", { caseSensitive: true }),
   ...e2eRoutes,
   route("*", "routes/not-found.tsx"),

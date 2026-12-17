@@ -1,6 +1,7 @@
 // 共通の枠（specs/001-foundation/research.md R-06・R-08・R-09、contracts/head.md、FR-001〜FR-003・FR-012）。
 // - Layout: <html lang>、<head>、ヘッダー、フラッシュの表示場所、本文（フッターは無い。F9 の FR-021、C-031）、下のナビ（スマホの幅。specs/009-design-refresh の
-//   contracts/screens.md の 1・research.md R-03。<header> の外）。<body> の下の余白は var(--nav-offset)（本文の最後〈ログインの画面とマイページの一番下のリンクを含む〉がナビに隠れない）
+//   contracts/screens.md の 1・research.md R-03。<header> の外）。<body> の下の余白は var(--nav-offset)（本文の最後〈ログインの画面とマイページの一番下のリンクを含む〉がナビに隠れない）。
+//   おぢのボタンを出している間は、その分（--oji-button-space）も足す（specs/010-oji-consult の contracts/screens.md の 1）
 // - ErrorBoundary: エラーページ（404・500。ブラウザの中で画面を移るときの通信の失敗は通信の文。F7 の R-11）
 // - middleware: セッション（ログイン中のユーザーを context に入れ、期限を延ばす。F3）→ フラッシュ（Cookie を読み、同じ応答で消す）の順に並べるだけ。中身は app/lib/ の下
 //   （specs/003-auth-mypage の research.md R-04、tasks.md T026）
@@ -34,6 +35,7 @@ import { RouteErrorPage } from "~/components/error-page";
 import { ActionNoticeBar } from "~/components/action-notice-bar";
 import { BottomNav } from "~/components/bottom-nav";
 import { FlashArea } from "~/components/flash-area";
+import { OjiButton } from "~/components/oji-button";
 import { SiteHeader } from "~/components/site-header";
 import { useLocale } from "~/i18n";
 import { ActionNoticeProvider, useActionNotice } from "~/lib/auth/client-flash";
@@ -128,8 +130,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </noscript>
         {gaMeasurementId && <GaScripts measurementId={gaMeasurementId} nonce={nonce} />}
       </head>
-      {/* 下の余白（pb-(--nav-offset)）: 本文の最後（ログインの画面とマイページの一番下のリンク、トップの入口のカードを含む）が、スマホの下のナビに隠れないように（contracts/screens.md の 1、research.md R-03）。F9 からフッターは無い（FR-021） */}
-      <body className="min-h-svh pb-(--nav-offset)">
+      {/*
+        下の余白（--nav-offset）: 本文の最後（ログインの画面とマイページの一番下のリンク、トップの入口のカードを含む）が、スマホの下のナビに隠れないように（contracts/screens.md の 1、research.md R-03）。F9 からフッターは無い（FR-021）。
+        右下のおぢのボタンを出している間は、ボタンの分（--oji-button-space。app/components/oji-button.tsx が書く）も足す（ページの終わりの内容がボタンに隠れない。F10）
+      */}
+      <body className="min-h-svh pb-[calc(var(--nav-offset)+var(--oji-button-space,0px))]">
         <ActionNoticeProvider>
           <LoginFlowBridge />
           <SiteHeader />
@@ -193,6 +198,8 @@ export default function App() {
     <>
       <Analytics measurementId={gaMeasurementId} />
       <Outlet />
+      {/* おぢのボタン（specs/010-oji-consult の contracts/screens.md の 1。エラーページでは App を使わないので出ない） */}
+      <OjiButton />
     </>
   );
 }

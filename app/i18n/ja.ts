@@ -278,4 +278,41 @@ export const ja = {
     close: "閉じる",
     login: "ログイン",
   },
+  // 西成おぢに相談（F10。specs/010-oji-consult の contracts/screens.md、tasks.md T026。案で、関門2で Nao が承認する）。
+  // おぢの文（あいさつ・質問・選択肢・理由）は Gemini が作るので、ここには置かない。`{n}`・`{total}` は fillMessage で埋める
+  oji: {
+    button: {
+      label: "西成おぢに相談",
+    },
+    sheet: {
+      title: "西成おぢに相談",
+      close: "閉じる",
+      thinking: "おぢが考え中…",
+      // 何問目か（見える文字は「1/3」、読み上げは「3問中1問目」）
+      progress: "{n}/{total}",
+      progress_label: "{total}問中{n}問目",
+      recommended_heading: "おぢのおすすめ",
+      // おすすめの店ごとの、店の詳細へのリンク（US2。FR-010）と、旅程表が無い人への案内の文（FR-011。リンクの文字は plans.index.create_plan）
+      show_detail: "詳細を見る",
+      no_plans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
+      // おすすめの後に新しい相談を始めるボタン（US3。FR-013。回数に数える）
+      retry: "もう一度相談する",
+      // ログインしていない・ログインが切れたときの案内（US4。FR-014。リンクの文字は F9 のナビと同じ nav.login）
+      login_required: "ログインすると、おぢに相談できます。",
+      // 失敗の知らせ（US4。FR-015・FR-019、contracts/http.md の 1。F7 の決まり: 理由が分かる言葉）。`{limit}` は1人1日の回数（fillMessage で埋める）
+      errors: {
+        limited_user: "今日はもう店じまいだヨ。おぢへの相談は1人1日{limit}回までです。",
+        limited_site: "今日はおぢへの相談が多すぎて、おぢは休んでいます。",
+        resting: "おぢは今、休んでいます。時間を置いてから、また相談してください。",
+        no_izakayas: "今は、おぢがすすめられる店がありません。",
+        timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
+        failed: "おぢがうまく答えられませんでした。もう一度相談してください。",
+        network: "通信がつながりませんでした。電波の良い所で、もう一度相談してください。",
+      },
+      // 上限の知らせの「いつからまた使えるか」（日本時間）。`{time}` は retry_time で作る。retry_time の `{m}`・`{mon}`・`{d}`・`{h}`・`{mm}` は
+      // 月の数・月の短い名前（Intl）・日・時・分（2桁）
+      retry_at: "{time}（日本時間）から、また相談できます。",
+      retry_time: "{m}月{d}日 {h}:{mm}",
+    },
+  },
 } as const;

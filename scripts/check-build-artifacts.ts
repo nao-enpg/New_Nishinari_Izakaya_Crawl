@@ -14,6 +14,14 @@
 // 目印の値は、app/routes/e2e-login.ts と app/lib/auth/firebase-client.e2e.ts の同じ値と、文字のまま合わせる
 // （共有のモジュールにしない。共有のコードに置くと staging・本番のビルドに入るため。scripts/test/check-build-artifacts.test.ts が3つの値の一致を確かめる）。
 // Google の偽物の目印の値は、app/lib/google/maps-loader.e2e.ts の同じ値と合わせる（同じテストが2つの値の一致を確かめる）。
+//
+// F10（specs/010-oji-consult の contracts/gemini.md の 5、tasks.md T018）で、次を足す。
+// - Gemini の差し替え（app/lib/oji/gemini-client.e2e.server.ts）の目印の値: 既定では、どのファイル（`.map` を含む）にも無ければ 0。--expect-present では、どこかに無ければ 1。
+//   値は app/lib/oji/gemini-client.e2e.server.ts の同じ値と、文字のまま合わせる（同じテストが2つの値の一致を確かめる）
+// - ブラウザ向けの出力（出力の下の client/）: `generativelanguage.googleapis.com` と `GEMINI_API_KEY` の名前が、どのファイル（`.map` を含む）にも無いこと。両方の向きで確かめる
+// - --expect-present では、サーバーの出力（出力の下の server/）の `.map` 以外のファイルに `generativelanguage.googleapis.com` が無いこと
+//   （E2E のビルドに本物の呼び出しのモジュールが入っていないことの確かめ。`.map` を除くのは、`__e2e/login` と同じく、コメントを含むソースが入るため）。
+//   既定のビルドのサーバーの出力には、本物の呼び出しがあってよい。キーの名前は、差し替えも設定を受けるので、サーバーの出力にあってよい
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
@@ -23,6 +31,9 @@ import { parseArgs } from "node:util";
 const E2E_TEST_LOGIN_MARKER = "e2e-test-login-marker-f479742e20e8901a";
 const FAKE_GOOGLE_MAPS_MARKER = "E2E_FAKE_GOOGLE_MAPS";
 const E2E_LOGIN_ROUTE = "__e2e/login";
+const OJI_GEMINI_E2E_STUB_MARKER = "__oji_gemini_e2e_stub__";
+const GEMINI_HOST = "generativelanguage.googleapis.com";
+const GEMINI_KEY_NAME = "GEMINI_API_KEY";
 
 const TEXT_EXTENSIONS = new Set([".js", ".mjs", ".html", ".json", ".map", ".css", ".txt"]);
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -72,30 +83,49 @@ if (files.length === 0) {
 const markerFiles: string[] = [];
 const googleMarkerFiles: string[] = [];
 const routeFiles: string[] = [];
+const ojiMarkerFiles: string[] = [];
+/** ブラウザ向けの出力にある Gemini の参照（ファイルの名前と、どの文字列か） */
+const clientGeminiFiles: { file: string; what: string }[] = [];
+/** サーバーの出力の .map 以外にある Gemini の宛先（--expect-present だけで使う） */
+const serverGeminiHostFiles: string[] = [];
 for (const file of files) {
   if (!TEXT_EXTENSIONS.has(extname(file))) continue;
   const text = readFileSync(join(dir, file), "utf8");
   if (text.includes(E2E_TEST_LOGIN_MARKER)) markerFiles.push(file);
   if (text.includes(FAKE_GOOGLE_MAPS_MARKER)) googleMarkerFiles.push(file);
   if (extname(file) !== ".map" && text.includes(E2E_LOGIN_ROUTE)) routeFiles.push(file);
+  if (text.includes(OJI_GEMINI_E2E_STUB_MARKER)) ojiMarkerFiles.push(file);
+  if (file.startsWith("client/")) {
+    if (text.includes(GEMINI_HOST)) clientGeminiFiles.push({ file, what: "Gemini の宛先" });
+    if (text.includes(GEMINI_KEY_NAME)) clientGeminiFiles.push({ file, what: "Gemini のキーの名前" });
+  }
+  if (file.startsWith("server/") && extname(file) !== ".map" && text.includes(GEMINI_HOST)) serverGeminiHostFiles.push(file);
 }
+
+// ブラウザ向けの出力の Gemini の参照は、どちらの向きでも見る
+for (const { file, what } of clientGeminiFiles) console.error(`NG: ${file} に ${what} がある（ブラウザ向けの出力）`);
 
 if (expectPresent) {
   const missing: string[] = [];
   if (markerFiles.length === 0) missing.push("目印の値");
   if (googleMarkerFiles.length === 0) missing.push("Google の偽物の目印の値");
   if (routeFiles.length === 0) missing.push(E2E_LOGIN_ROUTE);
-  if (missing.length > 0) {
-    console.error(`NG: E2E のビルドに、${missing.join(" と ")} が無い（${files.length} 個のファイルを探した）`);
-    process.exit(1);
-  }
+  if (ojiMarkerFiles.length === 0) missing.push("Gemini の差し替えの目印の値");
+  if (missing.length > 0) console.error(`NG: E2E のビルドに、${missing.join(" と ")} が無い（${files.length} 個のファイルを探した）`);
+  for (const file of serverGeminiHostFiles) console.error(`NG: ${file} に Gemini の宛先がある（E2E のビルドに本物の呼び出しが入っている）`);
+  if (missing.length > 0 || serverGeminiHostFiles.length > 0 || clientGeminiFiles.length > 0) process.exit(1);
   console.log(
-    `OK: E2E のビルドに目印の値（${markerFiles.length} 個のファイル）・Google の偽物の目印の値（${googleMarkerFiles.length} 個のファイル）・${E2E_LOGIN_ROUTE}（${routeFiles.length} 個のファイル）がある`,
+    `OK: E2E のビルドに目印の値（${markerFiles.length} 個のファイル）・Google の偽物の目印の値（${googleMarkerFiles.length} 個のファイル）・${E2E_LOGIN_ROUTE}（${routeFiles.length} 個のファイル）・Gemini の差し替えの目印の値（${ojiMarkerFiles.length} 個のファイル）があり、Gemini の宛先が無い`,
   );
 } else {
   for (const file of markerFiles) console.error(`NG: ${file} に目印の値がある`);
   for (const file of googleMarkerFiles) console.error(`NG: ${file} に Google の偽物の目印の値がある`);
   for (const file of routeFiles) console.error(`NG: ${file} に ${E2E_LOGIN_ROUTE} がある`);
-  if (markerFiles.length > 0 || googleMarkerFiles.length > 0 || routeFiles.length > 0) process.exit(1);
-  console.log(`OK: 目印の値も Google の偽物の目印の値も ${E2E_LOGIN_ROUTE} も無い（${files.length} 個のファイルを探した）`);
+  for (const file of ojiMarkerFiles) console.error(`NG: ${file} に Gemini の差し替えの目印の値がある`);
+  if (markerFiles.length > 0 || googleMarkerFiles.length > 0 || routeFiles.length > 0 || ojiMarkerFiles.length > 0 || clientGeminiFiles.length > 0) {
+    process.exit(1);
+  }
+  console.log(
+    `OK: 目印の値も Google の偽物の目印の値も ${E2E_LOGIN_ROUTE} も Gemini の差し替えの目印の値も、ブラウザ向けの出力の Gemini の参照も無い（${files.length} 個のファイルを探した）`,
+  );
 }

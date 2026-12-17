@@ -232,11 +232,12 @@
   }
   /*
    * Tab で移ったフォーカスとスクロールの止まる位置を、スマホの下のナビの上にする（contracts/screens.md の 1、research.md R-03。WCAG 2.4.11）。
-   * 画面の下の帯（F7）が出ている間は、帯が <html> に calc(<帯の高さ>px + var(--nav-offset)) を書く（action-notice-bar.tsx）
+   * 画面の下の帯（F7）が出ている間は、帯が <html> に calc(<帯の高さ>px + var(--nav-offset) + var(--oji-button-space, 0px)) を書く（action-notice-bar.tsx）。
+   * 右下のおぢのボタン（F10）を出している間は、ボタンの分（--oji-button-space。oji-button.tsx が <html> に書く。出していなければ 0）も足す
    */
   html {
     @apply font-sans;
-    scroll-padding-bottom: var(--nav-offset);
+    scroll-padding-bottom: calc(var(--nav-offset) + var(--oji-button-space, 0px));
   }
   /*
    * 左右の安全域（T039 のレビュー）: viewport-fit=cover（app/root.tsx）で、横向きの iPhone では画面の左右の端（ノッチ・角の丸み）まで描くので、

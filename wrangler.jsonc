@@ -17,6 +17,8 @@
  *   Map ID の MAPS_MAP_ID は秘密ではないので vars に置く。手元（最上位）は Google の開発用の値 DEMO_MAP_ID、e2e は合成の値（通信は E2E が止める）。
  *   staging の MAPS_MAP_ID は Nao が Google Cloud（Maps のプロジェクト）で作った値（JavaScript・ベクター。specs/004-izakaya の tasks.md T067）。production は本番の準備（T26）で足す
  * - GA_MEASUREMENT_ID は本番だけ（e2e は偽物で、通信は E2E が止める。research.md S-03・R-07）
+ * - Gemini の設定（specs/010-oji-consult の research.md S-07）: モデルの名前 GEMINI_MODEL は秘密ではないので vars に置く（4か所すべて。vars は env に引き継がれない）。
+ *   キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる（GEMINI_API_KEY。ここには書かない）。e2e は差し替えのモジュールで、キーを見ない
  */
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
@@ -31,7 +33,9 @@
 	"upload_source_maps": true,
 	"vars": {
 		"APP_ENV": "local",
-		"MAPS_MAP_ID": "DEMO_MAP_ID"
+		"MAPS_MAP_ID": "DEMO_MAP_ID",
+		// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる
+		"GEMINI_MODEL": "gemini-3.5-flash-lite"
 	},
 	"d1_databases": [
 		{
@@ -55,7 +59,9 @@
 				"FIREBASE_AUTH_DOMAIN": "e2e-dummy.invalid",
 				"FIREBASE_API_KEY": "e2e-dummy-api-key",
 				"MAPS_BROWSER_KEY": "e2e-dummy-maps-key",
-				"MAPS_MAP_ID": "e2e-dummy-map-id"
+				"MAPS_MAP_ID": "e2e-dummy-map-id",
+				// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる（e2e は差し替えのモジュールで、キーを見ない）
+				"GEMINI_MODEL": "gemini-3.5-flash-lite"
 			},
 			// 手元と同じ D1（最上位と同じ値）
 			"d1_databases": [
@@ -78,7 +84,9 @@
 				"APP_ENV": "staging",
 				"FIREBASE_PROJECT_ID": "nishinari-stg",
 				"FIREBASE_AUTH_DOMAIN": "nishinari-stg.firebaseapp.com",
-				"MAPS_MAP_ID": "f304d08dd99631ced95330ec"
+				"MAPS_MAP_ID": "f304d08dd99631ced95330ec",
+				// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる
+				"GEMINI_MODEL": "gemini-3.5-flash-lite"
 			},
 			"d1_databases": [
 				{
@@ -101,7 +109,9 @@
 			},
 			"vars": {
 				"APP_ENV": "production",
-				"GA_MEASUREMENT_ID": "G-9MPR30BKGN"
+				"GA_MEASUREMENT_ID": "G-9MPR30BKGN",
+				// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる
+				"GEMINI_MODEL": "gemini-3.5-flash-lite"
 			},
 			"d1_databases": [
 				{

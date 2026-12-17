@@ -1,6 +1,8 @@
 // ビルドの出力の検査（scripts/check-build-artifacts.ts）のテスト（specs/003-auth-mypage の contracts/test-login.md の「ビルドの出力の検査」と「テスト」、
 // research.md R-21、FR-028・FR-029、tasks.md T040）。一時のディレクトリにビルドの出力の見本を置き、検査を本当に流す。
 // F4 で、Google の偽の読み込み口（app/lib/google/maps-loader.e2e.ts）の目印の値も、同じ扱いで確かめる（specs/004-izakaya の research.md R-15、tasks.md T011）。
+// F10 で、Gemini の差し替え（app/lib/oji/gemini-client.e2e.server.ts）の目印の値と、ブラウザ向けの出力の Gemini の参照を確かめる
+// （specs/010-oji-consult の contracts/gemini.md の 5、tasks.md T012）。
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,13 +22,21 @@ const MARKER_PATTERN = /const E2E_TEST_LOGIN_MARKER = "([^"]+)";/;
 const GOOGLE_MARKER_FILES = ["scripts/check-build-artifacts.ts", "app/lib/google/maps-loader.e2e.ts"];
 const GOOGLE_MARKER_PATTERN = /const FAKE_GOOGLE_MAPS_MARKER = "([^"]+)";/;
 
+/** Gemini の差し替えの目印の値を置く2つのファイル（同じ理由で、共有のモジュールにしない） */
+const OJI_MARKER_FILES = ["scripts/check-build-artifacts.ts", "app/lib/oji/gemini-client.e2e.server.ts"];
+const OJI_MARKER_PATTERN = /const OJI_GEMINI_E2E_STUB_MARKER = "([^"]+)";/;
+
 function markerIn(path: string, pattern: RegExp = MARKER_PATTERN): string | undefined {
   return pattern.exec(readFileSync(join(ROOT, path), "utf8"))?.[1];
 }
 
 const MARKER = markerIn("scripts/check-build-artifacts.ts") ?? "e2e-test-login-marker-missing";
 const GOOGLE_MARKER = markerIn("scripts/check-build-artifacts.ts", GOOGLE_MARKER_PATTERN) ?? "google-marker-missing";
+const OJI_MARKER = markerIn("scripts/check-build-artifacts.ts", OJI_MARKER_PATTERN) ?? "oji-marker-missing";
 const ROUTE = "__e2e/login";
+/** Gemini の宛先と、キーの名前（ブラウザ向けの出力に有ってはいけない） */
+const GEMINI_HOST = "generativelanguage.googleapis.com";
+const GEMINI_KEY_NAME = "GEMINI_API_KEY";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -118,9 +128,15 @@ describe("既定（staging・本番・手元のビルドの向き）", () => {
 
 describe("--expect-present（E2E のビルドの向き）", () => {
   /** F3 の2つと Google の目印の3つがそろった E2E のビルドの見本 */
-  const E2E_BUILD = { ...CLEAN, "client/assets/e2e.js": MARKER, "client/assets/google.js": GOOGLE_MARKER, "server/index.js": `route("${ROUTE}")` };
+  const E2E_BUILD = {
+    ...CLEAN,
+    "client/assets/e2e.js": MARKER,
+    "client/assets/google.js": GOOGLE_MARKER,
+    "server/index.js": `route("${ROUTE}")`,
+    "server/assets/oji.js": OJI_MARKER,
+  };
 
-  it("目印の値・Google の偽物の目印の値・__e2e/login（.map 以外）の3つがそろえば 0", () => {
+  it("目印の値・Google の偽物の目印の値・__e2e/login（.map 以外）・Gemini の差し替えの目印の値の4つがそろえば 0", () => {
     const r = run(["--expect-present", makeBuild(E2E_BUILD)]);
     expect(r.status).toBe(0);
   });
@@ -128,7 +144,12 @@ describe("--expect-present（E2E のビルドの向き）", () => {
   it("目印の値は .map にだけあっても、あるものとして数える（Google の偽物の目印の値も同じ）", () => {
     const r = run([
       "--expect-present",
-      makeBuild({ ...CLEAN, "client/assets/e2e.js.map": `${MARKER} ${GOOGLE_MARKER}`, "server/index.js": `route("${ROUTE}")` }),
+      makeBuild({
+        ...CLEAN,
+        "client/assets/e2e.js.map": `${MARKER} ${GOOGLE_MARKER}`,
+        "server/index.js": `route("${ROUTE}")`,
+        "server/assets/oji.js": OJI_MARKER,
+      }),
     ]);
     expect(r.status).toBe(0);
   });
@@ -229,5 +250,81 @@ describe("Google の偽物の目印の値", () => {
     walk("app");
     walk("workers");
     expect(found).toEqual([]);
+  });
+});
+
+describe("Gemini の差し替えと参照（F10。contracts/gemini.md の 5）", () => {
+  const E2E_BUILD = {
+    ...CLEAN,
+    "client/assets/e2e.js": MARKER,
+    "client/assets/google.js": GOOGLE_MARKER,
+    "server/index.js": `route("${ROUTE}")`,
+    "server/assets/oji.js": OJI_MARKER,
+  };
+
+  it.each([".js", ".map"])("既定: 差し替えの目印の値が %s のファイルにあれば 1（ファイルの名前と文字列の種類を出す）", (ext) => {
+    const name = `server/assets/oji${ext}`;
+    const r = run([makeBuild({ ...CLEAN, [name]: `前${OJI_MARKER}後` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain(name);
+    expect(r.output).toContain("Gemini の差し替えの目印の値");
+    expect(r.output).not.toContain(OJI_MARKER);
+  });
+
+  it("--expect-present: 差し替えの目印の値が無ければ 1（何が無いかを出す）", () => {
+    const { "server/assets/oji.js": _omitted, ...withoutOji } = E2E_BUILD;
+    const r = run(["--expect-present", makeBuild(withoutOji)]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("Gemini の差し替えの目印の値");
+  });
+
+  it.each([GEMINI_HOST, GEMINI_KEY_NAME])("既定: build/client の下に %s があれば 1", (text) => {
+    const r = run([makeBuild({ ...CLEAN, "client/assets/app-x.js": `fetch("${text}")` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("client/assets/app-x.js");
+  });
+
+  it.each([GEMINI_HOST, GEMINI_KEY_NAME])("--expect-present: build/client の下に %s があれば 1（ほかがそろっていても）", (text) => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "client/assets/app-x.js": `x("${text}")` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("client/assets/app-x.js");
+  });
+
+  it("既定: build/server の下に Gemini の宛先とキーの名前があるのは良い（本物の呼び出しはサーバーにある）", () => {
+    const r = run([makeBuild({ ...CLEAN, "server/assets/gemini.js": `fetch("https://${GEMINI_HOST}/v1beta"); env.${GEMINI_KEY_NAME}` })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("--expect-present: build/server の下に Gemini の宛先があれば 1（本物の呼び出しのモジュールが入っている）", () => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "server/assets/gemini.js": `fetch("https://${GEMINI_HOST}/v1beta")` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("server/assets/gemini.js");
+  });
+
+  it("--expect-present: build/server の .map にだけ Gemini の宛先があるのは良い（サーバーのソースマップにはコメントごとソースが入るため）", () => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "server/index.js.map": `{"sourcesContent":["// ${GEMINI_HOST}"]}` })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("--expect-present: build/server のキーの名前は良い（差し替えも設定を受けるため）", () => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "server/assets/route.js": `env.${GEMINI_KEY_NAME}` })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("出力に、ファイルの中身を出さない", () => {
+    const secret = "合成の秘密の文字列-oji";
+    const r = run([makeBuild({ ...CLEAN, "client/assets/app-x.js": `${secret} ${GEMINI_HOST} ${secret}` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).not.toContain(secret);
+  });
+});
+
+describe("Gemini の差し替えの目印の値", () => {
+  it("値は __oji_gemini_e2e_stub__", () => {
+    expect(OJI_MARKER).toBe("__oji_gemini_e2e_stub__");
+  });
+
+  it.each(OJI_MARKER_FILES)("%s に、同じ値が文字のまま書いてある", (path) => {
+    expect(markerIn(path, OJI_MARKER_PATTERN)).toBe(OJI_MARKER);
   });
 });

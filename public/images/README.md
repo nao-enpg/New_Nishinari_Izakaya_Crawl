@@ -11,6 +11,7 @@ F1 の画面が使う画像。Cloudflare の静的ファイルの配信で返す
 | `ogp.png` | 現行のまま | OGP と X のカードの画像 |
 | `x-logo.svg` | 現行のまま | 使っていない（F8 まではトップのフッターの X の共有のロゴ。F9 でフッターと X の共有をやめた〈FR-021、C-031〉。ファイルは残す。配信の型は `e2e/headers.spec.ts` が確かめる） |
 | `web_dark_rd_na.svg` | 現行のまま | ログインの画面（`/login`）のログインのボタン（Google のロゴ。F9 からヘッダーにログインのボタンは無い） |
+| `oji.png` | いらすとやの「立っているおじさんのイラスト」（Issue #24 で Nao が挙げた絵。元 373×800 の透過 PNG） | F10 のおぢのボタンとシートの見出し（白い丸の中に全身を出す）。下の「oji.png」 |
 
 `public/favicon.ico` は現行の `favicon.ico`、`public/apple-touch-icon.png` は `ogp.png` のジョッキを切り出したもの（下の手順）。元の画像は `docs/legacy/source/images/` にある。
 
@@ -40,6 +41,20 @@ python3 -I apple_touch_icon.py docs/legacy/source/images/ogp.png public/apple-to
 | `cheers.avif` | 640×427 | 17,657 | |
 | `cheers.jpg` | 640×427 | 40,082 | |
 | `../apple-touch-icon.png` | 180×180 | 13,652 | |
+
+### oji.png（F10、specs/010-oji-consult/research.md の S-05。2026-12-16 に1回だけ流した）
+
+- 元: Nao が送った、いらすとやの「立っているおじさんのイラスト」（373×800、RGBA）。Issue #24 にいらすとやのページがある。
+- 縮め方: Pillow 13.0.0 で、縦横の比を保って高さ 124px（58×124）に LANCZOS で縮めた。色と形は変えず、透過もそのまま。`optimize=True` で保存（8,556 バイト）。
+- 使う所: おぢのボタン（右下）とシートの見出し。白い丸の中に全身を出す。
+- いらすとやの規約: 使い方の範囲の中で使う。絵だけを配る使い方はしない。リポジトリは今 public なので、Nao が時期を決めてプライベートにする予定（plan の「Nao に知らせること」）。
+
+```python
+from PIL import Image
+im = Image.open(元の PNG)
+w = round(im.width * 124 / im.height)
+im.resize((w, 124), Image.Resampling.LANCZOS).save("public/images/oji.png", optimize=True)
+```
 
 ### convert_images.py
 

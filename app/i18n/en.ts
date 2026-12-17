@@ -249,4 +249,32 @@ export const en = {
     close: "Close",
     login: "Log in",
   },
+  oji: {
+    button: {
+      label: "Ask Nishinari Oji",
+    },
+    sheet: {
+      title: "Ask Nishinari Oji",
+      close: "Close",
+      thinking: "Oji is thinking…",
+      progress: "{n}/{total}",
+      progress_label: "Question {n} of {total}",
+      recommended_heading: "Oji's picks",
+      show_detail: "See details",
+      no_plans: "Create an itinerary to add these picks to it.",
+      retry: "Ask again",
+      login_required: "Log in to ask Oji.",
+      errors: {
+        limited_user: "Oji's done for today. You can ask up to {limit} times a day.",
+        limited_site: "Oji has had too many questions today and is taking a break.",
+        resting: "Oji is taking a break right now. Please try again later.",
+        no_izakayas: "There are no bars Oji can recommend right now.",
+        timeout: "Oji took too long to answer. Please ask again.",
+        failed: "Oji couldn't answer. Please ask again.",
+        network: "Couldn't connect. Please try again where you have a good signal.",
+      },
+      retry_at: "You can ask again from {time} (Japan time).",
+      retry_time: "{mon} {d}, {h}:{mm}",
+    },
+  },
 } satisfies Messages;

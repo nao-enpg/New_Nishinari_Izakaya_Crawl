@@ -248,7 +248,8 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
 });
 
 // F9: <html> の scroll-padding-bottom（specs/009-design-refresh の contracts/screens.md の 1、research.md R-03、tasks.md T017）。
-// <html> の scroll-padding-bottom は CSS で var(--nav-offset)（ナビの分）。帯が出ている間は、帯が calc(<帯の高さ>px + var(--nav-offset)) を書き、
+// <html> の scroll-padding-bottom は CSS で var(--nav-offset)（ナビの分）と var(--oji-button-space, 0px)（F10 のおぢのボタンの分。出している間だけ）。
+// 帯が出ている間は、帯が calc(<帯の高さ>px + var(--nav-offset) + var(--oji-button-space, 0px)) を書き（F10 でボタンの分を足した。期待の文字列もそれに合わせた）、
 // 消えたら書いた値を外す（CSS の var(--nav-offset) に戻る）。帯の高さは ResizeObserver で測る（偽の ResizeObserver と偽の要素の高さで決める）
 describe("ActionNoticeBar が <html> に書く scroll-padding-bottom（偽の DOM で描く）", () => {
   /** 偽の ResizeObserver（見ている要素と、呼び返しを覚える） */
@@ -322,23 +323,35 @@ describe("ActionNoticeBar が <html> に書く scroll-padding-bottom（偽の DO
     expect(inlineScrollPadding()).toBe("");
   });
 
-  it("出したとき: calc(<帯の高さ>px + var(--nav-offset)) を書く", async () => {
+  it("出したとき: calc(<帯の高さ>px + var(--nav-offset) + var(--oji-button-space, 0px)) を書く", async () => {
     const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
     await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
-    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset))");
+    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset) + var(--oji-button-space, 0px))");
   });
 
   it("帯の高さが変わったら、書く値も変わる", async () => {
     const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
     await view.rerender(tree({ notice: SESSION_EXPIRED, id: 1, returnFocusTo: null }));
     await resizeTo(80);
-    expect(inlineScrollPadding()).toBe("calc(80px + var(--nav-offset))");
+    expect(inlineScrollPadding()).toBe("calc(80px + var(--nav-offset) + var(--oji-button-space, 0px))");
+  });
+
+  it("帯の高さを --action-notice-height にも書き、消えたら外す（おぢのボタンが帯の上へ逃げる）", async () => {
+    const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue("--action-notice-height")).toBe("");
+    await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
+    expect(root.getPropertyValue("--action-notice-height")).toBe("52px");
+    await resizeTo(80);
+    expect(root.getPropertyValue("--action-notice-height")).toBe("80px");
+    await view.rerender(tree({ notice: null, id: 1, returnFocusTo: null }));
+    expect(root.getPropertyValue("--action-notice-height")).toBe("");
   });
 
   it("消えたら、書いた値を外す（空に戻し、CSS の var(--nav-offset) に任せる）", async () => {
     const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
     await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
-    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset))");
+    expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset) + var(--oji-button-space, 0px))");
     await view.rerender(tree({ notice: null, id: 1, returnFocusTo: null }));
     expect(inlineScrollPadding()).toBe("");
   });
