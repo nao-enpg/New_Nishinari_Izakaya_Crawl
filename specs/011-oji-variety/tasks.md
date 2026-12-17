@@ -73,7 +73,7 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 - [ ] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
 - [ ] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
 - [ ] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
-- [ ] T014 `app/lib/oji/oji-topics.md` の案と、`oji-voice.md` の「1. つまみ」の選ぶ値の列・「5. 見本」の書き換え・「6. 近況のお題」の案を書く（題材は research.md R-05 の6つ。「公衆トイレ」は入れない）
+- [X] T014 `app/lib/oji/oji-topics.md` の案と、`oji-voice.md` の「1. つまみ」の選ぶ値の列・「5. 見本」の書き換え・「6. 近況のお題」の案を書く（題材は research.md R-05 の6つ。「公衆トイレ」は入れない）
 - [ ] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
 - [ ] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
 - [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`。data-model.md の 2 の `OjiVariety` の各項目と制約）を作り、T005 を通す
