@@ -172,7 +172,7 @@ description: "Task list for F10 西成おぢに相談"
   - `gemini_calls` がすでに 4 の相談でさらに呼ぶ必要が出たら失敗にする（data-model.md の 2）。
   - Gemini が載っていない番号だけを返す → 502 `failed`。打ち切り → 504。429 → 503。
   - 未ログイン → 401。env と `fetch` の差し替え、`Cache-Control: no-store`、ログの1行は T019 と同じ。
-- [ ] T021 [US1] E2E `e2e/oji-consult.spec.ts`（新しい。US1 の受け入れの場面 1〜6、FR-001〜FR-005、SC-001・SC-002）と共通の部品 `e2e/helpers/oji.ts`（`uniqueGoogleSub` の新しい人でログインする・ボタン〈名前 `oji.button.label`〉・シート〈`dialog`〉・選択肢を押す・おすすめを読む）。相談するテストは、どれもテストごとに新しい人でログインする:
+- [X] T021 [US1] E2E `e2e/oji-consult.spec.ts`（新しい。US1 の受け入れの場面 1〜6、FR-001〜FR-005、SC-001・SC-002）と共通の部品 `e2e/helpers/oji.ts`（`uniqueGoogleSub` の新しい人でログインする・ボタン〈名前 `oji.button.label`〉・シート〈`dialog`〉・選択肢を押す・おすすめを読む）。相談するテストは、どれもテストごとに新しい人でログインする:
   - ログイン中に、トップ・居酒屋一覧・詳細・旅程表の一覧・マイページでボタンがあり、名前が「西成おぢに相談」、押せる大きさが 44px 以上。`/login` と 404 のエラーページと 500 のエラーページ（`/__e2e/server-error`）には無い。JavaScript を止めた画面には無い。
   - 押すとシートが開き、フォーカスがシートの中に移り、後ろの画面を押せない。あいさつと1問目、「1/3」。
   - 3問に答えると、考え中の表示（`role="status"`）が出て、おすすめの店が1〜3店（差し替えの答えのとおり、合成データの載せている店）と理由が出る。
@@ -201,7 +201,7 @@ description: "Task list for F10 西成おぢに相談"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T027 [US2] E2E を `e2e/oji-consult.spec.ts` に足す（US2 の受け入れの場面 1〜4、FR-009〜FR-011）:
+- [X] T027 [US2] E2E を `e2e/oji-consult.spec.ts` に足す（US2 の受け入れの場面 1〜4、FR-009〜FR-011）:
   - 「詳細を見る」でシートが閉じ、`/izakayas/:id`（今の言語のまま。`?locale=en` を保つ）へ移る。
   - 旅程表が1つ以上ある人（合成の新しい人で、旅程表を1つ作ってから相談する）: 旅程表を選んで店の「追加」を押すと、その旅程表の詳細へ移り、最後にその店があり、F5 の知らせが出る。選ばずに押すと、送らずに欄の下に理由が出る。
   - 旅程表が無い人: 選ぶ欄の代わりに `/plans/new` への案内。
@@ -227,7 +227,7 @@ description: "Task list for F10 西成おぢに相談"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T030 [US3] E2E を `e2e/oji-consult.spec.ts` に足す（US3 の受け入れの場面 1〜3、FR-012・FR-013）: 相談の途中とおすすめの後に、閉じるボタン・Esc・背景のそれぞれで閉じて開き直すと、あいさつと1問目から始まる（新しい `requestId` の要求が出る）。閉じるとフォーカスがおぢのボタンに戻る。「もう一度相談する」で新しい相談が始まる。シートを開いたままナビで画面を移る・言語を切り替えると、シートが閉じている。続けて2回押しても、始める要求は1つ（二重押し。spec の Edge Cases）。
+- [X] T030 [US3] E2E を `e2e/oji-consult.spec.ts` に足す（US3 の受け入れの場面 1〜3、FR-012・FR-013）: 相談の途中とおすすめの後に、閉じるボタン・Esc・背景のそれぞれで閉じて開き直すと、あいさつと1問目から始まる（新しい `requestId` の要求が出る）。閉じるとフォーカスがおぢのボタンに戻る。「もう一度相談する」で新しい相談が始まる。シートを開いたままナビで画面を移る・言語を切り替えると、シートが閉じている。続けて2回押しても、始める要求は1つ（二重押し。spec の Edge Cases）。
   - 2026-12-16 の途中の記録（T030）: テストを `e2e/oji-consult.spec.ts` に書き、閉じ方（閉じるボタン・Esc・背景）の部品 `closeOjiSheet`・`OjiCloseWay`、始める口の `requestId` を集める部品 `recordOjiStartRequests`、決まった文言 `retry` を `e2e/helpers/oji.ts` に足した。開いたまま画面を移る・言語を切り替える場面は、シートが後ろを押せなくするので、ヘッダーのリンク（「旅程表」・「EN」）にクリックの出来事だけを送って移る（`dispatchEvent`）。作業した環境に Chromium が無く、E2E は流していない（実装の前に落ちることも、実装の後に通ることも未確認）。CI で確かめてから `[X]` にする。型の検査（`pnpm typecheck`）は通る。E2E の代わりに、T031 の決まりを単体テスト `test/oji-sheet-session.test.tsx`（純粋な関数と、`OjiRecommendedView` のサーバーの描画）で確かめた（実装の前に 11 件とも落ち、実装の後に通る）。
 
 ### Implementation for User Story 3
@@ -247,7 +247,7 @@ description: "Task list for F10 西成おぢに相談"
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T032 [US4] E2E を `e2e/oji-consult.spec.ts` に足す（US4 の受け入れの場面 1〜4、FR-014・FR-015・FR-019、SC-004）:
+- [X] T032 [US4] E2E を `e2e/oji-consult.spec.ts` に足す（US4 の受け入れの場面 1〜4、FR-014・FR-015・FR-019、SC-004）:
   - 未ログインでボタンを押すと、シートにログインの案内（`/login?locale=…&return_to=今の画面`）が出て、口への要求が出ない。リンクからログインすると元の画面へ戻る。
   - 1人の上限: 上限の確かめだけに使う合成の新しい人（`uniqueGoogleSub`）でログインし、画面の中の `fetch` で `POST /oji/consultations` を別の `requestId` で 20 回呼んでから（差し替えの Gemini なので外に通信しない）、ボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い（data-model.md の 6 の入れ方をこれに決めた）。
   - 差し替えの1問目で「失敗する」「遅れる」「形が崩れる」を選ぶと、それぞれ失敗・時間切れ・失敗の知らせと「もう一度相談する」が出る。どれの後も、シートを閉じればナビと後ろの画面が使える。
@@ -290,18 +290,18 @@ description: "Task list for F10 西成おぢに相談"
 
 - [X] T037 [P] 規約とプライバシーポリシーの追記 `app/content/terms.tsx`・`privacy-policy.tsx`（FR-025、日本語と英語）: 相談の答えを Google（Gemini）に送ること、送らないもの（名前・メール・位置など）、相談の記録を残すことと目的と残す期間（消す処理は作らない。目的が無くなったら消す。FR-023）、おすすめは参考であること、Gemini API の追加の規約の 18 歳未満の扱い（spec の Assumptions）。文案で、関門2で Nao が承認する。今のテスト（`test/contact-page.test.tsx` などの静的な画面のテスト、`e2e/static-pages.spec.ts`）が通ることを確かめる。
   - 2026-12-17: 日本語だけで足した（規約とプライバシーポリシーは英語の画面でも日本語だけ、という Q-006 の決まりに合わせた。英語を足すには画面の作りを変える必要があるため）。18 歳未満の項目は Gemini API の追加の規約に合わせたもので、お酒の 20 歳の決まりは書いていない。文案は関門2で Nao が見る。
-- [ ] T038 [P] 画面の確かめの E2E を `e2e/oji-consult.spec.ts` に足す（SC-007、contracts/screens.md の 3）: スマホ（390×844）とパソコン（1280×800）× 日本語と英語の4つで、居酒屋一覧（地図を開いた状態を含む）・旅程表の並べ替え・詳細で、ボタンの矩形が下のナビ・「次の10件を表示」・Google の帰属（写真の部品と地図）と重ならないこと。シートを開いた状態で、自動の検査（axe の色のコントラスト）の違反が 0（`e2e/contrast.spec.ts` の作りに倣う）。ボタンのフォーカスの輪が F9 の2色の輪。
-- [ ] T039 [P] CSP が変わらないことを確かめる（FR-027）: `test/csp-entry.test.tsx`・`test/security-headers.test.ts`・`e2e/csp.spec.ts` が直さずに通ること、シートを使う E2E で CSP の違反の報告が無いこと。
+- [X] T038 [P] 画面の確かめの E2E を `e2e/oji-consult.spec.ts` に足す（SC-007、contracts/screens.md の 3）: スマホ（390×844）とパソコン（1280×800）× 日本語と英語の4つで、居酒屋一覧（地図を開いた状態を含む）・旅程表の並べ替え・詳細で、ボタンの矩形が下のナビ・「次の10件を表示」・Google の帰属（写真の部品と地図）と重ならないこと。シートを開いた状態で、自動の検査（axe の色のコントラスト）の違反が 0（`e2e/contrast.spec.ts` の作りに倣う）。ボタンのフォーカスの輪が F9 の2色の輪。
+- [X] T039 [P] CSP が変わらないことを確かめる（FR-027）: `test/csp-entry.test.tsx`・`test/security-headers.test.ts`・`e2e/csp.spec.ts` が直さずに通ること、シートを使う E2E で CSP の違反の報告が無いこと。
 - [X] T040 文書を写す（plan の Constitution Check の Technology & Platform）: `docs/architecture.md`（4 節の URL のテーブルに2つの口、7 節に `GEMINI_API_KEY` と CSP を変えないこと、8 節にログの `type: "oji"`、9 節に `GEMINI_MODEL` と `GEMINI_API_KEY`、11 節に差し替えとビルドの検査、14 節にテーブル3つとマイグレーション 0003）、`docs/poc/2026-11-14-cost-estimate.md`（Gemini の見積もり。S-08）、`docs/staging-checks.md` に F10 の確かめの枠（quickstart の 6・8。結果は空）。
-- [ ] T041 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f10-screens.ts`（`@f10`。相談する画面は `e2e/helpers/oji.ts` で新しい人としてログインし、上限の画面だけの人で 20 回を使う。contracts/screens.md の 3: 一覧の上のボタン、1問目、おすすめ、上限の知らせ、ログインの案内 × スマホ／パソコン × 日本語／英語）。`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いこと、絵の全身が丸の中に見えることを確かめる。拡大 200%（スマホの幅）でシートの選択肢と閉じるボタンが使えること、長い選択肢（30 字）と長い店名（合成データ）が折り返すことも確かめる。
+- [X] T041 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f10-screens.ts`（`@f10`。相談する画面は `e2e/helpers/oji.ts` で新しい人としてログインし、上限の画面だけの人で 20 回を使う。contracts/screens.md の 3: 一覧の上のボタン、1問目、おすすめ、上限の知らせ、ログインの案内 × スマホ／パソコン × 日本語／英語）。`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いこと、絵の全身が丸の中に見えることを確かめる。拡大 200%（スマホの幅）でシートの選択肢と閉じるボタンが使えること、長い選択肢（30 字）と長い店名（合成データ）が折り返すことも確かめる。
 - [X] T042 Opus のサブエージェントに、コードの独立したレビューを頼む（Gemini への要求にユーザーの値が無いこと、答えの照らし合わせ、回数の文と二重送信、持ち主の確かめ、`batch` の原子性、ログと記録の個人の値、キーがブラウザに出ないこと、差し替えが staging と本番に入らないこと、CSP、シートのフォーカスと読み上げ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
-- [ ] T043 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`CLOUDFLARE_ENV=staging pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と `pnpm build:e2e` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いこと。T007 の CPU の目安の値を、この文書の最後に書く。Chromium を取れないときは E2E を流さず、T044 に任せる。
-- [ ] T044 （CI）Actions の「CI」を PR のブランチで動かす（`check` と `e2e`）。流したコミットと結果を PR #47 の本文に書く。
+- [X] T043 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`CLOUDFLARE_ENV=staging pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と `pnpm build:e2e` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いこと。T007 の CPU の目安の値を、この文書の最後に書く。Chromium を取れないときは E2E を流さず、T044 に任せる。
+- [X] T044 （CI）Actions の「CI」を PR のブランチで動かす（`check` と `e2e`）。流したコミットと結果を PR #47 の本文に書く。
 - [X] T045 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F10 の行、`ROADMAP.md` の F10 の状態）。`specs/010-oji-consult/quickstart.md` の 0〜5 を流し、食い違いがあれば文書か実装を直す。
-- [ ] T046 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
-- [ ] T047 T043 の後に変わったコードがあれば、T043 の検査をもう一度流す（関門2の前の最後の確かめ）。
+- [X] T046 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
+- [X] T047 T043 の後に変わったコードがあれば、T043 の検査をもう一度流す（関門2の前の最後の確かめ）。
 - [X] T048 [P] 差分台帳 `docs/deviations.md` の A-005 を、実装に合わせて見直す（2つの口の URL、3問の固定、記録の3つのテーブル、相談は JavaScript が要る機能であること〈spec の Assumptions〉）。
-- [ ] T049 下書きの PR #47 の本文に、関門2で Nao が見るもの（撮影、`oji.*` の日英の文言、規約とプライバシーポリシーの追記の文案、口調の文書の場所）をまとめる。
+- [X] T049 下書きの PR #47 の本文に、関門2で Nao が見るもの（撮影、`oji.*` の日英の文言、規約とプライバシーポリシーの追記の文案、口調の文書の場所）をまとめる。
 - [ ] T050 （Nao）関門2: 下書きの PR で、画面の撮影と、`oji.*` の文言と規約の文案を見て承認し、PR を Ready にしてマージする。
 
 ---
@@ -310,7 +310,8 @@ description: "Task list for F10 西成おぢに相談"
 
 **Purpose**: Gemini の設定と、staging での本物の Gemini と実機の確かめ（quickstart の 6・8）。
 
-- [ ] T051 （Nao）（FR-020・SC-005）Google AI Studio で、このプロジェクトの月の支払いの上限が5ドルであることを確かめ、staging の Worker に `pnpm exec wrangler secret put GEMINI_API_KEY --env staging` でキーを入れる（値は画面とチャットに出さない。quickstart の 6）。マージの前でも後でもよい。
+- [X] T051 （Nao）（FR-020・SC-005）Google AI Studio で、このプロジェクトの月の支払いの上限が5ドルであることを確かめ、staging の Worker に `pnpm exec wrangler secret put GEMINI_API_KEY --env staging` でキーを入れる（値は画面とチャットに出さない。quickstart の 6）。マージの前でも後でもよい。
+  - 2026-12-16: Nao がチャットで、staging の Worker に `GEMINI_API_KEY` を登録済み、Gemini 側はプリペイドで月の上限 800 円（約5ドル）と答えた（Claude が写した）。本番のキーはリリースのときに入れる。
 - [ ] T052 （Nao）「Deploy staging」を main で動かし（マイグレーション 0003 が当たる）、quickstart の 8 を確かめる（iPhone の Safari と Android の Chrome でのボタンの位置と相談の流れ、おすすめの質、「旅程表に追加」、3問目の答えからおすすめまで 10 秒以内〈SC-003〉、SC-008）。
 - [ ] T053 Workers Logs で、`/oji/answers` のおすすめの要求の CPU 時間（R-08）と、`type: "oji"` の行に個人の値が無いこと（R-10）、D1 の記録（quickstart の 8 の `SELECT`）を確かめ、結果を `docs/staging-checks.md` の F10 に書く（件数と合否だけ。実データの値は書かない）。CPU が 10ms を超えるなら、R-08 の案（店の一覧の文字列を覚えておく）を tasks に足して Nao に知らせる。
 - [ ] T054 （Nao）数日後に Google AI Studio の使用量で1相談あたりの費用を確かめる。月の支払いの上限に達したときの Gemini の本当の応答が分かったら、`docs/staging-checks.md` に書き、429 以外なら contracts/gemini.md の 4 の扱いを直すタスクを足す。
@@ -395,4 +396,14 @@ description: "Task list for F10 西成おぢに相談"
 - 中: ボタン（72px と余白）が、画面の一番下の右の中身を隠しうる（CI の SC-007 の E2E で、旅程表の並べ替えのボタンが重なって落ちた）→ ボタンを出している間、`--oji-button-space` の分を `<body>` の下の余白と `scroll-padding-bottom` に足す（contracts/screens.md の 1）。画面の高さいっぱいの枠（トップ・問い合わせ・マイページ・名前の編集）は、その分を引いて、スクロールが出ないようにした。
 - 低: Gemini に送る店のデータの改行と区切りの文字を整える（contracts/gemini.md）、Gemini の文の双方向の制御文字を断る、おすすめのときに載せている店が0件なら Gemini を呼ばない、画面を移ってシートが閉じたときにフォーカスをボタンに戻さない、プライバシーポリシーの記録の項目に利用量を足す（文案）。
 - 低（直さない）: 規約の「18 歳未満は使えない」は、画面での年齢の確かめをしない（規約の決まりだけ）。関門2で Nao に伝える。
+
+---
+
+## 全部の確かめの結果（T043・T044・T046・T047。2026-12-17）
+
+- 手元（Node 26.14.0）: `prisma generate`、`check-migrations`（6/6）、`check:forbidden`、`typecheck`（e2e を含む）、`pnpm test`（Workers 104 ファイル 2791 件・scripts 23 ファイル 530 件）、本番と staging のビルドと `check-build-artifacts`、E2E のビルドと `--expect-present`。どれも通った。手元に Chromium が無いので、E2E と撮影は CI で流した。
+- CI（Actions の「CI」。コミット c022d40）: `check`・`legacy-sql`・`e2e`（1153 件）がすべて通った。その後のコミットは文書だけ。
+- 撮影（Actions の「Screenshots」、`@f10`。コミット c022d40）: 23 枚が撮れ、撮影の中の確かめ（長い選択肢と長い店名の折り返し、拡大 200%）も通った。画像は Actions の成果物（7 日）にあり、この環境からは取り出せないので、画像そのものは関門2で Nao が見る。
+- T007 の CPU の目安（`test/node/oji-cpu-estimate.test.ts`、Node。合否にしない）: 合成の 155 店のおすすめの要求の組み立て 1回あたり 0.987 ms（本文 21549 文字）、3 店のおすすめの答えの検査 1回あたり 0.089 ms。本当の CPU 時間は staging の Workers Logs で確かめる（T053）。
+- `/speckit-converge`（T046）: 足す作業は無し。残りは決まっている LOW の2件（規約とプライバシーポリシーは Q-006 のとおり日本語だけ、18 歳未満の決まりは画面で確かめない）で、PR の本文に書いて関門2で Nao が見る。
 
