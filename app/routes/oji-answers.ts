@@ -12,9 +12,17 @@
 //   終えた）か D1 が投げた（500）ときは、使った Gemini の回数とトークンを相談の行に足し、まだ進行中なら failed にする（settleConsultation。
 //   後の答えが 409 で止まらないように）。後始末はできるだけ行い、失敗しても応答の状態の番号は変えない（失敗の名前だけの1行を足す）
 // - おすすめのときに載せている店が 0 件なら、Gemini を呼ばずに失敗にする（費用をかけない）
+// F11（specs/011-oji-variety の data-model.md の 2・3.3、research.md R-02・R-03・R-04・R-06、FR-002〜FR-005・FR-008、tasks.md T025）:
+// - きまぐれにした相談（kind = 'pick'）への答えは、答えの照らし合わせより前に 409（書き換えた答えで、進行中のきまぐれの相談を rejected にしない）
+// - 相談の始めに選んだもの（variety_json）を記録から読み直す（乱数を引き直さない）。次の質問の要求に、その問の題材と関わるタグ・選択肢の数・
+//   つまみを入れ、おまかせの問なら辞書のおまかせの文（相談の言語）を検査に渡して選択肢の最後に足す。おすすめの要求にはつまみを入れる
+// - 形の合わない variety_json（F10 の相談・文書から消した題材）では、題材・選択肢の数・つまみ・おまかせなしの要求にする（F10 と同じ形）
+// - 時の情報は、その要求を受けた時の日本時間で計算する（記録の time は使わない）
+// - おまかせを選んだ答えかは、記録した答えの文が辞書のおまかせの文（相談の言語）と同じかで決める（variety_json が読めなくても見分ける）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/oji-answers";
+import { messages } from "~/i18n";
 import { userContext } from "~/lib/auth/user-context";
 import {
   endConsultation,
@@ -31,6 +39,8 @@ import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
 import type { OjiPromptInput } from "~/lib/oji/prompt.server";
 import { parseAnswerBody } from "~/lib/oji/request.server";
 import { timeOfDayJst } from "~/lib/oji/time-of-day";
+import { parseVariety } from "~/lib/oji/variety";
+import { ojiVoiceConfig } from "~/lib/oji/voice-config";
 import { buildDetaillessErrorLog, formatErrorLog } from "../../workers/request-log";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -117,6 +127,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     const consultation = await readConsultationTurns(env.DB, consultationId, user.id);
     if (consultation === null) return respond({ ok: false, error: "not_found" }, 404, { result: "not_found" });
     const conflict = () => respond({ ok: false, error: "conflict" }, 409, { result: "conflict" });
+    // きまぐれにした相談には答えない（照らし合わせより前。選択肢に無い答えでも rejected にしない。data-model.md の 3.3）
+    if (consultation.kind === "pick") return conflict();
     if (consultation.status !== "in_progress") return conflict();
     const last = consultation.turns.at(-1);
     if (last === undefined || last.turnNo !== turn || last.answerIndex !== null) return conflict();
@@ -146,6 +158,11 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     // 本来は起きない（1・2・3問目とおすすめで4回）。上限に達していたら呼ばずに失敗にする
     if (consultation.geminiCalls >= MAX_GEMINI_CALLS) return await fail("failed", null);
 
+    // 相談の始めに選んだもの（記録を読み直す。引き直さない）。形が合わない・文書に無い題材なら null（題材・つまみなしの要求）
+    const config = ojiVoiceConfig();
+    const variety = parseVariety(consultation.varietyJson, config.topics);
+    const omakaseText = messages[consultation.locale].oji.omakaseChoice;
+
     // これまでのやりとり（答えはサーバーが記録した選択肢の文）。今答えた問は、今の choice の文
     const turns: OjiPromptInput["turns"] = [];
     for (const row of consultation.turns) {
@@ -153,18 +170,32 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
       const answer = answerIndex === null ? undefined : row.choices[answerIndex];
       // 前の問が答えていない・記録の選択肢に無い（本来は起きない）なら失敗にする
       if (answer === undefined) return await fail("failed", null);
-      // F11 の Phase 2 では、おまかせの選択肢をまだ出さない（おまかせの答えの見分けは Phase 3 で足す）
-      turns.push({ question: row.question, choices: row.choices, answer, omakase: false });
+      turns.push({ question: row.question, choices: row.choices, answer, omakase: answer === omakaseText });
     }
 
-    const config = { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY };
+    const geminiConfig = { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY };
     // キーが無くて呼ばなかったときだけ、Gemini の回数を足さない（geminiCallsOf）
     const failFromGemini = (result: GeminiCallResult) => fail(result.ok ? "failed" : result.reason, result);
 
     if (turn < OJI_QUESTION_COUNT) {
       // 1・2問目の後: 次の質問
       const nextTurn = (turn + 1) as 2 | 3;
-      gemini = await callGemini({ locale: consultation.locale, step: "next", questionNo: nextTurn, turns, time: timeOfDayJst(now), knobs: {} }, config);
+      const index = nextTurn - 1;
+      const topic = variety === null ? undefined : config.topics.find((entry) => entry.name === variety.topics[index]);
+      gemini = await callGemini(
+        {
+          locale: consultation.locale,
+          step: "next",
+          questionNo: nextTurn,
+          turns,
+          time: timeOfDayJst(now),
+          knobs: variety?.knobs ?? {},
+          ...(topic !== undefined ? { topic: { name: topic.name, tags: topic.tags } } : {}),
+          ...(variety !== null ? { choiceCount: variety.choiceCounts[index] } : {}),
+        },
+        geminiConfig,
+        variety?.omakase[index] === true ? { omakaseText } : {},
+      );
       if (!gemini.ok || gemini.output.kind !== "question") return await failFromGemini(gemini);
       const { question, choices } = gemini.output;
       const recorded = await recordTurn(env.DB, {
@@ -191,8 +222,8 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
     // 載せている店が 0 件（相談の途中で店が外れた）: すすめられる店が無いので、Gemini を呼ばずに失敗にする
     if (sources.izakayas.length === 0) return await fail("failed", null);
     gemini = await callGemini(
-      { locale: consultation.locale, step: "recommend", turns, izakayas: sources.izakayas, time: timeOfDayJst(now), knobs: {} },
-      config,
+      { locale: consultation.locale, step: "recommend", turns, izakayas: sources.izakayas, time: timeOfDayJst(now), knobs: variety?.knobs ?? {} },
+      geminiConfig,
     );
     if (!gemini.ok || gemini.output.kind !== "recommend") return await failFromGemini(gemini);
 

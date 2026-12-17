@@ -284,6 +284,8 @@ export const ja = {
     button: {
       label: "西成おぢに相談",
     },
+    // おまかせの選択肢（F11。specs/011-oji-variety の research.md R-06、FR-004。2026-12-17 Nao 承認）。おまかせの問で、サーバーが選択肢の最後に足す
+    omakaseChoice: "おぢにおまかせ",
     sheet: {
       title: "西成おぢに相談",
       close: "閉じる",

@@ -4,19 +4,26 @@
 // - Gemini は fetch を差し替える（想定の宛先のほかは失敗）。env の GEMINI_API_KEY は偽の値か無しに上書きする
 // - 時計は 2026-12-16 12:00（日本時間）に固定する
 // - D1 の失敗は、oji_consultations に一時的なトリガー（BEFORE INSERT … RAISE(ABORT)）を置いて起こす
+// - F11（specs/011-oji-variety の research.md R-02・R-03・R-08、data-model.md の 2・3.1・3.2、tasks.md T022）: 経路の乱数は fixRandom で
+//   決まった列にする（毎回のテストの前は 0.99 の列）。選んだ値の期待は、同じ列を planVariety に渡して作る
 import { env } from "cloudflare:workers";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionUser } from "../app/lib/auth/user-context";
+import { mulberry32, type Random } from "../app/lib/oji/random";
+import { parseVariety, planVariety, type OjiVariety } from "../app/lib/oji/variety";
+import { ojiVoiceConfig } from "../app/lib/oji/voice-config";
 import * as route from "../app/routes/oji-consultations";
 import { handleRequest } from "../workers/handler";
 import {
   clearOjiTables,
   consultationRows,
+  dataSectionOf,
   DAY,
   expectNoUserValuesSent,
   expectOneOjiLine,
   fillSiteLimit,
+  fixRandom,
   geminiResponse,
   insertConsultation,
   insertTurn,
@@ -24,11 +31,15 @@ import {
   MARKED_USER,
   MARKED_USER_ID,
   newRequestId,
+  NOW,
+  quantized,
   resetOjiRouteTest,
   restoreOjiRouteTest,
   RETRY_AT,
   runRouteAction,
+  sentPrompt,
   setGeminiKey,
+  setVarietyJson,
   stubGemini,
   stubNoFetch,
   timeoutError,
@@ -36,6 +47,7 @@ import {
   USAGE,
   USER_1,
   USER_2,
+  varietyJsonOf,
 } from "./helpers/oji-route";
 
 const PATH = "/oji/consultations";
@@ -392,5 +404,155 @@ describe("Gemini の答えの後の記録の失敗（使った回数とトーク
     for (const forbidden of ["synthetic_oji_start_turn_failure", "ABORT", String(MARKED_USER_ID)]) {
       expect(outcome.errorLines[0]!.includes(forbidden), forbidden).toBe(false);
     }
+  });
+});
+
+// ---- F11: 前回の質問と、相談の始めに選ぶもの（US1。FR-002〜FR-006・FR-008・FR-008a・FR-013、research.md R-03・R-08、tasks.md T022） -----
+
+/** 本物の文書の題材・つまみ・お題で、決まった列から選んだ値（経路の期待） */
+function expectedVariety(random: Random, previousFirstTopic: string | null): OjiVariety {
+  const config = ojiVoiceConfig();
+  return planVariety({
+    random: quantized(random),
+    now: NOW,
+    previousFirstTopic,
+    topics: config.topics,
+    voice: { knobs: config.knobs, greetingTopics: config.greetingTopics },
+  });
+}
+
+/** 題材の関わるタグ（本物の文書） */
+const tagsOf = (topic: string): string[] => ojiVoiceConfig().topics.find((t) => t.name === topic)!.tags;
+
+/** 前回の相談（同じ人・日本語・おすすめまで終わった相談。3問の質問と、1問目の題材を記録した variety_json） */
+async function insertPreviousConsultation(firstTopic: string, options: { userId?: number; locale?: "ja" | "en" } = {}): Promise<number> {
+  const id = await insertConsultation(options.userId ?? MARKED_USER_ID, { status: "recommended", geminiCalls: 4, locale: options.locale ?? "ja" });
+  for (const turnNo of [1, 2, 3]) await insertTurn(id, turnNo, { question: `合成の前回の質問${turnNo}`, answerIndex: 0 });
+  const others = ojiVoiceConfig().topics.map((t) => t.name).filter((name) => name !== firstTopic);
+  const variety = { ...expectedVariety(() => 0.5, null), topics: [firstTopic, others[0]!, others[1]!] };
+  await setVarietyJson(id, JSON.stringify(variety));
+  return id;
+}
+
+/** 種を 1 から順に試し、条件に合う選んだ値になる最初の種（決まった結果） */
+function findSeed(condition: (variety: OjiVariety) => boolean): number {
+  for (let seed = 1; seed <= 500; seed += 1) {
+    if (condition(expectedVariety(mulberry32(seed), null))) return seed;
+  }
+  throw new Error("条件に合う種が無い");
+}
+
+describe("F11: 前回の質問を読む（FR-006、research.md R-08）", () => {
+  it("回数の文（相談の行を作る文）より前に1回だけ読み、1問目の要求の資料の欄に、前回の3問の質問を入れる", async () => {
+    await insertPreviousConsultation("エリア");
+    const prepare = vi.spyOn(env.DB, "prepare");
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    expect((await call(start())).response.status).toBe(200);
+    const sqls = prepare.mock.calls.map((args) => String(args[0]));
+    const previousReads = sqls.map((sql, index) => ({ sql, index })).filter(({ sql }) => sql.includes("c2.status <> 'rejected'"));
+    expect(previousReads, "前回の質問の読み").toHaveLength(1);
+    const insertIndex = sqls.findIndex((sql) => sql.startsWith("INSERT INTO oji_consultations "));
+    expect(insertIndex, "相談の行を作る文").toBeGreaterThanOrEqual(0);
+    expect(previousReads[0]!.index).toBeLessThan(insertIndex);
+
+    const data = dataSectionOf(sentPrompt(captured[0]!).text);
+    expect(data).toContain("前回の相談で聞いたこと（今回は違うことから聞く）:");
+    for (const turnNo of [1, 2, 3]) expect(data).toContain(`- 合成の前回の質問${turnNo}`);
+  });
+
+  it("前回の相談が無ければ、前回の質問の欄を入れない", async () => {
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    expect((await call(start())).response.status).toBe(200);
+    expect(sentPrompt(captured[0]!).text.includes("前回の相談で聞いたこと")).toBe(false);
+  });
+
+  it("ほかの人・ほかの言語の相談の質問は入れない", async () => {
+    await insertPreviousConsultation("エリア", { userId: 1 });
+    await insertPreviousConsultation("エリア", { locale: "en" });
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    expect((await call(start())).response.status).toBe(200);
+    expect(sentPrompt(captured[0]!).text.includes("合成の前回の質問")).toBe(false);
+  });
+});
+
+describe("F11: 相談の始めに選ぶもの（FR-002〜FR-005・FR-008・FR-008a・FR-013、research.md R-03）", () => {
+  it("選んだ値（planVariety の結果）を variety_json に記録し、1問目の要求に題材と関わるタグ・選択肢の数・近況のお題・つまみ・時の情報を入れる", async () => {
+    fixRandom(mulberry32(7));
+    const expected = expectedVariety(mulberry32(7), null);
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    const outcome = await call(start());
+    expect(outcome.response.status).toBe(200);
+    const id = (outcome.json as { consultationId: number }).consultationId;
+    expect(parseVariety(await varietyJsonOf(id))).toEqual(expected);
+
+    const { text, schema } = sentPrompt(captured[0]!);
+    expect(text).toContain(`1問目の題材: ${expected.topics[0]}（関わるタグ: ${tagsOf(expected.topics[0]).join("・")}）`);
+    expect(text).toContain(`選択肢は ${expected.choiceCounts[0]} 個`);
+    expect(text).toContain(`近況のお題: ${expected.greetingTopic}`);
+    expect(text).toContain(`この相談の口調: ${Object.entries(expected.knobs).map(([name, value]) => `${name}=${value}`).join("、")}`);
+    // 日本時間 2026-12-16（水曜）の昼
+    expect(text).toContain("今は 平日・昼・冬（日本時間）");
+    const choices = (schema as { properties: { choices: { minItems: number; maxItems: number } } }).properties.choices;
+    expect(choices).toMatchObject({ minItems: expected.choiceCounts[0], maxItems: expected.choiceCounts[0] });
+    // 日付と時刻そのものは入れない
+    expect(text.includes("2026")).toBe(false);
+  });
+
+  it("前回の1問目の題材を除いて、1問目の題材を選ぶ（除かなければ選ばれる題材でも）", async () => {
+    // 0.99 の列では、除かなければ最後の題材が1問目になる
+    const withoutExclusion = expectedVariety(() => 0.99, null).topics[0];
+    await insertPreviousConsultation(withoutExclusion);
+    stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    const outcome = await call(start());
+    expect(outcome.response.status).toBe(200);
+    const recorded = parseVariety(await varietyJsonOf((outcome.json as { consultationId: number }).consultationId));
+    expect(recorded).toEqual(expectedVariety(() => 0.99, withoutExclusion));
+    expect(recorded!.topics[0]).not.toBe(withoutExclusion);
+  });
+
+  it.each([
+    ["ja", "おぢにおまかせ"],
+    ["en", "Up to Oji"],
+  ] as const)("%s: 1問目がおまかせの問なら、Gemini の選択肢の最後に、辞書のおまかせの文を足して返し、記録する", async (locale, omakase) => {
+    const seed = findSeed((variety) => variety.omakase[0]);
+    fixRandom(mulberry32(seed));
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    const outcome = await call(start(newRequestId(), locale));
+    expect(outcome.response.status).toBe(200);
+    const choices = [...FIRST_OUTPUT.choices, omakase];
+    expect(outcome.json).toMatchObject({ ok: true, turn: 1, choices });
+    expect((await turnRows())[0]!.choices_json).toBe(JSON.stringify(choices));
+    // おまかせの文は Gemini に渡さない（サーバーが足す）
+    expect(sentPrompt(captured[0]!).text.includes(omakase)).toBe(false);
+  });
+
+  it("おまかせの問で、Gemini の選択肢におまかせの文と同じものがあれば、502 の failed", async () => {
+    const seed = findSeed((variety) => variety.omakase[0]);
+    fixRandom(mulberry32(seed));
+    stubGemini(() => geminiResponse({ ...FIRST_OUTPUT, choices: ["ひとり", "おぢにおまかせ"] }));
+    const outcome = await call(start());
+    expect(outcome.response.status).toBe(502);
+    expect(outcome.json).toEqual({ ok: false, error: "failed" });
+    expect(await turnRows()).toEqual([]);
+  });
+
+  it("二重送信（同じ requestId）では、読んだ値と選んだ値を使わない: 記録の variety_json は1回目のまま、Gemini を呼ばない", async () => {
+    const requestId = newRequestId();
+    fixRandom(mulberry32(11));
+    const captured = stubGemini(() => geminiResponse(FIRST_OUTPUT));
+    const first = await call(start(requestId));
+    expect(first.response.status).toBe(200);
+    const id = (first.json as { consultationId: number }).consultationId;
+    const recorded = await varietyJsonOf(id);
+    expect(recorded).not.toBeNull();
+
+    // 2回目の前に、ほかの前回の相談と、ほかの乱数の列
+    await insertPreviousConsultation("料理");
+    fixRandom(mulberry32(12));
+    const second = await call(start(requestId));
+    expect(second.response.status).toBe(200);
+    expect(second.json).toEqual(first.json);
+    expect(await varietyJsonOf(id)).toBe(recorded);
+    expect(captured).toHaveLength(1);
   });
 });

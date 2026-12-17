@@ -24,6 +24,10 @@
 // - --expect-present では、サーバーの出力（出力の下の server/）の `.map` 以外のファイルに `generativelanguage.googleapis.com` が無いこと
 //   （E2E のビルドに本物の呼び出しのモジュールが入っていないことの確かめ。`.map` を除くのは、`__e2e/login` と同じく、コメントを含むソースが入るため）。
 //   既定のビルドのサーバーの出力には、本物の呼び出しがあってよい。キーの名前は、差し替えも設定を受けるので、サーバーの出力にあってよい
+// - F11（specs/011-oji-variety の data-model.md の 6、tasks.md T021）: --expect-present では、サーバーの出力の `.map` 以外のファイルに、本物の
+//   相談の始めに選ぶもの（app/lib/oji/variety.ts の planVariety。乱数で選ぶ）だけにある文が無いこと（E2E のビルドに本物の選び方が入っていないことの確かめ）。
+//   文は planVariety が投げる失敗の文で、variety.ts の同じ文と文字のまま合わせる（scripts/test/check-build-artifacts.test.ts が、variety.ts にあり
+//   variety.e2e.server.ts に無いことを確かめる）。既定のビルドのサーバーの出力には、本物の選び方があってよい
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
@@ -36,6 +40,7 @@ const E2E_LOGIN_ROUTE = "__e2e/login";
 const OJI_GEMINI_E2E_STUB_MARKER = "__oji_gemini_e2e_stub__";
 const GEMINI_HOST = "generativelanguage.googleapis.com";
 const GEMINI_KEY_NAME = "GEMINI_API_KEY";
+const OJI_REAL_VARIETY_TEXT = "1問目の題材を選べない";
 
 const TEXT_EXTENSIONS = new Set([".js", ".mjs", ".html", ".json", ".map", ".css", ".txt"]);
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -90,6 +95,8 @@ const ojiMarkerFiles: string[] = [];
 const clientGeminiFiles: { file: string; what: string }[] = [];
 /** サーバーの出力の .map 以外にある Gemini の宛先（--expect-present だけで使う） */
 const serverGeminiHostFiles: string[] = [];
+/** サーバーの出力の .map 以外にある、本物の相談の始めに選ぶものの文（--expect-present だけで使う） */
+const serverRealVarietyFiles: string[] = [];
 for (const file of files) {
   if (!TEXT_EXTENSIONS.has(extname(file))) continue;
   const text = readFileSync(join(dir, file), "utf8");
@@ -102,6 +109,7 @@ for (const file of files) {
     if (text.includes(GEMINI_KEY_NAME)) clientGeminiFiles.push({ file, what: "Gemini のキーの名前" });
   }
   if (file.startsWith("server/") && extname(file) !== ".map" && text.includes(GEMINI_HOST)) serverGeminiHostFiles.push(file);
+  if (file.startsWith("server/") && extname(file) !== ".map" && text.includes(OJI_REAL_VARIETY_TEXT)) serverRealVarietyFiles.push(file);
 }
 
 // ブラウザ向けの出力の Gemini の参照は、どちらの向きでも見る
@@ -115,9 +123,10 @@ if (expectPresent) {
   if (ojiMarkerFiles.length === 0) missing.push("Gemini の差し替えの目印の値");
   if (missing.length > 0) console.error(`NG: E2E のビルドに、${missing.join(" と ")} が無い（${files.length} 個のファイルを探した）`);
   for (const file of serverGeminiHostFiles) console.error(`NG: ${file} に Gemini の宛先がある（E2E のビルドに本物の呼び出しが入っている）`);
-  if (missing.length > 0 || serverGeminiHostFiles.length > 0 || clientGeminiFiles.length > 0) process.exit(1);
+  for (const file of serverRealVarietyFiles) console.error(`NG: ${file} に本物の相談の始めに選ぶものがある（E2E のビルドに乱数の選び方が入っている）`);
+  if (missing.length > 0 || serverGeminiHostFiles.length > 0 || serverRealVarietyFiles.length > 0 || clientGeminiFiles.length > 0) process.exit(1);
   console.log(
-    `OK: E2E のビルドに目印の値（${markerFiles.length} 個のファイル）・Google の偽物の目印の値（${googleMarkerFiles.length} 個のファイル）・${E2E_LOGIN_ROUTE}（${routeFiles.length} 個のファイル）・Gemini の差し替えの目印の値（${ojiMarkerFiles.length} 個のファイル）があり、Gemini の宛先が無い`,
+    `OK: E2E のビルドに目印の値（${markerFiles.length} 個のファイル）・Google の偽物の目印の値（${googleMarkerFiles.length} 個のファイル）・${E2E_LOGIN_ROUTE}（${routeFiles.length} 個のファイル）・Gemini の差し替えの目印の値（${ojiMarkerFiles.length} 個のファイル）があり、Gemini の宛先と本物の相談の始めに選ぶものが無い`,
   );
 } else {
   for (const file of markerFiles) console.error(`NG: ${file} に目印の値がある`);

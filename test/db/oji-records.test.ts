@@ -224,9 +224,10 @@ describe("おすすめまで終わった相談（US5 の場面 1、FR-021）", (
         output_tokens: USAGE.outputTokens * 4,
         created_at: toDbDateTime(NOW),
         updated_at: toDbDateTime(NOW),
-        // F11 で足した列（specs/011-oji-variety の data-model.md の 1）。経路が選んだ値を記録するのは Phase 3 から
+        // F11 で足した列（specs/011-oji-variety の data-model.md の 1）。相談の始めに選んだもの（variety_json）は経路が記録する（FR-013）。
+        // 中身は test/oji-consultations-route.test.ts で確かめるので、ここでは文字列で残ることと個人の値が無いことだけを見る
         kind: "normal",
-        variety_json: null,
+        variety_json: expect.any(String),
         others_count: 0,
       },
     ]);

@@ -2,6 +2,8 @@
 // - 相談するテストは、どれも uniqueGoogleSub の新しい人でログインする（1人1日 10 回に当たらないように。合成の旧ユーザーを使わない）
 // - Gemini は E2E のビルドの差し替え（app/lib/oji/gemini-client.e2e.server.ts）が決まった答えを返す。ここに同じ文を写す（変わったら、ここを合わせる）
 // - 決まった文言（oji.*）は辞書の案（app/i18n/ja.ts・en.ts。関門2で Nao が承認する）。変わったら、ここを合わせる
+// - F11（specs/011-oji-variety の data-model.md の 6、tasks.md T026）: 質問の文と選択肢は、相談の始めに選ぶもの（E2E のビルドでは
+//   app/lib/oji/variety.e2e.server.ts の決まった組）で変わる。質問は文で待たず、「何問目か」（n/3）と選択肢のボタンの数（役割と数）で待つ
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { open, type Locale } from "../fixtures";
@@ -66,12 +68,16 @@ export const OJI_TEXTS: Record<
   },
 };
 
-/** E2E の差し替えの Gemini の決まった答え（gemini-client.e2e.server.ts の TEXT と同じ） */
+/**
+ * E2E の差し替えの Gemini の決まった答え（gemini-client.e2e.server.ts の TEXT と同じ）。
+ * choices は、E2E の決まった組（1問目は5個、2問目は3個とおまかせ、3問目は4個。variety.e2e.server.ts）で各問に出る選択肢。
+ * 先頭の2つは、ふつうに選んでよい答え（試しの答えでない）。並びは画面の並びではない（ボタンは名前で探す）。
+ * 質問の文は題材で変わるので、ここに持たない（expectOjiQuestion で、何問目かと選択肢の数で待つ）
+ */
 export const OJI_STUB: Record<
   Locale,
   {
     greeting: string;
-    questions: [string, string, string];
     choices: [string[], string[], string[]];
     intro: string;
     reasons: [string, string];
@@ -79,19 +85,46 @@ export const OJI_STUB: Record<
 > = {
   ja: {
     greeting: "やあ、おぢだヨ😎🍺 さっき、どて焼き、食べてきたトコ😋",
-    questions: ["何人で、呑むのカナ⁉️😃", "お腹は、どれくらい、空いてるカナ？🍢💦", "お店の、雰囲気は、どうするカナ？🤔"],
-    choices: [["ひとり", "2〜3人", "失敗する", "遅れる", "形が崩れる"], ["がっつり食べたい", "つまみ程度", "呑むだけ"], ["静かなお店", "にぎやかなお店"]],
+    choices: [
+      ["ひとり", "2〜3人", "失敗する", "遅れる", "形が崩れる"],
+      ["がっつり食べたい", "つまみ程度", "反応を崩す", "おぢにおまかせ"],
+      ["静かなお店", "にぎやかなお店", "反応を崩す", "ほかは無し"],
+    ],
     intro: "それなら、この2軒が、いいと思うヨ😎👍",
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
-    questions: ["How many of you are drinking? 😃", "How hungry are you? 🍢", "What kind of vibe do you want? 🤔"],
-    choices: [["Just me", "Two or three", "Fail", "Delay", "Break the format"], ["Very hungry", "Just snacks", "Only drinks"], ["Quiet", "Lively"]],
+    choices: [
+      ["Just me", "Two or three", "Fail", "Delay", "Break the format"],
+      ["Very hungry", "Just snacks", "Break the reaction", "Up to Oji"],
+      ["Quiet", "Lively", "Break the reaction", "No others"],
+    ],
     intro: "Then these two should be good 😎👍",
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
   },
 };
+
+/** 質問の囲み（何問目かと質問の文。data-oji-question） */
+export function ojiQuestionBox(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-question]");
+}
+
+/** 今の問の選択肢のボタン（質問の囲みのすぐ後の欄の中のボタン） */
+export function ojiChoiceButtons(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-question] + div").getByRole("button");
+}
+
+/** n 問目が出るまで待つ（何問目か〈n/3〉と、2 個以上の選択肢のボタン。質問の文は題材で変わるので、文では待たない） */
+export async function expectOjiQuestion(sheet: Locator, n: 1 | 2 | 3): Promise<void> {
+  await expect(ojiQuestionBox(sheet).getByText(`${n}/3`, { exact: true })).toBeVisible();
+  await expect.poll(() => ojiChoiceButtons(sheet).count()).toBeGreaterThanOrEqual(2);
+}
+
+/** 今の問の質問の文（質問の囲みの最後の段落） */
+export async function ojiQuestionText(sheet: Locator): Promise<string> {
+  return (await ojiQuestionBox(sheet).locator("p").last().innerText()).trim();
+}
 
 /** 新しい人（uniqueGoogleSub）としてログインし、path を開いて動き出すのを待つ */
 export async function loginAsNewPerson(page: Page, testInfo: TestInfo, locale: Locale = "ja", path = "/"): Promise<void> {
@@ -118,7 +151,7 @@ export async function openOjiSheet(page: Page, locale: Locale = "ja"): Promise<L
   await ojiButton(page, locale).click();
   const sheet = ojiSheet(page, locale);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 1);
   return sheet;
 }
 
@@ -146,9 +179,9 @@ export async function consultUntilRecommended(page: Page, locale: Locale = "ja")
   const sheet = await openOjiSheet(page, locale);
   const choices = OJI_STUB[locale].choices;
   await chooseOjiAnswer(sheet, choices[0][0]!);
-  await expect(sheet.getByText(OJI_STUB[locale].questions[1], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 2);
   await chooseOjiAnswer(sheet, choices[1][0]!);
-  await expect(sheet.getByText(OJI_STUB[locale].questions[2], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 3);
   await chooseOjiAnswer(sheet, choices[2][0]!);
   await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
   return sheet;

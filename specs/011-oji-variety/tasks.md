@@ -98,11 +98,12 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで、始める口と答える口が `planVariety` の結果と時の情報を要求に入れ、記録の `variety_json` を後の要求で読み直すことを確かめる。E2E で題材に応じた質問が順に出ることを確かめる。
 
-- [ ] T022 [P] [US1] `test/oji-consultations-route.test.ts` に足す: 始める口が前回の質問を回数の文より前に1回読み、`planVariety` の結果を記録し、二重送信では読んだ値を使わないこと（FR-002・FR-006、research.md R-08）
-- [ ] T023 [P] [US1] `test/oji-answers-route.test.ts` に足す: 答える口が記録の `variety_json` を読み直し（引き直さない）、要求の時の情報をその要求の時刻で計算し、おまかせの問ではサーバーが辞書の `oji.omakaseChoice` を最後に足すこと。形の合わない `variety_json` ではつまみ・題材なしの要求にすること（FR-004・FR-005、data-model.md の 2）
-- [ ] T024 [US1] `e2e/oji-variety.spec.ts` を作り、US1 の E2E（決まった組で、題材に応じた質問が順に出る・2問目におまかせの選択肢が最後に出る）を日本語と英語で書く
-- [ ] T025 [US1] `app/routes/oji-consultations.ts` と `app/routes/oji-answers.ts` を変え、`app/i18n/ja.ts`・`en.ts` に `oji.omakaseChoice` を足す（T045 で Nao が承認した文言）。答える口は `kind = 'pick'` の相談に、照らし合わせより前に 409 を返す。T022〜T024 を通す
-- [ ] T026 [US1] `e2e/oji-consult.spec.ts` を、質問と選択肢が変わっても通るように直す（固定の文でなく、役割と数で待つ）
+- [X] T022 [P] [US1] `test/oji-consultations-route.test.ts` に足す: 始める口が前回の質問を回数の文より前に1回読み、`planVariety` の結果を記録し、二重送信では読んだ値を使わないこと（FR-002・FR-006、research.md R-08）
+- [X] T023 [P] [US1] `test/oji-answers-route.test.ts` に足す: 答える口が記録の `variety_json` を読み直し（引き直さない）、要求の時の情報をその要求の時刻で計算し、おまかせの問ではサーバーが辞書の `oji.omakaseChoice` を最後に足すこと。形の合わない `variety_json` ではつまみ・題材なしの要求にすること（FR-004・FR-005、data-model.md の 2）
+- [X] T024 [US1] `e2e/oji-variety.spec.ts` を作り、US1 の E2E（決まった組で、題材に応じた質問が順に出る・2問目におまかせの選択肢が最後に出る）を日本語と英語で書く
+- [X] T025 [US1] `app/routes/oji-consultations.ts` と `app/routes/oji-answers.ts` を変え、`app/i18n/ja.ts`・`en.ts` に `oji.omakaseChoice` を足す（T045 で Nao が承認した文言）。答える口は `kind = 'pick'` の相談に、照らし合わせより前に 409 を返す。T022〜T024 を通す
+- [X] T026 [US1] `e2e/oji-consult.spec.ts` を、質問と選択肢が変わっても通るように直す（固定の文でなく、役割と数で待つ）
+  - 記録（2026-12-17、実装の作業）: T022・T023 を先に書き、実装の前に落ちることを確かめた（T022 は7件・T023 は5件）。経路のテストは `crypto.getRandomValues` を差し替えて乱数を決め（既定は 0.99 で、おまかせ無し・選択肢5個）、期待値は同じ乱数で `planVariety` を呼んで作る。T025 の後、`pnpm test`（`test/db/oji-records.test.ts` の `variety_json` の期待を文字列に直した）・`pnpm typecheck`・`pnpm check:forbidden`・両方のビルドの検査が通った。E2E の差し替えの選択肢は data-model.md の 6 の数（1問目5個・2問目3個＋おまかせ・3問目4個）に合わせて、ふつうの答え2つを先頭にした。`scripts/check-build-artifacts.ts` の `--expect-present` に、本物の `planVariety` だけが持つ文（「1問目の題材を選べない」）が E2E のビルドのサーバーの出力に無いことの確かめを足した（引数は変えていない）。このコンテナに Chromium が無いため、T024・T026 の E2E は流していない（型の確かめと読み合わせだけ）
 
 **Checkpoint**: US1 だけで、相談ごとに違う流れの質問が出る。
 
