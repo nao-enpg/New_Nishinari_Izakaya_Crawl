@@ -335,6 +335,18 @@ describe("ActionNoticeBar が <html> に書く scroll-padding-bottom（偽の DO
     expect(inlineScrollPadding()).toBe("calc(80px + var(--nav-offset))");
   });
 
+  it("帯の高さを --action-notice-height にも書き、消えたら外す（おぢのボタンが帯の上へ逃げる）", async () => {
+    const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue("--action-notice-height")).toBe("");
+    await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));
+    expect(root.getPropertyValue("--action-notice-height")).toBe("52px");
+    await resizeTo(80);
+    expect(root.getPropertyValue("--action-notice-height")).toBe("80px");
+    await view.rerender(tree({ notice: null, id: 1, returnFocusTo: null }));
+    expect(root.getPropertyValue("--action-notice-height")).toBe("");
+  });
+
   it("消えたら、書いた値を外す（空に戻し、CSS の var(--nav-offset) に任せる）", async () => {
     const view = await mount(document, tree(INITIAL_ACTION_NOTICE_STATE));
     await view.rerender(tree({ notice: NETWORK, id: 1, returnFocusTo: null }));

@@ -13,6 +13,7 @@
 // - 下の空き: 帯の高さを ResizeObserver で測り、本文の最後に同じ高さの空きを置き、<html> に scroll-padding-bottom を付ける
 //   （一番下の内容も帯の上までスクロールでき、Tab で移ったフォーカスが帯に隠れない。WCAG 2.4.11）。
 //   書く値は calc(<帯の高さ>px + var(--nav-offset))（ナビの分を上書きして消さない）。帯が消えたら書いた値を外し、CSS の var(--nav-offset)（app.css）に戻る
+//   あわせて <html> に --action-notice-height（<帯の高さ>px）を書く。右下のおぢのボタン（app/components/oji-button.tsx）はこの分だけ上へ動き、帯にもフォーカスにも隠れない。帯が消えたら外す
 // - 閉じるボタン: 押すと消える。押したときに閉じるボタンにフォーカスがあれば、帯を出した操作の要素（画面に残っていれば）か本文の見出しへ移す
 import { X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -64,8 +65,11 @@ export function ActionNoticeBar() {
     if (height <= 0) return;
     const root = document.documentElement;
     root.style.scrollPaddingBottom = `calc(${height}px + var(--nav-offset))`;
+    // 帯の高さを CSS の変数にも書く（右下に固定したおぢのボタンが帯の上へ逃げる。specs/010-oji-consult の contracts/screens.md の 1）
+    root.style.setProperty("--action-notice-height", `${height}px`);
     return () => {
       root.style.scrollPaddingBottom = "";
+      root.style.removeProperty("--action-notice-height");
     };
   }, [height]);
 
