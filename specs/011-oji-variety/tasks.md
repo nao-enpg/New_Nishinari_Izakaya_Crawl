@@ -1,0 +1,229 @@
+---
+
+description: "Task list for F11 西成おぢの質問と答えに変化を持たせる"
+---
+
+# Tasks: 西成おぢの質問と答えに変化を持たせる（F11）
+
+**Input**: Design documents from `specs/011-oji-variety/`
+
+**Prerequisites**: plan.md, spec.md, research.md（S-01〜S-07、R-01〜R-15）, data-model.md, contracts/http.md・gemini.md・screens.md, quickstart.md
+
+**Tests**: 憲法 VI と FR-022 がテストを求めている。乱数と時刻を固定した純粋な関数の単体テスト（時の情報と祝日・題材とつまみの選び方・文書の読み解き・並びの混ぜ方・要求の組み立て・答えの検査）、D1 の結合テスト（前回の質問・持ち分の文・`batch` の原子性・足す列）、経路のテスト（contracts/http.md の状態の一覧のすべて）、US ごとの E2E（合成データ。Gemini は差し替え）を、実装の前に書き、失敗することを確かめる。
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+> **始める条件（憲法の関門1）**
+>
+> - **済み**:
+>   - spec と clarify（2026-12-17 Nao。きまぐれは1問目の画面・近道は回数に数えない・考える量は最初から low・題材は店データにある軸だけ）。
+>   - plan の決める点 S-01「出す」・S-02「祝日も入れる」（2026-12-17 Nao）。
+>   - plan の S-03・S-05・S-06・S-07 を Nao が承認（2026-12-17「5列の中身をおしえて、あとはおけ」）。
+> - **残り**:
+>   - S-04（マイグレーション 0004 の5列）の Nao の承認。中身は 2026-12-17 に説明済み。承認までは T010・T011 に手を付けない。
+>   - `checklists/review.md` の Nao の判定。
+>   - `/speckit-analyze` で CRITICAL・HIGH が無いこと。
+>   - 設計に関わっていないエージェントの独立したレビューと、その反映。
+>
+> **共通の決まり**
+>
+> - F10 の tasks（`specs/010-oji-consult/tasks.md`）の「共通の決まり」をそのまま守る（依存を足さない、「（Nao）」「（CI）」の扱い、push の前に流す検査、E2E はその Phase で触った spec だけ、`uniqueGoogleSub` の新しい人でログインする、実データの形をステージした差分に入れない）。
+> - E2E の spec のファイルは `e2e/oji-variety.spec.ts`。F10 の `e2e/oji-consult.spec.ts` は、変化を入れても通るように直す（固定の文で待たない）。
+> - 乱数と時刻に触れる処理は純粋な関数にし、経路の関数だけが `new Date()` と乱数の関数を作って渡す（plan の Structure Decision）。
+> - 口調の文書の「3. 使わない書き方」「4. 守ること」は変えない。新しい見本・近況のお題・題材・待つ間の一言・ボタンと知らせの文言は、案を Nao に見せて承認を得る（「（Nao）」のタスク）。
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
+- Include exact file paths in descriptions
+
+## Path Conventions
+
+- 経路: `app/routes/`。おぢの決まり: `app/lib/oji/`。画面: `app/components/oji-sheet.tsx`。辞書: `app/i18n/ja.ts`・`en.ts`。
+- 単体と結合のテスト: `test/`（`test/oji-*.test.ts(x)`）。E2E: `e2e/`。
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+- [ ] T001 ブランチ `feat/f11-oji-variety` を main（cd3c489 以降）に合わせ、`pnpm install`・`pnpm db:reset`・`pnpm test` が今の状態で通ることを確かめる（依存は足さない）
+
+---
+
+## Phase 2: Foundational（Blocking Prerequisites）
+
+**Purpose**: どのストーリーも使う部品（乱数・時の情報・文書の読み解き・選び方・足す列・要求と答えの形）。
+
+### テスト（先に書いて失敗を確かめる）
+
+- [ ] T002 [P] `test/oji-random.test.ts`: 種を固定した `mulberry32` の決まった列、重み付きの選び方（重み0を選ばない・除外）、Fisher–Yates の混ぜ方が並びを保ったまま全要素を含むこと（research.md R-02・R-07）
+- [ ] T003 [P] `test/oji-time-of-day.test.ts`: 日本時間の曜日（平日・土曜・日曜祝日）・時間帯の境目（4:59・5:00・10:59・11:00・15:59・16:00・17:59・18:00・22:59・23:00）・季節の境目、2026〜2028年の祝日の一覧（振替休日・国民の休日・春分と秋分を含む）との一致（FR-005、research.md S-02・R-04、data-model.md の 4）
+- [ ] T004 [P] `test/oji-voice-config.test.ts`: `oji-topics.md` と `oji-voice.md` の読み解き（題材・関わるタグ・時の重み、つまみの選べる値、「6. 近況のお題」）、重みが 0.5〜3 で 0 が無いこと、関西弁・半角カタカナ・長さに選ぶ値があれば落ちること、「5. 見本」に質問の見本が無いこと（FR-001・FR-008、research.md S-05）
+- [ ] T005 [P] `test/oji-variety.test.ts`: `planVariety` が題材を3つ重ならずに選ぶ・前回の1問目の題材を除く・選択肢の数が 2〜5（おまかせの問は 2〜4）・おまかせは問ごとに 1/3・つまみとお題を選ぶ、種を変えると結果が変わる、1,000 回の偏り（FR-002〜FR-004・FR-008・FR-008a・FR-013、research.md R-03、data-model.md の 2）
+- [ ] T006 [P] `test/oji-prompt.test.ts` に足す: 要求に時の情報・題材とタグ・選択肢の数・おまかせ・つまみ・近況のお題・前回の質問（資料の欄の中）が入ること、口調の見本の質問の文が入らないこと（SC-002）、考える量が `low`・出力の上限が質問 2,048・おすすめ 3,072、ユーザーの値を持てない型のまま（contracts/gemini.md の 1〜3）
+- [ ] T007 [P] `test/oji-output.test.ts` に足す: `reaction` の検査（60 字・禁止の印・絵文字の決まり。合わなければ反応だけ null）、おまかせの文と重なる選択肢で落ちること、pick は1店・others は 0〜3 店で載っている店の番号だけ（contracts/gemini.md の 4、research.md R-06・R-09）
+- [ ] T008 [P] `test/oji-consultations-db.test.ts`（ローカル D1）に足す: 足す5列の既定値と F10 の行の読み、`variety_json` の記録、前回の質問の1回の読み（他人の相談と今の相談を含まない）、きまぐれと「ほかの店も」の持ち分の文が同時の2回で1回分だけ取れること、`batch` の途中の失敗で何も残らないこと（data-model.md の 3）
+- [ ] T009 [P] `test/oji-log.test.ts` に足す: `step` の pick・others と `result` の none・exhausted、1行に文が入らないこと（research.md R-13）
+
+### 実装
+
+- [ ] T010 （Nao の S-04 承認の後）`prisma/schema.prisma` に5列を足し、`prisma migrate diff` で `migrations/0004_oji_variety.sql` を作る。`node scripts/check-migrations.ts` が通ること（data-model.md の 1）
+- [ ] T011 （T010 の後）`pnpm db:reset` で 0004 を当て、T008 の列のテストが列の分だけ通ることを確かめる
+- [ ] T012 [P] `app/lib/oji/random.ts`（乱数の関数・重み付きの選び方・混ぜ方）を作り、T002 を通す
+- [ ] T013 [P] `app/lib/oji/time-of-day.ts`（`timeOfDayJst`・`isJapaneseHoliday`）を作り、T003 を通す
+- [ ] T014 `app/lib/oji/oji-topics.md` の案と、`oji-voice.md` の「1. つまみ」の選ぶ値の列・「5. 見本」の書き換え・「6. 近況のお題」の案を書く（題材は research.md R-05 の6つ。「公衆トイレ」は入れない）
+- [ ] T015 （Nao）T014 の文書の案（新しい見本・近況のお題・題材の名前）を Nao に見せて承認を得る
+- [ ] T016 `app/lib/oji/voice-config.ts`（`?raw` で読み、起動のとき1回だけ読み解く）を作り、T004 を通す
+- [ ] T017 `app/lib/oji/variety.ts`（`planVariety`・`parseVariety`）を作り、T005 を通す
+- [ ] T018 `app/lib/oji/prompt.server.ts`・`output.server.ts`・`gemini-client.server.ts` を contracts/gemini.md どおりに変える（mode・材料・low・上限・反応・pick・others の検査）。T006・T007 を通す
+- [ ] T019 `app/lib/oji/consultations.server.ts` に、前回の質問の読み・`variety_json` の記録・きまぐれと回の持ち分・反応と回の記録の文を足す（T011 の後）。T008 を通す
+- [ ] T020 [P] `app/lib/oji/oji-log.server.ts` と `request.server.ts`（pick・others の本文）を変え、T009 を通す
+- [ ] T021 `app/lib/oji/gemini-client.e2e.server.ts` に、mode ごとの差し替えの答え（題材に応じた質問・反応・1店・0〜3店・0店）を足す（data-model.md の 6）。E2E のビルドに本物の呼び出しが入らないことの検査が通ること
+
+**Checkpoint**: 部品がそろい、F10 の単体・結合・E2E（`e2e/oji-consult.spec.ts`）がそのまま通る。
+
+---
+
+## Phase 3: User Story 1 - 相談するたびに、違う質問と選択肢が出る (Priority: P1) 🎯 MVP
+
+**Goal**: 相談の始めに選んだ題材・選択肢の数・おまかせ・つまみ・時の情報・前回の質問で、質問と選択肢が毎回変わる。
+
+**Independent Test**: 経路のテストで、始める口と答える口が `planVariety` の結果と時の情報を要求に入れ、記録の `variety_json` を後の要求で読み直すことを確かめる。E2E で題材に応じた質問が順に出ることを確かめる。
+
+- [ ] T022 [P] [US1] `test/oji-consultations-route.test.ts` に足す: 始める口が前回の質問を回数の文より前に1回読み、`planVariety` の結果を記録し、二重送信では読んだ値を使わないこと（FR-002・FR-006、research.md R-08）
+- [ ] T023 [P] [US1] `test/oji-answers-route.test.ts` に足す: 答える口が記録の `variety_json` を読み直し（引き直さない）、要求の時の情報をその要求の時刻で計算し、おまかせの問ではサーバーが辞書の `oji.omakaseChoice` を最後に足すこと。形の合わない `variety_json` ではつまみ・題材なしの要求にすること（FR-004・FR-005、data-model.md の 2）
+- [ ] T024 [US1] `e2e/oji-variety.spec.ts` を作り、US1 の E2E（題材に応じた質問が順に出る・おまかせの選択肢が最後に出る）を書く
+- [ ] T025 [US1] `app/routes/oji-consultations.ts` と `app/routes/oji-answers.ts` を変え、`app/i18n/ja.ts`・`en.ts` に `oji.omakaseChoice` を足す（文案は T045）。T022〜T024 を通す
+- [ ] T026 [US1] `e2e/oji-consult.spec.ts` を、質問と選択肢が変わっても通るように直す（固定の文でなく、役割と数で待つ）
+
+**Checkpoint**: US1 だけで、相談ごとに違う流れの質問が出る。
+
+---
+
+## Phase 4: User Story 2 - 答えるたびに、おぢがひとこと反応する (Priority: P1)
+
+**Goal**: 2問目・3問目・おすすめの答えに反応の一言が付き、次の質問の上に吹き出しで出る。
+
+**Independent Test**: 経路のテストで反応が応答に入り、答えた問の行に記録され、合わない反応は捨てて相談が続くことを確かめる（SC-004）。E2E で吹き出しが出ることを確かめる。
+
+- [ ] T027 [P] [US2] 経路のテストに足す: 応答の `reaction`、捨てたときの null、記録の場所（FR-009〜FR-012、contracts/http.md の 2）
+- [ ] T028 [P] [US2] `test/oji-sheet-reaction.test.tsx`: 反応の吹き出しが次の質問の上に出る、null なら出ない、読み上げの順（contracts/screens.md）
+- [ ] T029 [US2] 経路と `app/components/oji-sheet.tsx` を変え、T027・T028 と US2 の E2E（`e2e/oji-variety.spec.ts` に足す）を通す
+
+---
+
+## Phase 5: User Story 3 - おすすめが一覧の先頭の店に偏らない (Priority: P2)
+
+**Goal**: おすすめの要求に渡す店の並びを相談ごとに混ぜ、紹介文の無い店に印を付ける。
+
+**Independent Test**: 要求の組み立ての単体テストで、種によって並びが変わり、全店が入り、紹介文の空の店に印が付くことを確かめる。偏りの大きさは staging で測る（SC-003）。
+
+- [ ] T030 [P] [US3] `test/oji-prompt.test.ts` に足す: 並びの混ぜ方と全店、紹介文が空の店の書き方（FR-014〜FR-016、research.md R-07）
+- [ ] T031 [US3] `app/lib/oji/prompt.server.ts` と答える口のおすすめの要求を変え、T030 を通す
+
+---
+
+## Phase 6: User Story 4 - 待つ間の一言が毎回変わる (Priority: P3)
+
+**Goal**: 考えている間の表示を、辞書の束からブラウザで選ぶ。
+
+- [ ] T032 [P] [US4] `test/oji-sheet-thinking.test.tsx`: 待つたびに束の中の文が出る（乱数を差し替えて確かめる）、読み上げの文が束の文になる（FR-017、research.md R-14）
+- [ ] T033 [US4] `app/i18n/ja.ts`・`en.ts` に `oji.sheet.thinkingPhrases`（日英 6 文ずつ。文案は T045）を足し、`oji-sheet.tsx` を変えて T032 を通す
+
+---
+
+## Phase 7: User Story 5 - 質問を飛ばして、おぢにおまかせで1軒すすめてもらう (Priority: P2)
+
+**Goal**: 1問目の画面の「おぢのきまぐれ」で、質問を飛ばして1店をすすめる。回数に数えない。
+
+**Independent Test**: 経路のテストで contracts/http.md の 3 の状態の一覧のすべて（使える時・二重送信・他人・未ログイン・1問目の後でない・Gemini の失敗）を確かめる。E2E でボタンから1店のおすすめと詳細・旅程表への追加を確かめる。
+
+- [ ] T034 [P] [US5] `test/oji-pick-route.test.ts`: contracts/http.md の 3 の状態の一覧のすべて、回数に数えないこと、きまぐれにした相談に答える口が 409 を返すこと（FR-018・FR-019、research.md R-10）
+- [ ] T035 [P] [US5] `test/oji-sheet-pick.test.tsx`: ボタンが1問目の画面にだけ出る、送っている間に止まる、フォーカスの移り方（contracts/screens.md）
+- [ ] T036 [US5] `app/routes/oji-pick.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.pick.*` を足して T034・T035 と US5 の E2E を通す
+
+---
+
+## Phase 8: User Story 6 - おすすめの後に、ほかの店も見せてもらう (Priority: P2)
+
+**Goal**: おすすめの後の「ほかの店も」で、すすめた店を除いた 1〜3 店を出す。1相談2回まで、回数に数えない。きまぐれの後も1店ずつ（S-01）。
+
+**Independent Test**: 経路のテストで contracts/http.md の 4 の状態の一覧のすべて（recommended・none・exhausted・二重送信・失敗しても回を使う）を確かめ、すすめた店が出ないことをサーバーの側で確かめる（SC-005）。
+
+- [ ] T037 [P] [US6] `test/oji-others-route.test.ts`: contracts/http.md の 4 の状態の一覧のすべて、使い切りは Gemini を呼ばずに 200、0 店は none、失敗しても回を使い状態は recommended のまま、きまぐれの後は1店ずつ（FR-020・FR-021、research.md S-01・R-11）
+- [ ] T038 [P] [US6] `test/oji-sheet-others.test.tsx`: 前のおすすめを残したまま続きに出す、残りの回数、使い切りの知らせ、フォーカスの移り方（contracts/screens.md、data-model.md の 5）
+- [ ] T039 [US6] `app/routes/oji-others.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.others.*` を足して T037・T038 と US6 の E2E を通す
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+- [ ] T040 [P] `docs/architecture.md` の 4 節（URL の表に2つの口）・8 節（ログの `step`・`result`）・14 節（足す列）を直す
+- [ ] T041 [P] `docs/poc/2026-11-14-cost-estimate.md` を v0.5 にし、F11 の節（low の費用・近道の費用）を足す（FR-023）
+- [ ] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
+- [ ] T043 `e2e/screenshots.spec.ts` に、反応の吹き出し・きまぐれ・「ほかの店も」の撮影を足し（390px とパソコン、日英）、`specs/011-oji-variety/screenshots/` に撮る（SC-007）
+- [ ] T044 CPU の目安を手元で測る（quickstart の 4。おすすめの要求の組み立てが F10 から大きく増えていないこと。FR-024）
+- [ ] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る
+- [ ] T046 設計に関わっていないエージェントに、実装の差分を独立してレビューしてもらい、指摘を直す
+- [ ] T047 （CI）push の前の検査をすべて流し、全部の E2E を流して、feat のブランチの CI が通ることを確かめる
+- [ ] T048 （Nao）関門2: 撮影と確かめの結果を見せて承認を得る。main へのマージは Nao が手でする
+
+---
+
+## Phase 10: Nao の準備とマージの後（staging の確認）
+
+- [ ] T049 （Nao）マージの後、staging の D1 にマイグレーション 0004 を当てる（戻せない。quickstart の 6）
+- [ ] T050 （Nao）staging で quickstart の 7 を確かめる（SC-001・SC-003・SC-006・SC-006a、時間切れの増え方、CPU、費用）
+- [ ] T051 T050 の結果を `docs/staging-checks.md` の F11 の節に写す。本番の 0004 はリリースのとき
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup（Phase 1）**: 関門1の後。
+- **Foundational（Phase 2）**: Setup の後。すべてのストーリーを止める。テスト T002〜T009 を先に書く。T010・T011 は Nao の S-04 の承認の後。T015 は T014 の後、T016 の前。T019 は T011 の後。T021 は E2E を流す Phase の前。
+- **US1（Phase 3）**: Phase 2 の後。MVP。
+- **US2（Phase 4）**: US1 の後（答える口と `oji-sheet.tsx` を触る）。
+- **US3（Phase 5）**: Phase 2 の後ならいつでも（`prompt.server.ts` を触るので、T018 の後）。
+- **US4（Phase 6）**: Phase 2 の後。`oji-sheet.tsx` を触るので US2 の後に1つずつ。
+- **US5（Phase 7）**: US1 の後。`oji-sheet.tsx` を触るので US4 の後。
+- **US6（Phase 8）**: US5 の後（きまぐれの後の「ほかの店も」を確かめるため）。
+- **Polish（Phase 9）**: 全ストーリーの後。T040〜T042 と T045 はいつでも。
+- **Phase 10**: 関門2とマージの後。
+
+### Within Each User Story
+
+- テストを先に書き、失敗することを確かめてから実装する。
+- 同じファイル（`app/components/oji-sheet.tsx`・`e2e/oji-variety.spec.ts`・`app/i18n/ja.ts`・`en.ts`・`app/routes.ts`）を触るタスクは順に行う。
+
+### Parallel Opportunities
+
+- T002〜T009（別のファイル）。T012・T013。T022・T023。T027・T028。T034・T035。T037・T038。T040・T041・T042。
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 Only)
+
+1. Phase 1・2 を済ませる。
+2. US1 を済ませ、差し替えの Gemini で、相談ごとに違う質問が出ることを E2E で確かめる。
+3. US2（反応）と US3（偏り）で中身を、US5・US6 で近道を、US4 で待つ間を足す。
+
+### サブエージェントへの渡し方（CLAUDE.md「作業の分担」）
+
+- 実装はサブエージェントに Phase を1つずつ渡す。「（Nao）」「（CI）」のタスクと、T046 の独立したレビューの依頼と反映は渡さない。
+- 祝日の一覧（T003）は、内閣府の公表を Opus が見て確かめる。
+
+---
+
+## Notes
+
+- [P] tasks = different files, no dependencies
+- [Story] label maps task to specific user story for traceability
+- Verify tests fail before implementing
+- Commit after each task or logical group（件名は `F11: …`）
+- Stop at any checkpoint to validate story independently
