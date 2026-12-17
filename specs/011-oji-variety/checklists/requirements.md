@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -35,3 +35,4 @@
 - Gemini・D1・Workers の CPU 時間・temperature の名前は、F10 と同じく、憲法（II・IV・VI）が求める技術上の要件とその根拠として書いた（憲法の「Development Workflow & Quality Gates」により、「実装の詳細を含まない」に反するものとしない）。
 - 2026-12-17（clarify 1回目）: Nao が「おぢのきまぐれ」を1問目の画面に置くと決めた（FR-019）。残る印は FR-007 と FR-021。
 - 2026-12-17（clarify 1回目の2問目）: Nao が近道2つを追加では数えないと決めた（FR-021。「ほかの店も」は1相談2回まで）。残る印は FR-007。
+- 2026-12-17（clarify 1回目の3問目）: Nao が考える量を最初から low にすると決めた（FR-007）。[NEEDS CLARIFICATION] は残っていない。残りは題材の候補の確かめ（Assumptions）。
