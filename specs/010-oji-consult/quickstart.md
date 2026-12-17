@@ -25,9 +25,10 @@ node scripts/check-migrations.ts
 ## 2. E2E
 
 ```sh
-pnpm build:e2e && pnpm test:e2e
+pnpm db:reset && pnpm build:e2e && pnpm test:e2e
 ```
 
+- 相談する E2E は、テストごとに新しい人でログインする（1人1日20回に当たらない）。サイト全体の1日500回に当たらないよう、流す前に `pnpm db:reset` する（日に何度も流すとき）。
 - Gemini は差し替え（外に通信しない）。相談の流れ、失敗・時間切れ・形の崩れの知らせ、上限、未ログイン、フォーカス、コントラスト、ボタンの位置。
 
 ## 3. ビルドの検査
@@ -40,13 +41,16 @@ CLOUDFLARE_ENV=staging pnpm build && pnpm check:build
 
 ## 4. CPU の目安（手元）
 
-- 手元の `wrangler dev` は、このプロジェクトでは CPU の時間を出さない。単体テストで、おすすめの要求の組み立て（155 店分の店の一覧の文字列と答えの検査）にかかる時間を測り、目安として tasks の記録に書く。本当の CPU 時間はマージの後に staging で見る（8。research.md R-08）。
+- 手元の `wrangler dev` は、このプロジェクトでは CPU の時間を出さない。単体テスト（`test/node/oji-cpu-estimate.test.ts`。Node の上で動き、`pnpm test` の2つ目の Vitest か `pnpm test:scripts` で流れる。値はテストの出力に出る）で、おすすめの要求の組み立て（155 店分の店の一覧の文字列と答えの検査）にかかる時間を測り、目安として tasks の記録に書く。本当の CPU 時間はマージの後に staging で見る（8。research.md R-08）。
 
 ## 5. 撮影
 
 ```sh
-pnpm screenshots
+pnpm db:reset
+SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10
 ```
+
+- `--grep @f10` を付けないと、ほかの機能の撮影も流れ、既定の保存先（`specs/001-foundation/screenshots/`）に撮る（`e2e/screenshots.spec.ts` の頭の書き方）。撮る画面は contracts/screens.md の 3（tasks.md の T041）。
 
 - 絵は本物の絵（`public/images/oji.png`。S-05）。
 

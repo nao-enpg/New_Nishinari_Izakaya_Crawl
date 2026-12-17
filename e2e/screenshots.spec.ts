@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -54,6 +54,16 @@
 // F9 の分だけを F9 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/009-design-refresh/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f9
 //
+// F10（西成おぢに相談。specs/010-oji-consult の contracts/screens.md の 3、tasks.md T041）の撮影は、テストの名前に `@f10` を付けて分けてある。
+// F9 と同じく暗い配色だけで、スマホ（390×844、DPR 2）とパソコン（1280×800）× 日本語／英語で撮る。ボタンとシートは画面に固定なので、どちらも画面（ビューポート）を撮る。
+// 合成データ（pnpm db:reset の後）と偽の Google と差し替えの Gemini で撮る。状態は e2e/helpers/f10-screens.ts（openF10State）で開く:
+// 一覧の上のボタン・1問目・おすすめ・上限の知らせは新しい人（上限は、その撮影だけの人で 20 回を使う）、ログインの案内は未ログイン。
+// 名前は `oji-<state>-<sp|pc>-<ja|en>.jpg`（state は button・question・recommended・limited・login）。
+// あわせて spec の Edge Cases の3枚: スマホの幅で拡大 200% 相当（viewport 195×422、DPR 4）の1問目 `oji-question-sp-ja-zoom200.jpg`（選択肢と閉じるボタンが押せる位置にあることも確かめる）、
+// 長い選択肢（30 字）の1問目 `oji-question-sp-ja-long-choice.jpg` と、長い店名のおすすめ `oji-recommended-sp-ja-long-name.jpg`（どちらも撮影の中でシートの文字だけを替える）。
+// F10 の分だけを F10 のディレクトリに撮る（サイト全体の1日500回に当たらないよう、先に pnpm db:reset）:
+//   SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10
+//
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
@@ -68,8 +78,10 @@ import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openF7State, type F7State } from "./helpers/f7-screens";
 import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
+import { F10_STATES, openF10State, replaceWithLongOjiTexts } from "./helpers/f10-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
 import { loginPageButton, navLoginLink, uniqueGoogleSub } from "./helpers/login";
+import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -472,4 +484,71 @@ test.describe("phone f9 izakaya long name", () => {
     await replaceShopNameWithLong(page);
     await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: true });
   });
+});
+
+// ---- F10（@f10）----
+
+/** F10 の撮影の名前の中の、端末の呼び方（F8・F9 と同じ） */
+const F10_DEVICE_NAMES = F8_DEVICE_NAMES;
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const state of F10_STATES) {
+    test.describe(`${device} f10 ${state}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `oji-${state}-${F10_DEVICE_NAMES[device]}-${locale}.jpg`;
+        test(`${name} @f10`, async ({ page }, testInfo) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF10State(page, state, locale, testInfo);
+          await settleF9(page);
+          // ボタンとシートは画面に固定なので、画面（ビューポート）を撮る
+          await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: false });
+        });
+      }
+    });
+  }
+}
+
+// spec の Edge Cases（tasks.md T041 の最後の文）: 拡大 200%（スマホの幅）の1問目。F9 の login zoom200 と同じ CSS の幅（195px）と画素の細かさ（DPR 4）
+test.describe("phone f10 question zoom200", () => {
+  test.use({ viewport: { width: 195, height: 422 }, deviceScaleFactor: 4 });
+
+  const name = "oji-question-sp-ja-zoom200.jpg";
+  test(`${name} @f10`, async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF10State(page, "question", "ja", testInfo);
+    await settleF9(page);
+    // 選択肢と閉じるボタンが、見えていて、ほかの要素に覆われずに押せる（trial は押す手前の確かめだけで、押さない）。シートの中のスクロールで届く
+    const sheet = ojiSheet(page, "ja");
+    for (const choice of OJI_STUB.ja.choices[0]) {
+      const button = sheet.getByRole("button", { name: choice, exact: true });
+      await expect(button).toBeVisible();
+      await button.click({ trial: true });
+    }
+    await sheet.getByRole("button", { name: OJI_TEXTS.ja.close, exact: true }).click({ trial: true });
+    // 確かめでスクロールしたシートの中を先頭に戻してから撮る
+    await sheet.evaluate((element) => {
+      for (const node of [element, ...element.querySelectorAll("*")]) if (node.scrollTop > 0) node.scrollTop = 0;
+    });
+    await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: false });
+  });
+});
+
+// spec の Edge Cases: 長い選択肢（30 字）と長い店名（合成）が、シートの中で折り返す（スマホの幅。差し替えと合成データに無いので、撮影の中でシートの文字だけを替える）
+test.describe("phone f10 long texts", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const [state, name] of [
+    ["question", "oji-question-sp-ja-long-choice.jpg"],
+    ["recommended", "oji-recommended-sp-ja-long-name.jpg"],
+  ] as const) {
+    test(`${name} @f10`, async ({ page }, testInfo) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF10State(page, state, "ja", testInfo);
+      await settleF9(page);
+      await replaceWithLongOjiTexts(page, state, "ja");
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: false });
+    });
+  }
 });

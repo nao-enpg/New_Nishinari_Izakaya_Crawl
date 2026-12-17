@@ -288,18 +288,19 @@ description: "Task list for F10 西成おぢに相談"
 
 **Purpose**: 規約・文書・画面の確かめ・撮影・レビュー・全部の検査・関門2。
 
-- [ ] T037 [P] 規約とプライバシーポリシーの追記 `app/content/terms.tsx`・`privacy-policy.tsx`（FR-025、日本語と英語）: 相談の答えを Google（Gemini）に送ること、送らないもの（名前・メール・位置など）、相談の記録を残すことと目的と残す期間（消す処理は作らない。目的が無くなったら消す。FR-023）、おすすめは参考であること、Gemini API の追加の規約の 18 歳未満の扱い（spec の Assumptions）。文案で、関門2で Nao が承認する。今のテスト（`test/contact-page.test.tsx` などの静的な画面のテスト、`e2e/static-pages.spec.ts`）が通ることを確かめる。
+- [X] T037 [P] 規約とプライバシーポリシーの追記 `app/content/terms.tsx`・`privacy-policy.tsx`（FR-025、日本語と英語）: 相談の答えを Google（Gemini）に送ること、送らないもの（名前・メール・位置など）、相談の記録を残すことと目的と残す期間（消す処理は作らない。目的が無くなったら消す。FR-023）、おすすめは参考であること、Gemini API の追加の規約の 18 歳未満の扱い（spec の Assumptions）。文案で、関門2で Nao が承認する。今のテスト（`test/contact-page.test.tsx` などの静的な画面のテスト、`e2e/static-pages.spec.ts`）が通ることを確かめる。
+  - 2026-12-17: 日本語だけで足した（規約とプライバシーポリシーは英語の画面でも日本語だけ、という Q-006 の決まりに合わせた。英語を足すには画面の作りを変える必要があるため）。18 歳未満の項目は Gemini API の追加の規約に合わせたもので、お酒の 20 歳の決まりは書いていない。文案は関門2で Nao が見る。
 - [ ] T038 [P] 画面の確かめの E2E を `e2e/oji-consult.spec.ts` に足す（SC-007、contracts/screens.md の 3）: スマホ（390×844）とパソコン（1280×800）× 日本語と英語の4つで、居酒屋一覧（地図を開いた状態を含む）・旅程表の並べ替え・詳細で、ボタンの矩形が下のナビ・「次の10件を表示」・Google の帰属（写真の部品と地図）と重ならないこと。シートを開いた状態で、自動の検査（axe の色のコントラスト）の違反が 0（`e2e/contrast.spec.ts` の作りに倣う）。ボタンのフォーカスの輪が F9 の2色の輪。
 - [ ] T039 [P] CSP が変わらないことを確かめる（FR-027）: `test/csp-entry.test.tsx`・`test/security-headers.test.ts`・`e2e/csp.spec.ts` が直さずに通ること、シートを使う E2E で CSP の違反の報告が無いこと。
-- [ ] T040 文書を写す（plan の Constitution Check の Technology & Platform）: `docs/architecture.md`（4 節の URL のテーブルに2つの口、7 節に `GEMINI_API_KEY` と CSP を変えないこと、8 節にログの `type: "oji"`、9 節に `GEMINI_MODEL` と `GEMINI_API_KEY`、11 節に差し替えとビルドの検査、14 節にテーブル3つとマイグレーション 0003）、`docs/poc/2026-11-14-cost-estimate.md`（Gemini の見積もり。S-08）、`docs/staging-checks.md` に F10 の確かめの枠（quickstart の 6・8。結果は空）。
+- [X] T040 文書を写す（plan の Constitution Check の Technology & Platform）: `docs/architecture.md`（4 節の URL のテーブルに2つの口、7 節に `GEMINI_API_KEY` と CSP を変えないこと、8 節にログの `type: "oji"`、9 節に `GEMINI_MODEL` と `GEMINI_API_KEY`、11 節に差し替えとビルドの検査、14 節にテーブル3つとマイグレーション 0003）、`docs/poc/2026-11-14-cost-estimate.md`（Gemini の見積もり。S-08）、`docs/staging-checks.md` に F10 の確かめの枠（quickstart の 6・8。結果は空）。
 - [ ] T041 画面の撮影を足す `e2e/screenshots.spec.ts` と `e2e/helpers/f10-screens.ts`（`@f10`。相談する画面は `e2e/helpers/oji.ts` で新しい人としてログインし、上限の画面だけの人で 20 回を使う。contracts/screens.md の 3: 一覧の上のボタン、1問目、おすすめ、上限の知らせ、ログインの案内 × スマホ／パソコン × 日本語／英語）。`pnpm db:reset` の後、`SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10` で撮り、Opus が全部を見て、崩れ・重なり・帰属の隠れ・ナビに隠れた中身・実データの形が無いこと、絵の全身が丸の中に見えることを確かめる。拡大 200%（スマホの幅）でシートの選択肢と閉じるボタンが使えること、長い選択肢（30 字）と長い店名（合成データ）が折り返すことも確かめる。
 - [ ] T042 Opus のサブエージェントに、コードの独立したレビューを頼む（Gemini への要求にユーザーの値が無いこと、答えの照らし合わせ、回数の文と二重送信、持ち主の確かめ、`batch` の原子性、ログと記録の個人の値、キーがブラウザに出ないこと、差し替えが staging と本番に入らないこと、CSP、シートのフォーカスと読み上げ、実データの混入）。指摘を直す（直したことを、この文書の最後に足す）。
 - [ ] T043 全部の検査を流す: `pnpm exec prisma generate`、`node scripts/check-migrations.ts`、`pnpm check:forbidden`、`pnpm typecheck`、`pnpm test`、`pnpm test:scripts`、`CLOUDFLARE_ENV=production pnpm build && node scripts/check-build-artifacts.ts`、`CLOUDFLARE_ENV=staging pnpm build && node scripts/check-build-artifacts.ts`、`pnpm db:reset` と `pnpm build:e2e` と E2E の全部（`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm test:e2e`）と `node scripts/check-build-artifacts.ts --expect-present`。ステージした差分に実データの形（`ChIJ|AIza|@gmail`）が無いこと。T007 の CPU の目安の値を、この文書の最後に書く。Chromium を取れないときは E2E を流さず、T044 に任せる。
 - [ ] T044 （CI）Actions の「CI」を PR のブランチで動かす（`check` と `e2e`）。流したコミットと結果を PR #47 の本文に書く。
-- [ ] T045 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F10 の行、`ROADMAP.md` の F10 の状態）。`specs/010-oji-consult/quickstart.md` の 0〜5 を流し、食い違いがあれば文書か実装を直す。
+- [X] T045 [P] STATUS・ROADMAP を写す（`docs/STATUS.md` の F10 の行、`ROADMAP.md` の F10 の状態）。`specs/010-oji-consult/quickstart.md` の 0〜5 を流し、食い違いがあれば文書か実装を直す。
 - [ ] T046 `/speckit-converge` を Converged まで回す（残りの作業があれば tasks に足して実装する）。
 - [ ] T047 T043 の後に変わったコードがあれば、T043 の検査をもう一度流す（関門2の前の最後の確かめ）。
-- [ ] T048 [P] 差分台帳 `docs/deviations.md` の A-005 を、実装に合わせて見直す（2つの口の URL、3問の固定、記録の3つのテーブル、相談は JavaScript が要る機能であること〈spec の Assumptions〉）。
+- [X] T048 [P] 差分台帳 `docs/deviations.md` の A-005 を、実装に合わせて見直す（2つの口の URL、3問の固定、記録の3つのテーブル、相談は JavaScript が要る機能であること〈spec の Assumptions〉）。
 - [ ] T049 下書きの PR #47 の本文に、関門2で Nao が見るもの（撮影、`oji.*` の日英の文言、規約とプライバシーポリシーの追記の文案、口調の文書の場所）をまとめる。
 - [ ] T050 （Nao）関門2: 下書きの PR で、画面の撮影と、`oji.*` の文言と規約の文案を見て承認し、PR を Ready にしてマージする。
 

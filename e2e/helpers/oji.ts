@@ -207,3 +207,19 @@ export function countOjiRequests(page: Page): () => number {
   });
   return () => count;
 }
+
+/** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
+export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+  return page.evaluate(
+    async ({ path, body }) => {
+      const response = await fetch(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+    },
+    { path, body },
+  );
+}

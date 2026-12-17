@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.10（2026-12-15） | **状態**: F9 の実装（US1〜US4・US6）と突き合わせ済み（F1〜F8 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9）など、マージの後に staging で確かめるものが残っている
+**版**: 0.11（2026-12-17） | **状態**: F10 の実装（US1〜US4）と突き合わせ済み（F1〜F9 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9、F10 の本物の Gemini・おすすめの要求の CPU・費用は `specs/010-oji-consult/quickstart.md` の 6・8）など、マージの後に staging で確かめるものが残っている
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -127,6 +127,8 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | — | POST | `/auth/session` | ログインの口（入口の口。ID トークンを受けて D1 にセッションを作る。FR-020）。POST 以外は 404 | F3 |
 | — | GET | `/__/auth/*` | Google ログインの中継（GET・HEAD だけ。ほかは 405。Firebase の設定が無い環境は 404） | F3 |
 | — | POST | `/__e2e/login` | テスト用ログイン。E2E のビルドだけ（ほかのビルドには経路が無く、404） | F3 |
+| — | POST | `/oji/consultations` | 西成おぢに相談を始める（A-005）。画面を持たない経路（loader はいつも 404）で、POST だけ（ほかの方法は、ログインの確かめより前に 404）。ログインが要る（未ログインは 401 の JSON で、Gemini を呼ばない）。本文は JSON（`requestId`〈UUID〉・`locale`。1,024 バイトまで）。回数の上限（1人1日20回・サイト全体1日500回。日本時間の日）に当たれば 429。応答はどれも JSON で `Cache-Control: no-store` | F10 |
+| — | POST | `/oji/answers` | 相談の答え（A-005）。作りは上と同じ。本文は `consultationId`・`turn`（1〜3）・`choice`（選択肢の番号）だけ。相談の番号は本文で受け、URL に載せない（8 節）。持ち主はセッションのユーザーだけで決め、ほかの人の相談は 404。選んだ答えは、サーバーが記録した選択肢と照らし合わせ、合わなければ Gemini を呼ばずに 400。1・2問目の後は次の質問、3問目の後はおすすめ（1〜3店とその人の旅程表） | F10 |
 | — | — | そのほか | 404 のエラーページ | F1 |
 
 **F5 の経路の作り**（`specs/005-plans/contracts/http.md`・`research.md` の R-01・R-03・R-05・R-06）:
@@ -145,7 +147,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - フラッシュの種類とキー: お気に入りの解除の見つからない（R09）と店の追加の失敗（R17）は `danger`。店の追加で旅程表を選んでいないときだけ、新しいキー `izakaya_plans_plan_required`（`alert`。欄の下に出し、ヘッダーの下には出さない）。名前の 422（R22）は知らせを付けず、本文に `reason` を足した。
 - `clientAction` が返す `{ ok: false, error: "network" | "server" }` はブラウザの中の値で、サーバーの応答ではない。404・403（CSRF）・409・400・500 の応答とログの行は変えていない。
 
-細かい根拠は `specs/001-foundation/contracts/routes.md`（F3 の経路は `specs/003-auth-mypage/contracts/http.md`、F4 は `specs/004-izakaya/contracts/http.md`、F5 は `specs/005-plans/contracts/http.md`、F7 の変更は `specs/007-error-notices/contracts/http.md`）。各機能で作ったら、その機能の PR でこのテーブルを直す。
+細かい根拠は `specs/001-foundation/contracts/routes.md`（F3 の経路は `specs/003-auth-mypage/contracts/http.md`、F4 は `specs/004-izakaya/contracts/http.md`、F5 は `specs/005-plans/contracts/http.md`、F7 の変更は `specs/007-error-notices/contracts/http.md`、F10 の相談の口は `specs/010-oji-consult/contracts/http.md`。応答の状態の一覧は同じ文書の 1）。各機能で作ったら、その機能の PR でこのテーブルを直す。
 
 ## 5. レイアウトとテーマ
 
@@ -233,6 +235,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | `form-action` | `'self' https://docs.google.com` | 問い合わせフォームの送り先 |
 | `frame-ancestors` | `'self'` | `X-Frame-Options: SAMEORIGIN` と同じ意味 |
 
+- **F10 で CSP は変えていない**（FR-027）。Gemini はサーバー（Worker）からだけ呼び、ブラウザは自サイトの相談の口（`/oji/*`。`connect-src 'self'`）にだけ送る。おぢの絵は自サイトの静的ファイル（`public/images/oji.png`。`img-src 'self'`）。`test/csp-entry.test.tsx`・`test/security-headers.test.ts` は直さずに通り、シートを使う E2E でも違反の報告は0件（`e2e/fixtures.ts`）。
 - GA4 の広告の機能（Google シグナルなど）の通信先（`*.g.doubleclick.net`、`google.co.jp` などの国別のドメイン、`pagead2.googlesyndication.com`）は入れていない。使うなら足す（Nao が決める）。
 - **テスト**: 単体（`test/security-headers.test.ts`・`test/csp-entry.test.tsx`・`test/handler.test.ts`）。E2E は、すべてのテストで `securitypolicyviolation` を集めて0件を確かめ（`e2e/fixtures.ts`）、`e2e/headers.spec.ts` で値と nonce、`e2e/csp.spec.ts` で入り込んだ HTML のスクリプト（`onerror` などの属性と、HTML として読み込まれた nonce の無い `<script>`）が止まることを確かめる。`'strict-dynamic'` は、DOM の関数（`createElement` など）で足したスクリプトは通す（Maps JS・gtag.js のため。CSP の仕様どおり）ので、E2E もそれを止まる例にしない。E2E は Maps・Firebase が偽物で、外への通信も止めるので、本物の Google の通信先は staging（Maps・ログイン）と本番（GA）で確かめる。
 
@@ -263,6 +266,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - サーバーだけが使う秘密は、Workers の secret（手元は git が無視する `.dev.vars`）か GitHub の environment の secret に置く。`VITE_` で始まる変数とリポジトリに入れない。
 - 秘密ではない設定は `wrangler.jsonc` の `vars`（9 節）。Firebase の Web 設定は秘密ではなく、`vars` に置く。
 - ブラウザ用の Maps API キーは、ブラウザに渡るので秘密ではないが、リポジトリに書かず Workers の secret（`MAPS_BROWSER_KEY`）に置き、サーバーが HTML に入れる（2026-12-05 の決定。セキュリティレビューの勧め。`VITE_` で始まる変数は使わない）。リファラーと API の種類の制限で守る。費用の守りは、日次クォータと予算のアラート（2026-12-05 の決定。`docs/STATUS.md` の決定の記録と T11。2026-11-14 の「日次の上限は設けない」を改めたもの）: 日次クォータは、Google Cloud のコンソールで、Maps JavaScript API の地図の読み込みと Places UI Kit にだけ付け、サーバー用の Places API (New) には付けない。値は Nao が決めて設定する（T11。2026-12-12 に設定済み。値は差分台帳の C-003）。予算のアラートは必須（金額は Nao が決める。通知するだけで課金を止めないので、日次クォータと組み合わせる）。日次クォータに達したときは、写真の部品が表示されず、代替の画像に替わる見込み（費用の見積もりの 5 章の想定。部品が表示できないときの作りは 5 節）で、ページは止めない（憲法 IV）。写真の部品は画面に入ったカードごとに1件と数えるので、一覧を全店1ページのまま最後までスクロールすると1回で全店分（staging で 155 件）になり、日次クォータにすぐ届く。F8 で一覧を段階表示にし、最後までスクロールしても出しているカードの数（最初は10件、押すごとに +10）までにした（5 節。C-025。費用の見積もりは `docs/poc/2026-11-14-cost-estimate.md` と F4 の R-18・F8 の R-09）。制限の中身は、HTTP リファラーを staging と本番のホストだけに、API を Maps JavaScript API と Places UI Kit だけに（Google Cloud のコンソールで Nao が付ける。`specs/004-izakaya/quickstart.md` の 7）。Maps の設定を読むのは `app/lib/google/maps-config.server.ts` の1か所で、一覧・詳細・マイページの loader だけがブラウザに渡す（root の loader には入れない）。キーが無い環境では、写真の部品が代替の画像になり、地図の場所が出ないだけで、ページは動く。Map ID（`MAPS_MAP_ID`）は秘密ではなく、`vars` に置く（9 節）。
+- **Gemini の API キー**（F10。`specs/010-oji-consult/research.md` の S-07、FR-016）は、Workers の secret `GEMINI_API_KEY`（手元は `.dev.vars`。無くてよい）。サーバーだけが使い、ブラウザには渡さない（Maps・Firebase のキーと違い、ブラウザにも HTML にも出さない）。呼び出しは `app/lib/oji/gemini-client.server.ts` の1か所で、ヘッダーは `content-type` と `x-goog-api-key` の2つだけ（Cookie や認証の値を付けない）。Gemini に送るのは、おぢの質問と選択肢・選んだ答え・言語・店の情報（番号・店名・80 字で切った紹介文・タグ）だけで、ユーザーの番号・名前・メール・Google の ID・セッション・位置は送らない（要求の材料の型 `OjiPromptInput` が持てない。R-04）。費用の守りは、Google AI Studio の月の支払いの上限（5ドル。Nao が設定）と、回数の上限（1人1日20回・サイト全体1日500回）。キーが無い環境では呼ばずに「おぢは休み」になる。ビルドの出力の検査が、ブラウザ向けの出力に Gemini の宛先とキーの名前が無いことを確かめる（11 節）。
 - Firebase の Web API キーも同じ扱い（F3。S-03）。ブラウザの SDK に渡るので秘密ではないが、リポジトリに書かず Workers の secret（`FIREBASE_API_KEY`。手元は `.dev.vars`）に置き、root の loader がログインしていない訪問者にだけ返す。`VITE_` で始まる変数は使わない。Google Cloud のコンソールで、このキーに次の制限を付ける（憲法 III）: アプリケーションの制限は HTTP リファラー（その環境のホストだけ）、API の制限は Identity Toolkit API と Token Service API。staging は secret を入れるときに Nao が確かめ（`specs/003-auth-mypage/quickstart.md` の 6）、本番は本番用の Firebase のプロジェクトを作るとき（T26）に付ける。Firebase のプロジェクトの ID と authDomain も秘密ではなく、`vars` に置く（9 節）。authDomain はサーバー（中継先）だけが使い、ブラウザの SDK には自サイトのホストを渡す。
 
 ## 8. ログ（Workers Logs）
@@ -276,6 +280,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - F4 で足したログの項目は無い。お気に入りの登録・解除はログの行を足さない。F4 の経路（一覧・詳細・お気に入り・マイページ）は D1 の失敗を捕まえず、F3 の名前の更新と同じく、React Router の `handleError`（`app/entry.server.tsx`）が出す `type: "error"` の行（名前・メッセージ・スタック）になる。F4 の文は値をすべて `bind` で渡し、文に埋め込まないので、禁止の値はエラーの文に入らない（上の「D1 の失敗」の、メッセージを出さない行は、セッションと入口の口だけ。2026-12-07、T061 のレビューで、ここの書き方を実装に合わせて直した）。現在地の座標は、サーバーに届かないので、どのログにも出ない。
 - F5 も、ログの項目を足さない。旅程表の作成・更新・削除・店の追加・店を外すの D1 の失敗は、捕まえずに投げ、F4 と同じく `handleError` の `type: "error"` の行（500 のエラーページ）になる。文は値をすべて `bind` で渡す。**並べ替え（`PATCH /izakaya_plans/:id/reorder`）だけは、action が D1 の失敗を捕まえ**（画面の中の fetcher の要求で、500 の JSON を返すため）、`buildDetaillessErrorLog` の `type`・`path`・`status`・`name` だけの1行を出す（D1 のエラーの文・旅程表名・並べ替えの本文・クエリは出さない）。旅程表名・説明・X の投稿の本文は、どのログにも出さない。
 - ログインとログアウトは、`type: "auth"` の1行（`app/lib/auth/auth-log.server.ts`）。項目は `event`（`login`・`login_failed`・`logout`）と、`newUser`・`reason`（ID トークンの確かめの失敗のコード、`keys_unavailable`、`no_name`）・`via`（`firebase` か `e2e`）・`hadSession` のうち、その `event` のものだけ。ユーザーやセッションの番号・名前は出さない（項目は1つずつ写す）。`/auth/session` の 500 では `auth` の行を出さず、上の `type: "error"` の行だけ。
+- **西成おぢに相談**（F10。`app/lib/oji/oji-log.server.ts`。research.md R-10）は、相談の口ごとに `type: "oji"` の1行を、要求の1行に加えて出す。項目は `step`（`start`・`answer`）・`result`（`ok`・`limited`・`invalid`・`rejected`・`conflict`・`not_found`・`resting`・`no_izakayas`・`timeout`・`failed`・`server`）・`geminiStatus`（Gemini の応答の状態の番号。呼ばなかった・応答が無かったときは無し）・`ms`（Gemini を待つ時間を含む壁時計）・`inputTokens`・`outputTokens` だけ（項目を1つずつ写す）。ユーザーの番号・相談の番号・本文・質問・選択肢・理由・Gemini の応答の中身は出さない。相談の番号は URL に載せず本文で受けるので、要求の1行の `path` にも残らない。D1 の失敗は、F5 の並べ替えと同じく経路が捕まえ、`buildDetaillessErrorLog` の1行（500 の JSON）。
 - 要求ごとの CPU 時間は、Workers の metrics の画面で見る。
 - 定期の処理のログは、1回に1行の JSON（`type: "scheduled"`・`job: "location-refresh"`）。件数・合否・店の番号と `ms` だけで、座標・店名・place_id・キー・Google の応答の本文・D1 のエラーの文は出さない（14 節。項目は `specs/002-data-migration/contracts/location-refresh.md`）。
 - 期限切れのセッションの削除（F3）も、1回に1行（`job: "session-cleanup"`。項目は `ok`・`deleted`〈消した行の数〉・`ms` だけ。セッションの番号・ハッシュ・ユーザーの番号は出さない。14 節。項目は `specs/003-auth-mypage/contracts/logs-and-jobs.md`）。想定外の例外は `{"type":"scheduled","job":<仕事>,"ok":false}` の1行だけ（エラーの文は出さない）。
@@ -304,6 +309,16 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
   - 3つがそろわない環境（手元・secret を入れる前の staging）では、中継（`/__/auth/*`）と `POST /auth/session` は React Router に渡り 404 になり、ログインのボタンを押すと失敗の知らせが出る。`/logout` は設定が無くても動く。
   - 型: `vars` の2つは `wrangler types` が作る。secret は `workers/env.d.ts` に別の型（`FIREBASE_API_KEY?: string`）として宣言し、読む側で確かめる（F2 の `PLACES_SERVER_KEY` と同じ。生成された `Env` とぶつけない）。
   - `test/node/wrangler-config.test.ts` が、`e2e` の3つが合成の値であることと、どの環境の `vars` にも `AIza` の形の値が無いことを確かめる。
+- Gemini の設定（F10。`specs/010-oji-consult/research.md` の S-07）:
+
+| 名前 | 置き場 | 環境 |
+| --- | --- | --- |
+| `GEMINI_MODEL` | `wrangler.jsonc` の `vars`（秘密ではない。`env` に引き継がれないので4か所に書く） | 最上位・`e2e`・`staging`・`production` のすべてで `gemini-3.5-flash-lite`（F10 の clarify の2回目で Nao が決めた。FR-020a） |
+| `GEMINI_API_KEY` | Workers の secret（手元は `.dev.vars`。7 節） | `staging`（2026-12-16 に Nao が入れた）、`production`（公開の準備〈P7〉のときに Nao が入れる）。`e2e` は差し替えのモジュール（11 節）で、キーを見ない |
+
+  - 型: `GEMINI_MODEL` は `wrangler types` が作る。secret は `workers/env.d.ts` に別の型（`GEMINI_API_KEY?: string`）として宣言し、読む側で確かめる（ほかのキーと同じ）。
+  - キーが無い・空白だけの環境では Gemini を呼ばず、シートは「おぢは休み」（503 `resting`）。ほかの画面は動く。
+  - 回数の上限（1人1日20回・サイト全体1日500回）と質問の数（3）は設定にせず、`app/lib/oji/limits.ts` の定数に置く。日は日本時間で数える（`app/lib/oji/day-jst.ts`）。
 - セッションの期間（30 日・1日1回の延長・期限切れの削除の上限）は設定にせず、`app/lib/auth/session-rules.ts` の定数に置く。
 - `e2e` だけで効くもの（F3）: テスト用ログイン（`POST /__e2e/login`。ビルドの時に `CLOUDFLARE_ENV` が `e2e` のときだけ経路を足し、経路の中でも `APP_ENV` が `e2e` でなければ 404）と、Firebase の SDK の部品の差し替えと、Google の Maps の読み込み口の差し替え（F4。11 節）。staging・本番・手元のビルドには入らない。
 - Maps の設定（F4。S-07。`app/lib/google/maps-config.server.ts` が読む。一覧・詳細・マイページの loader だけが返す）:
@@ -341,6 +356,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 
 - E2E では Google と Firebase への通信を止めるか差し替える。差し替えは e2e の環境だけで効かせる。
 - **Google の差し替え**（F4。`specs/004-izakaya/contracts/google.md`。R-15）: `vite.config.ts` が、E2E のビルドだけ `~/lib/google/maps-loader` を `app/lib/google/maps-loader.e2e.ts` に替える（読み込みの書き方は1つだけ。F3 の Firebase と同じやり方）。偽の読み込み口は、Google に通信せず、偽の `Map`・`AdvancedMarkerElement`・写真の部品の要素を用意し、`window.__e2eGoogle` に数（読み込みの回数・地図を作った回数・立てたピン・作った写真の要素の数）を記録する。F6 では、偽の部品に詳しい版（`gmp-place-details`）と営業時間の子（`gmp-place-opening-hours`）を足した。偽の Compact（箱の印 `e2e-place-photo`）と詳しい版（箱の印 `e2e-place-details`）は、place_id を書いた箱を子の後ろに足し、`gmp-load`（`photo-error` の指示では `gmp-error`）を出す。子の要素は消さない（E2E が部品の直下の子の名前を読む）。箱の文字は、place_id と、部品の直下の子の名前（`gmp-place-` を除いた名前。`gmp-place-details-place-request` は除く）を「・」でつないだもの（撮影で子の組が見える）。`placeElements` は、**作った UI Kit の部品すべて（Compact と詳しい版。課金の件数）**の place_id を作った順に並べたもの、`placeElementKinds` は、部品の種類（`gmp-place-details-compact` か `gmp-place-details`）と place_id の記録（作った順）、`loadLocales` は、読み込み口に渡された言語（呼んだ順。言語の切り替えの E2E が読む）。`localStorage` の `e2e.google` で読み込みの失敗と部品のエラーも再現できる。目印の値 `E2E_FAKE_GOOGLE_MAPS` は、偽の部品と `scripts/check-build-artifacts.ts` の2か所に文字のまま置く。念のため、`e2e/fixtures.ts` の自動のフィクスチャが、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を止めて記録し、テストの終わりに0件であることを確かめる。位置情報は、Playwright の `setGeolocation`・`grantPermissions` と `addInitScript` で差し替える。
+- **Gemini の差し替え**（F10。`specs/010-oji-consult/contracts/gemini.md` の 5）: `vite.config.ts` が、E2E のビルドだけ `~/lib/oji/gemini-client.server` を `app/lib/oji/gemini-client.e2e.server.ts` に替える（読み込みの書き方は1つだけ。Maps・Firebase と同じやり方）。差し替えは外に通信せず、決まった質問とおすすめを返す。失敗・時間切れ・形の崩れた答えは、選んだ答えの文で起こす（共通の部品と文は `e2e/helpers/oji.ts`）。相談する E2E と撮影は、テストごとに一意の合成の `googleSub` の新しい人としてログインする（1人1日20回に当たらないため）。サイト全体の1日500回に当たらないよう、E2E と撮影の前に `pnpm db:reset` する。Vitest では `fetch` を差し替えて、本物の呼び出し口（`gemini-client.server.ts`）の要求の形と、ユーザーの値が入らないことを確かめる。ビルドの出力の検査（`check-build-artifacts.ts`）は、差し替えの目印の値が staging・本番・手元のビルドに無く、E2E のビルドにあること（`--expect-present`）、E2E のビルドのサーバーの出力に Gemini の宛先が無いこと、どのビルドでもブラウザ向けの出力（`client/`）に Gemini の宛先とキーの名前が無いことを確かめる。
 - **テスト用ログイン**（F3。`specs/003-auth-mypage/contracts/test-login.md`）: 本物の Google ログインは E2E で通せないので、ID トークンの確かめだけを飛ばす口を E2E のビルドだけに足す。
   - `POST /__e2e/login`（`app/routes/e2e-login.ts`。処理は `app/lib/auth/test-login.server.ts`）。経路はビルドの時に `CLOUDFLARE_ENV` が `e2e` のときだけ足す。本文の `marker` が目印の値（`E2E_TEST_LOGIN_MARKER`。値は経路・E2E 用の部品・検査の3か所に文字のまま置き、共有のコードに置かない）と違えば 400。ふつうのログインと同じ関数でセッションを作る（`auth` の行の `via` は `e2e`）。
   - ブラウザ側は、`vite.config.ts` が E2E のビルドだけ `firebase-client.ts` を `firebase-client.e2e.ts` に替える。Firebase の SDK を読み込まず、`localStorage` の `e2e.login`（Playwright の `page.addInitScript` が入れる。道具は `e2e/helpers/login.ts`）の指示で結果を返す。ボタン・二重押し・`login.pending`・戻り先・移動・知らせは、本物と同じ流れ（`login-flow.client.ts`）を通る。
@@ -411,7 +427,7 @@ F3 で作って確かめた（`specs/003-auth-mypage/`。比較と理由は rese
 
 ## 14. データ（D1）
 
-F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は research.md の S-xx・R-xx）。F3 で `sessions` を足した（`specs/003-auth-mypage/`）。F4 はテーブルもマイグレーションも足さず、読み書きを足した（`specs/004-izakaya/`。下の「居酒屋の読み書き」）。F5 も同じで、テーブル・列・マイグレーションを足さず、`plans`・`plan_items` の読み書きを足した（`specs/005-plans/`。下の「旅程表の読み書き」。R-02）。テーブルと列の正は `prisma/schema.prisma` と `migrations/`、列ごとの根拠は `specs/002-data-migration/data-model.md` と `specs/003-auth-mypage/data-model.md`。F5 の文の正は `specs/005-plans/data-model.md` の 3。
+F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は research.md の S-xx・R-xx）。F3 で `sessions` を足した（`specs/003-auth-mypage/`）。F4 はテーブルもマイグレーションも足さず、読み書きを足した（`specs/004-izakaya/`。下の「居酒屋の読み書き」）。F5 も同じで、テーブル・列・マイグレーションを足さず、`plans`・`plan_items` の読み書きを足した（`specs/005-plans/`。下の「旅程表の読み書き」。R-02）。テーブルと列の正は `prisma/schema.prisma` と `migrations/`、列ごとの根拠は `specs/002-data-migration/data-model.md` と `specs/003-auth-mypage/data-model.md`。F5 の文の正は `specs/005-plans/data-model.md` の 3。F10 で、相談の記録の3つのテーブルを足した（`migrations/0003_oji_consult.sql`。`specs/010-oji-consult/data-model.md`。下の「おぢの相談の記録を見る」）。
 
 ### テーブルと参照
 
@@ -423,6 +439,9 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | `sessions` | ログインのセッション（F3。`0002_sessions.sql`）。主キーは `id_hash`（セッション ID の SHA-256 の16進、64 文字。セッション ID そのものは持たない）、`user_id`（`users` への参照）、`created_at`、`expires_at`（最後に使ってから 30 日）。`user_id` と `expires_at` に索引。AUTOINCREMENT の番号は持たない |
 | `plans`・`plan_items` | 旅程表と、旅程表の店（並び順〈`position`。一意にしない〉。同じ店を2回入れてよい〈D-014。一意の制約は無い〉）。F5 が書く |
 | `favorites` | お気に入り（ユーザーと店の組は一意）。F4 が書く |
+| `oji_consultations` | 西成おぢに相談の1回ごとの記録（F10。`0003_oji_consult.sql`）。`user_id`（`users` への参照）・`request_id`（ブラウザが作る UUID。ユーザーとの組は一意で、二重送信を見分ける）・言語・状態（`in_progress`・`recommended`・`limited`・`rejected`・`failed`）・回数に数えたか（`counted`）・日本時間の日（`day_jst`）・Gemini を呼んだ回数とトークンの数・作成と更新の日時。`(user_id, day_jst)` と `day_jst` に索引（回数の上限の文が使う） |
+| `oji_consultation_turns` | 相談の質問ごとの行（F10）。相談への参照・問の番号（1〜3。相談との組は一意）・あいさつ（1問目だけ）・質問・選択肢（JSON の文字列）・選んだ答えの番号・作成と答えた日時。答えは選択肢の番号だけで、自由に書いた文は入らない |
+| `oji_recommendations` | 相談ですすめた店（F10）。相談への参照・店への参照（`izakayas`）・並び（1〜3。相談との組は一意）・理由。F10 が書くのは、ここまでの3つだけ |
 | `db_meta` | DB の印（`dataset` が `migration`〈取り込み〉か `synthetic`〈合成データ〉）。相手の印のある DB には書かない |
 
 - 参照はすべて `ON DELETE NO ACTION ON UPDATE NO ACTION`。連鎖削除（`onDelete: Cascade`）は使わない（D1 では外部キーの強制を止められず、テーブルの作り直しで子の行が消えるため）。消すときは、子から親の順に1つの `batch()` で消す。
@@ -470,6 +489,8 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 
 - 相談の記録（`oji_consultations`・`oji_consultation_turns`・`oji_recommendations`）は、乱用やおかしなおすすめを後から調べるための証跡。利用者に見せる画面と、管理の画面は作らない。Nao が必要なときに D1 で直接見る（FR-023）。
 - 記録にメール・Google の ID・緯度経度・IP・セッション ID・Cookie は入らない（FR-022。`test/db/oji-records.test.ts` で確かめる）。見た結果（質問・答え・理由の文）を PR・Issue・リポジトリの記録に写さない。
+- 書く文はどれも、文の中にその人の進行中の相談の条件（`user_id` と `status = 'in_progress'`）を持つ。おすすめの記録と相談の終わりは1つの `batch()` で書く（`app/lib/oji/consultations.server.ts`。data-model.md の 3）。回数の上限は、その日の数を数える条件を持つ1本の `INSERT … SELECT` の文で守る（R-03。data-model.md の 3）。
+- 記録を決めた期間で消す定期の処理は作らない（FR-023。目的が無くなったら消す。目的と期間はプライバシーポリシーに書く）。
 - 直近の相談の結果を見る文（quickstart.md の 8。本番は `--env production`）:
 
   ```sh
@@ -549,3 +570,4 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | 0.8 | 2026-12-12 | F8 の実装（US1〜US4）と突き合わせた。居酒屋一覧を最初の10件で始め、「次の10件を表示」で10件ずつ足す段階表示にした（C-025）。2 節（`izakaya-list-more.ts`・`izakaya-list-more.tsx` と、`izakaya-search.ts`・`analytics-location.ts` に足した関数）、3 節（「次の10件を表示」は `defaultShouldRevalidate: false` の `navigate` で、root と一覧の loader を呼ばない。経路の `shouldRevalidate` は変えていない）、4 節（R05 の `shown`。読み方・10件に戻る移動と残す移動）、5 節（一覧の段階表示〈件数の文とボタン・カードの `id` と `scroll-margin-top`・押した後のフォーカス〉、写真の部品は出しているカードの数まで、地図のピンは `shown` によらず条件に合う全店で、押しても立て直さない）、7 節（費用の守りを、2026-12-05 の決定〈Maps JavaScript API の地図の読み込みと Places UI Kit にだけ日次クォータ。値は Nao。予算のアラートは必須〉に合わせた。2026-11-14 の「日次の上限は設けない」が残っていた）、10 節（page_view は計測に送る URL が変わったときだけ送る。canonical と og:url から `shown` を除く）、11 節（E2E の範囲に一覧の段階表示）を直した。テーブルとマイグレーションは足していない。差分台帳は v0.20 |
 | 0.9 | 2026-12-13 | F7 の実装（US1〜US5）と突き合わせた。5 節（知らせの2つの場所〈ヘッダーの下と画面の下の帯〉と欄の下の理由・残りの文字数・色の種類・送信中のボタンの `aria-disabled`）、6 節（辞書のキーの名前の付け方と、キーで引くキーの確かめ）、7 節（お気に入りと名前で、本文を読んでからログインを確かめる順と 401）、11 節（通信とサーバーの失敗の E2E: `setOffline` と経路の先読みの待ち方）、13 節（ログインの失敗の分け方と、要ログインの誘導の理由 `session_expired`）、14 節（`ActionFailure` と `runServerAction`・読み直しを止める決まり・店の追加の分け方）。2〜4 節も合わせた: 2 節（F7 のファイルと、`client-flash.tsx` の `ActionNoticeProvider`）、3 節（失敗の値の後に loader を呼び直さない決まり）、4 節（R08・R09・R12・R15〜R19・R22 の応答、F5 の経路の作りの 422〈JavaScript があるときは今の画面の欄の下〉と並べ替えの `clientAction`、「F7 で変えた応答」） |
 | 0.10 | 2026-12-15 | F9 の実装（US1〜US4・US6）と突き合わせた。5 節（見た目の値と部品の決まりの正を `docs/design.md` にした。暗い配色だけ〈`:root` の1組、`color-scheme: dark` と `theme-color`、`dark:` を使わない〉、書体〈見出しは RocknRoll One〉、ナビ〈`BottomNav` の2つの描き方、`navItems`、`--nav-offset`、入力中に隠す〉、ヘッダーはサイト名と JP/EN だけでログアウトはマイページへ、ログインの入口は Google のログインを始めるのが `/login` のボタンだけ、ログインの画面の紹介のスライド、トップの入口のカードは写真を使わない、写真の部品を暗い側に固める、地図の `colorScheme: "DARK"` と Map ID のダーク用のスタイル、画面の下の帯の `bottom` と `scroll-padding-bottom` に `--nav-offset`）、2 節（`bottom-nav.tsx`・`login-intro.tsx`・`nav-items.ts`、root の下のナビ）、4 節（R32 のログアウトのボタンはマイページ）、11 節（画面の撮影はスマホとパソコンの幅 × 日本語と英語）、13 節（ログインの流れはログインの画面のボタンから）を直した。テーブルとマイグレーションは足していない |
+| 0.11 | 2026-12-17 | F10 の実装（US1〜US4）と突き合わせた。4 節（相談の2つの口 `POST /oji/consultations`・`POST /oji/answers`）、7 節（`GEMINI_API_KEY` はサーバーだけが持つこと、Gemini に送る値と送らない値、CSP を変えていないこと）、8 節（ログの `type: "oji"` の1行）、9 節（`GEMINI_MODEL` と `GEMINI_API_KEY`、キーが無いときの「おぢは休み」、回数の上限の定数）、11 節（Gemini の差し替えと、ビルドの出力の検査の Gemini の項目）、14 節（相談の記録の3つのテーブルとマイグレーション 0003、書く文の持ち主の条件、消す処理を作らないこと。記録の見方の欄は Phase 7 で足したもの）を足した |

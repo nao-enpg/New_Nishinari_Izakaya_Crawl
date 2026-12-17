@@ -2,17 +2,23 @@
 // contracts/screens.md の 1・2、tasks.md T021）。US2（おすすめから詳細と旅程表へ。FR-009〜FR-011、contracts/http.md の 4、tasks.md T027）と、
 // US3（一時的なやりとり。FR-012・FR-013、data-model.md の 5、tasks.md T030）と、US4（守り。FR-014・FR-015・FR-019、
 // contracts/http.md の 1、contracts/screens.md の 2、data-model.md の 6、tasks.md T032）も、ここに足す。
+// 最後に、画面の確かめ（SC-007、contracts/screens.md の 3、tasks.md T038）: スマホとパソコンの幅 × 日本語と英語の4つで、ボタンが下のナビ・
+// 「次の10件を表示」・Google の帰属（写真の部品と地図）・旅程表の並べ替えのボタンを隠さないこと、シートの中の色のコントラスト（axe）、ボタンのフォーカスの輪（F9）。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替えの Gemini（app/lib/oji/gemini-client.e2e.server.ts。外に通信しない）だけを使う
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - Gemini を呼ぶのはサーバーなので、ブラウザの要求の差し替えでは止められない。本物を呼ばないことはビルドの検査（scripts/check-build-artifacts.ts の
 //   --expect-present）で守り、ここでは、ブラウザから generativelanguage.googleapis.com への要求が無いことだけを確かめる
 // - 店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む。差し替えは、載せている店のうち番号の小さい2店（1・2）をすすめる
+import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS } from "./helpers/action-notice";
 import { createPlan } from "./helpers/error-notices";
+import { openF4State, waitForAnimations } from "./helpers/f4-screens";
+import { openF5State } from "./helpers/f5-screens";
+import { openF8State } from "./helpers/f8-screens";
 import { loginPageButton, mainNav, navMypageLink, NAV_TEXTS, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import {
   chooseOjiAnswer,
@@ -26,6 +32,7 @@ import {
   ojiRetryAtText,
   ojiSheet,
   openOjiSheet,
+  postOji,
   readOjiRecommendations,
   recordOjiStartRequests,
   type OjiCloseWay,
@@ -320,7 +327,8 @@ function expectDistinctRequestIds(ids: string[], count: number): void {
   expect(new Set(ids).size).toBe(count);
 }
 
-/** シートを開いている間、後ろの画面は読み上げから外れて押せない。画面の部品のクリックの出来事だけを送る（リンクの移動は React Router が受ける） */
+/** シートを開いている間、後ろの画面は読み上げから外れて押せない（<header> も aria-hidden になり、役割では探せないので要素で探す）。
+ *  画面の部品のクリックの出来事だけを送る（リンクの移動は React Router が受ける） */
 async function clickBehindSheet(link: Locator): Promise<void> {
   await link.dispatchEvent("click", { button: 0 });
 }
@@ -419,7 +427,7 @@ test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
     await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
 
-    const plansLink = page.getByRole("banner").getByRole("link", { name: "旅程表", exact: true, includeHidden: true });
+    const plansLink = page.locator("header").getByRole("link", { name: "旅程表", exact: true, includeHidden: true });
     await clickBehindSheet(plansLink);
     await expect(page).toHaveURL((url) => url.pathname === "/plans" && url.searchParams.get("locale") === "ja");
     await expect(ojiSheet(page, "ja")).toHaveCount(0);
@@ -435,7 +443,7 @@ test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
     await loginAsNewPerson(page, testInfo, "ja", "/izakayas");
     const sheet = await consultUntilRecommended(page, "ja");
 
-    const enLink = page.getByRole("banner").getByRole("link", { name: "EN", exact: true, includeHidden: true });
+    const enLink = page.locator("header").getByRole("link", { name: "EN", exact: true, includeHidden: true });
     await clickBehindSheet(enLink);
     await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("locale") === "en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -469,22 +477,6 @@ async function expectLoginGuide(sheet: Locator, locale: Locale, returnTo: string
   await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true })).toHaveCount(0);
   return link;
-}
-
-/** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
-async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
-  return page.evaluate(
-    async ({ path, body }) => {
-      const response = await fetch(path, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      return { status: response.status, json: (await response.json()) as Record<string, unknown> };
-    },
-    { path, body },
-  );
 }
 
 test.describe("ログインしていない人（US4、FR-014）", () => {
@@ -623,3 +615,208 @@ test.describe("選択肢に無い答え（US4 の場面 4、FR-017a）", () => {
     expect(after).toEqual({ status: 409, json: { ok: false, error: "conflict" } });
   });
 });
+
+// ---- 画面の確かめ（SC-007、contracts/screens.md の 3、tasks.md T038） ------------------------------------------------
+// - 4つの組（スマホ 390×844・パソコン 1280×800 × 日本語・英語）で流す。F9 から暗い配色だけなので、配色では分けない（open の既定のまま）
+// - ボタンは右下に固定なので、スクロールの途中では、どの内容もいつかはボタンの下を通る。確かめるのは「内容を画面のまんなかへ動かせば、
+//   ボタンに隠れない」こと: 対象の下の端を画面のまんなかへスクロールし（ページの終わりではそれ以上動かないので、最後の内容はそこで測る）、
+//   ボタンの矩形と重ならないことを見る。下のナビはどちらも固定なので、そのまま比べる
+// - Google の帰属は、写真の部品（Places UI Kit）と地図の下の端に出る。偽の Google の帰属の要素は大きさが無いので、写真の枠と地図の箱の
+//   下の端の帯（ATTRIBUTION_STRIP）を帰属の場所として比べる（本物の帰属は staging で見る。quickstart.md の 8）
+// - 色のコントラストは、シートを開いた状態で、シート（dialog）の中を axe の color-contrast で見る（e2e/contrast.spec.ts の作りに倣う。
+//   シートの外は後ろを暗くした幕の下で、読む対象ではない）。ボタン自体は絵と読み上げ用の名前だけで、見える文字が無い
+// - フォーカスの輪は、F9 の2色の輪（シアン〈--ring〉の 2px の outline と、地の色〈--background〉の 2px の隙間の box-shadow。e2e/top.spec.ts と同じ測り方）
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+const SC007_DEVICES = [
+  { name: "phone", viewport: { width: 390, height: 844 } },
+  { name: "desktop", viewport: { width: 1280, height: 800 } },
+] as const;
+
+/** 帰属が出る、写真の枠と地図の箱の下の端の帯の高さ（px） */
+const ATTRIBUTION_STRIP = 24;
+
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+function describeRect(rect: Rect): string {
+  return `x=${Math.round(rect.x)} y=${Math.round(rect.y)} w=${Math.round(rect.width)} h=${Math.round(rect.height)}`;
+}
+
+/** ボタンの矩形（画面の中に全部が入っていることも確かめる） */
+async function ojiButtonRect(page: Page, locale: Locale): Promise<Rect> {
+  const button = ojiButton(page, locale);
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box).not.toBeNull();
+  const viewport = page.viewportSize()!;
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+  return box!;
+}
+
+/** 要素の下の端を画面のまんなかへスクロールする（ページの終わりでは止まる）。動きは待たずに置く */
+async function scrollBottomToMiddle(page: Page, target: Locator): Promise<void> {
+  await target.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    window.scrollBy({ top: rect.bottom - window.innerHeight / 2, behavior: "instant" });
+  });
+  await waitForAnimations(page);
+}
+
+/**
+ * 対象のそれぞれを画面のまんなかへ動かし、測る部分（strip なら下の端の帯、無ければ全体）がボタンと重ならないことを確かめる。
+ * 測る部分が画面に入っていることも確かめる（スクロールの後に画面の外なら、確かめにならないため）
+ */
+async function expectNotHiddenByOji(page: Page, locale: Locale, targets: Locator, what: string, options: { strip?: number } = {}): Promise<void> {
+  const count = await targets.count();
+  expect(count, `${what} が無い`).toBeGreaterThan(0);
+  const viewport = page.viewportSize()!;
+  for (let i = 0; i < count; i++) {
+    const target = targets.nth(i);
+    await scrollBottomToMiddle(page, target);
+    const box = await target.boundingBox();
+    expect(box, `${what} ${i}`).not.toBeNull();
+    const part: Rect =
+      options.strip === undefined
+        ? box!
+        : { x: box!.x, y: box!.y + box!.height - Math.min(options.strip, box!.height), width: box!.width, height: Math.min(options.strip, box!.height) };
+    expect(part.y + part.height, `${what} ${i} が画面の下の外`).toBeLessThanOrEqual(viewport.height);
+    expect(part.y, `${what} ${i} が画面の上の外`).toBeGreaterThanOrEqual(0);
+    const button = await ojiButtonRect(page, locale);
+    expect(overlaps(part, button), `${what} ${i}（${describeRect(part)}）がボタン（${describeRect(button)}）と重なる`).toBe(false);
+  }
+}
+
+/** 下のナビとボタンが重ならない（どちらも固定。ページの先頭と終わりで見る） */
+async function expectNavNotHidden(page: Page, locale: Locale): Promise<void> {
+  for (const top of [0, Number.MAX_SAFE_INTEGER]) {
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), top);
+    await waitForAnimations(page);
+    const nav = await mainNav(page, locale).boundingBox();
+    expect(nav).not.toBeNull();
+    const button = await ojiButtonRect(page, locale);
+    expect(overlaps(nav!, button), `ナビ（${describeRect(nav!)}）がボタン（${describeRect(button)}）と重なる`).toBe(false);
+  }
+}
+
+/** 写真の枠（Places UI Kit の部品の場所）。帰属は枠の下の端に出る。操作（リンク・ボタン）は、見えているものだけを数える（:visible） */
+const photoFrames = (page: Page) => page.getByRole("main").getByTestId("place-photo");
+
+/** シート（dialog）の中の色のコントラストの違反が 0（e2e/contrast.spec.ts の expectNoContrastViolations と同じ形。範囲をシートに絞る） */
+async function expectNoSheetContrastViolations(page: Page): Promise<void> {
+  await waitForAnimations(page);
+  const results = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(["color-contrast"]).analyze();
+  const summary = results.violations.flatMap((violation) => violation.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? ""}`));
+  expect(summary).toEqual([]);
+}
+
+for (const device of SC007_DEVICES) {
+  for (const locale of ["ja", "en"] as const) {
+    test.describe(`画面の確かめ（SC-007）: ${device.name} ${locale}`, () => {
+      test.use({ viewport: device.viewport });
+
+      test("居酒屋一覧: ボタンが下のナビ・「次の10件を表示」・写真の部品の帰属を隠さない", async ({ page }) => {
+        await openF8State(page, "more", { locale, colorScheme: "dark" });
+        await expectNavNotHidden(page, locale);
+        await expectNotHiddenByOji(page, locale, page.getByTestId("izakaya-list-more"), "「次の10件を表示」");
+        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
+      });
+
+      test("居酒屋一覧（地図を開いた状態）: ボタンが地図の帰属と写真の部品の帰属を隠さない", async ({ page }, testInfo) => {
+        await openF4State(page, "list-map", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+        await expectNavNotHidden(page, locale);
+        await expectNotHiddenByOji(page, locale, page.getByTestId("map"), "地図の帰属", { strip: ATTRIBUTION_STRIP });
+        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
+      });
+
+      test("旅程表の詳細（持ち主。並べ替え）: ボタンが並べ替えなどの操作と写真の部品の帰属を隠さない", async ({ page }, testInfo) => {
+        await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+        await expectNavNotHidden(page, locale);
+        // 店のカードの中の操作（上へ・下へ・外す）と、カードの外のリンク・ボタン（編集・削除・X の投稿など）
+        const controls = page.getByRole("main").locator("a[href]:visible, button:visible");
+        await expectNotHiddenByOji(page, locale, controls, "旅程表の操作");
+        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
+      });
+
+      test("居酒屋の詳細: ボタンが写真の部品（詳しい版）の帰属と、詳細の操作を隠さない", async ({ page }, testInfo) => {
+        await openF4State(page, "detail", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+        await expectNavNotHidden(page, locale);
+        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
+        await expectNotHiddenByOji(page, locale, page.getByRole("main").locator("a[href]:visible, button:visible"), "詳細の操作");
+      });
+
+      test("シートの中の色のコントラスト（axe）: 1問目・失敗・おすすめ（旅程表の欄つき）・ログインの案内で違反が 0", async ({ page }, testInfo) => {
+        // ログインの案内（未ログイン）
+        await open(page, "/izakayas", { locale });
+        await waitForHydration(page);
+        await ojiButton(page, locale).click();
+        const guide = ojiSheet(page, locale);
+        await expect(guide.getByText(OJI_TEXTS[locale].loginRequired, { exact: true })).toBeVisible();
+        await expectNoSheetContrastViolations(page);
+        await closeOjiSheet(page, guide, "button", locale);
+
+        // 1問目と失敗（新しい人）
+        await loginAsNewPerson(page, testInfo, locale, "/izakayas");
+        const first = await openOjiSheet(page, locale);
+        await expectNoSheetContrastViolations(page);
+        await chooseOjiAnswer(first, OJI_STUB[locale].choices[0][2]!);
+        await expect(first.getByText(OJI_TEXTS[locale].failed, { exact: true })).toBeVisible();
+        await expectNoSheetContrastViolations(page);
+        await closeOjiSheet(page, first, "button", locale);
+
+        // おすすめ（旅程表を選ぶ欄が出るよう、旅程表を1つ作ってから）
+        await createPlan(page, locale, "合成のおぢの確かめの旅程表");
+        await open(page, "/izakayas", { locale });
+        await waitForHydration(page);
+        await consultUntilRecommended(page, locale);
+        await expectNoSheetContrastViolations(page);
+      });
+
+      test("ボタンのフォーカスの輪が、F9 の2色の輪", async ({ page }) => {
+        await open(page, "/", { locale });
+        await waitForHydration(page);
+        const button = ojiButton(page, locale);
+        await expect(button).toBeVisible();
+        // Tab でボタンまで進む（ボタンは root の App の最後。ヘッダー・本文・ナビの後）
+        for (let i = 0; i < 80 && !(await button.evaluate((el) => el === document.activeElement)); i++) {
+          await page.keyboard.press("Tab");
+        }
+        await expect(button).toBeFocused();
+        await waitForAnimations(page);
+        const ring = await button.evaluate((el) => {
+          const style = getComputedStyle(el);
+          // 比べる色を、同じ変数を使った要素から読む（ブラウザの色の表し方に合わせるため）
+          const probe = document.createElement("span");
+          document.body.append(probe);
+          probe.style.color = "var(--ring)";
+          const ringColor = getComputedStyle(probe).color;
+          probe.style.color = "var(--background)";
+          const gapColor = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            focusVisible: el.matches(":focus-visible"),
+            style: style.outlineStyle,
+            width: style.outlineWidth,
+            offset: style.outlineOffset,
+            color: style.outlineColor,
+            shadow: style.boxShadow,
+            ringColor,
+            gapColor,
+          };
+        });
+        expect(ring.focusVisible, JSON.stringify(ring)).toBe(true);
+        expect(ring.style, JSON.stringify(ring)).toBe("solid");
+        expect(ring.width, JSON.stringify(ring)).toBe("2px");
+        expect(ring.offset, JSON.stringify(ring)).toBe("2px");
+        expect(ring.color, JSON.stringify(ring)).toBe(ring.ringColor);
+        // 隙間（outline-offset の 2px）を地の色で塗る広がり 2px の box-shadow
+        expect(ring.shadow, JSON.stringify(ring)).toContain(`${ring.gapColor} 0px 0px 0px 2px`);
+      });
+    });
+  }
+}
