@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,4 +32,5 @@
 ## Notes
 
 - 2026-12-19 specify: [NEEDS CLARIFICATION] が3つ残る（Q1 種の無い URL のとき、Q2 検索・タグでの種、Q3 読み直し）。clarify で Nao に聞く。
+- 2026-12-19 clarify: Nao「全部おすすめどおり」で3つとも決まり、spec に写した。全項目が通る。
 - URL のクエリ名（`random`）と canonical・計測の扱いは、憲法 III が spec に求める技術上の要件として書いた（実装の詳細とはしない）。
