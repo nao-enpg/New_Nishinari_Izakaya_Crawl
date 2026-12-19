@@ -117,7 +117,7 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 
 ## Phase 7: マージの後（staging の確認）
 
-- [ ] T031 （Nao）quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く。
+- [X] T031 （Nao）quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く。2026-12-19 に Nao が「確認OK」（Deploy staging の run 50506127379、`9ee3785`）。一覧の CPU の値は未記入。
 
 ## Dependencies & Execution Order
 
