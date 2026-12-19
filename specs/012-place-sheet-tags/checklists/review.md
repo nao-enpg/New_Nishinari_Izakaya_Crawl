@@ -41,18 +41,18 @@
 
 ## 写しと見込み
 
-- [ ] CHK009 `pnpm migrate:places` が写すもの（空の欄だけ・タグは表示順・紹介文はそろえて・ちょうど「なし」は写さない）と写さないもの（書いた欄・`なし`・移行データが無いとき・新しい店の行）が書かれているか？ [Completeness, Spec §FR-013〜FR-015]
-  - 根拠: contracts/places-table.md の 3、research.md の R-08・S-04。
-- [ ] CHK010 欄を空にすると移行データの値に戻ってしまうことが、Edge Cases と Nao の手順（README・quickstart）に書かれ、`--check` の見込みで気づけることが決まっているか？ [Coverage, Spec §Edge Cases, FR-018]
-  - 根拠: spec の Edge Cases、quickstart の 4・5、plan の「Nao に知らせること」。
-- [ ] CHK011 `--check` の見込みの数の中身、出さない場合（テーブルが無い・DB の印が `migration` でない）、終了コードが場合ごとに書かれ、P7 の本番の最初の `--check` を壊さないことが分かるか？ [Clarity, Spec §FR-018, SC-005]
-  - 根拠: contracts/migrate-import.md の 3、research.md の S-03・R-06。
+- [ ] CHK009 `pnpm migrate:places` が写すとき（列ごとに、旧番号の行の欄がすべて空のときの最初の1回・タグは表示順・紹介文はそろえて）と写さないとき（列に書いた欄か `なし` が1つでもある・名前に `、` がある店と同じ名前のタグがある店・紹介文がちょうど「なし」・移行データが無い・新しい店の行）が書かれているか？ [Completeness, Spec §FR-013〜FR-015]
+  - 根拠: contracts/places-table.md の 3、research.md の R-08・S-04・S-07。
+- [ ] CHK010 写した後はテーブルが正で、空の欄は「変えない」の意味だけになり、写し直すのは列の欄を全部空にしたときだけであることが、Edge Cases と Nao の手順（README・quickstart）で同じ言い方で書かれているか？ [Consistency, Spec §Edge Cases, FR-013]
+  - 根拠: spec の Edge Cases、quickstart の 4、data-model.md の 6、plan の「Nao に知らせること」。
+- [ ] CHK011 見込みの中身（変わる数・足す組と外す組・変わる行の番号）、タグと紹介文だけで取り込み全体の合否を言わないこと、出さない場合（テーブルが無い・DB の印が `migration` でない）、終了コード、`--places` の当てる前にも出ることが場合ごとに書かれ、P7 の本番の最初の `--check` を壊さないことが分かるか？ [Clarity, Spec §FR-017・FR-018, SC-005]
+  - 根拠: contracts/migrate-import.md の 2・3、research.md の S-03・R-06。
 
 ## Data Integrity on D1（データの完全性）
 
 - [ ] CHK012 足す書き込み（タグ・組・紹介文）が今の1つのまとまりに入り、どこで止まっても足したタグも残らないことと、そのテストが決まっているか？ [Coverage, Spec §FR-021]
   - 根拠: data-model.md の 4、research.md の R-03・R-12、plan の Constitution Check の II。
-- [ ] CHK013 同じ入力で2回流して変わらないこと、旧番号の行の欄が全部空なら F12 の前と同じ結果になること、`--data --places` の突き合わせでテーブルで変えた組を不一致にしないことが、測れる形で書かれているか？ [Measurability, Spec §FR-019・FR-021・FR-022, SC-001・SC-004]
+- [ ] CHK013 同じ入力で2回流して変わらないこと、旧番号の行の欄が全部空で `tags.csv` の名前が無ければ作る文が F12 の前と文字どおり同じ（保存した基準と比べる）になること、`--data --places` の突き合わせでタグの集まりが移行データと違う店の組だけを不一致にしないことが、測れる形で書かれているか？ [Measurability, Spec §FR-019・FR-021・FR-022, SC-001・SC-004]
   - 根拠: research.md の R-03・R-04・R-05、contracts/migrate-import.md の 6・7。
 
 ## Security & Privacy（安全とプライバシー）
@@ -67,5 +67,9 @@
 
 ## 関門1の選択と、Nao の作業
 
-- [ ] CHK016 決まっていない点（S-01〜S-06）が、それぞれおすすめと比べた案と一緒に書かれ、足したタグをおぢの題材に効かせるのは Nao の作業であること（`oji-topics.md`）が書かれているか？ [Assumption, Spec §Assumptions, FR-024]
-  - 根拠: plan の Selections for Gate 1 と「Nao に知らせること」、research.md の S-01〜S-06、quickstart の 5。
+- [ ] CHK016 決まっていない点（S-01〜S-08）が、それぞれおすすめと比べた案と一緒に書かれ、足したタグをおぢの題材に効かせるのは Nao の作業であること（`oji-topics.md`）が書かれているか？ [Assumption, Spec §Assumptions, FR-024]
+  - 根拠: plan の Selections for Gate 1 と「Nao に知らせること」、research.md の S-01〜S-08、quickstart の 5。
+- [ ] CHK017 P6 の移行のリハーサルと P7 との関係（`dataset.json` を消す前に最初の写しを流す順、消した後は `pnpm migrate:local` で作り直すこと、`--data` だけで外した組が戻ること、リハーサルの結果が F12 の道具を含むのはマージの後に行ったときだけなこと）が、README・リハーサルの手順書・STATUS を直すタスクと一緒に書かれているか？ [Coverage, Spec §Edge Cases・Assumptions, FR-024]
+  - 根拠: spec の Edge Cases と Assumptions、plan の「Nao に知らせること」、research.md の R-13、tasks の T038・T039。
+- [ ] CHK018 Excel が値を変えたとき（先頭の `=`・`+`・`-`・`@`、日付に見える文字）や、F12 の前に欄に書いていたときに、書く前に行の番号で気づける手順になっていて、旧番号の行と新しい店の行の `なし` の違い、タグを消す・名前を変える前に `tags.csv` から消すことも、Nao の読む文書に書かれるか？ [Clarity, Spec §Edge Cases, FR-018・FR-024]
+  - 根拠: spec の Edge Cases、contracts/places-table.md の 1・2、quickstart の 4・5、research.md の S-08・R-13。
