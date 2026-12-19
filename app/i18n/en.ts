@@ -257,6 +257,12 @@ export const en = {
     pick: {
       button: "Oji's pick",
     },
+    others: {
+      button: "Show me others",
+      round_heading: "More picks ({n})",
+      exhausted: "Oji has no more shops to suggest.",
+      failed: "Oji couldn't find more shops. Your earlier picks are still here.",
+    },
     sheet: {
       title: "Ask Nishinari Oji",
       close: "Close",

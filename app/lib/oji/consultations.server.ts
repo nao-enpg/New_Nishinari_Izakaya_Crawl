@@ -274,29 +274,38 @@ type PlanOptionRow = { id: number; name: string | null };
  * `batch()` の1回（3文）で読む。紹介文は切らずに返す（80 字で切るのは prompt.server.ts）
  */
 export async function readRecommendSources(db: Db, userId: number): Promise<OjiRecommendSources> {
-  const [shopResult, tagResult, planResult] = await db.batch([
+  const [shopResult, tagResult, planResult] = await db.batch([...listedShopStatements(db), ownPlanOptionsStatement(db, userId)]);
+  return {
+    izakayas: listedShopsFrom(shopResult!, tagResult!),
+    plans: (planResult!.results as PlanOptionRow[]).map((row) => ({ id: row.id, name: row.name })),
+  };
+}
+
+/** 載せている店と、そのタグの名前を読む2文（readRecommendSources と readOthersSources で同じ並び） */
+function listedShopStatements(db: Db): [D1PreparedStatement, D1PreparedStatement] {
+  return [
     db.prepare(`SELECT id, name, description FROM izakayas WHERE ${LISTED} ORDER BY sort_order, id`),
     db.prepare(
       `SELECT it.izakaya_id, t.name FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id JOIN izakayas i ON i.id = it.izakaya_id ` +
         `WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY t.sort_order, t.id`,
     ),
-    ownPlanOptionsStatement(db, userId),
-  ]);
+  ];
+}
+
+/** listedShopStatements の結果を、載せている店の形にする（紹介文の NULL は空の文字。タグは表示順の名前） */
+function listedShopsFrom(shopResult: D1Result, tagResult: D1Result): OjiRecommendSources["izakayas"] {
   const tagsByShop = new Map<number, string[]>();
-  for (const row of tagResult!.results as TagRow[]) {
+  for (const row of tagResult.results as TagRow[]) {
     const list = tagsByShop.get(row.izakaya_id);
     if (list) list.push(row.name);
     else tagsByShop.set(row.izakaya_id, [row.name]);
   }
-  return {
-    izakayas: (shopResult!.results as ShopRow[]).map((row) => ({
-      id: row.id,
-      name: row.name,
-      description: row.description ?? "",
-      tags: tagsByShop.get(row.id) ?? [],
-    })),
-    plans: (planResult!.results as PlanOptionRow[]).map((row) => ({ id: row.id, name: row.name })),
-  };
+  return (shopResult.results as ShopRow[]).map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description ?? "",
+    tags: tagsByShop.get(row.id) ?? [],
+  }));
 }
 
 /**
@@ -452,6 +461,66 @@ export async function claimOthersRound(
     .bind(args.consultationId, args.userId, args.round, toDbDateTime(args.now))
     .run();
   return (result.meta.changes ?? 0) > 0;
+}
+
+/** 「ほかの店も」の材料（F11 の data-model.md の 3.4。その人の相談・やりとり・すすめた店・載せている店） */
+export type OjiOthersSources = {
+  status: OjiStatus;
+  kind: OjiKind;
+  locale: "ja" | "en";
+  /** 相談の始めに選んだ値（記録のまま。読むのは parseVariety）。F10 の相談は null */
+  varietyJson: string | null;
+  /** 「ほかの店も」を使った回数（0〜2） */
+  othersCount: number;
+  /** やりとり（問の順。きまぐれの相談は1問目だけで、答えは空） */
+  turns: { turnNo: number; question: string; choices: string[]; answerIndex: number | null }[];
+  /** その相談ですでにすすめた店の番号（最初のおすすめ・きまぐれ・「ほかの店も」の全部。位置の順） */
+  recommendedIds: number[];
+  /** 載せている店（readRecommendSources と同じ形と並び。すすめた店を除くのは呼ぶ側） */
+  izakayas: OjiRecommendSources["izakayas"];
+};
+
+/**
+ * 「ほかの店も」の材料を読む（F11 の data-model.md の 3.4）。その人の相談（状態・種類・言語・選んだ値・使った回数）、やりとり、
+ * すすめた店の番号、載せている店とタグを、`batch()` の1回（5文）で読む。旅程表は読まない（応答に使わないため）。
+ * どの文も持ち主（user_id）を条件に入れる。相談が無い・ほかの人の相談なら null（呼ぶ側は 404）
+ */
+export async function readOthersSources(db: Db, args: { consultationId: number; userId: number }): Promise<OjiOthersSources | null> {
+  const owned = `SELECT 1 FROM oji_consultations WHERE id = ?1 AND user_id = ?2`;
+  const [consultationResult, turnResult, recommendationResult, shopResult, tagResult] = await db.batch([
+    db
+      .prepare(`SELECT status, kind, locale, variety_json, others_count FROM oji_consultations WHERE id = ?1 AND user_id = ?2`)
+      .bind(args.consultationId, args.userId),
+    db
+      .prepare(
+        `SELECT turn_no, question, choices_json, answer_index FROM oji_consultation_turns ` +
+          `WHERE consultation_id = ?1 AND EXISTS (${owned}) ORDER BY turn_no`,
+      )
+      .bind(args.consultationId, args.userId),
+    db
+      .prepare(`SELECT izakaya_id FROM oji_recommendations WHERE consultation_id = ?1 AND EXISTS (${owned}) ORDER BY position`)
+      .bind(args.consultationId, args.userId),
+    ...listedShopStatements(db),
+  ]);
+  const consultation = (
+    consultationResult!.results as { status: OjiStatus; kind: string; locale: string; variety_json: string | null; others_count: number }[]
+  )[0];
+  if (consultation === undefined) return null;
+  return {
+    status: consultation.status,
+    kind: consultation.kind === "pick" ? "pick" : "normal",
+    locale: consultation.locale === "en" ? "en" : "ja",
+    varietyJson: consultation.variety_json,
+    othersCount: consultation.others_count,
+    turns: (turnResult!.results as { turn_no: number; question: string; choices_json: string; answer_index: number | null }[]).map((row) => ({
+      turnNo: row.turn_no,
+      question: row.question,
+      choices: parseChoices(row.choices_json),
+      answerIndex: row.answer_index,
+    })),
+    recommendedIds: (recommendationResult!.results as { izakaya_id: number }[]).map((row) => row.izakaya_id),
+    izakayas: listedShopsFrom(shopResult!, tagResult!),
+  };
 }
 
 /** 「ほかの店も」で記録した店（RETURNING で返った、本当に記録した店だけ） */

@@ -29,11 +29,21 @@
 //   おすすめでは前置きの上に出す。null なら出さない。Gemini が作った文なので、文字としてだけ出す（React が逃がす）。
 //   質問では、フォーカスを移す囲み（data-oji-question）の先頭に置く（読み上げは反応、「3問中n問目」、質問の順）。
 //   おすすめでは、見出し（フォーカスの移り先）のすぐ後に置く。出るときの動きは motion-safe のときだけで、motion-reduce で止める
-// - おすすめの状態は、回ごとの並び（rounds）にした（data-model.md の 5）。今は最初の回だけ。「ほかの店も」の回（見出し・none・exhausted の文）は US6 で足す
+// - おすすめの状態は、回ごとの並び（rounds）にした（data-model.md の 5）。「ほかの店も」の回（見出し・none・exhausted の文）は US6 で足した
 // F11 US5（specs/011-oji-variety の contracts/screens.md、contracts/http.md の 3、data-model.md の 5、research.md R-10・R-15、FR-019、tasks.md T036）:
 // - 「おぢのきまぐれ」（辞書 oji.pick.button）: 1問目の画面にだけ、選択肢の欄の後ろに、選択肢と見た目を分けた副のボタン（docs/design.md の
 //   outline。高さ 44px）で置く。押すとすぐ考え中（step は pick。待つ間の一言は束から選ぶ）にして押せなくし、POST /oji/pick を呼ぶ。
 //   200 はおすすめの状態にし（ojiPickStateFrom。反応は無し、店は1回分）、見出しへフォーカスを移す。失敗は答える口と同じ知らせ（ojiFailureState）
+// F11 US6（specs/011-oji-variety の contracts/screens.md、contracts/http.md の 4・5、data-model.md の 5、research.md R-15、FR-020、tasks.md T039）:
+// - 「ほかの店も」（辞書 oji.others.button）: おすすめの最後の回の下に置く。othersLeft が 0 のときと、最後の回が exhausted のときは出さない。
+//   押すと送っている間（othersLoading）にしてボタンを押せなくし、待つ間の一言（束から選ぶ）をボタンの下の role="status" に出して、
+//   POST /oji/others を呼ぶ（round は 3 − othersLeft。ojiNextOthersRound）。シート全体は考え中にしない（前のおすすめを残す）
+// - 応答（ojiOthersStateFrom）: 200 は回を足す（recommended は見出し〈oji.others.round_heading。{n} は回の並びの番号〉・前置き・店のカード、
+//   none はおぢの前置きの文だけ、exhausted は辞書の決まった文〈oji.others.exhausted〉）。失敗は、前のおすすめを残したまま、その下に
+//   role="alert" で辞書の文（oji.others.failed。理由に関わらず同じ文）を出す。残りの回数は、本文の othersLeft があればそれに合わせ
+//   （409 も同じ）、時間切れ・通信の失敗で応答が無いときは回を1つ使ったものとして1減らす。401 はログインの案内
+// - フォーカス: 回が増えたら、新しい回の見出し（none・exhausted ならその文の囲み。tabIndex={-1}）へ移す。失敗では移さない（role="alert" で読み上げる）。
+//   おすすめの見出しへ移すのは、出たとき（相談が替わったとき）だけ（「ほかの店も」の描き直しで見出しへ戻さない）
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
@@ -198,14 +208,21 @@ export function ojiNextStateFrom(body: unknown, previous: QuestionState, choice:
   return null;
 }
 
+/** 応答のおすすめの店（形の合うものだけ。番号・店名・理由のほかは捨てる） */
+function shopsOf(izakayas: unknown[]): { id: number; name: string; reason: string }[] {
+  return izakayas
+    .filter(
+      (shop): shop is { id: number; name: string; reason: string } =>
+        isRecord(shop) && typeof shop.id === "number" && typeof shop.name === "string" && typeof shop.reason === "string",
+    )
+    .map(({ id, name, reason }) => ({ id, name, reason }));
+}
+
 /** おすすめの応答（kind が recommended の本文）を、1回分のおすすめの状態にする。店が無い・形が違えば null */
 function recommendedStateFrom(body: Record<string, unknown>, consultationId: number, reaction: string | null): RecommendedState | null {
   const { intro, izakayas, plans } = body;
   if (typeof intro !== "string" || !Array.isArray(izakayas) || !Array.isArray(plans)) return null;
-  const shops = izakayas.filter(
-    (shop): shop is { id: number; name: string; reason: string } =>
-      isRecord(shop) && typeof shop.id === "number" && typeof shop.name === "string" && typeof shop.reason === "string",
-  );
+  const shops = shopsOf(izakayas);
   const planOptions = plans.filter(
     (plan): plan is { id: number; name: string | null } => isRecord(plan) && typeof plan.id === "number" && (typeof plan.name === "string" || plan.name === null),
   );
@@ -214,7 +231,7 @@ function recommendedStateFrom(body: Record<string, unknown>, consultationId: num
     kind: "recommended",
     consultationId,
     reaction,
-    rounds: [{ kind: "recommended", intro, izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })) }],
+    rounds: [{ kind: "recommended", intro, izakayas: shops }],
     plans: planOptions.map(({ id, name }) => ({ id, name })),
     othersLeft: othersLeftOf(body.othersLeft),
     othersLoading: false,
@@ -229,6 +246,49 @@ function recommendedStateFrom(body: Record<string, unknown>, consultationId: num
 export function ojiPickStateFrom(body: unknown, previous: QuestionState): RecommendedState | null {
   if (!isRecord(body) || body.ok !== true || body.kind !== "recommended") return null;
   return recommendedStateFrom(body, previous.consultationId, null);
+}
+
+/** 「ほかの店も」で次に送る回（3 − othersLeft。contracts/http.md の 4）。残りが無ければ null */
+export function ojiNextOthersRound(state: RecommendedState): 1 | 2 | null {
+  const round = OJI_OTHERS_MAX + 1 - state.othersLeft;
+  return round === 1 || round === 2 ? round : null;
+}
+
+/** 「ほかの店も」を送り始めた状態（送っている間にし、前の失敗を消す。回と店はそのまま） */
+export function ojiOthersLoadingState(state: RecommendedState): RecommendedState {
+  return { ...state, othersLoading: true, othersError: null };
+}
+
+/** 「ほかの店も」の成功の応答を、足す1回分にする。形が違えば null（店の無い recommended も null） */
+function othersRoundFrom(body: Record<string, unknown>): OjiRecommendRound | null {
+  if (body.kind === "exhausted") return { kind: "exhausted" };
+  if (typeof body.intro !== "string") return null;
+  if (body.kind === "none") return { kind: "none", intro: body.intro };
+  if (body.kind !== "recommended" || !Array.isArray(body.izakayas)) return null;
+  const shops = shopsOf(body.izakayas);
+  return shops.length === 0 ? null : { kind: "recommended", intro: body.intro, izakayas: shops };
+}
+
+/**
+ * 「ほかの店も」の応答を、おすすめの状態にする（F11 US6。contracts/http.md の 4・5、data-model.md の 5）。前のおすすめはいつも残す。
+ * - 401 → login_required
+ * - 200（recommended・none・exhausted）→ 回を足し、残りの回数を応答の othersLeft にする
+ * - ほかの応答（409 を含む）・形の違う 200 → 失敗の知らせ（othersError）。残りの回数は、本文に othersLeft があればそれに合わせ、無ければ変えない
+ * - 応答が無い（時間切れ・通信の失敗）→ 失敗の知らせ。回を1つ使ったものとして othersLeft を1減らす（送り直しが 409 になるのを避ける）
+ */
+export function ojiOthersStateFrom(result: OjiPostResult, previous: RecommendedState): RecommendedState | { kind: "login_required" } {
+  if (result.kind === "response" && result.status === 401) return { kind: "login_required" };
+  const settled: RecommendedState = { ...previous, othersLoading: false, othersError: null };
+  if (result.kind === "network") return { ...settled, othersLeft: Math.max(0, previous.othersLeft - 1), othersError: "network" };
+  const body = isRecord(result.body) ? result.body : null;
+  if (result.status === 200 && body !== null && body.ok === true) {
+    const round = othersRoundFrom(body);
+    if (round !== null) return { ...settled, rounds: [...previous.rounds, round], othersLeft: othersLeftOf(body.othersLeft) };
+  }
+  const failure = ojiFailureState(result);
+  const reason = result.status !== 200 && failure.kind === "error" ? failure.reason : "failed";
+  const left = body !== null && body.othersLeft !== undefined ? othersLeftOf(body.othersLeft) : previous.othersLeft;
+  return { ...settled, othersLeft: left, othersError: reason };
 }
 
 /**
@@ -267,6 +327,8 @@ function useOjiConsultation(open: boolean, random: () => number) {
   const sending = useRef(false);
   // 次に出る質問・おすすめへフォーカスを移すか（選択肢・「もう一度相談する」を押した後だけ。開いたときの1問目では移さない）
   const [moveFocus, setMoveFocus] = useState(false);
+  // 「ほかの店も」を送っている間の、待つ間の一言の番号（F11 US6。押すたびに選ぶ）
+  const [othersPhrase, setOthersPhrase] = useState(0);
 
   const start = useCallback(async () => {
     session.current = beginOjiSession(session.current);
@@ -326,6 +388,24 @@ function useOjiConsultation(open: boolean, random: () => number) {
     setState(next ?? ojiFailureState(result));
   }, [random]);
 
+  /**
+   * 「ほかの店も」（F11 US6。おすすめの後に、すすめた店を除いた店を出してもらう。回数に数えない）。シート全体は考え中にせず、
+   * 前のおすすめを残したまま送っている間にする。待つ間の一言は、ボタンの下に出す番号を選び直す
+   */
+  const others = useCallback(async (previous: RecommendedState) => {
+    const round = ojiNextOthersRound(previous);
+    if (sending.current || previous.othersLoading || round === null) return;
+    const { generation } = session.current;
+    sending.current = true;
+    const loadingState = ojiOthersLoadingState(previous);
+    setOthersPhrase(thinkingPhraseIndex(random));
+    setState(loadingState);
+    const result = await postJson("/oji/others", { consultationId: previous.consultationId, round });
+    if (session.current.generation !== generation) return;
+    sending.current = false;
+    setState(ojiOthersStateFrom(result, loadingState));
+  }, [random]);
+
   /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
   const retry = useCallback(() => {
     if (sending.current) return;
@@ -333,7 +413,7 @@ function useOjiConsultation(open: boolean, random: () => number) {
     void start();
   }, [start]);
 
-  return { state, answer, pick, retry, moveFocus };
+  return { state, answer, pick, others, retry, moveFocus, othersPhrase };
 }
 
 /**
@@ -353,7 +433,7 @@ export function OjiSheet({
   random?: () => number;
 }) {
   const t = useT();
-  const { state, answer, pick, retry, moveFocus } = useOjiConsultation(open, random);
+  const { state, answer, pick, others, retry, moveFocus, othersPhrase } = useOjiConsultation(open, random);
   const loading = state.kind === "loading";
 
   return (
@@ -385,7 +465,16 @@ export function OjiSheet({
           />
         )}
         {state.kind === "recommended" && (
-          <OjiRecommendedView state={state} t={t} autoFocus={moveFocus} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
+          <OjiRecommendedView
+            state={state}
+            t={t}
+            autoFocus={moveFocus}
+            onShowDetail={onClose}
+            onRetry={retry}
+            retryDisabled={loading || state.othersLoading}
+            onOthers={() => void others(state)}
+            othersPhrase={othersPhrase}
+          />
         )}
         {state.kind === "error" && <OjiErrorView state={state} t={t} onRetry={retry} retryDisabled={loading} />}
         {state.kind === "login_required" && <OjiLoginRequiredView t={t} />}
@@ -400,9 +489,13 @@ export function OjiSheet({
  * 1つ選ぶ。random は 0 以上 1 未満を返す関数（ふだんは Math.random。テストでは固定する）。1 が返っても束の外には出さない
  */
 export function ojiLoadingState(step: "start" | "answer" | "pick", random: () => number = Math.random): OjiSheetState {
+  return { kind: "loading", step, phrase: thinkingPhraseIndex(random) };
+}
+
+/** 待つ間の一言の番号を選ぶ（束の外には出さない。考え中と「ほかの店も」の送っている間で使う） */
+function thinkingPhraseIndex(random: () => number): number {
   const count = messages.ja.oji.sheet.thinkingPhrases.length;
-  const phrase = Math.min(count - 1, Math.max(0, Math.floor(random() * count)));
-  return { kind: "loading", step, phrase };
+  return Math.min(count - 1, Math.max(0, Math.floor(random() * count)));
 }
 
 /** 考え中の知らせ（いつも置き、考え中のときだけ選んだ一言を入れる。読み上げは role="status"。F10・F11 US4） */
@@ -517,7 +610,11 @@ export function OjiQuestionView({
  * - 旅程表が無い（plans が空）ときは、欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内
  * - 最後に「もう一度相談する」（FR-013、US3。tasks.md T031）。フォームに結ばないふつうのボタンで、押すと onRetry で新しい相談を始める。
  *   送っている間（retryDisabled）は押せない
- * - autoFocus のときは、出たときに見出し（tabIndex={-1}）へフォーカスを移す（3問目の選択肢が消えるため）
+ * - autoFocus のときは、出たときに見出し（tabIndex={-1}）へフォーカスを移す（3問目の選択肢が消えるため）。相談が替わったときだけ移す
+ *   （「ほかの店も」の描き直しで見出しへ戻さない）
+ * - F11 US6: 最初の回の後ろに「ほかの店も」の回を、出た順に縦に並べる（見出し・前置き・店のカード、none は前置きだけ、exhausted は辞書の文）。
+ *   その下に失敗の知らせ（role="alert"）、「ほかの店も」のボタン（onOthers）と待つ間の一言（role="status"。othersPhrase は束の番号）。
+ *   回が増えたら、新しい回の見出し（none・exhausted ならその文の囲み）へフォーカスを移す
  */
 export function OjiRecommendedView({
   state,
@@ -526,6 +623,8 @@ export function OjiRecommendedView({
   onShowDetail,
   onRetry,
   retryDisabled = false,
+  onOthers,
+  othersPhrase = 0,
 }: {
   state: RecommendedState;
   t: Messages;
@@ -533,15 +632,32 @@ export function OjiRecommendedView({
   onShowDetail?: () => void;
   onRetry?: () => void;
   retryDisabled?: boolean;
+  /** 「ほかの店も」を押したとき（F11 US6） */
+  onOthers?: () => void;
+  /** 「ほかの店も」を送っている間の、待つ間の一言の番号（辞書 oji.sheet.thinkingPhrases。F11 US6） */
+  othersPhrase?: number;
 }) {
   const idPrefix = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (autoFocus) headingRef.current?.focus();
-  }, [autoFocus, state]);
+  }, [autoFocus, state.consultationId]);
+  // 回が増えたら（「ほかの店も」の応答）、新しい回の見出しか文の囲みへ移す。出たときは移さない（上の見出しへ移すため）
+  const lastRoundRef = useRef<HTMLElement | null>(null);
+  const setLastRound = useCallback((node: HTMLElement | null) => {
+    lastRoundRef.current = node;
+  }, []);
+  const roundCount = state.rounds.length;
+  const shownRounds = useRef(roundCount);
+  useEffect(() => {
+    if (roundCount > shownRounds.current) lastRoundRef.current?.focus();
+    shownRounds.current = roundCount;
+  }, [roundCount]);
   const formId = `${idPrefix}-add-to-plan`;
   const hasPlans = state.plans.length > 0;
-  const first = state.rounds[0];
+  const [first, ...otherRounds] = state.rounds;
+  const showOthers = state.othersLeft > 0 && state.rounds.at(-1)?.kind !== "exhausted";
+  const failure = FLASH_STYLES.danger;
   return (
     <section className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
       <h3 ref={headingRef} id={`${idPrefix}-heading`} tabIndex={-1} className="rounded-md text-lg">
@@ -563,7 +679,52 @@ export function OjiRecommendedView({
       {first?.kind === "recommended" && (
         <OjiShopCards shops={first.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} />
       )}
-      {/* 「ほかの店も」の回（rounds の2つ目から。見出し・none・exhausted の文と一緒に US6 で出す） */}
+      {/* 「ほかの店も」の回（出た順。最後の回だけにフォーカスの移り先の ref を付ける） */}
+      {otherRounds.map((round, index) => {
+        const n = index + 1;
+        const ref = n === otherRounds.length ? setLastRound : undefined;
+        switch (round.kind) {
+          case "recommended":
+            return (
+              <div key={n} className="flex flex-col gap-3 pt-2">
+                <h3 ref={ref} tabIndex={-1} className="rounded-md text-lg">
+                  {fillMessage(t.oji.others.round_heading, { n })}
+                </h3>
+                <p>{round.intro}</p>
+                <OjiShopCards shops={round.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} />
+              </div>
+            );
+          case "none":
+            return (
+              <p key={n} ref={ref} tabIndex={-1} className="rounded-md pt-2">
+                {round.intro}
+              </p>
+            );
+          case "exhausted":
+            return (
+              <p key={n} ref={ref} tabIndex={-1} className="rounded-md pt-2">
+                {t.oji.others.exhausted}
+              </p>
+            );
+        }
+      })}
+      {/* 「ほかの店も」の失敗（前のおすすめは残したまま、その下に） */}
+      {state.othersError !== null && (
+        <div role="alert" className={cn("flex items-start gap-2 rounded-lg border px-4 py-3 text-sm", failure.className)}>
+          <failure.Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>{t.oji.others.failed}</p>
+        </div>
+      )}
+      {showOthers && (
+        <>
+          <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={state.othersLoading} onClick={onOthers}>
+            {t.oji.others.button}
+          </Button>
+          <p role="status" className={cn("text-sm text-muted-foreground", !state.othersLoading && "sr-only")}>
+            {state.othersLoading ? (t.oji.sheet.thinkingPhrases[othersPhrase] ?? t.oji.sheet.thinkingPhrases[0]) : ""}
+          </p>
+        </>
+      )}
       <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={retryDisabled} onClick={onRetry}>
         {t.oji.sheet.retry}
       </Button>

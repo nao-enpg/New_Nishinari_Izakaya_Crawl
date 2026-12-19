@@ -1,20 +1,22 @@
 // 西成おぢの質問と答えに変化を持たせる（specs/011-oji-variety の spec.md の US1・US2、FR-002〜FR-005・FR-009〜FR-012、data-model.md の 6、
-// contracts/http.md の 1・2・3、contracts/screens.md、tasks.md T024・T029a・T036a）。
+// contracts/http.md の 1・2・3・4、contracts/screens.md、tasks.md T024・T029a・T036a・T039a）。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替え（外に通信しない）だけを使う
 //   - 相談の始めに選ぶもの: app/lib/oji/variety.e2e.server.ts の決まった組（題材は oji-topics.md の先頭から3つ。1問目は選択肢5個・
 //     おまかせ無し、2問目は3個・おまかせ有り、3問目は4個・おまかせ無し）
 //   - Gemini: app/lib/oji/gemini-client.e2e.server.ts（題材を渡されたら、質問の文に題材の名前を入れる。選択肢は渡された数。
 //     2問目・3問目とおすすめに反応の一言を付け、直前の答えが「反応を崩す」なら反応だけ検査に合わない答えにする〈画面には出ない〉。
-//     きまぐれ〈mode: pick〉は、渡された店のうち番号の最も小さい1店と、理由の1つ目）
+//     きまぐれ〈mode: pick〉は、渡された店のうち番号の最も小さい1店と、理由の1つ目。ほかの店も〈mode: others〉は、すすめた店を除いた一覧の
+//     うち番号の小さい2店で、3問目の答えが「ほかは無し」なら 0 店〈none〉）
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - 題材の名前は app/lib/oji/oji-topics.md の「題材」の列の値（記録に残る名前。文書の先頭の3つが変わったら、ここを合わせる）
 import type { Locator, Page } from "@playwright/test";
 
-import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
+import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { createPlan } from "./helpers/error-notices";
 import {
   chooseOjiAnswer,
+  consultUntilRecommended,
   expectOjiQuestion,
   loginAsNewPerson,
   OJI_STUB,
@@ -278,7 +280,9 @@ test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめて�
     expect((picked.json.izakayas as { id: number }[]).map((shop) => shop.id)).toEqual([1]);
 
     expect(await postOji(page, "/oji/pick", { consultationId })).toEqual({ status: 409, json: { ok: false, error: "conflict" } });
-    expect(await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: choiceCount })).toEqual({
+    // 本文の choice は 0〜4 まで（parseAnswerBody）。選択肢が5つのときは 4 も選択肢の中なので、本文が通る中で一番大きい番号を送る
+    // （選択肢が4つ以下なら選択肢に無い番号。どちらでも、きまぐれにした相談は 409 で、rejected にしない。書き換えた番号そのものは経路のテストが確かめる）
+    expect(await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: Math.min(choiceCount, 4) })).toEqual({
       status: 409,
       json: { ok: false, error: "conflict" },
     });
@@ -293,6 +297,133 @@ test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめて�
     const anonymousPage = await anonymous.newPage();
     await open(anonymousPage, "/", { locale: "ja" });
     expect(await postOji(anonymousPage, "/oji/pick", { consultationId })).toEqual({ status: 401, json: { ok: false, error: "unauthenticated" } });
+    await anonymous.close();
+  });
+});
+
+// ---- US6: ほかの店も（FR-020・FR-021、S-01、contracts/http.md の 4、contracts/screens.md、tasks.md T039a） ----------------------------
+
+/** 載せている店（番号の小さい順。差し替えの Gemini は、渡された店のうち番号の小さい店を選ぶ） */
+const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
+  .map((e) => e.izakayaId)
+  .sort((a, b) => a - b);
+
+/** シートの「ほかの店も」のボタン */
+const othersButton = (sheet: Locator, locale: Locale) => sheet.getByRole("button", { name: OJI_TEXTS[locale].others, exact: true });
+
+/** 「ほかの店も」の n 回目の見出し */
+const othersHeading = (sheet: Locator, locale: Locale, n: number) => sheet.getByRole("heading", { name: OJI_TEXTS[locale].othersHeading(n), exact: true });
+
+/** 差し替えの Gemini の理由（店の並びの順に reasons を使う） */
+const stubShops = (locale: Locale, ids: number[]) => ids.map((id, index) => ({ name: nameOf(id), reason: OJI_STUB[locale].reasons[index]! }));
+
+test.describe("おすすめの後に、ほかの店も見せてもらう（US6、FR-020・FR-021）", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: ふつうの相談で2回押すと、前のおすすめを残したまま、すすめた店を除いた店が回の見出しの下に足される。2回でボタンが消える`, async ({ page }, testInfo) => {
+      await loginAsNewPerson(page, testInfo, locale);
+      const sheet = await consultUntilRecommended(page, locale);
+      const first = stubShops(locale, LISTED_IDS.slice(0, 2));
+      expect(await readOjiRecommendations(sheet)).toEqual(first);
+
+      // 1回目: 見出しへフォーカスが移り、続きの2店が出る
+      await othersButton(sheet, locale).click();
+      await expect(othersHeading(sheet, locale, 1)).toBeVisible();
+      await expect(othersHeading(sheet, locale, 1)).toBeFocused();
+      await expect(sheet.getByText(OJI_STUB[locale].othersIntro, { exact: true })).toHaveCount(1);
+      const second = stubShops(locale, LISTED_IDS.slice(2, 4));
+      expect(await readOjiRecommendations(sheet)).toEqual([...first, ...second]);
+
+      // 2回目: さらに続きの2店。ボタンは消え、最初のおすすめと1回目は残る
+      await othersButton(sheet, locale).click();
+      await expect(othersHeading(sheet, locale, 2)).toBeVisible();
+      await expect(othersHeading(sheet, locale, 2)).toBeFocused();
+      expect(await readOjiRecommendations(sheet)).toEqual([...first, ...second, ...stubShops(locale, LISTED_IDS.slice(4, 6))]);
+      await expect(othersButton(sheet, locale)).toHaveCount(0);
+      await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
+      await expect(othersHeading(sheet, locale, 1)).toBeVisible();
+      // 「もう一度相談する」は残る
+      await expect(sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true })).toBeVisible();
+    });
+  }
+
+  test("ja: きまぐれの後の「ほかの店も」は1店ずつ（まだすすめていない店）。2回でボタンが消える", async ({ page }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    const sheet = await openOjiSheet(page, locale);
+    await pickFromFirstQuestion(sheet, locale);
+    expect(await readOjiRecommendations(sheet)).toEqual([{ name: nameOf(LISTED_IDS[0]!), reason: OJI_STUB[locale].reasons[0] }]);
+
+    await othersButton(sheet, locale).click();
+    await expect(othersHeading(sheet, locale, 1)).toBeFocused();
+    expect(await readOjiRecommendations(sheet)).toEqual(stubShops(locale, [LISTED_IDS[0]!]).concat(stubShops(locale, [LISTED_IDS[1]!])));
+
+    await othersButton(sheet, locale).click();
+    await expect(othersHeading(sheet, locale, 2)).toBeFocused();
+    expect((await readOjiRecommendations(sheet)).map((shop) => shop.name)).toEqual(LISTED_IDS.slice(0, 3).map(nameOf));
+    await expect(othersButton(sheet, locale)).toHaveCount(0);
+  });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: 合う店が無い（0 店）なら、おぢの前置きの文だけが出て、前のおすすめは残る。ボタンはまだ出る`, async ({ page }, testInfo) => {
+      await loginAsNewPerson(page, testInfo, locale);
+      const sheet = await openOjiSheet(page, locale);
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[0][0]!);
+      await expectOjiQuestion(sheet, 2);
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[1][0]!);
+      await expectOjiQuestion(sheet, 3);
+      await chooseOjiAnswer(sheet, OJI_STUB[locale].noOthers);
+      await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
+      const first = stubShops(locale, LISTED_IDS.slice(0, 2));
+
+      await othersButton(sheet, locale).click();
+      const none = sheet.getByText(OJI_STUB[locale].othersIntro, { exact: true });
+      await expect(none).toBeVisible();
+      await expect(none).toBeFocused();
+      await expect(othersHeading(sheet, locale, 1)).toHaveCount(0);
+      expect(await readOjiRecommendations(sheet)).toEqual(first);
+      await expect(othersButton(sheet, locale)).toBeVisible();
+      await expect(sheet.getByText(OJI_TEXTS[locale].othersFailed, { exact: true })).toHaveCount(0);
+    });
+  }
+
+  test("口: 3回目は 400、使った回の送り直しは 409（othersLeft つき）。未ログインは 401、ほかの人の相談は 404", async ({ page, browser, baseURL }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    const start = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
+    expect(start.status).toBe(200);
+    const consultationId = start.json.consultationId as number;
+    expect((await postOji(page, "/oji/pick", { consultationId })).status).toBe(200);
+
+    // ほかの人（別の端末で、別の新しい人としてログイン）からは 404
+    const other = await browser.newContext({ baseURL: baseURL! });
+    await other.route(
+      (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+      (route) => route.abort("blockedbyclient"),
+    );
+    const otherPage = await other.newPage();
+    await loginAsNewPerson(otherPage, testInfo, "ja");
+    expect(await postOji(otherPage, "/oji/others", { consultationId, round: 1 })).toEqual({ status: 404, json: { ok: false, error: "not_found" } });
+    await other.close();
+
+    // 前の回を飛ばした回は 409
+    expect(await postOji(page, "/oji/others", { consultationId, round: 2 })).toEqual({ status: 409, json: { ok: false, error: "conflict", othersLeft: 2 } });
+    const round1 = await postOji(page, "/oji/others", { consultationId, round: 1 });
+    expect(round1.status).toBe(200);
+    expect(round1.json).toMatchObject({ ok: true, kind: "recommended", round: 1, othersLeft: 1 });
+    expect((round1.json.izakayas as { id: number }[]).map((shop) => shop.id)).toEqual([LISTED_IDS[1]]);
+    expect(await postOji(page, "/oji/others", { consultationId, round: 1 })).toEqual({ status: 409, json: { ok: false, error: "conflict", othersLeft: 1 } });
+    expect((await postOji(page, "/oji/others", { consultationId, round: 2 })).json).toMatchObject({ ok: true, kind: "recommended", round: 2, othersLeft: 0 });
+    expect(await postOji(page, "/oji/others", { consultationId, round: 3 })).toEqual({ status: 400, json: { ok: false, error: "invalid" } });
+    expect(await postOji(page, "/oji/others", { consultationId, round: 2 })).toEqual({ status: 409, json: { ok: false, error: "conflict", othersLeft: 0 } });
+
+    // 未ログイン（ログインしていない別の端末）は 401
+    const anonymous = await browser.newContext({ baseURL: baseURL! });
+    await anonymous.route(
+      (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+      (route) => route.abort("blockedbyclient"),
+    );
+    const anonymousPage = await anonymous.newPage();
+    await open(anonymousPage, "/", { locale: "ja" });
+    expect(await postOji(anonymousPage, "/oji/others", { consultationId, round: 1 })).toEqual({ status: 401, json: { ok: false, error: "unauthenticated" } });
     await anonymous.close();
   });
 });

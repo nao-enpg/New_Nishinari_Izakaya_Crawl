@@ -35,6 +35,11 @@ export const OJI_TEXTS: Record<
     timeout: string;
     /** 1問目の「おぢのきまぐれ」（F11 US5。oji.pick.button。2026-12-17 Nao 承認） */
     pick: string;
+    /** 「ほかの店も」のボタン・回の見出し（{n} は回の番号）・残りの店が無い知らせ・失敗の知らせ（F11 US6。oji.others.*。2026-12-17 Nao 承認） */
+    others: string;
+    othersHeading: (n: number) => string;
+    othersExhausted: string;
+    othersFailed: string;
   }
 > = {
   ja: {
@@ -60,6 +65,10 @@ export const OJI_TEXTS: Record<
     limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日10回までです。",
     timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
     pick: "おぢのきまぐれ",
+    others: "ほかの店も",
+    othersHeading: (n) => `ほかのおすすめ その${n}`,
+    othersExhausted: "おぢがすすめられる店は、もう全部出したヨ。",
+    othersFailed: "ほかの店を探せませんでした。前のおすすめは残っています。",
   },
   en: {
     button: "Ask Nishinari Oji",
@@ -84,6 +93,10 @@ export const OJI_TEXTS: Record<
     limitedUser: "Oji's done for today. You can ask up to 10 times a day.",
     timeout: "Oji took too long to answer. Please ask again.",
     pick: "Oji's pick",
+    others: "Show me others",
+    othersHeading: (n) => `More picks (${n})`,
+    othersExhausted: "Oji has no more shops to suggest.",
+    othersFailed: "Oji couldn't find more shops. Your earlier picks are still here.",
   },
 };
 
@@ -104,6 +117,13 @@ export const OJI_STUB: Record<
     reaction: string;
     /** きまぐれの前置き（F11 US5。店は渡された店のうち番号の最も小さい1店、理由は reasons の1つ目） */
     pickIntro: string;
+    /**
+     * 「ほかの店も」の前置き（F11 US6。ふつうの相談は、渡された店〈すすめた店を除いた一覧〉のうち番号の小さい2店、理由は reasons の順。
+     * 3問目の答えが「ほかは無し」なら 0 店〈none〉で、この前置きだけ。きまぐれの相談は pickIntro で1店）
+     */
+    othersIntro: string;
+    /** 3問目の答えにすると「ほかの店も」が 0 店（none）になる試しの答え */
+    noOthers: string;
   }
 > = {
   ja: {
@@ -117,6 +137,8 @@ export const OJI_STUB: Record<
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
     reaction: "いいネ😎 わかったヨ🍺",
     pickIntro: "今日は、おぢの、きまぐれで、ここにしたヨ😎",
+    othersIntro: "ほかにも、このお店が、あるヨ😃",
+    noOthers: "ほかは無し",
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
@@ -129,6 +151,8 @@ export const OJI_STUB: Record<
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
     reaction: "Nice 😎 Got it 🍺",
     pickIntro: "Today it's Oji's whim: this one 😎",
+    othersIntro: "Here are some more 😃",
+    noOthers: "No others",
   },
 };
 
@@ -274,7 +298,7 @@ export function countOjiRequests(page: Page): () => number {
 }
 
 /** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
-export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers" | "/oji/pick", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers" | "/oji/pick" | "/oji/others", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   return page.evaluate(
     async ({ path, body }) => {
       const response = await fetch(path, {

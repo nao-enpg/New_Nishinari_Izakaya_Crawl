@@ -290,6 +290,14 @@ export const ja = {
     pick: {
       button: "おぢのきまぐれ",
     },
+    // ほかの店も（F11 US6。specs/011-oji-variety の contracts/screens.md、research.md R-15、FR-020。2026-12-17 Nao 承認）。おすすめの最後の回の下のボタン、
+    // 「ほかの店も」の回の見出し（`{n}` は回の番号。fillMessage で埋める）、残りの店が無いときの決まった文、失敗の知らせ（前のおすすめは残す）
+    others: {
+      button: "ほかの店も",
+      round_heading: "ほかのおすすめ その{n}",
+      exhausted: "おぢがすすめられる店は、もう全部出したヨ。",
+      failed: "ほかの店を探せませんでした。前のおすすめは残っています。",
+    },
     sheet: {
       title: "西成おぢに相談",
       close: "閉じる",

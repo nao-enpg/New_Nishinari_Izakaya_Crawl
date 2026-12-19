@@ -165,10 +165,11 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで contracts/http.md の 4 の状態の一覧のすべて（recommended・none・exhausted・二重送信・失敗しても回を使う）を確かめ、すすめた店が出ないことをサーバーの側で確かめる（SC-005）。
 
-- [ ] T037 [P] [US6] `test/oji-others-route.test.ts`: contracts/http.md の 4 の状態の一覧のすべて（401 を含む）と確かめの順（`exhausted` は持ち主・状態・回の後）、使い切りは Gemini を呼ばずに 200、0 店は none、失敗しても回を使い状態は recommended のままで本文に `othersLeft`、きまぐれの後は1店ずつ、記録できた店だけを返すこと（FR-020・FR-021、research.md S-01・R-11）
-- [ ] T038 [P] [US6] `test/oji-sheet-others.test.tsx`: 前のおすすめを残したまま続きに出す、残りの回数、使い切りの知らせ、フォーカスの移り方（contracts/screens.md、data-model.md の 5）
-- [ ] T039a [US6] `e2e/oji-variety.spec.ts` に US6 の E2E（ふつうの相談で2回・使い切り・きまぐれの後の1店・0 店の知らせ）を足し、失敗を確かめる
-- [ ] T039 [US6] `app/routes/oji-others.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.others.*`（T045 の文言）を足して T037・T038・T039a を通す
+- [X] T037 [P] [US6] `test/oji-others-route.test.ts`: contracts/http.md の 4 の状態の一覧のすべて（401 を含む）と確かめの順（`exhausted` は持ち主・状態・回の後）、使い切りは Gemini を呼ばずに 200、0 店は none、失敗しても回を使い状態は recommended のままで本文に `othersLeft`、きまぐれの後は1店ずつ、記録できた店だけを返すこと（FR-020・FR-021、research.md S-01・R-11）
+- [X] T038 [P] [US6] `test/oji-sheet-others.test.tsx`: 前のおすすめを残したまま続きに出す、残りの回数、使い切りの知らせ、フォーカスの移り方（contracts/screens.md、data-model.md の 5）
+- [X] T039a [US6] `e2e/oji-variety.spec.ts` に US6 の E2E（ふつうの相談で2回・使い切り・きまぐれの後の1店・0 店の知らせ）を足し、失敗を確かめる
+- [X] T039 [US6] `app/routes/oji-others.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.others.*`（T045 の文言）を足して T037・T038・T039a を通す
+  - 記録（2026-12-19、実装の作業）: T037（`test/oji-others-route.test.ts` の 48 件）と T038（`test/oji-sheet-others.test.tsx` の 35 件）を先に書き、実装の前に落ちることを確かめた（T037 は `app/routes/oji-others` が無くて読み込みで失敗、T038 は 34 件が `oji.others` と `ojiOthersLoadingState`・`ojiNextOthersRound` が無くて失敗）。ほかの店もの口は、data-model.md の 3.4 の `readOthersSources`（相談・やりとり・すすめた店・載せている店とタグを1回の `batch` で読む。どの文も持ち主が条件。載せている店を読む2文は `readRecommendSources` と共通にした）→ 404・409 → 残りの店が 0 なら `exhausted` → `claimOthersRound` → Gemini → `recordOthers` の順。Gemini の失敗と、やりとりの答えが読めない（本来は起きない）ときは、`recordOthers` を店なしで呼んで回数とトークンだけを足す（状態は recommended のまま）。409 の本文の `othersLeft` は、状態や回が合わないときは読んだ `others_count` から、持ち分を取れなかったとき（重なった要求が先にその回を使った）はその回を使った後の残りにした。D1 が投げたときの 500 の本文にも、持ち分を取った後なら `othersLeft` を入れた。シートは、「ほかの店も」を送っている間もおすすめの状態のまま（`othersLoading`）で、待つ間の一言の番号はフックが持ち、ボタンの下の `role="status"` に出す。次に決めたこと: 回の見出しの `{n}` は回の並びの番号（失敗した回は数えない。サーバーの `round` ではない）。409 も失敗の知らせを出す（`othersLeft` に合わせてボタンを直す）。応答の無い失敗は、時間切れと通信の失敗を分けられないので、どちらも1減らす。最後の回が `exhausted` ならボタンを出さない（押しても同じ知らせになるため）。おすすめの見出しへ移すのは相談が替わったときだけにした（「ほかの店も」の描き直しで見出しへ戻さないため）。辞書は `oji.others.button`・`round_heading`・`exhausted`・`failed`（T045 の文言のまま）。T039a の E2E（日英でふつうの相談の2回と見出しへのフォーカス・2回でボタンが消える・きまぐれの後の1店ずつ・日英で 0 店の知らせ・口の 400／409／401／ほかの人の 404）は、このコンテナに Chromium が無いため流していない（型の確かめと、差し替えの答えとの読み合わせだけ）。CI で流す
 
 ---
 
