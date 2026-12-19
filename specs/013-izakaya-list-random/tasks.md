@@ -96,7 +96,7 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 - [ ] T022 既にある E2E のうち、一覧の並びと URL に頼るものを、決まった種の並び（`seededShuffle(番号の順, 決まった種)`）と `random` の付いた URL に合わせて直す。テストを飛ばさない。対象（レビューで見つけたもの。直す前に `grep` で洗い直す）: `izakaya-list-more`（多数）・`nearby`（表示順の先頭10件が前提）・`map`・`error-notices`（`$` で終わる URL の正規表現）・`plan-add`・`plan-journey`・`oji-consult`（`return_to` の一致）・`izakayas`・`favorites`・`head-and-analytics`・`screenshots`。
   - `e2e/helpers/` に、種の書き込みを待つ helper を足し、`goto` の直後に URL を見る所で使う。
   - 決まった種は、F8 と近い10件の E2E の前提（足した10件に詳細へ移る店がある、最初の10件の外に座標のある店がある）が成り立つ値を選び、その前提を確かめるテストを置く（T013 の `LIST_SEED_FOR_TEST` の値を、ここで決め直してよい）。
-- [ ] T023 `scripts/check-build-artifacts.ts` に、本番のビルドに `LIST_SEED_FOR_TEST` の値が入らないこと、`--expect-present` で E2E のビルドにはあること（検査が素通りしていないこと）を足す（S-01、CHK010）。
+- [X] T023 `scripts/check-build-artifacts.ts` に、本番のビルドに `LIST_SEED_FOR_TEST` の値が入らないこと、`--expect-present` で E2E のビルドにはあること（検査が素通りしていないこと）を足す（S-01、CHK010）。
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 

@@ -2,7 +2,7 @@
 // 居酒屋一覧の並びを、URL の種（random）から決める。同じ種と同じ店の組なら、いつも同じ並びになる。
 // 混ぜ方は Fisher–Yates（どの店もどの位置にもほぼ同じ確からしさ）。乱数は F11 の mulberry32（種から決まる列）を使う。
 // 純粋な関数だけ（サーバーとテストで使う）。
-import { mulberry32, type Random } from "~/lib/oji/random";
+import { mulberry32, type Random } from "./oji/random";
 
 /** 種の最大（1〜9桁。URL の種は番号と同じ形 `^[1-9][0-9]{0,8}$` で読む） */
 const SEED_MAX = 999_999_999;

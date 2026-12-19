@@ -66,6 +66,9 @@ function run(args: string[]): { status: number | null; output: string } {
   return { status: r.status, output: `${r.stdout}\n${r.stderr}` };
 }
 
+/** E2E のビルドの設定の見本（F13。wrangler.json の vars の形） */
+const LIST_SEED_CONFIG = '{"vars":{"APP_ENV":"e2e","LIST_SEED_FOR_TEST":"12345"}}';
+
 const CLEAN = {
   "client/assets/app-abc.js": "export const a = 1;\n",
   "client/index.html": "<html></html>\n",
@@ -141,6 +144,7 @@ describe("--expect-present（E2E のビルドの向き）", () => {
     "client/assets/google.js": GOOGLE_MARKER,
     "server/index.js": `route("${ROUTE}")`,
     "server/assets/oji.js": OJI_MARKER,
+    "server/wrangler.json": LIST_SEED_CONFIG,
   };
 
   it("目印の値・Google の偽物の目印の値・__e2e/login（.map 以外）・Gemini の差し替えの目印の値の4つがそろえば 0", () => {
@@ -156,6 +160,7 @@ describe("--expect-present（E2E のビルドの向き）", () => {
         "client/assets/e2e.js.map": `${MARKER} ${GOOGLE_MARKER}`,
         "server/index.js": `route("${ROUTE}")`,
         "server/assets/oji.js": OJI_MARKER,
+        "server/wrangler.json": LIST_SEED_CONFIG,
       }),
     ]);
     expect(r.status).toBe(0);
@@ -267,6 +272,7 @@ describe("Gemini の差し替えと参照（F10。contracts/gemini.md の 5）",
     "client/assets/google.js": GOOGLE_MARKER,
     "server/index.js": `route("${ROUTE}")`,
     "server/assets/oji.js": OJI_MARKER,
+    "server/wrangler.json": LIST_SEED_CONFIG,
   };
 
   it.each([".js", ".map"])("既定: 差し替えの目印の値が %s のファイルにあれば 1（ファイルの名前と文字列の種類を出す）", (ext) => {
@@ -333,6 +339,7 @@ describe("本物の相談の始めに選ぶもの（F11。E2E のビルドには
     "client/assets/google.js": GOOGLE_MARKER,
     "server/index.js": `route("${ROUTE}")`,
     "server/assets/oji.js": OJI_MARKER,
+    "server/wrangler.json": LIST_SEED_CONFIG,
   };
 
   it("--expect-present: build/server の .map 以外に本物の選び方の文があれば 1（ファイルの名前を出す）", () => {
@@ -366,5 +373,27 @@ describe("Gemini の差し替えの目印の値", () => {
 
   it.each(OJI_MARKER_FILES)("%s に、同じ値が文字のまま書いてある", (path) => {
     expect(markerIn(path, OJI_MARKER_PATTERN)).toBe(OJI_MARKER);
+  });
+});
+
+describe("一覧の決まった種（F13。research.md S-01、tasks.md T023）", () => {
+  it("既定: .json の vars に LIST_SEED_FOR_TEST の値があれば 1（ファイルの名前を出す）", () => {
+    const r = run([makeBuild({ ...CLEAN, "server/wrangler.json": LIST_SEED_CONFIG })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("server/wrangler.json");
+  });
+
+  it("既定: コードが名前を読むだけ（値の設定が無い）なら 0", () => {
+    const r = run([makeBuild({ ...CLEAN, "server/assets/list.js": 'const seed = env.LIST_SEED_FOR_TEST; const names = ["LIST_SEED_FOR_TEST","list"];' })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("--expect-present: 決まった種の設定が無ければ 1（何が無いかを出す）", () => {
+    const r = run([
+      "--expect-present",
+      makeBuild({ ...CLEAN, "client/assets/e2e.js": MARKER, "client/assets/google.js": GOOGLE_MARKER, "server/index.js": `route("${ROUTE}")`, "server/assets/oji.js": OJI_MARKER }),
+    ]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("一覧の決まった種の設定");
   });
 });
