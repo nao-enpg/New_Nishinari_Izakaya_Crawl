@@ -502,7 +502,7 @@ function thinkingPhraseIndex(random: () => number): number {
 export function OjiThinkingStatus({ state, t }: { state: OjiSheetState; t: Messages }) {
   const loading = state.kind === "loading";
   return (
-    <p role="status" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
+    <p role="status" data-oji-thinking="" className={cn("text-center text-sm text-muted-foreground", !loading && "sr-only")}>
       {loading ? (t.oji.sheet.thinkingPhrases[state.phrase] ?? t.oji.sheet.thinkingPhrases[0]) : ""}
     </p>
   );
@@ -717,7 +717,15 @@ export function OjiRecommendedView({
       )}
       {showOthers && (
         <>
-          <Button type="button" variant="outline" size="lg" className="h-11 self-start px-4" disabled={state.othersLoading} onClick={onOthers}>
+          {/* 送っている間は aria-disabled（disabled にすると押したボタンからフォーカスがシートの外へ落ちるため。押しは送らない＝フックが止める） */}
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="h-11 self-start px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            aria-disabled={state.othersLoading ? "true" : undefined}
+            onClick={state.othersLoading ? undefined : onOthers}
+          >
             {t.oji.others.button}
           </Button>
           <p role="status" className={cn("text-sm text-muted-foreground", !state.othersLoading && "sr-only")}>

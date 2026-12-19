@@ -88,6 +88,7 @@ describe("「ほかの店も」のボタン（contracts/screens.md の recommend
     expect(attrs).toHaveLength(1);
     expect(attrs[0]).toContain('type="button"');
     expect(attrs[0]).not.toMatch(/\sdisabled=""/);
+    expect(attrs[0]).not.toMatch(/\saria-disabled="/);
     expect(attrs[0]).toMatch(/class="[^"]*\bh-11\b/);
   });
 
@@ -99,11 +100,12 @@ describe("「ほかの店も」のボタン（contracts/screens.md の recommend
     expect(buttonAttrs(render({ ...STATE, rounds: [...STATE.rounds, { kind: "exhausted" }] }), messages.ja.oji.others.button)).toEqual([]);
   });
 
-  it("送っている間は押せない。待つ間の一言（束から選んだもの）を、ボタンの下の role=status に出す", () => {
+  it("送っている間は押せない（aria-disabled。disabled にしない＝フォーカスがボタンに残る。独立レビューの軽微1）。待つ間の一言（束から選んだもの）を、ボタンの下の role=status に出す", () => {
     const html = render({ ...STATE, othersLoading: true }, "ja", 2);
     const attrs = buttonAttrs(html, messages.ja.oji.others.button);
     expect(attrs).toHaveLength(1);
-    expect(attrs[0]).toMatch(/\sdisabled=""/);
+    expect(attrs[0]).toMatch(/\saria-disabled="true"/);
+    expect(attrs[0]).not.toMatch(/\sdisabled=""/);
     const phrase = messages.ja.oji.sheet.thinkingPhrases[2]!;
     expect(html).toMatch(new RegExp(`<p[^>]*role="status"[^>]*>${phrase}</p>`));
     expect(html.indexOf(phrase)).toBeGreaterThan(html.indexOf(messages.ja.oji.others.button));

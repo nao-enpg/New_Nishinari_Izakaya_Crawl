@@ -42,7 +42,7 @@ F10 の共通の決まり（POST だけ、JSON の本文 1,024 バイトまで�
 | 場合 | 応答 |
 | --- | --- |
 | その人の `recommended` の相談で、`round` がまだ使っていない次の回 | Gemini（`recommend`・ふつうの相談は `others`、きまぐれの相談は `pick`）→ 200 `{ ok: true, kind: "recommended", round, intro, izakayas: [...], othersLeft }`（ふつうは1〜3店、きまぐれは1店） |
-| 同上で、Gemini が 0 店を返した（ふつうの相談だけ） | 200 `{ ok: true, kind: "none", round, intro, othersLeft }` |
+| 同上で、Gemini が 0 店を返した（ふつうの相談だけ）。または、重なった回が同じ店を先に記録して、記録できた店が 0 になった（きまぐれの相談でも。data-model.md の 3.5） | 200 `{ ok: true, kind: "none", round, intro, othersLeft }` |
 | 残りの店（載せている店 − すすめた店）が 0 | 200 `{ ok: true, kind: "exhausted", othersLeft }`（Gemini を呼ばない。回を使わない） |
 | 相談が無い・ほかの人の相談 | 404 `not_found` |
 | `recommended` でない相談・二重送信・すでに使った回・前の回を飛ばした回 | 409 `conflict`（Gemini を呼ばない） |

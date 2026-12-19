@@ -148,7 +148,8 @@ test.describe("相談の流れ（場面 2〜5、FR-002〜FR-004）", () => {
 
     await delayAnswers(page, 800);
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[2][0]!);
-    const status = sheet.getByRole("status");
+    // シートの下の考え中の欄（おすすめの「ほかの店も」の下にも role=status があるので、目印で選ぶ。F11 US6）
+    const status = sheet.getByRole("status").and(sheet.locator("[data-oji-thinking]"));
     await expect(status).toHaveText(ojiThinkingPattern("ja"));
 
     await expect(sheet.getByRole("heading", { name: OJI_TEXTS.ja.recommended, exact: true })).toBeVisible();

@@ -68,6 +68,8 @@ describe("読み上げの欄（OjiThinkingStatus）", () => {
       const html = renderToStaticMarkup(<OjiThinkingStatus state={state} t={messages[locale]} />);
       const escaped = phrases(locale)[index]!.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
       expect(statusTexts(html)).toEqual([escaped]);
+      // E2E が、おすすめの「ほかの店も」の下の role=status と分けて選ぶための目印（F11 US6）
+      expect(html).toMatch(/<p[^>]*role="status"[^>]*data-oji-thinking=""/);
     }
   });
 
