@@ -17,8 +17,9 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 >
 > - 済み: plan・research・tasks は、設計に関わっていないサブエージェントのレビュー（高 1・中 5・低 10）を受けて全部を反映した（research.md の最後）。
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-19）: CRITICAL 0・HIGH 0・MEDIUM 1（タスクから FR-006 と SC-003 への参照が無い → T021 に足した）・LOW 0。
-> - plan の選択 S-01・S-02 を Nao が承認する。
-> - `checklists/review.md` の 12 項目に Nao が印を付ける。
+> - 済み: plan の選択 S-01・S-02 は、どちらもおすすめの A で承認（2026-12-19 Nao「全部おすすめどおり」）。
+> - 済み: `checklists/review.md` の 12 項目は、すべて OK（同じ答え）。
+> - 関門1を通った（2026-12-19）。
 >
 > **共通の決まり**
 >
