@@ -20,14 +20,15 @@ export function distanceKm(a: LatLng, b: LatLng): number {
 
 /**
  * 座標のある店から、position に近い順に limit 件を選ぶ。座標が null の店は除く。
- * 同じ距離なら元の順（表示順）。10 件に満たなければある分だけ。元の配列は変えない。
+ * 同じ距離なら店の番号の順（F13 から。渡す順に頼らない）。10 件に満たなければある分だけ。元の配列は変えない。
  */
-export function selectNearest<T extends { location: LatLng | null }>(shops: T[], position: LatLng, limit: number): T[] {
-  const withDistance: { shop: T; distance: number; index: number }[] = [];
-  shops.forEach((shop, index) => {
-    if (shop.location !== null) withDistance.push({ shop, distance: distanceKm(position, shop.location), index });
+export function selectNearest<T extends { id: number; location: LatLng | null }>(shops: T[], position: LatLng, limit: number): T[] {
+  const withDistance: { shop: T; distance: number }[] = [];
+  shops.forEach((shop) => {
+    if (shop.location !== null) withDistance.push({ shop, distance: distanceKm(position, shop.location) });
   });
-  withDistance.sort((x, y) => x.distance - y.distance || x.index - y.index);
+  // 同じ距離は店の番号の順（一覧の並びは種で混ぜるので、渡す順に頼らない。F13 の research.md R-06）
+  withDistance.sort((x, y) => x.distance - y.distance || x.shop.id - y.shop.id);
   return withDistance.slice(0, limit).map((entry) => entry.shop);
 }
 
@@ -37,5 +38,6 @@ export function toMapMarkers(shops: { id: number; name: string; location: LatLng
   for (const shop of shops) {
     if (shop.location !== null) markers.push({ id: shop.id, title: shop.name, lat: shop.location.lat, lng: shop.location.lng });
   }
-  return markers;
+  // 店の番号の順に並べる（ピンを置く順が、一覧の並びの種で変わらないように。F13 の FR-007・research.md R-06）
+  return markers.sort((x, y) => x.id - y.id);
 }

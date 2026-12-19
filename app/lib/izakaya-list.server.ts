@@ -8,9 +8,11 @@
 //   （FR-004。タグを読む1文だけを batch() で流す。2026-12-07 T061 のレビュー）
 // - 返す値は小さくする（S-08）: 店にはタグの番号だけを持たせ、タグの名前は tags に1回だけ。紹介文・表示順・取得日時は返さない
 // - お気に入りの番号は、渡した userId の分だけ（userId は loader が userContext から取る。要求の値から取らない）
+// - 並び（F13。specs/013-izakaya-list-random の research.md R-01・S-02）: 店の文は番号の順。種を渡されたら seededShuffle で混ぜる（種は loader が決める）
 // - 詳細（getIzakayaDetail）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。紹介文は NULL のまま返す（空白の扱いは loader）
 import { isLocationValid } from "./izakaya-rules";
 import { likePattern, type IzakayaQuery, type IzakayaSearch } from "./izakaya-search";
+import { seededShuffle } from "./seeded-shuffle";
 import { ownPlanOptionsStatement } from "./plans.server";
 
 /** 一覧の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・Google アカウントの ID・セッション ID は入れない） */
@@ -34,6 +36,8 @@ export type IzakayaListData = {
   query: IzakayaQuery;
   isLoggedIn: boolean;
   maps: { browserKey: string; mapId: string | null } | null;
+  /** 並びの種（F13。URL の random。無ければ loader が決めた値）。リンクとフォームに付ける種は、いつもこの値 */
+  seed: number;
   /** ログイン中のユーザーの旅程表（カードのプルダウン。作った日時の新しい順）。未ログインは空の配列。持ち主の番号・他人の旅程表は入れない（F5 の data-model.md の 3・4） */
   plans: { id: number; name: string | null }[];
 };
@@ -66,7 +70,8 @@ function buildShopsStatement(db: Pick<D1Database, "prepare">, search: IzakayaSea
     sql += ` AND id IN (SELECT izakaya_id FROM izakaya_tags WHERE tag_id IN (${marks}) GROUP BY izakaya_id HAVING COUNT(*) = ?)`;
     binds.push(...tagIds, tagIds.length);
   }
-  sql += ` ORDER BY sort_order, id`;
+  // 番号の順に並べてから種で混ぜる（F13 の research.md S-02。表示順は取り込みで変わりうるので使わない）
+  sql += ` ORDER BY id`;
   return db.prepare(sql).bind(...binds);
 }
 
@@ -79,6 +84,8 @@ export async function listIzakayas(
   search: IzakayaSearch,
   userId: number | null,
   now: Date,
+  /** 並びの種（F13）。渡したときは、番号の順の店を seededShuffle で混ぜる。渡さなければ番号の順（テスト用） */
+  seed?: number,
 ): Promise<Pick<IzakayaListData, "shops" | "tags" | "query" | "plans">> {
   const query: IzakayaQuery = { name: search.name, tagIds: search.tagIds };
   const tagsStatement = db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`);
@@ -118,7 +125,8 @@ export async function listIzakayas(
   }
   const favoriteIdByShop = new Map(favoriteRows.map((row) => [row.izakaya_id, row.id]));
 
-  const shops = shopRows.map((row) => ({
+  const ordered = seed === undefined ? shopRows : seededShuffle(shopRows, seed);
+  const shops = ordered.map((row) => ({
     id: row.id,
     name: row.name,
     placeId: row.place_id,

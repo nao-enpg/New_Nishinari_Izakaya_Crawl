@@ -2,6 +2,7 @@
 // 読むのは locale・q[name_cont]（最後の値）・q[tags_id_all][] だけ。合成の値だけを使う。
 // F8（specs/008-izakaya-list-more の data-model.md の 1・2、research.md R-01・R-05、spec の FR-005・FR-008・FR-015 と Edge Cases）の
 // 出す件数 shown の読み方と、shown だけを置き換える URL の作りも、ここで確かめる。
+// F13（specs/013-izakaya-list-random の research.md R-02・R-04、tasks.md T003）の種 random の読み方と、random を置き換える・除く URL の作りも、ここで確かめる。
 import { describe, expect, it } from "vitest";
 
 import {
@@ -11,9 +12,13 @@ import {
   likePattern,
   parseId,
   parseIzakayaSearch,
+  parseRandom,
   parseShown,
   toggleTag,
+  withoutListParams,
+  withoutRandom,
   withoutShown,
+  withRandom,
   withShown,
 } from "../app/lib/izakaya-search";
 
@@ -454,5 +459,65 @@ describe("izakayasHref は shown を付けない（F8。FR-008・FR-015）", () 
       expect(search.has("shown"), href).toBe(false);
       expect(href).not.toContain("shown");
     }
+  });
+});
+
+describe("parseRandom（F13。FR-002、spec の Edge Cases）", () => {
+  it("番号の形の値を数で読む", () => {
+    expect(parseRandom(new URLSearchParams("random=12345"))).toBe(12345);
+    expect(parseRandom(new URLSearchParams("random=1"))).toBe(1);
+    expect(parseRandom(new URLSearchParams("random=999999999"))).toBe(999_999_999);
+  });
+
+  it.each(["abc", "0", "-1", "012", "", "1e3", "1.5", " 12", "1234567890"])("形に合わない値（%j）は null", (value) => {
+    expect(parseRandom(new URLSearchParams([["random", value]]))).toBeNull();
+  });
+
+  it("無いときは null", () => {
+    expect(parseRandom(new URLSearchParams("locale=ja"))).toBeNull();
+  });
+
+  it("複数あれば最後の値", () => {
+    expect(parseRandom(new URLSearchParams("random=1&random=22"))).toBe(22);
+    expect(parseRandom(new URLSearchParams("random=1&random=abc"))).toBeNull();
+  });
+});
+
+describe("withRandom・withoutRandom・withoutListParams（F13。R-04）", () => {
+  it("random だけを置き換え、ほかは元の文字と順のまま（後ろに足す）", () => {
+    expect(withRandom("?locale=ja&shown=20", 777)).toBe("?locale=ja&shown=20&random=777");
+    expect(withRandom("?random=1&locale=ja", 777)).toBe("?locale=ja&random=777");
+    expect(withRandom("", 777)).toBe("?random=777");
+    expect(withRandom("?q%5Bname_cont%5D=+a+&random=abc&random=2", 5)).toBe("?q%5Bname_cont%5D=+a+&random=5");
+  });
+
+  it("withoutRandom は random だけを除く（%-エンコードのキーも）", () => {
+    expect(withoutRandom("?random=1&locale=ja&shown=20")).toBe("?locale=ja&shown=20");
+    expect(withoutRandom("?r%61ndom=1&locale=ja")).toBe("?locale=ja");
+    expect(withoutRandom("?random=1")).toBe("");
+    expect(withoutRandom("?randomx=1&xrandom=2")).toBe("?randomx=1&xrandom=2");
+  });
+
+  it("withoutListParams は shown と random の両方を除く", () => {
+    expect(withoutListParams("?random=1&locale=ja&shown=20")).toBe("?locale=ja");
+    expect(withoutListParams("?shown=20&random=3")).toBe("");
+    expect(withoutListParams(LEGACY_SEARCH)).toBe(LEGACY_SEARCH);
+  });
+
+  it("withShown は random を残す（次の10件で種が残る）", () => {
+    expect(withShown("?locale=ja&random=777", 20)).toBe("?locale=ja&random=777&shown=20");
+  });
+});
+
+describe("izakayasHref の種（F13。FR-005、R-04）", () => {
+  it("種を渡すと random を locale の前に付け、shown は付けない", () => {
+    expect(izakayasHref({ name: "", tagIds: [] }, "ja", 777)).toBe("/izakayas?random=777&locale=ja");
+    expect(izakayasHref({ name: "a", tagIds: [2] }, "en", 5)).toBe(
+      "/izakayas?q%5Bname_cont%5D=a&q%5Btags_id_all%5D%5B%5D=2&random=5&locale=en",
+    );
+  });
+
+  it("種を渡さなければ今までどおり付けない", () => {
+    expect(izakayasHref({ name: "", tagIds: [] }, "ja")).toBe("/izakayas?locale=ja");
   });
 });
