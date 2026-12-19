@@ -1,6 +1,8 @@
 # P6 移行のリハーサルの手順（P6-2）
 
-P7 の最終移行（[../plan.md](../plan.md) の P7 の 2）を、本番に書く前に一度通しておく。旧 DB から取り出し、本番と同じ手順で D1 に取り込み、件数・関連・並び順を道具に自動で確かめさせる（plan.md の P6「移行のリハーサル」）。
+P7 の最終移行（[../plan.md](../plan.md) の P7 の 2）を、本番に書く前に一度通しておく。本番と同じ手順で D1 に取り込み、件数・関連・並び順を道具に自動で確かめさせる（plan.md の P6「移行のリハーサル」）。
+
+**旧 DB（Koyeb）には、もうつながない**（2026-12-20 Nao「koyebはもう不要」「いまローカルにあるlegacy-exportとizakaya-places.csvがそのまま使える」）。旧サイトは止まっていて旧 DB は変わらないので、staging に入れたのと同じ手元のファイル（`.migration/dataset.json`・`izakaya-places.csv`・`tags.csv`）を、リハーサルでも P7 の本番でも使う。取り込みが読むのはこの3つだけで、staging の D1 は読まないので、staging のテストの行（相談の記録・旅程表・お気に入り・セッション）は入らない。`--data --places` は1回の取り込みで、移行データの行 → `tags.csv` のタグ → 店の確認のテーブル（place_id・非表示・新しい店・タグと紹介文）の順に当てるので、2026-12-06 と 2026-12-19 の2回で staging に入れた中身が1回で入る（店の座標は、取り込みの後に定期の処理が取る）。
 
 ## どこに取り込むか: 手元の D1（`local`）
 
@@ -26,14 +28,7 @@ git pull
 npx pnpm@12.26.0 install
 ```
 
-- Koyeb の画面で、旧 DB が動いていることを確かめる。
-- 前の移行データのレポートを取っておく（あれば）。1 で上書きされるので、件数を比べるのに使う。
-
-  ```powershell
-  Copy-Item .migration\dataset-report.json .migration\dataset-report-2026-12-06.json -ErrorAction SilentlyContinue
-  ```
-
-- 店の確認のテーブル（と `tags.csv`）を取っておく。Nao が直した中身なので、2 で道具が書き換えても戻せるように。
+- 店の確認のテーブル（と `tags.csv`）を、念のため取っておく。P7 の本番でもこの2つを使うため。
 
   ```powershell
   Copy-Item .migration\izakaya-places.csv .migration\izakaya-places-before-rehearsal.csv
@@ -46,19 +41,19 @@ npx pnpm@12.26.0 install
   Remove-Item -Recurse -Force .migration\local-d1 -ErrorAction SilentlyContinue
   ```
 
-### 1. 旧 DB から書き出し、移行データを作り直す
+### 1. 移行データは手元のものを使う
 
-```powershell
-npx pnpm@12.26.0 migrate:local
-```
+- `.migration/dataset.json` があれば、そのまま使う（作り直さない）。
+- 無いときだけ、手元の旧 DB の書き出しから作り直す（旧 DB にはつながない）。
 
-- 旧 DB の接続文字列を聞かれたら、Koyeb の画面からコピーして貼る。
-- **見ること**: 画面の件数が、2026-12-06 と同じか。旧サイトは止まっているので、同じはず。違ったら、先に進まず Claude に画面の内容を渡す。
+  ```powershell
+  node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .migration/dataset.json
+  ```
 
 ### 2. 店の確認のテーブルは今のまま使う
 
 - `.migration/izakaya-places.csv` と `.migration/tags.csv`（Nao が直したもの。2026-12-19 に staging に取り込んだのと同じ）を、そのまま使う。place_id が未定の店が残っていてもよい（一覧などに出ないまま取り込まれる。C-019）。
-- 1 で旧 DB の店が増えていたときだけ、`npx pnpm@12.26.0 migrate:places` を流す（サーバー用の Places API キーを聞かれる）。
+- `migrate:places` は流さない（テーブルは 2026-12-19 に staging に入れたときのまま）。
 
 ### 3. 失敗の練習
 
@@ -95,22 +90,19 @@ npx pnpm@12.26.0 migrate:import local --check
 
 ### 7. 片付け
 
-- **F12 の最初の写し（`npx pnpm@12.26.0 migrate:places`）がまだなら、済ませてから `dataset.json` を消す**。写しは `dataset.json` を読んで、テーブルの旧番号の行の `タグ`・`紹介文` に今の値を写す（列が全部空のときの最初の1回だけ。[../../scripts/migrate/README.md](../../scripts/migrate/README.md) の「2. 店に place_id を付ける」）。2026-12-19 の staging の取り込みの前に済ませていれば、要らない。
-- **消した後**に写すときは、`npx pnpm@12.26.0 migrate:local` で移行データを作り直してから `migrate:places` を流す（旧 DB が要る）。
-
 ```powershell
-Remove-Item -Recurse -Force .migration\legacy-export, .migration\local-d1
-Remove-Item -Force .migration\dataset.json
+Remove-Item -Recurse -Force .migration\local-d1
 ```
 
-- `dataset-report.json` と `izakaya-places.csv`（あれば `tags.csv` も）は P7 まで残す（個人データを含まない）。`dataset-report-2026-12-06.json` と、0 で取っておいたテーブルの写し（`*-before-rehearsal.csv`）は、件数と中身を比べたら消してよい。
-- `import-*.sql` と `logs/` は、3〜5 の最後に「消しますか？」で消している。残っていたら消す。
+- **`legacy-export\`・`dataset.json`・`izakaya-places.csv`・`tags.csv` は消さない**。旧 DB にはもうつながないので、P7 の本番の取り込みはこの手元のファイルで行う。消すのは P7 の取り込みと突き合わせが済んでから（[../../scripts/migrate/README.md](../../scripts/migrate/README.md) の「4. 片付け」）。
+- 0 で取っておいたテーブルの写し（`*-before-rehearsal.csv`）は、中身が変わっていなければ消してよい。
+- `import-*.sql` と `logs/` は、3〜5 の最後に「消しますか？」で消している。残っていたら消す（名前などを含みうる）。
 
 ## 合格の条件
 
 | 番号 | 見ること | 結果 |
 | --- | --- | --- |
-| M1 | 1 の件数が 2026-12-06 と同じ（違えば理由が分かっている） | 未 |
+| M1 | 4 の店の数・非表示の数・place_id の未定の数が、2026-12-19 の staging の取り込み（[../staging-checks.md](../staging-checks.md) の F12）と同じ（違えば理由が分かっている） | 未 |
 | M2 | 3 の失敗の練習で、件数が当てる前と同じ | 未 |
 | M3 | 4 の突き合わせが、すべて一致 | 未 |
 | M4 | 5 の流し直しでも、すべて一致 | 未 |
@@ -126,6 +118,7 @@ P7 の手順の正は [../../scripts/migrate/README.md](../../scripts/migrate/RE
 | | リハーサル（P6） | 本番（P7） |
 | --- | --- | --- |
 | 書く先 | `local` | `production`（対象の名前を打ち直して確かめる） |
+| 使うファイル | 手元の `dataset.json`・`izakaya-places.csv`・`tags.csv` | 同じ（リハーサルの後に直していなければ、同じ結果になる） |
 | 先にすること | 前の手元の D1 を消す | 本番の Worker とマイグレーションを main から出す。D1 の編集だけのトークンを作り直す |
 | 最初の `--check` | 流さない（テーブルが無い） | 流す。DB の印は「なし」、行は 0 件のはず |
 | 流し直し（5） | 流す | 要らない（「すべて一致」なら終わり） |

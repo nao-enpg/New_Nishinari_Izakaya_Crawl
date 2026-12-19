@@ -217,7 +217,7 @@ pnpm migrate:import staging --data --places                            # 取り�
 
 本番の D1 への最初の取り込みも、staging と同じ順で、対象を `production` にして流す（本番の Worker とマイグレーションを main から出した後）。
 
-1. 旧 DB から書き出し直し、移行データを作り直す（`pnpm migrate:local`。staging の後に旧 DB が変わっていないかを、レポートの件数で確かめる）。
+1. 移行データは、staging に入れたときの手元の `.migration/dataset.json` をそのまま使う（旧 DB〈Koyeb〉にはつながない。2026-12-20 Nao。旧サイトは止まっていて旧 DB は変わらない）。`dataset.json` が無いときは `node scripts/migrate/build-dataset.ts --legacy .migration/legacy-export --out .migration/dataset.json` で手元の書き出しから作り直す
 2. 店の確認のテーブルは、staging で使ったもの（`.migration/izakaya-places.csv`）をそのまま使う。直したら `pnpm migrate:places` を流し直す。
    - 最初の写しの後に、旧 DB の紹介文かタグが変わっていたら、テーブルのその列（`紹介文` か `タグ`）の欄を全部空にしてから `pnpm migrate:places` を流し、写し直す（欄が1つでも書いてある列は写り直らない）。
 3. トークンを作り直す（上の「Cloudflare の API トークンを作る」。staging のものは期限が切れているはず）。
@@ -239,7 +239,7 @@ pnpm migrate:import production --data --places                            # 取�
 
 | 消すもの | 残してよいもの |
 | --- | --- |
-| `legacy-export/`・`dataset.json`（メールアドレスを含む。消す前に、`pnpm migrate:places` の最初の写しを済ませる）、`import-*.sql`・`logs/`（名前などを含みうる）、`local-d1/` | `dataset-report.json`（P7 の突き合わせで使う。件数だけで、個人データを含まない。P7 まで残してよい）、`izakaya-places.csv` と `.bak`（店を足すときに使う。個人データを含まない）、`tags.csv`（タグを足すときに使う。個人データを含まない） |
+| `legacy-export/`・`dataset.json`（メールアドレスを含む。**P7 の本番の取り込みと突き合わせが済むまで消さない**。旧 DB にはもうつながないので、本番はこの手元のファイルで取り込む。消す前に、`pnpm migrate:places` の最初の写しを済ませる）、`import-*.sql`・`logs/`（名前などを含みうる）、`local-d1/` | `dataset-report.json`（P7 の突き合わせで使う。件数だけで、個人データを含まない。P7 まで残してよい）、`izakaya-places.csv` と `.bak`（店を足すときに使う。個人データを含まない）、`tags.csv`（タグを足すときに使う。個人データを含まない） |
 
 ## うまくいかないとき
 
