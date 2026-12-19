@@ -28,6 +28,9 @@
 //   JavaScript が動いていれば、修飾キー・中ボタンでない押下の既定の動きを止め、navigate（# なし、replace、preventScrollReset、defaultShouldRevalidate: false）で
 //   shown だけを置き換えた URL に移る（root と一覧の loader を呼ばない。.data の要求が出ない。shouldRevalidate は変えない）。
 //   素早く2回押したとき（描画の前の2回目）は、頼んだ件数（useRef）から10件を足す。足した最初の店の番号を useRef に置き、そのカードが出た後に見出しのリンクへ focus()
+// - 並びの種（F13。specs/013-izakaya-list-random の research.md R-02〜R-04）: loader が種を決め（URL の random → E2E の決まった種 → 新しい種）、
+//   店を混ぜて seed を返す。画面は、動き出した後に URL の種を loader の種にそろえる（replace、loader を呼ばない）。
+//   「次の10件を表示」・検索・タグ・解除のリンクと店名検索のフォームには、loader の種を付ける（JavaScript が無いときも）
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・2・5、FR-011・FR-014、tasks.md T024）: 並び・振る舞い・F8 の段階表示は今のまま。
 //   店名検索の欄は Input の見た目（--input-surface の地、角 12px）で、ボタンと同じ高さ。タグは丸い札。選んだタグは今のチェックの印を残し、
 //   シアンの枠と弱い光（--glow-soft）を足す（色だけで見分けさせない。WCAG 1.4.1）。カードはスマホの幅（768px 未満）で1列、パソコンの幅で2〜3列。
@@ -51,18 +54,32 @@ import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
-import { getMapsConfig } from "~/lib/env.server";
+import { getAppEnv, getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
 import { LIST_MORE_STEP as SHOW_MORE_STEP, listMoreState } from "~/lib/izakaya-list-more";
-import { izakayasHref, izakayasMoreHref, parseIzakayaSearch, parseShown, toggleTag, withoutShown, withShown } from "~/lib/izakaya-search";
+import {
+  izakayasHref,
+  izakayasMoreHref,
+  parseIzakayaSearch,
+  parseRandom,
+  parseShown,
+  searchToWriteSeed,
+  toggleTag,
+  withoutShown,
+  withShown,
+} from "~/lib/izakaya-search";
+import { resolveListSeed } from "~/lib/list-seed.server";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { cn } from "~/lib/utils";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const search = parseIzakayaSearch(new URL(request.url).searchParams);
+  const params = new URL(request.url).searchParams;
+  const search = parseIzakayaSearch(params);
   const user = context.get(userContext);
-  const list = await listIzakayas(env.DB, search, user?.id ?? null, new Date());
-  return { ...list, isLoggedIn: user !== null, maps: getMapsConfig() };
+  // 並びの種（F13）。URL の種 → E2E のビルドだけの決まった種 → 新しい種（research.md R-02・S-01）
+  const seed = resolveListSeed(parseRandom(params), getAppEnv(), env.LIST_SEED_FOR_TEST);
+  const list = await listIzakayas(env.DB, search, user?.id ?? null, new Date(), seed);
+  return { ...list, seed, isLoggedIn: user !== null, maps: getMapsConfig() };
 }
 
 /**
@@ -85,7 +102,7 @@ const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximum
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { shops, tags, query, maps, isLoggedIn, plans } = loaderData;
+  const { shops, tags, query, maps, isLoggedIn, plans, seed } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
@@ -107,6 +124,22 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 近い10件。現在地は useRef にだけ置く（state・URL・history.state・保存に入れない）。印（location.state）と座標の両方があるときだけ出す
   const location = useLocation();
   const navigate = useNavigate();
+  // 種を付けた今のクエリ（F13。research.md R-03・R-04）。リンクの種は、いつも loader の種（URL の値ではない。サーバーの描画とそろう）
+  const seededSearch = searchToWriteSeed(location.search, seed) ?? location.search;
+  // 条件の比べ方（近い10件・「次の10件」）: shown を除き、種は loader の種にそろえる。種の無い URL への書き込みは同じとみなし、
+  // 下のナビで開き直して種が変わったときは、条件の変更とみなす（R-04）
+  const conditionKey = location.pathname + withoutShown(seededSearch);
+  // 動き出した後に、URL の種を loader の種にそろえる（R-03）。履歴を足さず、loader を呼ばず、スクロール・# ・location.state を保つ。
+  // 依存に location.search を入れ、一覧にいるまま種の無い URL に移ったとき（部品は作り直されない）も書き込む
+  useEffect(() => {
+    const next = searchToWriteSeed(location.search, seed);
+    if (next === null) return;
+    void navigate(
+      { pathname: location.pathname, search: next, hash: location.hash },
+      { replace: true, preventScrollReset: true, state: location.state, defaultShouldRevalidate: false },
+    );
+    // location.pathname・hash・state は依存に入れない（書き込むときの値を使えばよい）
+  }, [seed, location.search]);
   const { show, clear } = useActionNotice();
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
@@ -123,7 +156,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // カードにする店。近い10件のときはその10件、ほかは表示順の先頭から出す件数まで（key は店の番号なので、足しても前のカードは作り直さない）
   const visibleShops = useMemo(() => nearbyShops ?? shops.slice(0, visibleCount), [nearbyShops, shops, visibleCount]);
   // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない。出す件数 shown だけの違い（取っている間の「次の10件を表示」）は、条件の変更とみなさない（F8。FR-010）
-  const latest = useRef({ mounted: false, path: location.pathname + withoutShown(location.search), search: location.search });
+  const latest = useRef({ mounted: false, path: conditionKey, search: seededSearch });
   useEffect(() => {
     latest.current.mounted = true;
     return () => {
@@ -131,9 +164,9 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     };
   }, []);
   useEffect(() => {
-    latest.current.path = location.pathname + withoutShown(location.search);
-    latest.current.search = location.search;
-  }, [location.pathname, location.search]);
+    latest.current.path = conditionKey;
+    latest.current.search = seededSearch;
+  }, [conditionKey, seededSearch]);
 
   function showNearby() {
     if (locating) return;
@@ -143,7 +176,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
     }
-    const startPath = location.pathname + withoutShown(location.search);
+    const startPath = conditionKey;
     const pathname = location.pathname;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
@@ -183,13 +216,13 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   useEffect(() => {
     const requested = requestedShownRef.current;
     if (requested === null) return;
-    if (requested.rest !== withoutShown(location.search)) {
+    if (requested.rest !== conditionKey) {
       requestedShownRef.current = null;
       focusShopRef.current = null;
     } else if (shown >= requested.shown) {
       requestedShownRef.current = null;
     }
-  }, [location.search, shown]);
+  }, [conditionKey, shown]);
   useEffect(() => {
     const id = focusShopRef.current;
     if (id === null || !visibleShops.some((shop) => shop.id === id)) return;
@@ -202,7 +235,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (listMore === null) return;
-    const rest = withoutShown(location.search);
+    const rest = conditionKey;
     const requested = requestedShownRef.current;
     // 描画の前の2回目の押下は、1回目で頼んだ件数から足す（同じ10件を2回足さない）
     const base = requested !== null && requested.rest === rest && requested.shown > listMore.visible ? requested.shown : listMore.visible;
@@ -211,7 +244,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     requestedShownRef.current = { rest, shown: next };
     focusShopRef.current = shops[base]!.id;
     void navigate(
-      { pathname: location.pathname, search: withShown(location.search, next) },
+      // 種の書き込みの前に押しても種が落ちないよう、種を付けたクエリから作る（R-03）
+      { pathname: location.pathname, search: withShown(seededSearch, next) },
       { replace: true, preventScrollReset: true, defaultShouldRevalidate: false },
     );
   }
@@ -240,12 +274,14 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
             {query.tagIds.map((id) => (
               <input key={id} type="hidden" name="q[tags_id_all][]" value={id} />
             ))}
+            {/* 種を引き継ぐ（F13。Clarifications の Q2） */}
+            <input type="hidden" name="random" value={seed} />
             <input type="hidden" name="locale" value={locale} />
             <Button type="submit" size="lg">
               {t.izakayas.index.search}
             </Button>
             <Button asChild variant="outline" size="lg">
-              <Link to={izakayasHref({ name: "", tagIds: query.tagIds }, locale)}>{t.izakayas.index.clear_search}</Link>
+              <Link to={izakayasHref({ name: "", tagIds: query.tagIds }, locale, seed)}>{t.izakayas.index.clear_search}</Link>
             </Button>
           </Form>
         </Disclosure>
@@ -257,7 +293,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               return (
                 <li key={tag.id}>
                   <Link
-                    to={izakayasHref({ name: query.name, tagIds: next }, locale)}
+                    to={izakayasHref({ name: query.name, tagIds: next }, locale, seed)}
                     aria-current={selected ? "true" : undefined}
                     lang={locale === "en" ? "ja" : undefined}
                     className={cn(
@@ -293,7 +329,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       {query.tagIds.length > 0 && (
         <div>
           <Button asChild variant="outline" size="lg">
-            <Link to={izakayasHref({ name: query.name, tagIds: [] }, locale)}>{t.izakayas.index.clear_narrow_down}</Link>
+            <Link to={izakayasHref({ name: query.name, tagIds: [] }, locale, seed)}>{t.izakayas.index.clear_narrow_down}</Link>
           </Button>
         </div>
       )}
@@ -340,7 +376,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
         <IzakayaListMore
           total={shops.length}
           state={listMore}
-          href={listMore.showButton ? izakayasMoreHref(location.pathname, location.search, listMore.next, cardAnchorId(shops[listMore.visible]!.id)) : ""}
+          href={listMore.showButton ? izakayasMoreHref(location.pathname, seededSearch, listMore.next, cardAnchorId(shops[listMore.visible]!.id)) : ""}
           onClick={showMore}
         />
       )}

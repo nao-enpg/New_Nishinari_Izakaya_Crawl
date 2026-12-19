@@ -165,3 +165,11 @@ export function withRandom(search: string, seed: number): string {
 export function withoutListParams(search: string): string {
   return withoutKeys(search, [SHOWN_KEY, RANDOM_KEY]);
 }
+
+/**
+ * 動き出した後に URL へ書き込む種（R-03）。URL の種が loader の種と違う（無い・形に合わない）ときは、種を書き込んだクエリ。
+ * 同じなら null（移らない）
+ */
+export function searchToWriteSeed(search: string, seed: number): string | null {
+  return parseRandom(new URLSearchParams(search)) === seed ? null : withRandom(search, seed);
+}

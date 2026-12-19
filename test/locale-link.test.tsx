@@ -1,6 +1,6 @@
 // 言語を保つリンクと JP / EN の切り替え（specs/001-foundation/contracts/locale.md、research.md R-05、D-008）。
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { LocaleLink, LocaleSwitcher } from "../app/components/locale-link";
@@ -61,5 +61,43 @@ describe("LocaleSwitcher（contracts/locale.md「言語の切り替え」）", (
     const html = render("/?locale=en", <LocaleSwitcher />);
     expect(html).toMatch(/>JP<\/a>/);
     expect(html).toMatch(/>EN<\/a>/);
+  });
+});
+
+describe("LocaleSwitcher の種（F13。spec の FR-004、research.md R-04）", () => {
+  /** href のクエリを、キーごとの値の並びにする（キーの順は問わない） */
+  function params(href: string | undefined): Record<string, string[]> {
+    const search = new URL(href!, "http://localhost").searchParams;
+    return Object.fromEntries([...new Set(search.keys())].map((key) => [key, search.getAll(key)]));
+  }
+
+  /** 一覧の経路（id は routes/izakayas）の loader の値を持たせて描く（JavaScript が無いときのサーバーの描画） */
+  function renderInList(url: string, seed: number | undefined): string {
+    const router = createMemoryRouter(
+      [{ id: "routes/izakayas", path: "/izakayas", loader: () => ({ seed }), Component: () => <LocaleSwitcher /> }],
+      { initialEntries: [url], hydrationData: { loaderData: { "routes/izakayas": { seed } } } },
+    );
+    return renderToStaticMarkup(<RouterProvider router={router} />);
+  }
+
+  it("一覧で URL に種が無いときは、JP / EN の href に loader の種を付ける", () => {
+    const hrefs = hrefsByHreflang(renderInList("/izakayas?locale=ja&shown=20", 777));
+    expect(params(hrefs.ja)).toEqual({ locale: ["ja"], shown: ["20"], random: ["777"] });
+    expect(params(hrefs.en)).toEqual({ locale: ["en"], shown: ["20"], random: ["777"] });
+  });
+
+  it("URL の種が loader の種と同じなら、そのまま", () => {
+    const hrefs = hrefsByHreflang(renderInList("/izakayas?random=777&locale=ja", 777));
+    expect(params(hrefs.en)).toEqual({ random: ["777"], locale: ["en"] });
+  });
+
+  it("URL の種が形に合わないときは、loader の種に置き換える", () => {
+    const hrefs = hrefsByHreflang(renderInList("/izakayas?random=abc&locale=ja", 777));
+    expect(params(hrefs.en)).toEqual({ locale: ["en"], random: ["777"] });
+  });
+
+  it("一覧でない画面（データの経路の外を含む）では種を付けない", () => {
+    const hrefs = hrefsByHreflang(render("/contact?locale=ja", <LocaleSwitcher />));
+    expect(hrefs.en).toBe("/contact?locale=en");
   });
 });

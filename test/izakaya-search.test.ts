@@ -14,6 +14,7 @@ import {
   parseIzakayaSearch,
   parseRandom,
   parseShown,
+  searchToWriteSeed,
   toggleTag,
   withoutListParams,
   withoutRandom,
@@ -519,5 +520,18 @@ describe("izakayasHref の種（F13。FR-005、R-04）", () => {
 
   it("種を渡さなければ今までどおり付けない", () => {
     expect(izakayasHref({ name: "", tagIds: [] }, "ja")).toBe("/izakayas?locale=ja");
+  });
+});
+
+describe("searchToWriteSeed（F13。動き出した後に URL へ書き込む種。R-03）", () => {
+  it("URL に種が無い・形に合わない・違うときは、種を書き込んだクエリ", () => {
+    expect(searchToWriteSeed("?locale=ja", 777)).toBe("?locale=ja&random=777");
+    expect(searchToWriteSeed("", 777)).toBe("?random=777");
+    expect(searchToWriteSeed("?random=abc&shown=20", 777)).toBe("?shown=20&random=777");
+  });
+
+  it("URL の種が loader の種と同じなら null（移らない）", () => {
+    expect(searchToWriteSeed("?locale=ja&random=777", 777)).toBeNull();
+    expect(searchToWriteSeed("?random=1&random=777", 777)).toBeNull();
   });
 });

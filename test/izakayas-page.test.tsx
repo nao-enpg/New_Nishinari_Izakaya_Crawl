@@ -13,6 +13,9 @@ import Izakayas from "../app/routes/izakayas";
 type Props = Parameters<typeof Izakayas>[0];
 type LoaderData = Props["loaderData"];
 
+/** loader の種（F13）。リンクの種は、いつもこの値 */
+const SEED = 777;
+
 /** 合成の店を n 件（番号 101 から。表示順は番号の順） */
 function shops(n: number): LoaderData["shops"] {
   return Array.from({ length: n }, (_, i) => ({
@@ -26,7 +29,7 @@ function shops(n: number): LoaderData["shops"] {
 }
 
 function data(n: number): LoaderData {
-  return { shops: shops(n), tags: [], query: { name: "", tagIds: [] }, isLoggedIn: false, maps: null, plans: [] } as LoaderData;
+  return { shops: shops(n), tags: [], query: { name: "", tagIds: [] }, seed: SEED, isLoggedIn: false, maps: null, plans: [] } as LoaderData;
 }
 
 /** 一覧の部品を描く。部品が <Form> を使うので、データの経路（createMemoryRouter）の中で描く。loader は持たせない（値は props で渡す） */
@@ -61,14 +64,14 @@ describe("最初の10件と「次の10件を表示」（FR-001・FR-002）", () 
     const html = render("/izakayas?locale=ja", data(25));
     expect(cardIds(html)).toEqual(range(101, 110));
     expect(statusText(html)).toBe("25件中10件を表示");
-    expect(moreLink(html)).toEqual({ href: "/izakayas?locale=ja&shown=20#izakaya-111", text: "次の10件を表示" });
+    expect(moreLink(html)).toEqual({ href: "/izakayas?locale=ja&random=777&shown=20#izakaya-111", text: "次の10件を表示" });
   });
 
   it("25件・shown=20: カードは20件。ボタン「残りの5件を表示」、shown=30 と21件目の店の #", () => {
     const html = render("/izakayas?locale=ja&shown=20", data(25));
     expect(cardIds(html)).toEqual(range(101, 120));
     expect(statusText(html)).toBe("25件中20件を表示");
-    expect(moreLink(html)).toEqual({ href: "/izakayas?locale=ja&shown=30#izakaya-121", text: "残りの5件を表示" });
+    expect(moreLink(html)).toEqual({ href: "/izakayas?locale=ja&random=777&shown=30#izakaya-121", text: "残りの5件を表示" });
   });
 
   it("25件・shown=30: 全部を出し、ボタンは無い。件数の文は残る（S-03）", () => {
@@ -110,7 +113,7 @@ describe("最初の10件と「次の10件を表示」（FR-001・FR-002）", () 
   it("英語: 「Showing 10 of 25」「Show next 10」、shown=20 で「Show remaining 5」", () => {
     const first = render("/izakayas?locale=en", data(25));
     expect(statusText(first)).toBe("Showing 10 of 25");
-    expect(moreLink(first)).toEqual({ href: "/izakayas?locale=en&shown=20#izakaya-111", text: "Show next 10" });
+    expect(moreLink(first)).toEqual({ href: "/izakayas?locale=en&random=777&shown=20#izakaya-111", text: "Show next 10" });
     const second = render("/izakayas?locale=en&shown=20", data(25));
     expect(statusText(second)).toBe("Showing 20 of 25");
     expect(moreLink(second)?.text).toBe("Show remaining 5");
@@ -154,18 +157,18 @@ describe("shown の読み方（FR-005。parseShown は test/izakaya-search.test.
 
 describe("ボタンの href（R-05。今の URL の shown だけを置き換える）", () => {
   it("言語の指定の無い /izakayas でも、言語を足さない", () => {
-    expect(moreLink(render("/izakayas", data(25)))?.href).toBe("/izakayas?shown=20#izakaya-111");
+    expect(moreLink(render("/izakayas", data(25)))?.href).toBe("/izakayas?random=777&shown=20#izakaya-111");
   });
 
   it("ほかのクエリは元の文字と順のまま（旧サイトの utf8・前後に空白のある店名・空のタグの値）", () => {
     const search = "?utf8=%E2%9C%93&q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&shown=10&locale=ja";
     expect(moreLink(render(`/izakayas${search}`, data(25)))?.href).toBe(
-      "/izakayas?utf8=%E2%9C%93&q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&locale=ja&shown=20#izakaya-111",
+      "/izakayas?utf8=%E2%9C%93&q%5Bname_cont%5D=+a+&q%5Btags_id_all%5D%5B%5D=&locale=ja&random=777&shown=20#izakaya-111",
     );
   });
 
   it("パスは今のまま（入口の 0 番の後の /izakayas/ でも）", () => {
-    expect(moreLink(render("/izakayas/?locale=ja", data(25)))?.href).toBe("/izakayas/?locale=ja&shown=20#izakaya-111");
+    expect(moreLink(render("/izakayas/?locale=ja", data(25)))?.href).toBe("/izakayas/?locale=ja&random=777&shown=20#izakaya-111");
   });
 });
 
@@ -192,5 +195,34 @@ describe("カードの id（data-model.md の 4）", () => {
       </MemoryRouter>,
     );
     expect(/<article[^>]*>/.exec(anchored)![0]).toMatch(/\bid="izakaya-1"/);
+  });
+});
+
+describe("リンクとフォームの種（F13。spec の FR-004・FR-005、research.md R-04）", () => {
+  const withTags = (): LoaderData =>
+    ({ ...data(25), tags: [{ id: 1, name: "合成タグA" }, { id: 2, name: "合成タグB" }], query: { name: "a", tagIds: [1] } }) as LoaderData;
+
+  it("URL に種が無いサーバーの描画でも、「次の10件を表示」の href に loader の種が付く", () => {
+    expect(moreLink(render("/izakayas?locale=ja", data(25)))?.href).toBe("/izakayas?locale=ja&random=777&shown=20#izakaya-111");
+  });
+
+  it("URL の種が形に合わないときも、loader の種に置き換える", () => {
+    expect(moreLink(render("/izakayas?random=abc&locale=ja", data(25)))?.href).toBe("/izakayas?locale=ja&random=777&shown=20#izakaya-111");
+  });
+
+  it("タグ・検索解除・絞り込み解除のリンクに種が付き、shown は付かない", () => {
+    const html = render("/izakayas?q%5Bname_cont%5D=a&q%5Btags_id_all%5D%5B%5D=1&locale=ja&shown=20", withTags());
+    const hrefs = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]!.replaceAll("&amp;", "&")).filter((h) => h.startsWith("/izakayas?"));
+    const conditionLinks = hrefs.filter((h) => !h.includes("#"));
+    expect(conditionLinks.length).toBeGreaterThanOrEqual(4);
+    for (const href of conditionLinks) {
+      expect(new URL(href, "http://localhost").searchParams.getAll("random")).toEqual(["777"]);
+      expect(href).not.toContain("shown=");
+    }
+  });
+
+  it("店名検索のフォームに、種の hidden が1つある", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    expect([...html.matchAll(/<input[^>]*name="random"[^>]*>/g)].map((m) => /value="([^"]*)"/.exec(m[0])?.[1])).toEqual(["777"]);
   });
 });

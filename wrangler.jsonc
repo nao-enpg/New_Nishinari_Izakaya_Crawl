@@ -61,7 +61,9 @@
 				"MAPS_BROWSER_KEY": "e2e-dummy-maps-key",
 				"MAPS_MAP_ID": "e2e-dummy-map-id",
 				// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる（e2e は差し替えのモジュールで、キーを見ない）
-				"GEMINI_MODEL": "gemini-3.5-flash-lite"
+				"GEMINI_MODEL": "gemini-3.5-flash-lite",
+				// 一覧の種の無い要求で使う決まった種（F13 の research.md S-01）。e2e だけに置く。APP_ENV が e2e のときだけ読む
+				"LIST_SEED_FOR_TEST": "20261219"
 			},
 			// 手元と同じ D1（最上位と同じ値）
 			"d1_databases": [
