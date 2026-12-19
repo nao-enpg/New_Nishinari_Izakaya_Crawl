@@ -21,6 +21,12 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 > - 済み: `checklists/review.md` の 12 項目は、すべて OK（同じ答え）。
 > - 関門1を通った（2026-12-19）。
 >
+> **実装の後（2026-12-19）**
+>
+> - コードの独立したレビュー（Opus。高 0・中 2・低 6）を全部反映した（research.md の最後）。
+> - converge: spec・plan・tasks と今のコードを照らし、残りは無い（Converged）。
+> - CI（`9445e87`、run 50497449175）: `check`・`e2e`・`legacy-sql` がすべて成功。撮影 @f13 は Screenshots の run 50497465163（8 枚。2026-12-26 ごろ消える）。
+>
 > **共通の決まり**
 >
 > - 依存を足さない。マイグレーションを足さない。必要が出たら止めて報告する。
@@ -92,8 +98,8 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 
 ## Phase 5: User Story 3 と E2E（Priority: P1〜P2）
 
-- [ ] T021 [US1][US2][US3] E2E `e2e/izakaya-list-random.spec.ts`（新しい。spec の US1〜US3、FR-002〜FR-009〈戻る・読み直しは FR-006〉、SC-002・SC-003・SC-004）: 決まった種と違う種（`random=777`）の URL から始める（S-01）。下のナビから開くと URL に `random=` が入り `history.length` が増えない（種の値は決まった種）／下のナビとトップのカードの href に `random` が無い／種の付いた URL を2回開くと同じ並び（`seededShuffle` で作った期待の並び）／JavaScript を止めて「次の10件」を2回押し、出た25件が重なりも抜けも無く、移った先の URL が `random=777`／詳細から「戻る」・読み直し・JP / EN で同じ並びと件数（JP / EN の href の `random=777` も見る）／タグ・検索・解除で種が残り10件（href とフォームの hidden の値も見る）／canonical に `random` が無い／種だけの書き込みで page_view が増えない／近い10件と地図のピンが種によらない。スマホの幅とパソコンの幅、日本語と英語。
-- [ ] T022 既にある E2E のうち、一覧の並びと URL に頼るものを、決まった種の並び（`seededShuffle(番号の順, 決まった種)`）と `random` の付いた URL に合わせて直す。テストを飛ばさない。対象（レビューで見つけたもの。直す前に `grep` で洗い直す）: `izakaya-list-more`（多数）・`nearby`（表示順の先頭10件が前提）・`map`・`error-notices`（`$` で終わる URL の正規表現）・`plan-add`・`plan-journey`・`oji-consult`（`return_to` の一致）・`izakayas`・`favorites`・`head-and-analytics`・`screenshots`。
+- [X] T021 [US1][US2][US3] E2E `e2e/izakaya-list-random.spec.ts`（新しい。spec の US1〜US3、FR-002〜FR-009〈戻る・読み直しは FR-006〉、SC-002・SC-003・SC-004）: 決まった種と違う種（`random=777`）の URL から始める（S-01）。下のナビから開くと URL に `random=` が入り `history.length` が増えない（種の値は決まった種）／下のナビとトップのカードの href に `random` が無い／種の付いた URL を2回開くと同じ並び（`seededShuffle` で作った期待の並び）／JavaScript を止めて「次の10件」を2回押し、出た25件が重なりも抜けも無く、移った先の URL が `random=777`／詳細から「戻る」・読み直し・JP / EN で同じ並びと件数（JP / EN の href の `random=777` も見る）／タグ・検索・解除で種が残り10件（href とフォームの hidden の値も見る）／canonical に `random` が無い／種だけの書き込みで page_view が増えない／近い10件と地図のピンが種によらない。スマホの幅とパソコンの幅、日本語と英語。
+- [X] T022 既にある E2E のうち、一覧の並びと URL に頼るものを、決まった種の並び（`seededShuffle(番号の順, 決まった種)`）と `random` の付いた URL に合わせて直す。テストを飛ばさない。対象（レビューで見つけたもの。直す前に `grep` で洗い直す）: `izakaya-list-more`（多数）・`nearby`（表示順の先頭10件が前提）・`map`・`error-notices`（`$` で終わる URL の正規表現）・`plan-add`・`plan-journey`・`oji-consult`（`return_to` の一致）・`izakayas`・`favorites`・`head-and-analytics`・`screenshots`。
   - `e2e/helpers/` に、種の書き込みを待つ helper を足し、`goto` の直後に URL を見る所で使う。
   - 決まった種は、F8 と近い10件の E2E の前提（足した10件に詳細へ移る店がある、最初の10件の外に座標のある店がある）が成り立つ値を選び、その前提を確かめるテストを置く（T013 の `LIST_SEED_FOR_TEST` の値を、ここで決め直してよい）。
 - [X] T023 `scripts/check-build-artifacts.ts` に、本番のビルドに `LIST_SEED_FOR_TEST` の値が入らないこと、`--expect-present` で E2E のビルドにはあること（検査が素通りしていないこと）を足す（S-01、CHK010）。
@@ -102,10 +108,10 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 
 - [X] T024 [P] `docs/architecture.md`: 4 節の URL の互換表（R05 に `random`）、10 節の計測（`random` は送らない）、版を上げる。
 - [X] T025 [P] `ROADMAP.md` と `docs/STATUS.md` の F13 の状態を写す。`docs/STATUS.md` の P7（本番公開）の確かめに「一覧の HTML を Cloudflare でキャッシュしない」を足す（spec の Assumptions）。
-- [ ] T026 画面の撮影（`@f13`。合成データ、決まった種、スマホとパソコンの幅 × 日本語と英語、最初の10件と押した後）。この環境に Chromium が無ければ、手で流す撮影のワークフロー「Screenshots」で撮る（Nao の承認を得てから）。
-- [ ] T027 コードの独立したレビュー（Opus のサブエージェント）を受けて直す。
-- [ ] T028 全部の検査と、`/speckit-converge`（Converged まで）。
-- [ ] T029 （CI）GitHub Actions の CI（`check`・`e2e`・`legacy-sql`）が通る。
+- [X] T026 画面の撮影（`@f13`。合成データ、決まった種、スマホとパソコンの幅 × 日本語と英語、最初の10件と押した後）。この環境に Chromium が無ければ、手で流す撮影のワークフロー「Screenshots」で撮る（Nao の承認を得てから）。
+- [X] T027 コードの独立したレビュー（Opus のサブエージェント）を受けて直す。
+- [X] T028 全部の検査と、`/speckit-converge`（Converged まで）。
+- [X] T029 （CI）GitHub Actions の CI（`check`・`e2e`・`legacy-sql`）が通る。
 - [ ] T030 （Nao）関門2（撮影、PR の説明、CI の結果）。PR の作成とマージは Nao が頼んでから。
 
 ## Phase 7: マージの後（staging の確認）
