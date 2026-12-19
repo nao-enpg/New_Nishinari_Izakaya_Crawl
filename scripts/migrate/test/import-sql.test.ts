@@ -1,5 +1,6 @@
 // 取り込みの SQL を作る関数（scripts/migrate/lib/import-sql.ts）のテスト（specs/002-data-migration の research.md R-05、
 // contracts/migrate-import.md の「テスト」）。文を D1 に当てた結果は workerd のテスト（test/db/import.test.ts）で確かめる。
+// F12（specs/012-place-sheet-tags の data-model.md の 4、research.md R-03）の旧番号の行のタグ・紹介文と tags.csv の文も確かめる。
 
 import { describe, expect, it } from "vitest";
 
@@ -7,6 +8,8 @@ import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset } from "../lib/dataset.ts";
 import { DATA_GUARDS, PLACES_GUARDS, SYNTHETIC_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile, type SyntheticShop } from "../lib/import-sql.ts";
 import type { PlacesSheet } from "../lib/places-sheet.ts";
+import baseline from "./fixtures/import-sql-baseline.json" with { type: "json" };
+import { BASELINE_INPUTS } from "./fixtures/import-sql-baseline-input.ts";
 
 const NEXT_IDS = { users: 4, izakayas: 9, tags: 6, plans: 5, planItems: 7, favorites: 3 };
 
@@ -463,5 +466,217 @@ describe("合成データ（research.md S-07。pnpm db:seed）", () => {
     expect(() =>
       buildImportStatements({ marker: "migration", data: { dataset: clone(), report: { nextIds: NEXT_IDS } }, synthetic: [shop(1)] }),
     ).toThrow();
+  });
+});
+
+// ---- F12: 旧番号の行のタグ・紹介文と tags.csv（specs/012-place-sheet-tags の data-model.md の 4、research.md R-03） ----
+
+describe("F12 の前と同じ文（SC-004。T001 の基準 import-sql-baseline.json）", () => {
+  it("旧番号の行の欄が全部「変えない」で tags.csv の名前が無ければ、作る文は F12 の前と文字どおり同じ（--places だけと --data --places）", () => {
+    expect(buildImportStatements(BASELINE_INPUTS.places)).toEqual(baseline.places);
+    expect(buildImportStatements(BASELINE_INPUTS.dataPlaces)).toEqual(baseline.dataPlaces);
+  });
+
+  it("keep をはっきり書いても、tagsToAdd が空でも同じ（F12 の列・一時のテーブル・文を1つも作らない）", () => {
+    for (const key of ["places", "dataPlaces"] as const) {
+      const input = structuredClone(BASELINE_INPUTS[key]);
+      const places = input.places!;
+      places.sheet.shops = places.sheet.shops.map((s) => ({ ...s, tags: { kind: "keep" }, description: { kind: "keep" } }));
+      places.sheet.tagsToAdd = [];
+      expect(buildImportStatements(input)).toEqual(baseline[key]);
+    }
+  });
+});
+
+/** 旧番号の行にタグを書いたテーブル（店 1 は2つにそろえる、店 2 は「なし」、店 4 は変えない） */
+function sheetWithOldTags(): PlacesSheet {
+  const s = sheet();
+  s.shops[0]!.tags = { kind: "set", names: ["立ち飲み", "O'Brien の 'タグ'"] };
+  s.shops[1]!.tags = { kind: "set", names: [] };
+  return s;
+}
+
+/** 検査の UPDATE の文から、1つの検査の式を取り出す */
+function guardExpr(update: string, guard: string): string {
+  const at = update.indexOf(`"${guard}" = `);
+  const next = PLACES_GUARDS.map((g) => update.indexOf(`, "${g}" = `, at + 1)).filter((i) => i > at);
+  return update.slice(at, next.length > 0 ? Math.min(...next) : update.length);
+}
+
+describe("旧番号の店のタグ（F12 の US1。data-model.md の 4 の 2・5.2・5.5）", () => {
+  it("_sheet に tags_set の列を足し、タグを書いた行に 1。名前は _sheet_old_tags（番号・行・名前）に入れ、片付けで消す", () => {
+    const s = buildPlaces({ sheet: sheetWithOldTags() });
+    const create = s.find((x) => x.startsWith('CREATE TABLE "_sheet" '))!;
+    expect(create).toContain('"tags_set" INTEGER NOT NULL DEFAULT 0');
+    expect(create).not.toContain("description_set");
+    const shops = s.find((x) => x.startsWith('INSERT INTO "_sheet" '))!;
+    expect(shops).toContain('"tags_set")');
+    expect(shops).toContain("(1, 2, 'synthetic-place-0001', 1, 0, 1)");
+    expect(shops).toContain("(2, 3, NULL, 1, 1, 1)");
+    expect(shops).toContain("(4, 4, NULL, 0, 0, 0)");
+    expect(s).toContain('CREATE TABLE "_sheet_old_tags" ("id" INTEGER NOT NULL, "line" INTEGER NOT NULL, "name" TEXT NOT NULL)');
+    const old = s.find((x) => x.startsWith('INSERT INTO "_sheet_old_tags" '))!;
+    expect(old).toContain("(1, 2, '立ち飲み')");
+    expect(old).toContain("(1, 2, 'O''Brien の ''タグ''')");
+    expect(old).not.toContain("(2, 3,");
+    expect(s).toContain('DROP TABLE "_sheet_old_tags"');
+    expect(indexOf(s, /^DROP TABLE "_sheet_old_tags"/)).toBeLessThan(indexOf(s, /^DROP TABLE "_import_guard"/));
+    for (const x of s) expect(x).not.toMatch(/[\r\n]/);
+  });
+
+  it("旧番号の店の組: タグを書いた店だけ、欄に無い組を消し、足りない組を足す（WHERE … ON CONFLICT DO NOTHING）。店の更新日時は変えない", () => {
+    const s = buildPlaces({ sheet: sheetWithOldTags() });
+    const del = s.find((x) => x.startsWith('DELETE FROM "izakaya_tags" ') && x.includes('"_sheet_old_tags"'))!;
+    expect(del).toContain('"tags_set" = 1');
+    const ins = s.find((x) => x.startsWith('INSERT INTO "izakaya_tags" ') && x.includes('"_sheet_old_tags"'))!;
+    expect(ins).toMatch(/ WHERE .* ON CONFLICT DO NOTHING$/);
+    expect(ins).toContain('"tags_set" = 1');
+    for (const x of [del, ins]) expect(x).not.toContain("updated_at");
+    // 順: 新しい店の組 → 旧番号の店の組 → テーブルに無くなった店
+    expect(indexOf(s, /^INSERT INTO "izakaya_tags" .*"_sheet_tags"/)).toBeLessThan(s.indexOf(del));
+    expect(s.indexOf(del)).toBeLessThan(s.indexOf(ins));
+    expect(s.indexOf(ins)).toBeLessThan(indexOf(s, /^UPDATE "izakayas" SET "hidden" = 1 /));
+  });
+
+  it("unknown_tag_names と tag_name_not_unique は、新しい店のタグと旧番号の店のタグの両方を数える", () => {
+    const update = buildPlaces({ sheet: sheetWithOldTags() }).find((x) => x.startsWith('UPDATE "_import_guard" SET'))!;
+    for (const guard of ["unknown_tag_names", "tag_name_not_unique"]) {
+      const expr = guardExpr(update, guard);
+      expect(expr).toContain('"_sheet_tags"');
+      expect(expr).toContain('"_sheet_old_tags"');
+    }
+    // 旧番号の行にタグが無ければ、F12 の前と同じ式（_sheet_old_tags を数えない）
+    const before = buildPlaces().find((x) => x.startsWith('UPDATE "_import_guard" SET'))!;
+    expect(before).not.toContain("_sheet_old_tags");
+  });
+
+  it("タグを書いた行だけがあるときは、紹介文の列と文・tags.csv の一時のテーブルと文を作らない", () => {
+    const s = buildPlaces({ sheet: sheetWithOldTags() });
+    expect(s.join("\n")).not.toMatch(/description_set|_tags_new/);
+    expect(s.some((x) => /^UPDATE "izakayas" SET "description" = /.test(x))).toBe(false);
+    expect(s.some((x) => x.startsWith('INSERT INTO "tags" '))).toBe(false);
+  });
+
+  it("値の書き方: ' は ''、BEGIN TRANSACTION の並びは分ける、1行1文。NUL の名前は、行の番号だけを出して止める", () => {
+    const tricky = sheetWithOldTags();
+    tricky.shops[0]!.tags = { kind: "set", names: ["BEGIN TRANSACTION; COMMIT;"] };
+    const s = buildPlaces({ sheet: tricky });
+    const old = s.find((x) => x.startsWith('INSERT INTO "_sheet_old_tags" '))!;
+    expect(old).not.toMatch(/BEGIN TRANSACTION|COMMIT;/i);
+    for (const x of s) expect(x).not.toMatch(/[\r\n]/);
+    tricky.shops[0]!.tags = { kind: "set", names: ["合成\u0000タグ"] };
+    expect(() => buildPlaces({ sheet: tricky })).toThrow(/^店の確認のテーブル の 2 行目: NUL の文字を含む値$/);
+  });
+});
+
+describe("tags.csv のタグを足す（F12 の US2。data-model.md の 3 tags・4 の 2・4・7）", () => {
+  const withTags = (sheetValue: PlacesSheet = sheet()): PlacesSheet => ({
+    ...sheetValue,
+    tagsToAdd: [
+      { line: 2, name: "合成の新タグ" },
+      { line: 4, name: "O'Brien の新タグ" },
+    ],
+  });
+
+  it("_tags_new（行・名前）に入れ、片付けで消す", () => {
+    const s = buildPlaces({ sheet: withTags() });
+    expect(s).toContain('CREATE TABLE "_tags_new" ("line" INTEGER NOT NULL, "name" TEXT NOT NULL)');
+    const rows = s.find((x) => x.startsWith('INSERT INTO "_tags_new" '))!;
+    expect(rows).toContain("(2, '合成の新タグ')");
+    expect(rows).toContain("(4, 'O''Brien の新タグ')");
+    expect(s).toContain('DROP TABLE "_tags_new"');
+    expect(indexOf(s, /^DROP TABLE "_tags_new"/)).toBeLessThan(indexOf(s, /^DROP TABLE "_import_guard"/));
+    for (const x of s) expect(x).not.toMatch(/[\r\n]/);
+  });
+
+  it("足す文は、DB に同じ名前が無いものだけを、表示順を最大値の続きにして行の順に足す。作成日時と更新日時は取り込みの時刻", () => {
+    const insert = buildPlaces({ sheet: withTags() }).find((x) => x.startsWith('INSERT INTO "tags" '))!;
+    expect(insert).toContain('FROM "_tags_new"');
+    expect(insert).toMatch(/NOT EXISTS \(SELECT 1 FROM "tags" AS "g" WHERE "g"\."name" = "n"\."name"\)/);
+    expect(insert).toMatch(/max\("sort_order"\).*row_number\(\) OVER \(ORDER BY "n"\."line"\)/);
+    expect(insert.match(/'2026-12-06T03:04:05\.678\+00:00'/g)).toHaveLength(2);
+    expect(insert).toMatch(/ORDER BY "n"\."line"$/);
+  });
+
+  it("足す文は、--data の行の後、--places の検査を数える文より前（同じ取り込みの店の行で使える）", () => {
+    const s = buildPlaces({ data: true, sheet: withTags() });
+    const insert = indexOf(s, /^INSERT INTO "tags" \("name"/);
+    const lastDataTag = Math.max(...s.map((x, i) => (/^INSERT INTO "tags" \("id"/.test(x) ? i : -1)));
+    const lastDataRow = Math.max(...s.map((x, i) => (/^INSERT INTO "(favorites|plan_items|izakaya_tags)" \([^)]*\) VALUES/.test(x) ? i : -1)));
+    expect(insert).toBeGreaterThan(lastDataTag);
+    expect(insert).toBeGreaterThan(lastDataRow);
+    expect(insert).toBeLessThan(indexOf(s, /^UPDATE "_import_guard" SET/));
+    // --places だけのときも、検査の前
+    const only = buildPlaces({ sheet: withTags() });
+    expect(indexOf(only, /^INSERT INTO "tags" /)).toBeLessThan(indexOf(only, /^UPDATE "_import_guard" SET/));
+    expect(indexOf(only, /^INSERT INTO "tags" /)).toBeGreaterThan(indexOf(only, /^INSERT INTO "_import_guard" DEFAULT VALUES/));
+  });
+
+  it("tagsToAdd が空なら _tags_new とその文を作らない", () => {
+    const s = buildPlaces({ sheet: { ...sheet(), tagsToAdd: [] } });
+    expect(s.join("\n")).not.toContain("_tags_new");
+    expect(s.some((x) => x.startsWith('INSERT INTO "tags" '))).toBe(false);
+  });
+
+  it("--rehearse-failure でも同じ文で当てる（足すタグも残らないことを確かめられる）", () => {
+    const s = buildPlaces({ sheet: withTags(), rehearseFailure: true });
+    expect(s.some((x) => x.startsWith('INSERT INTO "tags" '))).toBe(true);
+    expect(s.at(-1)).toBe('INSERT INTO "_import_guard" ("rehearse_failure") VALUES (1)');
+  });
+});
+
+describe("旧番号の店の紹介文（F12 の US3。data-model.md の 3 izakayas・4 の 5.4、research.md R-02）", () => {
+  const withDescriptions = (): PlacesSheet => {
+    const s = sheet();
+    s.shops[0]!.description = { kind: "set", value: "合成の直した紹介文\n2行目" };
+    s.shops[1]!.description = { kind: "set", value: null };
+    return s;
+  };
+
+  it("_sheet に description_set と description の列を足す（「なし」は NULL）。タグの列は作らない", () => {
+    const s = buildPlaces({ sheet: withDescriptions() });
+    const create = s.find((x) => x.startsWith('CREATE TABLE "_sheet" '))!;
+    expect(create).toContain('"description_set" INTEGER NOT NULL DEFAULT 0, "description" TEXT');
+    expect(create).not.toContain("tags_set");
+    const shops = s.find((x) => x.startsWith('INSERT INTO "_sheet" '))!;
+    expect(shops).toContain('"description_set", "description")');
+    expect(shops).toContain("(1, 2, 'synthetic-place-0001', 1, 0, 1, ('合成の直した紹介文' || char(10) || '2行目'))");
+    expect(shops).toContain("(2, 3, NULL, 1, 1, 1, NULL)");
+    expect(shops).toContain("(4, 4, NULL, 0, 0, 0, NULL)");
+    expect(s.join("\n")).not.toContain("_sheet_old_tags");
+  });
+
+  it("DB の紹介文を同じ5つの文字でそろえ、空を NULL にして比べ（NULLIF … IS NOT）、違う店だけ紹介文と更新日時（取り込みの時刻）を書く", () => {
+    const s = buildPlaces({ sheet: withDescriptions() });
+    const update = s.find((x) => /^UPDATE "izakayas" SET "description" = /.test(x))!;
+    expect(update).toContain('"description_set" = 1');
+    expect(update).toContain(
+      `NULLIF(trim(replace(replace("izakayas"."description", char(13) || char(10), char(10)), char(13), char(10)), ' ' || char(9) || char(10) || char(13) || char(12288)), '') IS NOT "s"."description"`,
+    );
+    expect(update).toContain(`"updated_at" = '2026-12-06T03:04:05.678+00:00'`);
+    // 順: 新しい店の組 → 旧番号の店の紹介文 → テーブルに無くなった店
+    expect(indexOf(s, /^INSERT INTO "izakaya_tags" /)).toBeLessThan(s.indexOf(update));
+    expect(s.indexOf(update)).toBeLessThan(indexOf(s, /^UPDATE "izakayas" SET "hidden" = 1 /));
+  });
+
+  it("紹介文を書いた行が無ければ、紹介文の列と文を作らない", () => {
+    const s = buildPlaces({ sheet: sheetWithOldTags() });
+    expect(s.join("\n")).not.toMatch(/description_set/);
+    expect(s.some((x) => /^UPDATE "izakayas" SET "description" = /.test(x))).toBe(false);
+  });
+
+  it("長い紹介文の行は、insertRows が行ごとに文を分ける（1文の長さの目安を超えない）", () => {
+    const s = sheet();
+    s.shops = Array.from({ length: 5 }, (_, i) => ({
+      id: i + 1,
+      line: i + 2,
+      decided: false,
+      placeId: null,
+      hidden: false,
+      description: { kind: "set" as const, value: "合".repeat(6000) },
+    }));
+    const inserts = buildPlaces({ sheet: s }).filter((x) => x.startsWith('INSERT INTO "_sheet" '));
+    expect(inserts.length).toBeGreaterThan(1);
+    for (const x of inserts) expect(new TextEncoder().encode(x).length).toBeLessThan(60_000);
   });
 });

@@ -9,6 +9,9 @@
 // - サーバー用の Places API キーを画面で聞く（表示しない・保存しない。環境変数 PLACES_SERVER_KEY があればそれ）。探す店が無ければ聞かない。
 // - 画面には件数だけを出す。店名・place_id・Google が返した値・リンクの転送先は出さない（FR-026、SC-006）。
 // - 終了コード: 0（全部の行を振り分けた。要確認があっても 0）、1（入力が読めない・キーが拒まれた・テーブルを書けない）、2（使い方の誤り）。
+// - F12（specs/012-place-sheet-tags の contracts/places-table.md の 3、research.md R-08、S-04・S-07）: 移行データがあるとき、旧番号の行の
+//   「タグ」と「紹介文」に今の値を、列ごとに、その列の旧番号の行の欄がすべて空のときの1回だけ写す。写した後はテーブルがその列の正。
+//   移行データから読むのは、店の紹介文とタグ（番号・名前・表示順）と店とタグの組だけ（ユーザー・旅程表・お気に入りは読まない）。
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,10 +23,12 @@ import { matchAll, type MatchTarget, type Outcome } from "./places-match.ts";
 import {
   CANDIDATE_COLUMNS,
   CANDIDATE_LINK_COLUMNS,
+  CELL_NONE,
   PLACES_COLUMNS,
   REVIEW_REASONS,
   candidateLink,
   matchText,
+  normalizeDescription,
   oldShopLink,
 } from "./places-sheet.ts";
 import {
@@ -55,12 +60,17 @@ export const PLACES_USAGE = "使い方: pnpm migrate:places（引数は付けな
 
 const DATASET_PATH = ".migration/dataset.json";
 
-/** 道具が読む移行データの部分（店の旧番号・店名・旧 URL の CID だけ） */
+/** 道具が読む移行データの部分（店の旧番号・店名・旧 URL の CID・紹介文と、タグ〈番号・名前・表示順〉と店とタグの組だけ。F12 で紹介文・タグ・組を足した） */
 const datasetShopsSchema = z.object({
-  izakayas: z.array(z.object({ id: z.number().int().positive(), name: z.string(), cid: z.string().nullable() })),
+  izakayas: z.array(
+    z.object({ id: z.number().int().positive(), name: z.string(), cid: z.string().nullable(), description: z.string().nullable() }),
+  ),
+  tags: z.array(z.object({ id: z.number().int().positive(), name: z.string(), sortOrder: z.number().int() })),
+  izakayaTags: z.array(z.object({ izakayaId: z.number().int().positive(), tagId: z.number().int().positive() })),
 });
 
-type DatasetShop = z.infer<typeof datasetShopsSchema>["izakayas"][number];
+type DatasetShops = z.infer<typeof datasetShopsSchema>;
+type DatasetShop = DatasetShops["izakayas"][number];
 
 export async function runPlaces(argv: readonly string[], deps: PlacesDeps): Promise<number> {
   const { print } = deps;
@@ -84,8 +94,9 @@ async function run(deps: PlacesDeps): Promise<number> {
   const tablePath = join(cwd, PLACES_TABLE_PATH);
 
   // 1. 入力
-  const shops = readDatasetShops(join(cwd, DATASET_PATH), print);
-  if (shops === "error") return 1;
+  const dataset = readDatasetShops(join(cwd, DATASET_PATH), print);
+  if (dataset === "error") return 1;
+  const shops = dataset === null ? null : dataset.izakayas;
   let existing: PlacesTable | null;
   try {
     existing = readPlacesTable(tablePath);
@@ -131,6 +142,11 @@ async function run(deps: PlacesDeps): Promise<number> {
   print(
     `== 入力: 移行データの店 ${shops === null ? "なし" : shops.length}・テーブルの行 ${existing === null ? "なし（新しく作る）" : existing.rows.length}`,
   );
+
+  // 3.5（F12）. 旧番号の行のタグと紹介文に、移行データの値を写す（列ごとに、欄がすべて空のときだけ。移行データが無ければ写さない）
+  if (dataset !== null) {
+    for (const line of copyTagsAndDescriptions(table, dataset, byId)) print(line);
+  }
 
   // 4. 探す行を決める（place_id が書いてある・「なし」の行は探さない）
   const targets: MatchTarget[] = [];
@@ -215,8 +231,59 @@ async function run(deps: PlacesDeps): Promise<number> {
   return 0;
 }
 
-/** 移行データの店を読む。無ければ null、読めない・形が違えば "error"（値は出さない） */
-function readDatasetShops(path: string, print: (line: string) => void): DatasetShop[] | null | "error" {
+/**
+ * 旧番号の行（移行データにある番号）の「タグ」と「紹介文」に、移行データの値を写す（F12 の research.md R-08、S-07）。
+ * - 列ごとに決める: その列の旧番号の行の欄（「なし」を含む）がすべて空なら写す。1つでも書いてあれば、その列はどの行も変えない。
+ * - タグ: その店のタグの名前を、表示順（表示順、同じなら番号）に「、」で区切る。タグの名前に「、」がある店と、同じ名前のタグが
+ *   2つ以上あるタグが付いた店は、写さずに空のまま（欄に書けない・取り込みで止まるため。数を出す）。
+ * - 紹介文: そろえた値（normalizeDescription）。空なら空のまま。ちょうど「なし」なら写さない（消す印と取り違えないため。数を出す）。
+ * 画面に出す行（数と列の名前だけ）を返す。
+ */
+function copyTagsAndDescriptions(table: PlacesTable, dataset: DatasetShops, byId: ReadonlyMap<number, DatasetShop>): string[] {
+  const oldRows = table.rows.filter((row) => shopOf(row.cells["番号"], byId) !== undefined);
+  const written = (column: "タグ" | "紹介文") => oldRows.some((row) => (row.cells[column] ?? "").trim() !== "");
+  const copyTags = !written("タグ");
+  const copyDescriptions = !written("紹介文");
+
+  const nameCount = new Map<string, number>();
+  for (const t of dataset.tags) nameCount.set(t.name, (nameCount.get(t.name) ?? 0) + 1);
+  const tagById = new Map(dataset.tags.map((t) => [t.id, t] as const));
+  const counts = { tags: 0, tagsSkipped: 0, descriptions: 0, descriptionsSkipped: 0 };
+  for (const row of oldRows) {
+    const shop = shopOf(row.cells["番号"], byId)!;
+    if (copyTags) {
+      const tags = dataset.izakayaTags
+        .filter((pair) => pair.izakayaId === shop.id)
+        .map((pair) => tagById.get(pair.tagId))
+        .filter((t) => t !== undefined)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+      if (tags.some((t) => t.name.includes("、") || (nameCount.get(t.name) ?? 0) > 1)) {
+        counts.tagsSkipped++;
+      } else if (tags.length > 0) {
+        row.cells["タグ"] = tags.map((t) => t.name).join("、");
+        counts.tags++;
+      }
+    }
+    if (copyDescriptions) {
+      const description = normalizeDescription(shop.description ?? "");
+      if (description === CELL_NONE) {
+        counts.descriptionsSkipped++;
+      } else if (description !== "") {
+        row.cells["紹介文"] = description;
+        counts.descriptions++;
+      }
+    }
+  }
+  const lines = [
+    `== 写した欄（移行データから）: タグ ${counts.tags}・紹介文 ${counts.descriptions}（写さなかった店: タグ ${counts.tagsSkipped}・紹介文 ${counts.descriptionsSkipped}）`,
+  ];
+  const kept = [...(copyTags ? [] : ["タグ（書いてある欄がある）"]), ...(copyDescriptions ? [] : ["紹介文（書いてある欄がある）"])];
+  if (kept.length > 0) lines.push(`   写さなかった列: ${kept.join("・")}`);
+  return lines;
+}
+
+/** 移行データの店（とタグ・組）を読む。無ければ null、読めない・形が違えば "error"（値は出さない） */
+function readDatasetShops(path: string, print: (line: string) => void): DatasetShops | null | "error" {
   if (!existsSync(path)) return null;
   let json: unknown;
   try {
@@ -230,7 +297,7 @@ function readDatasetShops(path: string, print: (line: string) => void): DatasetS
     print(`移行データ（${DATASET_PATH}）の店の形が違う（pnpm migrate:local で作り直す）`);
     return "error";
   }
-  return parsed.data.izakayas;
+  return parsed.data;
 }
 
 function shopOf(number: string | undefined, byId: ReadonlyMap<number, DatasetShop>): DatasetShop | undefined {

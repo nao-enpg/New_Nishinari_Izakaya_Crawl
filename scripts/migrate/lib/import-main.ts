@@ -5,6 +5,10 @@
 //
 // 画面に出すのは、件数・番号・合否・理由だけ。名前・紹介文・メールアドレス・Google アカウントの ID・place_id の値・
 // トークンは出さない（FR-022・FR-048）。wrangler の出力そのものは .migration/logs/ に残す（R-07）。
+// F12（specs/012-place-sheet-tags の contracts/migrate-import.md）: --places のとき .migration/tags.csv があれば読み（S-02）、
+// 旧番号の行のタグ・紹介文か tags.csv の名前があれば、書く先の確かめの後・当てる前に読むだけの問い合わせを1回流して、
+// DB のタグとの表記違いを確かめ、見込み（タグと紹介文の変わる数と行の番号）を出してから当てる（research.md R-06・R-07）。
+// --check は、テーブルがあって DB の印が migration なら、今の行の後に見込みを出す（S-03）。
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,8 +20,10 @@ import {
   checkDatasetShopsInTable,
   formatProblems,
   isSyntheticDataset,
+  tagSpellingProblems,
   validateDataInput,
   validatePlacesTable,
+  validateTagsFile,
   type Problem,
 } from "./import-validate.ts";
 import {
@@ -25,22 +31,27 @@ import {
   COUNT_QUERIES,
   DIAGNOSE_QUERIES,
   PLACES_DIAGNOSE_QUERIES,
-  PLACES_VERIFY_QUERIES,
+  PREVIEW_QUERIES,
   VERIFY_QUERIES,
+  formatPreview,
   formatVerifyAll,
   guardHits,
   parseCheck,
   parseCounts,
   parsePlacesRows,
+  parsePreviewRows,
   parseVerifyRows,
   placesGuardHits,
+  placesVerifyQueries,
+  previewBaseFromDataset,
+  previewPlaces,
   verifyImport,
   verifyPlaces,
   type PlacesVerifyResult,
   type VerifyResult,
 } from "./import-verify.ts";
-import { sheetCounts, type PlacesSheet } from "./places-sheet.ts";
-import { PLACES_TABLE_PATH, PlacesTableError, readPlacesTable, type PlacesTable } from "./places-table.ts";
+import { TAGS_PATH, sheetCounts, shopDescription, shopTagNames, type PlacesSheet } from "./places-sheet.ts";
+import { PLACES_TABLE_PATH, PlacesTableError, readPlacesTable, readTagsFile, type PlacesTable, type TagsFileRow } from "./places-table.ts";
 import {
   IMPORT_TARGETS,
   WRANGLER_LOG_DIR,
@@ -107,7 +118,7 @@ const GUARD_HINT: Record<string, string> = {
     "テーブルの行を消すか、place_id を直す（その店は既に載っている）。載っている新しい店の行なら、place_id は最初に選んだ ID のままにする（定期の処理が置き換えた ID に書き換えない）",
   place_id_taken_by_other_shop:
     "テーブルを直す（上の行の place_id を選び直す）。テーブルから消して非表示にした新しい店の ID を、旧番号の店に付けたいときは Claude に相談する",
-  unknown_tag_names: "打ち間違いを直す。新しいタグが要るときは Claude に頼む",
+  unknown_tag_names: "打ち間違いを直す。新しいタグが要るときは .migration/tags.csv に名前を書く",
   tag_name_not_unique: "Claude に相談する（DB のタグの名前を直す）",
   visible_shops_not_in_table:
     "テーブルの行を消していないか確かめる（旧番号の店は pnpm migrate:places を流し直すと行が戻る。載せないときも、行は消さずに非表示に 1 を書く）。新しい店の place_id を選び直したときなど、非表示にしてよいなら --hide-missing を付けて流し直す",
@@ -216,11 +227,17 @@ async function runWrite(
     }
   }
 
+  const query = queryRunner(target, env, deps);
+  // F12: 当てる前の読むだけの問い合わせ（DB のタグとの表記違い）
+  if (places && needsPreApplyRead(places.sheet)) {
+    const ok = await preApplyRead(places.sheet, data, query, print);
+    if (!ok) return 1;
+  }
+
   const sqlPath = `.migration/import-${target}.sql`;
   mkdirSync(join(cwd, ".migration"), { recursive: true, mode: 0o700 });
   writeFileSync(join(cwd, sqlPath), toSqlFile(statements), { mode: 0o600 });
 
-  const query = queryRunner(target, env, deps);
   const code = options.rehearse
     ? await rehearseFailure(target, sqlPath, env, query, deps)
     : await applyAndVerify(target, sqlPath, env, inputs, query, deps);
@@ -268,6 +285,49 @@ async function applyAndVerify(
   return 0;
 }
 
+/** 当てる前に DB を読むか（F12。旧番号の行のタグ・紹介文の欄に書いたものか、tags.csv の名前があるとき） */
+function needsPreApplyRead(sheet: PlacesSheet): boolean {
+  return sheet.shops.some((s) => shopTagNames(s) !== null || shopDescription(s) !== null) || (sheet.tagsToAdd ?? []).length > 0;
+}
+
+/**
+ * 当てる前の読むだけの問い合わせ（F12 の research.md R-06・R-07、contracts/migrate-import.md の 2・4 の 2）。tags.csv の名前が DB のタグと
+ * 表記だけ違えば、何も書かずに止める（false）。読めなくても止める。止めなければ見込みを出す（--data と一緒のときは移行データと比べる）。
+ */
+async function preApplyRead(
+  sheet: PlacesSheet,
+  data: Inputs["data"],
+  query: ReturnType<typeof queryRunner>,
+  print: (line: string) => void,
+): Promise<boolean> {
+  const answer = await query(PREVIEW_QUERIES.map((q) => q.sql), "pre-apply");
+  if (!("results" in answer)) {
+    print(`== 書く前の確かめ（DB のタグ）: 読めなかった（理由: ${reasonText(answer.failed)}。何も書いていない）`);
+    return false;
+  }
+  let base;
+  try {
+    base = parsePreviewRows(answer.results);
+  } catch {
+    print("== 書く前の確かめ（DB のタグ）: 結果の形が違う（何も書いていない。Claude に相談する）");
+    return false;
+  }
+  const problems = tagSpellingProblems(sheet.tagsToAdd ?? [], base.tags.map((t) => t.name), "DB");
+  if (problems.length > 0) {
+    print("== 書く前の確かめ（DB のタグ）: 問題あり（何も書いていない）");
+    for (const line of formatProblems(problems)) print(`   ${line}`);
+    return false;
+  }
+  const preview = data
+    ? formatPreview(
+        previewPlaces({ sheet, base: previewBaseFromDataset(data.dataset) }),
+        "== 当てる前の見込み（移行データと比べた。空の DB への最初の取り込みの数。タグと紹介文だけ）",
+      )
+    : formatPreview(previewPlaces({ sheet, base }), "== 当てる前の見込み（DB と比べた。タグと紹介文だけ）");
+  for (const line of preview) print(line);
+  return true;
+}
+
 /** 使うファイルを読んで画面に出し、書く前の確かめを通す。止まるときは理由を出して undefined */
 function readInputs(options: { data: boolean; places: boolean }, deps: ImportDeps): Inputs | undefined {
   const { print, cwd } = deps;
@@ -292,6 +352,16 @@ function readInputs(options: { data: boolean; places: boolean }, deps: ImportDep
       return undefined;
     }
   }
+  // tags.csv（F12 の S-02。--places のとき、あれば読む）
+  let tagsRows: TagsFileRow[] | null = null;
+  if (options.places) {
+    try {
+      tagsRows = readTagsFile(join(cwd, TAGS_PATH));
+    } catch (error) {
+      print(`tags.csv（${TAGS_PATH}）を読めない: ${error instanceof PlacesTableError ? error.message : "不明な理由"}`);
+      return undefined;
+    }
+  }
 
   const problems: Problem[] = [];
   let data: Inputs["data"];
@@ -310,10 +380,19 @@ function readInputs(options: { data: boolean; places: boolean }, deps: ImportDep
     // 移行データの店の行が無いと、取り込みはその店を非表示にするか、表示中なら止まる（レビューの MEDIUM-1）
     if (ids !== null) problems.push(...checkDatasetShopsInTable(table, ids));
   }
+  if (tagsRows !== null) {
+    // --data と一緒のときは、移行データのタグとの表記違いもここで確かめる（DB とは当てる前に。research.md R-07）
+    const validated = validateTagsFile(tagsRows, data ? data.dataset.tags.map((t) => t.name) : null);
+    if (!validated.ok) problems.push(...validated.problems);
+    else if (places && validated.tagsToAdd.length > 0) places.sheet.tagsToAdd = validated.tagsToAdd;
+  }
 
   const lines: string[] = [];
   if (options.data) lines.push(`--data  ${DATASET_PATH}（${datasetCounts(datasetJson)}）`);
   if (table !== null) lines.push(`--places ${PLACES_TABLE_PATH}（${places ? sheetCounts(places.sheet) : `行 ${table.rows.length}`}）`);
+  if (table !== null) {
+    lines.push(tagsRows === null ? `--places ${TAGS_PATH} は無い（タグは足さない）` : `--places ${TAGS_PATH}（名前 ${tagsRows.length}）`);
+  }
   print(`== 入力: ${lines[0]}`);
   for (const line of lines.slice(1)) print(`         ${line}`);
 
@@ -341,7 +420,8 @@ async function diagnose(guard: string, inputs: Inputs, query: ReturnType<typeof 
 
 async function verify(inputs: Inputs, query: ReturnType<typeof queryRunner>, print: (line: string) => void): Promise<boolean> {
   const dataSqls = inputs.data ? VERIFY_QUERIES.map((q) => q.sql) : [];
-  const placesSqls = inputs.places ? PLACES_VERIFY_QUERIES.map((q) => q.sql) : [];
+  const placesQueries = inputs.places ? placesVerifyQueries(inputs.places.sheet) : [];
+  const placesSqls = placesQueries.map((q) => q.sql);
   const answer = await query([...dataSqls, ...placesSqls], "verify");
   if (!("results" in answer)) {
     print(`== 突き合わせ: 読めなかった（理由: ${reasonText(answer.failed)}）`);
@@ -352,10 +432,10 @@ async function verify(inputs: Inputs, query: ReturnType<typeof queryRunner>, pri
   try {
     if (inputs.data) {
       const snapshot = parseVerifyRows(answer.results.slice(0, dataSqls.length));
-      data = verifyImport({ data: inputs.data, snapshot });
+      data = verifyImport({ data: inputs.data, snapshot, ...(inputs.places ? { sheet: inputs.places.sheet } : {}) });
     }
     if (inputs.places) {
-      const snapshot = parsePlacesRows(answer.results.slice(dataSqls.length));
+      const snapshot = parsePlacesRows(answer.results.slice(dataSqls.length), placesQueries);
       places = verifyPlaces({ sheet: inputs.places.sheet, snapshot });
     }
   } catch {
@@ -446,7 +526,70 @@ async function runCheck(target: ImportTarget, deps: ImportDeps): Promise<number>
   print(`   place_id があって座標の無い店: ${check.locatedMissing}`);
   const problems = check.placeIdProblems;
   print(`   place_id の確認で問題のある店: ${problems.length}${problems.length > 0 ? `（番号: ${problems.join(", ")}）` : ""}`);
-  return check.foreignKeyViolations === 0 ? 0 : 1;
+  const code = check.foreignKeyViolations === 0 ? 0 : 1;
+  // F12: 取り込みの見込み（S-03。終了コードは、見込みを出せないときだけ 1 にする）
+  const previewOk = await checkPreview(check.marker, queryRunner(target, env, deps), deps);
+  return previewOk ? code : 1;
+}
+
+/**
+ * --check の取り込みの見込み（F12 の contracts/migrate-import.md の 3）。テーブルが無い・DB の印が migration でないときは出さない（true）。
+ * 書く前の確かめ（PC の上）で問題があるとき・読めないときは、理由を出して false。今の CHECK_QUERIES とは別の2回目の問い合わせで読む。
+ */
+async function checkPreview(marker: string | null, query: ReturnType<typeof queryRunner>, deps: ImportDeps): Promise<boolean> {
+  const { print, cwd } = deps;
+  const problems: Problem[] = [];
+  let table: PlacesTable | null;
+  let tagsRows: TagsFileRow[] | null = null;
+  try {
+    table = readPlacesTable(join(cwd, PLACES_TABLE_PATH));
+  } catch (error) {
+    table = null;
+    problems.push({ where: `店の確認のテーブル（${PLACES_TABLE_PATH}）`, reason: error instanceof PlacesTableError ? error.message : "読めない" });
+  }
+  if (table === null && problems.length === 0) {
+    print("   店の確認のテーブルが無いので、見込みは出さない");
+    return true;
+  }
+  if (marker !== "migration") {
+    print("   DB の印が migration でないので、見込みは出さない（--data の後に出る）");
+    return true;
+  }
+  try {
+    tagsRows = readTagsFile(join(cwd, TAGS_PATH));
+  } catch (error) {
+    problems.push({ where: `tags.csv（${TAGS_PATH}）`, reason: error instanceof PlacesTableError ? error.message : "読めない" });
+  }
+  let sheet: PlacesSheet | undefined;
+  if (table !== null) {
+    const validated = validatePlacesTable(table, null);
+    if (validated.ok) sheet = validated.sheet;
+    else problems.push(...validated.problems);
+  }
+  if (tagsRows !== null) {
+    const validated = validateTagsFile(tagsRows, null);
+    if (!validated.ok) problems.push(...validated.problems);
+    else if (sheet && validated.tagsToAdd.length > 0) sheet.tagsToAdd = validated.tagsToAdd;
+  }
+  if (problems.length > 0 || sheet === undefined) {
+    print("   見込みを出せない（書く前の確かめで問題あり）");
+    for (const line of formatProblems(problems)) print(`   ${line}`);
+    return false;
+  }
+  const answer = await query(PREVIEW_QUERIES.map((q) => q.sql), "check-preview");
+  if (!("results" in answer)) {
+    print(`   見込み: 読めなかった（理由: ${reasonText(answer.failed)}）`);
+    return false;
+  }
+  let base;
+  try {
+    base = parsePreviewRows(answer.results);
+  } catch {
+    print("   見込み: 読めなかった（理由: 結果の形が違う）");
+    return false;
+  }
+  for (const line of formatPreview(previewPlaces({ sheet, base }), "== 取り込みの見込み（--places。タグと紹介文だけ。何も書かない）")) print(line);
+  return true;
 }
 
 // ---- 共通 ----

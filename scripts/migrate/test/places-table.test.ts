@@ -1,5 +1,6 @@
 // 店の確認のテーブルの読み書き（scripts/migrate/lib/places-table.ts）のテスト（specs/002-data-migration の
 // contracts/izakaya-places-table.md の「テーブルの形」と「テスト」、research.md R-13）。値はすべて合成のもの。
+// タグを足すファイル（.migration/tags.csv）の読みも確かめる（specs/012-place-sheet-tags の research.md R-09、data-model.md の 1.2）。
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,8 +13,11 @@ import {
   checkPlacesTableWritable,
   emptyPlacesTable,
   formatPlacesTable,
+  parseCsvTable,
   parsePlacesTable,
+  parseTagsFile,
   readPlacesTable,
+  readTagsFile,
   writePlacesTable,
   type FileOps,
   type PlacesTable,
@@ -198,5 +202,63 @@ describe("書き込み", () => {
     expect(() => writePlacesTable(path, sampleTable(), ops)).toThrow("Excel でテーブルを閉じてから、もう一度動かしてください");
     expect(readFileSync(path, "utf8")).toBe("前のテーブル");
     expect(readFileSync(`${path}.bak`, "utf8")).toBe("前の .bak");
+  });
+});
+
+describe("タグを足すファイル（.migration/tags.csv。F12 の research.md R-09）", () => {
+  const brokenMessage = (text: string | Uint8Array) => {
+    try {
+      parseTagsFile(typeof text === "string" ? utf8(text) : text);
+    } catch (e) {
+      expect(e).toBeInstanceOf(PlacesTableError);
+      return { kind: (e as PlacesTableError).kind, message: (e as Error).message };
+    }
+    return undefined;
+  };
+
+  it("BOM 付き・CRLF で読み、名前の列だけを返す（メモの列は読まない）。行の番号は Excel の行の番号", () => {
+    const rows = parseTagsFile(utf8("\uFEFFメモ,名前\r\nあとで決める,合成タグA\r\n,合成タグB\r\n"));
+    expect(rows).toEqual([
+      { line: 2, name: "合成タグA" },
+      { line: 3, name: "合成タグB" },
+    ]);
+  });
+
+  it("すべての欄が空の行（Excel が最後に残す ,, の行など）は読み飛ばす", () => {
+    expect(parseTagsFile(utf8("名前,メモ\r\n合成タグA,\r\n,\r\n\r\n合成タグB,\r\n"))).toEqual([
+      { line: 2, name: "合成タグA" },
+      { line: 5, name: "合成タグB" },
+    ]);
+  });
+
+  it("名前が空（空白だけを含む）でメモの列に何か書いてある行は、行の番号で止まる（値は出さない）", () => {
+    expect(brokenMessage("名前,メモ\r\n合成タグA,\r\n  ,合成のメモ\r\n")).toEqual({ kind: "broken", message: "tags.csv の 3 行目: 名前が空" });
+  });
+
+  it("UTF-8 でなければ止まり、「CSV UTF-8 で保存し直す」と出す", () => {
+    // 「名前」の Shift_JIS
+    const error = brokenMessage(new Uint8Array([0x96, 0xbc, 0x91, 0x4f, 0x0d, 0x0a]));
+    expect(error?.kind).toBe("not_utf8");
+    expect(error?.message).toContain("tags.csv が UTF-8 ではない");
+    expect(error?.message).toContain("CSV UTF-8 で保存し直す");
+  });
+
+  it("見出しに「名前」が無ければ止まる", () => {
+    expect(brokenMessage("タグ,メモ\r\n合成タグA,\r\n")).toEqual({ kind: "broken", message: "tags.csv の見出しに「名前」が無い" });
+  });
+
+  it("ファイルが無ければ null", () => {
+    expect(readTagsFile(join(dir, "tags.csv"))).toBeNull();
+    writeFileSync(join(dir, "tags.csv"), "\uFEFF名前\r\n合成タグA\r\n");
+    expect(readTagsFile(join(dir, "tags.csv"))).toEqual([{ line: 2, name: "合成タグA" }]);
+  });
+
+  it("共通の読みは、見出しの一覧とファイルの名前を受け取る（店の確認のテーブルの読みは今までと同じ）", () => {
+    const text = "番号,店名\r\n1,架空酒場 いろは\r\n";
+    expect(parseCsvTable(utf8(text), { label: "テーブル", required: [] })).toEqual(parsePlacesTable(utf8(text)));
+    expect(() => parseCsvTable(utf8(text), { label: "tags.csv", required: ["名前"] })).toThrow("tags.csv の見出しに「名前」が無い");
+    expect(() => parseCsvTable(utf8("番号,番号\r\n1,2\r\n"), { label: "tags.csv", required: [] })).toThrow(
+      "tags.csv の見出しに同じ名前の列が2つある（2 列目）",
+    );
   });
 });

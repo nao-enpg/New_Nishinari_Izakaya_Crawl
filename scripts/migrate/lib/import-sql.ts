@@ -12,6 +12,12 @@
 // - 店の確認のテーブル（--places）は、一時のテーブル（_sheet・_sheet_new・_sheet_tags）に入れてから、SQL の中で DB と比べて書く
 //   （research.md R-05 の 1・2・5、S-05）。--places の検査は、移行データの行を入れた後に UPDATE で数える（CHECK は UPDATE でも効く。
 //   --data と一緒に当てるとき、テーブルの店がまだ DB に無いことで止まらないように）。
+// - 旧番号の行のタグ（F12。specs/012-place-sheet-tags の data-model.md の 4、research.md R-03）は、_sheet の tags_set と
+//   _sheet_old_tags に入れ、タグを書いた店だけ組をそろえる。F12 の列・一時のテーブル・文は要るときだけ作り、欄が全部「変えない」なら
+//   作る文は F12 の前と文字どおり同じ（SC-004。scripts/migrate/test/fixtures/import-sql-baseline.json と比べる）。
+//   旧番号の行の紹介文は _sheet の description_set・description に入れ、DB の紹介文を同じ決まりでそろえて比べ、違う店だけ書く。
+//   tags.csv の名前は _tags_new に入れ、移行データの行の後・--places の検査を数える前に、DB に無い名前だけをタグとして足す
+//   （同じ取り込みの店の行で使える。止まれば足したタグも残らない）。
 // - 合成データ（pnpm db:seed。research.md S-07）は、同じ文で入れた後に、合成データ専用の値（place_id・非表示・座標）を書く。
 //   生き返りとぶつかりの検査を外し、合成の行はいつも元の値に戻す（新しいサイトで作った、合成データに無い番号の行は残す）。
 //
@@ -19,7 +25,7 @@
 
 import { fromLegacyTimestamp, toDbDateTime } from "../../../app/lib/db-datetime.ts";
 import type { Dataset, DatasetReport } from "./dataset-types.ts";
-import type { PlacesSheet } from "./places-sheet.ts";
+import { shopDescription, shopTagNames, type PlacesSheet } from "./places-sheet.ts";
 
 /** DB の印（db_meta の dataset）。移行データは migration、合成データ（pnpm db:seed）は synthetic（research.md S-07） */
 export type ImportMarker = "migration" | "synthetic";
@@ -201,7 +207,8 @@ export function buildImportStatements(input: ImportInput): string[] {
   );
   statements.push(`CREATE TABLE "_import_guard" (${columns.join(", ")})`);
   if (data && migration) statements.push(...dataKeyStatements(data.dataset));
-  if (places) statements.push(...sheetStatements(places.sheet));
+  const f12 = places ? f12Parts(places.sheet) : NO_F12;
+  if (places) statements.push(...sheetStatements(places.sheet, f12));
 
   if (data) {
     statements.push(
@@ -214,8 +221,11 @@ export function buildImportStatements(input: ImportInput): string[] {
     statements.push(`INSERT INTO "_import_guard" DEFAULT VALUES`);
   }
 
+  // 4（F12）. tags.csv のタグを足す（移行データの行の後、--places の検査を数える前）
+  if (places && f12.tagsToAdd) statements.push(addTagsStatement(toDbDateTime(places.now)));
+
   // 5. 店の確認のテーブル
-  if (places) statements.push(...placesStatements(placesGuards, toDbDateTime(places.now)));
+  if (places) statements.push(...placesStatements(placesGuards, toDbDateTime(places.now), f12));
 
   // 6. DB の印（--places だけのときは、もう migration なので書かない）
   if (data) {
@@ -226,6 +236,8 @@ export function buildImportStatements(input: ImportInput): string[] {
 
   // 7. 片付け（--rehearse-failure では、検査のテーブルを消す代わりに、わざと失敗する文を置く）
   if (data && migration) statements.push(`DROP TABLE "_data_keys"`);
+  if (f12.tagsToAdd) statements.push(`DROP TABLE "_tags_new"`);
+  if (f12.oldTags) statements.push(`DROP TABLE "_sheet_old_tags"`);
   if (places) statements.push(`DROP TABLE "_sheet_tags"`, `DROP TABLE "_sheet_new"`, `DROP TABLE "_sheet"`);
   if (input.rehearseFailure) {
     statements.push(`UPDATE "sqlite_sequence" SET "seq" = "seq"`);
@@ -458,13 +470,48 @@ function insertRows(head: string, rows: readonly string[]): string[] {
   return statements;
 }
 
-/** テーブルの行を、一時のテーブル（_sheet・_sheet_new・_sheet_tags）に入れる */
-function sheetStatements(sheet: PlacesSheet): string[] {
+/** F12 の部分のうち、このテーブルで要るもの（要らないものは列・一時のテーブル・文を作らない。research.md R-03） */
+type F12Parts = {
+  /** タグを書いた旧番号の行がある（_sheet の tags_set、_sheet_old_tags、旧番号の店の組の2文） */
+  oldTags: boolean;
+  /** 紹介文を書いた旧番号の行がある（_sheet の description_set・description、旧番号の店の紹介文の文） */
+  oldDescriptions: boolean;
+  /** tags.csv の名前がある（_tags_new、タグを足す文） */
+  tagsToAdd: boolean;
+};
+
+const NO_F12: F12Parts = { oldTags: false, oldDescriptions: false, tagsToAdd: false };
+
+function f12Parts(sheet: PlacesSheet): F12Parts {
+  return {
+    oldTags: sheet.shops.some((s) => shopTagNames(s) !== null),
+    oldDescriptions: sheet.shops.some((s) => shopDescription(s) !== null),
+    tagsToAdd: (sheet.tagsToAdd ?? []).length > 0,
+  };
+}
+
+/**
+ * tags.csv のタグを足す文（F12 の data-model.md の 3 tags）: _tags_new の名前のうち DB に同じ名前が無いものだけを、行の順に、
+ * 表示順を今の最大値の続きにして足す。作成日時と更新日時は取り込みの時刻。ある行の名前と表示順は変えない
+ */
+function addTagsStatement(now: string): string {
+  const at = quote(now);
+  return `INSERT INTO "tags" ("name", "sort_order", "created_at", "updated_at") SELECT "n"."name", (SELECT COALESCE(max("sort_order"), 0) FROM "tags") + row_number() OVER (ORDER BY "n"."line"), ${at}, ${at} FROM "_tags_new" AS "n" WHERE NOT EXISTS (SELECT 1 FROM "tags" AS "g" WHERE "g"."name" = "n"."name") ORDER BY "n"."line"`;
+}
+
+/** テーブルの行を、一時のテーブル（_sheet・_sheet_new・_sheet_tags。F12 の _sheet_old_tags）に入れる */
+function sheetStatements(sheet: PlacesSheet, f12: F12Parts): string[] {
   const where = (line: number) => `${line} 行目`;
   const shops = sheet.shops.map((s) =>
-    onRow("店の確認のテーブル", where(s.line), () =>
-      `(${sqlInt(s.id)}, ${sqlInt(s.line)}, ${sqlNullableString(s.placeId)}, ${sqlBool(s.decided)}, ${sqlBool(s.hidden)})`,
-    ),
+    onRow("店の確認のテーブル", where(s.line), () => {
+      const values = [sqlInt(s.id), sqlInt(s.line), sqlNullableString(s.placeId), sqlBool(s.decided), sqlBool(s.hidden)];
+      if (f12.oldTags) values.push(sqlBool(shopTagNames(s) !== null));
+      if (f12.oldDescriptions) {
+        const description = shopDescription(s);
+        values.push(sqlBool(description !== null), sqlNullableString(description?.value ?? null));
+      }
+      return `(${values.join(", ")})`;
+    }),
   );
   const created = sheet.newShops.map((n) =>
     onRow("店の確認のテーブル", where(n.line), () =>
@@ -474,14 +521,45 @@ function sheetStatements(sheet: PlacesSheet): string[] {
   const tags = sheet.newShops.flatMap((n) =>
     n.tags.map((name) => onRow("店の確認のテーブル", where(n.line), () => `(${sqlString(n.placeId)}, ${sqlInt(n.line)}, ${sqlString(name)})`)),
   );
-  return [
-    `CREATE TABLE "_sheet" ("id" INTEGER NOT NULL PRIMARY KEY, "line" INTEGER NOT NULL, "place_id" TEXT, "decided" INTEGER NOT NULL, "hidden" INTEGER NOT NULL, "reselect" INTEGER NOT NULL DEFAULT 0)`,
-    ...insertRows(`INSERT INTO "_sheet" ("id", "line", "place_id", "decided", "hidden")`, shops),
+  const extraColumns = [
+    ...(f12.oldTags ? [`"tags_set" INTEGER NOT NULL DEFAULT 0`] : []),
+    ...(f12.oldDescriptions ? [`"description_set" INTEGER NOT NULL DEFAULT 0`, `"description" TEXT`] : []),
+  ];
+  const extraInsert = [...(f12.oldTags ? [`"tags_set"`] : []), ...(f12.oldDescriptions ? [`"description_set"`, `"description"`] : [])];
+  const statements = [
+    `CREATE TABLE "_sheet" (${['"id" INTEGER NOT NULL PRIMARY KEY', '"line" INTEGER NOT NULL', '"place_id" TEXT', '"decided" INTEGER NOT NULL', '"hidden" INTEGER NOT NULL', '"reselect" INTEGER NOT NULL DEFAULT 0', ...extraColumns].join(", ")})`,
+    ...insertRows(`INSERT INTO "_sheet" (${['"id"', '"line"', '"place_id"', '"decided"', '"hidden"', ...extraInsert].join(", ")})`, shops),
     `CREATE TABLE "_sheet_new" ("place_id" TEXT NOT NULL PRIMARY KEY, "line" INTEGER NOT NULL, "name" TEXT NOT NULL, "description" TEXT, "hidden" INTEGER NOT NULL)`,
     ...insertRows(`INSERT INTO "_sheet_new" ("place_id", "line", "name", "description", "hidden")`, created),
     `CREATE TABLE "_sheet_tags" ("place_id" TEXT NOT NULL, "line" INTEGER NOT NULL, "name" TEXT NOT NULL)`,
     ...insertRows(`INSERT INTO "_sheet_tags" ("place_id", "line", "name")`, tags),
   ];
+  if (f12.oldTags) {
+    // 旧番号の店の欄のタグの名前（F12。「なし」の店は行が無く、tags_set だけが 1）
+    const oldTags = sheet.shops.flatMap((s) =>
+      (shopTagNames(s) ?? []).map((name) => onRow("店の確認のテーブル", where(s.line), () => `(${sqlInt(s.id)}, ${sqlInt(s.line)}, ${sqlString(name)})`)),
+    );
+    statements.push(
+      `CREATE TABLE "_sheet_old_tags" ("id" INTEGER NOT NULL, "line" INTEGER NOT NULL, "name" TEXT NOT NULL)`,
+      ...insertRows(`INSERT INTO "_sheet_old_tags" ("id", "line", "name")`, oldTags),
+    );
+  }
+  if (f12.tagsToAdd) {
+    // tags.csv の名前（F12。行の番号は tags.csv の行）
+    const names = (sheet.tagsToAdd ?? []).map((t) => onRow("tags.csv", where(t.line), () => `(${sqlInt(t.line)}, ${sqlString(t.name)})`));
+    statements.push(`CREATE TABLE "_tags_new" ("line" INTEGER NOT NULL, "name" TEXT NOT NULL)`, ...insertRows(`INSERT INTO "_tags_new" ("line", "name")`, names));
+  }
+  return statements;
+}
+
+/** 一時のテーブルのタグの名前のうち、DB のタグに無いもの */
+function unknownTagNames(table: string): string {
+  return `(SELECT count(*) FROM "${table}" AS "t" WHERE NOT EXISTS (SELECT 1 FROM "tags" AS "g" WHERE "g"."name" = "t"."name"))`;
+}
+
+/** 一時のテーブルのタグの名前のうち、DB に同じ名前のタグが2つ以上あるもの */
+function tagNameNotUnique(table: string): string {
+  return `(SELECT count(*) FROM "${table}" AS "t" WHERE (SELECT count(*) FROM "tags" AS "g" WHERE "g"."name" = "t"."name") > 1)`;
 }
 
 /** 選び直した（place_id が DB の sheet_place_id と違う）旧番号の店 */
@@ -505,9 +583,9 @@ const PLACES_GUARD_SQL: Record<(typeof PLACES_GUARDS)[number], string> = {
   place_id_taken_by_other_shop:
     `(SELECT count(*) FROM "_sheet" AS "s" WHERE "s"."reselect" = 1 AND "s"."place_id" IS NOT NULL AND EXISTS (SELECT 1 FROM "izakayas" AS "i"` +
     ` WHERE ("i"."place_id" = "s"."place_id" OR "i"."sheet_place_id" = "s"."place_id") AND "i"."id" NOT IN ${RESELECTED}))`,
-  // 新しい店のタグの名前が DB のタグに無い・同じ名前のタグが2つ以上ある
-  unknown_tag_names: `(SELECT count(*) FROM "_sheet_tags" AS "t" WHERE NOT EXISTS (SELECT 1 FROM "tags" AS "g" WHERE "g"."name" = "t"."name"))`,
-  tag_name_not_unique: `(SELECT count(*) FROM "_sheet_tags" AS "t" WHERE (SELECT count(*) FROM "tags" AS "g" WHERE "g"."name" = "t"."name") > 1)`,
+  // 新しい店のタグの名前が DB のタグに無い・同じ名前のタグが2つ以上ある（F12 で旧番号の店のタグも数える。placesGuardSql）
+  unknown_tag_names: unknownTagNames("_sheet_tags"),
+  tag_name_not_unique: tagNameNotUnique("_sheet_tags"),
   // テーブルに無い表示中の店（取り込むと非表示になる店。一部だけのテーブルで、店がまとめて非表示にならないように。
   // --hide-missing のときは外す。レビューの MEDIUM-1）。既に非表示の店は数えない（同じテーブルの取り込み直しで止まらない）
   visible_shops_not_in_table: `(SELECT count(*) FROM "izakayas" WHERE "hidden" = 0 AND ${NOT_IN_TABLE})`,
@@ -523,12 +601,12 @@ const PLACES_GUARD_SQL: Record<(typeof PLACES_GUARDS)[number], string> = {
  * - テーブルに無くなった店は消さずに非表示にする（旅程表とお気に入りを壊さない）。--hide-missing が無ければ、表示中の店が
  *   テーブルに無いと検査（visible_shops_not_in_table）で止まるので、この文が書くのは --hide-missing のときだけ。
  */
-function placesStatements(guards: readonly string[], now: string): string[] {
+function placesStatements(guards: readonly string[], now: string, f12: F12Parts): string[] {
   const at = quote(now);
   const ownRow = `"i"."id" NOT IN ${SHEET_IDS}`;
   return [
     `UPDATE "_sheet" SET "reselect" = 1 WHERE "decided" = 1 AND "place_id" IS NOT (SELECT "sheet_place_id" FROM "izakayas" WHERE "izakayas"."id" = "_sheet"."id")`,
-    `UPDATE "_import_guard" SET ${guards.map((g) => `"${g}" = ${PLACES_GUARD_SQL[g as (typeof PLACES_GUARDS)[number]]}`).join(", ")}`,
+    `UPDATE "_import_guard" SET ${guards.map((g) => `"${g}" = ${placesGuardSql(g as (typeof PLACES_GUARDS)[number], f12)}`).join(", ")}`,
     // 入れ替え（2つの店の ID を取り替える）でも一意の索引に当たらないように、先にいったん消す
     `UPDATE "izakayas" SET "place_id" = NULL, "sheet_place_id" = NULL WHERE "id" IN ${RESELECTED}`,
     `UPDATE "izakayas" SET "place_id" = (SELECT "s"."place_id" FROM "_sheet" AS "s" WHERE "s"."id" = "izakayas"."id"), "sheet_place_id" = (SELECT "s"."place_id" FROM "_sheet" AS "s" WHERE "s"."id" = "izakayas"."id"), "lat" = NULL, "lng" = NULL, "location_fetched_at" = NULL, "location_checked_at" = NULL, "place_id_status" = NULL WHERE "id" IN ${RESELECTED}`,
@@ -537,7 +615,46 @@ function placesStatements(guards: readonly string[], now: string): string[] {
     `INSERT INTO "izakayas" ("name", "description", "sort_order", "hidden", "place_id", "sheet_place_id", "created_at", "updated_at") SELECT "n"."name", "n"."description", (SELECT COALESCE(max("sort_order"), 0) FROM "izakayas") + row_number() OVER (ORDER BY "n"."line"), "n"."hidden", "n"."place_id", "n"."place_id", ${at}, ${at} FROM "_sheet_new" AS "n" WHERE NOT EXISTS (SELECT 1 FROM "izakayas" AS "i" WHERE "i"."sheet_place_id" = "n"."place_id" AND ${ownRow}) ORDER BY "n"."line"`,
     `DELETE FROM "izakaya_tags" WHERE "izakaya_id" IN (SELECT "i"."id" FROM "izakayas" AS "i" JOIN "_sheet_new" AS "n" ON "n"."place_id" = "i"."sheet_place_id" WHERE ${ownRow}) AND NOT EXISTS (SELECT 1 FROM "izakayas" AS "i" JOIN "_sheet_tags" AS "t" ON "t"."place_id" = "i"."sheet_place_id" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE "i"."id" = "izakaya_tags"."izakaya_id" AND "g"."id" = "izakaya_tags"."tag_id")`,
     `INSERT INTO "izakaya_tags" ("izakaya_id", "tag_id") SELECT "i"."id", "g"."id" FROM "_sheet_tags" AS "t" JOIN "izakayas" AS "i" ON "i"."sheet_place_id" = "t"."place_id" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE ${ownRow} ON CONFLICT DO NOTHING`,
+    ...(f12.oldDescriptions ? [oldDescriptionStatement(at)] : []),
+    ...(f12.oldTags ? oldTagStatements() : []),
     `UPDATE "izakayas" SET "hidden" = 1 WHERE "hidden" = 0 AND ${NOT_IN_TABLE}`,
+  ];
+}
+
+/** --places の検査の式。F12 で旧番号の店のタグを書いたときは、タグの検査に _sheet_old_tags も数える */
+function placesGuardSql(guard: (typeof PLACES_GUARDS)[number], f12: F12Parts): string {
+  if (f12.oldTags && guard === "unknown_tag_names") return `${unknownTagNames("_sheet_tags")} + ${unknownTagNames("_sheet_old_tags")}`;
+  if (f12.oldTags && guard === "tag_name_not_unique") return `${tagNameNotUnique("_sheet_tags")} + ${tagNameNotUnique("_sheet_old_tags")}`;
+  return PLACES_GUARD_SQL[guard];
+}
+
+/**
+ * 紹介文を SQL の中でそろえる式（F12 の research.md R-02。places-sheet.ts の normalizeDescription と同じ決まり）: CRLF と CR を LF にし、
+ * 前後の半角の空白・タブ・LF・CR・全角の空白（U+3000）だけを除く
+ */
+function normalizedDescriptionSql(column: string): string {
+  return `trim(replace(replace(${column}, char(13) || char(10), char(10)), char(13), char(10)), ' ' || char(9) || char(10) || char(13) || char(12288))`;
+}
+
+/**
+ * 旧番号の店の紹介文（F12 の data-model.md の 3 izakayas・4 の 5.4）: 紹介文を書いた店のうち、DB の紹介文をそろえた値（空は NULL）が
+ * 欄の値（そろえた空でない文か、「なし」の NULL）と違う店だけ、紹介文と更新日時（取り込みの時刻）を書く。2回目は書かない
+ */
+function oldDescriptionStatement(at: string): string {
+  return `UPDATE "izakayas" SET "description" = "s"."description", "updated_at" = ${at} FROM "_sheet" AS "s" WHERE "izakayas"."id" = "s"."id" AND "s"."description_set" = 1 AND NULLIF(${normalizedDescriptionSql('"izakayas"."description"')}, '') IS NOT "s"."description"`;
+}
+
+/** タグを書いた旧番号の店（F12） */
+const OLD_TAGS_SET = `(SELECT "id" FROM "_sheet" WHERE "tags_set" = 1)`;
+
+/**
+ * 旧番号の店の組（F12 の data-model.md の 4 の 5.5、izakaya_tags）: タグを書いた店について、欄に無い組を消し、足りない組を足す。
+ * 店の更新日時は変えない（組だけが変わる）。タグを書いていない店の組は触らない。
+ */
+function oldTagStatements(): string[] {
+  return [
+    `DELETE FROM "izakaya_tags" WHERE "izakaya_id" IN ${OLD_TAGS_SET} AND NOT EXISTS (SELECT 1 FROM "_sheet_old_tags" AS "t" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE "t"."id" = "izakaya_tags"."izakaya_id" AND "g"."id" = "izakaya_tags"."tag_id")`,
+    `INSERT INTO "izakaya_tags" ("izakaya_id", "tag_id") SELECT "t"."id", "g"."id" FROM "_sheet_old_tags" AS "t" JOIN "tags" AS "g" ON "g"."name" = "t"."name" WHERE "t"."id" IN ${OLD_TAGS_SET} ON CONFLICT DO NOTHING`,
   ];
 }
 

@@ -1,6 +1,7 @@
 // 取り込みの道具の入口（scripts/migrate/lib/import-main.ts。CLI は scripts/migrate/import.ts）のテスト
 // （specs/002-data-migration の contracts/migrate-import.md、research.md R-05〜R-07）。
 // wrangler・画面の出力・問い・秘密の入力を差し替える。D1 に当てた結果は test/db/import.test.ts で確かめる。
+// F12（specs/012-place-sheet-tags の contracts/migrate-import.md、research.md R-06・R-07・R-11）の入力の行・tags.csv・見込みも確かめる。
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,7 @@ import {
   DIAGNOSE_QUERIES,
   PLACES_DIAGNOSE_QUERIES,
   PLACES_VERIFY_QUERIES,
+  PREVIEW_QUERIES,
   VERIFY_QUERIES,
 } from "../lib/import-verify.ts";
 import { PLACES_COLUMNS } from "../lib/places-sheet.ts";
@@ -755,5 +757,366 @@ describe("--check（何も書かずに確かめる）", () => {
     const f = fake({ rows });
     expect(await runImport(["local", "--check"], f.deps)).toBe(1);
     expect(f.text()).toContain("参照の検査（pragma_foreign_key_check）: 違反 2");
+  });
+});
+
+// ---- F12: 旧番号の行のタグ・紹介文と tags.csv（specs/012-place-sheet-tags） ----
+
+/** 出力に出てはいけない合成のタグの名前と紹介文（F12） */
+const F12_SECRETS = ["立ち飲み", "安い", "朝から", "カラオケ", "ホルモン", "合成の新タグ", "合成の直した紹介文"];
+
+function expectNoF12Secrets(text: string): void {
+  expectNoSecrets(text);
+  for (const secret of F12_SECRETS) expect(text).not.toContain(secret);
+}
+
+/** 取り込みの後の DB が返す行（F12 の突き合わせと見込みの問い合わせも答える） */
+function f12Rows(options: {
+  tags?: { id: number; name: string }[];
+  pairs?: { izakaya_id: number; tag_id: number }[];
+  descriptions?: Record<number, string | null>;
+} = {}): Map<string, unknown[]> {
+  const d = dataset();
+  const rows = placesRows(
+    placesDbRows().map((r) => ({
+      ...r,
+      description: options.descriptions && r.id in options.descriptions ? options.descriptions[r.id]! : (d.izakayas.find((s) => s.id === r.id)?.description ?? null),
+    })),
+  );
+  const tags = options.tags ?? d.tags.map((t) => ({ id: t.id, name: t.name }));
+  const pairs = options.pairs ?? d.izakayaTags.map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId }));
+  for (const q of [...PLACES_VERIFY_QUERIES, ...PREVIEW_QUERIES]) {
+    if (q.key === "tags") rows.set(q.sql, tags);
+    if (q.key === "izakaya_tags") rows.set(q.sql, pairs);
+  }
+  const descriptions = PREVIEW_QUERIES.find((q) => q.key === "izakaya_descriptions")!.sql;
+  rows.set(
+    descriptions,
+    placesDbRows().map((r) => ({
+      id: r.id,
+      description: options.descriptions && r.id in options.descriptions ? options.descriptions[r.id]! : (d.izakayas.find((s) => s.id === r.id)?.description ?? null),
+    })),
+  );
+  return rows;
+}
+
+function writeTagsFile(text: string): void {
+  writeFileSync(join(cwd, ".migration", "tags.csv"), text);
+}
+
+/** --command で流した問い合わせ（1回の wrangler の文の並び） */
+const commandSqls = (c: Call) => (c.args.includes("--command") ? c.args[c.args.indexOf("--command") + 1]!.split("; ") : []);
+const isPreviewCall = (c: Call) => commandSqls(c).some((sql) => sql === PREVIEW_QUERIES.find((q) => q.key === "izakaya_descriptions")!.sql);
+
+describe("F12 US1: 旧番号の行のタグ（contracts/migrate-import.md の 2・5・7）", () => {
+  beforeEach(() => writeTable());
+
+  it("入力の行に「旧番号のタグ N（なし N）」が出て、突き合わせに旧番号の店のタグの行が出る（タグの名前は出さない）", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "立ち飲み、ホルモン" };
+    rows[1] = { ...rows[1], タグ: "なし" };
+    writeTable(rows);
+    const d = dataset();
+    const pairs = [
+      ...d.izakayaTags.filter((t) => t.izakayaId !== 1 && t.izakayaId !== 2).map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
+      { izakaya_id: 1, tag_id: 1 },
+      { izakaya_id: 1, tag_id: 5 },
+      { izakaya_id: 9, tag_id: 1 },
+      { izakaya_id: 9, tag_id: 2 },
+    ];
+    const f = fake({ rows: f12Rows({ pairs }) });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(0);
+    const text = f.text();
+    expect(text).toContain("== 入力: --places .migration/izakaya-places.csv（place_id 5・なし 1・未定 1・非表示 1・新しい店 1・旧番号のタグ 2（なし 1））");
+    expect(text).toMatch(/旧番号の店のタグ +テーブル 2 +DB 2 +一致/);
+    expect(text).toContain("== 突き合わせの結果: すべて一致");
+    const sql = fileCalls(f)[0]!.sqlFile!;
+    expect(sql).toContain('CREATE TABLE "_sheet_old_tags"');
+    expectNoF12Secrets(text);
+  });
+
+  it("知らないタグの名前で止まったら、旧番号の行の番号を出し、「すること」は tags.csv を案内する（タグの名前は出さない）", async () => {
+    const rows = sheetRows();
+    rows[2] = { ...rows[2], タグ: "立ち飲み、存在しないタグ" };
+    writeTable(rows);
+    const db = f12Rows();
+    db.set(PLACES_DIAGNOSE_QUERIES.find((q) => q.key === "tag_names")!.sql, [
+      { name: "立ち飲み", n: 1 },
+      { name: "安い", n: 1 },
+    ]);
+    const f = fake({
+      rows: db,
+      onFile: () => ({ code: 1, stdout: "", stderr: "CHECK constraint failed: unknown_tag_names: SQLITE_CONSTRAINT" }),
+    });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("理由: 知らないタグの名前（unknown_tag_names）");
+    expect(text).toContain("当たった行: 店の確認のテーブルの 4 行目（番号 4）");
+    expect(text).toContain("すること: 打ち間違いを直す。新しいタグが要るときは .migration/tags.csv に名前を書く");
+    expect(text).not.toContain("存在しないタグ");
+    expectNoF12Secrets(text);
+  });
+});
+
+describe("F12 US2: tags.csv（contracts/migrate-import.md の 1・2・4、research.md R-07、S-02）", () => {
+  beforeEach(() => writeTable());
+
+  /** tags.csv の名前を旧番号の行と新しい店の行に書いたテーブル */
+  function writeTableWithNewTag(): void {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "合成の新タグ、立ち飲み" };
+    rows[7] = { ...rows[7], タグ: "合成の新タグ" };
+    writeTable(rows);
+  }
+
+  /** 取り込みの後の DB（合成の新タグが番号 6 で足された） */
+  function rowsAfterAdding(): Map<string, unknown[]> {
+    const d = dataset();
+    return f12Rows({
+      tags: [...d.tags.map((t) => ({ id: t.id, name: t.name })), { id: 6, name: "合成の新タグ" }],
+      pairs: [
+        ...d.izakayaTags.filter((t) => t.izakayaId !== 1).map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
+        { izakaya_id: 1, tag_id: 1 },
+        { izakaya_id: 1, tag_id: 6 },
+        { izakaya_id: 9, tag_id: 6 },
+      ],
+    });
+  }
+
+  it("--places で tags.csv があれば読み、入力の2行目に名前の数を出す。トークンの後・当てる前に読むだけの問い合わせが1回だけ流れ、それから当てる", async () => {
+    writeTableWithNewTag();
+    writeTagsFile("\uFEFF名前,メモ\r\n合成の新タグ,合成のメモ\r\n");
+    const f = fake({ rows: rowsAfterAdding(), answers: ["staging"], secrets: ["TOKEN-VALUE", "ACCOUNT-VALUE"] });
+    expect(await runImport(["staging", "--places"], f.deps)).toBe(0);
+    const text = f.text();
+    expect(text).toContain("         --places .migration/tags.csv（名前 1）");
+    expect(text).toMatch(/tags\.csv +名前 1 +DB にある 1 +一致/);
+    expect(text).toContain("== 突き合わせの結果: すべて一致");
+    // 呼び出しの順: 当てる前の読むだけの問い合わせ → 当てる → 突き合わせ
+    expect(f.calls.map((c) => (c.args.includes("--file") ? "file" : isPreviewCall(c) ? "preview" : "verify"))).toEqual(["preview", "file", "verify"]);
+    expect(f.calls.filter(isPreviewCall)).toHaveLength(1);
+    expect(fileCalls(f)[0]!.sqlFile!).toContain('CREATE TABLE "_tags_new"');
+    expectNoF12Secrets(text);
+  });
+
+  it("tags.csv が無ければ、2行目に「無い（タグは足さない）」と出し、欄が全部空なら当てる前の問い合わせは流れない", async () => {
+    const f = fake({ rows: placesRows() });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(0);
+    expect(f.text()).toContain("         --places .migration/tags.csv は無い（タグは足さない）");
+    expect(f.calls.filter(isPreviewCall)).toEqual([]);
+    expect(f.calls.map((c) => (c.args.includes("migrations") ? "migrations" : c.args.includes("--file") ? "file" : "verify"))).toEqual([
+      "migrations",
+      "file",
+      "verify",
+    ]);
+  });
+
+  it("--data だけでは tags.csv を読まない（壊れていても止まらない）", async () => {
+    writeTagsFile("名前\r\nなし\r\n");
+    const f = fake();
+    expect(await runImport(["local", "--data"], f.deps)).toBe(0);
+    expect(f.text()).not.toContain("tags.csv");
+  });
+
+  it("tags.csv の名前の問題は、DB に触らずに「tags.csv の N 行目: 理由」で止まる", async () => {
+    writeTagsFile("名前\r\n合成の新タグ\r\nなし\r\n");
+    const f = fake();
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("== 書く前の確かめ: 問題あり（何も書いていない）");
+    expect(f.text()).toContain("tags.csv の 3 行目: 名前が「なし」（タグの欄の印）");
+    expect(f.calls).toEqual([]);
+    expectNoF12Secrets(f.text());
+  });
+
+  it("tags.csv を読めない（UTF-8 でない）ときは、DB に触らずに止まる", async () => {
+    writeFileSync(join(cwd, ".migration", "tags.csv"), Buffer.from([0x96, 0xbc, 0x91, 0x4f, 0x0d, 0x0a]));
+    const f = fake();
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("tags.csv（.migration/tags.csv）を読めない");
+    expect(f.text()).toContain("CSV UTF-8 で保存し直す");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("--data --places で、移行データのタグと表記だけ違う名前は、DB に触らずに止まる", async () => {
+    writeTagsFile("名前\r\nﾎﾙﾓﾝ\r\n");
+    const f = fake();
+    expect(await runImport(["local", "--data", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("tags.csv の 2 行目: 移行データのタグと表記だけ違う");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("DB のタグと表記だけ違う名前は、当てる前の読むだけの問い合わせで見つけ、当てずに止まる", async () => {
+    writeTagsFile("名前\r\nﾎﾙﾓﾝ\r\n");
+    const f = fake({ rows: f12Rows() });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("== 書く前の確かめ（DB のタグ）: 問題あり（何も書いていない）");
+    expect(text).toContain("tags.csv の 2 行目: DB のタグと表記だけ違う（同じタグなら DB の表記に合わせる）");
+    expect(fileCalls(f)).toEqual([]);
+    expect(f.calls.filter(isPreviewCall)).toHaveLength(1);
+    expect(text).not.toContain("ﾎﾙﾓﾝ");
+    expectNoF12Secrets(text);
+  });
+
+  it("当てる前の読むだけの問い合わせが読めなければ、当てずに止まる", async () => {
+    writeTagsFile("名前\r\n合成の新タグ\r\n");
+    const f = fake({ rows: f12Rows() });
+    const run = f.deps.runWrangler;
+    f.deps.runWrangler = async (args, options) => {
+      const r = await run(args, options);
+      return isPreviewCall(f.calls.at(-1)!) ? { code: 1, stdout: "", stderr: "fetch failed" } : r;
+    };
+    expect(await runImport(["local", "--places"], f.deps)).toBe(1);
+    expect(f.text()).toContain("== 書く前の確かめ（DB のタグ）: 読めなかった");
+    expect(fileCalls(f)).toEqual([]);
+  });
+});
+
+describe("F12 US3: 旧番号の行の紹介文（contracts/migrate-import.md の 2・7）", () => {
+  beforeEach(() => writeTable());
+
+  it("入力の行に「旧番号の紹介文 N（なし N）」が出て、突き合わせに旧番号の店の紹介文の行が出る（紹介文は出さない）", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], 紹介文: "合成の直した紹介文\r\n2行目" };
+    rows[1] = { ...rows[1], 紹介文: "なし" };
+    writeTable(rows);
+    const f = fake({ rows: f12Rows({ descriptions: { 1: "合成の直した紹介文\n2行目", 2: null } }) });
+    expect(await runImport(["local", "--places"], f.deps)).toBe(0);
+    const text = f.text();
+    expect(text).toContain("== 入力: --places .migration/izakaya-places.csv（place_id 5・なし 1・未定 1・非表示 1・新しい店 1・旧番号の紹介文 2（なし 1））");
+    expect(text).toMatch(/旧番号の店の紹介文 +テーブル 2 +DB 2 +一致/);
+    expect(text).toContain("== 突き合わせの結果: すべて一致");
+    expectNoF12Secrets(text);
+    expect(text).not.toContain("2行目");
+  });
+});
+
+describe("F12 US5: --check の取り込みの見込みと、--places の当てる前の見込み（contracts/migrate-import.md の 1・2・3、S-03）", () => {
+  const CHECK_LABELS = [
+    "接続: できた",
+    "テーブルを読める: 8 テーブル",
+    "参照の検査（pragma_foreign_key_check）: 違反 0",
+    "番号の記録（sqlite_sequence）: 読める",
+    "DB の印: migration",
+    "place_id があって座標の無い店: 0",
+    "place_id の確認で問題のある店: 0",
+  ];
+  const MARKER = CHECK_QUERIES.find((q) => q.key === "marker")!.sql;
+
+  /** 店 1 のタグを「ホルモン」に、店 4 の紹介文を直し、tags.csv に新しい名前を1つ書く */
+  function writeEdits(): void {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "ホルモン" };
+    rows[2] = { ...rows[2], 紹介文: "合成の直した紹介文" };
+    writeTable(rows);
+    writeTagsFile("名前\r\n合成の新タグ\r\n");
+  }
+
+  it("テーブルがあり DB の印が migration なら、今の行の後に見込み（数・変わる行・見ていない検査）を出す。終了コードは今のまま", async () => {
+    writeEdits();
+    const f = fake({ rows: f12Rows(), answers: ["staging"], secrets: ["TOKEN-VALUE", "ACCOUNT-VALUE"] });
+    expect(await runImport(["staging", "--check"], f.deps)).toBe(0);
+    expect(fileCalls(f)).toEqual([]);
+    const text = f.text();
+    for (const label of CHECK_LABELS) expect(text).toContain(label);
+    const at = f.out.indexOf("== 取り込みの見込み（--places。タグと紹介文だけ。何も書かない）");
+    expect(at).toBeGreaterThan(f.out.findIndex((l) => l.includes("place_id の確認で問題のある店")));
+    expect(f.out.slice(at + 1)).toEqual([
+      "   tags.csv: 名前 1・足す 1",
+      "   旧番号の店のタグ: 変わる 1（全部外す 0）・足す組 1・外す組 2",
+      "     変わる行（テーブルの行の番号（店の番号））: 2（1）",
+      "   旧番号の店の紹介文: 変わる 1（消す 0）",
+      "     変わる行（テーブルの行の番号（店の番号））: 4（4）",
+      expect.stringMatching(/^   この見込みは、タグと紹介文の変わる数と行だけ。取り込みのときの検査（.*）は見ていない$/),
+    ]);
+    expect(text).not.toContain("このまま取り込める");
+    // 読むだけの問い合わせは、今の1回と見込みの1回
+    expect(f.calls.filter((c) => c.args.includes("--command"))).toHaveLength(2);
+    expect(f.calls.filter(isPreviewCall)).toHaveLength(1);
+    expectNoF12Secrets(text);
+  });
+
+  it("テーブルが無ければ見込みを出さず、問い合わせも増えない（終了コードは今のまま）", async () => {
+    const f = fake();
+    expect(await runImport(["local", "--check"], f.deps)).toBe(0);
+    expect(f.text()).toContain("   店の確認のテーブルが無いので、見込みは出さない");
+    expect(f.calls.filter(isPreviewCall)).toEqual([]);
+  });
+
+  it("DB の印が migration でなければ見込みを出さない（P7 の本番の最初の --check。終了コードは今のまま）", async () => {
+    writeEdits();
+    const rows = f12Rows();
+    rows.set(MARKER, []);
+    const f = fake({ rows });
+    expect(await runImport(["local", "--check"], f.deps)).toBe(0);
+    expect(f.text()).toContain("   DB の印が migration でないので、見込みは出さない（--data の後に出る）");
+    expect(f.calls.filter(isPreviewCall)).toEqual([]);
+  });
+
+  it("書く前の確かめで問題があれば、見込みを出せないと出して、ファイル・行・理由を出し、終了コード 1", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "なし、ホルモン" };
+    writeTable(rows);
+    writeTagsFile("名前\r\nなし\r\n");
+    const f = fake({ rows: f12Rows() });
+    expect(await runImport(["local", "--check"], f.deps)).toBe(1);
+    const text = f.text();
+    expect(text).toContain("   見込みを出せない（書く前の確かめで問題あり）");
+    expect(text).toContain("   店の確認のテーブルの 2 行目（番号 1）: タグの欄で「なし」と名前を混ぜている");
+    expect(text).toContain("   tags.csv の 2 行目: 名前が「なし」（タグの欄の印）");
+    expect(f.calls.filter(isPreviewCall)).toEqual([]);
+  });
+
+  it("見込みの問い合わせが読めなければ、理由を出して終了コード 1", async () => {
+    writeEdits();
+    const f = fake({ rows: f12Rows() });
+    const run = f.deps.runWrangler;
+    f.deps.runWrangler = async (args, options) => {
+      const r = await run(args, options);
+      return isPreviewCall(f.calls.at(-1)!) ? { code: 1, stdout: "", stderr: "fetch failed" } : r;
+    };
+    expect(await runImport(["local", "--check"], f.deps)).toBe(1);
+    expect(f.text()).toMatch(/   見込み: 読めなかった（理由: .+）/);
+  });
+
+  it("--places で旧番号の行の欄に書いたものがあれば（tags.csv が無くても）、トークンの後・当てる前に問い合わせが1回だけ流れ、DB と比べた見込みを出してから当てる", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "ホルモン" };
+    writeTable(rows);
+    const d = dataset();
+    const pairs = [
+      ...d.izakayaTags.filter((t) => t.izakayaId !== 1).map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
+      { izakaya_id: 1, tag_id: 5 },
+      { izakaya_id: 9, tag_id: 1 },
+      { izakaya_id: 9, tag_id: 2 },
+    ];
+    const f = fake({ rows: f12Rows({ pairs }), answers: ["staging"], secrets: ["TOKEN-VALUE", "ACCOUNT-VALUE"] });
+    expect(await runImport(["staging", "--places"], f.deps)).toBe(0);
+    const at = f.out.indexOf("== 当てる前の見込み（DB と比べた。タグと紹介文だけ）");
+    expect(at).toBeGreaterThan(f.out.indexOf("== 書く前の確かめ: 問題なし"));
+    expect(at).toBeLessThan(f.out.findIndex((l) => l.startsWith("== staging に取り込む")));
+    expect(f.calls.map((c) => (c.args.includes("--file") ? "file" : isPreviewCall(c) ? "preview" : "verify"))).toEqual(["preview", "file", "verify"]);
+    expectNoF12Secrets(f.text());
+  });
+
+  it("--data と一緒のときは、移行データと比べた見込み（空の DB への最初の取り込みの数）を出す", async () => {
+    const rows = sheetRows();
+    rows[0] = { ...rows[0], タグ: "ホルモン" };
+    writeTable(rows);
+    const d = dataset();
+    const pairs = [
+      ...d.izakayaTags.filter((t) => t.izakayaId !== 1).map((t) => ({ izakaya_id: t.izakayaId, tag_id: t.tagId })),
+      { izakaya_id: 1, tag_id: 5 },
+      { izakaya_id: 9, tag_id: 1 },
+      { izakaya_id: 9, tag_id: 2 },
+    ];
+    const f = fake({ rows: f12Rows({ pairs }) });
+    expect(await runImport(["local", "--data", "--places"], f.deps)).toBe(0);
+    const at = f.out.indexOf("== 当てる前の見込み（移行データと比べた。空の DB への最初の取り込みの数。タグと紹介文だけ）");
+    expect(at).toBeGreaterThan(0);
+    expect(f.out[at + 2]).toBe("   旧番号の店のタグ: 変わる 1（全部外す 0）・足す組 1・外す組 2");
+    expect(f.text()).toContain("（テーブルで変えた店 1 の組は、店の確認のテーブルの行で見る）");
+    expect(f.text()).toContain("== 突き合わせの結果: すべて一致");
+    expectNoF12Secrets(f.text());
   });
 });

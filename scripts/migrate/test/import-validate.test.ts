@@ -6,7 +6,14 @@ import { describe, expect, it } from "vitest";
 
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset, DatasetReport } from "../lib/dataset.ts";
-import { checkDatasetShopsInTable, formatProblems, validateDataInput, validatePlacesTable } from "../lib/import-validate.ts";
+import {
+  checkDatasetShopsInTable,
+  formatProblems,
+  tagSpellingProblems,
+  validateDataInput,
+  validatePlacesTable,
+  validateTagsFile,
+} from "../lib/import-validate.ts";
 import { PLACES_COLUMNS } from "../lib/places-sheet.ts";
 import type { PlacesTable } from "../lib/places-table.ts";
 
@@ -338,5 +345,180 @@ describe("店の確認のテーブル: 移行データの店の行が無い（--
     const ids = new Set(Array.from({ length: 25 }, (_, i) => i + 1));
     const [problem] = formatProblems(checkDatasetShopsInTable(placesTable([{ 番号: "1" }]), ids));
     expect(problem).toContain("（番号 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21 ほか 4 件）");
+  });
+});
+
+// ---- F12（specs/012-place-sheet-tags）: 旧番号の行のタグ・紹介文と tags.csv ----
+
+describe("店の確認のテーブル: 旧番号の行のタグの欄（F12 の US1。research.md R-01、FR-001・FR-002・FR-016）", () => {
+  const shopsOf = (rows: Record<string, string>[]) => {
+    const r = validatePlacesTable(placesTable(rows), SHOP_IDS);
+    expect(r.ok).toBe(true);
+    return r.ok ? r.sheet.shops : [];
+  };
+  const problemsOf = (rows: Record<string, string>[]) => {
+    const r = validatePlacesTable(placesTable(rows), SHOP_IDS);
+    expect(r.ok).toBe(false);
+    return r.ok ? [] : formatProblems(r.problems);
+  };
+
+  it("空は「変えない」（タグの項目を付けない）。空白だけも空", () => {
+    const [a, b] = shopsOf([{ 番号: "1" }, { 番号: "2", タグ: "  " }]);
+    expect(a!.tags).toBeUndefined();
+    expect(b!.tags).toBeUndefined();
+  });
+
+  it("書いた欄は「、」で割り、前後の空白を除き、空と重なりを捨てて、その名前のとおりにそろえる", () => {
+    const [a] = shopsOf([{ 番号: "1", タグ: " 合成タグB 、、合成タグA、合成タグB、 " }]);
+    expect(a!.tags).toEqual({ kind: "set", names: ["合成タグB", "合成タグA"] });
+  });
+
+  it("「なし」は全部外す（名前が空の set）", () => {
+    const [a, b] = shopsOf([{ 番号: "1", タグ: "なし" }, { 番号: "2", タグ: " なし " }]);
+    expect(a!.tags).toEqual({ kind: "set", names: [] });
+    expect(b!.tags).toEqual({ kind: "set", names: [] });
+  });
+
+  it("「なし」と名前を混ぜた欄・区切りだけの欄・NUL を含む欄は、行の番号と理由で止まる（値は出さない）", () => {
+    const lines = problemsOf([
+      { 番号: "1", タグ: "なし、合成タグA" },
+      { 番号: "2", タグ: "、" },
+      { 番号: "4", タグ: "合成\u0000タグ" },
+      { 番号: "5", タグ: "合成タグA" },
+    ]);
+    expect(lines).toEqual([
+      "店の確認のテーブルの 2 行目（番号 1）: タグの欄で「なし」と名前を混ぜている",
+      "店の確認のテーブルの 3 行目（番号 2）: タグの欄に名前が無い（外すなら「なし」）",
+      "店の確認のテーブルの 4 行目（番号 4）: タグに使えない文字がある",
+    ]);
+    expect(lines.join("\n")).not.toContain("合成タグ");
+  });
+
+  it("新しい店の行のタグは今のまま（空は全部外す。「なし」も名前として読み、取り込みの検査が止める）", () => {
+    const r = validatePlacesTable(
+      placesTable([
+        { 店名: "架空酒場 新店", place_id: "synthetic-place-0100", タグ: "" },
+        { 店名: "架空酒場 新店2", place_id: "synthetic-place-0101", タグ: "なし" },
+      ]),
+      SHOP_IDS,
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.sheet.newShops.map((n) => n.tags)).toEqual([[], ["なし"]]);
+  });
+});
+
+describe("tags.csv の名前の決まり（F12 の US2。data-model.md の 1.2、research.md R-07・R-10、S-06）", () => {
+  const rows = (names: string[]) => names.map((name, i) => ({ line: i + 2, name }));
+  const problemsOf = (names: string[], datasetNames: string[] | null = null) => {
+    const r = validateTagsFile(rows(names), datasetNames);
+    expect(r.ok).toBe(false);
+    return r.ok ? [] : formatProblems(r.problems);
+  };
+
+  it("通る名前は、前後の空白を除いた名前そのもの（NFKC にしない）をファイルの順に返す。20 書記素（結合文字・絵文字）までは通る", () => {
+    const twenty = "合".repeat(18) + "が" + "👨‍👩‍👧‍👦";
+    const r = validateTagsFile(rows([" 合成タグＡ ", "ｺﾞｳｾｲ", twenty]), null);
+    expect(r).toEqual({
+      ok: true,
+      tagsToAdd: [
+        { line: 2, name: "合成タグＡ" },
+        { line: 3, name: "ｺﾞｳｾｲ" },
+        { line: 4, name: twenty },
+      ],
+    });
+  });
+
+  it("空のファイルは、足すタグが無いだけで通る", () => {
+    expect(validateTagsFile([], null)).toEqual({ ok: true, tagsToAdd: [] });
+  });
+
+  it.each([
+    ["空白だけ", "  \u3000", "名前が空"],
+    ["21 書記素", "合".repeat(20) + "👍🏽", "名前が長すぎる（20 文字まで）"],
+    ["改行", "合成\nタグ", "名前に改行・タブなどの制御文字がある"],
+    ["タブ", "合成\tタグ", "名前に改行・タブなどの制御文字がある"],
+    ["NUL", "合成\u0000タグ", "名前に改行・タブなどの制御文字がある"],
+    ["、", "合成、タグ", "名前に「、」がある（店のテーブルのタグの区切り）"],
+    ["半角の ､", "合成､タグ", "名前に「、」がある（店のテーブルのタグの区切り）"],
+    ["・", "合成・タグ", "名前に「・」がある（おぢの題材の文書の区切り）"],
+    ["半角の ･", "合成･タグ", "名前に「・」がある（おぢの題材の文書の区切り）"],
+    ["|", "合成|タグ", "名前に「|」がある（おぢの題材の文書のテーブルの区切り）"],
+    ["全角の ｜", "合成｜タグ", "名前に「|」がある（おぢの題材の文書のテーブルの区切り）"],
+    ["なし", "なし", "名前が「なし」（タグの欄の印）"],
+    ["全角の空白で囲んだ なし", "\u3000なし ", "名前が「なし」（タグの欄の印）"],
+  ])("%s の名前は「tags.csv の N 行目: 理由」で止まる（値は出さない）", (_label, name, reason) => {
+    const lines = problemsOf(["合成タグA", name]);
+    expect(lines).toEqual([`tags.csv の 3 行目: ${reason}`]);
+    expect(lines.join("\n")).not.toContain("合成タグ");
+  });
+
+  it("同じ名前・表記だけ違う名前（全角と半角、大文字と小文字、空白）は、後の行で止まる", () => {
+    expect(problemsOf(["合成タグA", "合成タグA", "合成タグａ", "合成 タグ A", "ｺﾞｳｾｲ", "ゴウセイ"])).toEqual([
+      "tags.csv の 3 行目: 同じ名前が2つある（2 行目と同じ）",
+      "tags.csv の 4 行目: 同じ名前が2つある（2 行目と同じ）",
+      "tags.csv の 5 行目: 同じ名前が2つある（2 行目と同じ）",
+      "tags.csv の 7 行目: 同じ名前が2つある（6 行目と同じ）",
+    ]);
+  });
+
+  it("--data と一緒のとき、移行データのタグと表記だけ違う名前で止まる。移行データにある名前と同じ名前は通る", () => {
+    expect(problemsOf(["ﾎﾙﾓﾝ", "合成タグA"], ["立ち飲み", "ホルモン"])).toEqual([
+      "tags.csv の 2 行目: 移行データのタグと表記だけ違う（同じタグなら移行データの表記に合わせる）",
+    ]);
+    expect(validateTagsFile(rows(["ホルモン", "合成タグA"]), ["立ち飲み", "ホルモン"]).ok).toBe(true);
+  });
+
+  it("DB のタグと表記だけ違う名前（当てる前の読みで使う）", () => {
+    const added = [
+      { line: 2, name: "ﾎﾙﾓﾝ" },
+      { line: 3, name: "立ち飲み" },
+      { line: 4, name: "合成タグA" },
+    ];
+    expect(formatProblems(tagSpellingProblems(added, ["立ち飲み", "ホルモン"], "DB"))).toEqual([
+      "tags.csv の 2 行目: DB のタグと表記だけ違う（同じタグなら DB の表記に合わせる）",
+    ]);
+    expect(tagSpellingProblems(added.slice(1), ["立ち飲み", "ホルモン"], "DB")).toEqual([]);
+  });
+});
+
+describe("店の確認のテーブル: 旧番号の行の紹介文の欄（F12 の US3。research.md R-02、S-01・S-08）", () => {
+  const shopsOf = (rows: Record<string, string>[]) => {
+    const r = validatePlacesTable(placesTable(rows), SHOP_IDS);
+    expect(r.ok).toBe(true);
+    return r.ok ? r.sheet.shops : [];
+  };
+
+  it("空・空白と改行だけは「変えない」（紹介文の項目を付けない）", () => {
+    const [a, b] = shopsOf([{ 番号: "1" }, { 番号: "2", 紹介文: " \r\n\u3000\t" }]);
+    expect(a!.description).toBeUndefined();
+    expect(b!.description).toBeUndefined();
+  });
+
+  it("書いた欄は、改行を LF に、前後の空白を除いてそろえた値の set", () => {
+    const [a] = shopsOf([{ 番号: "1", 紹介文: "\u3000合成の紹介文\r\n2行目 \r\n" }]);
+    expect(a!.description).toEqual({ kind: "set", value: "合成の紹介文\n2行目" });
+  });
+
+  it("「なし」は紹介文を消す（value が null。S-01）", () => {
+    const [a] = shopsOf([{ 番号: "1", 紹介文: " なし\r\n" }]);
+    expect(a!.description).toEqual({ kind: "set", value: null });
+  });
+
+  it("NUL を含む欄は、行の番号と理由で止まる（値は出さない）", () => {
+    const r = validatePlacesTable(placesTable([{ 番号: "1", 紹介文: "合成の\u0000紹介文" }]), SHOP_IDS);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(formatProblems(r.problems)).toEqual(["店の確認のテーブルの 2 行目（番号 1）: 紹介文に使えない文字がある"]);
+  });
+
+  it("新しい店の行の紹介文は今のまま（trim() で読み、「なし」は「なし」という文。S-08）", () => {
+    const r = validatePlacesTable(
+      placesTable([
+        { 店名: "架空酒場 新店", place_id: "synthetic-place-0100", 紹介文: " なし " },
+        { 店名: "架空酒場 新店2", place_id: "synthetic-place-0101", 紹介文: " 合成の紹介文\r\n " },
+      ]),
+      SHOP_IDS,
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.sheet.newShops.map((n) => n.description)).toEqual(["なし", "合成の紹介文"]);
   });
 });
