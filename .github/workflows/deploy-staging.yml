@@ -6,6 +6,9 @@ name: Deploy staging
 #   マイグレーションを含むブランチは、main に入れてから出す
 # - 前提: environment「staging」に secret CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID がある
 # - 手順の中身は scripts/deploy.sh
+# - CI を飛ばすとき（2026-12-19 Nao の選択「自動で飛ばす」）: 出すコミットとファイルの木が同じコミットで「CI」が成功していれば、
+#   check を飛ばして deploy へ進む（scripts/find-passed-ci.ts）。無いとき・CI の記録を読めないときは、今までどおり CI を流す。
+#   PR の最後のコミットで CI を流してからマージすれば、マージのコミットも同じ木なので飛ばせる。ビルドの検査は deploy.sh の中で毎回流す
 
 on:
   workflow_dispatch:
@@ -14,11 +17,38 @@ permissions:
   contents: read
 
 jobs:
+  ci-status:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.find.outputs.passed }}
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.14.0
+      - id: find
+        run: node scripts/find-passed-ci.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   check:
+    needs: ci-status
+    if: needs.ci-status.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: check
+    needs: [ci-status, check]
+    # check を流したなら成功したとき、飛ばしたなら同じ木の CI が成功していたときだけ出す
+    if: >-
+      ${{ !cancelled() && needs.ci-status.result == 'success' &&
+      (needs.check.result == 'success' || (needs.check.result == 'skipped' && needs.ci-status.outputs.passed == 'true')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: staging
@@ -41,10 +71,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Summary
+        env:
+          CI_PASSED: ${{ needs.ci-status.outputs.passed }}
+          CI_RUN_ID: ${{ needs.ci-status.outputs.run_id }}
         run: |
           {
             echo "## staging にデプロイした"
             echo
             echo "- コミット: \`$(git rev-parse --short=12 HEAD)\`"
             echo "- ブランチ: \`${GITHUB_REF_NAME}\`"
+            if [ "${CI_PASSED}" = "true" ]; then
+              echo "- CI: 同じ中身で通った実行 ${CI_RUN_ID} があったので飛ばした"
+            else
+              echo "- CI: このデプロイの中で流した"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

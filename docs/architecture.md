@@ -381,6 +381,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 - ビルドの出力の検査（F3）: ビルドの直後（マイグレーションの前）に `pnpm check:build`（`scripts/check-build-artifacts.ts`）を流し、テスト用ログインの目印の値か `__e2e/login`、F4 の Google の偽物の目印の値が入っていたら、D1 にも Worker にも触れずに止まる（11 節）。`node` で直に呼ばず `pnpm` を通す（deploy.sh の順序のテストが偽の `pnpm` で流すため）。
 - 参照の確かめ: マイグレーションを当てた後、コードを出す前に、遠隔の D1 で `PRAGMA foreign_key_check` を流し、1行でもあれば止まる（出すのはテーブルの名前と行の番号だけ）。
 - 本番は main からだけ。D1 のマイグレーションを含むブランチは、main に入れてから staging に出す。
+- CI を飛ばす（staging だけ。2026-12-19）: 「Deploy staging」は最初のジョブ（`ci-status`。`scripts/find-passed-ci.ts`、権限は actions と contents の読みだけ）で、出すコミットとファイルの木が同じコミットで「CI」が成功しているかを、成功した実行の新しい順の 30 件から探す。あれば check を飛ばし、無いときと CI の記録を読めないときは今までどおり CI を流す。ビルドの出力の検査と参照の確かめは deploy.sh の中で毎回流す。「Deploy production」は毎回 CI を流す。
 
 ## 13. 認証（F3）
 
