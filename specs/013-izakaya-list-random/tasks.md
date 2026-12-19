@@ -100,8 +100,8 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T024 [P] `docs/architecture.md`: 4 節の URL の互換表（R05 に `random`）、10 節の計測（`random` は送らない）、版を上げる。
-- [ ] T025 [P] `ROADMAP.md` と `docs/STATUS.md` の F13 の状態を写す。`docs/STATUS.md` の P7（本番公開）の確かめに「一覧の HTML を Cloudflare でキャッシュしない」を足す（spec の Assumptions）。
+- [X] T024 [P] `docs/architecture.md`: 4 節の URL の互換表（R05 に `random`）、10 節の計測（`random` は送らない）、版を上げる。
+- [X] T025 [P] `ROADMAP.md` と `docs/STATUS.md` の F13 の状態を写す。`docs/STATUS.md` の P7（本番公開）の確かめに「一覧の HTML を Cloudflare でキャッシュしない」を足す（spec の Assumptions）。
 - [ ] T026 画面の撮影（`@f13`。合成データ、決まった種、スマホとパソコンの幅 × 日本語と英語、最初の10件と押した後）。この環境に Chromium が無ければ、手で流す撮影のワークフロー「Screenshots」で撮る（Nao の承認を得てから）。
 - [ ] T027 コードの独立したレビュー（Opus のサブエージェント）を受けて直す。
 - [ ] T028 全部の検査と、`/speckit-converge`（Converged まで）。
