@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.12（2026-12-19） | **状態**: F11 の実装（US1〜US6）と突き合わせ済み（F1〜F10 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9、F10 の本物の Gemini・おすすめの要求の CPU・費用は `specs/010-oji-consult/quickstart.md` の 6・8、F11 の本物の Gemini での変化・おすすめの偏り・考える量 low の待ち時間と費用・CPU 時間は `specs/011-oji-variety/quickstart.md` の 7）など、マージの後に staging で確かめるものが残っている
+**版**: 0.13（2026-12-19） | **状態**: F12 の実装（US1〜US5。移行の道具だけ）と突き合わせ済み（F1〜F11 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9、F10 の本物の Gemini・おすすめの要求の CPU・費用は `specs/010-oji-consult/quickstart.md` の 6・8、F11 の本物の Gemini での変化・おすすめの偏り・考える量 low の待ち時間と費用・CPU 時間は `specs/011-oji-variety/quickstart.md` の 7、F12 の Nao のテーブルでの取り込みは `specs/012-place-sheet-tags/quickstart.md` の 4・5）など、マージの後に staging で確かめるものが残っている
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -509,7 +509,11 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 
 ### 書く処理の決まり（F3〜F6 も従う）
 
-- **行を変える処理は、更新日時を今の時刻にする**（取り込みのやり直しが、新しいサイトで変えた行を上書きしないため。S-04）。例外は、取り込みが店の確認のテーブルから書く `place_id`・`sheet_place_id`・非表示と、定期の処理が書く自前の管理の値（座標・取得日時・問い合わせ日時・確認の結果）。
+- **行を変える処理は、更新日時を今の時刻にする**（取り込みのやり直しが、新しいサイトで変えた行を上書きしないため。S-04）。例外と、取り込みの補足は次のとおり。
+  - 例外: 取り込みが店の確認のテーブルから書く `place_id`・`sheet_place_id`・非表示と、定期の処理が書く自前の管理の値（座標・取得日時・問い合わせ日時・確認の結果）は、更新日時を変えない。
+  - 例外: 取り込みが店とタグの組（`izakaya_tags`）を足す・外すときは、店の更新日時を変えない（組の行は日時を持たない。F2 の新しい店のタグと、F12 の旧番号の店のタグ）。
+  - 取り込み（F12）が店の確認のテーブルから旧番号の店の紹介文を書くときは、更新日時を取り込みの時刻にする（新しいサイトで変えた行として扱い、後の `--data` が上書きしないように）。紹介文は改行の形と前後の空白をそろえて DB の値と比べ、違う店だけを書く（Excel を通しただけでは書かない。`specs/012-place-sheet-tags/research.md` の R-02）。
+  - 取り込み（F12）は、`.migration/tags.csv` の名前のうち DB に無いものだけを `tags` に足す（ファイルの順に表示順の最後へ。作成日時と更新日時は取り込みの時刻。番号は番号の記録の続き）。今あるタグは消さず、名前も表示順も変えない。
 - **利用者の操作で行を変える・消す文は、子の文にも持ち主の条件を付ける**（D1 の `batch()` は、0 行しか変えない文があっても巻き戻さないので、親の文だけに条件を付けると、他人の子の行が変わるため。憲法 III）。手本は `app/lib/plan-deletion.server.ts` の `deletePlan`（旅程表の店 → 旅程表を1つの `batch()` で。どちらの文にも `plans.user_id` の条件）。F5 の追加・外す・並べ替え・更新は、どれも1つの文の中に持ち主の条件を持つ（上の「旅程表の読み書き」）。F3 の名前の更新は、ログイン中のユーザーの番号を `WHERE id = ?` に入れた1文（`app/lib/auth/profile.server.ts`）、ログアウトの削除は、その要求の Cookie のハッシュの行だけを消す1文。
 - 新しく作る行の持ち主は、ログイン中のユーザーにする。検索などのパラメータは許可したものだけを読む。店名検索は LIKE のワイルドカードをエスケープし、前後の空白を除く（CLAUDE.md）。
 - 座標と取得日時（`lat`・`lng`・`location_fetched_at`）は、3つとも有るか3つとも無い。いつも1つの文で書くか消す（FR-005）。
@@ -554,7 +558,7 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | 場所 | 中身 |
 | --- | --- |
 | `scripts/legacy-db/` | 旧 DB の調査と書き出し（Nao の PC） |
-| `scripts/migrate/` | 移行データを作る（`pnpm migrate:local`）、place_id の付与と店の確認のテーブル（`pnpm migrate:places`）、取り込み（`pnpm migrate:import <local\|staging\|production>`）。手順は `scripts/migrate/README.md` |
+| `scripts/migrate/` | 移行データを作る（`pnpm migrate:local`）、place_id の付与と店の確認のテーブル（`pnpm migrate:places`）、取り込み（`pnpm migrate:import <local\|staging\|production>`）。F12 で、テーブルの旧番号の行のタグと紹介文、`.migration/tags.csv` でタグを足すこと、`--check` の取り込みの見込みを足した。手順は `scripts/migrate/README.md` |
 | `scripts/seed/` | 合成データ（`pnpm db:seed`・`pnpm db:reset`。手元の D1 だけ） |
 
 - 取り込みは、Nao の PC で SQL のファイル（`.migration/` の下）を作り、`wrangler d1 execute --file` で1つのまとまりとして当てる（途中で失敗すれば何も残らない。S-02）。DB の状態に依る確かめは、同じファイルの中の検査のテーブル（`_import_guard`）で行う。staging と本番には、D1 の編集だけの期限つきの API トークンで書く（画面で入力し、保存しない。S-03）。
@@ -578,3 +582,4 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | 0.10 | 2026-12-15 | F9 の実装（US1〜US4・US6）と突き合わせた。5 節（見た目の値と部品の決まりの正を `docs/design.md` にした。暗い配色だけ〈`:root` の1組、`color-scheme: dark` と `theme-color`、`dark:` を使わない〉、書体〈見出しは RocknRoll One〉、ナビ〈`BottomNav` の2つの描き方、`navItems`、`--nav-offset`、入力中に隠す〉、ヘッダーはサイト名と JP/EN だけでログアウトはマイページへ、ログインの入口は Google のログインを始めるのが `/login` のボタンだけ、ログインの画面の紹介のスライド、トップの入口のカードは写真を使わない、写真の部品を暗い側に固める、地図の `colorScheme: "DARK"` と Map ID のダーク用のスタイル、画面の下の帯の `bottom` と `scroll-padding-bottom` に `--nav-offset`）、2 節（`bottom-nav.tsx`・`login-intro.tsx`・`nav-items.ts`、root の下のナビ）、4 節（R32 のログアウトのボタンはマイページ）、11 節（画面の撮影はスマホとパソコンの幅 × 日本語と英語）、13 節（ログインの流れはログインの画面のボタンから）を直した。テーブルとマイグレーションは足していない |
 | 0.11 | 2026-12-17 | F10 の実装（US1〜US4）と突き合わせた。4 節（相談の2つの口 `POST /oji/consultations`・`POST /oji/answers`）、7 節（`GEMINI_API_KEY` はサーバーだけが持つこと、Gemini に送る値と送らない値、CSP を変えていないこと）、8 節（ログの `type: "oji"` の1行）、9 節（`GEMINI_MODEL` と `GEMINI_API_KEY`、キーが無いときの「おぢは休み」、回数の上限の定数）、11 節（Gemini の差し替えと、ビルドの出力の検査の Gemini の項目）、14 節（相談の記録の3つのテーブルとマイグレーション 0003、書く文の持ち主の条件、消す処理を作らないこと。記録の見方の欄は Phase 7 で足したもの）を足した |
 | 0.12 | 2026-12-19 | F11 の実装（US1〜US6）と突き合わせた。4 節（`POST /oji/pick`・`POST /oji/others` を足し、相談の2つの口の変更〈おまかせの文・反応の一言・`othersLeft`・きまぐれの相談への 409〉と1人1日の上限10回を書いた）、7 節（Gemini に足して送る値、考える量 low と出力の上限、上限10回と近道を数えないこと、CSP を変えていないこと）、8 節（ログの `step` の `pick`・`others` と `result` の `none`・`exhausted`）、9 節（上限10回と「ほかの店も」の回数の定数）、11 節（相談の始めに選ぶものの差し替えと、Gemini の差し替えの目印の答え、ビルドの出力の検査の F11 の項目）、14 節（足した5列とマイグレーション 0004 を手で書いたこと、F11 の文の持ち主と持ち分の条件）を直した |
+| 0.13 | 2026-12-19 | F12 の実装（US1〜US5）と突き合わせた。14 節の書く処理の決まり（更新日時の例外と取り込みの補足に、店とタグの組は店の更新日時を変えないこと、取り込みが旧番号の店の紹介文を書くときは更新日時を取り込みの時刻にすること、`tags.csv` のタグを足すこと）と、移行の道具のテーブル（F12 で足したもの）を直した。テーブルとマイグレーションは足しておらず、Worker のコードは変えていない |

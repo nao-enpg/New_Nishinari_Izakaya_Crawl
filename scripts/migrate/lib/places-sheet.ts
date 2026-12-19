@@ -1,5 +1,7 @@
 // 店の確認のテーブル（.migration/izakaya-places.csv）の列と、取り込みに渡す形（specs/002-data-migration の
 // contracts/izakaya-places-table.md、research.md S-05・R-05）。
+// F12（specs/012-place-sheet-tags の data-model.md の 2、research.md R-01・R-02）で、旧番号の行のタグと紹介文と、
+// タグを足すファイル（.migration/tags.csv）の名前を足した。
 //
 // 何も読み込まない（workerd のテストと、取り込みの SQL を作る関数〈import-sql.ts〉・突き合わせ〈import-verify.ts〉からも読むため）。
 // ファイルの読み書きは places-table.ts、照合は places-match.ts。
@@ -72,22 +74,74 @@ export function candidateLink(name: string, placeId: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}&query_place_id=${encodeURIComponent(placeId)}`;
 }
 
+/** タグを足すファイル（F12。Nao が Excel で作る。道具は書かない） */
+export const TAGS_PATH = ".migration/tags.csv";
+
+/** タグの名前の長さの上限（書記素の数。F12 の S-06） */
+export const TAG_NAME_MAX_GRAPHEMES = 20;
+
+/** 旧番号の行のタグ・紹介文の欄に書く「外す・消す」の印（F12 の R-01・S-01） */
+export const CELL_NONE = "なし";
+
+/** 「変えない」か「この値にする」（F12。旧番号の行の欄が空なら変えない） */
+export type KeepOr<T> = { kind: "keep" } | ({ kind: "set" } & T);
+
 /**
  * 取り込みに渡すテーブルの中身（書く前の確かめ〈import-validate.ts〉を通ったもの）。
  * - shops: 旧番号の店の行。decided が false なら place_id は「未定」（取り込みで変えない）。decided が true で placeId が null なら「なし」
+ *   - tags（F12）: 欄に書いたタグの名前（「なし」は names が空）。無い・keep なら変えない
+ *   - description（F12）: 欄に書いた紹介文をそろえた値（「なし」は value が null）。無い・keep なら変えない
+ *   （無いときを keep と同じに扱うのは、F2 の呼び手とテストの形をそのまま使えるようにするため）
  * - newShops: 新しい店の行（番号が空）。place_id がキー（DB の sheet_place_id）
+ * - tagsToAdd（F12）: tags.csv の名前（ファイルの順）。無ければ空と同じ
  * - line はテーブルの行の番号（見出しが 1 行目。Excel の行の番号と同じ）
  */
 export type PlacesSheet = {
-  shops: { id: number; line: number; decided: boolean; placeId: string | null; hidden: boolean }[];
+  shops: {
+    id: number;
+    line: number;
+    decided: boolean;
+    placeId: string | null;
+    hidden: boolean;
+    tags?: KeepOr<{ names: string[] }>;
+    description?: KeepOr<{ value: string | null }>;
+  }[];
   newShops: { line: number; placeId: string; name: string; description: string | null; hidden: boolean; tags: string[] }[];
+  tagsToAdd?: { line: number; name: string }[];
 };
 
-/** 画面に出す件数（値は出さない） */
+type SheetShop = PlacesSheet["shops"][number];
+
+/** 旧番号の行で、欄に書いたタグの名前（変えないなら null） */
+export function shopTagNames(shop: SheetShop): string[] | null {
+  return shop.tags?.kind === "set" ? shop.tags.names : null;
+}
+
+/** 旧番号の行で、欄に書いた紹介文（「なし」は value が null。変えないなら null） */
+export function shopDescription(shop: SheetShop): { value: string | null } | null {
+  return shop.description?.kind === "set" ? { value: shop.description.value } : null;
+}
+
+/**
+ * 紹介文のそろえ方（F12 の research.md R-02）。CRLF と CR を LF にし、前後の空白（半角の空白・タブ・LF・CR・全角の空白）だけを除く。
+ * 取り込みの SQL（import-sql.ts の normalizedDescriptionSql）も同じ5つの文字だけを除く。空になれば空（呼び手は NULL と同じに扱う）
+ */
+export function normalizeDescription(value: string): string {
+  return value.replace(/\r\n?/g, "\n").replace(/^[ \t\n\r\u3000]+|[ \t\n\r\u3000]+$/g, "");
+}
+
+/** 画面に出す件数（値は出さない）。旧番号の行のタグ・紹介文は、書いた行があるときだけ足す（無ければ F12 の前と同じ文） */
 export function sheetCounts(sheet: PlacesSheet): string {
   const set = sheet.shops.filter((s) => s.decided && s.placeId !== null).length;
   const none = sheet.shops.filter((s) => s.decided && s.placeId === null).length;
   const undecided = sheet.shops.filter((s) => !s.decided).length;
   const hidden = sheet.shops.filter((s) => s.hidden).length + sheet.newShops.filter((s) => s.hidden).length;
-  return `place_id ${set}・なし ${none}・未定 ${undecided}・非表示 ${hidden}・新しい店 ${sheet.newShops.length}`;
+  let text = `place_id ${set}・なし ${none}・未定 ${undecided}・非表示 ${hidden}・新しい店 ${sheet.newShops.length}`;
+  const tags = sheet.shops.map(shopTagNames).filter((t) => t !== null);
+  if (tags.length > 0) text += `・旧番号のタグ ${tags.length}（なし ${tags.filter((t) => t.length === 0).length}）`;
+  const descriptions = sheet.shops.map(shopDescription).filter((d) => d !== null);
+  if (descriptions.length > 0) {
+    text += `・旧番号の紹介文 ${descriptions.length}（なし ${descriptions.filter((d) => d.value === null).length}）`;
+  }
+  return text;
 }

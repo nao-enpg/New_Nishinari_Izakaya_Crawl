@@ -5,6 +5,7 @@
     "test/node/**/*.ts",
     "app/routes.ts",
     "app/lib/izakaya-rules.ts",
+    "app/lib/auth/name-rules.ts",
     "app/lib/db-datetime.ts",
     "app/lib/google-places.ts"
   ],

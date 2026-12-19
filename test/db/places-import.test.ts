@@ -2,6 +2,8 @@
 // FR-025・FR-050、research.md R-05 の 5・R-13 の「店の確認のテーブルの取り込み」）。
 // 合成データを取り込んだ D1 に、テーブル（取り込みに渡す形 PlacesSheet）から作った文を batch() で当てる。
 // place_id はすべて合成の値（synthetic-place-…）。
+// F12（specs/012-place-sheet-tags の spec の US1〜US3・US5、SC-001・SC-004・SC-005、research.md R-12）の旧番号の行のタグ・紹介文と
+// tags.csv の取り込みも、同じ形で確かめる。
 
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +11,17 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fromLegacyTimestamp, toDbDateTime } from "../../app/lib/db-datetime";
 import type { Dataset, DatasetReport } from "../../scripts/migrate/lib/dataset-types.ts";
 import { buildImportStatements } from "../../scripts/migrate/lib/import-sql.ts";
-import { PLACES_VERIFY_QUERIES, parsePlacesRows, verifyPlaces } from "../../scripts/migrate/lib/import-verify.ts";
+import {
+  PLACES_VERIFY_QUERIES,
+  PREVIEW_QUERIES,
+  parsePlacesRows,
+  parsePreviewRows,
+  placesVerifyQueries,
+  previewBaseFromDataset,
+  previewPlaces,
+  verifyPlaces,
+  type PreviewBase,
+} from "../../scripts/migrate/lib/import-verify.ts";
 import type { PlacesSheet } from "../../scripts/migrate/lib/places-sheet.ts";
 import { SYNTHETIC_DATASET } from "../../scripts/seed/synthetic.ts";
 
@@ -343,5 +355,334 @@ describe("突き合わせ（T052）", () => {
     expect(r.ok).toBe(true);
     expect(r.disappeared).toEqual([8, 9]);
     expect(r.problemShops).toEqual([5]);
+  });
+});
+
+// ---- F12: 旧番号の行のタグ・紹介文と tags.csv（specs/012-place-sheet-tags） ----
+
+type Pair = { izakaya_id: number; tag_id: number };
+
+async function pairsOf(id: number): Promise<number[]> {
+  return (await rows<Pair>(`SELECT "tag_id" FROM "izakaya_tags" WHERE "izakaya_id" = ${id} ORDER BY "tag_id"`)).map((r) => r.tag_id);
+}
+
+async function updatedAts(): Promise<unknown[]> {
+  return rows('SELECT "id", "updated_at" FROM "izakayas" ORDER BY "id"');
+}
+
+describe("F12 US1: 旧番号の店のタグをテーブルで直す（spec の US1 の受け入れシナリオ）", () => {
+  async function expectStopsF12(sheet: PlacesSheet, guard: string): Promise<void> {
+    const before = await dump();
+    await expect(importPlaces(sheet, T2)).rejects.toThrow(new RegExp(`CHECK constraint failed: .*${guard}`));
+    expect(await dump()).toEqual(before);
+  }
+
+  it("1・2・3: 書いた店はそのとおりにそろえ（足りない組を足し、無い組を外す）、空の店は変えず、「なし」の店は全部外す。店の更新日時は変えない", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    const before = await updatedAts();
+    await importPlaces(
+      {
+        shops: shops({ 1: { tags: { kind: "set", names: ["安い", "朝から"] } }, 6: { tags: { kind: "set", names: [] } } }),
+        newShops: [],
+      },
+      T2,
+    );
+    expect(await pairsOf(1)).toEqual([2, 3]);
+    expect(await pairsOf(4)).toEqual([3, 4, 5]);
+    expect(await pairsOf(2)).toEqual([2]);
+    expect(await pairsOf(6)).toEqual([]);
+    expect(await updatedAts()).toEqual(before);
+  });
+
+  it("4: 知らないタグの名前を書いた旧番号の行があると止まり、タグも組も変わらない", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    await expectStopsF12({ shops: shops({ 1: { tags: { kind: "set", names: ["安い", "存在しないタグ"] } } }), newShops: [] }, "unknown_tag_names");
+  });
+
+  it("同じ名前のタグが DB に2つあると、旧番号の行でも止まる", async () => {
+    await importData();
+    await env.DB.prepare(`INSERT INTO "tags" ("name", "sort_order", "created_at", "updated_at") VALUES ('安い', 6, '${toDbDateTime(T1)}', '${toDbDateTime(T1)}')`).run();
+    await expectStopsF12({ shops: shops({ 4: { tags: { kind: "set", names: ["安い"] } } }), newShops: [] }, "tag_name_not_unique");
+  });
+
+  it("5: 同じテーブルで2回流すと、2回目で変わる組が 0 件（SC-001）", async () => {
+    await importData();
+    const sheet: PlacesSheet = {
+      shops: shops({ 1: { tags: { kind: "set", names: ["ホルモン"] } }, 4: { tags: { kind: "set", names: [] } } }),
+      newShops: [newShop()],
+    };
+    await importPlaces(sheet, T1);
+    const first = await dump();
+    await importPlaces(sheet, T2);
+    expect(await dump()).toEqual(first);
+  });
+
+  it("6: 新しい店の行のタグは今のまま（テーブルのとおり）", async () => {
+    await importData();
+    await importPlaces({ shops: shops({ 1: { tags: { kind: "set", names: ["カラオケ"] } } }), newShops: [newShop({ tags: ["ホルモン"] })] }, T1);
+    expect(await pairsOf(NEXT_IDS.izakayas)).toEqual([5]);
+    expect(await pairsOf(1)).toEqual([4]);
+  });
+
+  it("旧番号の行の欄が全部「変えない」のテーブルの結果は、F12 の前（欄の無い形）と同じ（SC-004）", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [newShop()] }, T1);
+    const legacy = await dump();
+    await env.DB.batch(
+      ["favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)),
+    );
+    await importData();
+    const keep = shops().map((s) => ({ ...s, tags: { kind: "keep" as const }, description: { kind: "keep" as const } }));
+    await importPlaces({ shops: keep, newShops: [newShop()], tagsToAdd: [] }, T1);
+    expect(await dump()).toEqual(legacy);
+  });
+});
+
+describe("F12 US2: tags.csv のタグを足す（spec の US2 の受け入れシナリオ）", () => {
+  type TagRow = { id: number; name: string; sort_order: number; created_at: string; updated_at: string };
+  const tagRows = () => rows<TagRow>('SELECT "id", "name", "sort_order", "created_at", "updated_at" FROM "tags" ORDER BY "id"');
+  const added = (...names: string[]) => names.map((name, i) => ({ line: i + 2, name }));
+
+  it("1・2・5: 無い名前だけを、ファイルの順に表示順の最後へ足し、同じ取り込みで旧番号の行と新しい店の行に付く。ある名前の名前と表示順は変わらない", async () => {
+    await importData();
+    const before = await tagRows();
+    await importPlaces(
+      {
+        shops: shops({ 1: { tags: { kind: "set", names: ["安い", "合成の新タグ2"] } } }),
+        newShops: [newShop({ tags: ["合成の新タグ1"] })],
+        tagsToAdd: added("合成の新タグ1", "安い", "合成の新タグ2"),
+      },
+      T1,
+    );
+    const after = await tagRows();
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after.slice(before.length)).toEqual([
+      { id: 6, name: "合成の新タグ1", sort_order: 6, created_at: toDbDateTime(T1), updated_at: toDbDateTime(T1) },
+      { id: 7, name: "合成の新タグ2", sort_order: 7, created_at: toDbDateTime(T1), updated_at: toDbDateTime(T1) },
+    ]);
+    expect(await pairsOf(1)).toEqual([2, 7]);
+    expect(await pairsOf(NEXT_IDS.izakayas)).toEqual([6]);
+  });
+
+  it("5・6: 2回目で足されるタグが 0 件。ファイルから名前を消しても DB のタグは消えない", async () => {
+    await importData();
+    const sheet: PlacesSheet = { shops: shops(), newShops: [], tagsToAdd: added("合成の新タグ1") };
+    await importPlaces(sheet, T1);
+    const first = await dump();
+    await importPlaces(sheet, T2);
+    expect(await dump()).toEqual(first);
+    await importPlaces({ shops: shops(), newShops: [] }, T3);
+    expect((await tagRows()).map((t) => t.name)).toContain("合成の新タグ1");
+  });
+
+  it("足したタグの番号は今の番号の続き（消した番号を使わない）", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [], tagsToAdd: added("合成の新タグ1") }, T1);
+    await env.DB.prepare(`DELETE FROM "tags" WHERE "id" = 6`).run();
+    await importPlaces({ shops: shops(), newShops: [], tagsToAdd: added("合成の新タグ2") }, T2);
+    expect((await tagRows()).at(-1)).toMatchObject({ id: 7, name: "合成の新タグ2", sort_order: 6 });
+  });
+
+  it("店の行のどれかで止まるとき、足したタグも残らない（巻き戻し）", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    const before = await dump();
+    await expect(
+      importPlaces(
+        {
+          shops: shops({ 1: { tags: { kind: "set", names: ["合成の新タグ1", "存在しないタグ"] } } }),
+          newShops: [],
+          tagsToAdd: added("合成の新タグ1"),
+        },
+        T2,
+      ),
+    ).rejects.toThrow(/CHECK constraint failed: .*unknown_tag_names/);
+    expect(await dump()).toEqual(before);
+  });
+
+  it("--data --places を空の DB に当てると、移行データのタグの後に足される", async () => {
+    await apply(
+      buildImportStatements({
+        marker: "migration",
+        data: { dataset: dataset(), report: { nextIds: NEXT_IDS } },
+        places: {
+          sheet: { shops: shops({ 4: { tags: { kind: "set", names: ["合成の新タグ1", "カラオケ"] } } }), newShops: [], tagsToAdd: added("合成の新タグ1") },
+          now: T1,
+        },
+      }),
+    );
+    expect((await tagRows()).map((t) => [t.id, t.name, t.sort_order])).toEqual([
+      ...SYNTHETIC_DATASET.tags.map((t) => [t.id, t.name, t.sortOrder]),
+      [NEXT_IDS.tags, "合成の新タグ1", 6],
+    ]);
+    expect(await pairsOf(4)).toEqual([4, NEXT_IDS.tags]);
+    for (const t of ["_tags_new", "_sheet_old_tags"]) {
+      expect(await rows(`SELECT "name" FROM "sqlite_master" WHERE "name" = '${t}'`)).toEqual([]);
+    }
+  });
+});
+
+describe("F12 US3: 旧番号の店の紹介文をテーブルで直す（spec の US3 の受け入れシナリオ）", () => {
+  const desc = (value: string | null) => ({ description: { kind: "set" as const, value } });
+
+  it("1・2: 書き換えた店は紹介文と更新日時（取り込みの時刻）が変わり、空の店は変わらない", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    const before = await shop(4);
+    await importPlaces({ shops: shops({ 1: desc("合成の直した紹介文\n2行目") }), newShops: [] }, T2);
+    expect(await shop(1)).toMatchObject({ description: "合成の直した紹介文\n2行目", updated_at: toDbDateTime(T2) });
+    expect(await shop(4)).toEqual(before);
+  });
+
+  it("3: DB が CRLF でテーブルが LF・前後に全角の空白があっても、そろえた値が同じなら紹介文も更新日時も変わらない", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    await env.DB.prepare(`UPDATE "izakayas" SET "description" = '\u3000合成の紹介文' || char(13) || char(10) || '2行目 ' WHERE "id" = 1`).run();
+    const before = await shop(1);
+    await importPlaces({ shops: shops({ 1: desc("合成の紹介文\n2行目") }), newShops: [] }, T2);
+    expect(await shop(1)).toEqual(before);
+  });
+
+  it("4: 「なし」は紹介文を消し（NULL）、更新日時を取り込みの時刻にする（S-01）", async () => {
+    await importData();
+    await importPlaces({ shops: shops({ 1: desc(null) }), newShops: [] }, T2);
+    expect(await shop(1)).toMatchObject({ description: null, updated_at: toDbDateTime(T2) });
+  });
+
+  it("DB の紹介文が空文字・空白だけの店に「なし」を書いても、紹介文も更新日時も変わらない（空と NULL を同じに扱う）", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    await env.DB.prepare(`UPDATE "izakayas" SET "description" = '' WHERE "id" = 1`).run();
+    await env.DB.prepare(`UPDATE "izakayas" SET "description" = ' ' || char(13) || char(10) || '\u3000' WHERE "id" = 4`).run();
+    const [a, b, c] = [await shop(1), await shop(4), await shop(2)];
+    await importPlaces({ shops: shops({ 1: desc(null), 2: desc(null), 4: desc(null) }), newShops: [] }, T2);
+    expect([await shop(1), await shop(4), await shop(2)]).toEqual([a, b, c]);
+  });
+
+  it("2回目で変わる紹介文と更新日時が 0 件（SC-001）", async () => {
+    await importData();
+    const sheet: PlacesSheet = { shops: shops({ 1: desc("合成の直した紹介文"), 4: desc(null) }), newShops: [] };
+    await importPlaces(sheet, T1);
+    const first = await dump();
+    await importPlaces(sheet, T2);
+    expect(await dump()).toEqual(first);
+  });
+
+  it("紹介文を書いた後に、同じ移行データで --data を流しても上書きされない（F2 の S-04）", async () => {
+    await importData();
+    await importPlaces({ shops: shops({ 1: desc("合成の直した紹介文") }), newShops: [] }, T2);
+    await importData();
+    expect(await shop(1)).toMatchObject({ description: "合成の直した紹介文", updated_at: toDbDateTime(T2) });
+  });
+});
+
+describe("F12 US5: 見込みの数と行の番号が、実際の変化と一致する（SC-005）", () => {
+  const read = async () => parsePreviewRows((await env.DB.batch(PREVIEW_QUERIES.map((q) => env.DB.prepare(q.sql)))).map((x) => x.results));
+
+  /** 取り込みの前と後の、実際の変化（足した組・外した組・タグの変わった店・紹介文の変わった店） */
+  function changesBetween(before: PreviewBase, after: PreviewBase) {
+    const key = (p: { izakayaId: number; tagId: number }) => `${p.izakayaId}:${p.tagId}`;
+    const beforePairs = new Set(before.izakayaTags.map(key));
+    const afterPairs = new Set(after.izakayaTags.map(key));
+    const addedPairs = [...afterPairs].filter((p) => !beforePairs.has(p));
+    const removedPairs = [...beforePairs].filter((p) => !afterPairs.has(p));
+    const changedTagShops = [...new Set([...addedPairs, ...removedPairs].map((p) => Number(p.split(":")[0])))].sort((a, b) => a - b);
+    const changedDescriptions = after.shops.filter((s) => s.description !== before.shops.find((b) => b.id === s.id)!.description).map((s) => s.id);
+    return { addedPairs, removedPairs, changedTagShops, changedDescriptions };
+  }
+
+  /** 突き合わせの問い合わせを、取り込んだ後の DB に流して比べる */
+  async function verifyAfter(sheet: PlacesSheet) {
+    const queries = placesVerifyQueries(sheet);
+    const results = await env.DB.batch(queries.map((q) => env.DB.prepare(q.sql)));
+    return verifyPlaces({ sheet, snapshot: parsePlacesRows(results.map((x) => x.results), queries) });
+  }
+
+  it("同じ DB とテーブルと tags.csv で、見込みの問い合わせから出した数と行の番号が、その後に取り込んだときの変化と同じ", async () => {
+    await importData();
+    await importPlaces({ shops: shops(), newShops: [] }, T1);
+    await env.DB.prepare(`UPDATE "izakayas" SET "description" = '' WHERE "id" = 7`).run();
+    const sheet: PlacesSheet = {
+      shops: shops({
+        1: { tags: { kind: "set", names: ["安い", "立ち飲み"] }, description: { kind: "set", value: "合成の直した紹介文" } },
+        2: { tags: { kind: "set", names: ["ホルモン", "合成の新タグ"] } },
+        4: { tags: { kind: "set", names: [] }, description: { kind: "set", value: null } },
+        6: { description: { kind: "set", value: SYNTHETIC_DATASET.izakayas.find((s) => s.id === 6)!.description } },
+        7: { description: { kind: "set", value: null } },
+      }),
+      newShops: [],
+      tagsToAdd: [
+        { line: 2, name: "合成の新タグ" },
+        { line: 3, name: "ホルモン" },
+      ],
+    };
+    const before = await read();
+    const preview = previewPlaces({ sheet, base: before });
+
+    await importPlaces(sheet, T2);
+    const after = await read();
+    const { addedPairs, removedPairs, changedTagShops, changedDescriptions } = changesBetween(before, after);
+    const updated = (await rows<{ id: number }>(`SELECT "id" FROM "izakayas" WHERE "updated_at" = '${toDbDateTime(T2)}' ORDER BY "id"`)).map((r) => r.id);
+
+    expect(preview.tagsFile).toEqual({ names: 2, add: after.tags.length - before.tags.length });
+    expect(preview.tags.addPairs).toBe(addedPairs.length);
+    expect(preview.tags.removePairs).toBe(removedPairs.length);
+    expect(preview.tags.rows.map((r) => r.id)).toEqual(changedTagShops);
+    expect(preview.tags.changed).toBe(changedTagShops.length);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(changedDescriptions);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(updated);
+    expect(preview).toMatchObject({ tags: { changed: 2, cleared: 1 }, descriptions: { changed: 2, cleared: 1 } });
+
+    // 取り込みの後の突き合わせも、旧番号の店のタグ・紹介文と tags.csv がすべて一致する（レビューの軽微）
+    const verified = await verifyAfter(sheet);
+    expect(verified.ok).toBe(true);
+    expect(verified.items.map((i) => [i.label, i.expected, i.found, i.ok])).toEqual([
+      ["旧番号の店（place_id・非表示）", SHOP_IDS.length, SHOP_IDS.length, true],
+      ["新しい店（非表示）", 0, 0, true],
+      ["旧番号の店のタグ", 3, 3, true],
+      ["旧番号の店の紹介文", 4, 4, true],
+    ]);
+    expect(verified.tagsFile).toEqual({ names: 2, found: 2, mismatch: [], ok: true });
+  });
+
+  it("--data --places を空の DB に当てるとき、移行データと比べた見込み（previewBaseFromDataset）の数と行の番号が、実際の変化と同じ（レビューの軽微）", async () => {
+    const d = dataset();
+    const sheet: PlacesSheet = {
+      shops: shops({
+        1: { tags: { kind: "set", names: ["安い", "立ち飲み"] }, description: { kind: "set", value: "合成の直した紹介文" } },
+        2: { tags: { kind: "set", names: ["ホルモン", "合成の新タグ"] }, description: { kind: "set", value: null } },
+        4: { tags: { kind: "set", names: [] }, description: { kind: "set", value: null } },
+        6: { description: { kind: "set", value: d.izakayas.find((s) => s.id === 6)!.description } },
+        7: { tags: { kind: "set", names: ["カラオケ"] } },
+      }),
+      newShops: [],
+      tagsToAdd: [
+        { line: 2, name: "合成の新タグ" },
+        { line: 3, name: "ホルモン" },
+      ],
+    };
+    const base = previewBaseFromDataset(d);
+    const preview = previewPlaces({ sheet, base });
+
+    await apply(buildImportStatements({ marker: "migration", data: { dataset: d, report: { nextIds: NEXT_IDS } }, places: { sheet, now: T1 } }));
+    const after = await read();
+    const { addedPairs, removedPairs, changedTagShops, changedDescriptions } = changesBetween(base, after);
+    const updated = (await rows<{ id: number }>(`SELECT "id" FROM "izakayas" WHERE "updated_at" = '${toDbDateTime(T1)}' ORDER BY "id"`)).map((r) => r.id);
+
+    expect(preview.tagsFile).toEqual({ names: 2, add: after.tags.length - base.tags.length });
+    expect(preview.tags.addPairs).toBe(addedPairs.length);
+    expect(preview.tags.removePairs).toBe(removedPairs.length);
+    expect(preview.tags.rows.map((r) => r.id)).toEqual(changedTagShops);
+    expect(preview.tags.changed).toBe(changedTagShops.length);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(changedDescriptions);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(updated);
+    expect(preview).toMatchObject({
+      tagsFile: { names: 2, add: 1 },
+      tags: { changed: 3, cleared: 1, addPairs: 3, removePairs: 4 },
+      descriptions: { changed: 2, cleared: 1 },
+    });
+    expect((await verifyAfter(sheet)).ok).toBe(true);
   });
 });

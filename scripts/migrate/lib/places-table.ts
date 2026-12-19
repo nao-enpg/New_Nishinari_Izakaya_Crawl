@@ -7,6 +7,7 @@
 // - どの欄も文字のまま扱う（Excel が崩した数字の欄〈1.23457E+19 など〉も、読まずにそのまま残す）。
 // - 書くときは、前のファイルを .bak に残す。Excel で開いたまま（Windows のファイルのロック）なら、何も変えずに止まる。
 // - エラーのメッセージに、欄の値は入れない。
+// - タグを足すファイル（.migration/tags.csv。F12 の research.md R-09）も、同じ読み（parseCsvTable）で読む。
 
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -51,20 +52,31 @@ export function emptyPlacesTable(): PlacesTable {
 
 /** バイト列を読む。UTF-8 でなければ not_utf8、形が崩れていれば broken（値はメッセージに入れない） */
 export function parsePlacesTable(bytes: Uint8Array): PlacesTable {
+  return parseCsvTable(bytes, { label: "テーブル", required: [] });
+}
+
+/**
+ * CSV のテーブルの共通の読み（店の確認のテーブルと tags.csv。F12 の research.md R-09）。
+ * label はエラーの文に出すファイルの名前、required は無ければ止める見出しの名前。
+ * UTF-8 の確かめ・見出し・見出しの無い列・空の行の読み飛ばしは、店の確認のテーブルの今までの読みと同じ。
+ */
+export function parseCsvTable(bytes: Uint8Array, spec: { label: string; required: readonly string[] }): PlacesTable {
+  // 「テーブルが」「tags.csv が」（英数字で終わる名前の後には空白を置く）
+  const label = /[A-Za-z0-9]$/.test(spec.label) ? `${spec.label} ` : spec.label;
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
-    throw new PlacesTableError("not_utf8", "テーブルが UTF-8 ではない（Excel で開いて、ファイルの種類を選んで CSV UTF-8 で保存し直す）");
+    throw new PlacesTableError("not_utf8", `${label}が UTF-8 ではない（Excel で開いて、ファイルの種類を選んで CSV UTF-8 で保存し直す）`);
   }
   let records: string[][];
   try {
     records = parseCsv(text);
   } catch {
-    throw new PlacesTableError("broken", "テーブルの引用符が閉じていない");
+    throw new PlacesTableError("broken", `${label}の引用符が閉じていない`);
   }
   const [rawHeader, ...body] = records;
-  if (!rawHeader || rawHeader.every((h) => h.trim() === "")) throw new PlacesTableError("broken", "テーブルに見出しが無い");
+  if (!rawHeader || rawHeader.every((h) => h.trim() === "")) throw new PlacesTableError("broken", `${label}に見出しが無い`);
 
   // 見出しの無い列は、値が無ければ読み飛ばす（Excel が足すことがある）。値があれば止める
   const names = rawHeader.map((h) => h.trim());
@@ -72,12 +84,15 @@ export function parsePlacesTable(bytes: Uint8Array): PlacesTable {
   const seen = new Set<string>();
   for (const [i, name] of names.entries()) {
     if (name === "") {
-      if (body.some((r) => (r[i] ?? "").trim() !== "")) throw new PlacesTableError("broken", `テーブルの ${i + 1} 列目: 見出しの無い列に値がある`);
+      if (body.some((r) => (r[i] ?? "").trim() !== "")) throw new PlacesTableError("broken", `${label}の ${i + 1} 列目: 見出しの無い列に値がある`);
       continue;
     }
-    if (seen.has(name)) throw new PlacesTableError("broken", `テーブルの見出しに同じ名前の列が2つある（${i + 1} 列目）`);
+    if (seen.has(name)) throw new PlacesTableError("broken", `${label}の見出しに同じ名前の列が2つある（${i + 1} 列目）`);
     seen.add(name);
     kept.push(i);
+  }
+  for (const column of spec.required) {
+    if (!seen.has(column)) throw new PlacesTableError("broken", `${label}の見出しに「${column}」が無い`);
   }
 
   const rows: PlacesTableRow[] = [];
@@ -85,11 +100,44 @@ export function parsePlacesTable(bytes: Uint8Array): PlacesTable {
     const line = index + 2;
     if (record.every((c) => c.trim() === "")) continue;
     if (record.slice(names.length).some((c) => c.trim() !== "")) {
-      throw new PlacesTableError("broken", `テーブルの ${line} 行目: 欄の数が見出しより多い`);
+      throw new PlacesTableError("broken", `${label}の ${line} 行目: 欄の数が見出しより多い`);
     }
     rows.push({ line, cells: Object.fromEntries(kept.map((i) => [names[i]!, record[i] ?? ""])) });
   }
   return { header: kept.map((i) => names[i]!), rows };
+}
+
+// ---- タグを足すファイル（.migration/tags.csv。F12） ----
+
+/** tags.csv の行（名前は読んだまま。前後の空白を除くのと名前の決まりは import-validate.ts の validateTagsFile） */
+export type TagsFileRow = { line: number; name: string };
+
+const TAGS_LABEL = "tags.csv";
+const TAG_NAME_COLUMN = "名前";
+
+/**
+ * tags.csv を読む（F12 の research.md R-09、data-model.md の 1.2）。読むのは「名前」の列だけ（ほかの列は Nao のメモ）。
+ * すべての欄が空の行は読み飛ばす。名前が空でメモの列に何か書いてある行は、名前の書き忘れとして止める（黙って捨てない）。
+ */
+export function parseTagsFile(bytes: Uint8Array): TagsFileRow[] {
+  const table = parseCsvTable(bytes, { label: TAGS_LABEL, required: [TAG_NAME_COLUMN] });
+  return table.rows.map(({ line, cells }) => {
+    const name = cells[TAG_NAME_COLUMN] ?? "";
+    if (name.trim() === "") throw new PlacesTableError("broken", `${TAGS_LABEL} の ${line} 行目: 名前が空`);
+    return { line, name };
+  });
+}
+
+/** tags.csv を読む。無ければ null */
+export function readTagsFile(path: string): TagsFileRow[] | null {
+  if (!existsSync(path)) return null;
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(path);
+  } catch {
+    throw new PlacesTableError("unreadable", `${TAGS_LABEL} を読めない`);
+  }
+  return parseTagsFile(bytes);
 }
 
 /** ファイルを読む。無ければ null */

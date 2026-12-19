@@ -1,6 +1,7 @@
 // place_id の付与の道具の入口（scripts/migrate/lib/places-main.ts。CLI は scripts/migrate/places.ts）のテスト
 // （specs/002-data-migration の contracts/izakaya-places-table.md の「呼び方」と「道具の振る舞い」、spec の US2・FR-024〜FR-027・FR-050）。
 // 画面の出力・秘密の入力・Google への通信を差し替える。値はすべて合成のもの。
+// F12（specs/012-place-sheet-tags の contracts/places-table.md の 3、research.md R-08、S-04・S-07）の旧番号の行のタグ・紹介文の写しも確かめる。
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -336,5 +337,161 @@ describe("止まるとき（終了コード 1・2）", () => {
     const f = fake({ secrets: [""] });
     expect(await runPlaces([], f.deps)).toBe(1);
     expect(f.searched).toEqual([]);
+  });
+});
+
+// ---- F12: 旧番号の行のタグ・紹介文の写し（列ごとに、欄がすべて空のときの最初の1回だけ。S-07） ----
+
+describe("F12 US4: 移行データのタグと紹介文を旧番号の行に写す", () => {
+  /** 合成のタグと紹介文が出てはいけない（画面） */
+  const F12_VALUES = ["立ち飲み", "安い", "朝から", "カラオケ", "ホルモン", "合成の紹介文", "合成ユーザー", "example.invalid", "合成の旅程表"];
+
+  /** 全部の店の place_id を決めたテーブル（探す店が無い。タグと紹介文は空） */
+  function decidedTable(extra: Record<number, Record<string, string>> = {}): PlacesTable {
+    const empty = Object.fromEntries(PLACES_COLUMNS.map((c) => [c, ""]));
+    return {
+      header: [...PLACES_COLUMNS],
+      rows: dataset().izakayas.map((s, i) => ({
+        line: i + 2,
+        cells: { ...empty, 番号: String(s.id), 店名: s.name, place_id: `synthetic-place-${String(s.id).padStart(4, "0")}`, ...extra[s.id] },
+      })),
+    };
+  }
+
+  it("1回目: タグの列も紹介文の列も全部空なら、タグを表示順（表示順、同じなら番号）に「、」で、紹介文をそろえて写す。画面には数だけ", async () => {
+    const d = dataset();
+    d.tags.find((t) => t.id === 1)!.sortOrder = 9; // 立ち飲みを後ろへ
+    d.tags.find((t) => t.id === 4)!.sortOrder = 3; // カラオケと朝からは同じ表示順（番号の順）
+    d.izakayas.find((s) => s.id === 5)!.description = "\u3000合成の紹介文です。\r\n2行目 ";
+    writeDataset(d);
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    const table = readTable();
+    expect(cellsOf(table, 1)["タグ"]).toBe("安い、立ち飲み");
+    expect(cellsOf(table, 4)["タグ"]).toBe("朝から、カラオケ、ホルモン");
+    expect(cellsOf(table, 2)["タグ"]).toBe("安い");
+    expect(cellsOf(table, 5)["タグ"]).toBe("");
+    expect(cellsOf(table, 1)["紹介文"]).toBe(d.izakayas[0]!.description);
+    expect(cellsOf(table, 5)["紹介文"]).toBe("合成の紹介文です。\n2行目");
+    expect(cellsOf(table, 2)["紹介文"]).toBe("");
+    const screen = f.text();
+    expect(screen).toContain("== 写した欄（移行データから）: タグ 4・紹介文 6（写さなかった店: タグ 0・紹介文 0）");
+    expect(screen).not.toContain("写さなかった列");
+    for (const v of F12_VALUES) expect(screen).not.toContain(v);
+    // 移行データのユーザー・旅程表の値は読まない（テーブルにも出ない）
+    const file = readFileSync(join(cwd, TABLE), "utf8");
+    for (const v of ["合成ユーザー", "example.invalid", "合成の旅程表", "合成の説明"]) expect(file).not.toContain(v);
+  });
+
+  it("タグの列に書いた欄か「なし」の欄が1つでもあれば、タグの列はどの行も変えない（空の欄も空のまま）。紹介文の列は別に決まる", async () => {
+    writeDataset();
+    for (const marker of ["立ち飲み", "なし"]) {
+      writeTable(decidedTable({ 2: { タグ: marker } }));
+      const f = fake();
+      expect(await runPlaces([], f.deps)).toBe(0);
+      const table = readTable();
+      expect(cellsOf(table, 2)["タグ"]).toBe(marker);
+      for (const id of [1, 4, 5, 6, 7, 8]) expect(cellsOf(table, id)["タグ"]).toBe("");
+      expect(cellsOf(table, 1)["紹介文"]).toBe(dataset().izakayas[0]!.description);
+      expect(f.text()).toContain("== 写した欄（移行データから）: タグ 0・紹介文 6（写さなかった店: タグ 0・紹介文 0）");
+      expect(f.text()).toContain("   写さなかった列: タグ（書いてある欄がある）");
+    }
+  });
+
+  it("紹介文の列に書いた欄があれば、紹介文の列だけ変えない。2回目は両方の列とも写さない（写した後はテーブルが正）", async () => {
+    writeDataset();
+    writeTable(decidedTable({ 4: { 紹介文: "合成の直した紹介文" } }));
+    expect(await runPlaces([], fake().deps)).toBe(0);
+    const first = readTable();
+    expect(cellsOf(first, 4)["紹介文"]).toBe("合成の直した紹介文");
+    expect(cellsOf(first, 1)["紹介文"]).toBe("");
+    expect(cellsOf(first, 1)["タグ"]).toBe("立ち飲み、安い");
+
+    // Nao が欄を1つ空にしても、写り直らない（空は「変えない」）
+    cellsOf(first, 1)["タグ"] = "";
+    writeTable(first);
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    expect(cellsOf(readTable(), 1)["タグ"]).toBe("");
+    expect(f.text()).toContain("   写さなかった列: タグ（書いてある欄がある）・紹介文（書いてある欄がある）");
+  });
+
+  it("同じ回に移行データから足された旧番号の行は、判定に影響しない。写さない列では、その行の欄も空のまま", async () => {
+    const d = dataset();
+    const later = d.izakayas.splice(0, 1)[0]!;
+    const table = decidedTable({ 2: { タグ: "安い" } });
+    table.rows = table.rows.filter((r) => r.cells["番号"] !== String(later.id));
+    writeDataset(dataset());
+    writeTable(table);
+    expect(await runPlaces([], fake().deps)).toBe(0);
+    const after = readTable();
+    expect(cellsOf(after, later.id)["タグ"]).toBe("");
+    expect(cellsOf(after, later.id)["紹介文"]).toBe(later.description);
+  });
+
+  it("タグの名前に「、」がある店と、移行データで同じ名前のタグが2つ以上あるタグが付いた店は写さず、数だけを出す。紹介文がちょうど「なし」の店も", async () => {
+    const d = dataset();
+    d.tags.find((t) => t.id === 3)!.name = "朝、昼";
+    d.tags.push({ id: 6, name: "立ち飲み", sortOrder: 6, createdAt: d.tags[0]!.createdAt, updatedAt: d.tags[0]!.updatedAt });
+    d.izakayaTags.push({ izakayaId: 6, tagId: 6 });
+    d.izakayas.find((s) => s.id === 8)!.description = " なし ";
+    writeDataset(d);
+    writeTable(decidedTable());
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    const table = readTable();
+    expect(cellsOf(table, 4)["タグ"]).toBe(""); // 「朝、昼」
+    expect(cellsOf(table, 1)["タグ"]).toBe(""); // 立ち飲み（同じ名前が2つ）
+    expect(cellsOf(table, 6)["タグ"]).toBe("");
+    expect(cellsOf(table, 2)["タグ"]).toBe("安い");
+    expect(cellsOf(table, 8)["紹介文"]).toBe("");
+    expect(f.text()).toContain("== 写した欄（移行データから）: タグ 1・紹介文 5（写さなかった店: タグ 3・紹介文 1）");
+    expect(f.text()).not.toContain("朝、昼");
+  });
+
+  it("タグの名前がちょうど「なし」・前後に空白がある・空白を除くと空のタグが付いた店も写さず、数だけを出す（レビューの軽微）", async () => {
+    const d = dataset();
+    const at = d.tags[0]!.createdAt;
+    d.tags.find((t) => t.id === 3)!.name = "なし"; // 店 4
+    d.tags.push({ id: 6, name: " 合成の前後空白 ", sortOrder: 6, createdAt: at, updatedAt: at });
+    d.tags.push({ id: 7, name: "\u3000", sortOrder: 7, createdAt: at, updatedAt: at });
+    d.izakayaTags.push({ izakayaId: 2, tagId: 6 }, { izakayaId: 6, tagId: 7 });
+    writeDataset(d);
+    writeTable(decidedTable());
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    const table = readTable();
+    expect(cellsOf(table, 4)["タグ"]).toBe(""); // 「なし」
+    expect(cellsOf(table, 2)["タグ"]).toBe(""); // 前後に空白
+    expect(cellsOf(table, 6)["タグ"]).toBe(""); // 空白を除くと空
+    expect(cellsOf(table, 1)["タグ"]).toBe("立ち飲み、安い");
+    expect(f.text()).toContain("== 写した欄（移行データから）: タグ 1・紹介文 6（写さなかった店: タグ 3・紹介文 0）");
+    expect(f.text()).not.toContain("合成の前後空白");
+  });
+
+  it("新しい店の行には写さない。移行データが無いときは、旧番号の行の欄が書いてあるまま残る（S-04）", async () => {
+    const table = decidedTable({ 1: { タグ: "立ち飲み", 紹介文: "合成の直した紹介文" } });
+    const empty = Object.fromEntries(PLACES_COLUMNS.map((c) => [c, ""]));
+    table.rows.push({ line: 9, cells: { ...empty, 店名: "架空酒場 新店", place_id: "synthetic-place-0100" } });
+    writeTable(table);
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    const after = readTable();
+    expect(cellsOf(after, 1)).toMatchObject({ タグ: "立ち飲み", 紹介文: "合成の直した紹介文" });
+    expect(cellsOf(after, 2)).toMatchObject({ タグ: "", 紹介文: "" });
+    expect(after.rows.at(-1)!.cells).toMatchObject({ タグ: "", 紹介文: "" });
+    expect(f.text()).not.toContain("写した欄");
+  });
+
+  it("探す店が無ければ、キーを聞かずに写しだけをして書き出す（前のファイルは .bak）", async () => {
+    writeDataset();
+    writeTable(decidedTable());
+    const before = readFileSync(join(cwd, TABLE));
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    expect(f.secretQuestions).toEqual([]);
+    expect(f.searched).toEqual([]);
+    expect(cellsOf(readTable(), 1)["タグ"]).toBe("立ち飲み、安い");
+    expect(readFileSync(join(cwd, `${TABLE}.bak`))).toEqual(before);
   });
 });

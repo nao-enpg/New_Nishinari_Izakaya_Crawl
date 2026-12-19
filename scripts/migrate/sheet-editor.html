@@ -1,0 +1,1264 @@
+<!doctype html>
+<!--
+  店の確認のテーブル（.migration/izakaya-places.csv）と tags.csv を直す、手元用のページ（Nao の PC だけで使う）。
+  - ネットにはつながらない（下の Content-Security-Policy。外の部品・フォントも読まない）。開くのは、自分で選んだ CSV だけ。
+  - 読み書きの形は道具（scripts/migrate/lib/csv.ts・places-table.ts）と同じ。直していないファイルは、読んで保存しても同じバイト列になる。
+  - 書く前の確かめは、取り込みの道具（scripts/migrate/lib/import-validate.ts）のうち、ファイルだけで分かるものを写したもの。
+    DB に依る確かめ（知らないタグの名前など）は、いつもどおり pnpm migrate:import staging --check／--places が行う。
+  - id="sheet-core" の script は、読み書きと確かめだけの関数（画面に触らない）。テスト（scripts/migrate/test/sheet-editor.test.ts）が取り出して動かす。
+  使い方は scripts/migrate/README.md の「テーブルを手元のページで直す」。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>店のテーブルと tags.csv の編集（手元用）</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #d9dde3; --text: #1d2228; --muted: #5b6470;
+    --accent: #1f5fbf; --accent-bg: #e8f0fc; --err: #b3261e; --err-bg: #fdecea; --warn: #8a5a00; --warn-bg: #fff4dc;
+    --ok: #1e7a3c; --changed: #6b3fa0; --changed-bg: #f1eafa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+  header.top { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 16px; }
+  h1 { font-size: 16px; margin: 0 0 6px; }
+  .note { color: var(--muted); font-size: 12px; margin: 0; }
+  .tabs { display: flex; gap: 4px; margin-top: 8px; }
+  .tabs button { border: 1px solid var(--line); border-bottom: none; background: var(--bg); padding: 6px 14px; border-radius: 6px 6px 0 0; cursor: pointer; font: inherit; }
+  .tabs button[aria-selected="true"] { background: var(--accent-bg); border-color: var(--accent); font-weight: bold; }
+  main { padding: 12px 16px 80px; max-width: 1280px; margin: 0 auto; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 4px 10px; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { color: var(--err); border-color: #e6b3ae; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type="text"], input[type="search"], textarea { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; width: 100%; background: #fff; }
+  textarea { min-height: 3.2em; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .file { color: var(--muted); }
+  .status { font-size: 13px; }
+  .status.err { color: var(--err); } .status.ok { color: var(--ok); }
+  .problems { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; max-height: 220px; overflow: auto; }
+  .problems summary { cursor: pointer; font-weight: bold; }
+  .problems li { cursor: pointer; }
+  .problems li.err { color: var(--err); } .problems li.warn { color: var(--warn); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .filters input[type="search"] { width: 260px; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; background: var(--panel); border: 1px dashed var(--line); border-radius: 6px; }
+  .shop { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+  .shop.is-new { border-left: 5px solid var(--accent); }
+  .shop.is-hidden { opacity: .72; }
+  .shop.has-err { border-color: var(--err); box-shadow: 0 0 0 1px var(--err) inset; }
+  .shop.flash { animation: flash 1.2s; }
+  @keyframes flash { from { background: #fff7c2; } to { background: var(--panel); } }
+  .shop-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+  .shop-head .name { font-weight: bold; font-size: 15px; }
+  .badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .badge.new { color: var(--accent); border-color: var(--accent); }
+  .badge.review { color: var(--warn); border-color: #e3c27a; background: var(--warn-bg); }
+  .badge.fixed { color: var(--ok); border-color: #9fd0ae; }
+  .badge.changed { color: var(--changed); border-color: #c9b2e6; background: var(--changed-bg); }
+  .badge.err { color: var(--err); border-color: #e6b3ae; background: var(--err-bg); }
+  .badge.warn { color: var(--warn); border-color: #e3c27a; background: var(--warn-bg); }
+  .spacer { flex: 1; }
+  .grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.3fr) minmax(300px, 1.6fr); gap: 8px 16px; }
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .field > .label { font-size: 12px; color: var(--muted); }
+  .field .hint { font-size: 12px; color: var(--muted); }
+  .field .hint.warn { color: var(--warn); }
+  .modes { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+  .modes label { white-space: nowrap; }
+  .cands { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+  .cands code { font-size: 11px; word-break: break-all; }
+  .cands button, .cands a { font-size: 11px; padding: 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; padding: 1px 8px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+  .chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .chip.unknown { border-style: dashed; border-color: var(--warn); }
+  .chip.unknown[aria-pressed="true"] { background: var(--warn); border-color: var(--warn); }
+  .row-problems { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+  .row-problems .err { color: var(--err); } .row-problems .warn { color: var(--warn); }
+  .muted { color: var(--muted); }
+  table.tags { border-collapse: collapse; width: 100%; background: var(--panel); }
+  table.tags th, table.tags td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+  table.tags th { background: var(--bg); font-size: 12px; }
+  table.tags tr.has-err td { background: var(--err-bg); }
+  table.tags td.line { width: 4em; color: var(--muted); }
+  table.tags td .msg { font-size: 12px; }
+  table.tags td .msg.err { color: var(--err); } table.tags td .msg.warn { color: var(--warn); }
+  .help { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; font-size: 13px; }
+  .help summary { cursor: pointer; }
+  .help table { border-collapse: collapse; margin: 6px 0; }
+  .help th, .help td { border: 1px solid var(--line); padding: 2px 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>店のテーブル（izakaya-places.csv）と tags.csv の編集 <span class="muted" style="font-weight:normal;font-size:12px">手元用</span></h1>
+  <p class="note">このページはネットにつながらない。開くのは自分で選んだ CSV だけ（<code>.migration/izakaya-places.csv</code> と <code>.migration/tags.csv</code>）。保存は Chrome か Edge なら同じファイルに上書き、ほかのブラウザはダウンロード。保存したら、いつもどおり <code>pnpm migrate:import staging --check</code> → <code>--places</code>。</p>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-places" aria-selected="true">店のテーブル <span id="tab-places-count" class="muted"></span></button>
+    <button type="button" role="tab" id="tab-tags" aria-selected="false">tags.csv（足すタグ） <span id="tab-tags-count" class="muted"></span></button>
+  </div>
+</header>
+
+<main>
+  <!-- 店のテーブル -->
+  <section id="view-places">
+    <div class="toolbar">
+      <button type="button" id="places-open" class="primary">izakaya-places.csv を開く</button>
+      <button type="button" id="places-save" disabled>上書き保存 (Ctrl+S)</button>
+      <button type="button" id="places-save-as" disabled>別の名前で保存／ダウンロード</button>
+      <button type="button" id="places-backup" disabled title="読み込んだときの中身を、そのままダウンロードする">控えをダウンロード</button>
+      <span class="file" id="places-file">（まだ開いていない）</span>
+      <span class="status" id="places-status" role="status"></span>
+    </div>
+    <details class="help">
+      <summary>タグと紹介文の欄の意味（旧番号の店と新しい店で違う）</summary>
+      <table>
+        <tr><th>欄</th><th>旧番号の店（番号がある）</th><th>新しい店（番号が空）</th></tr>
+        <tr><td>タグが空</td><td>変えない</td><td>全部外す</td></tr>
+        <tr><td>タグに名前</td><td>その名前のとおりにそろえる</td><td>その名前のとおりにそろえる</td></tr>
+        <tr><td>タグが「なし」</td><td>全部外す</td><td>止まる（使えない）</td></tr>
+        <tr><td>紹介文が空</td><td>変えない</td><td>紹介文を空にする</td></tr>
+        <tr><td>紹介文に文</td><td>今の紹介文と違えば書く</td><td>そのまま書く</td></tr>
+        <tr><td>紹介文が「なし」</td><td>紹介文を消す</td><td>「なし」という文になる</td></tr>
+      </table>
+      旧番号の店の行は消せない（載せない店は「非表示」）。新しい店は、店名と Google マップの共有のリンクを書いて保存し、<code>pnpm migrate:places</code> で place_id を探す。
+    </details>
+    <details class="problems" id="places-problems" hidden open><summary></summary><ul></ul></details>
+    <div class="filters" id="places-filters" hidden>
+      <input type="search" id="places-search" placeholder="店名か番号で絞り込む" aria-label="店名か番号で絞り込む">
+      <select id="places-filter" aria-label="行の種類で絞り込む">
+        <option value="all">すべての行</option>
+        <option value="old">旧番号の店</option>
+        <option value="new">新しい店</option>
+        <option value="review">要確認</option>
+        <option value="noid">place_id が空</option>
+        <option value="hidden">非表示</option>
+        <option value="changed">変更あり</option>
+        <option value="problem">問題あり</option>
+      </select>
+      <span class="muted" id="places-shown"></span>
+      <span class="spacer"></span>
+      <button type="button" id="places-add">＋ 新しい店を足す</button>
+    </div>
+    <div id="places-list"><div class="empty">「izakaya-places.csv を開く」で、<code>.migration/izakaya-places.csv</code> を選ぶ。</div></div>
+  </section>
+
+  <!-- tags.csv -->
+  <section id="view-tags" hidden>
+    <div class="toolbar">
+      <button type="button" id="tags-open" class="primary">tags.csv を開く</button>
+      <button type="button" id="tags-new">新しく作る</button>
+      <button type="button" id="tags-save" disabled>上書き保存 (Ctrl+S)</button>
+      <button type="button" id="tags-save-as" disabled>別の名前で保存／ダウンロード</button>
+      <span class="file" id="tags-file">（まだ開いていない）</span>
+      <span class="status" id="tags-status" role="status"></span>
+    </div>
+    <p class="note" style="margin-bottom:8px">取り込み（<code>--places</code>）が、DB に無い名前だけを、表示順の最後へこの順で足す。ここから名前を消しても DB のタグは消えない。名前は 20 文字まで、「、」「・」「|」と改行を含まない、「なし」でない。DB のタグと表記だけ違う名前（全角と半角、大文字と小文字、空白）は止まる。</p>
+    <details class="problems" id="tags-problems" hidden open><summary></summary><ul></ul></details>
+    <div id="tags-list"><div class="empty">「tags.csv を開く」で <code>.migration/tags.csv</code> を選ぶ。まだ無ければ「新しく作る」。</div></div>
+    <div class="toolbar" style="margin-top:8px"><button type="button" id="tags-add" hidden>＋ 名前を足す</button></div>
+  </section>
+</main>
+
+<script id="sheet-core">
+// ---- 読み書きと確かめ（画面に触らない。テストが取り出して動かす） ----
+var SheetCore = (function () {
+  "use strict";
+
+  var PLACES_COLUMNS = ["番号", "店名", "照合", "place_id", "候補1", "候補2", "候補3", "旧の店のリンク", "候補1のリンク", "候補2のリンク", "候補3のリンク", "非表示", "店のリンク", "紹介文", "タグ"];
+  /** 取り込みが読む列（無ければ店のテーブルとして開かない） */
+  var PLACES_REQUIRED = ["番号", "店名", "place_id", "非表示", "紹介文", "タグ"];
+  var TAG_NAME_COLUMN = "名前";
+  var NONE = "なし";
+  var TAG_NAME_MAX = 20;
+  var EXCEL_ERRORS = ["#NAME?", "#VALUE!", "#REF!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!", "#SPILL!", "#CALC!"];
+  var PLACE_ID = /^[A-Za-z0-9_-]{1,512}$/;
+  var TAG_NAME_BANNED = [
+    { char: "、", reason: "名前に「、」がある（店のテーブルのタグの区切り）" },
+    { char: "・", reason: "名前に「・」がある（おぢの題材の文書の区切り）" },
+    { char: "|", reason: "名前に「|」がある（おぢの題材の文書のテーブルの区切り）" },
+  ];
+
+  class SheetError extends Error {}
+
+  var nextRowId = 1;
+
+  /** UTF-8 として読む（BOM は残す）。UTF-8 でなければ止める */
+  function decode(bytes) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    } catch (e) {
+      throw new SheetError("UTF-8 ではない（Excel で開いて、ファイルの種類を「CSV UTF-8（コンマ区切り）」にして保存し直す）");
+    }
+  }
+
+  /** CSV を行の配列にする（scripts/migrate/lib/csv.ts の parseCsv と同じ） */
+  function parseCsv(text) {
+    var rows = [];
+    var row = [];
+    var field = "";
+    var inQuotes = false;
+    var i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+    for (; i < text.length; i++) {
+      var c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
+        } else {
+          field += c;
+        }
+      } else if (c === '"') {
+        inQuotes = true;
+      } else if (c === ",") {
+        row.push(field); field = "";
+      } else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); rows.push(row); row = []; field = "";
+      } else {
+        field += c;
+      }
+    }
+    if (inQuotes) throw new SheetError("引用符が閉じていない");
+    if (field !== "" || row.length > 0) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  /** 欄の書き方（csv.ts の formatCell と同じ） */
+  function formatCell(value) {
+    var s = value == null ? "" : String(value);
+    return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.split('"').join('""') + '"' : s;
+  }
+
+  /** 書き出す文字（BOM 付き、CRLF、最後に改行。csv.ts の toCsv と同じ） */
+  function serialize(table) {
+    var lines = [table.header].concat(table.rows.map(function (r) { return r.cells; }));
+    return "\ufeff" + lines.map(function (r) { return r.map(formatCell).join(","); }).join("\r\n") + "\r\n";
+  }
+
+  function encode(table) {
+    return new TextEncoder().encode(serialize(table));
+  }
+
+  function trimmedNames(header) {
+    return header.map(function (h) { return h.trim(); });
+  }
+
+  /**
+   * バイト列をテーブルにする。kind は "places"（店の確認のテーブル）か "tags"（tags.csv）。
+   * 見出しが合わないファイル（移行データの書き出しなど）は、中身を見せずに止める。
+   */
+  function loadTable(bytes, kind) {
+    var text = decode(bytes);
+    var records = parseCsv(text);
+    if (records.length === 0 || records[0].every(function (h) { return h.trim() === ""; })) throw new SheetError("見出しが無い");
+    var header = records[0];
+    var names = trimmedNames(header);
+    if (kind === "places") {
+      var missing = PLACES_REQUIRED.filter(function (c) { return names.indexOf(c) < 0; });
+      if (missing.length > 0) throw new SheetError("店の確認のテーブルではない（見出しに「" + missing.join("」「") + "」が無い）");
+    } else {
+      if (names.indexOf(TAG_NAME_COLUMN) < 0) throw new SheetError("tags.csv ではない（見出しに「名前」が無い）");
+      if (names.indexOf("place_id") >= 0 || names.indexOf("番号") >= 0) throw new SheetError("店の確認のテーブルのようです（tags.csv のほうで開いている）");
+    }
+    var table = {
+      kind: kind,
+      header: header,
+      rows: records.slice(1).map(function (cells) { return { id: nextRowId++, cells: cells, orig: cells.slice(), added: false }; }),
+      hadBom: text.charCodeAt(0) === 0xfeff,
+      initialTagNames: [],
+    };
+    if (kind === "places") table.initialTagNames = usedTagNames(table);
+    return table;
+  }
+
+  /** 新しい tags.csv（見出しだけ） */
+  function newTagsTable() {
+    return { kind: "tags", header: [TAG_NAME_COLUMN], rows: [], hadBom: true, initialTagNames: [] };
+  }
+
+  function colIndex(table, name) {
+    return trimmedNames(table.header).indexOf(name);
+  }
+
+  function getCell(table, row, name) {
+    var i = colIndex(table, name);
+    if (i < 0) return "";
+    var v = row.cells[i];
+    return v == null ? "" : v;
+  }
+
+  /** 欄を書く。列が無ければ見出しの後ろに足す（道具の書き出しと同じ。無い列は後ろ） */
+  function setCell(table, row, name, value) {
+    var i = colIndex(table, name);
+    if (i < 0) {
+      table.header.push(name);
+      i = table.header.length - 1;
+      table.rows.forEach(function (r) { while (r.cells.length < table.header.length) r.cells.push(""); });
+    }
+    while (row.cells.length <= i) row.cells.push("");
+    row.cells[i] = value;
+  }
+
+  function addRow(table) {
+    var row = { id: nextRowId++, cells: table.header.map(function () { return ""; }), orig: null, added: true };
+    table.rows.push(row);
+    return row;
+  }
+
+  /** 行を消す。店のテーブルでは、番号のある（旧番号の）行は消さない */
+  function deleteRow(table, row) {
+    if (table.kind === "places" && getCell(table, row, "番号").trim() !== "") throw new SheetError("旧番号の店の行は消さない（載せないなら非表示）");
+    var i = table.rows.indexOf(row);
+    if (i >= 0) table.rows.splice(i, 1);
+  }
+
+  /** Excel の行の番号（見出しが 1 行目。道具と同じ数え方） */
+  function lineOf(table, row) {
+    return table.rows.indexOf(row) + 2;
+  }
+
+  function isBlankRow(row) {
+    return row.cells.every(function (c) { return c.trim() === ""; });
+  }
+
+  function rowChanged(row) {
+    if (row.orig === null) return !isBlankRow(row);
+    var n = Math.max(row.cells.length, row.orig.length);
+    for (var i = 0; i < n; i++) if ((row.cells[i] || "") !== (row.orig[i] || "")) return true;
+    return false;
+  }
+
+  /** 保存した後に、今の中身を「読み込んだときの中身」にする */
+  function markSaved(table) {
+    table.rows.forEach(function (r) { r.orig = r.cells.slice(); r.added = false; });
+  }
+
+  /** タグの欄を名前に割る（「、」で区切り、前後の空白を除き、空と重なりを捨てる） */
+  function splitTags(text) {
+    var out = [];
+    text.split("、").forEach(function (t) {
+      var s = t.trim();
+      if (s !== "" && out.indexOf(s) < 0) out.push(s);
+    });
+    return out;
+  }
+
+  /** 店のテーブルで使っているタグの名前（出てくる順。「なし」は除く） */
+  function usedTagNames(table) {
+    var out = [];
+    table.rows.forEach(function (r) {
+      splitTags(getCell(table, r, "タグ")).forEach(function (n) { if (n !== NONE && out.indexOf(n) < 0) out.push(n); });
+    });
+    return out;
+  }
+
+  /** tags.csv の名前（前後の空白を除く。空は除く） */
+  function tagsFileNames(tagsTable) {
+    var out = [];
+    if (!tagsTable) return out;
+    tagsTable.rows.forEach(function (r) {
+      var n = getCell(tagsTable, r, TAG_NAME_COLUMN).trim();
+      if (n !== "" && out.indexOf(n) < 0) out.push(n);
+    });
+    return out;
+  }
+
+  /** 知っているタグ（店のテーブルを読んだときに使われていた名前と、tags.csv の名前） */
+  function knownTagNames(placesTable, tagsTable) {
+    var out = placesTable ? placesTable.initialTagNames.slice() : [];
+    tagsFileNames(tagsTable).forEach(function (n) { if (n !== NONE && out.indexOf(n) < 0) out.push(n); });
+    return out;
+  }
+
+  function isExcelError(text) {
+    return EXCEL_ERRORS.indexOf(text.trim()) >= 0;
+  }
+
+  /** 店名・タグの名前の突き合わせの形（names.ts の normalizeName と同じ） */
+  function normalizeName(name) {
+    return name.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+  }
+
+  var segmenter = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+  function countGraphemes(value) {
+    if (!segmenter) return Array.from(value).length;
+    var n = 0;
+    for (var _ of segmenter.segment(value)) n += 1;
+    return n;
+  }
+
+  /** tags.csv の1つの名前の決まり（import-validate.ts の tagNameProblem と同じ。外れていれば理由） */
+  function tagNameProblem(name) {
+    if (name === "") return "名前が空";
+    if (countGraphemes(name) > TAG_NAME_MAX) return "名前が長すぎる（" + TAG_NAME_MAX + " 文字まで）";
+    if (/\p{Cc}/u.test(name)) return "名前に改行・タブなどの制御文字がある";
+    var folded = name.normalize("NFKC");
+    for (var k = 0; k < TAG_NAME_BANNED.length; k++) {
+      var b = TAG_NAME_BANNED[k];
+      if (name.indexOf(b.char) >= 0 || folded.indexOf(b.char) >= 0) return b.reason;
+    }
+    if (name === NONE || folded.trim() === NONE) return "名前が「なし」（タグの欄の印）";
+    return null;
+  }
+
+  /** 旧番号の行のタグの欄の状態（import-validate.ts の readOldShopTags と同じ。text は前後の空白を除いたもの） */
+  function oldTagState(text) {
+    if (text === "") return { kind: "keep", names: [] };
+    if (text.indexOf("\u0000") >= 0) return { kind: "error", reason: "タグに使えない文字がある", names: [] };
+    var names = splitTags(text);
+    if (names.length === 0) return { kind: "error", reason: "タグの欄に名前が無い（外すなら「なし」）", names: [] };
+    if (names.indexOf(NONE) >= 0) {
+      return names.length === 1 ? { kind: "none", names: [] } : { kind: "error", reason: "タグの欄で「なし」と名前を混ぜている", names: names };
+    }
+    return { kind: "set", names: names };
+  }
+
+  /** 旧番号の行の紹介文の欄の状態（空白だけは「変えない」、ちょうど「なし」は消す） */
+  function oldDescriptionState(raw) {
+    if (raw.trim() === "") return "keep";
+    var normalized = raw.replace(/\r\n?/g, "\n").replace(/^[ \t\n\r\u3000]+|[ \t\n\r\u3000]+$/g, "");
+    return normalized === NONE ? "none" : "set";
+  }
+
+  /** ファイル全体の形の問題（道具の parseCsvTable が止めるもの） */
+  function fileProblems(table) {
+    var out = [];
+    var names = trimmedNames(table.header);
+    var seen = {};
+    names.forEach(function (name, i) {
+      if (name === "") {
+        if (table.rows.some(function (r) { return (r.cells[i] || "").trim() !== ""; })) out.push({ line: 1, rowId: null, reason: (i + 1) + " 列目: 見出しの無い列に値がある（Excel で列を消す）" });
+        return;
+      }
+      if (seen[name]) out.push({ line: 1, rowId: null, reason: "見出しに同じ名前の列が2つある（" + (i + 1) + " 列目）" });
+      seen[name] = true;
+    });
+    table.rows.forEach(function (r, idx) {
+      if (r.cells.slice(names.length).some(function (c) { return c.trim() !== ""; })) out.push({ line: idx + 2, rowId: r.id, reason: "欄の数が見出しより多い" });
+    });
+    return out;
+  }
+
+  function startsLikeFormula(text) {
+    return /^[=+\-@]/.test(text.trim());
+  }
+
+  /**
+   * 店のテーブルの確かめ（import-validate.ts の validatePlacesTable のうち、ファイルだけで分かるもの）。
+   * errors は保存を止める。warnings は止めない（知らないタグの名前は DB にあるかもしれないので、取り込みが確かめる）。
+   * knownTags: 知っているタグの名前の配列（null なら確かめない）。
+   */
+  function validatePlaces(table, opts) {
+    var knownTags = opts && opts.knownTags ? opts.knownTags : null;
+    var errors = fileProblems(table);
+    var warnings = [];
+    var lineOfId = {};
+    var ownerOfPlaceId = {};
+    var counted = 0;
+
+    table.rows.forEach(function (row, idx) {
+      var line = idx + 2;
+      if (isBlankRow(row)) return;
+      var cell = function (c) { return getCell(table, row, c).trim(); };
+      var number = cell("番号");
+      var placeId = cell("place_id");
+      var hidden = cell("非表示");
+      var name = cell("店名");
+      var description = cell("紹介文");
+      var rawDescription = getCell(table, row, "紹介文");
+      var tagsText = cell("タグ");
+      var link = cell("店のリンク");
+      var isNew = number === "";
+      var err = function (reason) { errors.push({ line: line, rowId: row.id, reason: reason }); };
+      var warn = function (reason) { warnings.push({ line: line, rowId: row.id, reason: reason }); };
+      if (isNew && [placeId, hidden, name, description, tagsText, link].every(function (v) { return v === ""; })) return;
+      counted++;
+
+      if (!isNew) {
+        if (!/^\d+$/.test(number) || !Number.isSafeInteger(Number(number)) || Number(number) <= 0) { err("番号の形が違う"); return; }
+        var id = Number(number);
+        if (lineOfId[id] !== undefined) err("番号の重複（" + lineOfId[id] + " 行目と同じ）");
+        else lineOfId[id] = line;
+      }
+
+      if (hidden !== "" && hidden !== "1") err("非表示は 1 か空");
+
+      if (placeId !== "" && placeId !== NONE) {
+        if (!PLACE_ID.test(placeId)) err("place_id の形が違う（英数字・_・- だけ）");
+        else if (ownerOfPlaceId[placeId] !== undefined) err("place_id の重複（" + ownerOfPlaceId[placeId] + " 行目と同じ）");
+        else ownerOfPlaceId[placeId] = line;
+      }
+
+      var tagNames = [];
+      if (!isNew) {
+        var st = oldTagState(tagsText);
+        if (isExcelError(tagsText)) err("タグが Excel のエラーの値（Excel が値を変えた可能性）");
+        else if (st.kind === "error") err(st.reason);
+        if (st.kind === "set") tagNames = st.names;
+        if (rawDescription.indexOf("\u0000") >= 0) err("紹介文に使えない文字がある");
+        if (isExcelError(rawDescription)) err("紹介文が Excel のエラーの値（Excel が値を変えた可能性）");
+      } else {
+        [["店名", name], ["紹介文", description], ["タグ", tagsText]].forEach(function (p) {
+          if (p[1].indexOf("\u0000") >= 0) err(p[0] + "に使えない文字がある");
+        });
+        if (isExcelError(description)) err("紹介文が Excel のエラーの値（Excel が値を変えた可能性）");
+        if (name === "") err("新しい店の店名が無い");
+        if (placeId === NONE) err("新しい店の place_id に「なし」は書けない（載せないなら行を消す）");
+        else if (placeId === "") warn(link === "" ? "新しい店の place_id も店のリンクも無い（このままでは取り込みで止まる）" : "新しい店の place_id が空（保存の後に pnpm migrate:places でリンクから探す。探すまで取り込みは止まる）");
+        tagNames = splitTags(tagsText);
+        if (tagNames.indexOf(NONE) >= 0) err("新しい店のタグに「なし」は書けない（全部外すなら空）");
+        tagNames = tagNames.filter(function (n) { return n !== NONE; });
+        if (description === NONE) warn("新しい店の紹介文の「なし」は、「なし」という文になる");
+      }
+
+      if (knownTags) {
+        var unknown = tagNames.filter(function (n) { return knownTags.indexOf(n) < 0; });
+        if (unknown.length > 0) warn("知らないタグ「" + unknown.join("」「") + "」（表にも tags.csv にも無い。DB に無ければ取り込みで止まる。新しいタグなら tags.csv に足す）");
+      }
+      if (startsLikeFormula(rawDescription) || startsLikeFormula(tagsText)) warn("紹介文かタグが = + - @ で始まっている（Excel で開くと式として読まれることがある）");
+    });
+
+    if (counted === 0 && errors.length === 0) errors.push({ line: 1, rowId: null, reason: "行が無い" });
+    return { errors: errors, warnings: warnings };
+  }
+
+  /**
+   * tags.csv の確かめ（import-validate.ts の validateTagsFile と、places-table.ts の parseTagsFile と同じ）。
+   * shopTagNames: 店のテーブルのタグの名前（表記だけ違う名前を止める。null なら確かめない）。
+   */
+  function validateTags(table, opts) {
+    var shopTagNames = opts && opts.shopTagNames ? opts.shopTagNames : null;
+    var errors = fileProblems(table);
+    var warnings = [];
+    var firstLine = {};
+    var byKey = {};
+    if (shopTagNames) shopTagNames.forEach(function (n) { var k = normalizeName(n); (byKey[k] = byKey[k] || []).push(n); });
+    table.rows.forEach(function (row, idx) {
+      var line = idx + 2;
+      if (isBlankRow(row)) return;
+      var err = function (reason) { errors.push({ line: line, rowId: row.id, reason: reason }); };
+      var name = getCell(table, row, TAG_NAME_COLUMN).trim();
+      var problem = tagNameProblem(name);
+      if (problem !== null) { err(problem); return; }
+      var key = normalizeName(name);
+      if (firstLine[key] !== undefined) { err("同じ名前が2つある（" + firstLine[key] + " 行目と同じ）"); return; }
+      firstLine[key] = line;
+      var same = byKey[key];
+      if (same && same.indexOf(name) < 0) err("店のテーブルのタグ「" + same[0] + "」と表記だけ違う（同じタグなら表記を合わせる）");
+      else if (same) warnings.push({ line: line, rowId: row.id, reason: "店のテーブルで使っている名前（DB にあれば足さない）" });
+    });
+    errors.sort(function (a, b) { return a.line - b.line; });
+    return { errors: errors, warnings: warnings };
+  }
+
+  return {
+    PLACES_COLUMNS: PLACES_COLUMNS,
+    NONE: NONE,
+    SheetError: SheetError,
+    decode: decode,
+    parseCsv: parseCsv,
+    formatCell: formatCell,
+    serialize: serialize,
+    encode: encode,
+    loadTable: loadTable,
+    newTagsTable: newTagsTable,
+    colIndex: colIndex,
+    getCell: getCell,
+    setCell: setCell,
+    addRow: addRow,
+    deleteRow: deleteRow,
+    lineOf: lineOf,
+    isBlankRow: isBlankRow,
+    rowChanged: rowChanged,
+    markSaved: markSaved,
+    splitTags: splitTags,
+    usedTagNames: usedTagNames,
+    tagsFileNames: tagsFileNames,
+    knownTagNames: knownTagNames,
+    normalizeName: normalizeName,
+    tagNameProblem: tagNameProblem,
+    oldTagState: oldTagState,
+    oldDescriptionState: oldDescriptionState,
+    validatePlaces: validatePlaces,
+    validateTags: validateTags,
+  };
+})();
+</script>
+
+<script id="sheet-ui">
+// ---- 画面 ----
+(function () {
+  "use strict";
+  var C = SheetCore;
+  var NONE = C.NONE;
+  var hasFsAccess = typeof window.showOpenFilePicker === "function";
+  var PICKER_TYPES = [{ description: "CSV（UTF-8）", accept: { "text/csv": [".csv"] } }];
+
+  var state = {
+    places: { table: null, handle: null, fileName: "izakaya-places.csv", loadedBytes: null, lastBytes: null, result: { errors: [], warnings: [] } },
+    tags: { table: null, handle: null, fileName: "tags.csv", loadedBytes: null, lastBytes: null, result: { errors: [], warnings: [] } },
+    tab: "places",
+    ui: {}, // 行ごとの画面の状態（id → { tagMode, descMode, tagsOpen }）
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") e.textContent = v;
+      else if (k === "class") e.className = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, "");
+      else e.setAttribute(k, v);
+    });
+    (children || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function setStatus(kind, text, tone) {
+    var s = $(kind + "-status");
+    s.textContent = text || "";
+    s.className = "status" + (tone ? " " + tone : "");
+  }
+  function uiOf(row) { return state.ui[row.id] || (state.ui[row.id] = {}); }
+
+  // ---- タブ ----
+  function showTab(tab) {
+    state.tab = tab;
+    $("tab-places").setAttribute("aria-selected", String(tab === "places"));
+    $("tab-tags").setAttribute("aria-selected", String(tab === "tags"));
+    $("view-places").hidden = tab !== "places";
+    $("view-tags").hidden = tab !== "tags";
+  }
+  $("tab-places").addEventListener("click", function () { showTab("places"); });
+  $("tab-tags").addEventListener("click", function () { showTab("tags"); });
+
+  // ---- 開く ----
+  function pickWithInput() {
+    return new Promise(function (resolve) {
+      var input = el("input", { type: "file", accept: ".csv,text/csv" });
+      input.addEventListener("change", function () { resolve(input.files && input.files[0] ? input.files[0] : null); });
+      input.click();
+    });
+  }
+
+  async function openFile(kind) {
+    if (!confirmDiscard(kind)) return;
+    var handle = null;
+    var file = null;
+    try {
+      if (hasFsAccess) {
+        var handles = await window.showOpenFilePicker({ id: "nishinari-migration", types: PICKER_TYPES, multiple: false });
+        handle = handles[0];
+        file = await handle.getFile();
+      } else {
+        file = await pickWithInput();
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      setStatus(kind, "開けなかった（" + (e && e.name ? e.name : "不明") + "）", "err");
+      return;
+    }
+    if (!file) return;
+    var bytes = new Uint8Array(await file.arrayBuffer());
+    var table;
+    try {
+      table = C.loadTable(bytes, kind);
+    } catch (e) {
+      setStatus(kind, "開かなかった: " + (e instanceof C.SheetError ? e.message : "読めない"), "err");
+      return;
+    }
+    var st = state[kind];
+    st.table = table;
+    st.handle = handle;
+    st.fileName = file.name;
+    st.loadedBytes = bytes;
+    st.lastBytes = bytes;
+    state.ui = kind === "places" ? {} : state.ui;
+    var expected = kind === "places" ? "izakaya-places.csv" : "tags.csv";
+    var note = file.name === expected ? "" : "（ファイルの名前が " + expected + " ではない。取り込みは .migration/" + expected + " を読む）";
+    var same = C.serialize(table) === new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+    setStatus(kind, "開いた。" + (same ? "" : "保存すると、道具と同じ書き方（BOM・CRLF・引用符）にそろう。") + note, note ? "err" : "ok");
+    afterLoad(kind);
+  }
+
+  function newTags() {
+    if (!confirmDiscard("tags")) return;
+    var st = state.tags;
+    st.table = C.newTagsTable();
+    st.handle = null;
+    st.fileName = "tags.csv";
+    st.loadedBytes = null;
+    st.lastBytes = null;
+    C.addRow(st.table);
+    setStatus("tags", "新しい tags.csv。名前を書いて「別の名前で保存」で .migration/tags.csv に保存する。", "ok");
+    afterLoad("tags");
+  }
+
+  function afterLoad(kind) {
+    $(kind + "-file").textContent = state[kind].fileName + (state[kind].handle ? "" : hasFsAccess ? "（新しいファイル）" : "（保存はダウンロード）");
+    $(kind + "-save").disabled = false;
+    $(kind + "-save-as").disabled = false;
+    if (kind === "places") {
+      $("places-backup").disabled = !state.places.loadedBytes;
+      $("places-filters").hidden = false;
+    } else {
+      $("tags-add").hidden = false;
+    }
+    renderPlaces();
+    renderTags();
+  }
+
+  function isDirty(kind) {
+    var t = state[kind].table;
+    return !!t && t.rows.some(C.rowChanged);
+  }
+  function confirmDiscard(kind) {
+    return !isDirty(kind) || window.confirm("保存していない変更がある。捨てて開き直す？");
+  }
+  window.addEventListener("beforeunload", function (e) {
+    if (isDirty("places") || isDirty("tags")) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  // ---- 保存 ----
+  function download(bytes, name) {
+    var url = URL.createObjectURL(new Blob([bytes], { type: "text/csv" }));
+    var a = el("a", { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+  function sameBytes(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  async function save(kind, asNew) {
+    var st = state[kind];
+    if (!st.table) return;
+    validateAll();
+    if (st.result.errors.length > 0) {
+      setStatus(kind, "保存しなかった: 直すところが " + st.result.errors.length + " 件ある（上の一覧）", "err");
+      $(kind + "-problems").open = true;
+      $(kind + "-problems").scrollIntoView({ block: "nearest" });
+      return;
+    }
+    var bytes = C.encode(st.table);
+    try {
+      if (!asNew && st.handle && st.handle.createWritable) {
+        var perm = await st.handle.queryPermission({ mode: "readwrite" });
+        if (perm !== "granted") perm = await st.handle.requestPermission({ mode: "readwrite" });
+        if (perm !== "granted") { setStatus(kind, "保存しなかった: 書く許可が無い", "err"); return; }
+        // 読み込んだ後に、ほかで書き換えられていないか（pnpm migrate:places を流した、など）
+        var current = new Uint8Array(await (await st.handle.getFile()).arrayBuffer());
+        if (!sameBytes(current, st.lastBytes) && !window.confirm("ファイルが、開いた後に書き換えられている（pnpm migrate:places を流した？）。\n上書きすると、その変更は消える。上書きする？\n（やめて開き直すのがおすすめ）")) {
+          setStatus(kind, "保存しなかった（ファイルが開いた後に書き換えられていた）", "err");
+          return;
+        }
+        await writeTo(st.handle, bytes);
+      } else if (hasFsAccess && typeof window.showSaveFilePicker === "function") {
+        var handle = await window.showSaveFilePicker({ id: "nishinari-migration", suggestedName: st.fileName, types: PICKER_TYPES });
+        await writeTo(handle, bytes);
+        st.handle = handle;
+        st.fileName = handle.name;
+      } else {
+        download(bytes, st.fileName);
+        C.markSaved(st.table);
+        st.lastBytes = bytes;
+        setStatus(kind, "ダウンロードした（" + st.fileName + "）。.migration/ のファイルと置き換える。", "ok");
+        afterSave(kind);
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      setStatus(kind, "保存できなかった。Excel などで開いたままなら閉じてから、もう一度保存する（" + (e && e.name ? e.name : "不明") + "）", "err");
+      return;
+    }
+    // 書いた中身を読み直して確かめる
+    var check = new Uint8Array(await (await st.handle.getFile()).arrayBuffer());
+    if (!sameBytes(check, bytes)) { setStatus(kind, "保存したが、読み直した中身が違う。もう一度保存する", "err"); return; }
+    C.markSaved(st.table);
+    st.lastBytes = bytes;
+    var now = new Date();
+    setStatus(kind, "保存した（" + st.fileName + "、" + now.toLocaleTimeString("ja-JP") + "）" + (kind === "places" && st.result.warnings.length ? "。注意が " + st.result.warnings.length + " 件ある" : ""), "ok");
+    afterSave(kind);
+  }
+  async function writeTo(handle, bytes) {
+    var w = await handle.createWritable();
+    try {
+      await w.write(new Blob([bytes], { type: "text/csv" }));
+      await w.close();
+    } catch (e) {
+      try { await w.abort(); } catch (_) { /* 何もしない */ }
+      throw e;
+    }
+  }
+  function afterSave(kind) {
+    $(kind + "-file").textContent = state[kind].fileName;
+    if (kind === "places") renderPlaces(); else renderTags();
+  }
+
+  $("places-open").addEventListener("click", function () { openFile("places"); });
+  $("tags-open").addEventListener("click", function () { openFile("tags"); });
+  $("tags-new").addEventListener("click", newTags);
+  $("places-save").addEventListener("click", function () { save("places", false); });
+  $("tags-save").addEventListener("click", function () { save("tags", false); });
+  $("places-save-as").addEventListener("click", function () { save("places", true); });
+  $("tags-save-as").addEventListener("click", function () { save("tags", true); });
+  $("places-backup").addEventListener("click", function () {
+    if (state.places.loadedBytes) download(state.places.loadedBytes, "izakaya-places.before-edit.csv");
+  });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (state[state.tab].table) save(state.tab, false);
+    }
+  });
+
+  // ---- 確かめ ----
+  var validateTimer = null;
+  function scheduleValidate() {
+    clearTimeout(validateTimer);
+    validateTimer = setTimeout(function () { validateAll(); paintProblems(); }, 200);
+  }
+  function validateAll() {
+    var p = state.places.table;
+    var t = state.tags.table;
+    state.places.result = p ? C.validatePlaces(p, { knownTags: C.knownTagNames(p, t) }) : { errors: [], warnings: [] };
+    state.tags.result = t ? C.validateTags(t, { shopTagNames: p ? p.initialTagNames : null }) : { errors: [], warnings: [] };
+  }
+
+  function paintProblems() {
+    ["places", "tags"].forEach(function (kind) {
+      var st = state[kind];
+      var box = $(kind + "-problems");
+      var r = st.result;
+      if (!st.table) { box.hidden = true; return; }
+      var count = r.errors.length + r.warnings.length;
+      box.hidden = count === 0;
+      box.querySelector("summary").textContent = "直すところ " + r.errors.length + " 件（保存できない）・注意 " + r.warnings.length + " 件（保存できる）";
+      var ul = box.querySelector("ul");
+      ul.textContent = "";
+      r.errors.map(function (p) { return [p, "err"]; }).concat(r.warnings.map(function (p) { return [p, "warn"]; })).forEach(function (pair) {
+        var p = pair[0];
+        ul.appendChild(el("li", { class: pair[1], text: p.line + " 行目: " + p.reason, onclick: function () { if (p.rowId) jumpTo(kind, p.rowId); } }));
+      });
+      var changed = st.table.rows.filter(C.rowChanged).length;
+      $("tab-" + kind + "-count").textContent = "（" + (changed ? "変更 " + changed + "・" : "") + (r.errors.length ? "直す " + r.errors.length : "問題なし") + "）";
+    });
+    paintRowBadges();
+  }
+
+  function problemsOf(kind, rowId) {
+    var r = state[kind].result;
+    return {
+      errors: r.errors.filter(function (p) { return p.rowId === rowId; }),
+      warnings: r.warnings.filter(function (p) { return p.rowId === rowId; }),
+    };
+  }
+
+  function paintRowBadges() {
+    var p = state.places.table;
+    if (p) p.rows.forEach(function (row) {
+      var card = document.querySelector('.shop[data-id="' + row.id + '"]');
+      if (!card) return;
+      var pr = problemsOf("places", row.id);
+      card.classList.toggle("has-err", pr.errors.length > 0);
+      var flags = card.querySelector(".flags");
+      flags.textContent = "";
+      if (C.rowChanged(row)) flags.appendChild(el("span", { class: "badge changed", text: "変更あり" }));
+      if (pr.errors.length) flags.appendChild(el("span", { class: "badge err", text: "直す " + pr.errors.length }));
+      if (pr.warnings.length) flags.appendChild(el("span", { class: "badge warn", text: "注意 " + pr.warnings.length }));
+      var list = card.querySelector(".row-problems");
+      list.textContent = "";
+      pr.errors.forEach(function (x) { list.appendChild(el("li", { class: "err", text: x.reason })); });
+      pr.warnings.forEach(function (x) { list.appendChild(el("li", { class: "warn", text: x.reason })); });
+      var lineEl = card.querySelector(".line");
+      if (lineEl) lineEl.textContent = C.lineOf(p, row) + " 行目";
+    });
+    var t = state.tags.table;
+    if (t) t.rows.forEach(function (row) {
+      var tr = document.querySelector('tr[data-id="' + row.id + '"]');
+      if (!tr) return;
+      var pr = problemsOf("tags", row.id);
+      tr.classList.toggle("has-err", pr.errors.length > 0);
+      var msg = tr.querySelector(".msgs");
+      msg.textContent = "";
+      pr.errors.forEach(function (x) { msg.appendChild(el("div", { class: "msg err", text: x.reason })); });
+      pr.warnings.forEach(function (x) { msg.appendChild(el("div", { class: "msg warn", text: x.reason })); });
+      if (C.rowChanged(row)) msg.appendChild(el("div", { class: "msg muted", text: "変更あり" }));
+      tr.querySelector(".line").textContent = String(C.lineOf(t, row));
+    });
+    applyFilter();
+  }
+
+  function jumpTo(kind, rowId) {
+    showTab(kind);
+    if (kind === "places") {
+      $("places-search").value = "";
+      $("places-filter").value = "all";
+      applyFilter();
+    }
+    var target = document.querySelector((kind === "places" ? ".shop" : "tr") + '[data-id="' + rowId + '"]');
+    if (!target) return;
+    target.scrollIntoView({ block: "center" });
+    target.classList.remove("flash");
+    void target.offsetWidth;
+    target.classList.add("flash");
+    var input = target.querySelector("input[type=text], textarea");
+    if (input) input.focus({ preventScroll: true });
+  }
+
+  // ---- 店のテーブルの画面 ----
+  function isOld(table, row) { return C.getCell(table, row, "番号").trim() !== ""; }
+
+  function renderPlaces() {
+    var t = state.places.table;
+    var list = $("places-list");
+    if (!t) return;
+    validateAll();
+    list.textContent = "";
+    var frag = document.createDocumentFragment();
+    t.rows.forEach(function (row) {
+      if (C.isBlankRow(row) && !row.added) return;
+      frag.appendChild(renderShop(t, row));
+    });
+    list.appendChild(frag);
+    paintProblems();
+  }
+
+  function rerenderShop(row) {
+    var t = state.places.table;
+    var old = document.querySelector('.shop[data-id="' + row.id + '"]');
+    if (!old) return;
+    old.replaceWith(renderShop(t, row));
+    validateAll();
+    paintProblems();
+  }
+
+  function textInput(t, row, column, attrs) {
+    return el("input", Object.assign({
+      type: "text",
+      value: C.getCell(t, row, column),
+      oninput: function (e) { C.setCell(t, row, column, e.target.value); scheduleValidate(); },
+    }, attrs || {}));
+  }
+
+  function mapLink(url, label) {
+    var u;
+    try { u = new URL(url); } catch (e) { return null; }
+    // 道具が書く Google マップのリンクだけを、新しいタブで開けるようにする（このページからは読みに行かない）
+    if (u.protocol !== "https:" || ["maps.google.com", "www.google.com"].indexOf(u.hostname) < 0) return null;
+    return el("a", { href: u.href, target: "_blank", rel: "noopener noreferrer", text: label });
+  }
+
+  function renderShop(t, row) {
+    var old = isOld(t, row);
+    var ui = uiOf(row);
+    var get = function (c) { return C.getCell(t, row, c); };
+    var match = get("照合").trim();
+    var hidden = get("非表示").trim();
+
+    var head = el("div", { class: "shop-head" }, [
+      el("span", { class: "muted line", text: C.lineOf(t, row) + " 行目" }),
+      old ? el("span", { class: "badge", text: "番号 " + get("番号").trim() }) : el("span", { class: "badge new", text: "新しい店" }),
+      el("span", { class: "name", text: get("店名").trim() || (old ? "（店名なし）" : "（店名を書く）") }),
+      match ? el("span", { class: "badge " + (match === "確定" ? "fixed" : match.indexOf("要確認") === 0 ? "review" : ""), text: match }) : null,
+      hidden === "1" ? el("span", { class: "badge", text: "非表示" }) : null,
+      el("span", { class: "flags" }),
+      el("span", { class: "spacer" }),
+      old ? null : el("button", {
+        type: "button", class: "danger", text: "この行を消す",
+        onclick: function () {
+          if (!window.confirm("この新しい店の行を消す？")) return;
+          C.deleteRow(t, row);
+          renderPlaces();
+        },
+      }),
+    ]);
+
+    // 1列目: 店名・非表示・店のリンク
+    var col1 = el("div", { class: "field" });
+    if (!old) {
+      col1.appendChild(el("span", { class: "label", text: "店名（必須）" }));
+      col1.appendChild(textInput(t, row, "店名", { "aria-label": "店名", oninput: function (e) {
+        C.setCell(t, row, "店名", e.target.value);
+        var n = e.target.closest(".shop").querySelector(".name");
+        n.textContent = e.target.value.trim() || "（店名を書く）";
+        scheduleValidate();
+      } }));
+      col1.appendChild(el("span", { class: "label", text: "店のリンク（Google マップの共有のリンク。place_id を書くなら不要）" }));
+      col1.appendChild(textInput(t, row, "店のリンク", { "aria-label": "店のリンク", placeholder: "Google マップの「共有」で写したリンク" }));
+    }
+    var hideBox = el("input", {
+      type: "checkbox", checked: hidden === "1",
+      onchange: function (e) { C.setCell(t, row, "非表示", e.target.checked ? "1" : ""); rerenderShop(row); },
+    });
+    col1.appendChild(el("label", { style: "margin-top:4px" }, [hideBox, " 非表示（載せない）"]));
+    if (hidden !== "" && hidden !== "1") col1.appendChild(el("span", { class: "hint warn", text: "今の値は 1 でも空でもない。チェックを付け外しすると直る" }));
+    if (old) col1.appendChild(el("span", { class: "hint", text: "旧番号の店の行は消さない。載せないなら非表示。" }));
+
+    // 2列目: place_id と候補
+    var col2 = el("div", { class: "field" });
+    col2.appendChild(el("span", { class: "label", text: old ? "place_id（空は未定・「なし」は付けない）" : "place_id（空なら pnpm migrate:places がリンクから探す）" }));
+    var pid = textInput(t, row, "place_id", { "aria-label": "place_id", spellcheck: "false" });
+    col2.appendChild(pid);
+    var cands = el("div", { class: "cands" });
+    for (var k = 1; k <= 3; k++) {
+      (function (k) {
+        var cand = get("候補" + k).trim();
+        if (!cand) return;
+        var link = mapLink(get("候補" + k + "のリンク").trim(), "地図で見る");
+        cands.appendChild(el("div", {}, [
+          "候補" + k + " ", el("code", { text: cand }), " ",
+          el("button", { type: "button", text: "place_id に写す", onclick: function () { C.setCell(t, row, "place_id", cand); rerenderShop(row); } }),
+          link ? " " : null, link,
+        ]));
+      })(k);
+    }
+    var oldLink = mapLink(get("旧の店のリンク").trim(), "旧の店のリンクを地図で見る");
+    if (oldLink) cands.appendChild(el("div", {}, [oldLink]));
+    if (old && C.getCell(t, row, "place_id").trim() === "") {
+      cands.appendChild(el("div", {}, [el("button", { type: "button", text: "「なし」にする（付けない）", onclick: function () { C.setCell(t, row, "place_id", NONE); rerenderShop(row); } })]));
+    }
+    col2.appendChild(cands);
+
+    // 3列目: 紹介文とタグ
+    var col3 = el("div", { class: "field" });
+    col3.appendChild(renderDescription(t, row, old, ui));
+    col3.appendChild(renderTagsField(t, row, old, ui));
+
+    var card = el("div", { class: "shop" + (old ? "" : " is-new") + (hidden === "1" ? " is-hidden" : ""), "data-id": String(row.id) }, [
+      head,
+      el("div", { class: "grid" }, [col1, col2, col3]),
+      el("ul", { class: "row-problems" }),
+    ]);
+    return card;
+  }
+
+  function modeRadios(name, current, options, onpick) {
+    var wrap = el("div", { class: "modes", role: "radiogroup" });
+    options.forEach(function (o) {
+      wrap.appendChild(el("label", {}, [
+        el("input", { type: "radio", name: name, value: o.value, checked: current === o.value, onchange: function () { onpick(o.value); } }),
+        " " + o.label,
+      ]));
+    });
+    return wrap;
+  }
+
+  function renderDescription(t, row, old, ui) {
+    var box = el("div", { class: "field" });
+    var raw = C.getCell(t, row, "紹介文");
+    if (!old) {
+      box.appendChild(el("span", { class: "label", text: "紹介文（空でもよい）" }));
+      box.appendChild(el("textarea", {
+        "aria-label": "紹介文", rows: "3",
+        oninput: function (e) { C.setCell(t, row, "紹介文", e.target.value); scheduleValidate(); },
+      }, [raw]));
+      return box;
+    }
+    var mode = ui.descMode || C.oldDescriptionState(raw);
+    box.appendChild(el("span", { class: "label", text: "紹介文" }));
+    box.appendChild(modeRadios("desc-" + row.id, mode, [
+      { value: "keep", label: "変えない（空）" },
+      { value: "none", label: "なし（消す）" },
+      { value: "set", label: "書く" },
+    ], function (v) {
+      ui.descMode = v;
+      if (v === "keep") C.setCell(t, row, "紹介文", "");
+      else if (v === "none") C.setCell(t, row, "紹介文", NONE);
+      else if (C.oldDescriptionState(C.getCell(t, row, "紹介文")) !== "set") C.setCell(t, row, "紹介文", "");
+      rerenderShop(row);
+      if (v === "set") {
+        var ta = document.querySelector('.shop[data-id="' + row.id + '"] textarea');
+        if (ta) ta.focus();
+      }
+    }));
+    if (mode === "set") {
+      box.appendChild(el("textarea", {
+        "aria-label": "紹介文", rows: "3",
+        oninput: function (e) { C.setCell(t, row, "紹介文", e.target.value); scheduleValidate(); },
+      }, [raw]));
+      box.appendChild(el("span", { class: "hint", text: "今の紹介文と違えば書き換わる。空のままなら「変えない」と同じ。" }));
+    } else if (mode === "none") {
+      box.appendChild(el("span", { class: "hint warn", text: "取り込みで紹介文を消す" }));
+    }
+    return box;
+  }
+
+  function renderTagsField(t, row, old, ui) {
+    var box = el("div", { class: "field", style: "margin-top:6px" });
+    var text = C.getCell(t, row, "タグ");
+    var trimmed = text.trim();
+    var st = old ? C.oldTagState(trimmed) : null;
+    var mode = old ? (ui.tagMode || (st.kind === "error" ? "set" : st.kind)) : "set";
+    box.appendChild(el("span", { class: "label", text: old ? "タグ" : "タグ（空なら付けない）" }));
+    if (old) {
+      box.appendChild(modeRadios("tags-" + row.id, mode, [
+        { value: "keep", label: "変えない（空）" },
+        { value: "none", label: "なし（全部外す）" },
+        { value: "set", label: "指定する" },
+      ], function (v) {
+        ui.tagMode = v;
+        if (v === "keep") C.setCell(t, row, "タグ", "");
+        else if (v === "none") C.setCell(t, row, "タグ", NONE);
+        else { if (C.oldTagState(C.getCell(t, row, "タグ").trim()).kind !== "set") C.setCell(t, row, "タグ", ""); ui.tagsOpen = true; }
+        rerenderShop(row);
+      }));
+    }
+    if (mode !== "set") {
+      if (mode === "none") box.appendChild(el("span", { class: "hint warn", text: "取り込みでタグを全部外す" }));
+      return box;
+    }
+
+    var selected = C.splitTags(trimmed).filter(function (n) { return n !== NONE; });
+    var known = C.knownTagNames(state.places.table, state.tags.table);
+    var chips = el("div", { class: "chips" });
+    var all = known.slice();
+    selected.forEach(function (n) { if (all.indexOf(n) < 0) all.push(n); });
+    var shown = ui.tagsOpen ? all : selected;
+    shown.forEach(function (n) {
+      var on = selected.indexOf(n) >= 0;
+      chips.appendChild(el("button", {
+        type: "button", class: "chip" + (known.indexOf(n) < 0 ? " unknown" : ""), "aria-pressed": String(on), text: n,
+        title: known.indexOf(n) < 0 ? "表にも tags.csv にも無い名前" : null,
+        onclick: function () {
+          var cur = C.splitTags(C.getCell(t, row, "タグ").trim()).filter(function (x) { return x !== NONE; });
+          var i = cur.indexOf(n);
+          if (i >= 0) cur.splice(i, 1); else cur.push(n);
+          C.setCell(t, row, "タグ", cur.join("、"));
+          if (old) ui.tagMode = "set";
+          rerenderShop(row);
+        },
+      }));
+    });
+    if (!ui.tagsOpen && selected.length === 0) chips.appendChild(el("span", { class: "muted", text: "（まだ無い）" }));
+    chips.appendChild(el("button", {
+      type: "button", class: "chip", text: ui.tagsOpen ? "閉じる ▴" : "タグを選ぶ ▾",
+      onclick: function () { ui.tagsOpen = !ui.tagsOpen; rerenderShop(row); },
+    }));
+    box.appendChild(chips);
+    if (old && selected.length === 0) box.appendChild(el("span", { class: "hint warn", text: "1つも選ばないと「変えない」と同じ（全部外すなら「なし」）" }));
+
+    // 文字で直す（予備）。「、」で区切る
+    var raw = el("input", {
+      type: "text", value: text, "aria-label": "タグ（文字で直す）", placeholder: "文字で直す（「、」で区切る）",
+      onchange: function (e) { C.setCell(t, row, "タグ", e.target.value); rerenderShop(row); },
+      oninput: function (e) { C.setCell(t, row, "タグ", e.target.value); scheduleValidate(); },
+    });
+    box.appendChild(el("details", { open: ui.rawOpen ? true : null, ontoggle: function (e) { ui.rawOpen = e.target.open; } }, [
+      el("summary", { class: "hint", text: "文字で直す（新しいタグの名前もここに書ける）" }), raw,
+    ]));
+    return box;
+  }
+
+  $("places-add").addEventListener("click", function () {
+    var t = state.places.table;
+    if (!t) return;
+    var row = C.addRow(t);
+    $("places-search").value = "";
+    $("places-filter").value = "all";
+    renderPlaces();
+    jumpTo("places", row.id);
+  });
+
+  function applyFilter() {
+    var t = state.places.table;
+    if (!t) return;
+    var q = $("places-search").value.trim().normalize("NFKC").toLowerCase();
+    var f = $("places-filter").value;
+    var shown = 0;
+    var total = 0;
+    t.rows.forEach(function (row) {
+      var card = document.querySelector('.shop[data-id="' + row.id + '"]');
+      if (!card) return;
+      total++;
+      var get = function (c) { return C.getCell(t, row, c).trim(); };
+      var ok = true;
+      if (q) ok = get("店名").normalize("NFKC").toLowerCase().indexOf(q) >= 0 || get("番号") === q || get("番号").indexOf(q) === 0;
+      if (ok && f !== "all") {
+        var old = get("番号") !== "";
+        var pr = problemsOf("places", row.id);
+        ok = f === "old" ? old
+          : f === "new" ? !old
+          : f === "review" ? get("照合").indexOf("要確認") === 0
+          : f === "noid" ? get("place_id") === ""
+          : f === "hidden" ? get("非表示") === "1"
+          : f === "changed" ? C.rowChanged(row)
+          : f === "problem" ? pr.errors.length + pr.warnings.length > 0
+          : true;
+      }
+      card.hidden = !ok;
+      if (ok) shown++;
+    });
+    $("places-shown").textContent = shown + " / " + total + " 行";
+  }
+  $("places-search").addEventListener("input", applyFilter);
+  $("places-filter").addEventListener("change", applyFilter);
+
+  // ---- tags.csv の画面 ----
+  function renderTags() {
+    var t = state.tags.table;
+    var list = $("tags-list");
+    if (!t) return;
+    validateAll();
+    list.textContent = "";
+    var names = t.header.map(function (h) { return h.trim(); });
+    var nameIdx = C.colIndex(t, "名前");
+    var memoIdx = names.map(function (n, i) { return i; }).filter(function (i) { return i !== nameIdx; });
+    var table = el("table", { class: "tags" });
+    table.appendChild(el("tr", {}, [
+      el("th", { text: "行" }), el("th", { text: "名前" }),
+      memoIdx.length ? el("th", { text: "メモの列（読まない）" }) : null,
+      el("th", { text: "確かめ" }), el("th", { text: "" }),
+    ]));
+    t.rows.forEach(function (row) {
+      if (C.isBlankRow(row) && !row.added) return;
+      var memo = memoIdx.map(function (i) { return (names[i] || (i + 1) + " 列目") + ": " + (row.cells[i] || ""); }).filter(function (s) { return !/: $/.test(s); }).join(" / ");
+      table.appendChild(el("tr", { "data-id": String(row.id) }, [
+        el("td", { class: "line", text: String(C.lineOf(t, row)) }),
+        el("td", {}, [el("input", {
+          type: "text", value: C.getCell(t, row, "名前"), "aria-label": "タグの名前",
+          oninput: function (e) { C.setCell(t, row, "名前", e.target.value); scheduleValidate(); },
+          onchange: function () { renderPlaces(); },
+        })]),
+        memoIdx.length ? el("td", { class: "muted", text: memo }) : null,
+        el("td", { class: "msgs" }),
+        el("td", {}, [el("button", { type: "button", class: "danger", text: "消す", onclick: function () {
+          if (!window.confirm("この行を tags.csv から消す？（DB のタグは消えない）")) return;
+          C.deleteRow(t, row);
+          renderTags();
+          renderPlaces();
+        } })]),
+      ]));
+    });
+    list.appendChild(table);
+    paintProblems();
+  }
+  $("tags-add").addEventListener("click", function () {
+    var t = state.tags.table;
+    if (!t) return;
+    var row = C.addRow(t);
+    renderTags();
+    jumpTo("tags", row.id);
+  });
+
+  if (!hasFsAccess) {
+    setStatus("places", "このブラウザは同じファイルに上書きできない。保存はダウンロードになる（Chrome か Edge なら上書きできる）。", "");
+  }
+})();
+</script>
+</body>
+</html>

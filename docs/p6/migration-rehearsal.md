@@ -6,7 +6,8 @@ P7 の最終移行（[../plan.md](../plan.md) の P7 の 2）を、本番に書�
 
 - 本番の最初の取り込みは、**空の D1** に、**今の main の全部のマイグレーション**（`0001_init.sql`・`0002_sessions.sql`）を当てた後に行う。手元の D1（`.migration/local-d1`）は、道具が空の DB を作って全部のマイグレーションを当てるので、本番の最初の取り込みにいちばん近い。
 - staging の D1 には取り込まない。2026-12-06 に取り込み済みで、受け入れテストで書いた行もあるので、「空の DB への最初の取り込み」にならない。本番の D1 は P7 まで触らない。
-- 遠隔の D1 に書く部分（トークン、`--remote`、遠隔での失敗の練習）は、2026-12-06 の staging の取り込み（T17）で確かめ済み。取り込みの道具（`scripts/migrate/`）はその日から変わっていない。その後に足したマイグレーション `0002_sessions.sql`（F3）は、このリハーサルで確かめる。
+- 遠隔の D1 に書く部分（トークン、`--remote`、遠隔での失敗の練習）は、2026-12-06 の staging の取り込み（T17）で確かめ済み。取り込みの道具（`scripts/migrate/`）は、その日から F12 のマージまでは変わっていない。その後に足したマイグレーション `0002_sessions.sql`（F3）は、このリハーサルで確かめる。
+- **F12（[../../specs/012-place-sheet-tags/](../../specs/012-place-sheet-tags/spec.md)）のマージで、取り込みの道具が変わる**: 店の確認のテーブルの旧番号の行の `タグ`・`紹介文` が効くようになり、`.migration/tags.csv` でタグを足せるようになり、`--check` が取り込みの見込み（タグと紹介文の変わる数と行の番号）を出し、`pnpm migrate:places` が旧番号の行の `タグ`・`紹介文` に今の値を写す（列ごとに最初の1回だけ）。遠隔に当てる部分（`scripts/migrate/lib/wrangler.ts`）は変えていない。**このリハーサルの結果が F12 の道具（旧番号の行のタグと紹介文・`tags.csv`）を含むのは、F12 のマージの後の main で行ったときだけ**。マージの前に行った結果は、F12 の前の道具の確かめになる。
 - Claude が、今の main（`2a57391`）で合成の移行データを使って同じ順に流し、失敗の練習・取り込み・流し直し・確かめがすべて通ることを 2026-12-14 に確かめた（実データは使っていない）。
 
 ## 実行するのは Nao の PC
@@ -87,12 +88,15 @@ npx pnpm@12.26.0 migrate:import local --check
 
 ### 7. 片付け
 
+- **先に F12 の最初の写し（`npx pnpm@12.26.0 migrate:places`）を済ませてから `dataset.json` を消す**。写しは `dataset.json` を読んで、テーブルの旧番号の行の `タグ`・`紹介文` に今の値を写す（[../../scripts/migrate/README.md](../../scripts/migrate/README.md) の「2. 店に place_id を付ける」）。F12 のマージの前にリハーサルを行うときは、写しはまだ流せないので、消した後に下の「消した後」に従う。
+- **消した後**に写すときは、`npx pnpm@12.26.0 migrate:local` で移行データを作り直してから `migrate:places` を流す（旧 DB が要る）。
+
 ```powershell
 Remove-Item -Recurse -Force .migration\legacy-export, .migration\local-d1
 Remove-Item -Force .migration\dataset.json
 ```
 
-- `dataset-report.json` と `izakaya-places.csv` は P7 まで残す（個人データを含まない）。`dataset-report-2026-12-06.json` は、件数を比べたら消してよい。
+- `dataset-report.json` と `izakaya-places.csv`（あれば `tags.csv` も）は P7 まで残す（個人データを含まない）。`dataset-report-2026-12-06.json` は、件数を比べたら消してよい。
 - `import-*.sql` と `logs/` は、3〜5 の最後に「消しますか？」で消している。残っていたら消す。
 
 ## 合格の条件
@@ -118,3 +122,5 @@ P7 の手順の正は [../../scripts/migrate/README.md](../../scripts/migrate/RE
 | 先にすること | 前の手元の D1 を消す | 本番の Worker とマイグレーションを main から出す。D1 の編集だけのトークンを作り直す |
 | 最初の `--check` | 流さない（テーブルが無い） | 流す。DB の印は「なし」、行は 0 件のはず |
 | 流し直し（5） | 流す | 要らない（「すべて一致」なら終わり） |
+
+- F12 のマージの後は、P7 の最初の取り込みの `--data --places` で、テーブルの旧番号の行のタグと紹介文と `tags.csv` のタグも入る（突き合わせは、テーブルで変えた店の組を移行データとの比べから外す）。**`--data` だけは流さない**（テーブルで外した組が、移行データから戻る）。
