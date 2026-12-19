@@ -13,6 +13,7 @@
 // - --data と一緒のときは、移行データの店の行がすべてあるか（checkDatasetShopsInTable。行を消すと、取り込みで非表示になるため）
 // - 旧番号の行のタグと紹介文の欄（F12。specs/012-place-sheet-tags の research.md R-01・R-02）: 空は「変えない」、書いた欄はそのとおり、
 //   「なし」は外す・消す。「なし」と名前を混ぜた欄・区切りだけの欄・NUL を含む欄は止める
+// - 旧番号の行のタグと紹介文、新しい店の行の紹介文が、ちょうど Excel のエラーの値（#NAME? など）なら止める（レビューの軽微）
 // タグを足すファイル（.migration/tags.csv。F12 の research.md R-07・R-10）も確かめる（validateTagsFile・tagSpellingProblems）。
 // 外れたら、テーブルの名前・行（何件目か、旧番号、組、テーブルの行の番号）・理由だけを返す。値は返さない（zod のメッセージも使わない）。
 // DB の状態に依る確かめ（ぶつかり・生き返り・DB の印・place_id の重複・タグの名前）は、取り込みの SQL の中の検査で行う（import-sql.ts）。
@@ -222,6 +223,18 @@ function checkReport(d: Dataset, r: DatasetReport): Problem[] {
 
 export type PlacesValidateResult = { ok: true; sheet: PlacesSheet } | { ok: false; problems: Problem[] };
 
+/**
+ * Excel のエラーの値（レビューの軽微）。式として読まれた欄を Excel がこの値に変えて保存することがある。欄がちょうどこの値なら、
+ * 元の文が失われた見込みが高いので、取り込まずに止める（値は出さない）
+ */
+const EXCEL_ERROR_VALUES: ReadonlySet<string> = new Set(["#NAME?", "#VALUE!", "#REF!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!", "#SPILL!", "#CALC!"]);
+
+function isExcelError(text: string): boolean {
+  return EXCEL_ERROR_VALUES.has(text.trim());
+}
+
+const excelErrorReason = (column: "タグ" | "紹介文") => `${column}が Excel のエラーの値（Excel が値を変えた可能性）`;
+
 /** Google の place_id に使われる文字（英数字・_・-） */
 const PLACE_ID = /^[A-Za-z0-9_-]{1,512}$/;
 const TABLE_LABEL = "店の確認のテーブル";
@@ -293,11 +306,14 @@ export function validatePlacesTable(table: PlacesTable, datasetShopIds: Readonly
     if (id !== undefined) {
       // 旧番号の行のタグと紹介文（F12）。空は「変えない」なので、項目を付けない（F2 の形のまま）
       const oldTags = readOldShopTags(tagsText);
-      if (oldTags.kind === "error") fail(oldTags.reason);
-      // 紹介文は trim() ではなく、SQL の側と同じ決まりでそろえて読む（research.md R-02）。そろえて空なら「変えない」、「なし」は消す（S-01）
+      if (isExcelError(tagsText)) fail(excelErrorReason("タグ"));
+      else if (oldTags.kind === "error") fail(oldTags.reason);
+      // 紹介文は trim() ではなく、SQL の側と同じ決まりでそろえて読む（research.md R-02）。そろえて空なら「変えない」、「なし」は消す（S-01）。
+      // ただし JS の trim() で消える空白（NBSP など）だけの欄も「変えない」（契約の「空白だけは変えない」。レビューの軽微）
       const rawDescription = cells["紹介文"] ?? "";
       if (rawDescription.includes("\u0000")) fail("紹介文に使えない文字がある");
-      const oldDescription = normalizeDescription(rawDescription);
+      if (isExcelError(rawDescription)) fail(excelErrorReason("紹介文"));
+      const oldDescription = rawDescription.trim() === "" ? "" : normalizeDescription(rawDescription);
       if (rowOk) {
         sheet.shops.push({
           id,
@@ -318,6 +334,7 @@ export function validatePlacesTable(table: PlacesTable, datasetShopIds: Readonly
     for (const [column, value] of [["店名", name], ["紹介文", description], ["タグ", tagsText]] as const) {
       if (value.includes("\u0000")) fail(`${column}に使えない文字がある`);
     }
+    if (isExcelError(description)) fail(excelErrorReason("紹介文"));
     if (name === "") fail("新しい店の店名が無い");
     if (placeIdText === "") fail("新しい店の place_id が無い（pnpm migrate:places で探すか、place_id を書く）");
     else if (isNone) fail("新しい店の place_id に「なし」は書けない（載せないなら行を消す）");

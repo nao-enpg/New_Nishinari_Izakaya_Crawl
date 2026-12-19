@@ -195,6 +195,7 @@ pnpm migrate:import staging --data --places                            # 取り�
 
 1. 旧 DB から書き出し直し、移行データを作り直す（`pnpm migrate:local`。staging の後に旧 DB が変わっていないかを、レポートの件数で確かめる）。
 2. 店の確認のテーブルは、staging で使ったもの（`.migration/izakaya-places.csv`）をそのまま使う。直したら `pnpm migrate:places` を流し直す。
+   - 最初の写しの後に、旧 DB の紹介文かタグが変わっていたら、テーブルのその列（`紹介文` か `タグ`）の欄を全部空にしてから `pnpm migrate:places` を流し、写し直す（欄が1つでも書いてある列は写り直らない）。
 3. トークンを作り直す（上の「Cloudflare の API トークンを作る」。staging のものは期限が切れているはず）。
 4. 次を順に流す。どれも、確かめのために対象の名前（`production`）を打ち直す。
 
@@ -210,7 +211,7 @@ pnpm migrate:import production --data --places                            # 取�
 
 ## 4. 片付け
 
-使い終わった `.migration/` のファイルを消す。
+使い終わった `.migration/` のファイルを消す。`--check` だけを流した後も、`logs/` を消す（見込みの問い合わせの出力に、店の紹介文とタグの名前が入る）。
 
 | 消すもの | 残してよいもの |
 | --- | --- |

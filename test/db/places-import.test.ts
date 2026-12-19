@@ -16,8 +16,11 @@ import {
   PREVIEW_QUERIES,
   parsePlacesRows,
   parsePreviewRows,
+  placesVerifyQueries,
+  previewBaseFromDataset,
   previewPlaces,
   verifyPlaces,
+  type PreviewBase,
 } from "../../scripts/migrate/lib/import-verify.ts";
 import type { PlacesSheet } from "../../scripts/migrate/lib/places-sheet.ts";
 import { SYNTHETIC_DATASET } from "../../scripts/seed/synthetic.ts";
@@ -576,6 +579,27 @@ describe("F12 US3: 旧番号の店の紹介文をテーブルで直す（spec �
 });
 
 describe("F12 US5: 見込みの数と行の番号が、実際の変化と一致する（SC-005）", () => {
+  const read = async () => parsePreviewRows((await env.DB.batch(PREVIEW_QUERIES.map((q) => env.DB.prepare(q.sql)))).map((x) => x.results));
+
+  /** 取り込みの前と後の、実際の変化（足した組・外した組・タグの変わった店・紹介文の変わった店） */
+  function changesBetween(before: PreviewBase, after: PreviewBase) {
+    const key = (p: { izakayaId: number; tagId: number }) => `${p.izakayaId}:${p.tagId}`;
+    const beforePairs = new Set(before.izakayaTags.map(key));
+    const afterPairs = new Set(after.izakayaTags.map(key));
+    const addedPairs = [...afterPairs].filter((p) => !beforePairs.has(p));
+    const removedPairs = [...beforePairs].filter((p) => !afterPairs.has(p));
+    const changedTagShops = [...new Set([...addedPairs, ...removedPairs].map((p) => Number(p.split(":")[0])))].sort((a, b) => a - b);
+    const changedDescriptions = after.shops.filter((s) => s.description !== before.shops.find((b) => b.id === s.id)!.description).map((s) => s.id);
+    return { addedPairs, removedPairs, changedTagShops, changedDescriptions };
+  }
+
+  /** 突き合わせの問い合わせを、取り込んだ後の DB に流して比べる */
+  async function verifyAfter(sheet: PlacesSheet) {
+    const queries = placesVerifyQueries(sheet);
+    const results = await env.DB.batch(queries.map((q) => env.DB.prepare(q.sql)));
+    return verifyPlaces({ sheet, snapshot: parsePlacesRows(results.map((x) => x.results), queries) });
+  }
+
   it("同じ DB とテーブルと tags.csv で、見込みの問い合わせから出した数と行の番号が、その後に取り込んだときの変化と同じ", async () => {
     await importData();
     await importPlaces({ shops: shops(), newShops: [] }, T1);
@@ -594,19 +618,12 @@ describe("F12 US5: 見込みの数と行の番号が、実際の変化と一致�
         { line: 3, name: "ホルモン" },
       ],
     };
-    const read = async () => parsePreviewRows((await env.DB.batch(PREVIEW_QUERIES.map((q) => env.DB.prepare(q.sql)))).map((x) => x.results));
     const before = await read();
     const preview = previewPlaces({ sheet, base: before });
 
     await importPlaces(sheet, T2);
     const after = await read();
-    const key = (p: { izakayaId: number; tagId: number }) => `${p.izakayaId}:${p.tagId}`;
-    const beforePairs = new Set(before.izakayaTags.map(key));
-    const afterPairs = new Set(after.izakayaTags.map(key));
-    const addedPairs = [...afterPairs].filter((p) => !beforePairs.has(p));
-    const removedPairs = [...beforePairs].filter((p) => !afterPairs.has(p));
-    const changedTagShops = [...new Set([...addedPairs, ...removedPairs].map((p) => Number(p.split(":")[0])))].sort((a, b) => a - b);
-    const changedDescriptions = after.shops.filter((s) => s.description !== before.shops.find((b) => b.id === s.id)!.description).map((s) => s.id);
+    const { addedPairs, removedPairs, changedTagShops, changedDescriptions } = changesBetween(before, after);
     const updated = (await rows<{ id: number }>(`SELECT "id" FROM "izakayas" WHERE "updated_at" = '${toDbDateTime(T2)}' ORDER BY "id"`)).map((r) => r.id);
 
     expect(preview.tagsFile).toEqual({ names: 2, add: after.tags.length - before.tags.length });
@@ -617,5 +634,55 @@ describe("F12 US5: 見込みの数と行の番号が、実際の変化と一致�
     expect(preview.descriptions.rows.map((r) => r.id)).toEqual(changedDescriptions);
     expect(preview.descriptions.rows.map((r) => r.id)).toEqual(updated);
     expect(preview).toMatchObject({ tags: { changed: 2, cleared: 1 }, descriptions: { changed: 2, cleared: 1 } });
+
+    // 取り込みの後の突き合わせも、旧番号の店のタグ・紹介文と tags.csv がすべて一致する（レビューの軽微）
+    const verified = await verifyAfter(sheet);
+    expect(verified.ok).toBe(true);
+    expect(verified.items.map((i) => [i.label, i.expected, i.found, i.ok])).toEqual([
+      ["旧番号の店（place_id・非表示）", SHOP_IDS.length, SHOP_IDS.length, true],
+      ["新しい店（非表示）", 0, 0, true],
+      ["旧番号の店のタグ", 3, 3, true],
+      ["旧番号の店の紹介文", 4, 4, true],
+    ]);
+    expect(verified.tagsFile).toEqual({ names: 2, found: 2, mismatch: [], ok: true });
+  });
+
+  it("--data --places を空の DB に当てるとき、移行データと比べた見込み（previewBaseFromDataset）の数と行の番号が、実際の変化と同じ（レビューの軽微）", async () => {
+    const d = dataset();
+    const sheet: PlacesSheet = {
+      shops: shops({
+        1: { tags: { kind: "set", names: ["安い", "立ち飲み"] }, description: { kind: "set", value: "合成の直した紹介文" } },
+        2: { tags: { kind: "set", names: ["ホルモン", "合成の新タグ"] }, description: { kind: "set", value: null } },
+        4: { tags: { kind: "set", names: [] }, description: { kind: "set", value: null } },
+        6: { description: { kind: "set", value: d.izakayas.find((s) => s.id === 6)!.description } },
+        7: { tags: { kind: "set", names: ["カラオケ"] } },
+      }),
+      newShops: [],
+      tagsToAdd: [
+        { line: 2, name: "合成の新タグ" },
+        { line: 3, name: "ホルモン" },
+      ],
+    };
+    const base = previewBaseFromDataset(d);
+    const preview = previewPlaces({ sheet, base });
+
+    await apply(buildImportStatements({ marker: "migration", data: { dataset: d, report: { nextIds: NEXT_IDS } }, places: { sheet, now: T1 } }));
+    const after = await read();
+    const { addedPairs, removedPairs, changedTagShops, changedDescriptions } = changesBetween(base, after);
+    const updated = (await rows<{ id: number }>(`SELECT "id" FROM "izakayas" WHERE "updated_at" = '${toDbDateTime(T1)}' ORDER BY "id"`)).map((r) => r.id);
+
+    expect(preview.tagsFile).toEqual({ names: 2, add: after.tags.length - base.tags.length });
+    expect(preview.tags.addPairs).toBe(addedPairs.length);
+    expect(preview.tags.removePairs).toBe(removedPairs.length);
+    expect(preview.tags.rows.map((r) => r.id)).toEqual(changedTagShops);
+    expect(preview.tags.changed).toBe(changedTagShops.length);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(changedDescriptions);
+    expect(preview.descriptions.rows.map((r) => r.id)).toEqual(updated);
+    expect(preview).toMatchObject({
+      tagsFile: { names: 2, add: 1 },
+      tags: { changed: 3, cleared: 1, addPairs: 3, removePairs: 4 },
+      descriptions: { changed: 2, cleared: 1 },
+    });
+    expect((await verifyAfter(sheet)).ok).toBe(true);
   });
 });

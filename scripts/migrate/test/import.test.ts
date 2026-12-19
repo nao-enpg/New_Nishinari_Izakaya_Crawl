@@ -804,6 +804,9 @@ function writeTagsFile(text: string): void {
   writeFileSync(join(cwd, ".migration", "tags.csv"), text);
 }
 
+/** 当てる前・--check の見込みの読むだけの問い合わせを流した後に出す1行（ログに紹介文・タグの名前が入る。レビューの軽微） */
+const LOGS_NOTE = "   .migration/logs/ のログには紹介文・タグの名前などの値が入っている。人に渡さない（使い終わったら消す。scripts/migrate/README.md の「片付け」）";
+
 /** --command で流した問い合わせ（1回の wrangler の文の並び） */
 const commandSqls = (c: Call) => (c.args.includes("--command") ? c.args[c.args.indexOf("--command") + 1]!.split("; ") : []);
 const isPreviewCall = (c: Call) => commandSqls(c).some((sql) => sql === PREVIEW_QUERIES.find((q) => q.key === "izakaya_descriptions")!.sql);
@@ -896,6 +899,9 @@ describe("F12 US2: tags.csv（contracts/migrate-import.md の 1・2・4、resear
     expect(f.calls.map((c) => (c.args.includes("--file") ? "file" : isPreviewCall(c) ? "preview" : "verify"))).toEqual(["preview", "file", "verify"]);
     expect(f.calls.filter(isPreviewCall)).toHaveLength(1);
     expect(fileCalls(f)[0]!.sqlFile!).toContain('CREATE TABLE "_tags_new"');
+    // 当てる前の問い合わせの後に、ログに値が入ることを1行出す
+    expect(f.out.filter((l) => l === LOGS_NOTE)).toHaveLength(1);
+    expect(f.out.indexOf(LOGS_NOTE)).toBeLessThan(f.out.findIndex((l) => l.startsWith("== staging に取り込む")));
     expectNoF12Secrets(text);
   });
 
@@ -904,6 +910,7 @@ describe("F12 US2: tags.csv（contracts/migrate-import.md の 1・2・4、resear
     expect(await runImport(["local", "--places"], f.deps)).toBe(0);
     expect(f.text()).toContain("         --places .migration/tags.csv は無い（タグは足さない）");
     expect(f.calls.filter(isPreviewCall)).toEqual([]);
+    expect(f.out).not.toContain(LOGS_NOTE);
     expect(f.calls.map((c) => (c.args.includes("migrations") ? "migrations" : c.args.includes("--file") ? "file" : "verify"))).toEqual([
       "migrations",
       "file",
@@ -954,6 +961,7 @@ describe("F12 US2: tags.csv（contracts/migrate-import.md の 1・2・4、resear
     expect(text).toContain("tags.csv の 2 行目: DB のタグと表記だけ違う（同じタグなら DB の表記に合わせる）");
     expect(fileCalls(f)).toEqual([]);
     expect(f.calls.filter(isPreviewCall)).toHaveLength(1);
+    expect(f.out.at(-1)).toBe(LOGS_NOTE);
     expect(text).not.toContain("ﾎﾙﾓﾝ");
     expectNoF12Secrets(text);
   });
@@ -968,6 +976,7 @@ describe("F12 US2: tags.csv（contracts/migrate-import.md の 1・2・4、resear
     };
     expect(await runImport(["local", "--places"], f.deps)).toBe(1);
     expect(f.text()).toContain("== 書く前の確かめ（DB のタグ）: 読めなかった");
+    expect(f.out.at(-1)).toBe(LOGS_NOTE);
     expect(fileCalls(f)).toEqual([]);
   });
 });
@@ -1028,6 +1037,7 @@ describe("F12 US5: --check の取り込みの見込みと、--places の当て�
       "   旧番号の店の紹介文: 変わる 1（消す 0）",
       "     変わる行（テーブルの行の番号（店の番号））: 4（4）",
       expect.stringMatching(/^   この見込みは、タグと紹介文の変わる数と行だけ。取り込みのときの検査（.*）は見ていない$/),
+      LOGS_NOTE,
     ]);
     expect(text).not.toContain("このまま取り込める");
     // 読むだけの問い合わせは、今の1回と見込みの1回
@@ -1041,6 +1051,7 @@ describe("F12 US5: --check の取り込みの見込みと、--places の当て�
     expect(await runImport(["local", "--check"], f.deps)).toBe(0);
     expect(f.text()).toContain("   店の確認のテーブルが無いので、見込みは出さない");
     expect(f.calls.filter(isPreviewCall)).toEqual([]);
+    expect(f.out).not.toContain(LOGS_NOTE);
   });
 
   it("DB の印が migration でなければ見込みを出さない（P7 の本番の最初の --check。終了コードは今のまま）", async () => {
@@ -1065,6 +1076,7 @@ describe("F12 US5: --check の取り込みの見込みと、--places の当て�
     expect(text).toContain("   店の確認のテーブルの 2 行目（番号 1）: タグの欄で「なし」と名前を混ぜている");
     expect(text).toContain("   tags.csv の 2 行目: 名前が「なし」（タグの欄の印）");
     expect(f.calls.filter(isPreviewCall)).toEqual([]);
+    expect(f.out).not.toContain(LOGS_NOTE);
   });
 
   it("見込みの問い合わせが読めなければ、理由を出して終了コード 1", async () => {
@@ -1077,6 +1089,7 @@ describe("F12 US5: --check の取り込みの見込みと、--places の当て�
     };
     expect(await runImport(["local", "--check"], f.deps)).toBe(1);
     expect(f.text()).toMatch(/   見込み: 読めなかった（理由: .+）/);
+    expect(f.out.at(-1)).toBe(LOGS_NOTE);
   });
 
   it("--places で旧番号の行の欄に書いたものがあれば（tags.csv が無くても）、トークンの後・当てる前に問い合わせが1回だけ流れ、DB と比べた見込みを出してから当てる", async () => {

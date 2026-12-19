@@ -124,6 +124,12 @@ const GUARD_HINT: Record<string, string> = {
     "テーブルの行を消していないか確かめる（旧番号の店は pnpm migrate:places を流し直すと行が戻る。載せないときも、行は消さずに非表示に 1 を書く）。新しい店の place_id を選び直したときなど、非表示にしてよいなら --hide-missing を付けて流し直す",
 };
 
+/**
+ * 当てる前・--check の見込みの読むだけの問い合わせを流した後に出す1行（レビューの軽微）。wrangler の出力（.migration/logs/）に、
+ * 店の紹介文とタグの名前がそのまま入るため。止まったときも、問い合わせを流していれば出す
+ */
+const LOGS_HAVE_VALUES = `   ${WRANGLER_LOG_DIR}/ のログには紹介文・タグの名前などの値が入っている。人に渡さない（使い終わったら消す。scripts/migrate/README.md の「片付け」）`;
+
 const DATA_GUARD_NAMES = new Set<string>([...DATA_GUARDS, ...SYNTHETIC_GUARDS]);
 const PLACES_GUARD_NAMES = new Set<string>(PLACES_GUARDS);
 
@@ -301,6 +307,15 @@ async function preApplyRead(
   print: (line: string) => void,
 ): Promise<boolean> {
   const answer = await query(PREVIEW_QUERIES.map((q) => q.sql), "pre-apply");
+  try {
+    return previewBeforeApply(sheet, data, answer, print);
+  } finally {
+    print(LOGS_HAVE_VALUES);
+  }
+}
+
+/** 当てる前の読むだけの問い合わせの結果を確かめ、見込みを出す（preApplyRead の続き） */
+function previewBeforeApply(sheet: PlacesSheet, data: Inputs["data"], answer: QueryAnswer, print: (line: string) => void): boolean {
   if (!("results" in answer)) {
     print(`== 書く前の確かめ（DB のタグ）: 読めなかった（理由: ${reasonText(answer.failed)}。何も書いていない）`);
     return false;
@@ -577,19 +592,23 @@ async function checkPreview(marker: string | null, query: ReturnType<typeof quer
     return false;
   }
   const answer = await query(PREVIEW_QUERIES.map((q) => q.sql), "check-preview");
-  if (!("results" in answer)) {
-    print(`   見込み: 読めなかった（理由: ${reasonText(answer.failed)}）`);
-    return false;
-  }
-  let base;
   try {
-    base = parsePreviewRows(answer.results);
-  } catch {
-    print("   見込み: 読めなかった（理由: 結果の形が違う）");
-    return false;
+    if (!("results" in answer)) {
+      print(`   見込み: 読めなかった（理由: ${reasonText(answer.failed)}）`);
+      return false;
+    }
+    let base;
+    try {
+      base = parsePreviewRows(answer.results);
+    } catch {
+      print("   見込み: 読めなかった（理由: 結果の形が違う）");
+      return false;
+    }
+    for (const line of formatPreview(previewPlaces({ sheet, base }), "== 取り込みの見込み（--places。タグと紹介文だけ。何も書かない）")) print(line);
+    return true;
+  } finally {
+    print(LOGS_HAVE_VALUES);
   }
-  for (const line of formatPreview(previewPlaces({ sheet, base }), "== 取り込みの見込み（--places。タグと紹介文だけ。何も書かない）")) print(line);
-  return true;
 }
 
 // ---- 共通 ----

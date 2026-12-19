@@ -234,8 +234,8 @@ async function run(deps: PlacesDeps): Promise<number> {
 /**
  * 旧番号の行（移行データにある番号）の「タグ」と「紹介文」に、移行データの値を写す（F12 の research.md R-08、S-07）。
  * - 列ごとに決める: その列の旧番号の行の欄（「なし」を含む）がすべて空なら写す。1つでも書いてあれば、その列はどの行も変えない。
- * - タグ: その店のタグの名前を、表示順（表示順、同じなら番号）に「、」で区切る。タグの名前に「、」がある店と、同じ名前のタグが
- *   2つ以上あるタグが付いた店は、写さずに空のまま（欄に書けない・取り込みで止まるため。数を出す）。
+ * - タグ: その店のタグの名前を、表示順（表示順、同じなら番号）に「、」で区切る。欄に書けない名前（copyableTagName）のタグか、同じ名前の
+ *   タグが2つ以上あるタグが付いた店は、写さずに空のまま（欄に書けない・取り込みで止まるため。数を出す）。
  * - 紹介文: そろえた値（normalizeDescription）。空なら空のまま。ちょうど「なし」なら写さない（消す印と取り違えないため。数を出す）。
  * 画面に出す行（数と列の名前だけ）を返す。
  */
@@ -257,7 +257,7 @@ function copyTagsAndDescriptions(table: PlacesTable, dataset: DatasetShops, byId
         .map((pair) => tagById.get(pair.tagId))
         .filter((t) => t !== undefined)
         .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-      if (tags.some((t) => t.name.includes("、") || (nameCount.get(t.name) ?? 0) > 1)) {
+      if (tags.some((t) => !copyableTagName(t.name) || (nameCount.get(t.name) ?? 0) > 1)) {
         counts.tagsSkipped++;
       } else if (tags.length > 0) {
         row.cells["タグ"] = tags.map((t) => t.name).join("、");
@@ -280,6 +280,15 @@ function copyTagsAndDescriptions(table: PlacesTable, dataset: DatasetShops, byId
   const kept = [...(copyTags ? [] : ["タグ（書いてある欄がある）"]), ...(copyDescriptions ? [] : ["紹介文（書いてある欄がある）"])];
   if (kept.length > 0) lines.push(`   写さなかった列: ${kept.join("・")}`);
   return lines;
+}
+
+/**
+ * タグの名前を、そのまま店のテーブルのタグの欄に書けるか。「、」がある（区切り）、ちょうど「なし」（全部外す印）、前後に空白がある
+ * （取り込みが除くので名前が合わない）、空白を除くと空（読み飛ばされる）の名前は書けない（レビューの軽微）
+ */
+function copyableTagName(name: string): boolean {
+  const trimmed = name.trim();
+  return !name.includes("、") && name !== CELL_NONE && trimmed === name && trimmed !== "";
 }
 
 /** 移行データの店（とタグ・組）を読む。無ければ null、読めない・形が違えば "error"（値は出さない） */

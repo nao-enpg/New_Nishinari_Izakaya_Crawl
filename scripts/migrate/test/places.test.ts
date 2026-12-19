@@ -449,6 +449,26 @@ describe("F12 US4: 移行データのタグと紹介文を旧番号の行に写�
     expect(f.text()).not.toContain("朝、昼");
   });
 
+  it("タグの名前がちょうど「なし」・前後に空白がある・空白を除くと空のタグが付いた店も写さず、数だけを出す（レビューの軽微）", async () => {
+    const d = dataset();
+    const at = d.tags[0]!.createdAt;
+    d.tags.find((t) => t.id === 3)!.name = "なし"; // 店 4
+    d.tags.push({ id: 6, name: " 合成の前後空白 ", sortOrder: 6, createdAt: at, updatedAt: at });
+    d.tags.push({ id: 7, name: "\u3000", sortOrder: 7, createdAt: at, updatedAt: at });
+    d.izakayaTags.push({ izakayaId: 2, tagId: 6 }, { izakayaId: 6, tagId: 7 });
+    writeDataset(d);
+    writeTable(decidedTable());
+    const f = fake();
+    expect(await runPlaces([], f.deps)).toBe(0);
+    const table = readTable();
+    expect(cellsOf(table, 4)["タグ"]).toBe(""); // 「なし」
+    expect(cellsOf(table, 2)["タグ"]).toBe(""); // 前後に空白
+    expect(cellsOf(table, 6)["タグ"]).toBe(""); // 空白を除くと空
+    expect(cellsOf(table, 1)["タグ"]).toBe("立ち飲み、安い");
+    expect(f.text()).toContain("== 写した欄（移行データから）: タグ 1・紹介文 6（写さなかった店: タグ 3・紹介文 0）");
+    expect(f.text()).not.toContain("合成の前後空白");
+  });
+
   it("新しい店の行には写さない。移行データが無いときは、旧番号の行の欄が書いてあるまま残る（S-04）", async () => {
     const table = decidedTable({ 1: { タグ: "立ち飲み", 紹介文: "合成の直した紹介文" } });
     const empty = Object.fromEntries(PLACES_COLUMNS.map((c) => [c, ""]));

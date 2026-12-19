@@ -499,6 +499,12 @@ describe("店の確認のテーブル: 旧番号の行の紹介文の欄（F12 �
     expect(a!.description).toEqual({ kind: "set", value: "合成の紹介文\n2行目" });
   });
 
+  it("JS の trim() で消える空白だけ（NBSP・全角でない幅の空白など）も「変えない」（契約の「空白だけは変えない」。レビューの軽微）", () => {
+    const [a, b] = shopsOf([{ 番号: "1", 紹介文: "\u00A0" }, { 番号: "2", 紹介文: " \u00A0\u2003\r\n\u3000" }]);
+    expect(a!.description).toBeUndefined();
+    expect(b!.description).toBeUndefined();
+  });
+
   it("「なし」は紹介文を消す（value が null。S-01）", () => {
     const [a] = shopsOf([{ 番号: "1", 紹介文: " なし\r\n" }]);
     expect(a!.description).toEqual({ kind: "set", value: null });
@@ -520,5 +526,42 @@ describe("店の確認のテーブル: 旧番号の行の紹介文の欄（F12 �
     );
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.sheet.newShops.map((n) => n.description)).toEqual(["なし", "合成の紹介文"]);
+  });
+});
+
+describe("店の確認のテーブル: Excel のエラーの値（レビューの軽微。Excel が値を変えた可能性）", () => {
+  const EXCEL_ERRORS = ["#NAME?", "#VALUE!", "#REF!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!", "#SPILL!", "#CALC!"];
+  const problemsOf = (rows: Record<string, string>[]) => {
+    const r = validatePlacesTable(placesTable(rows), SHOP_IDS);
+    expect(r.ok).toBe(false);
+    return r.ok ? [] : formatProblems(r.problems);
+  };
+
+  it("旧番号の行のタグ・紹介文と、新しい店の行の紹介文が、ちょうど Excel のエラーの値なら、行の番号と理由で止まる（値は出さない）", () => {
+    for (const value of EXCEL_ERRORS) {
+      const lines = problemsOf([
+        { 番号: "1", タグ: value },
+        { 番号: "2", 紹介文: ` ${value} ` },
+        { 店名: "架空酒場 新店", place_id: "synthetic-place-0100", 紹介文: value },
+      ]);
+      expect(lines).toEqual([
+        "店の確認のテーブルの 2 行目（番号 1）: タグが Excel のエラーの値（Excel が値を変えた可能性）",
+        "店の確認のテーブルの 3 行目（番号 2）: 紹介文が Excel のエラーの値（Excel が値を変えた可能性）",
+        "店の確認のテーブルの 4 行目: 紹介文が Excel のエラーの値（Excel が値を変えた可能性）",
+      ]);
+      expect(lines.join("\n")).not.toContain(value);
+    }
+  });
+
+  it("エラーの値を含むだけの文や、ほかの # で始まる文は止めない", () => {
+    const r = validatePlacesTable(
+      placesTable([
+        { 番号: "1", 紹介文: "合成の紹介文 #N/A" },
+        { 番号: "2", 紹介文: "#合成" },
+        { 店名: "架空酒場 新店", place_id: "synthetic-place-0100", 紹介文: "#REF!は合成" },
+      ]),
+      SHOP_IDS,
+    );
+    expect(r.ok).toBe(true);
   });
 });
