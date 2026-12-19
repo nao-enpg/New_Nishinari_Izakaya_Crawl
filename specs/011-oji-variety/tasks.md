@@ -205,9 +205,12 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ## Phase 10: Nao の準備とマージの後（staging の確認）
 
-- [ ] T049 （Nao）マージの後、staging の D1 にマイグレーション 0004 を当てる（戻せない。quickstart の 6）
-- [ ] T050 （Nao）staging で quickstart の 7 を確かめる（SC-001・SC-003・SC-006・SC-006a、時間切れの増え方、CPU、費用）
-- [ ] T051 T050 の結果を `docs/staging-checks.md` の F11 の節に写す。本番の 0004 はリリースのとき
+- [X] T049 （Nao）マージの後、staging の D1 にマイグレーション 0004 を当てる（戻せない。quickstart の 6）
+  - 記録（2026-12-19）: Nao が main の `a2f8be0` で「Deploy staging」を動かし、成功した（run 50447300313）。0004 が staging の D1 に当たった
+- [X] T050 （Nao）staging で quickstart の 7 を確かめる（SC-001・SC-003・SC-006・SC-006a、時間切れの増え方、CPU、費用）
+  - 記録（2026-12-19）: Nao がチャットで「F11は確認OK」と伝えた。数値（件数・割合・時間・費用・CPU 時間）は伝えられていない
+- [X] T051 T050 の結果を `docs/staging-checks.md` の F11 の節に写す。本番の 0004 はリリースのとき
+  - 記録（2026-12-19）: `docs/staging-checks.md` の F11 の節に写した。費用と CPU 時間は、分かったら書き足す
 
 ---
 
