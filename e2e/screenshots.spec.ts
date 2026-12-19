@@ -64,6 +64,14 @@
 // F10 の分だけを F10 のディレクトリに撮る（サイト全体の1日500回に当たらないよう、先に pnpm db:reset）:
 //   SCREENSHOTS_DIR=specs/010-oji-consult/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f10
 //
+// F11（西成おぢの変化。specs/011-oji-variety の contracts/screens.md の「確かめ（E2E・撮影）」、spec の SC-007、tasks.md T043）の撮影は、テストの名前に `@f11` を付けて分けてある。
+// F10 と同じく暗い配色だけで、スマホ（390×844、DPR 2）とパソコン（1280×800）× 日本語／英語で、画面（ビューポート）を撮る。
+// 合成データ（pnpm db:reset の後）と偽の Google と E2E のビルドの差し替え（相談の始めに選ぶものの決まった組と、差し替えの Gemini）で撮る。
+// 状態は e2e/helpers/f11-screens.ts（openF11State）で開く: 反応の吹き出しのある2問目・1問目のきまぐれのボタン・きまぐれのおすすめ・「ほかの店も」を1回押した後。
+// 名前は `oji-<state>-<sp|pc>-<ja|en>.jpg`（state は reaction・pick-button・pick・others）。
+// F11 の分だけを F11 のディレクトリに撮る（サイト全体の1日500回に当たらないよう、先に pnpm db:reset）:
+//   SCREENSHOTS_DIR=specs/011-oji-variety/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f11
+//
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
@@ -79,6 +87,7 @@ import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openF7State, type F7State } from "./helpers/f7-screens";
 import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
 import { F10_STATES, openF10State, replaceWithLongOjiTexts } from "./helpers/f10-screens";
+import { F11_STATES, openF11State } from "./helpers/f11-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
 import { loginPageButton, navLoginLink, uniqueGoogleSub } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
@@ -552,3 +561,27 @@ test.describe("phone f10 long texts", () => {
     });
   }
 });
+
+// ---- F11（@f11）----
+
+/** F11 の撮影の名前の中の、端末の呼び方（F8〜F10 と同じ） */
+const F11_DEVICE_NAMES = F8_DEVICE_NAMES;
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const state of F11_STATES) {
+    test.describe(`${device} f11 ${state}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `oji-${state}-${F11_DEVICE_NAMES[device]}-${locale}.jpg`;
+        test(`${name} @f11`, async ({ page }, testInfo) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF11State(page, state, locale, testInfo);
+          await settleF9(page);
+          // ボタンとシートは画面に固定なので、画面（ビューポート）を撮る
+          await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: false });
+        });
+      }
+    });
+  }
+}

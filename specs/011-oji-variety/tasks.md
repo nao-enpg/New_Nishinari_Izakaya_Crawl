@@ -175,11 +175,16 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] `docs/architecture.md` の 4 節（URL の表に2つの口・1人の上限10回）・7 節と 9 節（1人の上限10回）・8 節（ログの `step`・`result`）・11 節（E2E の選ぶものの差し替え）・14 節（足す列）を直す
-- [ ] T041 [P] `docs/poc/2026-11-14-cost-estimate.md` を v0.5 にし、F11 の節（low の費用・近道の費用）を足す（FR-023）
-- [ ] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
+- [X] T040 [P] `docs/architecture.md` の 4 節（URL の表に2つの口・1人の上限10回）・7 節と 9 節（1人の上限10回）・8 節（ログの `step`・`result`）・11 節（E2E の選ぶものの差し替え）・14 節（足す列）を直す
+  - 記録（2026-12-19、実装の作業）: 版を 0.12 にし、今のコードに合わせて直した。4 節は `POST /oji/pick`・`POST /oji/others` の行を足し、始める口と答える口の行に上限10回・おまかせの文・`reaction`・`othersLeft`・きまぐれの相談への 409 を足した。7 節は Gemini に足して送る値（時の情報の言葉・題材とタグ・選択肢の数・つまみ・近況のお題・同じ人の前回の質問の文）と、考える量 low・出力の上限 2,048／3,072・打ち切り 8 秒のまま・上限10回と近道を数えないこと、CSP を変えていないことを書いた。8 節は `step` の `pick`・`others` と `result` の `none`・`exhausted`、9 節は上限10回と「ほかの店も」の回数の定数、11 節は `variety.e2e.server.ts` の決まった組・差し替えの Gemini の目印の答え（「反応を崩す」「ほかは無し」）・ビルドの出力の検査の F11 の項目、14 節は足した5列・0004 を手で書いたこと・F11 の文の持ち主と持ち分の条件。冒頭の状態に、staging で確かめるもの（quickstart の 7）を足した
+- [X] T041 [P] `docs/poc/2026-11-14-cost-estimate.md` を v0.5 にし、F11 の節（low の費用・近道の費用）を足す（FR-023）
+  - 記録（2026-12-19、実装の作業）: 第3章に「西成おぢの変化（F11）」の節を足した。数値は spec の Clarifications・FR-021a・FR-023・SC-006 と research.md S-06〜S-08 にあるものだけ（2026-12-17 の staging の実測〈1相談 入力約14,000・出力約400〉、minimal のままなら約0.0057ドル、low で約0.0087ドル〈約575相談〉、きまぐれ約0.0045ドル、「ほかの店も」1回約0.0038ドル、最大約0.016ドル〈約310相談〉・きまぐれの相談の最大約0.012ドル、1回の最悪約0.0077ドル、上限10回で1人の月の最大約2.6〜4.8ドル）。呼び出しごとの内訳と、low の考える分の実際のトークンの数、近道1回の実際の費用は「未測定」として staging で確かめる（quickstart の 7）と書いた。F10 の節は、上限と考える量が F11 で変わった旨の注だけを足した
+- [X] T042 [P] `docs/deviations.md` の A-005 と ROADMAP の F11 の欄を、決まったことに合わせる
+  - 記録（2026-12-19、実装の作業）: 差分台帳を v0.32 にし、A-005 に、2つの口の URL・記録に足した5列（0004。足すだけ）・1人1日の上限10回（FR-021a）・きまぐれの後の「ほかの店も」は1店ずつ（S-01）・曜日に祝日を入れること（S-02）と、それぞれを決めた日と出典（plan の S-01〜S-08）を書き足した。ROADMAP の F11 の欄は、差分台帳を書き足したこと（v0.31・v0.32）と、文案の承認（T015・T045。2026-12-17）を書いた。状態は「作業中」のまま（マージの前）
 - [ ] T043 `e2e/screenshots.spec.ts` に、反応の吹き出し・きまぐれ・「ほかの店も」の撮影を足し（390px とパソコン、日英）、`specs/011-oji-variety/screenshots/` に撮る（SC-007）
-- [ ] T044 CPU の目安を手元で測る（quickstart の 4。おすすめの要求の組み立てが F10 から大きく増えていないこと。FR-024）
+  - 記録（2026-12-19、実装の作業）: 撮影の spec は書いた。撮るのは残り（このコンテナに Chromium が無いため）。`e2e/screenshots.spec.ts` に `@f11` の撮影 16 枚（contracts/screens.md の撮影の4つ〈反応の吹き出しのある2問目 `reaction`・1問目のきまぐれのボタン `pick-button`・きまぐれのおすすめ `pick`・「ほかの店も」を1回押した後 `others`〉× スマホとパソコン × 日英。名前は `oji-<state>-<sp|pc>-<ja|en>.jpg`）を、F10 の撮影と同じ形で足し、状態を開く部品 `e2e/helpers/f11-screens.ts`（F10 の `openF10State` で1問目かおすすめまで開いてから操作する）を足した。`pnpm typecheck` が通り、`playwright test --project screenshots --list --grep @f11` で 16 件が並ぶことを確かめた。撮るのは撮影専用の CI（`.github/workflows/screenshots.yml`。手動で、撮るブランチに `feat/f11-oji-variety`、`grep` に `@f11` を渡す。画像は artifact `screenshots` に7日残る）か、手元の PC の `SCREENSHOTS_DIR=specs/011-oji-variety/screenshots pnpm screenshots --grep @f11`
+- [X] T044 CPU の目安を手元で測る（quickstart の 4。おすすめの要求の組み立てが F10 から大きく増えていないこと。FR-024）
+  - 記録（2026-12-19、実装の作業）: `test/node/oji-cpu-estimate.test.ts` に F11 の目安を足した（合否にしない）。合成の 155 店のおすすめの要求を、F10 の形（今の組み立ての関数に F10 と同じ材料を渡したもの。並びはそのまま・つまみなし・反応なし）と F11 の形（答える口と同じく `shuffle` で毎回並びを混ぜる・時の情報・つまみ3つ・反応の一言を求める）で交互に 100 回ずつ組み立て、JSON にするまでの時間を Node 26.14.0 で3回計った: F10 の形 0.530・0.450・0.753 ms、F11 の形 0.556・0.486・0.677 ms（比 1.05・1.08・0.90）。本文は 22,400 文字から 22,511 文字。大きくは増えていない。同じ実行の F10 の目安（組み立て 0.52〜0.62 ms、答えの検査 0.05〜0.06 ms）は、F10 の記録（0.987 ms・0.089 ms）と計った時と環境が違うので、比べるのは同じ実行の中の比だけ。本当の CPU 時間は、マージの後に staging の Workers Logs で確かめる（quickstart の 7、T050）
 - [X] T045 （Nao）辞書に足す文言（おまかせ・待つ間の一言・2つのボタン・知らせ）の日英の案を Nao に見せて承認を得る。Phase 2 の T015 と一緒に聞き、T025 より前に済ませる
   - 記録（2026-12-17）: Nao がチャットで「この文案でOK」と答えた。承認した文言（日本語／英語）:
     - `oji.sheet.thinkingPhrases`: おぢが考え中…／おぢが、店の一覧をめくってるヨ…／おぢが、腕を組んで考えてるヨ…／おぢが、うーんと、うなってるヨ…／おぢが、思い出してるトコ…／おぢが、メモを見返してるヨ…。英語は同じ順で Oji is thinking… / Oji is flipping through the shop list… / Oji is mulling it over… / Oji is humming and hawing… / Oji is trying to remember… / Oji is checking the notes…
