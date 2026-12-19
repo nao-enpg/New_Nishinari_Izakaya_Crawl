@@ -14,7 +14,7 @@
 
 - staging に移行データを入れること（plan.md の P6 の最初の箇条）は、F2 の T17 で済んでいる（2026-12-06。[../staging-checks.md](../staging-checks.md) の F2）。
 - noindex と Cloudflare Access は P0・F1 で済んでいる。受け入れテストの中でも確かめる（acceptance.md の Z）。
-- 未定の 30 店の place_id（[../STATUS.md](../STATUS.md)）は、一覧・地図・近い10件に出ないまま（C-019）受け入れテストを行ってよい。本番（P7）の前までに決める。
+- 未定の 30 店の place_id（[../STATUS.md](../STATUS.md)）は、一覧・地図・近い10件に出ないまま（C-019）受け入れテストを行ってよい。本番（P7）の前までに決める。→ 2026-12-20 に Nao が「済」と伝えた（F12 の取り込みの後は未定が 24 店だった）。
 
 ## P7 に回すもの
 
