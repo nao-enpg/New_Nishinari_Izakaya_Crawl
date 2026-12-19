@@ -15,12 +15,17 @@ const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODE
 const mutableEnv = env as unknown as Record<string, string | undefined>;
 const originalKey = mutableEnv.GEMINI_API_KEY;
 
-const firstInput: OjiPromptInput = { locale: "ja", step: "first", questionNo: 1, turns: [] };
+/** 時の情報とつまみ（F11。言葉だけ。足した項目が無ければ F10 と同じ要求） */
+const TIME: OjiPromptInput["time"] = { day: "平日", band: "夜", season: "冬" };
+
+const firstInput: OjiPromptInput = { locale: "ja", step: "first", questionNo: 1, turns: [], time: TIME, knobs: {} };
 const nextInput: OjiPromptInput = {
   locale: "en",
   step: "next",
   questionNo: 2,
-  turns: [{ question: "How many?", choices: ["Just me", "Two"], answer: "Two" }],
+  turns: [{ question: "How many?", choices: ["Just me", "Two"], answer: "Two", omakase: false }],
+  time: TIME,
+  knobs: {},
 };
 const recommendInput: OjiPromptInput = {
   locale: "ja",
@@ -30,6 +35,8 @@ const recommendInput: OjiPromptInput = {
     { id: 3, name: "架空酒場いち", description: "合成", tags: [] },
     { id: 5, name: "架空酒場ご", description: "合成", tags: ["安い"] },
   ],
+  time: TIME,
+  knobs: {},
 };
 
 const FIRST_OUTPUT = { greeting: "やあ、おぢだヨ", question: "何人で、呑むのカナ？", choices: ["ひとり", "ふたり"] };
@@ -214,5 +221,60 @@ describe("結果の分け方（contracts/gemini.md の 4）", () => {
       Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(FIRST_OUTPUT) }] }, finishReason: "STOP" }] }),
     );
     expect(await callGemini(firstInput, config())).toMatchObject({ ok: true, usage: { inputTokens: 0, outputTokens: 0 } });
+  });
+});
+
+// ここから F11（specs/011-oji-variety の contracts/gemini.md の 4、research.md R-06・R-09〜R-11、tasks.md T018）。
+// 検査の選びもの（反応・おすすめの種類）は要求の材料（OjiPromptInput）から、おまかせの文は3つ目の引数から渡す。
+describe("F11: 検査の選びもの", () => {
+  it("next で反応を求めたら、反応つきで返す（合わない反応は null で、質問は通す）", async () => {
+    stubFetch(() => geminiResponse({ question: "Hungry?", choices: ["Very", "A bit"], reaction: "Nice 😎" }));
+    expect(await callGemini({ ...nextInput, wantReaction: true }, config())).toMatchObject({
+      ok: true,
+      output: { kind: "question", greeting: null, question: "Hungry?", choices: ["Very", "A bit"], reaction: "Nice 😎" },
+    });
+    stubFetch(() => geminiResponse({ question: "Hungry?", choices: ["Very", "A bit"], reaction: "http://example.invalid" }));
+    expect(await callGemini({ ...nextInput, wantReaction: true }, config())).toMatchObject({ ok: true, output: { reaction: null } });
+  });
+
+  it("おまかせの文を渡すと、選択肢の最後に足す。Gemini の選択肢に同じ文があれば failed", async () => {
+    stubFetch(() => geminiResponse({ question: "Hungry?", choices: ["Very", "A bit"] }));
+    expect(await callGemini(nextInput, config(), { omakaseText: "Up to Oji" })).toMatchObject({
+      ok: true,
+      output: { choices: ["Very", "A bit", "Up to Oji"] },
+    });
+    stubFetch(() => geminiResponse({ question: "Hungry?", choices: ["Very", "Up to Oji"] }));
+    expect(await callGemini(nextInput, config(), { omakaseText: "Up to Oji" })).toMatchObject({ ok: false, reason: "failed", status: 200 });
+  });
+
+  it("おすすめの normal で反応を求めたら、反応つきで返す", async () => {
+    stubFetch(() => geminiResponse({ intro: "この店ダヨ", picks: [{ id: 3, reason: "近いヨ" }], reaction: "いいネ" }));
+    expect(await callGemini({ ...recommendInput, mode: "normal", wantReaction: true }, config())).toMatchObject({
+      ok: true,
+      output: { kind: "recommend", picks: [{ id: 3, reason: "近いヨ" }], reaction: "いいネ" },
+    });
+  });
+
+  it("きまぐれ（pick）は1店だけ。2店なら failed", async () => {
+    stubFetch(() => geminiResponse({ intro: "この店ダヨ", picks: [{ id: 5, reason: "安いヨ" }] }));
+    expect(await callGemini({ ...recommendInput, mode: "pick", turns: [] }, config())).toMatchObject({ ok: true, output: { picks: [{ id: 5 }] } });
+    stubFetch(() =>
+      geminiResponse({
+        intro: "この2軒ダヨ",
+        picks: [
+          { id: 3, reason: "近いヨ" },
+          { id: 5, reason: "安いヨ" },
+        ],
+      }),
+    );
+    expect(await callGemini({ ...recommendInput, mode: "pick", turns: [] }, config())).toMatchObject({ ok: false, reason: "failed" });
+  });
+
+  it("ほかの店も（others）は 0 店を店の無い答えとして通す", async () => {
+    stubFetch(() => geminiResponse({ intro: "合う店が無いヨ", picks: [] }));
+    expect(await callGemini({ ...recommendInput, mode: "others" }, config())).toMatchObject({
+      ok: true,
+      output: { kind: "recommend", intro: "合う店が無いヨ", picks: [] },
+    });
   });
 });

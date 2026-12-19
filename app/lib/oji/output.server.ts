@@ -3,12 +3,33 @@
 // - 決めた形（zod の strict）と長さを確かめ、合わないもの・リンクや HTML の印・制御文字を含むもの・載っていない店の番号は捨てる。
 //   合わなければ失敗（null）。呼び直さない（費用と時間を守る）
 // - 長さはコードポイントの数で数える（絵文字1つで1字。サロゲートの組を2字に数えない）。前後の空白は切ってから数える
+// F11（specs/011-oji-variety の contracts/gemini.md の 4、research.md R-06・R-09〜R-11）: 反応の一言（合わなければ反応だけ null）、
+// おまかせの選択肢（サーバーが最後に足す）、おすすめの種類（pick は1店、others は0〜3店）を足した。足した項目を求めないときは F10 のまま
 import { z } from "zod";
 
-/** 質問（first・next）の答え。next では greeting は null */
-export type OjiQuestionOutput = { greeting: string | null; question: string; choices: string[] };
-/** おすすめ（recommend）の答え。picks は載っている店の番号だけ（1〜3 店、重ならない） */
-export type OjiRecommendOutput = { intro: string; picks: { id: number; reason: string }[] };
+/** 質問（first・next）の答え。next では greeting は null。reaction は反応を求めたときだけある（F11。合わなければ null） */
+export type OjiQuestionOutput = { greeting: string | null; question: string; choices: string[]; reaction?: string | null };
+/**
+ * おすすめ（recommend）の答え。picks は載っている店の番号だけ（normal 1〜3 店、pick 1 店、others 0〜3 店。重ならない）。
+ * reaction は反応を求めたときだけある（F11。合わなければ null）
+ */
+export type OjiRecommendOutput = { intro: string; picks: { id: number; reason: string }[]; reaction?: string | null };
+
+/** 質問の答えの検査の選びもの（F11） */
+export type OjiQuestionParseOptions = {
+  /** 反応の一言を求めたか（next） */
+  wantReaction?: boolean;
+  /** おまかせの問のとき、辞書のおまかせの文（相談の言語）。サーバーが選択肢の最後に足す */
+  omakaseText?: string;
+};
+
+/** おすすめの答えの検査の選びもの（F11） */
+export type OjiRecommendParseOptions = {
+  /** おすすめの種類（無ければ normal） */
+  mode?: "normal" | "pick" | "others";
+  /** 反応の一言を求めたか（normal のときだけ） */
+  wantReaction?: boolean;
+};
 
 /** 文の長さの上限（コードポイント） */
 const GREETING_MAX = 120;
@@ -16,6 +37,10 @@ const QUESTION_MAX = 80;
 const CHOICE_MAX = 30;
 const INTRO_MAX = 120;
 const REASON_MAX = 60;
+/** 反応の一言の上限（F11。FR-010） */
+const REACTION_MAX = 60;
+/** 選択肢の数の上限（おまかせを足した後も） */
+const CHOICES_MAX = 5;
 
 /**
  * どの文にも入れてはいけないもの: リンクの印（http・www.）、HTML の印（< >）、制御文字、書く向きの上書き・埋め込み・隔離の文字
@@ -41,16 +66,41 @@ const choicesSchema = z
   .max(5)
   .refine((choices) => new Set(choices).size === choices.length);
 
+/** 反応は形の検査で unknown として受け、別に確かめる（合わなくても、ほかの項目の検査を続けるため） */
+const reactionField = { reaction: z.unknown().optional() };
+
 const firstSchema = z.strictObject({ greeting: text(GREETING_MAX), question: text(QUESTION_MAX), choices: choicesSchema });
 const nextSchema = z.strictObject({ question: text(QUESTION_MAX), choices: choicesSchema });
+const nextWithReactionSchema = z.strictObject({ question: text(QUESTION_MAX), choices: choicesSchema, ...reactionField });
 
-const recommendSchema = z.strictObject({
-  intro: text(INTRO_MAX),
-  picks: z
-    .array(z.strictObject({ id: z.int(), reason: text(REASON_MAX) }))
-    .min(1)
-    .max(3),
-});
+const pickSchema = z.strictObject({ id: z.int(), reason: text(REASON_MAX) });
+/** おすすめの答えの形（種類ごとの店の数。反応は normal で求めたときだけ受ける） */
+function recommendSchema(min: number, max: number, wantReaction: boolean) {
+  const picks = z.array(pickSchema).min(min).max(max);
+  return wantReaction ? z.strictObject({ intro: text(INTRO_MAX), picks, ...reactionField }) : z.strictObject({ intro: text(INTRO_MAX), picks });
+}
+const recommendSchemas = {
+  normal: recommendSchema(1, 3, false),
+  normalWithReaction: recommendSchema(1, 3, true),
+  pick: recommendSchema(1, 1, false),
+  others: recommendSchema(0, 3, false),
+};
+
+/** 反応の一言を確かめる（F11。FR-010）。前後の空白を切って 1〜60 字で、禁じたものを含まない文字列なら返し、それ以外は null。絵文字は入れてよい */
+export function parseReaction(value: unknown): string | null {
+  const parsed = text(REACTION_MAX).safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * おまかせの文を選択肢の最後に足す（F11。research.md R-06）。Gemini の選択肢に同じ文（前後の空白を切って比べる）があれば null（答え全体を失敗にする）。
+ * Gemini の分が多くて合計が5個を超えるときは、Gemini の選択肢の後ろを切る
+ */
+function appendOmakase(choices: string[], omakaseText: string): string[] | null {
+  const omakase = omakaseText.trim();
+  if (choices.some((choice) => choice === omakase)) return null;
+  return [...choices.slice(0, CHOICES_MAX - 1), omakase];
+}
 
 /** 応答の本文（JSON を読んだもの）の形のうち、ここで使うところ */
 const responseSchema = z.object({
@@ -87,23 +137,51 @@ export function readGeminiJson(responseBody: unknown): { ok: true; value: unknow
   }
 }
 
-/** 質問の答えを確かめる。first はあいさつが要り、next はあいさつを受けない（あれば失敗） */
-export function parseQuestionOutput(value: unknown, step: "first" | "next"): OjiQuestionOutput | null {
+/**
+ * 質問の答えを確かめる。first はあいさつが要り、next はあいさつを受けない（あれば失敗）。
+ * F11: 反応を求めたとき（next）は reaction を受け、合わなければ反応だけ null にする。おまかせの文を渡すと、選択肢の最後に足す
+ */
+export function parseQuestionOutput(value: unknown, step: "first" | "next", options: OjiQuestionParseOptions = {}): OjiQuestionOutput | null {
+  let result: OjiQuestionOutput;
   if (step === "first") {
     const parsed = firstSchema.safeParse(value);
-    return parsed.success ? { greeting: parsed.data.greeting, question: parsed.data.question, choices: parsed.data.choices } : null;
+    if (!parsed.success) return null;
+    result = { greeting: parsed.data.greeting, question: parsed.data.question, choices: parsed.data.choices };
+  } else if (options.wantReaction === true) {
+    const parsed = nextWithReactionSchema.safeParse(value);
+    if (!parsed.success) return null;
+    result = { greeting: null, question: parsed.data.question, choices: parsed.data.choices, reaction: parseReaction(parsed.data.reaction) };
+  } else {
+    const parsed = nextSchema.safeParse(value);
+    if (!parsed.success) return null;
+    result = { greeting: null, question: parsed.data.question, choices: parsed.data.choices };
   }
-  const parsed = nextSchema.safeParse(value);
-  return parsed.success ? { greeting: null, question: parsed.data.question, choices: parsed.data.choices } : null;
+  if (options.omakaseText !== undefined) {
+    const choices = appendOmakase(result.choices, options.omakaseText);
+    if (choices === null) return null;
+    result = { ...result, choices };
+  }
+  return result;
 }
 
 /**
  * おすすめの答えを確かめる。載っていない店の番号と、重なった番号（後のもの）は捨てる。1店も残らなければ失敗。
- * listedIds は、Gemini に渡した載っている店の番号
+ * listedIds は、Gemini に渡した載っている店の番号。
+ * F11: pick は1店だけ。others は 0〜3 店で、Gemini が 0 店を返したら店の無い答え（none）として通し、店を返したのに全部捨てたら失敗。
+ * 反応を求めたとき（normal）は reaction を受け、合わなければ反応だけ null にする
  */
-export function parseRecommendOutput(value: unknown, listedIds: ReadonlySet<number>): OjiRecommendOutput | null {
-  const parsed = recommendSchema.safeParse(value);
+export function parseRecommendOutput(
+  value: unknown,
+  listedIds: ReadonlySet<number>,
+  options: OjiRecommendParseOptions = {},
+): OjiRecommendOutput | null {
+  const mode = options.mode ?? "normal";
+  const wantReaction = mode === "normal" && options.wantReaction === true;
+  const schema = mode === "pick" ? recommendSchemas.pick : mode === "others" ? recommendSchemas.others : wantReaction ? recommendSchemas.normalWithReaction : recommendSchemas.normal;
+  const parsed = schema.safeParse(value);
   if (!parsed.success) return null;
+  const reaction = wantReaction ? { reaction: parseReaction((parsed.data as { reaction?: unknown }).reaction) } : {};
+  if (mode === "others" && parsed.data.picks.length === 0) return { intro: parsed.data.intro, picks: [], ...reaction };
   const seen = new Set<number>();
   const picks: OjiRecommendOutput["picks"] = [];
   for (const pick of parsed.data.picks) {
@@ -112,5 +190,5 @@ export function parseRecommendOutput(value: unknown, listedIds: ReadonlySet<numb
     picks.push({ id: pick.id, reason: pick.reason });
   }
   if (picks.length === 0) return null;
-  return { intro: parsed.data.intro, picks };
+  return { intro: parsed.data.intro, picks, ...reaction };
 }

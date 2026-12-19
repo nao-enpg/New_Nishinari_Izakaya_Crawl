@@ -5,6 +5,8 @@
 // - 結果: キーが無い → 呼ばずに resting、429 → resting、打ち切り → timeout、ほかの 4xx・5xx・通信の失敗・JSON でない・検査に合わない → failed
 //   （状態の番号だけを持ち、応答の文は持たない）。200 で検査を通る → 成功と、入力と出力（考えた分を含む）のトークンの数
 // - E2E のビルドでは、vite.config.ts の別名でこのファイルが gemini-client.e2e.server.ts に替わる（読み込みの書き方は `~/lib/oji/gemini-client.server` の1つだけ）
+// - F11（specs/011-oji-variety の contracts/gemini.md の 1・4）: 検査に、反応（wantReaction）とおすすめの種類（mode）を要求の材料から渡す。
+//   おまかせの文は要求の材料に入れない（Gemini に渡さない）ので、3つ目の引数で受けて検査に渡す
 import { parseQuestionOutput, parseRecommendOutput, readGeminiJson, type OjiQuestionOutput, type OjiRecommendOutput } from "./output.server";
 import { buildGeminiRequest, type OjiPromptInput } from "./prompt.server";
 
@@ -45,19 +47,28 @@ function readUsage(body: unknown): GeminiUsage {
   };
 }
 
+/** 答えの検査の、要求の材料のほかに渡すもの（F11） */
+export type GeminiCheckOptions = {
+  /** おまかせの問のとき、辞書のおまかせの文（相談の言語）。検査を通った選択肢の最後に足す */
+  omakaseText?: string;
+};
+
 /** 答えの JSON を、段に合わせて確かめる。合わなければ null */
-function checkOutput(input: OjiPromptInput, value: unknown): OjiGeminiOutput | null {
+function checkOutput(input: OjiPromptInput, value: unknown, options: GeminiCheckOptions): OjiGeminiOutput | null {
   if (input.step === "recommend") {
     const listed = new Set((input.izakayas ?? []).map((shop) => shop.id));
-    const output = parseRecommendOutput(value, listed);
+    const output = parseRecommendOutput(value, listed, { mode: input.mode, wantReaction: input.wantReaction });
     return output === null ? null : { kind: "recommend", ...output };
   }
-  const output = parseQuestionOutput(value, input.step);
+  const output = parseQuestionOutput(value, input.step, {
+    wantReaction: input.step === "next" && input.wantReaction === true,
+    omakaseText: options.omakaseText,
+  });
   return output === null ? null : { kind: "question", ...output };
 }
 
 /** Gemini を1回呼ぶ */
-export async function callGemini(input: OjiPromptInput, config: GeminiConfig): Promise<GeminiCallResult> {
+export async function callGemini(input: OjiPromptInput, config: GeminiConfig, options: GeminiCheckOptions = {}): Promise<GeminiCallResult> {
   const apiKey = config.apiKey?.trim() ?? "";
   if (apiKey === "") return { ok: false, reason: "resting", status: null, usage: NO_USAGE };
 
@@ -97,7 +108,7 @@ export async function callGemini(input: OjiPromptInput, config: GeminiConfig): P
   }
   const usage = readUsage(body);
   const json = readGeminiJson(body);
-  const output = json.ok ? checkOutput(input, json.value) : null;
+  const output = json.ok ? checkOutput(input, json.value, options) : null;
   if (output === null) return { ok: false, reason: "failed", status: 200, usage };
   return { ok: true, status: 200, output, usage };
 }

@@ -4,12 +4,15 @@
 // - vitest は .dev.vars を読むので、env の GEMINI_API_KEY は偽の値（test-gemini-key）か無しに、いつも上書きする（tasks.md の共通の決まり）
 // - 時計は Date だけを偽にして固定する（経路の関数は new Date() を1回だけ取る）
 // - 経路は action を直接呼び、userContext にログイン中のユーザーを入れる
+// - F11（specs/011-oji-variety の research.md R-02）: 経路の乱数（cryptoRandom が使う crypto.getRandomValues）を、決まった列に差し替える
+//   （fixRandom）。毎回のテストの前は、いつも 0.99 を返す列にする（おまかせの問が出ない。F10 のテストの期待が変わらないように）
 import { env } from "cloudflare:workers";
 import { RouterContextProvider } from "react-router";
 import { expect, vi } from "vitest";
 
 import { userContext, type SessionUser } from "../../app/lib/auth/user-context";
 import { toDbDateTime } from "../../app/lib/db-datetime";
+import type { Random } from "../../app/lib/oji/random";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 
 export const ORIGIN = "https://nishinari.example";
@@ -59,6 +62,7 @@ export async function resetOjiRouteTest(): Promise<void> {
   setGeminiKey(FAKE_KEY);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
+  fixRandom(() => 0.99);
 }
 
 /** 毎回のテストの後: 差し替えと時計とキーを戻す */
@@ -77,6 +81,59 @@ export async function clearOjiTables(): Promise<void> {
 export function setGeminiKey(value: string | undefined): void {
   if (value === undefined) delete mutableEnv.GEMINI_API_KEY;
   else mutableEnv.GEMINI_API_KEY = value;
+}
+
+// ---- 乱数の差し替え（F11） ---------------------------------------------------------------------
+
+const UINT32_RANGE = 4_294_967_296;
+
+/**
+ * 経路の乱数を決まった列にする（crypto.getRandomValues を差し替える。Uint32Array の各要素に random() の値を入れる）。
+ * 呼ばれた回数を返す（引き直さないことの確かめ）。経路が受け取る値は quantized(random) と同じ
+ */
+export function fixRandom(random: Random): { calls: () => number } {
+  const spy = vi.spyOn(crypto, "getRandomValues").mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+    if (array instanceof Uint32Array) {
+      for (let i = 0; i < array.length; i += 1) array[i] = Math.floor(random() * UINT32_RANGE);
+    }
+    return array;
+  });
+  spy.mockClear();
+  return { calls: () => spy.mock.calls.length };
+}
+
+/** fixRandom に渡した列を、経路が受け取る値（32 ビットの整数を経た値）にする（テストの期待を作るため） */
+export function quantized(random: Random): Random {
+  return () => Math.floor(random() * UINT32_RANGE) / UINT32_RANGE;
+}
+
+/** 相談の行の variety_json を書き換える（null は NULL） */
+export async function setVarietyJson(consultationId: number, json: string | null): Promise<void> {
+  await env.DB.prepare(`UPDATE oji_consultations SET variety_json = ?1 WHERE id = ?2`).bind(json, consultationId).run();
+}
+
+/** 相談の行の variety_json を読む */
+export async function varietyJsonOf(consultationId: number): Promise<string | null> {
+  const row = await env.DB.prepare(`SELECT variety_json FROM oji_consultations WHERE id = ?1`).bind(consultationId).first<{ variety_json: string | null }>();
+  return row?.variety_json ?? null;
+}
+
+/** Gemini への要求の本文から、利用者の欄の文と、答えの形（schema）を取り出す */
+export function sentPrompt(captured: CapturedGemini): { text: string; schema: Record<string, unknown> } {
+  const request = JSON.parse(captured.body) as {
+    contents: { parts: { text: string }[] }[];
+    generationConfig: { responseFormat: { text: { schema: Record<string, unknown> } } };
+  };
+  return { text: request.contents[0]!.parts[0]!.text, schema: request.generationConfig.responseFormat.text.schema };
+}
+
+/** 資料の欄（<<<資料>>> から <<<資料ここまで>>> まで）の文 */
+export function dataSectionOf(text: string): string {
+  const start = text.indexOf("<<<資料>>>");
+  const end = text.indexOf("<<<資料ここまで>>>");
+  expect(start, "資料の欄の始め").toBeGreaterThanOrEqual(0);
+  expect(end, "資料の欄の終わり").toBeGreaterThan(start);
+  return text.slice(start, end);
 }
 
 // ---- Gemini の差し替え -------------------------------------------------------------------------

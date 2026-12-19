@@ -7,11 +7,19 @@
 // - 目印の値は、実行時に使う（globalThis に置く。使わない値は、ビルドで縮めるときに消えうるため）。scripts/check-build-artifacts.ts の同じ値と、
 //   文字のまま合わせる（共有のモジュールにしない。scripts/test/check-build-artifacts.test.ts が一致を確かめる）
 // - 本物のモジュール（gemini-client.server.ts）から値を読み込まない（読み込むと、E2E のビルドに本物の呼び出しが入る）。型だけを読む
-import type { GeminiCallResult, GeminiConfig, GeminiUsage } from "./gemini-client.server";
-import { parseQuestionOutput } from "./output.server";
+// F11（specs/011-oji-variety の data-model.md の 6、contracts/gemini.md の 5、tasks.md T021）で足したもの。見てよいのは step・mode・questionNo・
+// 答えの文・izakayas の番号と、選択肢の数（choiceCount）・題材の名前（topic）・反応を求めるか（wantReaction）
+// - 選択肢の数を渡されたら、その数の選択肢を返し、試しの答えを先頭に置く（1問目は「失敗する」「遅れる」「形が崩れる」、2・3問目は「反応を崩す」）。
+//   題材を渡されたら、質問の文に題材の名前を入れる。渡されないときは F10 の答えのまま
+// - 反応を求められたら反応の一言を返す。直前の答えが「反応を崩す」なら、反応だけ検査に合わない答え（URL を含む）にする
+// - mode が pick なら、渡された店のうち番号の最も小さい1店。others なら、渡された店（すすめた店を除いた一覧）のうち番号の小さい2店。
+//   ただし others で、3問目の答えが試しの答え「ほかは無し」なら 0 店（none）にする（3問目の選択肢は「反応を崩す」「ほかは無し」が先頭）
+// - 答えは本物と同じ検査（output.server.ts）に通す（おまかせの文の追加と、反応の検査も本物と同じ）
+import type { GeminiCallResult, GeminiCheckOptions, GeminiConfig, GeminiUsage } from "./gemini-client.server";
+import { parseQuestionOutput, parseRecommendOutput } from "./output.server";
 import type { OjiPromptInput } from "./prompt.server";
 
-export type { GeminiCallResult, GeminiConfig, GeminiUsage, OjiGeminiOutput } from "./gemini-client.server";
+export type { GeminiCallResult, GeminiCheckOptions, GeminiConfig, GeminiUsage, OjiGeminiOutput } from "./gemini-client.server";
 
 const OJI_GEMINI_E2E_STUB_MARKER = "__oji_gemini_e2e_stub__";
 
@@ -25,6 +33,10 @@ const STUB_USAGE: GeminiUsage = { inputTokens: 1_000, outputTokens: 100 };
 const FAIL_ANSWERS = new Set(["失敗する", "Fail"]);
 const DELAY_ANSWERS = new Set(["遅れる", "Delay"]);
 const BROKEN_ANSWERS = new Set(["形が崩れる", "Break the format"]);
+/** 直前の答えで、反応だけを検査に合わない答えにする選択肢（F11） */
+const BROKEN_REACTION_ANSWERS = new Set(["反応を崩す", "Break the reaction"]);
+/** 3問目の答えがこれなら、ほかの店も（others）は 0 店（none）にする */
+const NO_OTHERS_ANSWERS = new Set(["ほかは無し", "No others"]);
 
 const TEXT = {
   ja: {
@@ -34,6 +46,17 @@ const TEXT = {
     choices: { 2: ["がっつり食べたい", "つまみ程度", "呑むだけ"], 3: ["静かなお店", "にぎやかなお店"] },
     intro: "それなら、この2軒が、いいと思うヨ😎👍",
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
+    // ここから F11
+    /** 選択肢の数を渡されたときの選択肢（先頭が試しの答え。数の分だけ先頭から使う） */
+    countedChoices: {
+      1: ["失敗する", "遅れる", "形が崩れる", "ひとり", "2〜3人"],
+      2: ["反応を崩す", "がっつり食べたい", "つまみ程度", "呑むだけ", "あとで決める"],
+      3: ["反応を崩す", "ほかは無し", "静かなお店", "にぎやかなお店", "どちらでも"],
+    },
+    topicQuestion: (topic: string) => `${topic}は、どうするカナ？🤔`,
+    reaction: "いいネ😎 わかったヨ🍺",
+    pickIntro: "今日は、おぢの、きまぐれで、ここにしたヨ😎",
+    othersIntro: "ほかにも、このお店が、あるヨ😃",
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
@@ -42,11 +65,25 @@ const TEXT = {
     choices: { 2: ["Very hungry", "Just snacks", "Only drinks"], 3: ["Quiet", "Lively"] },
     intro: "Then these two should be good 😎👍",
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
+    countedChoices: {
+      1: ["Fail", "Delay", "Break the format", "Just me", "Two or three"],
+      2: ["Break the reaction", "Very hungry", "Just snacks", "Only drinks", "Decide later"],
+      3: ["Break the reaction", "No others", "Quiet", "Lively", "Either"],
+    },
+    topicQuestion: (topic: string) => `What about ${topic}? 🤔`,
+    reaction: "Nice 😎 Got it 🍺",
+    pickIntro: "Today it's Oji's whim: this one 😎",
+    othersIntro: "Here are some more 😃",
   },
 } as const;
 
+/** 本物の検査に通した答えを、呼び出しの結果にする（合わなければ failed） */
+function checked(output: Extract<GeminiCallResult, { ok: true }>["output"] | null): GeminiCallResult {
+  return output === null ? { ok: false, reason: "failed", status: 200, usage: STUB_USAGE } : { ok: true, status: 200, output, usage: STUB_USAGE };
+}
+
 /** E2E の決まった答えを返す（外に通信しない） */
-export async function callGemini(input: OjiPromptInput, _config: GeminiConfig): Promise<GeminiCallResult> {
+export async function callGemini(input: OjiPromptInput, _config: GeminiConfig, options: GeminiCheckOptions = {}): Promise<GeminiCallResult> {
   (globalThis as { __ojiGeminiE2eStub?: string }).__ojiGeminiE2eStub = OJI_GEMINI_E2E_STUB_MARKER;
   const text = TEXT[input.locale === "en" ? "en" : "ja"];
   const lastAnswer = input.turns.at(-1)?.answer ?? "";
@@ -59,30 +96,41 @@ export async function callGemini(input: OjiPromptInput, _config: GeminiConfig): 
     if (broken === null) return { ok: false, reason: "failed", status: 200, usage: STUB_USAGE };
   }
 
-  if (input.step === "first") {
-    return {
-      ok: true,
-      status: 200,
-      output: { kind: "question", greeting: text.greeting, question: text.questions[1], choices: [...text.firstChoices] },
-      usage: STUB_USAGE,
-    };
-  }
-  if (input.step === "next") {
-    const no = input.questionNo === 3 ? 3 : 2;
-    return {
-      ok: true,
-      status: 200,
-      output: { kind: "question", greeting: null, question: text.questions[no], choices: [...text.choices[no]] },
-      usage: STUB_USAGE,
-    };
+  // 反応の一言（求められたときだけ。直前の答えが「反応を崩す」なら URL を含めて、本物の検査で null にする）
+  const reaction =
+    input.wantReaction === true ? { reaction: BROKEN_REACTION_ANSWERS.has(lastAnswer) ? `http://example.invalid ${text.reaction}` : text.reaction } : {};
+
+  if (input.step === "first" || input.step === "next") {
+    const no = input.step === "first" ? 1 : input.questionNo === 3 ? 3 : 2;
+    const question = input.topic !== undefined ? text.topicQuestion(input.topic.name) : text.questions[no];
+    const choices =
+      input.choiceCount !== undefined
+        ? text.countedChoices[no].slice(0, input.choiceCount)
+        : no === 1
+          ? [...text.firstChoices]
+          : [...text.choices[no]];
+    if (input.step === "first") {
+      const output = parseQuestionOutput({ greeting: text.greeting, question, choices }, "first", { omakaseText: options.omakaseText });
+      return checked(output === null ? null : { kind: "question", ...output });
+    }
+    const output = parseQuestionOutput({ question, choices, ...(input.wantReaction === true ? reaction : {}) }, "next", {
+      wantReaction: input.wantReaction === true,
+      omakaseText: options.omakaseText,
+    });
+    return checked(output === null ? null : { kind: "question", ...output });
   }
 
-  const ids = [...new Set((input.izakayas ?? []).map((shop) => shop.id))].sort((a, b) => a - b).slice(0, 2);
-  if (ids.length === 0) return { ok: false, reason: "failed", status: 200, usage: STUB_USAGE };
-  return {
-    ok: true,
-    status: 200,
-    output: { kind: "recommend", intro: text.intro, picks: ids.map((id, index) => ({ id, reason: text.reasons[index]! })) },
-    usage: STUB_USAGE,
-  };
+  const mode = input.mode ?? "normal";
+  const listed = [...new Set((input.izakayas ?? []).map((shop) => shop.id))].sort((a, b) => a - b);
+  const noOthers = mode === "others" && NO_OTHERS_ANSWERS.has(input.turns[2]?.answer ?? "");
+  const ids = noOthers ? [] : listed.slice(0, mode === "pick" ? 1 : 2);
+  if (ids.length === 0 && !noOthers) return { ok: false, reason: "failed", status: 200, usage: STUB_USAGE };
+  const intro = mode === "pick" ? text.pickIntro : mode === "others" ? text.othersIntro : text.intro;
+  const wantReaction = mode === "normal" && input.wantReaction === true;
+  const output = parseRecommendOutput(
+    { intro, picks: ids.map((id, index) => ({ id, reason: text.reasons[index]! })), ...(wantReaction ? reaction : {}) },
+    new Set(listed),
+    { mode, wantReaction },
+  );
+  return checked(output === null ? null : { kind: "recommend", ...output });
 }

@@ -24,6 +24,11 @@ const e2eAliases =
           find: /^~\/lib\/oji\/gemini-client\.server$/,
           replacement: fileURLToPath(new URL("./app/lib/oji/gemini-client.e2e.server.ts", import.meta.url)),
         },
+        // 相談の始めに選ぶもの（乱数の選び方）を、決まった組に替える（specs/011-oji-variety の data-model.md の 6）。読み込みの書き方は `~/lib/oji/variety` の1つだけ
+        {
+          find: /^~\/lib\/oji\/variety$/,
+          replacement: fileURLToPath(new URL("./app/lib/oji/variety.e2e.server.ts", import.meta.url)),
+        },
       ]
     : [];
 

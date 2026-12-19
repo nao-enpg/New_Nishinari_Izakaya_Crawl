@@ -284,10 +284,32 @@ export const ja = {
     button: {
       label: "西成おぢに相談",
     },
+    // おまかせの選択肢（F11。specs/011-oji-variety の research.md R-06、FR-004。2026-12-17 Nao 承認）。おまかせの問で、サーバーが選択肢の最後に足す
+    omakaseChoice: "おぢにおまかせ",
+    // おぢのきまぐれ（F11 US5。specs/011-oji-variety の contracts/screens.md、research.md R-15、FR-019。2026-12-17 Nao 承認）。1問目の選択肢の下のボタン
+    pick: {
+      button: "おぢのきまぐれ",
+    },
+    // ほかの店も（F11 US6。specs/011-oji-variety の contracts/screens.md、research.md R-15、FR-020。2026-12-17 Nao 承認）。おすすめの最後の回の下のボタン、
+    // 「ほかの店も」の回の見出し（`{n}` は回の番号。fillMessage で埋める）、残りの店が無いときの決まった文、失敗の知らせ（前のおすすめは残す）
+    others: {
+      button: "ほかの店も",
+      round_heading: "ほかのおすすめ その{n}",
+      exhausted: "おぢがすすめられる店は、もう全部出したヨ。",
+      failed: "ほかの店を探せませんでした。前のおすすめは残っています。",
+    },
     sheet: {
       title: "西成おぢに相談",
       close: "閉じる",
-      thinking: "おぢが考え中…",
+      // 待つ間の一言（F11 US4。specs/011-oji-variety の research.md R-14、FR-017。2026-12-17 Nao 承認）。考え中に入るたびに1つ選ぶ。en と同じ数にする
+      thinkingPhrases: [
+        "おぢが考え中…",
+        "おぢが、店の一覧をめくってるヨ…",
+        "おぢが、腕を組んで考えてるヨ…",
+        "おぢが、うーんと、うなってるヨ…",
+        "おぢが、思い出してるトコ…",
+        "おぢが、メモを見返してるヨ…",
+      ],
       // 何問目か（見える文字は「1/3」、読み上げは「3問中1問目」）
       progress: "{n}/{total}",
       progress_label: "{total}問中{n}問目",

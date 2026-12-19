@@ -10,15 +10,27 @@
 //   後始末はできるだけ行い、失敗しても応答の状態の番号は変えない（失敗の名前だけの1行を足す）
 // - ログは type: "oji" の1行（ojiLogLine。ユーザーの番号・相談の番号・本文・質問を出さない）。D1 の失敗は、F5 と同じ buildDetaillessErrorLog の1行
 //   （D1 のエラーの文を出さない）。401 と方法の 404 は、R-10 の result の一覧に無いので type: "oji" の行を出さない（ふつうの要求の1行だけ）
+// F11（specs/011-oji-variety の data-model.md の 2・3.1・3.2、research.md R-02・R-03・R-06・R-08、FR-002〜FR-006・FR-008・FR-008a・FR-013、tasks.md T025）:
+// - 回数の文（startConsultation）より前に、同じ人・同じ言語の前回の相談の質問と1問目の題材を1回だけ読む（readPreviousQuestions）
+// - 乱数の関数（cryptoRandom）を要求ごとに1回だけ作り、planVariety で相談の始めに選ぶもの（題材・選択肢の数・おまかせ・つまみ・近況のお題）を
+//   決めて、相談の行と一緒に variety_json に記録する。二重送信（同じ requestId）のときは、読んだ値と選んだ値を使わない（記録は1回目のまま）
+// - 1問目の要求に、1問目の題材と関わるタグ・選択肢の数・近況のお題・つまみ・前回の質問・時の情報を入れる。1問目がおまかせの問なら、
+//   辞書のおまかせの文（oji.omakaseChoice。相談の言語）を検査に渡し、Gemini の選択肢の最後に足す（Gemini には渡さない。R-06）
+// - planVariety の読み込みの書き方は `~/lib/oji/variety` の1つだけ（E2E のビルドでは、vite.config.ts の別名で決まった組に替わる）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/oji-consultations";
+import { messages } from "~/i18n";
 import { userContext } from "~/lib/auth/user-context";
-import { hasListedIzakayas, recordTurn, settleConsultation, startConsultation } from "~/lib/oji/consultations.server";
+import { hasListedIzakayas, readPreviousQuestions, recordTurn, settleConsultation, startConsultation } from "~/lib/oji/consultations.server";
 import { nextDayStartJst } from "~/lib/oji/day-jst";
 import { callGemini, type GeminiCallResult, type GeminiUsage } from "~/lib/oji/gemini-client.server";
 import { ojiLogLine, type OjiLogResult } from "~/lib/oji/oji-log.server";
+import { cryptoRandom } from "~/lib/oji/random";
 import { parseStartBody } from "~/lib/oji/request.server";
+import { timeOfDayJst } from "~/lib/oji/time-of-day";
+import { planVariety } from "~/lib/oji/variety";
+import { ojiVoiceConfig } from "~/lib/oji/voice-config";
 import { buildDetaillessErrorLog, formatErrorLog } from "../../workers/request-log";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -93,7 +105,18 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
   try {
     if (!(await hasListedIzakayas(env.DB))) return respond({ ok: false, error: "no_izakayas" }, 503, { result: "no_izakayas" });
 
-    const started = await startConsultation(env.DB, { userId: user.id, requestId, locale, now });
+    // 前回の質問（回数の文より前に1回だけ。今の相談の行はまだ無い）と、相談の始めに選ぶもの（R-03・R-08）
+    const previous = await readPreviousQuestions(env.DB, { userId: user.id, locale });
+    const config = ojiVoiceConfig();
+    const variety = planVariety({
+      random: cryptoRandom(),
+      now,
+      previousFirstTopic: previous.firstTopic,
+      topics: config.topics,
+      voice: { knobs: config.knobs, greetingTopics: config.greetingTopics },
+    });
+
+    const started = await startConsultation(env.DB, { userId: user.id, requestId, locale, now, varietyJson: JSON.stringify(variety) });
     if (started.kind === "limited") {
       return respond(
         { ok: false, error: "limited", scope: started.scope, retryAt: nextDayStartJst(now).toISOString() },
@@ -124,9 +147,22 @@ export async function action({ request, context }: Route.ActionArgs): Promise<Re
 
     const consultationId = started.consultationId;
     createdId = consultationId;
+    const firstTopic = config.topics.find((topic) => topic.name === variety.topics[0]);
     gemini = await callGemini(
-      { locale, step: "first", questionNo: 1, turns: [] },
+      {
+        locale,
+        step: "first",
+        questionNo: 1,
+        turns: [],
+        time: timeOfDayJst(now),
+        knobs: variety.knobs,
+        ...(firstTopic !== undefined ? { topic: { name: firstTopic.name, tags: firstTopic.tags } } : {}),
+        choiceCount: variety.choiceCounts[0],
+        greetingTopic: variety.greetingTopic,
+        previousQuestions: previous.questions,
+      },
       { model: env.GEMINI_MODEL, apiKey: (env as Env & GeminiSecretEnv).GEMINI_API_KEY },
+      variety.omakase[0] ? { omakaseText: messages[locale].oji.omakaseChoice } : {},
     );
 
     if (!gemini.ok || gemini.output.kind !== "question" || gemini.output.greeting === null) {

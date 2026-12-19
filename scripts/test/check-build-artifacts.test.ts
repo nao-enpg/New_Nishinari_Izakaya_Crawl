@@ -23,7 +23,8 @@ const GOOGLE_MARKER_FILES = ["scripts/check-build-artifacts.ts", "app/lib/google
 const GOOGLE_MARKER_PATTERN = /const FAKE_GOOGLE_MAPS_MARKER = "([^"]+)";/;
 
 /** Gemini の差し替えの目印の値を置く2つのファイル（同じ理由で、共有のモジュールにしない） */
-const OJI_MARKER_FILES = ["scripts/check-build-artifacts.ts", "app/lib/oji/gemini-client.e2e.server.ts"];
+// F11 で、相談の始めに選ぶものの差し替え（app/lib/oji/variety.e2e.server.ts）も同じ値を使う（specs/011-oji-variety の data-model.md の 6）
+const OJI_MARKER_FILES = ["scripts/check-build-artifacts.ts", "app/lib/oji/gemini-client.e2e.server.ts", "app/lib/oji/variety.e2e.server.ts"];
 const OJI_MARKER_PATTERN = /const OJI_GEMINI_E2E_STUB_MARKER = "([^"]+)";/;
 
 function markerIn(path: string, pattern: RegExp = MARKER_PATTERN): string | undefined {
@@ -34,6 +35,12 @@ const MARKER = markerIn("scripts/check-build-artifacts.ts") ?? "e2e-test-login-m
 const GOOGLE_MARKER = markerIn("scripts/check-build-artifacts.ts", GOOGLE_MARKER_PATTERN) ?? "google-marker-missing";
 const OJI_MARKER = markerIn("scripts/check-build-artifacts.ts", OJI_MARKER_PATTERN) ?? "oji-marker-missing";
 const ROUTE = "__e2e/login";
+/**
+ * 本物の相談の始めに選ぶもの（app/lib/oji/variety.ts の planVariety）だけにある文（F11。specs/011-oji-variety の data-model.md の 6、tasks.md T021）。
+ * E2E のビルドのサーバーの出力（.map 以外）に有ってはいけない。値は検査のスクリプトから読み、variety.ts にあって variety.e2e.server.ts に無いことも確かめる
+ */
+const REAL_VARIETY_PATTERN = /const OJI_REAL_VARIETY_TEXT = "([^"]+)";/;
+const REAL_VARIETY_TEXT = markerIn("scripts/check-build-artifacts.ts", REAL_VARIETY_PATTERN) ?? "real-variety-text-missing";
 /** Gemini の宛先と、キーの名前（ブラウザ向けの出力に有ってはいけない） */
 const GEMINI_HOST = "generativelanguage.googleapis.com";
 const GEMINI_KEY_NAME = "GEMINI_API_KEY";
@@ -316,6 +323,39 @@ describe("Gemini の差し替えと参照（F10。contracts/gemini.md の 5）",
     const r = run([makeBuild({ ...CLEAN, "client/assets/app-x.js": `${secret} ${GEMINI_HOST} ${secret}` })]);
     expect(r.status).toBe(1);
     expect(r.output).not.toContain(secret);
+  });
+});
+
+describe("本物の相談の始めに選ぶもの（F11。E2E のビルドには入らない）", () => {
+  const E2E_BUILD = {
+    ...CLEAN,
+    "client/assets/e2e.js": MARKER,
+    "client/assets/google.js": GOOGLE_MARKER,
+    "server/index.js": `route("${ROUTE}")`,
+    "server/assets/oji.js": OJI_MARKER,
+  };
+
+  it("--expect-present: build/server の .map 以外に本物の選び方の文があれば 1（ファイルの名前を出す）", () => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "server/assets/variety.js": `throw new Error("${REAL_VARIETY_TEXT}")` })]);
+    expect(r.status).toBe(1);
+    expect(r.output).toContain("server/assets/variety.js");
+    expect(r.output).toContain("本物の相談の始めに選ぶもの");
+  });
+
+  it("--expect-present: build/server の .map にだけあるのは良い（サーバーのソースマップにはコメントごとソースが入るため）", () => {
+    const r = run(["--expect-present", makeBuild({ ...E2E_BUILD, "server/index.js.map": `{"sourcesContent":["${REAL_VARIETY_TEXT}"]}` })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("既定: build/server の下にあるのは良い（staging・本番は本物の選び方を使う）", () => {
+    const r = run([makeBuild({ ...CLEAN, "server/assets/variety.js": `throw new Error("${REAL_VARIETY_TEXT}")` })]);
+    expect(r.status).toBe(0);
+  });
+
+  it("文は app/lib/oji/variety.ts にあり、app/lib/oji/variety.e2e.server.ts には無い（検査が素通りしないように）", () => {
+    expect(REAL_VARIETY_TEXT).not.toBe("real-variety-text-missing");
+    expect(readFileSync(join(ROOT, "app/lib/oji/variety.ts"), "utf8")).toContain(`"${REAL_VARIETY_TEXT}"`);
+    expect(readFileSync(join(ROOT, "app/lib/oji/variety.e2e.server.ts"), "utf8")).not.toContain(REAL_VARIETY_TEXT);
   });
 });
 

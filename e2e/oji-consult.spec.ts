@@ -9,6 +9,8 @@
 // - Gemini を呼ぶのはサーバーなので、ブラウザの要求の差し替えでは止められない。本物を呼ばないことはビルドの検査（scripts/check-build-artifacts.ts の
 //   --expect-present）で守り、ここでは、ブラウザから generativelanguage.googleapis.com への要求が無いことだけを確かめる
 // - 店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む。差し替えは、載せている店のうち番号の小さい2店（1・2）をすすめる
+// - F11（specs/011-oji-variety の tasks.md T026）: 質問の文と選択肢の数は、相談の始めに選ぶもので変わる。質問は文で待たず、何問目か（n/3）と
+//   選択肢のボタンの数で待つ（e2e/helpers/oji.ts の expectOjiQuestion）。前の質問の文は、画面から読んで確かめる
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
@@ -25,11 +27,15 @@ import {
   closeOjiSheet,
   consultUntilRecommended,
   countOjiRequests,
+  expectOjiQuestion,
   loginAsNewPerson,
   OJI_STUB,
   OJI_TEXTS,
   ojiButton,
+  ojiQuestionBox,
+  ojiQuestionText,
   ojiRetryAtText,
+  ojiThinkingPattern,
   ojiSheet,
   openOjiSheet,
   postOji,
@@ -128,21 +134,23 @@ test.describe("相談の流れ（場面 2〜5、FR-002〜FR-004）", () => {
     await loginAsNewPerson(page, testInfo, "ja");
     const sheet = await openOjiSheet(page, "ja");
 
+    const firstQuestion = await ojiQuestionText(sheet);
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
-    await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
+    await expectOjiQuestion(sheet, 2);
     await expect(sheet.getByText("2/3", { exact: true })).toBeVisible();
     // 前の質問と答えは上に小さく残る（押せない文字として）
-    await expect(sheet.getByText(OJI_STUB.ja.questions[0], { exact: true })).toBeVisible();
+    await expect(sheet.getByText(firstQuestion, { exact: true })).toBeVisible();
     await expect(sheet.getByRole("button", { name: OJI_STUB.ja.choices[0][0]!, exact: true })).toHaveCount(0);
 
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[1][1]!);
-    await expect(sheet.getByText(OJI_STUB.ja.questions[2], { exact: true })).toBeVisible();
+    await expectOjiQuestion(sheet, 3);
     await expect(sheet.getByText("3/3", { exact: true })).toBeVisible();
 
     await delayAnswers(page, 800);
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[2][0]!);
-    const status = sheet.getByRole("status");
-    await expect(status).toHaveText(OJI_TEXTS.ja.thinking);
+    // シートの下の考え中の欄（おすすめの「ほかの店も」の下にも role=status があるので、目印で選ぶ。F11 US6）
+    const status = sheet.getByRole("status").and(sheet.locator("[data-oji-thinking]"));
+    await expect(status).toHaveText(ojiThinkingPattern("ja"));
 
     await expect(sheet.getByRole("heading", { name: OJI_TEXTS.ja.recommended, exact: true })).toBeVisible();
     await expect(sheet.getByText(OJI_STUB.ja.intro, { exact: true })).toBeVisible();
@@ -314,9 +322,11 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
 /** 新しい相談の始め（あいさつと1問目と「1/3」。前の質問と答えは残っていない）が出ていることを確かめる */
 async function expectFreshConsultation(sheet: Locator, locale: Locale): Promise<void> {
   await expect(sheet.getByText(OJI_STUB[locale].greeting, { exact: true })).toBeVisible();
-  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 1);
   await expect(sheet.getByText("1/3", { exact: true })).toBeVisible();
-  await expect(sheet.getByText(OJI_STUB[locale].questions[1], { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText("2/3", { exact: true })).toHaveCount(0);
+  // 前の質問と答え（上に残る一覧）は無い
+  await expect(sheet.getByRole("listitem")).toHaveCount(0);
   await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toHaveCount(0);
 }
 
@@ -346,7 +356,7 @@ test.describe("閉じたら消える（US3 の場面 1・2、FR-012）", () => {
       await loginAsNewPerson(page, testInfo, "ja");
       const sheet = await openOjiSheet(page, "ja");
       await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][1]!);
-      await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
+      await expectOjiQuestion(sheet, 2);
 
       await closeOjiSheet(page, sheet, way, "ja");
       await expect(ojiButton(page, "ja")).toBeFocused();
@@ -425,7 +435,7 @@ test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
     await loginAsNewPerson(page, testInfo, "ja");
     const sheet = await openOjiSheet(page, "ja");
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
-    await expect(sheet.getByText(OJI_STUB.ja.questions[1], { exact: true })).toBeVisible();
+    await expectOjiQuestion(sheet, 2);
 
     const plansLink = page.locator("header").getByRole("link", { name: "旅程表", exact: true, includeHidden: true });
     await clickBehindSheet(plansLink);
@@ -474,7 +484,7 @@ async function expectLoginGuide(sheet: Locator, locale: Locale, returnTo: string
   const link = sheet.getByRole("link", { name: OJI_TEXTS[locale].login, exact: true });
   await expect(link).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(returnTo)}`);
   // 選択肢・おすすめ・「もう一度相談する」は無い
-  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toHaveCount(0);
+  await expect(ojiQuestionBox(sheet)).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: OJI_TEXTS[locale].retry, exact: true })).toHaveCount(0);
   return link;
 }
@@ -519,11 +529,12 @@ test.describe("ログインしていない人（US4、FR-014）", () => {
 });
 
 test.describe("1人1日の上限（US4 の場面 1、FR-015、data-model.md の 6）", () => {
-  test("20 回始めた人がボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い", async ({ page }, testInfo) => {
+  // 1人1日の上限は F11 で 20 → 10 に下げた（specs/011-oji-variety の FR-021a、tasks.md T020a）
+  test("10 回始めた人がボタンを押すと、上限の知らせといつからまた使えるか（日本時間）が出て、「もう一度相談する」が無い", async ({ page }, testInfo) => {
     const geminiRequests = countGeminiRequests(page);
     // 上限の確かめだけに使う合成の新しい人
     await loginAsNewPerson(page, testInfo, "ja");
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const { status } = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
       expect(status, `${i + 1} 回目`).toBe(200);
     }
@@ -541,7 +552,7 @@ test.describe("1人1日の上限（US4 の場面 1、FR-015、data-model.md の 
     await expect(alert).toContainText(OJI_TEXTS.ja.limitedUser);
     await expect(alert).toContainText(ojiRetryAtText(body.retryAt as string, "ja"));
     await expect(sheet.getByRole("button", { name: OJI_TEXTS.ja.retry, exact: true })).toHaveCount(0);
-    await expect(sheet.getByText(OJI_STUB.ja.questions[0], { exact: true })).toHaveCount(0);
+    await expect(ojiQuestionBox(sheet)).toHaveCount(0);
 
     // シートを閉じれば、ナビと後ろの画面が使える
     await sheet.getByRole("button", { name: OJI_TEXTS.ja.close, exact: true }).click();
@@ -600,14 +611,20 @@ test.describe("選択肢に無い答え（US4 の場面 4、FR-017a）", () => {
     const start = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
     expect(start.status).toBe(200);
     const consultationId = start.json.consultationId as number;
+    // 1問目の選択肢の並びは、相談の始めに選ぶもので変わる（試しの答えでない、ふつうの答えの番号を探す）
+    const firstChoice = (start.json.choices as string[]).indexOf(OJI_STUB.ja.choices[0][0]!);
+    expect(firstChoice).toBeGreaterThanOrEqual(0);
 
-    const second = await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: 0 });
+    const second = await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: firstChoice });
     expect(second.status).toBe(200);
     expect(second.json).toMatchObject({ ok: true, kind: "question", turn: 2 });
+    // 2問目の選択肢の数は、相談の始めに選ぶもので変わる（受けた数を使う）。本文の choice は 0〜4 なので、受けた数が 4 以下のときだけ
+    // 「選択肢に無い番号」を送れる（E2E の決まった組では、2問目は3個とおまかせの4個）
     const choices = second.json.choices as string[];
-    expect(choices).toHaveLength(OJI_STUB.ja.choices[1].length);
+    expect(choices.length).toBeGreaterThanOrEqual(2);
+    expect(choices.length).toBeLessThanOrEqual(4);
 
-    // 2問目の選択肢は3つ（0〜2）。3 は選択肢に無い
+    // 受けた数（choices.length）の番号は選択肢に無い
     const rejected = await postOji(page, "/oji/answers", { consultationId, turn: 2, choice: choices.length });
     expect(rejected).toEqual({ status: 400, json: { ok: false, error: "rejected" } });
 

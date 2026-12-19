@@ -172,6 +172,10 @@ describe("記録のテーブルの列（FR-022）", () => {
       "output_tokens",
       "created_at",
       "updated_at",
+      // F11 で足した列（specs/011-oji-variety の data-model.md の 1。マイグレーション 0004）
+      "kind",
+      "variety_json",
+      "others_count",
     ]);
     expect(await columns("oji_consultation_turns")).toEqual([
       "id",
@@ -183,8 +187,9 @@ describe("記録のテーブルの列（FR-022）", () => {
       "answer_index",
       "created_at",
       "answered_at",
+      "reaction",
     ]);
-    expect(await columns("oji_recommendations")).toEqual(["id", "consultation_id", "izakaya_id", "position", "reason", "created_at"]);
+    expect(await columns("oji_recommendations")).toEqual(["id", "consultation_id", "izakaya_id", "position", "reason", "created_at", "round"]);
   });
 });
 
@@ -219,6 +224,11 @@ describe("おすすめまで終わった相談（US5 の場面 1、FR-021）", (
         output_tokens: USAGE.outputTokens * 4,
         created_at: toDbDateTime(NOW),
         updated_at: toDbDateTime(NOW),
+        // F11 で足した列（specs/011-oji-variety の data-model.md の 1）。相談の始めに選んだもの（variety_json）は経路が記録する（FR-013）。
+        // 中身は test/oji-consultations-route.test.ts で確かめるので、ここでは文字列で残ることと個人の値が無いことだけを見る
+        kind: "normal",
+        variety_json: expect.any(String),
+        others_count: 0,
       },
     ]);
 

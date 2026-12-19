@@ -1,7 +1,9 @@
 // 西成おぢに相談の E2E の共通の部品（specs/010-oji-consult の tasks.md T021、contracts/screens.md、data-model.md の 6）。
-// - 相談するテストは、どれも uniqueGoogleSub の新しい人でログインする（1人1日 20 回に当たらないように。合成の旧ユーザーを使わない）
+// - 相談するテストは、どれも uniqueGoogleSub の新しい人でログインする（1人1日 10 回に当たらないように。合成の旧ユーザーを使わない）
 // - Gemini は E2E のビルドの差し替え（app/lib/oji/gemini-client.e2e.server.ts）が決まった答えを返す。ここに同じ文を写す（変わったら、ここを合わせる）
 // - 決まった文言（oji.*）は辞書の案（app/i18n/ja.ts・en.ts。関門2で Nao が承認する）。変わったら、ここを合わせる
+// - F11（specs/011-oji-variety の data-model.md の 6、tasks.md T026）: 質問の文と選択肢は、相談の始めに選ぶもの（E2E のビルドでは
+//   app/lib/oji/variety.e2e.server.ts の決まった組）で変わる。質問は文で待たず、「何問目か」（n/3）と選択肢のボタンの数（役割と数）で待つ
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { open, type Locale } from "../fixtures";
@@ -14,7 +16,8 @@ export const OJI_TEXTS: Record<
     button: string;
     title: string;
     close: string;
-    thinking: string;
+    /** 待つ間の一言の束（F11 US4。考え中に入るたびにどれか1つが出る。辞書の oji.sheet.thinkingPhrases と同じ並び） */
+    thinkingPhrases: readonly string[];
     recommended: string;
     failed: string;
     /** おすすめの店ごとの「詳細を見る」（US2） */
@@ -27,16 +30,30 @@ export const OJI_TEXTS: Record<
     /** 未ログイン・ログイン切れのときの案内の文と、ログインの画面へのリンク（F9 のナビと同じ nav.login。US4。FR-014） */
     loginRequired: string;
     login: string;
-    /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈20〉を埋めたもの） */
+    /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈10。F11 の FR-021a で 20 から下げた〉を埋めたもの） */
     limitedUser: string;
     timeout: string;
+    /** 1問目の「おぢのきまぐれ」（F11 US5。oji.pick.button。2026-12-17 Nao 承認） */
+    pick: string;
+    /** 「ほかの店も」のボタン・回の見出し（{n} は回の番号）・残りの店が無い知らせ・失敗の知らせ（F11 US6。oji.others.*。2026-12-17 Nao 承認） */
+    others: string;
+    othersHeading: (n: number) => string;
+    othersExhausted: string;
+    othersFailed: string;
   }
 > = {
   ja: {
     button: "西成おぢに相談",
     title: "西成おぢに相談",
     close: "閉じる",
-    thinking: "おぢが考え中…",
+    thinkingPhrases: [
+      "おぢが考え中…",
+      "おぢが、店の一覧をめくってるヨ…",
+      "おぢが、腕を組んで考えてるヨ…",
+      "おぢが、うーんと、うなってるヨ…",
+      "おぢが、思い出してるトコ…",
+      "おぢが、メモを見返してるヨ…",
+    ],
     recommended: "おぢのおすすめ",
     failed: "おぢがうまく答えられませんでした。もう一度相談してください。",
     showDetail: "詳細を見る",
@@ -45,14 +62,26 @@ export const OJI_TEXTS: Record<
     retry: "もう一度相談する",
     loginRequired: "ログインすると、おぢに相談できます。",
     login: "ログイン",
-    limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日20回までです。",
+    limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日10回までです。",
     timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
+    pick: "おぢのきまぐれ",
+    others: "ほかの店も",
+    othersHeading: (n) => `ほかのおすすめ その${n}`,
+    othersExhausted: "おぢがすすめられる店は、もう全部出したヨ。",
+    othersFailed: "ほかの店を探せませんでした。前のおすすめは残っています。",
   },
   en: {
     button: "Ask Nishinari Oji",
     title: "Ask Nishinari Oji",
     close: "Close",
-    thinking: "Oji is thinking…",
+    thinkingPhrases: [
+      "Oji is thinking…",
+      "Oji is flipping through the shop list…",
+      "Oji is mulling it over…",
+      "Oji is humming and hawing…",
+      "Oji is trying to remember…",
+      "Oji is checking the notes…",
+    ],
     recommended: "Oji's picks",
     failed: "Oji couldn't answer. Please ask again.",
     showDetail: "See details",
@@ -61,37 +90,97 @@ export const OJI_TEXTS: Record<
     retry: "Ask again",
     loginRequired: "Log in to ask Oji.",
     login: "Log in",
-    limitedUser: "Oji's done for today. You can ask up to 20 times a day.",
+    limitedUser: "Oji's done for today. You can ask up to 10 times a day.",
     timeout: "Oji took too long to answer. Please ask again.",
+    pick: "Oji's pick",
+    others: "Show me others",
+    othersHeading: (n) => `More picks (${n})`,
+    othersExhausted: "Oji has no more shops to suggest.",
+    othersFailed: "Oji couldn't find more shops. Your earlier picks are still here.",
   },
 };
 
-/** E2E の差し替えの Gemini の決まった答え（gemini-client.e2e.server.ts の TEXT と同じ） */
+/**
+ * E2E の差し替えの Gemini の決まった答え（gemini-client.e2e.server.ts の TEXT と同じ）。
+ * choices は、E2E の決まった組（1問目は5個、2問目は3個とおまかせ、3問目は4個。variety.e2e.server.ts）で各問に出る選択肢。
+ * 先頭の2つは、ふつうに選んでよい答え（試しの答えでない）。並びは画面の並びではない（ボタンは名前で探す）。
+ * 質問の文は題材で変わるので、ここに持たない（expectOjiQuestion で、何問目かと選択肢の数で待つ）
+ */
 export const OJI_STUB: Record<
   Locale,
   {
     greeting: string;
-    questions: [string, string, string];
     choices: [string[], string[], string[]];
     intro: string;
     reasons: [string, string];
+    /** 反応の一言（F11 US2。直前の答えが「反応を崩す」なら出ない） */
+    reaction: string;
+    /** きまぐれの前置き（F11 US5。店は渡された店のうち番号の最も小さい1店、理由は reasons の1つ目） */
+    pickIntro: string;
+    /**
+     * 「ほかの店も」の前置き（F11 US6。ふつうの相談は、渡された店〈すすめた店を除いた一覧〉のうち番号の小さい2店、理由は reasons の順。
+     * 3問目の答えが「ほかは無し」なら 0 店〈none〉で、この前置きだけ。きまぐれの相談は pickIntro で1店）
+     */
+    othersIntro: string;
+    /** 3問目の答えにすると「ほかの店も」が 0 店（none）になる試しの答え */
+    noOthers: string;
   }
 > = {
   ja: {
     greeting: "やあ、おぢだヨ😎🍺 さっき、どて焼き、食べてきたトコ😋",
-    questions: ["何人で、呑むのカナ⁉️😃", "お腹は、どれくらい、空いてるカナ？🍢💦", "お店の、雰囲気は、どうするカナ？🤔"],
-    choices: [["ひとり", "2〜3人", "失敗する", "遅れる", "形が崩れる"], ["がっつり食べたい", "つまみ程度", "呑むだけ"], ["静かなお店", "にぎやかなお店"]],
+    choices: [
+      ["ひとり", "2〜3人", "失敗する", "遅れる", "形が崩れる"],
+      ["がっつり食べたい", "つまみ程度", "反応を崩す", "おぢにおまかせ"],
+      ["静かなお店", "にぎやかなお店", "反応を崩す", "ほかは無し"],
+    ],
     intro: "それなら、この2軒が、いいと思うヨ😎👍",
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
+    reaction: "いいネ😎 わかったヨ🍺",
+    pickIntro: "今日は、おぢの、きまぐれで、ここにしたヨ😎",
+    othersIntro: "ほかにも、このお店が、あるヨ😃",
+    noOthers: "ほかは無し",
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
-    questions: ["How many of you are drinking? 😃", "How hungry are you? 🍢", "What kind of vibe do you want? 🤔"],
-    choices: [["Just me", "Two or three", "Fail", "Delay", "Break the format"], ["Very hungry", "Just snacks", "Only drinks"], ["Quiet", "Lively"]],
+    choices: [
+      ["Just me", "Two or three", "Fail", "Delay", "Break the format"],
+      ["Very hungry", "Just snacks", "Break the reaction", "Up to Oji"],
+      ["Quiet", "Lively", "Break the reaction", "No others"],
+    ],
     intro: "Then these two should be good 😎👍",
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
+    reaction: "Nice 😎 Got it 🍺",
+    pickIntro: "Today it's Oji's whim: this one 😎",
+    othersIntro: "Here are some more 😃",
+    noOthers: "No others",
   },
 };
+
+/** 質問の囲み（何問目かと質問の文。data-oji-question） */
+export function ojiQuestionBox(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-question]");
+}
+
+/** おぢの反応の吹き出し（data-oji-reaction。F11 US2） */
+export function ojiReaction(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-reaction]");
+}
+
+/** 今の問の選択肢のボタン（質問の囲みのすぐ後の欄の中のボタン） */
+export function ojiChoiceButtons(sheet: Locator): Locator {
+  return sheet.locator("[data-oji-question] + div").getByRole("button");
+}
+
+/** n 問目が出るまで待つ（何問目か〈n/3〉と、2 個以上の選択肢のボタン。質問の文は題材で変わるので、文では待たない） */
+export async function expectOjiQuestion(sheet: Locator, n: 1 | 2 | 3): Promise<void> {
+  await expect(ojiQuestionBox(sheet).getByText(`${n}/3`, { exact: true })).toBeVisible();
+  await expect.poll(() => ojiChoiceButtons(sheet).count()).toBeGreaterThanOrEqual(2);
+}
+
+/** 今の問の質問の文（質問の囲みの最後の段落） */
+export async function ojiQuestionText(sheet: Locator): Promise<string> {
+  return (await ojiQuestionBox(sheet).locator("p").last().innerText()).trim();
+}
 
 /** 新しい人（uniqueGoogleSub）としてログインし、path を開いて動き出すのを待つ */
 export async function loginAsNewPerson(page: Page, testInfo: TestInfo, locale: Locale = "ja", path = "/"): Promise<void> {
@@ -118,7 +207,7 @@ export async function openOjiSheet(page: Page, locale: Locale = "ja"): Promise<L
   await ojiButton(page, locale).click();
   const sheet = ojiSheet(page, locale);
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByText(OJI_STUB[locale].questions[0], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 1);
   return sheet;
 }
 
@@ -146,9 +235,9 @@ export async function consultUntilRecommended(page: Page, locale: Locale = "ja")
   const sheet = await openOjiSheet(page, locale);
   const choices = OJI_STUB[locale].choices;
   await chooseOjiAnswer(sheet, choices[0][0]!);
-  await expect(sheet.getByText(OJI_STUB[locale].questions[1], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 2);
   await chooseOjiAnswer(sheet, choices[1][0]!);
-  await expect(sheet.getByText(OJI_STUB[locale].questions[2], { exact: true })).toBeVisible();
+  await expectOjiQuestion(sheet, 3);
   await chooseOjiAnswer(sheet, choices[2][0]!);
   await expect(sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true })).toBeVisible();
   return sheet;
@@ -209,7 +298,7 @@ export function countOjiRequests(page: Page): () => number {
 }
 
 /** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
-export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers" | "/oji/pick" | "/oji/others", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   return page.evaluate(
     async ({ path, body }) => {
       const response = await fetch(path, {
@@ -222,4 +311,10 @@ export async function postOji(page: Page, path: "/oji/consultations" | "/oji/ans
     },
     { path, body },
   );
+}
+
+/** 待つ間の一言の束のどれか1つと、ちょうど一致する（F11 US4。どれが出るかは乱数で決まる） */
+export function ojiThinkingPattern(locale: Locale): RegExp {
+  const escaped = OJI_TEXTS[locale].thinkingPhrases.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`^(?:${escaped.join("|")})$`);
 }

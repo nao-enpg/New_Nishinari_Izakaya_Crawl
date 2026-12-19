@@ -20,6 +20,7 @@ const question = (turn: 1 | 2 | 3, greeting: string | null = null): QuestionStat
   consultationId: 12,
   turn,
   greeting,
+  reaction: null,
   question: `合成の質問${turn}`,
   choices: ["合成の答えA", "合成の答えB"],
   history: turn === 1 ? [] : [{ question: "合成の前の質問", answer: "合成の前の答え" }],
@@ -27,9 +28,13 @@ const question = (turn: 1 | 2 | 3, greeting: string | null = null): QuestionStat
 
 const RECOMMENDED: RecommendedState = {
   kind: "recommended",
-  intro: "合成の前置きだヨ",
-  izakayas: [{ id: 3, name: "架空酒場いち", reason: "合成の理由" }],
+  consultationId: 12,
+  reaction: null,
+  rounds: [{ kind: "recommended", intro: "合成の前置きだヨ", izakayas: [{ id: 3, name: "架空酒場いち", reason: "合成の理由" }] }],
   plans: [],
+  othersLeft: 2,
+  othersLoading: false,
+  othersError: null,
 };
 
 let document: FakeDocument;
