@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { LISTED_IDS_SEEDED, searchWithoutRandom, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
@@ -90,8 +91,11 @@ const TEXTS: Record<Locale, Texts> = {
 const LOCALES: Locale[] = ["ja", "en"];
 
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
-/** 足す3つの店（合成データの載せている店 1・2・4。足した順がそのまま A・B・C） */
-const [A, B, C] = [1, 2, 4].map(nameOf) as [string, string, string];
+/**
+ * 足す3つの店（一覧の最初の10件のカードに出る、決まった種の並びの先頭の3店。足した順がそのまま A・B・C。
+ * F13: 一覧は種で混ぜた並びなので、並びから選ぶ）
+ */
+const [A, B, C] = LISTED_IDS_SEEDED.slice(0, 3).map(nameOf) as [string, string, string];
 
 const main = (page: Page) => page.getByRole("main");
 
@@ -132,8 +136,10 @@ for (const locale of LOCALES) {
     for (const shop of [A, B, C]) {
       await waitForHydration(page);
       await main(page).getByRole("link", { name: t.addIzakaya, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+      // 一覧の URL には、動き出した後に種が書き込まれる（F13）ので、種を除いて比べる
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && searchWithoutRandom(url.search) === `?locale=${locale}`);
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await main(page).getByRole("combobox", { name: t.selectPlan, exact: true }).selectOption({ label: planName });
       await main(page)
         .getByRole("article", { name: shop, exact: true })

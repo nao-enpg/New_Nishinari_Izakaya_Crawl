@@ -6,7 +6,9 @@
     "scripts/seed/synthetic.ts",
     "scripts/migrate/lib/dataset-types.ts",
     "app/lib/izakaya-rules.ts",
-    "app/lib/nearby.ts"
+    "app/lib/nearby.ts",
+    "app/lib/seeded-shuffle.ts",
+    "app/lib/oji/random.ts"
   ],
   "compilerOptions": {
     "composite": true,

@@ -19,6 +19,7 @@ import type { Locator, Page } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ERROR_NOTICE_TEXTS } from "./helpers/error-notices";
+import { E2E_LIST_SEED, waitForSeedWritten } from "./helpers/list-seed";
 import {
   loginPageButton,
   loginViaNav,
@@ -415,8 +416,10 @@ for (const locale of LOCALES) {
       await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: SYNTHETIC_USER_NAME });
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
+      // 一覧は、動き出した後に URL へ種が書き込まれる（F13）。戻り先はその URL
+      await waitForSeedWritten(page);
       const before = placeOf(page);
-      expect(before).toBe(`/izakayas?locale=${locale}`);
+      expect(before).toBe(`/izakayas?locale=${locale}&random=${E2E_LIST_SEED}`);
       await navLoginLink(page, locale).click();
       await expect(page).toHaveURL(
         (url) => url.pathname === "/login" && url.searchParams.get("locale") === locale && url.searchParams.get("return_to") === before,

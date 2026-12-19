@@ -83,6 +83,9 @@ describe("載せている店だけを返す。並びは種で混ぜる（F13）"
     const byTag = await ids(`q[tags_id_all][]=${tagId}`);
     const shuffled = await listIzakayas(env.DB, search(`q[tags_id_all][]=${tagId}`), null, NOW, 777);
     expect(shuffled.shops.map((s) => s.id)).toEqual(seededShuffle(byTag, 777));
+    // 全店の並びの中の順のまま（同じ並びの中で絞る。Clarifications の Q2）
+    const allShuffled = (await listIzakayas(env.DB, search(""), null, NOW, 777)).shops.map((s) => s.id);
+    expect(shuffled.shops.map((s) => s.id)).toEqual(allShuffled.filter((id) => byTag.includes(id)));
     expect(filtered).toEqual(LISTED_IDS);
   });
 

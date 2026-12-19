@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -72,6 +72,15 @@
 // F11 の分だけを F11 のディレクトリに撮る（サイト全体の1日500回に当たらないよう、先に pnpm db:reset）:
 //   SCREENSHOTS_DIR=specs/011-oji-variety/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f11
 //
+// F13（居酒屋一覧のランダムな並び。specs/013-izakaya-list-random の spec.md の Assumptions「画面の撮影」、tasks.md T026）の撮影は、テストの名前に `@f13` を付けて分けてある。
+// F9 と同じく暗い配色だけで、スマホ（390×844、DPR 2、ページ全体）とパソコン（1280×800、画面の上の部分）× 日本語／英語で撮る。
+// 合成データ（pnpm db:reset の後）と偽の Google で撮る。未ログイン。並びは E2E のビルドの決まった種（e2e/helpers/list-seed.ts）。
+// 状態は e2e/helpers/f13-screens.ts（openF13State）で開く: 最初の10件（/izakayas。URL に種が書き込まれた後）と、「次の10件を表示」を1回押した後（shown=20）。
+// 名前は `izakayas-random-<first|more>-<sp|pc>-<ja|en>.jpg`。パソコンの幅は、押した後だけ件数の文とボタンを画面のまんなかに入れてから撮る（F8 と同じ）。
+// F13 の分だけを F13 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/013-izakaya-list-random/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f13
+// F13 から一覧の並びは決まった種で混ぜた並びなので、F4〜F10 の居酒屋一覧の撮影のテストを今流すと、その並びで撮る（コミットしない。上と同じ）。
+//
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
@@ -88,6 +97,7 @@ import { openF7State, type F7State } from "./helpers/f7-screens";
 import { openF8State, scrollToListMore, type F8State } from "./helpers/f8-screens";
 import { F10_STATES, openF10State, replaceWithLongOjiTexts } from "./helpers/f10-screens";
 import { F11_STATES, openF11State } from "./helpers/f11-screens";
+import { F13_STATES, openF13State } from "./helpers/f13-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
 import { loginPageButton, navLoginLink, uniqueGoogleSub } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
@@ -580,6 +590,31 @@ for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICE
           await settleF9(page);
           // ボタンとシートは画面に固定なので、画面（ビューポート）を撮る
           await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: false });
+        });
+      }
+    });
+  }
+}
+
+// ---- F13（@f13）----
+
+/** F13 の撮影の名前の中の、端末の呼び方（F8〜F11 と同じ） */
+const F13_DEVICE_NAMES = F8_DEVICE_NAMES;
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const state of F13_STATES) {
+    test.describe(`${device} f13 ${state}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `izakayas-random-${state}-${F13_DEVICE_NAMES[device]}-${locale}.jpg`;
+        test(`${name} @f13`, async ({ page }) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF13State(page, state, locale);
+          await settleF9(page);
+          // パソコンの幅（画面の上の部分だけを撮る）で押した後は、件数の文とボタンを画面に入れる（足したカードが写る）。最初の10件は先頭のまま
+          if (!settings.fullPage && state === "more") await scrollToListMore(page);
+          await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: settings.fullPage });
         });
       }
     });

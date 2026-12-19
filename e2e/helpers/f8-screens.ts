@@ -7,11 +7,13 @@
 //   - all: /izakayas?shown=30 を開いた状態（25件、件数の文「25件中25件を表示」、ボタンなし）
 // - どの関数も、画面が動き出す（<html data-hydrated>）のを待ってから返る。ボタンを押す前に、いつも待つ（contracts/screens.md）
 // - 写真の場所は F4 の settlePhotos（全部をいちど画面に入れて作らせてから先頭に戻す）で整える
+// - F13（specs/013-izakaya-list-random の tasks.md T022）: 一覧の並びは E2E のビルドの決まった種で混ぜた並び（e2e/helpers/list-seed.ts）。
+//   開いた後は、URL に種が書き込まれるのを待ってから押す
 import type { Page } from "@playwright/test";
 
-import { SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 import { expect, open, type ColorScheme, type Locale } from "../fixtures";
 import { settlePhotos, waitForAnimations } from "./f4-screens";
+import { LISTED_IDS_SEEDED, waitForSeedWritten } from "./list-seed";
 import { waitForHydration } from "./login";
 
 const TEXTS: Record<Locale, { showMore: string; showRemaining: (n: number) => string; shownCount: (shown: number, total: number) => string }> = {
@@ -37,10 +39,8 @@ interface Options {
 
 // ---- 合成データから決める値 ------------------------------------------------------------------
 
-/** 載せている店（表示順。合成データでは sort_order が番号の順なので、番号の小さい順。e2e/izakaya-list-more.spec.ts と同じ選び方） */
-const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
-  .map((e) => e.izakayaId)
-  .sort((a, b) => a - b);
+/** 載せている店（一覧の並び。F13: 決まった種で混ぜた並び。e2e/izakaya-list-more.spec.ts と同じ） */
+const LISTED_IDS = LISTED_IDS_SEEDED;
 const TOTAL = LISTED_IDS.length;
 /** 1回押して足される最初の店（押した後のフォーカスの先） */
 const FIRST_ADDED_ID = LISTED_IDS[10]!;
@@ -88,6 +88,7 @@ async function openF8StateInner(page: Page, state: F8State, options: Options): P
     case "more": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await expectListMore(page, locale, 10, texts.showMore);
       await settlePhotos(page, false);
       break;
@@ -95,6 +96,7 @@ async function openF8StateInner(page: Page, state: F8State, options: Options): P
     case "remaining": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await expectListMore(page, locale, 10, texts.showMore);
       await main(page).getByRole("link", { name: texts.showMore, exact: true }).click();
       await expect(page).toHaveURL((url) => url.searchParams.get("shown") === "20" && url.hash === "");
@@ -109,6 +111,7 @@ async function openF8StateInner(page: Page, state: F8State, options: Options): P
     case "all": {
       await open(page, "/izakayas?shown=30", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await expectListMore(page, locale, TOTAL, null);
       await settlePhotos(page, false);
       break;

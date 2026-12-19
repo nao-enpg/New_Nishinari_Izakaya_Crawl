@@ -5,12 +5,15 @@
 // - 現在地は合成の座標（POSITION）。Playwright の context.setGeolocation で渡す。この座標が、要求の URL・本文・履歴・保存・ログ・Cookie のどこにも無いことを確かめる
 // - 期待の店は、app/lib/nearby.ts の selectNearest（単体テスト済みの純粋な関数）で作る
 // - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
+// - F13（specs/013-izakaya-list-random の tasks.md T022）: ふつうの一覧の並びは、E2E のビルドの決まった種で混ぜた並び（e2e/helpers/list-seed.ts の seededOrder）。
+//   近い10件は種によらない（同じ距離は番号の順）。一覧を開いた後は、URL に種が書き込まれるのを待ってから URL を読む
 import type { BrowserContext, ConsoleMessage, Page, Request } from "@playwright/test";
 
 import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
+import { LISTED_IDS_BY_NUMBER, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
@@ -47,16 +50,16 @@ const FORBIDDEN_STRINGS = ["34.64567", "135.49876"];
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
 const DATASET = SYNTHETIC_SEED_DATASET;
-const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
-  .map((e) => e.izakayaId)
-  .sort((a, b) => a - b);
+/** 載せている店（番号の順）。ふつうの一覧の並びは seededOrder で作る（F13） */
+const LISTED_IDS: number[] = [...LISTED_IDS_BY_NUMBER];
 
 const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
-const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
-/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001）。近い10件は、これによらず全店から選ぶ */
-const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
+/** タグで絞った一覧の並び（絞った店の組を、決まった種で混ぜた並び。F13） */
+const idsWithTags = (...tagIds: number[]): number[] => seededOrder(LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t))));
+/** 一覧を開いたときに出る、並びの先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001。F13: 決まった種の並び）。近い10件は、これによらず全店から選ぶ */
+const FIRST_PAGE_IDS = seededOrder(LISTED_IDS).slice(0, 10);
 
 /** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
 const hasValidLocation = (id: number): boolean => {
@@ -110,10 +113,11 @@ function listPath(params: [string, string][] = [], locale: Locale = "ja"): strin
   return `/izakayas?${query.toString()}`;
 }
 
-/** 一覧を開き、画面が動き出すのを待つ */
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
   await open(page, listPath(params, locale));
   await waitForHydration(page);
+  await waitForSeedWritten(page);
 }
 
 /** 位置情報の権限を与え、合成の現在地にする */
@@ -352,7 +356,7 @@ test.describe("座標を外に出さない", () => {
 // ---- 条件の変更・戻る・読み直し ------------------------------------------------------------------
 
 test.describe("条件の変更・戻る・読み直し", () => {
-  test("タグを変えると、ふつうの一覧（表示順）に戻る。近い10件をもう一度出すには、押し直す", async ({ page, context }) => {
+  test("タグを変えると、ふつうの一覧（種の並び）に戻る。近い10件をもう一度出すには、押し直す", async ({ page, context }) => {
     await allowGeolocation(context);
     await openList(page);
     await pressNearby(page, nearestIds(LISTED_IDS));
@@ -360,7 +364,7 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await page.getByTestId("tag-search").locator("summary").click();
     await page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").length === 1);
-    // 新しい条件の、ふつうの一覧（有効な座標の無い店も含めて、表示順）
+    // 新しい条件の、ふつうの一覧（有効な座標の無い店も含めて、種の並び）
     await expectCards(page, idsWithTags(TAG_A));
     expect(idsWithTags(TAG_A).length).toBeGreaterThan(TAG_A_VALID_COUNT);
     await expectNoStoredCoordinates(page, context, false);
@@ -379,7 +383,7 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));
-    await expectCards(page, LISTED_IDS.filter((id) => nameOf(id).includes(word)));
+    await expectCards(page, seededOrder(LISTED_IDS.filter((id) => nameOf(id).includes(word))));
   });
 
   test("「戻る」で近い10件の前の一覧に戻り、一覧の loader を呼ばない。「進む」で近い10件が出る（これも loader を呼ばない）", async ({ page, context }) => {

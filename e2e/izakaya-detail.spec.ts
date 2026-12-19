@@ -10,6 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, Record<"googleMap" | "directions" | "youtube" | "photoAlt" | "notFoundTitle" | "backToTop" | "siteName", string>> = {
@@ -112,6 +113,8 @@ test.describe("一覧の店名から詳細へ移る", () => {
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
       const id = WITH_DESCRIPTION_ID;
+      // その店は、一覧の最初の10件のカードに出る（F13: 一覧は E2E のビルドの決まった種で混ぜた並び）
+      expect(LISTED_IDS_SEEDED.slice(0, 10)).toContain(id);
       await page.getByRole("article").getByRole("heading", { level: 2 }).getByRole("link", { name: shopOf(id).name, exact: true }).click();
       await expect(page).toHaveURL((url) => url.pathname === detailPath(id) && url.searchParams.get("locale") === locale);
       await expect(heading(page)).toHaveText(shopOf(id).name);

@@ -32,6 +32,7 @@ import {
   US2_TEXTS,
   waitForActionRoute,
 } from "./helpers/error-notices";
+import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { loginPageButton, navLoginLink, reloadedBy, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const LOCALES: Locale[] = ["ja", "en"];
@@ -40,8 +41,8 @@ const NAME_51 = "あ".repeat(51);
 const DESCRIPTION_500 = "い".repeat(500);
 const DESCRIPTION_501 = "い".repeat(501);
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
-/** 載せている店（合成データの店 2。e2e/error-notices.spec.ts と同じ） */
-const SHOP = 2;
+/** 載せている店（一覧の最初の10件に出る、決まった種の並びの2つ目。e2e/error-notices.spec.ts と同じ。F13） */
+const SHOP = LISTED_IDS_SEEDED[1]!;
 const shopName = nameOf(SHOP);
 /** 並べ替えに使う、載せている店（合成データの店 1・2・4。e2e/plan-reorder.spec.ts と同じ店） */
 const REORDER_SHOPS = [1, 2, 4];

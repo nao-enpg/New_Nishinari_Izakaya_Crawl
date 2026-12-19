@@ -18,6 +18,7 @@ import { expect, open, type Locale } from "../fixtures";
 import { createPlan } from "./error-notices";
 import { settlePhotos, waitForAnimations } from "./f4-screens";
 import { LONG_SHOP_NAME } from "./f9-screens";
+import { waitForSeedWritten } from "./list-seed";
 import { waitForHydration } from "./login";
 import { consultUntilRecommended, loginAsNewPerson, OJI_STUB, OJI_TEXTS, ojiButton, ojiSheet, openOjiSheet, postOji } from "./oji";
 
@@ -46,10 +47,11 @@ async function waitForOjiImage(page: Page): Promise<void> {
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
 }
 
-/** 居酒屋一覧を開き、写真の場所を整えて、動き出すのを待つ（未ログインのまま） */
+/** 居酒屋一覧を開き、写真の場所を整えて、動き出すのを待つ（未ログインのまま）。URL に種が書き込まれるのも待つ（書き込みで開いたシートが閉じないように。F13） */
 async function openList(page: Page, locale: Locale): Promise<void> {
   await open(page, "/izakayas", { locale, colorScheme: COLOR_SCHEME });
   await waitForHydration(page);
+  await waitForSeedWritten(page);
   await settlePhotos(page, false);
 }
 

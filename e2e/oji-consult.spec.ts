@@ -21,6 +21,7 @@ import { createPlan } from "./helpers/error-notices";
 import { openF4State, waitForAnimations } from "./helpers/f4-screens";
 import { openF5State } from "./helpers/f5-screens";
 import { openF8State } from "./helpers/f8-screens";
+import { E2E_LIST_SEED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, mainNav, navMypageLink, NAV_TEXTS, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import {
   chooseOjiAnswer,
@@ -496,20 +497,23 @@ test.describe("ログインしていない人（US4、FR-014）", () => {
       await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のおぢの相談者" });
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
+      // 一覧の URL には、動き出した後に種が書き込まれる（F13）。戻り先は書き込みの後の URL
+      await waitForSeedWritten(page);
+      const listUrl = `/izakayas?locale=${locale}&random=${E2E_LIST_SEED}`;
 
       await ojiButton(page, locale).click();
       const sheet = ojiSheet(page, locale);
       await expect(sheet).toBeVisible();
-      const link = await expectLoginGuide(sheet, locale, `/izakayas?locale=${locale}`);
+      const link = await expectLoginGuide(sheet, locale, listUrl);
       expect(ojiRequests()).toBe(0);
 
-      // リンクからログインすると、元の画面（居酒屋一覧）へ戻り、相談できる
+      // リンクからログインすると、元の画面（居酒屋一覧。同じ種）へ戻り、相談できる
       await link.click();
-      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas?locale=${locale}`);
+      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === listUrl);
       await waitForHydration(page);
       await loginPageButton(page, locale).click();
       await expect(navMypageLink(page, locale)).toBeVisible();
-      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("locale") === locale);
+      await expect(page).toHaveURL((url) => url.pathname + url.search === listUrl);
       expect(ojiRequests()).toBe(0);
       await openOjiSheet(page, locale);
     });
@@ -768,9 +772,10 @@ for (const device of SC007_DEVICES) {
       });
 
       test("シートの中の色のコントラスト（axe）: 1問目・失敗・おすすめ（旅程表の欄つき）・ログインの案内で違反が 0", async ({ page }, testInfo) => {
-        // ログインの案内（未ログイン）
+        // ログインの案内（未ログイン）。URL への種の書き込みを待ってから開く（書き込みでシートが閉じないように。F13）
         await open(page, "/izakayas", { locale });
         await waitForHydration(page);
+        await waitForSeedWritten(page);
         await ojiButton(page, locale).click();
         const guide = ojiSheet(page, locale);
         await expect(guide.getByText(OJI_TEXTS[locale].loginRequired, { exact: true })).toBeVisible();

@@ -53,6 +53,23 @@ describe("seededShuffle", () => {
   });
 });
 
+describe("絞った組は、全店の並びの中の順のまま（F13 の Clarifications の Q2）", () => {
+  it("部分の組を混ぜた並びは、全体を混ぜた並びの部分列", () => {
+    const all = seededShuffle(range(25), 20261219);
+    const subset = [3, 7, 11, 19, 24];
+    expect(seededShuffle(subset, 20261219)).toEqual(all.filter((id) => subset.includes(id)));
+  });
+
+  it("渡す順によらない", () => {
+    expect(seededShuffle([...range(25)].reverse(), 42)).toEqual(seededShuffle(range(25), 42));
+  });
+
+  it("idOf で、物の配列も番号で並べる", () => {
+    const rows = range(10).map((id) => ({ id }));
+    expect(seededShuffle(rows, 5, (row) => row.id).map((row) => row.id)).toEqual(seededShuffle(range(10), 5));
+  });
+});
+
 describe("newListSeed", () => {
   it("1〜999,999,999 の整数を返す（乱数の境の値）", () => {
     expect(newListSeed(() => 0)).toBe(1);

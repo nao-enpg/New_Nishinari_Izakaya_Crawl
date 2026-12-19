@@ -16,6 +16,7 @@ import { expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { gotoAndHydrate, waitForAnimations } from "./helpers/f4-screens";
 import { legalLinksNav, legalLinkTargets } from "./helpers/legal-links";
+import { E2E_LIST_SEED, waitForSeedWritten } from "./helpers/list-seed";
 import {
   loginPageButton,
   loginViaNav,
@@ -265,11 +266,13 @@ test.describe("スマホの幅（390×844）", () => {
     }
   });
 
-  test("未ログインの4つ目は「ログイン」で、押すと /login（locale と、今の道とクエリの return_to）。英語の一覧 /izakayas?locale=en&shown=20 からログインすると同じ URL に戻り、4つ目が「マイページ」になる", async ({ page }, testInfo) => {
+  test("未ログインの4つ目は「ログイン」で、押すと /login（locale と、今の道とクエリの return_to）。英語の一覧 /izakayas?locale=en&shown=20 からログインすると同じ URL（種の書き込みの後）に戻り、4つ目が「マイページ」になる", async ({ page }, testInfo) => {
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: SYNTHETIC_USER_NAME });
-    const place = "/izakayas?locale=en&shown=20";
-    await page.goto(place);
+    // 一覧は、動き出した後に URL の末尾へ種が書き込まれる（F13）。戻り先はその URL（ログインの後も同じ並び）
+    const place = `/izakayas?locale=en&shown=20&random=${E2E_LIST_SEED}`;
+    await page.goto("/izakayas?locale=en&shown=20");
     await waitForHydration(page);
+    await waitForSeedWritten(page);
     expect(placeOf(page)).toBe(place);
 
     await expect(navMypageLink(page, "en")).toHaveCount(0);

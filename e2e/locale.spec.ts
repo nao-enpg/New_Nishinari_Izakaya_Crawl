@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, open, test } from "./fixtures";
 import { legalLink } from "./helpers/legal-links";
+import { searchWithoutRandom } from "./helpers/list-seed";
 
 const header = (page: Page) => page.getByRole("banner");
 const byName = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
@@ -48,7 +49,8 @@ for (const javaScriptEnabled of [true, false]) {
       test(`英語のまま、${link.where}をたどっても英語`, async ({ page }) => {
         await open(page, link.start, { locale: "en" });
         await link.link(page).click();
-        await expect(page).toHaveURL(new RegExp(`${link.path.replaceAll("/", "\\/")}\\?locale=en$`));
+        // 居酒屋一覧は、動き出した後に URL へ種（random）が書き込まれる（F13）ので、種を除いて比べる
+        await expect(page).toHaveURL((url) => url.pathname === link.path && searchWithoutRandom(url.search) === "?locale=en");
         await expect(page.locator("html")).toHaveAttribute("lang", "en");
       });
     }

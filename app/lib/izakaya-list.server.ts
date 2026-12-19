@@ -125,7 +125,7 @@ export async function listIzakayas(
   }
   const favoriteIdByShop = new Map(favoriteRows.map((row) => [row.izakaya_id, row.id]));
 
-  const ordered = seed === undefined ? shopRows : seededShuffle(shopRows, seed);
+  const ordered = seed === undefined ? shopRows : seededShuffle(shopRows, seed, (row) => row.id);
   const shops = ordered.map((row) => ({
     id: row.id,
     name: row.name,

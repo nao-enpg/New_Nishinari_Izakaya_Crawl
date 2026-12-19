@@ -52,7 +52,7 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 
 ### 実装
 
-- [X] T006 `app/lib/seeded-shuffle.ts`（新しい）: `seededShuffle`（Fisher–Yates、`mulberry32` は `app/lib/oji/random.ts` から）と `newListSeed`。
+- [X] T006 `app/lib/seeded-shuffle.ts`（新しい）: `seededShuffle`（店ごとのかぎで並べる。research.md R-01。`mulberry32` は `app/lib/oji/random.ts` から）と `newListSeed`。絞った組が全店の並びの部分列になることもテストする。
 - [X] T007 `app/lib/izakaya-search.ts`: `parseRandom`・`withRandom`・`withoutRandom`・`withoutListParams`。`IzakayaQuery` は変えない（種は入れない）。`izakayasHref(query, locale, seed?)` が `seed` を渡されたときに `random` を付ける（`locale` の前）。
 - [X] T008 `app/lib/meta.ts` を `withoutListParams` に替える。`app/lib/nearby.ts` の同じ距離を番号の順にし（`T` に `id` を足す）、`toMapMarkers` を番号の順に並べる。
 - [X] T009 T002〜T005a が通ることを確かめる。
