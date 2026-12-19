@@ -151,10 +151,11 @@ description: "Task list for F11 西成おぢの質問と答えに変化を持た
 
 **Independent Test**: 経路のテストで contracts/http.md の 3 の状態の一覧のすべて（使える時・二重送信・他人・未ログイン・1問目の後でない・Gemini の失敗）を確かめる。E2E でボタンから1店のおすすめと詳細・旅程表への追加を確かめる。
 
-- [ ] T034 [P] [US5] `test/oji-pick-route.test.ts`: contracts/http.md の 3 の状態の一覧のすべて（401 を含む）、回数に数えないこと、きまぐれにした相談に答える口が書き換えた答えでも 409 を返し相談を `rejected` にしないこと（FR-018・FR-019、research.md R-10）
-- [ ] T035 [P] [US5] `test/oji-sheet-pick.test.tsx`: ボタンが1問目の画面にだけ出る、送っている間に止まる、フォーカスの移り方（contracts/screens.md）
-- [ ] T036a [US5] `e2e/oji-variety.spec.ts` に US5 の E2E（1問目のきまぐれ → 1店 → 詳細と旅程表への追加）を足し、失敗を確かめる
-- [ ] T036 [US5] `app/routes/oji-pick.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.pick.*`（T045 の文言）を足して T034・T035・T036a を通す
+- [X] T034 [P] [US5] `test/oji-pick-route.test.ts`: contracts/http.md の 3 の状態の一覧のすべて（401 を含む）、回数に数えないこと、きまぐれにした相談に答える口が書き換えた答えでも 409 を返し相談を `rejected` にしないこと（FR-018・FR-019、research.md R-10）
+- [X] T035 [P] [US5] `test/oji-sheet-pick.test.tsx`: ボタンが1問目の画面にだけ出る、送っている間に止まる、フォーカスの移り方（contracts/screens.md）
+- [X] T036a [US5] `e2e/oji-variety.spec.ts` に US5 の E2E（1問目のきまぐれ → 1店 → 詳細と旅程表への追加）を足し、失敗を確かめる
+- [X] T036 [US5] `app/routes/oji-pick.ts` を作り、`app/routes.ts` に足す。`oji-sheet.tsx` と辞書の `oji.pick.*`（T045 の文言）を足して T034・T035・T036a を通す
+  - 記録（2026-12-19、実装の作業）: T034（`test/oji-pick-route.test.ts` の 44 件。前の試みの下書きを契約と読み合わせ、Gemini を2回差し替えたときに fetch の数が前の呼び出しを含む確かめだけを、Gemini の要求の数で確かめるように直した）と T035（`test/oji-sheet-pick.test.tsx` の 18 件）を先に書き、実装の前に落ちることを確かめた（T034 は `app/routes/oji-pick` が無くて読み込みで失敗、T035 は 17 件が `oji.pick` と `ojiPickStateFrom` が無くて失敗）。きまぐれの口は `claimPick` → 相談（言語・選んだ値）と店・旅程表を読む → Gemini（`recommend`・`pick`、やりとりは渡さない、店の並びは混ぜる、つまみは記録のもの）→ `recordRecommendations`（`round = 0`）の順。持ち分を取った後の相談は `kind = 'pick'` で `endConsultation` が変えないので、Gemini の失敗・載せている店が 0 件・記録の失敗の後始末は、kind で絞らない今の `settleConsultation` で `failed` にする（文は足していない）。載せている店が 0 件の確かめは持ち分を取った後（答える口と同じく `failed`。契約の一覧に無い場合なので、答える口に合わせた）。シートは1問目の選択肢の欄の後ろに、線で区切った副のボタン（outline・高さ 44px）を置き、押すと考え中（`step: "pick"`）にして `/oji/pick` を呼び、200 をおすすめの状態（`ojiPickStateFrom`。反応はいつも null）にして見出しへフォーカスを移す。辞書は `oji.pick.button`（「おぢのきまぐれ」／"Oji's pick"）だけを足した。T036a の E2E（日英でボタン → 1店・2問目と3問目に無い・詳細へ・旅程表に追加・口の 409／401／ほかの人の 404）は、このコンテナに Chromium が無いため流していない（型の確かめと、差し替えの答えとの読み合わせだけ）。CI で流す
 
 ---
 

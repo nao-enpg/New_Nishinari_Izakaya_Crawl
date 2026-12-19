@@ -1,16 +1,18 @@
 // 西成おぢの質問と答えに変化を持たせる（specs/011-oji-variety の spec.md の US1・US2、FR-002〜FR-005・FR-009〜FR-012、data-model.md の 6、
-// contracts/http.md の 1・2、contracts/screens.md、tasks.md T024・T029a）。
+// contracts/http.md の 1・2・3、contracts/screens.md、tasks.md T024・T029a・T036a）。
 // - 合成データ（pnpm db:reset の後）と、E2E のビルドの差し替え（外に通信しない）だけを使う
 //   - 相談の始めに選ぶもの: app/lib/oji/variety.e2e.server.ts の決まった組（題材は oji-topics.md の先頭から3つ。1問目は選択肢5個・
 //     おまかせ無し、2問目は3個・おまかせ有り、3問目は4個・おまかせ無し）
 //   - Gemini: app/lib/oji/gemini-client.e2e.server.ts（題材を渡されたら、質問の文に題材の名前を入れる。選択肢は渡された数。
-//     2問目・3問目とおすすめに反応の一言を付け、直前の答えが「反応を崩す」なら反応だけ検査に合わない答えにする〈画面には出ない〉）
+//     2問目・3問目とおすすめに反応の一言を付け、直前の答えが「反応を崩す」なら反応だけ検査に合わない答えにする〈画面には出ない〉。
+//     きまぐれ〈mode: pick〉は、渡された店のうち番号の最も小さい1店と、理由の1つ目）
 // - 相談するテストは、どれもテストごとに新しい人（uniqueGoogleSub）でログインする（e2e/helpers/oji.ts）
 // - 題材の名前は app/lib/oji/oji-topics.md の「題材」の列の値（記録に残る名前。文書の先頭の3つが変わったら、ここを合わせる）
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
-import { expect, test, type Locale } from "./fixtures";
+import { expect, open, test, type Locale } from "./fixtures";
+import { createPlan } from "./helpers/error-notices";
 import {
   chooseOjiAnswer,
   expectOjiQuestion,
@@ -21,7 +23,9 @@ import {
   ojiQuestionBox,
   ojiQuestionText,
   ojiReaction,
+  ojiSheet,
   openOjiSheet,
+  postOji,
   readOjiRecommendations,
 } from "./helpers/oji";
 
@@ -160,4 +164,135 @@ test.describe("答えるたびに、おぢがひとこと反応する（US2、FR
       await expect(sheet.getByText("example.invalid")).toHaveCount(0);
     });
   }
+});
+
+// ---- US5: おぢのきまぐれ（FR-019・FR-021、contracts/http.md の 3、contracts/screens.md、tasks.md T036a） ----------------------------
+
+/** シートの「おぢのきまぐれ」のボタン */
+const pickButton = (sheet: Locator, locale: Locale) => sheet.getByRole("button", { name: OJI_TEXTS[locale].pick, exact: true });
+
+/** F5 の文言（旅程表の選ぶ欄・追加・知らせ。e2e/oji-consult.spec.ts と同じ辞書の訳語） */
+const F5_TEXTS: Record<Locale, { selectPlan: string; add: string; added: string }> = {
+  ja: { selectPlan: "旅程表を選択", add: "追加", added: "旅程表に追加しました。" },
+  en: { selectPlan: "Select Itinerary", add: "Add", added: "Added to the itinerary." },
+};
+
+/** 旅程表の詳細の店の見出し（並べた順） */
+async function planItemNames(page: Page): Promise<string[]> {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+  return (await main.getByRole("article").getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
+}
+
+/** 1問目でボタンを押し、きまぐれのおすすめが出るまで待つ（見出しにフォーカスが移る） */
+async function pickFromFirstQuestion(sheet: Locator, locale: Locale): Promise<void> {
+  await expect(pickButton(sheet, locale)).toBeVisible();
+  await pickButton(sheet, locale).click();
+  const heading = sheet.getByRole("heading", { name: OJI_TEXTS[locale].recommended, exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toBeFocused();
+}
+
+test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめてもらう（US5、FR-019）", () => {
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: 1問目の「おぢのきまぐれ」で、質問に答えずに1店が出る（反応の吹き出しは無い）。ボタンは選択肢の欄の外にあり、2問目には出ない`, async ({ page }, testInfo) => {
+      await loginAsNewPerson(page, testInfo, locale);
+      const sheet = await openOjiSheet(page, locale);
+      // ボタンは1つで、選択肢の数（決まった組の1問目は5個）に入らない
+      await expect(pickButton(sheet, locale)).toHaveCount(1);
+      await expect(ojiChoiceButtons(sheet)).toHaveCount(CHOICE_COUNTS[0]);
+      await expect(ojiChoiceButtons(sheet).filter({ hasText: OJI_TEXTS[locale].pick })).toHaveCount(0);
+
+      await pickFromFirstQuestion(sheet, locale);
+      await expect(sheet.getByText(OJI_STUB[locale].pickIntro, { exact: true })).toBeVisible();
+      await expect(ojiReaction(sheet)).toHaveCount(0);
+      expect(await readOjiRecommendations(sheet)).toEqual([{ name: nameOf(1), reason: OJI_STUB[locale].reasons[0] }]);
+      // 選択肢とボタンは消える
+      await expect(pickButton(sheet, locale)).toHaveCount(0);
+      await expect(ojiQuestionBox(sheet)).toHaveCount(0);
+    });
+  }
+
+  test("2問目・3問目には「おぢのきまぐれ」が無い", async ({ page }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    const sheet = await openOjiSheet(page, locale);
+    await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[0][0]!);
+    await expectOjiQuestion(sheet, 2);
+    await expect(pickButton(sheet, locale)).toHaveCount(0);
+    await chooseOjiAnswer(sheet, OJI_STUB[locale].choices[1][0]!);
+    await expectOjiQuestion(sheet, 3);
+    await expect(pickButton(sheet, locale)).toHaveCount(0);
+  });
+
+  test("en: きまぐれの店の「詳細を見る」で、シートが閉じて、その店の詳細（今の言語のまま）へ移る", async ({ page }, testInfo) => {
+    const locale: Locale = "en";
+    await loginAsNewPerson(page, testInfo, locale);
+    const sheet = await openOjiSheet(page, locale);
+    await pickFromFirstQuestion(sheet, locale);
+    const card = sheet.getByRole("article", { name: nameOf(1), exact: true });
+    await card.getByRole("link", { name: `${OJI_TEXTS[locale].showDetail} ${nameOf(1)}`, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/izakayas/1\\?locale=${locale}$`));
+    await expect(ojiSheet(page, locale)).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(nameOf(1));
+  });
+
+  test("ja: きまぐれの店を、シートの欄で選んだ旅程表に追加すると、その旅程表の詳細へ移り、その店があり、F5 の知らせが出る", async ({ page }, testInfo) => {
+    const locale: Locale = "ja";
+    await loginAsNewPerson(page, testInfo, locale);
+    const planId = await createPlan(page, locale, "合成のきまぐれの旅程表");
+    await open(page, "/", { locale });
+    const sheet = await openOjiSheet(page, locale);
+    await pickFromFirstQuestion(sheet, locale);
+
+    await sheet.getByRole("combobox", { name: F5_TEXTS[locale].selectPlan, exact: true }).selectOption({ label: "合成のきまぐれの旅程表" });
+    await sheet.getByRole("button", { name: `${F5_TEXTS[locale].add} ${nameOf(1)}`, exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
+    await expect(ojiSheet(page, locale)).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: F5_TEXTS[locale].added })).toBeVisible();
+    expect(await planItemNames(page)).toEqual([nameOf(1)]);
+  });
+
+  test("口: きまぐれの後の二重送信と答えは 409（答えは選択肢に無い番号でも rejected にしない）。未ログインは 401、ほかの人の相談は 404", async ({ page, browser, baseURL }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    const start = await postOji(page, "/oji/consultations", { requestId: crypto.randomUUID(), locale: "ja" });
+    expect(start.status).toBe(200);
+    const consultationId = start.json.consultationId as number;
+    const choiceCount = (start.json.choices as string[]).length;
+
+    // ほかの人（別の端末で、別の新しい人としてログイン）からは 404。相談はそのまま使える
+    const other = await browser.newContext({ baseURL: baseURL! });
+    await other.route(
+      (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+      (route) => route.abort("blockedbyclient"),
+    );
+    const otherPage = await other.newPage();
+    await loginAsNewPerson(otherPage, testInfo, "ja");
+    expect(await postOji(otherPage, "/oji/pick", { consultationId })).toEqual({ status: 404, json: { ok: false, error: "not_found" } });
+    await other.close();
+
+    const picked = await postOji(page, "/oji/pick", { consultationId });
+    expect(picked.status).toBe(200);
+    expect(picked.json).toMatchObject({ ok: true, kind: "recommended", reaction: null, othersLeft: 2 });
+    expect((picked.json.izakayas as { id: number }[]).map((shop) => shop.id)).toEqual([1]);
+
+    expect(await postOji(page, "/oji/pick", { consultationId })).toEqual({ status: 409, json: { ok: false, error: "conflict" } });
+    expect(await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: choiceCount })).toEqual({
+      status: 409,
+      json: { ok: false, error: "conflict" },
+    });
+    expect(await postOji(page, "/oji/answers", { consultationId, turn: 1, choice: 0 })).toEqual({ status: 409, json: { ok: false, error: "conflict" } });
+
+    // 未ログイン（ログインしていない別の端末）は 401
+    const anonymous = await browser.newContext({ baseURL: baseURL! });
+    await anonymous.route(
+      (url) => url.hostname !== "localhost" && url.hostname !== "127.0.0.1",
+      (route) => route.abort("blockedbyclient"),
+    );
+    const anonymousPage = await anonymous.newPage();
+    await open(anonymousPage, "/", { locale: "ja" });
+    expect(await postOji(anonymousPage, "/oji/pick", { consultationId })).toEqual({ status: 401, json: { ok: false, error: "unauthenticated" } });
+    await anonymous.close();
+  });
 });

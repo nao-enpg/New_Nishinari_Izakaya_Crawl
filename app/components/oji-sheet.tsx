@@ -30,6 +30,10 @@
 //   質問では、フォーカスを移す囲み（data-oji-question）の先頭に置く（読み上げは反応、「3問中n問目」、質問の順）。
 //   おすすめでは、見出し（フォーカスの移り先）のすぐ後に置く。出るときの動きは motion-safe のときだけで、motion-reduce で止める
 // - おすすめの状態は、回ごとの並び（rounds）にした（data-model.md の 5）。今は最初の回だけ。「ほかの店も」の回（見出し・none・exhausted の文）は US6 で足す
+// F11 US5（specs/011-oji-variety の contracts/screens.md、contracts/http.md の 3、data-model.md の 5、research.md R-10・R-15、FR-019、tasks.md T036）:
+// - 「おぢのきまぐれ」（辞書 oji.pick.button）: 1問目の画面にだけ、選択肢の欄の後ろに、選択肢と見た目を分けた副のボタン（docs/design.md の
+//   outline。高さ 44px）で置く。押すとすぐ考え中（step は pick。待つ間の一言は束から選ぶ）にして押せなくし、POST /oji/pick を呼ぶ。
+//   200 はおすすめの状態にし（ojiPickStateFrom。反応は無し、店は1回分）、見出しへフォーカスを移す。失敗は答える口と同じ知らせ（ojiFailureState）
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
@@ -59,7 +63,7 @@ export type OjiSheetState =
   | { kind: "closed" }
   | { kind: "login_required" }
   /** phrase は待つ間の一言の番号（辞書の oji.sheet.thinkingPhrases。考え中に入るたびに選ぶ。F11 US4） */
-  | { kind: "loading"; step: "start" | "answer"; phrase: number }
+  | { kind: "loading"; step: "start" | "answer" | "pick"; phrase: number }
   | {
       kind: "question";
       consultationId: number;
@@ -190,29 +194,41 @@ export function ojiNextStateFrom(body: unknown, previous: QuestionState, choice:
       history: [...previous.history, { question: previous.question, answer: previous.choices[choice] ?? "" }],
     };
   }
-  if (body.kind === "recommended") {
-    const { intro, izakayas, plans } = body;
-    if (typeof intro !== "string" || !Array.isArray(izakayas) || !Array.isArray(plans)) return null;
-    const shops = izakayas.filter(
-      (shop): shop is { id: number; name: string; reason: string } =>
-        isRecord(shop) && typeof shop.id === "number" && typeof shop.name === "string" && typeof shop.reason === "string",
-    );
-    const planOptions = plans.filter(
-      (plan): plan is { id: number; name: string | null } => isRecord(plan) && typeof plan.id === "number" && (typeof plan.name === "string" || plan.name === null),
-    );
-    if (shops.length === 0) return null;
-    return {
-      kind: "recommended",
-      consultationId: previous.consultationId,
-      reaction: reactionOf(body.reaction),
-      rounds: [{ kind: "recommended", intro, izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })) }],
-      plans: planOptions.map(({ id, name }) => ({ id, name })),
-      othersLeft: othersLeftOf(body.othersLeft),
-      othersLoading: false,
-      othersError: null,
-    };
-  }
+  if (body.kind === "recommended") return recommendedStateFrom(body, previous.consultationId, reactionOf(body.reaction));
   return null;
+}
+
+/** おすすめの応答（kind が recommended の本文）を、1回分のおすすめの状態にする。店が無い・形が違えば null */
+function recommendedStateFrom(body: Record<string, unknown>, consultationId: number, reaction: string | null): RecommendedState | null {
+  const { intro, izakayas, plans } = body;
+  if (typeof intro !== "string" || !Array.isArray(izakayas) || !Array.isArray(plans)) return null;
+  const shops = izakayas.filter(
+    (shop): shop is { id: number; name: string; reason: string } =>
+      isRecord(shop) && typeof shop.id === "number" && typeof shop.name === "string" && typeof shop.reason === "string",
+  );
+  const planOptions = plans.filter(
+    (plan): plan is { id: number; name: string | null } => isRecord(plan) && typeof plan.id === "number" && (typeof plan.name === "string" || plan.name === null),
+  );
+  if (shops.length === 0) return null;
+  return {
+    kind: "recommended",
+    consultationId,
+    reaction,
+    rounds: [{ kind: "recommended", intro, izakayas: shops.map(({ id, name, reason }) => ({ id, name, reason })) }],
+    plans: planOptions.map(({ id, name }) => ({ id, name })),
+    othersLeft: othersLeftOf(body.othersLeft),
+    othersLoading: false,
+    othersError: null,
+  };
+}
+
+/**
+ * きまぐれの口の成功の応答を、おすすめの状態にする（F11 US5。contracts/http.md の 3）。形が違えば null。
+ * きまぐれは質問に答えていないので、反応はいつも null（応答に入っていても出さない）
+ */
+export function ojiPickStateFrom(body: unknown, previous: QuestionState): RecommendedState | null {
+  if (!isRecord(body) || body.ok !== true || body.kind !== "recommended") return null;
+  return recommendedStateFrom(body, previous.consultationId, null);
 }
 
 /**
@@ -296,6 +312,20 @@ function useOjiConsultation(open: boolean, random: () => number) {
     setState(next ?? ojiFailureState(result));
   }, [random]);
 
+  /** 「おぢのきまぐれ」（F11 US5。1問目から、質問を飛ばして1店をすすめてもらう。回数に数えない） */
+  const pick = useCallback(async (previous: QuestionState) => {
+    if (sending.current) return;
+    const { generation } = session.current;
+    sending.current = true;
+    setMoveFocus(true);
+    setState(ojiLoadingState("pick", random));
+    const result = await postJson("/oji/pick", { consultationId: previous.consultationId });
+    if (session.current.generation !== generation) return;
+    sending.current = false;
+    const next = result.kind === "response" && result.status === 200 ? ojiPickStateFrom(result.body, previous) : null;
+    setState(next ?? ojiFailureState(result));
+  }, [random]);
+
   /** 「もう一度相談する」（FR-013。新しい requestId で始め直す。回数に数える） */
   const retry = useCallback(() => {
     if (sending.current) return;
@@ -303,7 +333,7 @@ function useOjiConsultation(open: boolean, random: () => number) {
     void start();
   }, [start]);
 
-  return { state, answer, retry, moveFocus };
+  return { state, answer, pick, retry, moveFocus };
 }
 
 /**
@@ -323,7 +353,7 @@ export function OjiSheet({
   random?: () => number;
 }) {
   const t = useT();
-  const { state, answer, retry, moveFocus } = useOjiConsultation(open, random);
+  const { state, answer, pick, retry, moveFocus } = useOjiConsultation(open, random);
   const loading = state.kind === "loading";
 
   return (
@@ -345,7 +375,14 @@ export function OjiSheet({
           </div>
         )}
         {state.kind === "question" && (
-          <OjiQuestionView state={state} t={t} disabled={loading} autoFocus={moveFocus} onChoose={(choice) => void answer(state, choice)} />
+          <OjiQuestionView
+            state={state}
+            t={t}
+            disabled={loading}
+            autoFocus={moveFocus}
+            onChoose={(choice) => void answer(state, choice)}
+            onPick={() => void pick(state)}
+          />
         )}
         {state.kind === "recommended" && (
           <OjiRecommendedView state={state} t={t} autoFocus={moveFocus} onShowDetail={onClose} onRetry={retry} retryDisabled={loading} />
@@ -362,7 +399,7 @@ export function OjiSheet({
  * 考え中の状態（F11 US4。research.md R-14、FR-017）。考え中に入るたびに、待つ間の一言の束（辞書の oji.sheet.thinkingPhrases。日英で同じ数）から
  * 1つ選ぶ。random は 0 以上 1 未満を返す関数（ふだんは Math.random。テストでは固定する）。1 が返っても束の外には出さない
  */
-export function ojiLoadingState(step: "start" | "answer", random: () => number = Math.random): OjiSheetState {
+export function ojiLoadingState(step: "start" | "answer" | "pick", random: () => number = Math.random): OjiSheetState {
   const count = messages.ja.oji.sheet.thinkingPhrases.length;
   const phrase = Math.min(count - 1, Math.max(0, Math.floor(random() * count)));
   return { kind: "loading", step, phrase };
@@ -395,8 +432,9 @@ function OjiReactionBubble({ text }: { text: string }) {
 }
 
 /**
- * 質問（あいさつは1問目だけ、何問目か、前の質問と答え、反応〈2・3問目〉、質問、選択肢のボタン）。
- * autoFocus のときは、出たとき（と問が替わったとき）に「何問目か」と質問の文の囲み（tabIndex={-1}）へフォーカスを移す
+ * 質問（あいさつは1問目だけ、何問目か、前の質問と答え、反応〈2・3問目〉、質問、選択肢のボタン、1問目だけ「おぢのきまぐれ」）。
+ * autoFocus のときは、出たとき（と問が替わったとき）に「何問目か」と質問の文の囲み（tabIndex={-1}）へフォーカスを移す。
+ * 「おぢのきまぐれ」は、選択肢の欄（質問の囲みのすぐ後の欄）の外の後ろに、線で区切って副のボタンで置く（F11 US5。押すと onPick）
  */
 export function OjiQuestionView({
   state,
@@ -404,12 +442,15 @@ export function OjiQuestionView({
   disabled,
   autoFocus = false,
   onChoose,
+  onPick,
 }: {
   state: QuestionState;
   t: Messages;
   disabled: boolean;
   autoFocus?: boolean;
   onChoose: (choice: number) => void;
+  /** 「おぢのきまぐれ」を押したとき（F11 US5） */
+  onPick?: () => void;
 }) {
   const values = { n: state.turn, total: OJI_QUESTION_COUNT };
   const focusRef = useRef<HTMLDivElement>(null);
@@ -451,6 +492,14 @@ export function OjiQuestionView({
           </button>
         ))}
       </div>
+      {/* 「おぢのきまぐれ」（1問目だけ。選択肢の欄の外。F11 US5） */}
+      {state.turn === 1 && (
+        <div className="border-t pt-4">
+          <Button type="button" variant="outline" size="lg" className="h-11 px-4" disabled={disabled} onClick={onPick}>
+            {t.oji.pick.button}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -254,6 +254,9 @@ export const en = {
       label: "Ask Nishinari Oji",
     },
     omakaseChoice: "Up to Oji",
+    pick: {
+      button: "Oji's pick",
+    },
     sheet: {
       title: "Ask Nishinari Oji",
       close: "Close",

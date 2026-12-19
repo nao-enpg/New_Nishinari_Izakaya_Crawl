@@ -33,6 +33,8 @@ export const OJI_TEXTS: Record<
     /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈10。F11 の FR-021a で 20 から下げた〉を埋めたもの） */
     limitedUser: string;
     timeout: string;
+    /** 1問目の「おぢのきまぐれ」（F11 US5。oji.pick.button。2026-12-17 Nao 承認） */
+    pick: string;
   }
 > = {
   ja: {
@@ -57,6 +59,7 @@ export const OJI_TEXTS: Record<
     login: "ログイン",
     limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日10回までです。",
     timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
+    pick: "おぢのきまぐれ",
   },
   en: {
     button: "Ask Nishinari Oji",
@@ -80,6 +83,7 @@ export const OJI_TEXTS: Record<
     login: "Log in",
     limitedUser: "Oji's done for today. You can ask up to 10 times a day.",
     timeout: "Oji took too long to answer. Please ask again.",
+    pick: "Oji's pick",
   },
 };
 
@@ -98,6 +102,8 @@ export const OJI_STUB: Record<
     reasons: [string, string];
     /** 反応の一言（F11 US2。直前の答えが「反応を崩す」なら出ない） */
     reaction: string;
+    /** きまぐれの前置き（F11 US5。店は渡された店のうち番号の最も小さい1店、理由は reasons の1つ目） */
+    pickIntro: string;
   }
 > = {
   ja: {
@@ -110,6 +116,7 @@ export const OJI_STUB: Record<
     intro: "それなら、この2軒が、いいと思うヨ😎👍",
     reasons: ["立ち呑みで、サクッと、いけるヨ😃", "つまみが、うまいんダ🍺🍺"],
     reaction: "いいネ😎 わかったヨ🍺",
+    pickIntro: "今日は、おぢの、きまぐれで、ここにしたヨ😎",
   },
   en: {
     greeting: "Hey, it's Oji 😎🍺 Just had some doteyaki lol",
@@ -121,6 +128,7 @@ export const OJI_STUB: Record<
     intro: "Then these two should be good 😎👍",
     reasons: ["Quick standing bar, easy to drop in 😃", "The snacks are great 🍺"],
     reaction: "Nice 😎 Got it 🍺",
+    pickIntro: "Today it's Oji's whim: this one 😎",
   },
 };
 
@@ -266,7 +274,7 @@ export function countOjiRequests(page: Page): () => number {
 }
 
 /** 画面の中の fetch で、相談の口に JSON を送り、状態の番号と本文を返す（同じオリジン。CSRF の確かめを通る） */
-export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+export async function postOji(page: Page, path: "/oji/consultations" | "/oji/answers" | "/oji/pick", body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   return page.evaluate(
     async ({ path, body }) => {
       const response = await fetch(path, {

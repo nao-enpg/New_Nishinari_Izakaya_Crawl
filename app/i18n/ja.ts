@@ -286,6 +286,10 @@ export const ja = {
     },
     // おまかせの選択肢（F11。specs/011-oji-variety の research.md R-06、FR-004。2026-12-17 Nao 承認）。おまかせの問で、サーバーが選択肢の最後に足す
     omakaseChoice: "おぢにおまかせ",
+    // おぢのきまぐれ（F11 US5。specs/011-oji-variety の contracts/screens.md、research.md R-15、FR-019。2026-12-17 Nao 承認）。1問目の選択肢の下のボタン
+    pick: {
+      button: "おぢのきまぐれ",
+    },
     sheet: {
       title: "西成おぢに相談",
       close: "閉じる",
