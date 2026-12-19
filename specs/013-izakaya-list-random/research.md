@@ -12,10 +12,10 @@ E2E は、今は一覧が番号の順で出ることを前提にしたもの（`
 
 | 案 | 中身 | 良い点 | 弱い点 |
 | --- | --- | --- | --- |
-| **A（おすすめ）** | E2E のビルドだけ、種の無い URL で開いたときに決める種を決まった値にする（`wrangler.jsonc` の e2e の vars `LIST_SEED_FOR_TEST`。ほかの環境には置かない。置いてあっても e2e のとき以外は読まない）。混ぜる・URL に書く流れは本番と同じに通す。並びや URL に頼る E2E は、同じ混ぜる関数で期待の並びを作る形に直す | 本番と同じ流れ（種を決める → 混ぜる → URL に書く）を E2E で確かめられる | 今の E2E のうち、並びと一覧の URL に頼るものを直す手間がある |
+| **A（おすすめ）** | E2E のビルドだけ、種の無い URL で開いたときに決める種を決まった値にする（`wrangler.jsonc` の e2e の vars `LIST_SEED_FOR_TEST`。ほかの環境には置かない。置いてあっても `APP_ENV` が `e2e` のとき以外は読まない）。混ぜる・URL に書く流れは本番と同じに通す。並びや URL に頼る E2E は、同じ混ぜる関数で期待の並びを作る形に直す。F13 の E2E は、決まった種と違う種（例: `random=777`）の URL から始め、移った先の URL と各リンク・フォームの `random` の値をはっきり確かめる（決まった種のままでは、種の引き継ぎが漏れても同じ並びになり、見逃すため） | 本番と同じ流れ（種を決める → 混ぜる → URL に書く）を E2E で確かめられる | 今の E2E のうち、並びと一覧の URL に頼るものを直す手間がある |
 | B | E2E のビルドでは、種が無いときは混ぜない（今の順）。F13 の E2E だけ、種の付いた URL で確かめる | 今の E2E を直さずに済む | 種が無いときの流れ（決める・URL に書く）を E2E で通さない。単体テストと staging だけになる |
 
-本番の値に頼らないよう、A でも「決まった値を使うのは `CLOUDFLARE_ENV=e2e` のビルドだけ」をビルドの出力の検査（`scripts/check-build-artifacts.ts`）で確かめる。
+A でも「決まった値を使うのは e2e だけ」を2つで確かめる: `APP_ENV` が local・staging・production のときに決まった種を使わない単体テスト（`test/e2e-route-guard.test.ts` と同じ形）と、ビルドの出力の検査（`scripts/check-build-artifacts.ts`。本番のビルドに値が無く、`--expect-present` で E2E のビルドにはある〈検査が素通りしていないこと〉）。決まった種は、F8 と近い10件の E2E の前提（足した10件に詳細へ移る店がある、最初の10件の外に座標のある店がある）が成り立つ値を選び、その前提を確かめるテストを置く。
 
 ### S-02 混ぜる前の並び（FR-001）
 
@@ -40,15 +40,17 @@ Fisher–Yates の混ぜ方を、種から決まる乱数（F11 の `app/lib/oji
 
 ### R-03 URL への書き込み（FR-002、Clarifications の Q1）
 
-URL の種（`parseRandom`）が loader の `seed` と違うとき（無い・形に合わない）、画面が動き出した後（`useEffect`）に、`navigate({ pathname, search: withRandom(search, seed), hash }, { replace: true, preventScrollReset: true, state: location.state, defaultShouldRevalidate: false })` で今の URL を置き換える（F8 の「次の10件を表示」と同じやり方。loader を呼ばない。履歴は増えない）。`shouldRevalidate` は変えない（`defaultShouldRevalidate: false` で root と一覧の loader を呼ばない）。
+URL の種（`parseRandom`）が loader の `seed` と違うとき（無い・形に合わない）、画面が動き出した後（`useEffect`。依存は `[seed, location.search]`。一覧にいるまま下のナビで開き直したとき〈部品は作り直されず、loader の値だけが新しい種に替わる〉も書き込む）に、`navigate({ pathname, search: withRandom(search, seed), hash }, { replace: true, preventScrollReset: true, state: location.state, defaultShouldRevalidate: false })` で今の URL を置き換える（F8 の「次の10件を表示」と同じやり方。loader を呼ばない。履歴は増えない）。書き込みが終わる前に「次の10件を表示」を押しても種が落ちないよう、押したときの `navigate` も `withRandom(location.search, seed)` を元にする。`shouldRevalidate` は変えない（`defaultShouldRevalidate: false` で root と一覧の loader を呼ばない）。
 
 ### R-04 リンクとフォームに種を付ける（FR-003〜FR-006）
 
 - `withRandom(search, seed)` / `withoutRandom(search)`: `shown` と同じく、今のクエリの文字と順を保って `random` だけを置き換える・除く（F8 の `withShown`・`withoutShown` に倣う）。
+- 種は1つだけ: リンクに付ける種は、いつも loader の `seed`（URL から読んだ値ではない）。`IzakayaQuery` には足さず、`izakayasHref(query, locale, seed)` の別の引数で渡す（URL の値を渡すと、JavaScript が無いときに種の無いリンクが残り、描画の食い違いも起きるため）。「0件の印」（`search.none`）で早く返る道でも `seed` を返す。
 - 一覧の中: 「次の10件を表示」の href は `withRandom(location.search, seed)` を元に作る。検索・タグ・解除の href（`izakayasHref`）に種を足す（`shown` は今のとおり付けない）。店名検索のフォームに `<input type="hidden" name="random">` を足す。
 - 言語の切り替え（`LocaleSwitcher`）: 今の URL を元に作るので、URL に種が書き込まれた後は種が残る。サーバーの描画（JavaScript が無いとき）でも付くよう、一覧の経路の loader の値（`useRouteLoaderData("routes/izakayas")`）に `seed` があり、今の URL に有効な種が無ければ、`withRandom` で足す。
-- 一覧の外から一覧へのリンク（ヘッダー・下のナビ・トップのカード・旅程表の「居酒屋を追加」・失敗のときの戻り先）は今のまま（種を付けない）。
-- 近い10件の「条件の変更」の見方（`latest.current.path`）と F8 の「頼んだ件数」の比べ方（`withoutShown`）は、`random` も除いた形で比べる（URL への書き込みを条件の変更とみなさない）。
+- 一覧の外から一覧へのリンク（下のナビ・トップのカード・旅程表の「居酒屋を追加」・失敗のときの戻り先）は今のまま（種を付けない）。
+- 近い10件の「条件の変更」の見方（`latest.current.path`）と F8 の「頼んだ件数」の比べ方（`withoutShown`）は、`withoutShown(withRandom(search, seed))` で比べる（種の無い URL への書き込みは同じとみなし、下のナビで開き直して種が変わったときは条件の変更とみなす）。
+- ログインの戻り先（`return_to`）は今の URL から作るので、書き込みの後は種が入る（ログインの後も同じ並び。spec の Edge Cases）。
 
 ### R-05 canonical・og:url と計測（FR-008・FR-009）
 
@@ -57,13 +59,21 @@ URL の種（`parseRandom`）が loader の `seed` と違うとき（無い・�
 
 ### R-06 近い10件（FR-007）
 
-`selectNearest` は、距離が同じ店を、渡した配列の順で並べる。混ぜた並びを渡すと、距離が同じ店の選ばれ方が種で変わるので、距離が同じときは店の番号の順にする（`index` でなく `id` で比べる）。地図のピンは店の組だけで決まるので、そのまま。
+`selectNearest` は、距離が同じ店を、渡した配列の順で並べる。混ぜた並びを渡すと、距離が同じ店の選ばれ方が種で変わるので、距離が同じときは店の番号の順にする（`index` でなく `id` で比べる）。地図のピンは、置く順（重なったピンの上下）が種で変わらないよう、店の番号の順に並べてから作る。
 
 ### R-07 テストの作り（FR-010、憲法 VI）
 
-- 単体テスト（Vitest）: `parseRandom`・`withRandom`・`withoutRandom`・`izakayasHref` の種、混ぜ方（同じ種で同じ並び、組が変わらない、種を変えて先頭の回数がおおよそそろう）、loader（種の有無で `seed` と並び）、canonical・og:url、計測、`selectNearest` の同じ距離。
-- E2E（Playwright。S-01 の A）: 種の書き込み（履歴が増えない）、同じ種で同じ並び、JavaScript を止めて「次の10件」を押しても重なりと抜けが無い、言語の切り替え・戻る・読み直しで同じ並び、検索とタグで種が残る、ヘッダーから開き直すと種が変わる。既にある一覧の E2E と撮影は、決まった種での並びに合わせて直す。
+- 単体テスト（Vitest）: `parseRandom`・`withRandom`・`withoutRandom`・`izakayasHref` の種、混ぜ方（同じ種で同じ並び、組が変わらない、25店を4000回混ぜて 25×25 のどの位置の回数も期待の 0.6〜1.4 倍。種が決まっているので結果はぶれない。先頭だけでなく全部の位置を見るので、素朴な混ぜ方の偏りも捕まえる）、loader（種の有無で `seed` と並び。乱数を差し込んで、種の無い要求2回で違う種）、canonical・og:url、計測、`selectNearest` の同じ距離、地図のピンの順。今の並び・型に頼る単体テストと結合テスト（`test/db/izakaya-list.test.ts` の表示順、`test/nearby.test.ts` の同じ距離、`test/izakayas-route.test.ts` の返す値、`test/izakaya-search.test.ts`・`test/izakayas-page.test.tsx`・`test/locale-link.test.tsx` の href）は、先に書き直す。
+- E2E（Playwright。S-01 の A）: 決まった種と違う種の URL から始め、種の書き込み（履歴が増えない）、同じ種で同じ並び、JavaScript を止めて「次の10件」を押しても重なりと抜けが無い（移った先の URL の `random` も見る）、言語の切り替え・戻る・読み直しで同じ並び、検索とタグで種が残る（href とフォームの hidden の値も見る）。下のナビとトップのカードの href に `random` が無いこと（開き直すと種が変わることは、単体テストで確かめる）。既にある一覧の E2E と撮影は、決まった種での並びに合わせて直す。`goto` の直後に URL を見るときは、書き込みを待つ helper（`e2e/helpers/` に足す）を使う。
 
 ### R-08 Free プランと費用
 
 D1 の文の数は変わらない（`ORDER BY` を替えるだけ）。混ぜる処理は小さい。URL の書き込みはサーバーに要求しない。Google の写真の部品の数は F8 のまま（最初は10件）。費用は増えない。
+
+## 独立したレビューで直したこと（2026-12-19。Opus のサブエージェント。高 1・中 5・低 10）
+
+全部を反映した。
+
+- 高1: 決まった種のままでは種の引き継ぎの漏れを E2E で見逃す → F13 の E2E は別の種から始め、URL・href・hidden の `random` を確かめる（S-01、R-07、T021）。
+- 中: 開き直すと種が変わることの確かめ（単体テストに移し、SC-001 を測れる形に）／書き込みの effect の依存と、書き込み前の「次の10件」（R-03）／種を `IzakayaQuery` に入れず loader の `seed` だけにする（R-04）／書き直す今のテスト（T005・T005a・T010・T016）／今の E2E の直しの対象と helper と種の選び方（T022）。
+- 低: `return_to` に種が入る（Edge Cases）／失敗のときの戻り先で種が消える（Edge Cases）／e2e 以外で決まった種を使わない確かめ（S-01、T010、T023、CHK010）／偏りのテストを全部の位置に（R-07、T002）／「ヘッダー」を「下のナビ」に／FR-001 の言い方／地図のピンの順（FR-007、R-06）／HTML のキャッシュ（Assumptions、T025）／比べ方（R-04）／F8 の頃の URL（Edge Cases）。

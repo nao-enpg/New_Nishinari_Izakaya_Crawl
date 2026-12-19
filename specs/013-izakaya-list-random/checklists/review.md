@@ -42,7 +42,7 @@
 
 - [ ] CHK009 `random` を許可したパラメータとして形を決めて読み、種がログ・計測・canonical に余計に残らないことが書かれているか？ [Security, Spec §FR-002・FR-008・FR-009]
   - 根拠: plan の Constitution Check の III、research.md の R-02・R-05。
-- [ ] CHK010 E2E だけの決まった種が本番のビルドに入らないことと、その確かめ方が書かれているか？ [Security, research.md §S-01]
+- [ ] CHK010 E2E だけの決まった種が、e2e 以外（手元・staging・本番）で使われないことと、その確かめ方が書かれているか？ [Security, research.md §S-01]
   - 根拠: research.md の S-01。
 - [ ] CHK011 一覧の CPU と D1 の文の数が増えないこと、確かめはマージの後に staging で行うことが書かれているか？ [Assumption, Spec §Assumptions]
   - 根拠: research.md の R-08、quickstart の 3。
