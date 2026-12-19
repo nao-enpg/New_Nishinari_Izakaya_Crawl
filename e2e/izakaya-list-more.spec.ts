@@ -11,11 +11,14 @@
 // 出している件数によらず全店（押しても立て直さない）、近い10件は全店から選び、「戻る」で shown の件数に戻る。
 // - 現在地は合成の座標（NEARBY_POSITION）。Playwright の context.setGeolocation で渡す（F4 の e2e/nearby.spec.ts と同じ形）
 // - US4（計測と canonical）の確かめは e2e/head-and-analytics.spec.ts にある（tasks.md T018）
+// F13（specs/013-izakaya-list-random の tasks.md T022）: 一覧の並びは、E2E のビルドの決まった種（e2e/helpers/list-seed.ts の E2E_LIST_SEED）で混ぜた並び。
+// 期待の並びは seededShuffle で作る。種の無い URL で開くと、動き出した後に URL の末尾へ &random=<種> が書き込まれるので、URL はその形で比べる
 import type { Browser, BrowserContext, Page, Request } from "@playwright/test";
 
 import { selectNearest } from "../app/lib/nearby.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { E2E_LIST_SEED, expectedSeedOf, LISTED_IDS_SEEDED, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<
@@ -59,10 +62,8 @@ const PLAN_TEXTS = { selectPlan: "旅程表を選択", add: "追加", added: "�
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
 const DATASET = SYNTHETIC_SEED_DATASET;
-/** 載せている店（表示順。合成データでは sort_order が番号の順なので、番号の小さい順） */
-const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
-  .map((e) => e.izakayaId)
-  .sort((a, b) => a - b);
+/** 載せている店（一覧の並び。F13: 決まった種で混ぜた並び） */
+const LISTED_IDS: number[] = [...LISTED_IDS_SEEDED];
 const TOTAL = LISTED_IDS.length;
 const FIRST_10 = LISTED_IDS.slice(0, 10);
 const FIRST_20 = LISTED_IDS.slice(0, 20);
@@ -76,7 +77,12 @@ const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === t
 
 /** タグで絞った一覧（10 件以下）の確かめに使うタグ（合成データでは 5 店） */
 const TAG_A = 1;
-const idsWithTagA = LISTED_IDS.filter((id) => tagIdsOf(id).includes(TAG_A));
+/** タグで絞った一覧の並び（絞った店の組を、決まった種で混ぜた並び。F13） */
+const idsWithTagA = seededOrder(LISTED_IDS.filter((id) => tagIdsOf(id).includes(TAG_A)));
+/** 種の書き込みの後の、言語だけの一覧のクエリ（F13） */
+const SEEDED = (locale: Locale) => `?locale=${locale}&random=${E2E_LIST_SEED}`;
+/** 種の書き込みの後に「次の10件を表示」を押した URL のクエリ（shown は種の後ろ。F13） */
+const SEEDED_SHOWN = (shown: number, locale: Locale = "ja") => `${SEEDED(locale)}&shown=${shown}`;
 
 // ---- 画面の部品 --------------------------------------------------------------------------------
 
@@ -97,10 +103,11 @@ async function expectCards(page: Page, ids: number[]): Promise<void> {
   await expect(cardHeadings(page)).toHaveText(ids.map(nameOf));
 }
 
-/** 一覧を開き、画面が動き出すのを待つ */
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openList(page: Page, path = "/izakayas?locale=ja"): Promise<void> {
   await open(page, path);
   await waitForHydration(page);
+  await waitForSeedWritten(page, expectedSeedOf(path));
 }
 
 /** .data の要求（画面のデータの要求。一覧と root の loader の呼び直し、お気に入りの送信）を「方法 パス」で記録する。reset() で記録を空にする */
@@ -159,11 +166,12 @@ async function loginAsNewUser(page: Page, testInfo: Parameters<typeof uniqueGoog
 // ---- 前提 ---------------------------------------------------------------------------------------
 
 test.describe("合成データの前提（data-model.md の 6）", () => {
-  test("載せている店は 25 店。最初の10件は 1・2・4・5・6・9〜13、次の10件は 14〜23、残りの5件は 24〜28", () => {
+  test("載せている店は 25 店。決まった種の並びの最初の10件・次の10件・残りの5件は、重なりも抜けも無い", () => {
     expect(TOTAL).toBe(25);
-    expect(FIRST_10).toEqual([1, 2, 4, 5, 6, 9, 10, 11, 12, 13]);
-    expect(NEXT_10).toEqual([14, 15, 16, 17, 18, 19, 20, 21, 22, 23]);
-    expect(LAST).toEqual([24, 25, 26, 27, 28]);
+    expect(FIRST_10).toHaveLength(10);
+    expect(NEXT_10).toHaveLength(10);
+    expect(LAST).toHaveLength(5);
+    expect(new Set([...FIRST_10, ...NEXT_10, ...LAST]).size).toBe(TOTAL);
     // タグで絞った一覧は 10 件以下（ボタンも件数の文も出ない形の確かめに使う）
     expect(idsWithTagA.length).toBeGreaterThan(0);
     expect(idsWithTagA.length).toBeLessThanOrEqual(10);
@@ -182,7 +190,7 @@ test.describe("開いたとき（US1 の 1・5・6）", () => {
     const button = moreButton(page, TEXTS.ja.showMore);
     await expect(button).toBeVisible();
     // ボタンはふつうの <a>。href は shown を 10 増やし、足す最初の店の # を付けたもの（JavaScript が無いとき用）
-    await expect(button).toHaveAttribute("href", `/izakayas?locale=ja&shown=20#izakaya-${NEXT_10[0]}`);
+    await expect(button).toHaveAttribute("href", `/izakayas${SEEDED_SHOWN(20)}#izakaya-${NEXT_10[0]}`);
     // 件数の文とボタンは、最後のカードより後（文書の順）
     const afterLastCard = await button.evaluate((element) => {
       const cards = document.querySelectorAll("main article");
@@ -210,7 +218,7 @@ test.describe("開いたとき（US1 の 1・5・6）", () => {
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.en.shownCount(20, TOTAL));
     await expect(moreButton(page, TEXTS.en.showRemaining(LAST.length))).toBeVisible();
-    expect(new URL(page.url()).search).toBe("?locale=en&shown=20");
+    expect(new URL(page.url()).search).toBe(SEEDED_SHOWN(20, "en"));
   });
 
   test("10 件以下の一覧（タグで絞った一覧）では、ボタンも件数の文も出ない", async ({ page }) => {
@@ -229,7 +237,7 @@ test.describe("開いたとき（US1 の 1・5・6）", () => {
     await expect(anyMoreButton(page)).toHaveCount(0);
   });
 
-  test("shown=abc は10件、shown=200 は全店でボタンが無い。どちらも 200 で、URL は変わらない（FR-005）", async ({ page }) => {
+  test("shown=abc は10件、shown=200 は全店でボタンが無い。どちらも 200 で、URL は種が足されるだけ（FR-005）", async ({ page }) => {
     for (const [value, ids] of [
       ["abc", FIRST_10],
       ["200", LISTED_IDS],
@@ -238,9 +246,11 @@ test.describe("開いたとき（US1 の 1・5・6）", () => {
       const response = await open(page, path);
       expect(response?.status()).toBe(200);
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await expectCards(page, [...ids]);
       const url = new URL(page.url());
-      expect(url.pathname + url.search).toBe(path);
+      // shown はそのまま。末尾に種が書き込まれる（F13）
+      expect(url.pathname + url.search).toBe(`${path}&random=${E2E_LIST_SEED}`);
       if (value === "200") {
         await expect(anyMoreButton(page)).toHaveCount(0);
         await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(TOTAL, TOTAL));
@@ -278,12 +288,12 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
 
     await button.click();
     await expectCards(page, FIRST_20);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20" && url.hash === "");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20) && url.hash === "");
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
     await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toBeVisible();
     await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toHaveAttribute(
       "href",
-      `/izakayas?locale=ja&shown=30#izakaya-${LAST[0]}`,
+      `/izakayas${SEEDED_SHOWN(30)}#izakaya-${LAST[0]}`,
     );
     await page.waitForLoadState("networkidle");
     expect(recorded.requests).toEqual([]);
@@ -305,7 +315,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     expect(new Set(placesAfter).size).toBe(placesAfter.length);
   });
 
-  test("押した後のフォーカスは、足した最初のカード（番号 14）の見出しのリンク。件数の文は role=status。最後に押すとボタンが消え、フォーカスは番号 24 の見出しのリンク", async ({ page }) => {
+  test("押した後のフォーカスは、足した最初のカード（並びの11件目）の見出しのリンク。件数の文は role=status。最後に押すとボタンが消え、フォーカスは21件目の見出しのリンク", async ({ page }) => {
     await openList(page);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(10, TOTAL));
 
@@ -320,7 +330,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await expect(anyMoreButton(page)).toHaveCount(0);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(TOTAL, TOTAL));
     await expect(headingLinkOf(page, LAST[0]!)).toBeFocused();
-    expect(new URL(page.url()).search).toBe("?locale=ja&shown=30");
+    expect(new URL(page.url()).search).toBe(SEEDED_SHOWN(30));
     // フォーカスが body に落ちていない
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("A");
   });
@@ -336,7 +346,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
       (element as HTMLAnchorElement).click();
     });
     await expectCards(page, LISTED_IDS);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=30" && url.hash === "");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(30) && url.hash === "");
     await expect(anyMoreButton(page)).toHaveCount(0);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(TOTAL, TOTAL));
     // フォーカスは最後の押下で足した最初の店の見出しのリンク
@@ -353,7 +363,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await expectCards(page, FIRST_20);
     await moreButton(page, TEXTS.ja.showRemaining(LAST.length)).click();
     await expectCards(page, LISTED_IDS);
-    expect(new URL(page.url()).search).toBe("?locale=ja&shown=30");
+    expect(new URL(page.url()).search).toBe(SEEDED_SHOWN(30));
   });
 
   test("キーボード（Tab でボタンに移り Enter）でも押せる", async ({ page }) => {
@@ -369,7 +379,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await page.keyboard.press("Enter");
     await expectCards(page, FIRST_20);
     await expect(headingLinkOf(page, NEXT_10[0]!)).toBeFocused();
-    expect(new URL(page.url()).search).toBe("?locale=ja&shown=20");
+    expect(new URL(page.url()).search).toBe(SEEDED_SHOWN(20));
   });
 
   test("Ctrl（macOS は ⌘）を押しながら押すと、新しいページで shown=20 と # 付きの URL が開き、元のページは変わらない。Shift と中ボタンの押下も止めない", async ({ page, context }) => {
@@ -380,7 +390,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     const [opened] = await Promise.all([context.waitForEvent("page"), button.click({ modifiers: ["ControlOrMeta"] })]);
     await opened.waitForLoadState();
     const openedUrl = new URL(opened.url());
-    expect(openedUrl.pathname + openedUrl.search).toBe("/izakayas?locale=ja&shown=20");
+    expect(openedUrl.pathname + openedUrl.search).toBe(`/izakayas${SEEDED_SHOWN(20)}`);
     expect(openedUrl.hash).toBe(`#izakaya-${NEXT_10[0]}`);
     await expect(cardHeadings(opened)).toHaveCount(20);
     await opened.close();
@@ -403,10 +413,11 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(10, TOTAL));
   });
 
-  test("言語の指定の無い /izakayas で開いて押しても、URL は /izakayas?shown=20 で、.data の要求が無い", async ({ page }) => {
+  test("言語の指定の無い /izakayas で開いて押しても、URL は /izakayas?random=<種>&shown=20 で、.data の要求が無い", async ({ page }) => {
     const recorded = recordDataRequests(page);
     await page.goto("/izakayas");
     await waitForHydration(page);
+    await waitForSeedWritten(page);
     await expectCards(page, FIRST_10);
     await page.waitForLoadState("networkidle");
     recorded.reset();
@@ -414,7 +425,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
     await moreButton(page, TEXTS.ja.showMore).click();
     await expectCards(page, FIRST_20);
     const url = new URL(page.url());
-    expect(url.pathname + url.search + url.hash).toBe("/izakayas?shown=20");
+    expect(url.pathname + url.search + url.hash).toBe(`/izakayas?random=${E2E_LIST_SEED}&shown=20`);
     await page.waitForLoadState("networkidle");
     expect(recorded.requests).toEqual([]);
   });
@@ -423,7 +434,7 @@ test.describe("「次の10件を表示」を押す（US1 の 2〜4、FR-003・FR
 // ---- ログイン中（ハートと旅程表の「追加」） -------------------------------------------------------
 
 test.describe("ログイン中（FR-003 のハート、FR-014・C-024 の「追加」）", () => {
-  test("ハートの最後の応答は、押しても残る。足したカード（番号 14）のハートも F4 のとおり動く", async ({ page }, testInfo) => {
+  test("ハートの最後の応答は、押しても残る。足したカード（並びの11件目）のハートも F4 のとおり動く", async ({ page }, testInfo) => {
     await loginAsNewUser(page, testInfo);
     const recorded = recordDataRequests(page);
     await openList(page);
@@ -456,7 +467,7 @@ test.describe("ログイン中（FR-003 のハート、FR-014・C-024 の「追�
     await expect(heartOf(page, added)).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("旅程表のある人は、足したカード（番号 14）の「追加」で旅程表に足せる（プルダウンは一覧の上に1つのまま）", async ({ page }, testInfo) => {
+  test("旅程表のある人は、足したカード（並びの11件目）の「追加」で旅程表に足せる（プルダウンは一覧の上に1つのまま）", async ({ page }, testInfo) => {
     await loginAsNewUser(page, testInfo);
     const planName = `合成の段階表示の旅程表 ${uniqueGoogleSub(testInfo).slice(-10)}`;
     await open(page, "/plans/new", { locale: "ja" });
@@ -524,8 +535,8 @@ const LIST_TEXTS = {
   showMap: "Googleマップを表示",
 };
 
-/** 詳細へ移って「戻る」の確かめに使う店（次の10件の中の1つ。合成データでは番号 20） */
-const BACK_TARGET = 20;
+/** 詳細へ移って「戻る」の確かめに使う店（次の10件の中の7つ目。並びの17件目で、スマホの幅では画面の下の外にある。F13: 決まった種の並びから決める） */
+const BACK_TARGET = NEXT_10[6]!;
 /** 載せている店のすべての店名に含まれる語（合成データの店名の頭の語。店名の検索で全店に当てる） */
 const COMMON_WORD = nameOf(LISTED_IDS[0]!).split(" ")[0]!;
 /** スクロールの位置の誤差（写真の部品の高さの差。research.md R-04） */
@@ -566,11 +577,11 @@ test.describe("US2 の前提", () => {
 test.describe("詳細から「戻る」「進む」: スマホ（390×844。US2 の 1、FR-007、SC-003、research.md R-04）", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("押して20件にし、番号 20 のカードまでスクロールして詳細へ移り、「戻る」で20件とスクロールの位置が戻る。「進む」から、もう一度「戻る」でも20件", async ({ page }) => {
+  test("押して20件にし、並びの17件目のカードまでスクロールして詳細へ移り、「戻る」で20件とスクロールの位置が戻る。「進む」から、もう一度「戻る」でも20件", async ({ page }) => {
     await openList(page);
     await moreButton(page, TEXTS.ja.showMore).click();
     await expectCards(page, FIRST_20);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
 
     const link = headingLinkOf(page, BACK_TARGET);
     await link.scrollIntoViewIfNeeded();
@@ -587,7 +598,7 @@ test.describe("詳細から「戻る」「進む」: スマホ（390×844。US2 
 
     // 「戻る」: 押した後の件数（shown=20）で戻る。押した移動は履歴を置き換えたので、10件の項目には戻らない
     await page.goBack();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20));
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(SCROLL_TOLERANCE);
@@ -596,7 +607,7 @@ test.describe("詳細から「戻る」「進む」: スマホ（390×844。US2 
     await page.goForward();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(nameOf(BACK_TARGET));
     await page.goBack();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20));
     await expectCards(page, FIRST_20);
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(SCROLL_TOLERANCE);
   });
@@ -610,13 +621,13 @@ test.describe("読み直し（US2 の 2、FR-007、SC-003）", () => {
 
     await page.reload();
     await waitForHydration(page);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
     await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toBeVisible();
 
-    // 最初の描画で、その件数のカードがそろっている（FR-007）
-    const response = await request.get("/izakayas?locale=ja&shown=20");
+    // 最初の描画で、その件数のカードがそろっている（FR-007。URL の種のとおりの並び）
+    const response = await request.get(`/izakayas${SEEDED_SHOWN(20)}`);
     expect(response.status()).toBe(200);
     const html = await response.text();
     expect(html.match(/<article\b/g) ?? []).toHaveLength(20);
@@ -645,7 +656,8 @@ test.describe("条件を変えると shown が外れ、新しい条件の先頭1
     await expectCards(page, FIRST_20);
     await openDisclosure(page, "name-search");
     const clear = main(page).getByRole("link", { name: LIST_TEXTS.clearSearch, exact: true });
-    await expect(clear).toHaveAttribute("href", "/izakayas?locale=ja");
+    // 種を引き継ぐ（F13。random は locale の前）
+    await expect(clear).toHaveAttribute("href", `/izakayas?random=${E2E_LIST_SEED}&locale=ja`);
     await clear.click();
     await expectNoShown(page);
     await expect(page).toHaveURL((url) => !url.searchParams.has("q[name_cont]"));
@@ -668,7 +680,7 @@ test.describe("条件を変えると shown が外れ、新しい条件の先頭1
     await openList(page, `/izakayas?locale=ja&q%5Btags_id_all%5D%5B%5D=${TAG_A}&shown=20`);
     await expectCards(page, idsWithTagA);
     const clear = main(page).getByRole("link", { name: LIST_TEXTS.clearNarrowDown, exact: true });
-    await expect(clear).toHaveAttribute("href", "/izakayas?locale=ja");
+    await expect(clear).toHaveAttribute("href", `/izakayas?random=${E2E_LIST_SEED}&locale=ja`);
     await clear.click();
     await expectNoShown(page);
     await expect(page).toHaveURL((url) => !url.searchParams.has("q[tags_id_all][]"));
@@ -692,9 +704,9 @@ test.describe("JP / EN で shown が残る（US2 の 4、FR-008、research.md R-
     expect(await page.evaluate(() => Boolean((window as unknown as { google?: { maps?: unknown } }).google?.maps))).toBe(false);
 
     const banner = page.getByRole("banner");
-    await expect(banner.getByRole("link", { name: "EN", exact: true })).toHaveAttribute("href", "/izakayas?locale=en&shown=20");
+    await expect(banner.getByRole("link", { name: "EN", exact: true })).toHaveAttribute("href", `/izakayas${SEEDED_SHOWN(20, "en")}`);
     await banner.getByRole("link", { name: "EN", exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=en&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.en.shownCount(20, TOTAL));
@@ -702,7 +714,7 @@ test.describe("JP / EN で shown が残る（US2 の 4、FR-008、research.md R-
     expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
 
     await banner.getByRole("link", { name: "JP", exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20));
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
     await expectCards(page, FIRST_20);
     expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);
@@ -721,7 +733,7 @@ test.describe("JP / EN で shown が残る（US2 の 4、FR-008、research.md R-
     await page.getByRole("banner").getByRole("link", { name: "EN", exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get("locale") === "en");
     await waitForHydration(page);
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=en&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     // 文書の読み込み直し（F4 の research.md R-07）なので、印は消える
     expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBeUndefined();
@@ -731,7 +743,7 @@ test.describe("JP / EN で shown が残る（US2 の 4、FR-008、research.md R-
 });
 
 test.describe("JavaScript を止めた一覧（US2 の 5、FR-004、contracts/screens.md の「押したとき（JavaScript なし）」）", () => {
-  test("「次の10件を表示」はふつうのリンクとして、shown=20#izakaya-14 に移り（履歴が1つ増える）、番号 14 のカードの見出しが、貼り付くヘッダーに隠れずに画面に入る", async ({ browser, baseURL }) => {
+  test("「次の10件を表示」はふつうのリンクとして、random=<種>&shown=20#izakaya-<11件目> に移り（履歴が1つ増える）、11件目のカードの見出しが、貼り付くヘッダーに隠れずに画面に入る", async ({ browser, baseURL }) => {
     const context = await newContext(browser, baseURL!, false);
     const page = await context.newPage();
     try {
@@ -739,10 +751,11 @@ test.describe("JavaScript を止めた一覧（US2 の 5、FR-004、contracts/sc
       expect(response?.status()).toBe(200);
       await expectCards(page, FIRST_10);
       const button = moreButton(page, TEXTS.ja.showMore);
-      await expect(button).toHaveAttribute("href", `/izakayas?locale=ja&shown=20#izakaya-${NEXT_10[0]}`);
+      // JavaScript が無くても、サーバーが決めた種がリンクに付く（F13 の FR-002）
+      await expect(button).toHaveAttribute("href", `/izakayas${SEEDED_SHOWN(20)}#izakaya-${NEXT_10[0]}`);
 
       await button.click();
-      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20" && url.hash === `#izakaya-${NEXT_10[0]}`);
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20) && url.hash === `#izakaya-${NEXT_10[0]}`);
       await page.waitForLoadState("load");
       await expectCards(page, FIRST_20);
       await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
@@ -759,7 +772,7 @@ test.describe("JavaScript を止めた一覧（US2 の 5、FR-004、contracts/sc
         })
         .toBe(true);
 
-      // ふつうのリンクなので、履歴が1つ増えている（「戻る」で10件の一覧）
+      // ふつうのリンクなので、履歴が1つ増えている（「戻る」で10件の一覧。JavaScript が無いので種は書き込まれない）
       await page.goBack();
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja" && url.hash === "");
       await expectCards(page, FIRST_10);
@@ -800,7 +813,7 @@ const expectedMarkers = (ids: number[]) =>
     .map((id) => ({ title: nameOf(id), ...locationOf(id) }))
     .sort((a, b) => a.title.localeCompare(b.title));
 
-/** 全店のピン（座標のある載せている店）のうち、最初の10件のカードに無い店（合成データでは 14〜18） */
+/** 全店のピン（座標のある載せている店）のうち、最初の10件のカードに無い店（決まった種の並びから決める） */
 const PINS_OUTSIDE_FIRST_10 = markerIds(LISTED_IDS).filter((id) => !FIRST_10.includes(id));
 /** 全店から選んだ近い10件 */
 const NEAREST_ALL = nearestIds(LISTED_IDS);
@@ -857,9 +870,9 @@ function pinMarks(page: Page): Promise<{ marked: number; total: number; map: num
 }
 
 test.describe("US3 の前提（data-model.md の 6）", () => {
-  test("座標のある載せている店は 1・2・4・9〜18。最初の10件のカードに無いピンがあり（14〜18）、全店から選んだ近い10件にも最初の10件の外の店が入る", () => {
-    expect(markerIds(LISTED_IDS)).toEqual([1, 2, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
-    expect(PINS_OUTSIDE_FIRST_10).toEqual([14, 15, 16, 17, 18]);
+  test("座標のある載せている店は 13 店。最初の10件のカードに無いピンがあり、全店から選んだ近い10件にも最初の10件の外の店が入る", () => {
+    expect(markerIds(LISTED_IDS)).toHaveLength(13);
+    expect(PINS_OUTSIDE_FIRST_10.length).toBeGreaterThan(0);
     expect(NEAREST_ALL).toHaveLength(10);
     const outside = NEAREST_ALL.filter((id) => !FIRST_10.includes(id));
     expect(outside.length).toBeGreaterThan(0);
@@ -868,7 +881,7 @@ test.describe("US3 の前提（data-model.md の 6）", () => {
 });
 
 test.describe("地図のピンは、出している件数によらず全店（US3 の 1、FR-009、contracts/screens.md の「地図のピン」）", () => {
-  test("10件の一覧で地図を開くと、座標のある載せている店すべてのピン（カードに無い 14〜18 も）。押して20件・25件にしても、ピンを立て直さず、地図は開いたまま", async ({ page }) => {
+  test("10件の一覧で地図を開くと、座標のある載せている店すべてのピン（カードに無い店も）。押して20件・25件にしても、ピンを立て直さず、地図は開いたまま", async ({ page }) => {
     await openList(page);
     await expectCards(page, FIRST_10);
     await openMap(page);
@@ -910,8 +923,14 @@ test.describe("地図のピンは、出している件数によらず全店（US
 
 test.describe("近い10件は、出している件数によらず全店から選ぶ（US3 の 2・3、FR-010）", () => {
   for (const start of [
-    { label: "shown なし（10件）", path: "/izakayas?locale=ja", before: FIRST_10 },
-    { label: "shown=20 で開いた一覧（20件）", path: "/izakayas?locale=ja&shown=20", before: FIRST_20 },
+    // seeded は、種の書き込みの後の URL（末尾に random。F13）
+    { label: "shown なし（10件）", path: "/izakayas?locale=ja", seeded: `/izakayas?locale=ja&random=${E2E_LIST_SEED}`, before: FIRST_10 },
+    {
+      label: "shown=20 で開いた一覧（20件）",
+      path: "/izakayas?locale=ja&shown=20",
+      seeded: `/izakayas?locale=ja&shown=20&random=${E2E_LIST_SEED}`,
+      before: FIRST_20,
+    },
   ]) {
     test(`${start.label}で押すと、最初の10件の外の店も含む全店からの近い10件。ボタンと件数の文は出ない。「戻る」で元の件数に戻る`, async ({ page, context }) => {
       await allowGeolocation(context);
@@ -921,16 +940,16 @@ test.describe("近い10件は、出している件数によらず全店から選
 
       await nearbyButton(page).click();
       await expectCards(page, NEAREST_ALL);
-      // 最初の10件のカードに無かった店（14〜18 のどれか）も入る
+      // 最初の10件のカードに無かった店も入る
       expect(NEAREST_ALL.some((id) => PINS_OUTSIDE_FIRST_10.includes(id))).toBe(true);
       await expect(shownCount(page)).toHaveCount(0);
       await expect(anyMoreButton(page)).toHaveCount(0);
-      // URL は変わらない（shown も残る）
+      // URL は変わらない（shown と種も残る）
       const url = new URL(page.url());
-      expect(url.pathname + url.search).toBe(start.path);
+      expect(url.pathname + url.search).toBe(start.seeded);
 
       await page.goBack();
-      await expect(page).toHaveURL((after) => after.pathname + after.search === start.path);
+      await expect(page).toHaveURL((after) => after.pathname + after.search === start.seeded);
       await expectCards(page, start.before);
       await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(start.before.length, TOTAL));
       await expect(anyMoreButton(page)).toHaveCount(1);
@@ -942,7 +961,7 @@ test.describe("近い10件は、出している件数によらず全店から選
     await openList(page);
     await moreButton(page, TEXTS.ja.showMore).click();
     await expectCards(page, FIRST_20);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
     await openMap(page);
     await expectMarkers(page, LISTED_IDS);
 
@@ -952,13 +971,13 @@ test.describe("近い10件は、出している件数によらず全店から選
     await expect(anyMoreButton(page)).toHaveCount(0);
     await expectMarkers(page, NEAREST_ALL);
     expect((await googleMaps(page)).markers).toHaveLength(10);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
     await expect(mapFrame(page)).toBeVisible();
     expect((await googleMaps(page)).maps).toBe(1);
 
     // 「戻る」: 近い10件を出す前の、shown=20 の一覧（押した移動は履歴を置き換えたので、ひとつ前が20件の項目）
     await page.goBack();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20));
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
     await expect(moreButton(page, TEXTS.ja.showRemaining(LAST.length))).toBeVisible();
@@ -981,16 +1000,16 @@ test.describe("近い10件は、出している件数によらず全店から選
     await nearbyButton(page).click();
     await moreButton(page, TEXTS.ja.showMore).click();
     await expectCards(page, FIRST_20);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
 
     // 取れた後: 全店から選んだ近い10件（押した件数の URL のまま）
     await expectCards(page, NEAREST_ALL);
     await expect(shownCount(page)).toHaveCount(0);
     await expect(anyMoreButton(page)).toHaveCount(0);
-    await expect(page).toHaveURL((url) => url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.search === SEEDED_SHOWN(20));
 
     await page.goBack();
-    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === "?locale=ja&shown=20");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.search === SEEDED_SHOWN(20));
     await expectCards(page, FIRST_20);
     await expect(shownCount(page)).toHaveText(TEXTS.ja.shownCount(20, TOTAL));
   });

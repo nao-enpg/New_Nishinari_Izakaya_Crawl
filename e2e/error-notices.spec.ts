@@ -29,14 +29,18 @@ import {
   waitForActionRoute,
   waitForDiscovered,
 } from "./helpers/error-notices";
+import { E2E_LIST_SEED, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, navMypageLink, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const SESSION_COOKIE = "__Host-session";
 const NAME_51 = "あ".repeat(51);
 const DESCRIPTION_501 = "い".repeat(501);
-/** 載せている店（合成データの店 2） */
-const SHOP = 2;
+/**
+ * 載せている店。一覧の最初の10件のカードに出る店（F13: 一覧は決まった種で混ぜた並びなので、その並びの2つ目。
+ * 番号の順の頃の店 2 と同じ位置）
+ */
+const SHOP = LISTED_IDS_SEEDED[1]!;
 const shopName = SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === SHOP)!.name;
 
 // ---- 共通の部品 ----------------------------------------------------------------------------------
@@ -783,16 +787,19 @@ test.describe("ログインが切れた（US2）", () => {
       const t = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
 
-      // ハート（ログイン中に開いた一覧で、Cookie を消してから押す）
+      // ハート（ログイン中に開いた一覧で、Cookie を消してから押す）。一覧の URL には、動き出した後に種が書き込まれる（F13）
+      const listUrl = `/izakayas?locale=${locale}&random=${E2E_LIST_SEED}`;
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await page.context().clearCookies();
       await heartOf(page, locale, shopName).click();
       await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+      await expect(page).toHaveURL((url) => url.pathname + url.search === listUrl);
       await expect(heartOf(page, locale, shopName)).toHaveAttribute("aria-pressed", "false");
       const loginLink = actionNotice(page).getByRole("link", { name: n.login, exact: true });
-      await expect(loginLink).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(`/izakayas?locale=${locale}`)}`);
+      // 戻り先は今の URL（種を含む。ログインの後も同じ並びに戻る。F13 の spec の Edge Cases）
+      await expect(loginLink).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(listUrl)}`);
 
       // リンクからログインの画面へ。ログインすると元の画面（一覧）に戻る
       await loginLink.click();
@@ -801,7 +808,7 @@ test.describe("ログインが切れた（US2）", () => {
       // F9 から、/login で Google のログインを始めるのは画面の中のボタンだけ（ヘッダーにログインは無い。tasks.md T027）
       await loginPageButton(page, locale).click();
       await expect(navMypageLink(page, locale)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+      await expect(page).toHaveURL((url) => url.pathname + url.search === listUrl);
 
       // 名前のその場の編集
       await page.goto(`/profile?locale=${locale}`);

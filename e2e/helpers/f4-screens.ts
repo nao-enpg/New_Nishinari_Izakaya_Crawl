@@ -3,11 +3,14 @@
 // - ログインはテスト用ログイン（setE2eLogin）。新しい人（googleSub はテストごとに一意）と、合成のユーザー1（読むだけ。名前もお気に入りも変えない）
 // - どの関数も、画面が動き出す（<html data-hydrated>）のを待ってから返る。ボタンやリンクを押す前に、いつも待つ（contracts/screens.md）
 // - 写真の場所は、全部をいちど画面に入れて作らせてから先頭に戻す（ページ全体の撮影で、写真の枠が空のままにならないように）
+// - F13（specs/013-izakaya-list-random の tasks.md T022）: 居酒屋一覧は、動き出した後に URL へ種が書き込まれる。一覧を開いたら、その書き込みも待ってから操作する
+//   （並びは E2E のビルドの決まった種で決まるので、撮影の中身は毎回同じ）
 import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 import { expect, open, withLocaleParam, type ColorScheme, type Locale } from "../fixtures";
 import { SYNTHETIC_NAME } from "./f3-screens";
+import { waitForSeedIfList, waitForSeedWritten } from "./list-seed";
 import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, waitForHydration } from "./login";
 
 const TEXTS: Record<Locale, { showMap: string; nearby: string; searchByName: string; searchByTags: string; search: string; favorite: string; failed: string }> = {
@@ -104,10 +107,11 @@ export async function loginAtTop(page: Page, locale: Locale, colorScheme: ColorS
   await loginViaNav(page, locale);
 }
 
-/** パスを開き直して（ログインの知らせを消して）動き出すのを待つ */
+/** パスを開き直して（ログインの知らせを消して）動き出すのを待つ。居酒屋一覧なら、URL に種が書き込まれるのも待つ（F13） */
 export async function gotoAndHydrate(page: Page, path: string, locale: Locale): Promise<void> {
   await page.goto(withLocaleParam(path, locale));
   await waitForHydration(page);
+  await waitForSeedIfList(page);
 }
 
 /** 画面の上の写真の場所を全部画面に入れて作らせ、できる（または代替の画像になる）のを待ち、先頭に戻す */
@@ -176,6 +180,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
     case "list": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await expect(main(page).getByRole("article")).toHaveCount(FIRST_PAGE_COUNT);
       await settlePhotos(page, fallback);
       break;
@@ -183,6 +188,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
     case "list-search": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       await searchByNameAndTag(page, locale);
       await expect(main(page).getByRole("article").first()).toBeVisible();
       await settlePhotos(page, fallback);
@@ -191,6 +197,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
     case "list-map": {
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       const showMap = main(page).getByRole("button", { name: TEXTS[locale].showMap, exact: true });
       await expect(showMap).toBeEnabled();
       await showMap.click();
@@ -221,6 +228,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
       await page.context().setGeolocation(POSITION);
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       const button = main(page).getByRole("button", { name: TEXTS[locale].nearby, exact: true });
       await expect(button).toBeEnabled();
       await button.click();
@@ -233,6 +241,7 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
       // 権限を与えない（Chromium は拒否として失敗を返す）
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      await waitForSeedWritten(page);
       const button = main(page).getByRole("button", { name: TEXTS[locale].nearby, exact: true });
       await expect(button).toBeEnabled();
       await button.click();

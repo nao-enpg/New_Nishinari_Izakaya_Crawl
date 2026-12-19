@@ -6,11 +6,14 @@
 // research.md R-06・R-07、tasks.md T018）: 一覧の「次の10件を表示」（shown だけが変わる移動）では page_view を送らず、
 // タグ（許可したクエリが変わる移動）では1回送る。canonical と og:url から shown を除く。
 // - 合成データ（pnpm db:reset の後。載せている店は 25 店）だけを使う。タグの名前は scripts/seed/synthetic.ts から読む
+// F13（specs/013-izakaya-list-random の tasks.md T022）: 一覧は、動き出した後に URL へ種（random）が書き込まれる。その書き込みでも page_view は増えない。
+// 種の確かめの多くは e2e/izakaya-list-random.spec.ts にある
 import type { Page, Request } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { countPageViews, expect, F1_PAGES, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { legalLink } from "./helpers/legal-links";
+import { waitForSeedWritten } from "./helpers/list-seed";
 import { waitForHydration } from "./helpers/login";
 
 const SITE_NAME: Record<Locale, string> = { ja: "西成泥酔旅行", en: "Nishinari Izakaya Crawl" };
@@ -213,6 +216,10 @@ test.describe("一覧の「次の10件を表示」と計測（F8 の US4 の 1�
     await open(page, "/izakayas?locale=ja");
     await waitForHydration(page);
     await expect.poll(() => countPageViews(page)).toBe(1);
+    // 種の書き込み（F13）でも増えない
+    await waitForSeedWritten(page);
+    await page.waitForTimeout(300);
+    expect(await countPageViews(page)).toBe(1);
     const more = page.getByTestId("izakaya-list-more");
 
     // 1回目（10件 → 20件）
@@ -241,7 +248,10 @@ test.describe("一覧の「次の10件を表示」と計測（F8 の US4 の 1�
 
     const locations = await pageViewLocations(page);
     expect(locations[0]).toBe(new URL("/izakayas?locale=ja", baseURL).toString());
-    for (const location of locations) expect(new URL(location).searchParams.has("shown"), location).toBe(false);
+    for (const location of locations) {
+      expect(new URL(location).searchParams.has("shown"), location).toBe(false);
+      expect(new URL(location).searchParams.has("random"), location).toBe(false);
+    }
   });
 });
 

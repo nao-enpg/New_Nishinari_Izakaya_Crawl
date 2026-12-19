@@ -8,18 +8,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { loader, shouldRevalidate } from "../app/routes/izakayas";
+import { seededShuffle } from "../app/lib/seeded-shuffle";
 import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
 
 const ORIGIN = "https://example.com";
 const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
+/** 載せている店の番号（番号の順） */
+const LISTED_IDS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28];
 
 const mutableEnv = env as unknown as Record<string, string | undefined>;
-const MAPS_KEYS = ["MAPS_BROWSER_KEY", "MAPS_MAP_ID"] as const;
+const MAPS_KEYS = ["MAPS_BROWSER_KEY", "MAPS_MAP_ID", "APP_ENV", "LIST_SEED_FOR_TEST"] as const;
 const originalMaps = Object.fromEntries(MAPS_KEYS.map((k) => [k, mutableEnv[k]]));
 
 /** env の Maps の設定を上書きする（undefined なら消す）。afterEach で戻す */
 function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string }): void {
-  for (const key of MAPS_KEYS) {
+  for (const key of ["MAPS_BROWSER_KEY", "MAPS_MAP_ID"] as const) {
     const value = values[key];
     if (value === undefined) delete mutableEnv[key];
     else mutableEnv[key] = value;
@@ -61,11 +64,11 @@ describe("loader の値（IzakayaListData）", () => {
   it("未ログイン: 店・タグ・今の条件・isLoggedIn・maps だけを返す。お気に入りの番号はすべて null", async () => {
     setMapsEnv({});
     const result = await run("/izakayas?locale=ja");
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "seed", "shops", "tags"]);
     expect(result.isLoggedIn).toBe(false);
     expect(result.plans).toEqual([]);
-    // 19〜28 は F8 で足した座標とタグの無い店（scripts/seed/synthetic.ts）
-    expect(result.shops.map((s) => s.id)).toEqual([1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+    // 19〜28 は F8 で足した座標とタグの無い店（scripts/seed/synthetic.ts）。並びは loader が決めた種で混ぜる（F13）
+    expect(result.shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, result.seed));
     expect(result.shops.every((s) => s.favoriteId === null)).toBe(true);
     expect(result.tags).toHaveLength(5);
     expect(result.query).toEqual({ name: "", tagIds: [] });
@@ -77,7 +80,7 @@ describe("loader の値（IzakayaListData）", () => {
     expect(result.isLoggedIn).toBe(true);
     expect(result.shops.find((s) => s.id === 1)!.favoriteId).toBe(1);
     expect(result.shops.find((s) => s.id === 2)!.favoriteId).toBeNull();
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "seed", "shops", "tags"]);
     const json = JSON.stringify(result);
     expect(json).not.toContain(USER_1.name);
     expect(json).not.toContain("userId");
@@ -120,9 +123,10 @@ describe("loader の値（IzakayaListData）", () => {
 
   it("許可していないパラメータは無視し、エラーにしない（q[s]・lat・lng・ほかの q[…]）", async () => {
     setMapsEnv({});
-    const plain = await run("/izakayas");
+    // 種は同じにして比べる（F13。種の無い要求は毎回違う種になる）
+    const plain = await run("/izakayas?random=777");
     const withExtras = await run(
-      "/izakayas?q[s]=name+desc&q[id_eq]=2&q[name_eq]=x&q[description_cont]=合成&lat=34.6&lng=135.5&foo=bar&locale=en",
+      "/izakayas?q[s]=name+desc&q[id_eq]=2&q[name_eq]=x&q[description_cont]=合成&lat=34.6&lng=135.5&foo=bar&locale=en&random=777",
     );
     expect(withExtras).toEqual(plain);
   });
@@ -163,9 +167,9 @@ describe("loader の maps（env を上書きして確かめる）", () => {
 
   it("maps 以外の値は、設定の有無で変わらない", async () => {
     setMapsEnv({});
-    const without = await run("/izakayas?q[tags_id_all][]=2");
+    const without = await run("/izakayas?q[tags_id_all][]=2&random=777");
     setMapsEnv({ MAPS_BROWSER_KEY: "synthetic-maps-key", MAPS_MAP_ID: "synthetic-map-id" });
-    const withKey = await run("/izakayas?q[tags_id_all][]=2");
+    const withKey = await run("/izakayas?q[tags_id_all][]=2&random=777");
     const { maps: _a, ...restWithout } = without;
     const { maps: _b, ...restWith } = withKey;
     expect(restWith).toEqual(restWithout);
@@ -214,5 +218,47 @@ describe("shouldRevalidate（URL が同じで送信が無いときは呼び直�
 
   it("# だけが違うときは、パスとクエリが同じなので false", () => {
     expect(shouldRevalidate(args({ current: "/izakayas?locale=ja", next: "/izakayas?locale=ja#top" }))).toBe(false);
+  });
+});
+
+describe("並びの種（F13。spec の FR-001・FR-002、research.md R-02・S-01）", () => {
+  it("random の付いた要求: seed がその値で、店は番号の順に並べて seededShuffle で混ぜた並び", async () => {
+    setMapsEnv({});
+    const result = await run("/izakayas?locale=ja&random=777");
+    expect(result.seed).toBe(777);
+    expect(result.shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, 777));
+    expect((await run("/izakayas?locale=ja&random=777")).shops.map((s) => s.id)).toEqual(result.shops.map((s) => s.id));
+  });
+
+  it("種の無い・形に合わない要求: seed は 1〜999,999,999 の数で、2回の要求で違う種になる（US1 の AS3、SC-001）", async () => {
+    setMapsEnv({});
+    const first = await run("/izakayas?locale=ja");
+    const second = await run("/izakayas?locale=ja&random=abc");
+    for (const result of [first, second]) {
+      expect(Number.isInteger(result.seed)).toBe(true);
+      expect(result.seed).toBeGreaterThanOrEqual(1);
+      expect(result.seed).toBeLessThanOrEqual(999_999_999);
+    }
+    expect(first.seed).not.toBe(second.seed);
+  });
+
+  it("APP_ENV が e2e で LIST_SEED_FOR_TEST があるときだけ、種の無い要求の seed がその値（S-01）", async () => {
+    setMapsEnv({});
+    mutableEnv.LIST_SEED_FOR_TEST = "4242";
+    mutableEnv.APP_ENV = "e2e";
+    expect((await run("/izakayas?locale=ja")).seed).toBe(4242);
+    // URL の種が先
+    expect((await run("/izakayas?locale=ja&random=777")).seed).toBe(777);
+    for (const appEnv of ["local", "staging", "production"]) {
+      mutableEnv.APP_ENV = appEnv;
+      expect((await run("/izakayas?locale=ja")).seed).not.toBe(4242);
+    }
+  });
+
+  it("「0件の印」（長すぎる店名）でも seed を返す", async () => {
+    setMapsEnv({});
+    const result = await run(`/izakayas?locale=ja&random=777&q%5Bname_cont%5D=${"a".repeat(201)}`);
+    expect(result.shops).toEqual([]);
+    expect(result.seed).toBe(777);
   });
 });

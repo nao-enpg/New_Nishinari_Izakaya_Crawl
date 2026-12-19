@@ -17,6 +17,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { waitForSeedIfList } from "./helpers/list-seed";
 import { expect, F1_PAGES, open, test, type ColorScheme, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { openF3State, type F3State } from "./helpers/f3-screens";
@@ -163,6 +164,8 @@ async function openF7State(page: Page, state: F7State, options: { locale: Locale
       await login();
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      // 種の書き込み（F13。帯は画面の移動で消える）を待ってから操作する
+      await waitForSeedIfList(page);
       await page.route(
         (url) => url.pathname === "/favorites.data",
         (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" }),
@@ -175,6 +178,8 @@ async function openF7State(page: Page, state: F7State, options: { locale: Locale
       // 位置情報の権限が無い → 帯に現在地の失敗（alert。D-030 のまま）
       await open(page, "/izakayas", { locale, colorScheme });
       await waitForHydration(page);
+      // 種の書き込み（F13。帯は画面の移動で消える）を待ってから操作する
+      await waitForSeedIfList(page);
       await main.getByRole("button", { name: t.nearby, exact: true }).click();
       await expect(actionNotice(page).getByRole("alert")).toBeVisible();
       break;
@@ -347,6 +352,7 @@ function defineFocusRingTests(colorScheme: ColorScheme, locale: Locale): void {
   test(`フォーカスの輪（居酒屋の一覧。Tab で移したリンク・ボタン・入力欄）が 3:1 以上: ${colorScheme}・${locale}`, async ({ page }) => {
     await open(page, "/izakayas", { locale, colorScheme });
     await waitForHydration(page);
+    await waitForSeedIfList(page);
     // 店名検索の欄を開く（入力欄に Tab で移れるように）。押した後のフォーカスは欄の見出し（summary）で、次の Tab から入力欄へ移る
     const nameSearch = page.getByTestId("name-search");
     await nameSearch.locator("summary").click();

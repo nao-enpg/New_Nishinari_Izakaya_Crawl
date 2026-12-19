@@ -2,13 +2,14 @@
 // - 題名はどの画面もサイト名だけ（現行どおり）。説明は表示言語の meta.description
 // - canonical と og:url は、開いた URL（オリジン＋パス＋クエリ。?locale= を含む。現行の request.original_url と同じ）
 //   ただし、一覧の出す件数 shown だけは除く（ほかのクエリは元の文字と順のまま。残りが無ければ ? なし。どの画面にも当てる。
-//   specs/008-izakaya-list-more の contracts/head.md、research.md R-07、FR-012）
+//   specs/008-izakaya-list-more の contracts/head.md、research.md R-07、FR-012）。F13 から、並びの種 random も除く
+//   （specs/013-izakaya-list-random の FR-008、research.md R-05）
 // - og:image は絶対 URL。og:locale は ja_JP で固定（現行どおり）
 // - オリジンは要求の URL から取る（root の loader の RootLoaderData.origin。staging と本番で違う）
 import type { MetaDescriptor } from "react-router";
 
 import { getLocaleFromSearch, messages } from "~/i18n";
-import { withoutShown } from "~/lib/izakaya-search";
+import { withoutListParams } from "~/lib/izakaya-search";
 
 export function buildMeta({
   origin,
@@ -34,7 +35,7 @@ export function buildMeta({
     { name: "twitter:card", content: "summary_large_image" },
   ];
   if (origin) {
-    const url = `${origin}${pathname}${withoutShown(search)}`;
+    const url = `${origin}${pathname}${withoutListParams(search)}`;
     const image = `${origin}/images/ogp.png`;
     descriptors.push(
       { tagName: "link", rel: "canonical", href: url },

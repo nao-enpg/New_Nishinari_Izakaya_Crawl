@@ -1,9 +1,10 @@
 // 言語を保つリンク（specs/001-foundation/research.md R-05、contracts/locale.md、D-008）。
 // サイト内のリンクは、いつも ?locale=<表示中の言語> を付ける（日本語でも付ける。現行の default_url_options と同じ）。
-import { useEffect, useState, type MouseEvent } from "react";
-import { Link, useLocation, type LinkProps } from "react-router";
+import { useContext, useEffect, useState, type MouseEvent } from "react";
+import { Link, UNSAFE_DataRouterDataContext, useLocation, type LinkProps } from "react-router";
 
 import { useLocale, useT, withLocale } from "~/i18n";
+import { searchToWriteSeed } from "~/lib/izakaya-search";
 
 type LocaleLinkProps = Omit<LinkProps, "to"> & {
   /** サイト内のパス（クエリと # を含めてよい）。?locale= はこの部品が付ける */
@@ -37,6 +38,16 @@ function reloadDocumentIfMapsLoaded(event: MouseEvent<HTMLAnchorElement>, href: 
 }
 
 /**
+ * 居酒屋一覧の経路（routes/izakayas）の loader の種（F13）。一覧でない画面と、データの経路の外（テストの MemoryRouter）では null。
+ * useRouteLoaderData はデータの経路の外で例外を投げるので、経路のデータの文脈を直に読む（無ければ null。例外を投げない）
+ */
+function useListSeed(): number | null {
+  const data = useContext(UNSAFE_DataRouterDataContext);
+  const seed = (data?.loaderData["routes/izakayas"] as { seed?: unknown } | undefined)?.seed;
+  return typeof seed === "number" ? seed : null;
+}
+
+/**
  * JP / EN の切り替え。今の URL の ?locale= だけを置き換え、ほかのクエリと # を残す。
  * # はサーバーに届かないので、サーバーで描いたリンクには付かない。ブラウザで動き出した後に付ける
  * （最初の描画から付けると、サーバーの描画と食い違い、React は属性を直さない）。JavaScript が無いときは # が消える
@@ -45,7 +56,10 @@ export function LocaleSwitcher({ className, linkClassName }: { className?: strin
   const { pathname, search, hash } = useLocation();
   const t = useT();
   const hydrated = useHydrated();
-  const current = pathname + search + (hydrated ? hash : "");
+  // 居酒屋一覧では、URL に種がまだ無くても（JavaScript が無いとき・書き込みの前）、loader の種を付ける（F13 の research.md R-04）
+  const listSeed = useListSeed();
+  const seededSearch = listSeed === null ? search : (searchToWriteSeed(search, listSeed) ?? search);
+  const current = pathname + seededSearch + (hydrated ? hash : "");
   const jaHref = withLocale(current, "ja");
   const enHref = withLocale(current, "en");
   return (

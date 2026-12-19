@@ -7,6 +7,7 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { open, type Locale } from "../fixtures";
+import { waitForSeedIfList } from "./list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./login";
 
 /** 決まった文言（辞書の oji.* の案） */
@@ -189,6 +190,8 @@ export async function loginAsNewPerson(page: Page, testInfo: TestInfo, locale: L
   await loginViaNav(page, locale);
   if (path !== "/") await open(page, path, { locale });
   await waitForHydration(page);
+  // 居酒屋一覧なら、URL に種が書き込まれるのを待つ（書き込みで開いたシートが閉じないように。F13）
+  await waitForSeedIfList(page);
 }
 
 /** おぢのボタン（名前 oji.button.label） */
@@ -204,6 +207,7 @@ export function ojiSheet(page: Page, locale: Locale = "ja"): Locator {
 /** ボタンを押してシートを開き、1問目が出るまで待つ */
 export async function openOjiSheet(page: Page, locale: Locale = "ja"): Promise<Locator> {
   await waitForHydration(page);
+  await waitForSeedIfList(page);
   await ojiButton(page, locale).click();
   const sheet = ojiSheet(page, locale);
   await expect(sheet).toBeVisible();

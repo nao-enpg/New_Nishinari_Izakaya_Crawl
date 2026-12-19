@@ -5,11 +5,14 @@
 // - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
 // - F9（specs/009-design-refresh の FR-018、contracts/screens.md の 10、research.md S-03、tasks.md T022）: 地図を作るときに colorScheme: "DARK" を渡す
 //   （偽物が記録する mapOptions に入る）。読むライブラリは maps・marker のまま（core を読まない）。Map ID・読む回数は今のまま
+// - F13（specs/013-izakaya-list-random の tasks.md T022）: カードの並びは、E2E のビルドの決まった種で混ぜた並び（e2e/helpers/list-seed.ts の seededOrder）。
+//   ピンは種によらない（偽物の記録は名前順にそろえて比べる）
 import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
+import { LISTED_IDS_BY_NUMBER, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string }> = {
@@ -26,16 +29,16 @@ const MAP_ID = "e2e-dummy-map-id";
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
 const DATASET = SYNTHETIC_SEED_DATASET;
-const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
-  .map((e) => e.izakayaId)
-  .sort((a, b) => a - b);
+/** 載せている店（番号の順）。カードの並びは seededOrder で作る（F13） */
+const LISTED_IDS: number[] = [...LISTED_IDS_BY_NUMBER];
 
 const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)!.name;
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
-const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
-/** 一覧を開いたときにカードで出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001）。ピンは、これによらず全店（FR-009） */
-const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
+/** タグで絞った一覧のカードの並び（絞った店の組を、決まった種で混ぜた並び。F13） */
+const idsWithTags = (...tagIds: number[]): number[] => seededOrder(LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t))));
+/** 一覧を開いたときにカードで出る、並びの先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001。F13: 決まった種の並び）。ピンは、これによらず全店（FR-009） */
+const FIRST_PAGE_IDS = seededOrder(LISTED_IDS).slice(0, 10);
 
 /** 有効な座標のある店（取得から 30 日を過ぎた店と、座標の無い店は除く。FR-019） */
 const hasValidLocation = (id: number): boolean => {
@@ -86,10 +89,11 @@ function listPath(params: [string, string][] = [], locale: Locale = "ja"): strin
   return `/izakayas?${query.toString()}`;
 }
 
-/** 一覧を開き、画面が動き出すのを待つ */
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
   await open(page, listPath(params, locale));
   await waitForHydration(page);
+  await waitForSeedWritten(page);
 }
 
 /** 地図を開く（ボタンを押し、地図が1つできてピンが立つまで待つ） */
@@ -239,7 +243,7 @@ test.describe("結果が変わったとき", () => {
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));
-    const matched = LISTED_IDS.filter((id) => nameOf(id).includes(word));
+    const matched = seededOrder(LISTED_IDS.filter((id) => nameOf(id).includes(word)));
     await expect(cardHeadings(page)).toHaveText(matched.map(nameOf));
     await expectMarkers(page, matched);
     expect((await google(page)).maps).toBe(1);

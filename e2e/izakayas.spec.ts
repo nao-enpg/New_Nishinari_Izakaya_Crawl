@@ -7,10 +7,13 @@
 // - F9（specs/009-design-refresh の FR-011・FR-013・FR-014、SC-004、contracts/screens.md の 4、data-model.md の 5、tasks.md T020・T021）:
 //   カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、写真の部品の枠の幅（180〜300px）、
 //   部品を包むリンクや上に重なる要素が無いこと、帰属の dark-scheme-color="white" と枠の color-scheme: dark。ハートと追加の順だけはログインして確かめる
+// - F13（specs/013-izakaya-list-random の tasks.md T022）: 一覧の並びは、E2E のビルドの決まった種で混ぜた並び（e2e/helpers/list-seed.ts）。
+//   絞った一覧は、絞った店の組を同じ種で混ぜた並び。動き出した後に URL へ種が書き込まれるので、URL は種を除いて比べる
 import type { Browser, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED, searchWithoutRandom, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, Record<"searchByName" | "hideSearchByName" | "searchByTags" | "hideSearchByTags" | "search" | "clearSearch" | "clearNarrowDown" | "photoAlt", string>> = {
@@ -39,11 +42,10 @@ const TEXTS: Record<Locale, Record<"searchByName" | "hideSearchByName" | "search
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
 const DATASET = SYNTHETIC_SEED_DATASET;
-const LISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => !e.hidden && e.placeId !== null)
-  .map((e) => e.izakayaId)
-  .sort((a, b) => a - b);
+/** 載せている店（一覧の並び。F13: 決まった種で混ぜた並び） */
+const LISTED_IDS: number[] = [...LISTED_IDS_SEEDED];
 const UNLISTED_IDS = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
-/** 一覧を開いたときに出る、表示順の先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001） */
+/** 一覧を開いたときに出る、並びの先頭10件（F8 の段階表示。specs/008-izakaya-list-more の FR-001） */
 const FIRST_PAGE_IDS = LISTED_IDS.slice(0, 10);
 /** 全店を1ページに出す shown（F8。10 の倍数に切り上げた、載せている店の数以上の値） */
 const SHOW_ALL = String(Math.ceil(LISTED_IDS.length / 10) * 10);
@@ -53,8 +55,8 @@ const placeIdOf = (id: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.iz
 const tagNameOf = (tagId: number): string => DATASET.tags.find((t) => t.id === tagId)!.name;
 const tagIdsOf = (id: number): number[] => DATASET.izakayaTags.filter((t) => t.izakayaId === id).map((t) => t.tagId);
 const namesOf = (ids: number[]): string[] => ids.map(nameOf);
-/** 載せている店のうち、指定したタグをすべて持つ店（表示順） */
-const idsWithTags = (...tagIds: number[]): number[] => LISTED_IDS.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t)));
+/** 載せている店のうち、指定したタグをすべて持つ店（絞った店の組を、決まった種で混ぜた並び。F13） */
+const idsWithTags = (...tagIds: number[]): number[] => seededOrder(LISTED_IDS_BY_NUMBER.filter((id) => tagIds.every((t) => tagIdsOf(id).includes(t))));
 
 // タグの確かめに使う2つ（合成データでは、タグ 1 が 5 店、タグ 2 が 8 店、両方を持つ店が 2 店）
 const TAG_A = 1;
@@ -73,10 +75,11 @@ function listPath(params: [string, string][] = [], locale: Locale = "ja"): strin
   return `/izakayas?${query.toString()}`;
 }
 
-/** 一覧を開き、画面が動き出すのを待つ */
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openList(page: Page, params: [string, string][] = [], locale: Locale = "ja"): Promise<void> {
   await open(page, listPath(params, locale));
   await waitForHydration(page);
+  await waitForSeedWritten(page);
 }
 
 function currentParams(page: Page): URLSearchParams {
@@ -103,7 +106,7 @@ async function openTags(page: Page): Promise<void> {
 // ---- 一覧 --------------------------------------------------------------------------------------
 
 test.describe("一覧に出る店", () => {
-  test("載せている店だけが表示順に出る（非表示の店・place_id の無い店は出ない）", async ({ page }) => {
+  test("載せている店だけが種の並びで出る（非表示の店・place_id の無い店は出ない）", async ({ page }) => {
     // F8 から最初は10件なので、shown で全店を1ページに出して確かめる
     const response = await open(page, `/izakayas?locale=ja&shown=${SHOW_ALL}`);
     expect(response?.status()).toBe(200);
@@ -120,7 +123,7 @@ test.describe("一覧に出る店", () => {
     // article は見出しの id で名前が付く
     await expect(first).toHaveAccessibleName(nameOf(LISTED_IDS[0]!));
     await expect(first.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(LISTED_IDS[0]!));
-    // タグは表示順の ul（店 1 は 2 つ）
+    // タグは表示順の ul
     await expect(first.getByRole("list").getByRole("listitem")).toHaveText(tagIdsOf(LISTED_IDS[0]!).map(tagNameOf));
     // タグの無い店には、タグの一覧を出さない（最初の10件の中から選ぶ。F8）
     const noTags = FIRST_PAGE_IDS.find((id) => tagIdsOf(id).length === 0);
@@ -142,7 +145,7 @@ test.describe("一覧に出る店", () => {
   test("許可していないパラメータは無視する（q[s]・lat・lng・ほかの q[…]）", async ({ page }) => {
     const response = await open(page, "/izakayas?locale=ja&q[s]=name+desc&q[id_eq]=2&q[description_cont]=合成&foo=bar");
     expect(response?.status()).toBe(200);
-    // 条件の無い一覧と同じ（表示順の先頭10件。F8）
+    // 条件の無い一覧と同じ（並びの先頭10件。F8）
     await expectCards(page, FIRST_PAGE_IDS);
   });
 });
@@ -174,7 +177,7 @@ test.describe("店名の検索", () => {
     await expectCards(page, [15]);
   });
 
-  test("空の語で検索すると、全店（表示順の先頭10件から。F8）", async ({ page }) => {
+  test("空の語で検索すると、全店（並びの先頭10件から。F8）", async ({ page }) => {
     await openList(page, [["q[name_cont]", "いろは"]]);
     await expectCards(page, [1]);
     await searchByName(page, "ja", "   ");
@@ -245,7 +248,7 @@ test.describe("タグの絞り込み", () => {
     await expect(clear).toBeVisible();
 
     await clear.click();
-    // 店名「架空酒場」はどの店にも当たるので、全店の表示順の先頭10件（F8）
+    // 店名「架空酒場」はどの店にも当たるので、全店の並びの先頭10件（F8）
     await expectCards(page, FIRST_PAGE_IDS);
     await expect(clear).toHaveCount(0);
     expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([]);
@@ -310,7 +313,7 @@ test.describe("欄の開閉", () => {
     try {
       const response = await page.goto("/izakayas?locale=ja");
       expect(response?.status()).toBe(200);
-      // 最初は表示順の先頭10件（F8）
+      // 最初は並びの先頭10件（F8）
       await expect(cards(page)).toHaveCount(FIRST_PAGE_IDS.length);
 
       const name = nameSearch(page);
@@ -446,6 +449,9 @@ test.describe("写真の部品: パソコン（1280×800）", () => {
 
     // 最初の店の要素に印を付ける（作り直されたら消える）
     const firstId = LISTED_IDS[0]!;
+    // 最初の店を残す条件: 最初の店が持つタグ（F13: 並びは種で決まるので、タグは最初の店から選ぶ）
+    const keepTag = tagIdsOf(firstId)[0];
+    expect(keepTag, "並びの最初の店にタグがある").toBeDefined();
     await page.evaluate((placeId) => {
       const element = document.querySelector(`[data-testid="place-photo"][data-place-id="${placeId}"] gmp-place-details-compact`);
       (element as unknown as { __mark?: number }).__mark = 1;
@@ -453,8 +459,9 @@ test.describe("写真の部品: パソコン（1280×800）", () => {
 
     // 最初の店を残す条件に変える（サイト内の移動）
     await openTags(page);
-    await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
-    await expectCards(page, idsWithTags(TAG_A));
+    await tagSearch(page).getByRole("link", { name: tagNameOf(keepTag!), exact: true }).click();
+    await expectCards(page, idsWithTags(keepTag!));
+    expect(idsWithTags(keepTag!)).toContain(firstId);
     const after = await settledPlaceElements(page);
     expect(after.slice(0, initial.length)).toEqual(initial);
     expect(new Set(after).size).toBe(after.length);
@@ -630,7 +637,8 @@ test.describe("URL の座標を外す（入口の 0 番。C-015）", () => {
     expect(url.hostname).toBe("localhost");
     expect(url.origin).toBe(new URL(baseURL!).origin);
     expect(url.pathname).toBe("/izakayas/");
-    expect(url.search).toBe("?locale=en");
+    // 動き出した後に種が書き込まれることがあるので、種を除いて比べる（F13）
+    expect(searchWithoutRandom(url.search)).toBe("?locale=en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
 

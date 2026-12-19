@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { parseIzakayaSearch, type IzakayaSearch } from "../../app/lib/izakaya-search";
 import { listIzakayas } from "../../app/lib/izakaya-list.server";
+import { seededShuffle } from "../../app/lib/seeded-shuffle";
 import { isLocationValid, locationExpiryCutoff } from "../../app/lib/izakaya-rules";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 
@@ -51,20 +52,46 @@ function countingDb() {
   return { db, batchSizes };
 }
 
-describe("載せている店だけを表示順に返す", () => {
-  it("非表示の店・place_id の無い店は返さない。並びは表示順（sort_order、同じなら番号）", async () => {
+describe("載せている店だけを返す。並びは種で混ぜる（F13）", () => {
+  it("非表示の店・place_id の無い店は返さない。種を渡さなければ番号の順", async () => {
     expect(await ids("")).toEqual(LISTED_IDS);
   });
 
-  it("sort_order を変えると、その順になる。同じなら番号の順", async () => {
+  it("sort_order（表示順）は並びに使わない（番号の順。F13 の S-02）", async () => {
     await env.DB.batch([
       env.DB.prepare(`UPDATE "izakayas" SET "sort_order" = 0 WHERE "id" = 18`),
       env.DB.prepare(`UPDATE "izakayas" SET "sort_order" = 1000 WHERE "id" = 1`),
-      env.DB.prepare(`UPDATE "izakayas" SET "sort_order" = 1000 WHERE "id" = 2`),
     ]);
-    const order = await ids("");
-    expect(order[0]).toBe(18);
-    expect(order.slice(-2)).toEqual([1, 2]);
+    expect(await ids("")).toEqual(LISTED_IDS);
+  });
+
+  it("種を渡すと、番号の順に並べて seededShuffle で混ぜた並びになる（同じ種なら同じ並び。F13 の FR-001）", async () => {
+    const first = await listIzakayas(env.DB, search(""), null, NOW, 777);
+    const again = await listIzakayas(env.DB, search(""), null, NOW, 777);
+    expect(first.shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, 777));
+    expect(again.shops.map((s) => s.id)).toEqual(first.shops.map((s) => s.id));
+    // 表示順を変えても、同じ種なら同じ並び
+    await env.DB.prepare(`UPDATE "izakayas" SET "sort_order" = 0 WHERE "id" = 18`).run();
+    expect((await listIzakayas(env.DB, search(""), null, NOW, 777)).shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, 777));
+  });
+
+  it("条件で絞ったときも、絞った店を番号の順に並べて混ぜる", async () => {
+    const filtered = await ids("q[name_cont]=");
+    const tagged = (await listIzakayas(env.DB, search(""), null, NOW)).shops.filter((s) => s.tagIds.length > 0).map((s) => s.id);
+    expect(tagged.length).toBeGreaterThan(1);
+    const tagId = (await listIzakayas(env.DB, search(""), null, NOW)).tags[0]!.id;
+    const byTag = await ids(`q[tags_id_all][]=${tagId}`);
+    const shuffled = await listIzakayas(env.DB, search(`q[tags_id_all][]=${tagId}`), null, NOW, 777);
+    expect(shuffled.shops.map((s) => s.id)).toEqual(seededShuffle(byTag, 777));
+    // 全店の並びの中の順のまま（同じ並びの中で絞る。Clarifications の Q2）
+    const allShuffled = (await listIzakayas(env.DB, search(""), null, NOW, 777)).shops.map((s) => s.id);
+    expect(shuffled.shops.map((s) => s.id)).toEqual(allShuffled.filter((id) => byTag.includes(id)));
+    expect(filtered).toEqual(LISTED_IDS);
+  });
+
+  it("「0件の印」では、種を渡しても空", async () => {
+    const result = await listIzakayas(env.DB, { name: "", tagIds: [], none: true }, null, NOW, 777);
+    expect(result.shops).toEqual([]);
   });
 
   it("店の値は id・name・placeId・tagIds・location・favoriteId だけ（紹介文・表示順・取得日時を返さない）", async () => {

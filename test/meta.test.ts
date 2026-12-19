@@ -98,3 +98,15 @@ describe("canonical と og:url から shown を除く（F8 の R-07、FR-012）"
     expect(links(meta, "canonical")).toEqual([`${ORIGIN}/izakayas?shown2=1&xshown=2`]);
   });
 });
+
+describe("canonical と og:url から random も除く（F13 の FR-008、R-05）", () => {
+  it.each([
+    ["random と shown を除く", "/izakayas", "?random=12345&shown=20&locale=ja", `${ORIGIN}/izakayas?locale=ja`],
+    ["random だけなら ? を付けない", "/izakayas", "?random=12345", `${ORIGIN}/izakayas`],
+    ["ほかのクエリは元の文字と順のまま", "/izakayas", "?q%5Bname_cont%5D=a&random=7&locale=en", `${ORIGIN}/izakayas?q%5Bname_cont%5D=a&locale=en`],
+  ])("%s", (_label, pathname, search, expected) => {
+    const meta = buildMeta({ origin: ORIGIN, pathname, search });
+    expect(links(meta, "canonical")).toEqual([expected]);
+    expect(contents(meta, "og:url")).toEqual([expected]);
+  });
+});

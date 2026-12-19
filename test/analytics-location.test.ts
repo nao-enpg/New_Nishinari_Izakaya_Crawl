@@ -102,3 +102,14 @@ describe("shouldSendPageView（F8 の R-06、FR-011）", () => {
     );
   });
 });
+
+describe("random は計測に送らない（F13 の FR-009、R-05）", () => {
+  it("random を落とす", () => {
+    expect(analyticsPageLocation(`${ORIGIN}/izakayas?locale=ja&random=12345&shown=20`)).toBe(`${ORIGIN}/izakayas?locale=ja`);
+  });
+
+  it("種だけが URL に書き込まれる移動では page_view を送らない", () => {
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/izakayas?locale=ja&random=12345`)).toBe(false);
+    expect(shouldSendPageView(`${ORIGIN}/izakayas?locale=ja`, `${ORIGIN}/izakayas?locale=ja&random=777`)).toBe(false);
+  });
+});

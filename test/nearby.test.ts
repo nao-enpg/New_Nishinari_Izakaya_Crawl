@@ -72,13 +72,14 @@ describe("selectNearest", () => {
     expect(selectNearest([], ORIGIN_POINT, 10)).toEqual([]);
   });
 
-  it("同じ距離（同じ座標）の店は元の順（安定）", () => {
+  it("同じ距離（同じ座標）の店は、渡す順によらず番号の小さい順（F13 の R-06）", () => {
     const shops = [shop(4, 0.01), shop(2, 0.01), shop(8, 0.01), shop(6, 0.01)];
-    expect(selectNearest(shops, ORIGIN_POINT, 10).map((s) => s.id)).toEqual([4, 2, 8, 6]);
+    expect(selectNearest(shops, ORIGIN_POINT, 10).map((s) => s.id)).toEqual([2, 4, 6, 8]);
+    expect(selectNearest([...shops].reverse(), ORIGIN_POINT, 10).map((s) => s.id)).toEqual([2, 4, 6, 8]);
   });
 
-  it("limit の境目で同じ距離の店は、元の順の先のほうを残す", () => {
-    const shops = [shop(1, 0.01), shop(2, 0.01), shop(3, 0.01)];
+  it("limit の境目で同じ距離の店は、番号の小さいほうを残す（渡す順によらない）", () => {
+    const shops = [shop(3, 0.01), shop(1, 0.01), shop(2, 0.01)];
     expect(selectNearest(shops, ORIGIN_POINT, 2).map((s) => s.id)).toEqual([1, 2]);
   });
 
@@ -114,5 +115,14 @@ describe("toMapMarkers", () => {
 
   it("空なら空", () => {
     expect(toMapMarkers([])).toEqual([]);
+  });
+
+  it("店の番号の順に並べる（渡す順が種で変わっても、ピンを置く順は変わらない。F13 の FR-007・R-06）", () => {
+    const markers = toMapMarkers([
+      { id: 9, name: "店I", location: { lat: 1, lng: 1 } },
+      { id: 2, name: "店B", location: { lat: 2, lng: 2 } },
+      { id: 5, name: "店E", location: { lat: 3, lng: 3 } },
+    ]);
+    expect(markers.map((m) => m.id)).toEqual([2, 5, 9]);
   });
 });

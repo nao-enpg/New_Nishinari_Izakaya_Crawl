@@ -11,6 +11,7 @@ import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/s
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { LEGAL_LINK_TEXTS, legalLinkTargets } from "./helpers/legal-links";
+import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { LEGACY_GOOGLE_SUB, loginViaNav, NAV_TEXTS, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
@@ -672,7 +673,9 @@ test.describe("お気に入りの店（US4）", () => {
 
     await page.goto(withLocaleParam("/izakayas", "ja"));
     await waitForHydration(page);
-    for (const id of [2, 5]) {
+    // 入れる2店は、一覧の最初の10件のカードに出る店（F13: 一覧は決まった種で混ぜた並びなので、その並びから選ぶ）
+    const [older, newer] = [LISTED_IDS_SEEDED[1]!, LISTED_IDS_SEEDED[2]!];
+    for (const id of [older, newer]) {
       const card = page.getByRole("article", { name: nameOf(id), exact: true });
       await card.getByRole("button", { name: TEXTS.ja.favorite, exact: true }).click();
       await expect(card.getByRole("button", { name: TEXTS.ja.favorite, exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -680,7 +683,7 @@ test.describe("お気に入りの店（US4）", () => {
 
     await page.goto(withLocaleParam("/profile", "ja"));
     await waitForHydration(page);
-    await expect(favoriteCards(page, "ja").getByRole("heading", { level: 2 })).toHaveText([nameOf(5), nameOf(2)]);
+    await expect(favoriteCards(page, "ja").getByRole("heading", { level: 2 })).toHaveText([nameOf(newer), nameOf(older)]);
   });
 
   test("マイページの画面のデータ（/profile.data）に、googleSub と載せていない店が入っていない", async ({ page, context }) => {

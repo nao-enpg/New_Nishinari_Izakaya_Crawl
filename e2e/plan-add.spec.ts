@@ -9,6 +9,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { E2E_LIST_SEED, LISTED_IDS_SEEDED, searchWithoutRandom, waitForSeedWritten } from "./helpers/list-seed";
 import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
@@ -56,9 +57,12 @@ const LOCALES: Locale[] = ["ja", "en"];
 const SESSION_COOKIE = "__Host-session";
 
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
-/** 載せている店（合成データの店 2・4。非表示の店 8・place_id の無い店 7 は一覧に出ない） */
-const SHOP = 2;
-const OTHER_SHOP = 4;
+/**
+ * 載せている店（一覧の最初の10件のカードに出る、決まった種の並びの2つ目と3つ目。番号の順の頃の店 2・4 と同じ位置。F13）。
+ * 非表示の店 8・place_id の無い店 7 は一覧に出ない
+ */
+const SHOP = LISTED_IDS_SEEDED[1]!;
+const OTHER_SHOP = LISTED_IDS_SEEDED[2]!;
 
 // ---- 画面の部品 --------------------------------------------------------------------------------
 
@@ -93,9 +97,11 @@ async function loginAs(page: Page, locale: Locale, googleSub: string): Promise<v
   await loginViaNav(page, locale);
 }
 
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openIzakayas(page: Page, locale: Locale): Promise<void> {
   await open(page, "/izakayas", { locale });
   await waitForHydration(page);
+  await waitForSeedWritten(page);
 }
 
 /** 旅程表を作って、番号を返す（新しい人でログインした後に使う） */
@@ -204,7 +210,8 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       });
 
       await addOf(page, locale, nameOf(SHOP)).click();
-      await expect(page).toHaveURL(new RegExp(`/izakayas\\?locale=${locale}$`));
+      // 送らないので、一覧の URL（種の書き込みの後。F13）のまま
+      await expect(page).toHaveURL((url) => url.pathname + url.search === `/izakayas?locale=${locale}&random=${E2E_LIST_SEED}`);
       await expectPlanRequired(page, locale);
       await expect(selectOf(page, locale)).toBeFocused();
       expect(posted).toBe(0);
@@ -276,9 +283,10 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     await loginAs(page, "en", uniqueGoogleSub(testInfo));
     const planId = await createPlan(page, "en", "合成の旅程表");
     const link = main(page).getByRole("link", { name: TEXTS.en.addIzakaya, exact: true });
+    // 一覧の外からのリンクには種を付けない（F13 の FR-003）。移った後に種が書き込まれるので、URL は種を除いて比べる
     await expect(link).toHaveAttribute("href", "/izakayas?locale=en");
     await link.click();
-    await expect(page).toHaveURL(/\/izakayas\?locale=en$/);
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && searchWithoutRandom(url.search) === "?locale=en");
     await expect(selectOf(page, "en")).toBeVisible();
     await page.goto(`/plans/${planId}?locale=ja`);
     await expect(main(page).getByRole("link", { name: TEXTS.ja.addIzakaya, exact: true })).toHaveAttribute("href", "/izakayas?locale=ja");

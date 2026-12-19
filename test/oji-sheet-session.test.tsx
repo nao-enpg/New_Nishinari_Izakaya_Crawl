@@ -76,6 +76,8 @@ describe("相談の区切り（requestId と、届いた応答を捨てるため
 describe("画面の移動で閉じる（pathname と search。FR-012）", () => {
   it("パスが変わると、違う値になる", () => {
     expect(ojiLocationKey({ pathname: "/izakayas", search: "?locale=ja" })).not.toBe(ojiLocationKey({ pathname: "/plans", search: "?locale=ja" }));
+    // 一覧の並びの種の書き込み（F13）は移動としない
+    expect(ojiLocationKey({ pathname: "/izakayas", search: "?locale=ja&random=777" })).toBe(ojiLocationKey({ pathname: "/izakayas", search: "?locale=ja" }));
   });
 
   it("言語の切り替え（?locale= の変化）と、ほかのクエリの変化でも、違う値になる", () => {

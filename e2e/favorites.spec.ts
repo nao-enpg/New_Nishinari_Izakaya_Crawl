@@ -9,6 +9,7 @@ import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
+import { E2E_LIST_SEED, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { login: string; mypage: string; favorite: string; notFound: string; errorTitle: string }> = {
@@ -35,9 +36,13 @@ const EVIL_ORIGIN = "https://evil.example";
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
-/** 載せている店（お気に入りを変える店に使う。合成のユーザー1のお気に入りに入っていない店） */
-const SHOP = 2;
-const OTHER_SHOP = 5;
+/** 合成のユーザー1のお気に入りの店 */
+const LEGACY_FAVORITE_IDS = SYNTHETIC_SEED_DATASET.favorites.filter((f) => f.userId === 1).map((f) => f.izakayaId);
+/**
+ * 載せている店（お気に入りを変える店に使う。合成のユーザー1のお気に入りに入っていない店）。
+ * 一覧の最初の10件のカードに出る店から選ぶ（F13: 一覧は決まった種で混ぜた並び）
+ */
+const [SHOP, OTHER_SHOP] = LISTED_IDS_SEEDED.slice(0, 10).filter((id) => !LEGACY_FAVORITE_IDS.includes(id)) as [number, number];
 /** 載せていない店（非表示・place_id なし） */
 const UNLISTED_SHOP = SYNTHETIC_SEED_EXTRAS.find((e) => e.hidden)!.izakayaId;
 
@@ -56,10 +61,16 @@ function listPath(locale: Locale = "ja"): string {
   return `/izakayas?locale=${locale}`;
 }
 
-/** 一覧を開き、画面が動き出すのを待つ */
+/** 種の書き込みの後の一覧の URL（パスとクエリ。F13） */
+function seededListPath(locale: Locale = "ja"): string {
+  return `${listPath(locale)}&random=${E2E_LIST_SEED}`;
+}
+
+/** 一覧を開き、画面が動き出して URL に種が書き込まれる（F13）のを待つ */
 async function openList(page: Page, locale: Locale = "ja"): Promise<void> {
   await open(page, listPath(locale));
   await waitForHydration(page);
+  await waitForSeedWritten(page);
 }
 
 /** ナビの「ログイン」→ /login のボタンから、一意の googleSub でログインする。ログイン中のナビになるまで待つ（F9。specs/009-design-refresh の tasks.md T013a） */
@@ -127,7 +138,7 @@ test.describe("ハートで登録・解除する", () => {
       });
       await heart(page, SHOP, locale).click();
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "false");
-      expect(placeOf(page)).toBe(listPath(locale));
+      expect(placeOf(page)).toBe(seededListPath(locale));
       expect(await page.evaluate(() => (window as unknown as { __keep?: boolean }).__keep)).toBe(true);
       await expect(heartForm(page, SHOP)).toHaveAttribute("action", `/favorites?izakaya_id=${SHOP}&locale=${locale}`);
 
@@ -325,7 +336,7 @@ test.describe("別のタブで外した後に外す", () => {
       await heart(page, SHOP, locale).click();
       await expect(actionNotice(page).getByRole("alert").filter({ hasText: TEXTS[locale].notFound })).toBeVisible();
       await expect(heart(page, SHOP, locale)).toHaveAttribute("aria-pressed", "false");
-      expect(placeOf(page)).toBe(listPath(locale));
+      expect(placeOf(page)).toBe(seededListPath(locale));
     });
   }
 
