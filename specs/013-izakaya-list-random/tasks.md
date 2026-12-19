@@ -26,6 +26,7 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 > - コードの独立したレビュー（Opus。高 0・中 2・低 6）を全部反映した（research.md の最後）。
 > - converge: spec・plan・tasks と今のコードを照らし、残りは無い（Converged）。
 > - CI（`9445e87`、run 50497449175）: `check`・`e2e`・`legacy-sql` がすべて成功。撮影 @f13 は Screenshots の run 50497465163（8 枚。2026-12-26 ごろ消える）。
+> - 関門2を通った（2026-12-19 Nao「承認」）。PR の作成とマージは、Nao が頼んでから。
 >
 > **共通の決まり**
 >
@@ -112,7 +113,7 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 - [X] T027 コードの独立したレビュー（Opus のサブエージェント）を受けて直す。
 - [X] T028 全部の検査と、`/speckit-converge`（Converged まで）。
 - [X] T029 （CI）GitHub Actions の CI（`check`・`e2e`・`legacy-sql`）が通る。
-- [ ] T030 （Nao）関門2（撮影、PR の説明、CI の結果）。PR の作成とマージは Nao が頼んでから。
+- [X] T030 （Nao）関門2（撮影、PR の説明、CI の結果）。PR の作成とマージは Nao が頼んでから。
 
 ## Phase 7: マージの後（staging の確認）
 
