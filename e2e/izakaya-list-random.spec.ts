@@ -271,10 +271,20 @@ for (const viewport of VIEWPORTS) {
 
 test.describe("US1: 種の無い・形に合わない URL", () => {
   test("種の無い /izakayas?locale=ja は、決まった種の並びで出て、URL の末尾に random が書き込まれる（履歴は増えない）", async ({ page }) => {
+    // 履歴の数は、文書を読み込んだ直後（書き込みの前）に記録する（動き出した後に測ると、push でも同じ値になり見逃すため）
+    await page.addInitScript(() => {
+      (window as unknown as { __historyAtStart: number }).__historyAtStart = window.history.length;
+    });
+    // 書き込みで画面のデータの要求（.data。一覧と root の loader の呼び直し）が出ないこと（R-03）
+    const dataRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith(".data")) dataRequests.push(request.url());
+    });
     await open(page, "/izakayas?locale=ja");
     await waitForHydration(page);
-    const historyBefore = await page.evaluate(() => window.history.length);
+    const historyBefore = await page.evaluate(() => (window as unknown as { __historyAtStart: number }).__historyAtStart);
     await waitForSeedWritten(page);
+    expect(dataRequests).toEqual([]);
     expect(new URL(page.url()).search).toBe(`?locale=ja&random=${E2E_LIST_SEED}`);
     await expectCards(page, ORDER_E2E.slice(0, 10));
     expect(await page.evaluate(() => window.history.length)).toBe(historyBefore);

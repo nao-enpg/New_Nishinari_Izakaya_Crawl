@@ -66,13 +66,13 @@ description: "Task list for F13 居酒屋一覧のランダムな並び"
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
 - [X] T010 [US1] `test/izakayas-route.test.ts` に足す（FR-001・FR-002、S-01・S-02）: 種の付いた要求で、`seed` がその値になり、店の並びが「番号の順に並べて `seededShuffle`」と同じ。種の無い要求で、`seed` が 1〜999,999,999 の数で、乱数を差し込むと2回の要求で違う種（US1 の AS3、SC-001）。E2E の環境（`LIST_SEED_FOR_TEST`）があり、`APP_ENV` が `e2e` のときだけ、種の無い要求の `seed` がその値になる。`APP_ENV` が local・staging・production では、`LIST_SEED_FOR_TEST` があっても使わない（`test/e2e-route-guard.test.ts` と同じ形）。返す値の一覧（今の「返す値はこれだけ」のテスト）に `seed` を足す。
-- [X] T011 [US1] `test/izakayas-page.test.tsx` に足す（FR-002、R-03）: URL に種が無い・形に合わないとき、動き出した後に `random=<seed>` を足した URL に置き換える（`replace`、ほかのクエリと `#` と `location.state` を保つ、loader を呼び直さない）。種が合っているときは移らない。同じ部品のまま、種の無い URL へ移って loader の種が替わったときも書き込む。書き込みの前に「次の10件を表示」を押しても、移る先に種が付く。
+- [X] T011 [US1] `test/izakaya-search.test.ts` の `searchToWriteSeed` と `test/izakayas-page.test.tsx`（サーバーの描画）に足す。書き込みの effect（ブラウザでの移動）は workerd に DOM が無いので、`e2e/izakaya-list-random.spec.ts` で確かめる（履歴が増えない、`.data` の要求が出ない、種が落ちない）（FR-002、R-03）: URL に種が無い・形に合わないとき、動き出した後に `random=<seed>` を足した URL に置き換える（`replace`、ほかのクエリと `#` と `location.state` を保つ、loader を呼び直さない）。種が合っているときは移らない。同じ部品のまま、種の無い URL へ移って loader の種が替わったときも書き込む。書き込みの前に「次の10件を表示」を押しても、移る先に種が付く。
 
 ### Implementation for User Story 1
 
 - [X] T012 [US1] `app/lib/izakaya-list.server.ts`: 店の文を `ORDER BY id` にし（S-02）、`listIzakayas` が種を受けて `seededShuffle` で混ぜて返す。`IzakayaListData` に `seed` を足す（「0件の印」で早く返る道でも返す）。
-- [X] T013 [US1] `app/lib/env.server.ts` に `getListSeedForTest()`（`APP_ENV` が `e2e` で `LIST_SEED_FOR_TEST` があるときだけその数、ほかは null）。`wrangler.jsonc` の e2e の vars に `LIST_SEED_FOR_TEST`（例: `"20261219"`）を足し、`pnpm exec wrangler types` で型を作り直す。
-- [X] T014 [US1] `app/routes/izakayas.tsx` の loader: 種を読み、無ければ `getListSeedForTest() ?? newListSeed(cryptoRandom())` で決める。画面: R-03 の書き込み（`useEffect`、依存は `[seed, location.search]`）。`showMore` の `navigate` も `withRandom(location.search, seed)` を元にする。
+- [X] T013 [US1] `app/lib/list-seed.server.ts` に `listSeedForTest(appEnv, raw)`（`APP_ENV` が `e2e` で `LIST_SEED_FOR_TEST` があるときだけその数、ほかは null）と `resolveListSeed`。`wrangler.jsonc` の e2e の vars に `LIST_SEED_FOR_TEST`（例: `"20261219"`）を足し、`pnpm exec wrangler types` で型を作り直す。
+- [X] T014 [US1] `app/routes/izakayas.tsx` の loader: `resolveListSeed(parseRandom(…), getAppEnv(), env.LIST_SEED_FOR_TEST)` で種を決める（URL の種 → E2E の決まった種 → `newListSeed(cryptoRandom())`）。画面: R-03 の書き込み（`useEffect`、依存は `[seed, location.search]`）。`showMore` の `navigate` も `withRandom(location.search, seed)` を元にする。
 - [X] T015 [US1] T010・T011 が通ることを確かめる。
 
 ## Phase 4: User Story 2 - 段階表示・戻る・条件の変更でも、店が重ならず抜けない (Priority: P1)

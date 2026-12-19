@@ -54,6 +54,7 @@ import { Button } from "~/components/ui/button";
 import { SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { messages, useLocale, useT, type Locale, type Messages } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
+import { withoutRandom } from "~/lib/izakaya-search";
 import { navItems } from "~/lib/nav-items";
 import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
 import { cn } from "~/lib/utils";
@@ -311,9 +312,12 @@ export function discardOjiSession(session: OjiSession): OjiSession {
   return { generation: session.generation + 1, requestId: null };
 }
 
-/** 画面の移動を見分ける値（pathname と search。言語の切り替えは ?locale= の変化。# だけの変化は移動としない。FR-012） */
+/**
+ * 画面の移動を見分ける値（pathname と search。言語の切り替えは ?locale= の変化。# だけの変化は移動としない。FR-012）。
+ * 一覧の並びの種 random（F13）は除く（動き出した後に URL へ種を書き込むのは、画面の移動ではない。specs/013-izakaya-list-random の R-03）
+ */
 export function ojiLocationKey(location: { pathname: string; search: string; hash?: string }): string {
-  return JSON.stringify([location.pathname, location.search]);
+  return JSON.stringify([location.pathname, withoutRandom(location.search)]);
 }
 
 /** 相談の状態と、口の呼び出し（開いている間だけ動く） */

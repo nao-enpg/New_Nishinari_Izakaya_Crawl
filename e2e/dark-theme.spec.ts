@@ -11,6 +11,7 @@
 // 合成データ（pnpm db:reset の後）だけを使う。ログインはテスト用ログイン（一意の googleSub と合成の名前）
 import type { Page } from "@playwright/test";
 
+import { waitForSeedIfList } from "./helpers/list-seed";
 import { expect, open, test, type ColorScheme } from "./fixtures";
 import { ERROR_NOTICE_TEXTS, planFields } from "./helpers/error-notices";
 import { gotoAndHydrate, loginAtTop, waitForAnimations, WITH_DESCRIPTION_ID } from "./helpers/f4-screens";
@@ -48,6 +49,8 @@ async function openPublic(page: Page, path: string, colorScheme: ColorScheme, st
   const response = await open(page, path, { locale: "ja", colorScheme });
   expect(response?.status()).toBe(status);
   await waitForHydration(page);
+  // 一覧では、種の書き込み（F13）を待つ
+  await waitForSeedIfList(page);
 }
 
 /** ナビの「ログイン」と /login でログインしてから、画面を開く（もうログインしていれば、配色を決めて開き直すだけ） */

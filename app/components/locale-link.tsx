@@ -1,7 +1,7 @@
 // 言語を保つリンク（specs/001-foundation/research.md R-05、contracts/locale.md、D-008）。
 // サイト内のリンクは、いつも ?locale=<表示中の言語> を付ける（日本語でも付ける。現行の default_url_options と同じ）。
-import { useEffect, useState, type MouseEvent } from "react";
-import { Link, useLocation, useRouteLoaderData, type LinkProps } from "react-router";
+import { useContext, useEffect, useState, type MouseEvent } from "react";
+import { Link, UNSAFE_DataRouterDataContext, useLocation, type LinkProps } from "react-router";
 
 import { useLocale, useT, withLocale } from "~/i18n";
 import { searchToWriteSeed } from "~/lib/izakaya-search";
@@ -39,16 +39,11 @@ function reloadDocumentIfMapsLoaded(event: MouseEvent<HTMLAnchorElement>, href: 
 
 /**
  * 居酒屋一覧の経路（routes/izakayas）の loader の種（F13）。一覧でない画面と、データの経路の外（テストの MemoryRouter）では null。
- * useRouteLoaderData はデータの経路の外で例外を投げるので、受け止める（呼ぶ順は毎回同じ）
+ * useRouteLoaderData はデータの経路の外で例外を投げるので、経路のデータの文脈を直に読む（無ければ null。例外を投げない）
  */
 function useListSeed(): number | null {
-  let data: unknown;
-  try {
-    data = useRouteLoaderData("routes/izakayas");
-  } catch {
-    data = undefined;
-  }
-  const seed = (data as { seed?: unknown } | undefined)?.seed;
+  const data = useContext(UNSAFE_DataRouterDataContext);
+  const seed = (data?.loaderData["routes/izakayas"] as { seed?: unknown } | undefined)?.seed;
   return typeof seed === "number" ? seed : null;
 }
 
