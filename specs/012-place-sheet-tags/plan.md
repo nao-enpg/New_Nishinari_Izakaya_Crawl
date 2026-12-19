@@ -66,7 +66,7 @@ F2 の取り込みの道具（`pnpm migrate:places` と `pnpm migrate:import`）
 | V. Bilingual ja/en | 合格（当てはまらない） | 画面の文言を足さない。道具の出力は Nao だけが読む日本語（F2 と同じ）。タグの名前は日本語のまま表示（Q-006） |
 | VI. Test Coverage | 合格 | FR-023 のテストを tasks で実装の前に置く: ドメインロジック（欄の読み・名前の決まり・そろえ方・写し・見込み）の単体、D1 の結合（`batch()` の巻き戻しを含む）。画面が無いので E2E は無く、Vitest の結合テストで確かめる（憲法 VI の「画面の無いもの」） |
 | Technology & Platform | 合格 | 構成は変えない。依存を足さない。`docs/architecture.md` の 14 節（更新日時の例外）を実装の PR で直す。Worker の CPU・バンドルに影響しない |
-| Workflow & Gates | 未（関門1の前） | spec の `Input` に ROADMAP の ID（F12）がある。ROADMAP に F12 の行を足した（依存 F2・作業中）。clarify は行わない（Nao が specify の前に決めた）。S-01〜S-08 とチェックリストは Nao が判定する |
+| Workflow & Gates | 合格（2026-12-19 に関門1。Nao「全部おすすめどおり」） | spec の `Input` に ROADMAP の ID（F12）がある。ROADMAP に F12 の行を足した（依存 F2・作業中）。clarify は行わない（Nao が specify の前に決めた）。S-01〜S-08 とチェックリストは Nao が判定する |
 
 **Post-design re-check（Phase 1 の後）**: 合格（2026-12-19）。data-model と contracts で決めたこと（一時のテーブルの列と文の順、`tags.csv` の形、見込みの出し方、表記違いの読み、突き合わせの足し）は上の根拠に含めた。違反は無い。
 
