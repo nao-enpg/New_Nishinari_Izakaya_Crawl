@@ -3,17 +3,46 @@
 // - ボタンを出している間だけ、<html> に --oji-button-space（直径 72px と下の余白 1rem）を書く。出さなくなったら・外れたら消す
 //   （app/app.css の <body> の下の余白と scroll-padding-bottom、帯の scroll-padding-bottom がこの分を足す）
 // - 画面の移動で閉じたときは、Radix の onCloseAutoFocus を止める（フォーカスをボタンへ戻さない）。ほかの閉じ方では止めない
+// - ボタンを出すのは居酒屋一覧（/izakayas）だけ（Issue #67。#53 の Nao の要望）。ほかの画面では出さず、下の空きも書かない
 // workerd には DOM が無いので、フックは最小の偽の DOM（test/helpers/fake-dom.ts）で描いて確かめる。OjiButton そのもの（Radix の Sheet と
 // root の loader を使う）を描くのと、/login で出ないことは E2E（e2e/oji-consult.spec.ts）。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { handleOjiCloseAutoFocus, OJI_BUTTON_SPACE, useOjiButtonSpace } from "../app/components/oji-button";
+import { handleOjiCloseAutoFocus, isOjiButtonPage, OJI_BUTTON_SPACE, useOjiButtonSpace } from "../app/components/oji-button";
 import { installFakeDom, mount, type FakeDocument } from "./helpers/fake-dom";
 
 function Probe({ shown }: { shown: boolean }) {
   useOjiButtonSpace(shown);
   return null;
 }
+
+describe("ボタンを出す画面（isOjiButtonPage。Issue #67）", () => {
+  it("居酒屋一覧（/izakayas）では出す（末尾の / が付いても同じ画面）", () => {
+    expect(isOjiButtonPage("/izakayas")).toBe(true);
+    expect(isOjiButtonPage("/izakayas/")).toBe(true);
+  });
+
+  it.each([
+    "/",
+    "/izakayas/1",
+    "/izakayas/1/",
+    "/plans",
+    "/plans/3",
+    "/izakaya_plans",
+    "/favorites",
+    "/profile",
+    "/profile/edit",
+    "/contact",
+    "/terms",
+    "/privacy_policy",
+    "/login",
+    "/Izakayas",
+    "/izakayasx",
+    "/no-such-page",
+  ])("%s では出さない", (pathname) => {
+    expect(isOjiButtonPage(pathname)).toBe(false);
+  });
+});
 
 describe("ボタンの分の下の空き（useOjiButtonSpace）", () => {
   let document: FakeDocument;
@@ -41,7 +70,7 @@ describe("ボタンの分の下の空き（useOjiButtonSpace）", () => {
     expect(space()).toBe("calc(72px + 1rem)");
   });
 
-  it("出していない（ハイドレーションの前・/login）ときは書かない", async () => {
+  it("出していない（ハイドレーションの前・居酒屋一覧でない画面）ときは書かない", async () => {
     await mount(document, <Probe shown={false} />);
     expect(space()).toBe("");
   });
