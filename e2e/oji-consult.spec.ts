@@ -332,7 +332,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await expect(sheet.getByRole("article").locator("img")).toHaveCount(0);
   });
 
-  test("おすすめを出した後に、別のタブでログアウトしてから「追加」を押すと、F5 の決まりでログインの画面へ移る（場面 4）", async ({ page, context }, testInfo) => {
+  test("おすすめを出した後に、別のタブでログアウトしてから「追加」を押すと、画面を移らず、シートの中の欄の下にログインが切れた知らせとログインのリンク（場面 4。F14）", async ({ page, context }, testInfo) => {
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     await createPlan(page, locale, "合成のおぢの旅程表");
@@ -348,9 +348,17 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await other.close();
 
     await sheetSelect(sheet, locale).selectOption({ label: "合成のおぢの旅程表" });
+    const url = new URL(page.url());
     await sheetAdd(sheet, locale, nameOf(1)).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas?locale=${locale}`);
-    await expect(page.getByRole("alert").filter({ hasText: ACTION_NOTICE_TEXTS[locale].sessionExpired })).toBeVisible();
+    // F14（specs/014-in-page-actions の US4、research.md R-08）: 移らず、シートも開いたまま。知らせはシートの中の欄の下（帯はシートに隠れるため）
+    const inline = sheet.getByTestId("inline-action-notice");
+    await expect(inline.getByRole("alert")).toContainText(ACTION_NOTICE_TEXTS[locale].sessionExpired);
+    await expect(inline.getByRole("link", { name: ACTION_NOTICE_TEXTS[locale].login, exact: true })).toHaveAttribute(
+      "href",
+      `/login?locale=${locale}&return_to=${encodeURIComponent(url.pathname + url.search)}`,
+    );
+    expect(page.url()).toBe(url.href);
+    await expect(ojiSheet(page, locale)).toHaveCount(1);
   });
 });
 
