@@ -18,6 +18,7 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 > - `/speckit-analyze` の観点で照らす（下の「analyze」）。
 > - plan の選択 S-01〜S-03 と C-037 を Nao が承認する。
 > - `checklists/review.md` の 8 項目に Nao が印を付ける（Claude が写す）。
+> - 済み（2026-12-20）: Nao「66の2はなにも出さない　あとは両方おけ」で、S-01 は A・S-02 は B・S-03 は A、C-037 を承認。review.md の 8 項目は同じ答えで OK として写した。関門1を通った。
 >
 > **共通の決まり**
 >
@@ -36,7 +37,7 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 
 ## Phase 2: Foundational（Blocking Prerequisites）
 
-- [ ] T002 [P] 辞書（`app/i18n/ja.ts`・`en.ts`）に R-06 の文言を足す（S-02 の答えで `login_to_add` を足すか決まる）。
+- [ ] T002 [P] 辞書（`app/i18n/ja.ts`・`en.ts`）に R-06 の文言を足す。
 - [ ] T003 `app/components/add-to-plan-form.tsx` の送り方（fetcher・帯・二重送信・`nextPlanRequired`）を共通のフックに切り出す（おぢのシートの動きは変えない。今の `test/add-to-plan-form.test.tsx` が変えずに通る）。
 
 ## Phase 3: User Story 1 - 店の詳細で、旅程表を選んで足せる (Priority: P1) 🎯 MVP
@@ -60,8 +61,8 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 
 ## Phase 5: User Story 3 - 旅程表が無い人・ログインしていない人 (Priority: P2)
 
-- [ ] T012 [P] [US3] 部品の単体テストと E2E: 旅程表0件の案内と「旅程表を作成」、未ログインで欄が無い（S-02 の答えの形）。
-- [ ] T013 [US3] 案内の実装（R-05・S-02）。
+- [ ] T012 [P] [US3] 部品の単体テストと E2E: 旅程表0件の案内と「旅程表を作成」、未ログインで枠も案内も無い（S-02 の B）。
+- [ ] T013 [US3] 案内の実装（R-05）。
 
 ## Phase 6: User Story 4 - 失敗とログイン切れ (Priority: P1)
 
@@ -84,6 +85,6 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 
 spec・plan・research・tasks を照らした。CRITICAL 0・HIGH 0・MEDIUM 1・LOW 1。
 
-- MEDIUM: S-02 の答えで FR-006 の中身（案内を出すか）と R-06 の文言の数が変わる → 関門1の答えを spec の Clarifications と FR-006 に書き戻してから実装に入る。
+- MEDIUM: S-02 の答えで FR-006 の中身（案内を出すか）と R-06 の文言の数が変わる → 関門1の答え（S-02 は B）を spec の Clarifications・FR-006・US3 と R-06 に書き戻した（2026-12-20）。
 - LOW: SC-002 のスクロールの ±50px は、足した後に帯が出るだけなので、実質は「動かない」の確かめ。そのまま。
 - FR-001〜FR-013・SC-001〜SC-005 は、どれもタスクに対応がある。

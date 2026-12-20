@@ -6,6 +6,8 @@
 
 ## Selections for Gate 1（関門1で Nao が承認するもの）
 
+**2026-12-20 Nao「66の2はなにも出さない　あとは両方おけ」**: S-01 は A、S-02 は B（何も出さない）、S-03 は A に決まった。
+
 ### S-01 詳細のどこに置くか（FR-001）
 
 今の詳細（スマホ）は、上から 店名とタグ → 写真の部品（写真・営業時間・帰属。高さはおよそ 500px） → 紹介文 → 「行き方を調べる」 → 「YouTube」。
@@ -66,7 +68,6 @@
 | --- | --- | --- |
 | `izakayas.show.add_to_plan`（枠の見出し） | 旅程表に追加 | Add to a plan |
 | `izakayas.show.no_plans`（R-05） | 旅程表を作ると、この店を旅程表に追加できます。 | Create a plan to add this izakaya to it. |
-| `izakayas.show.login_to_add`（S-02 の A） | ログインすると、旅程表に追加できます。 | Log in to add this izakaya to a plan. |
 
 「旅程表を選択」「追加」「旅程表を作成」「ログイン」は、今の辞書のキーを使う。一覧だけで使っていた `izakayas.index.select_plan`・`add_izakaya` は、詳細とおぢのシートが使い続けるので残す。
 
