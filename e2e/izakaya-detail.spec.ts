@@ -6,6 +6,8 @@
 // - リンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ
 // - F9（specs/009-design-refresh の FR-012・FR-014、contracts/screens.md の 5、tasks.md T020）: 順（店名とタグ → 写真の部品 → 3つのリンク〈1行ずつ〉→ 紹介文）と、
 //   写真の部品の枠の幅（250〜400px。390px と 1280px の幅）、部品を包むリンクや上に重なる要素が無いこと
+// - #64（#53 の1件目）: 自前の「Googleマップで見る」は出さない（写真の部品が地図で開く導線を出す）。順は、店名とタグ → 写真の部品 → 紹介文 →
+//   行き方を調べる → YouTube。ボタンは2つ（TEXTS の googleMap は、出ないことの確かめに使う）
 import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
@@ -67,7 +69,6 @@ const SPECIAL_NAME_ID = LISTED_IDS.find((id) => /[%\\]/.test(shopOf(id).name))!;
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const description = (page: Page) => page.getByTestId("shop-description");
 const buttons = (page: Page, locale: Locale) => ({
-  googleMap: page.getByRole("link", { name: TEXTS[locale].googleMap, exact: true }),
   directions: page.getByRole("link", { name: TEXTS[locale].directions, exact: true }),
   youtube: page.getByRole("link", { name: TEXTS[locale].youtube, exact: true }),
 });
@@ -154,18 +155,16 @@ test.describe("詳細の中身（日本語）", () => {
     await expect(page.getByRole("main").getByRole("list")).toHaveCount(0);
   });
 
-  test("3つのボタンはリンクで、新しいタブで開き、opener を渡さない。URL の形は Google マップ・行き方・YouTube", async ({ page }) => {
+  test("2つのボタンはリンクで、新しいタブで開き、opener を渡さない。URL の形は行き方・YouTube。「Googleマップで見る」は無い", async ({ page }) => {
     const id = WITH_DESCRIPTION_ID;
     const { name } = shopOf(id);
     await openDetail(page, id);
     const links = buttons(page, "ja");
     for (const link of Object.values(links)) await expectNewTabLink(link);
-
-    const map = new URL((await links.googleMap.getAttribute("href"))!);
-    expect(map.origin + map.pathname).toBe("https://www.google.com/maps/search/");
-    expect(map.searchParams.get("api")).toBe("1");
-    expect(map.searchParams.get("query")).toBe(name);
-    expect(map.searchParams.get("query_place_id")).toBe(placeIdOf(id));
+    // #64: 自前の「Googleマップで見る」と、Google マップの検索の URL へのリンクは出さない
+    await expect(page.getByRole("link", { name: TEXTS.ja.googleMap, exact: true })).toHaveCount(0);
+    await expect(page.locator('main a[href^="https://www.google.com/maps/search/"]')).toHaveCount(0);
+    await expect(page.getByRole("main").locator('a[target="_blank"]')).toHaveCount(2);
 
     const dir = new URL((await links.directions.getAttribute("href"))!);
     expect(dir.origin + dir.pathname).toBe("https://www.google.com/maps/dir/");
@@ -187,10 +186,10 @@ test.describe("詳細の中身（日本語）", () => {
     const id = SPECIAL_NAME_ID;
     await openDetail(page, id);
     const links = buttons(page, "ja");
-    const map = new URL((await links.googleMap.getAttribute("href"))!);
-    expect(map.searchParams.get("query")).toBe(shopOf(id).name);
-    expect(map.searchParams.get("query_place_id")).toBe(placeIdOf(id));
-    expect(map.hash).toBe("");
+    const dir = new URL((await links.directions.getAttribute("href"))!);
+    expect(dir.searchParams.get("destination")).toBe(shopOf(id).name);
+    expect(dir.searchParams.get("destination_place_id")).toBe(placeIdOf(id));
+    expect(dir.hash).toBe("");
     const yt = new URL((await links.youtube.getAttribute("href"))!);
     expect(yt.searchParams.get("search_query")).toBe(`西成 ${shopOf(id).name}`);
   });
@@ -243,7 +242,7 @@ test.describe("紹介文", () => {
     await openDetail(page, WITHOUT_DESCRIPTION_ID);
     await expect(heading(page)).toHaveText(shopOf(WITHOUT_DESCRIPTION_ID).name);
     await expect(description(page)).toHaveCount(0);
-    // 3つのボタンはそのまま使える
+    // 2つのボタンはそのまま使える
     for (const link of Object.values(buttons(page, "ja"))) await expectNewTabLink(link);
   });
 });
@@ -270,7 +269,7 @@ test.describe("404（表示中の言語のエラーページ）", () => {
         await expectNotFoundPage(page, locale);
         // 詳細の内容を出さない
         await expect(page.getByTestId("place-photo")).toHaveCount(0);
-        await expect(page.getByRole("link", { name: TEXTS[locale].googleMap, exact: true })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: TEXTS[locale].directions, exact: true })).toHaveCount(0);
       });
     }
   }
@@ -302,13 +301,14 @@ test.describe("404（表示中の言語のエラーページ）", () => {
 // ---- 英語の画面 --------------------------------------------------------------------------------
 
 test.describe("英語の画面（?locale=en）", () => {
-  test("3つのボタンの文言が英語で、店名・タグ・紹介文の要素に lang=ja が付く", async ({ page }) => {
+  test("2つのボタンの文言が英語で、店名・タグ・紹介文の要素に lang=ja が付く", async ({ page }) => {
     const id = WITH_DESCRIPTION_ID;
     await openDetail(page, id, "en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     for (const link of Object.values(buttons(page, "en"))) await expectNewTabLink(link);
-    // 日本語の文言は出ない
-    await expect(page.getByRole("link", { name: TEXTS.ja.googleMap, exact: true })).toHaveCount(0);
+    // 日本語の文言は出ない。英語の「View on Google Map」も出ない（#64）
+    await expect(page.getByRole("link", { name: TEXTS.ja.directions, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: TEXTS.en.googleMap, exact: true })).toHaveCount(0);
 
     await expect(heading(page)).toHaveText(shopOf(id).name);
     await expect(heading(page)).toHaveAttribute("lang", "ja");
@@ -327,9 +327,9 @@ test.describe("英語の画面（?locale=en）", () => {
   test("ボタンの URL は言語で変わらない（店名と place_id は同じ）", async ({ page }) => {
     const id = WITH_DESCRIPTION_ID;
     await openDetail(page, id, "ja");
-    const ja = await buttons(page, "ja").googleMap.getAttribute("href");
+    const ja = await buttons(page, "ja").directions.getAttribute("href");
     await openDetail(page, id, "en");
-    const en = await buttons(page, "en").googleMap.getAttribute("href");
+    const en = await buttons(page, "en").directions.getAttribute("href");
     expect(en).toBe(ja);
   });
 });
@@ -337,7 +337,7 @@ test.describe("英語の画面（?locale=en）", () => {
 // ---- 写真の読み込みの失敗 ----------------------------------------------------------------------
 
 test.describe("写真の読み込みに失敗しても（e2e.google=fail）、ほかは使える（SC-010）", () => {
-  test("写真の場所に代替の画像が出て、リンクではない。店名・タグ・紹介文・3つのボタンはそのまま", async ({ page }) => {
+  test("写真の場所に代替の画像が出て、リンクではない。店名・タグ・紹介文・2つのボタンはそのまま", async ({ page }) => {
     const id = WITH_DESCRIPTION_ID;
     await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
     await openDetail(page, id);
@@ -376,7 +376,7 @@ for (const viewport of [
   test.describe(`F9 詳細の形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("順は、店名（h1）とタグ → 写真の部品 → 3つのリンク（1行ずつ）→ 紹介文", async ({ page }) => {
+    test("順は、店名（h1）とタグ → 写真の部品 → 紹介文 → 2つのリンク（1行ずつ。行き方 → YouTube）", async ({ page }) => {
       const id = WITH_DESCRIPTION_ID;
       await openDetail(page, id);
       await expect.poll(async () => (await placeElements(page)).length).toBe(1);
@@ -391,15 +391,22 @@ for (const viewport of [
         return {
           h1BeforeTags: before(h1, tags),
           tagsBeforePhoto: before(tags, photo),
-          photoBeforeLinks: external.length > 0 && external.every((link) => before(photo, link)),
-          linksBeforeDescription: external.length > 0 && external.every((link) => before(link, descriptionElement)),
+          photoBeforeDescription: before(photo, descriptionElement),
+          descriptionBeforeLinks: external.length === 2 && external.every((link) => before(descriptionElement, link)),
         };
       });
-      expect(order).toEqual({ h1BeforeTags: true, tagsBeforePhoto: true, photoBeforeLinks: true, linksBeforeDescription: true });
+      expect(order).toEqual({ h1BeforeTags: true, tagsBeforePhoto: true, photoBeforeDescription: true, descriptionBeforeLinks: true });
 
-      // 3つのリンクは1行ずつ（Google マップ → 行き方 → YouTube の順に、上から下へ）
+      // 紹介文は、写真の部品の枠より下、行き方のリンクより上に見える
+      const photoBox = (await page.getByTestId("place-photo").boundingBox())!;
+      const descriptionBox = (await description(page).boundingBox())!;
+      const directionsBox = (await links.directions.boundingBox())!;
+      expect(descriptionBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height - 1);
+      expect(directionsBox.y).toBeGreaterThanOrEqual(descriptionBox.y + descriptionBox.height - 1);
+
+      // 2つのリンクは1行ずつ（行き方 → YouTube の順に、上から下へ）
       const boxes = [];
-      for (const link of [links.googleMap, links.directions, links.youtube]) boxes.push((await link.boundingBox())!);
+      for (const link of [links.directions, links.youtube]) boxes.push((await link.boundingBox())!);
       for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
     });
 

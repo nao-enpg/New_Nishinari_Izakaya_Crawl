@@ -80,23 +80,50 @@ describe("店名・タグ・紹介文の lang", () => {
 });
 
 describe("ボタン", () => {
-  it("3つのリンクは新しいタブで開き、opener を渡さない。文言は言語で変わる", () => {
+  it("2つのリンク（行き方・YouTube）は新しいタブで開き、opener を渡さない。文言は言語で変わる", () => {
     const ja = render("/izakayas/1?locale=ja", data());
     for (const [url, label] of [
-      [LINKS.googleMap, "Google Mapで見る"],
       [LINKS.directions, "行き方を調べる"],
       [LINKS.youtube, "YouTubeで検索"],
     ] as const) {
       const escaped = url.replace(/&/g, "&amp;");
       expect(ja).toMatch(new RegExp(`<a [^>]*href="${escaped.replace(/[?.]/g, "\\$&")}"[^>]*>${label}</a>`));
     }
-    expect((ja.match(/target="_blank"/g) ?? []).length).toBe(3);
-    expect((ja.match(/rel="noopener noreferrer"/g) ?? []).length).toBe(3);
+    expect((ja.match(/target="_blank"/g) ?? []).length).toBe(2);
+    expect((ja.match(/rel="noopener noreferrer"/g) ?? []).length).toBe(2);
 
     const en = render("/izakayas/1?locale=en", data());
-    expect(en).toContain("View on Google Map");
     expect(en).toContain("Search Directions");
     expect(en).toContain("Search on YouTube");
+  });
+
+  it("「Googleマップで見る」は出さない（#64。写真の部品が地図で開く導線を出す）", () => {
+    for (const locale of ["ja", "en"] as const) {
+      const html = render(`/izakayas/1?locale=${locale}`, data());
+      expect(html).not.toContain("Google Mapで見る");
+      expect(html).not.toContain("View on Google Map");
+      expect(html).not.toContain(LINKS.googleMap.replace(/&/g, "&amp;"));
+    }
+  });
+});
+
+describe("並び（#64）", () => {
+  it("写真の部品 → 紹介文 → 行き方を調べる → YouTube の順", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    const photo = html.indexOf('data-testid="place-photo"');
+    const description = html.indexOf('data-testid="shop-description"');
+    const directions = html.indexOf("行き方を調べる");
+    const youtube = html.indexOf("YouTubeで検索");
+    expect(photo).toBeGreaterThan(-1);
+    expect(description).toBeGreaterThan(photo);
+    expect(directions).toBeGreaterThan(description);
+    expect(youtube).toBeGreaterThan(directions);
+  });
+
+  it("紹介文が無い店では、写真の部品のすぐ後が行き方のリンク（空の要素を出さない）", () => {
+    const html = render("/izakayas/1?locale=ja", data({ description: null }));
+    expect(html).not.toContain("shop-description");
+    expect(html.indexOf("行き方を調べる")).toBeGreaterThan(html.indexOf('data-testid="place-photo"'));
   });
 });
 
