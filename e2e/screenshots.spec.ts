@@ -642,13 +642,14 @@ test.describe("phone i74 login intro oji", () => {
       await settleF9(page);
       const intro = page.getByRole("region", { name: I74_INTRO[locale].label, exact: true });
       const next = intro.getByRole("button", { name: I74_INTRO[locale].next, exact: true });
-      const third = intro.locator('[role="group"][aria-roledescription]').nth(2);
-      await next.click();
-      await next.click();
-      // 3枚目が横の並びの左の端に止まるのを待つ（滑らかなスクロールの途中で撮らない）
-      await expect
-        .poll(() => third.evaluate((element: HTMLElement) => Math.abs(element.offsetLeft - element.parentElement!.scrollLeft) <= 1))
-        .toBe(true);
+      const slides = intro.locator('[role="group"][aria-roledescription]');
+      // 1枚ずつ送り、その枚が横の並びの左の端に止まるのを待ってから次を押す（滑らかなスクロールの途中で押すと、同じ枚から数え直すため）
+      for (const index of [1, 2]) {
+        await next.click();
+        await expect
+          .poll(() => slides.nth(index).evaluate((element: HTMLElement) => Math.abs(element.offsetLeft - element.parentElement!.scrollLeft) <= 1))
+          .toBe(true);
+      }
       await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
     });
   }
