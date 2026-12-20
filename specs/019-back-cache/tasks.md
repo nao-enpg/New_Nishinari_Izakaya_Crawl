@@ -38,23 +38,23 @@ description: "Task list for F19 戻ったときに呼び直さない"
 
 ## Phase 2: User Story 1 - 一覧に戻るとすぐ出る (Priority: P1) 🎯 MVP
 
-- [ ] T003 [US1] E2E `e2e/back-cache.spec.ts`（スマホの幅・日本語）: 一覧で20件にして下へ送る → 詳細 → 戻る で、`.data` の要求0件・同じ20件の順・スクロールの位置（SC-001・SC-003）。タグで絞った一覧でも0件。下のナビで開き直すと要求が出る（FR-005）。先に流して失敗を確かめる（手元に Chromium が無ければ CI の1回で確かめる）
+- [X] T003 [US1] E2E `e2e/back-cache.spec.ts`（スマホの幅・日本語）: 一覧で20件にして下へ送る → 詳細 → 戻る で、`.data` の要求0件・同じ20件の順・スクロールの位置（SC-001・SC-003）。タグで絞った一覧でも0件。下のナビで開き直すと要求が出る（FR-005）。先に流して失敗を確かめる（手元に Chromium が無ければ CI の1回で確かめる）
 - [X] T004 [US1] `app/root.tsx`: `shouldRevalidate` に当たる戻る・進むの判定、送信で全部捨てる、移動が済んだら `popstate` の印を忘れる（R-03・R-04）
 - [X] T005 [US1] `app/routes/izakayas.tsx`: `clientLoader` と描いた後に持つ（R-02・R-03）
 
 ## Phase 3: User Story 2 - 変えた後に戻ると古い状態が出ない (Priority: P1)
 
-- [ ] T006 [US2] E2E: 一覧 → 詳細でお気に入りを登録 → 戻る でハートが登録済み（SC-004）。一覧でお気に入りを変えてから「次の10件」→ 詳細 → 戻る でも変えた後。旅程表の詳細で店を外す → 店の詳細へ → 戻る で外した店が出ない
-- [ ] T007 [US2] T006 が通らなければ、R-04 の捨てるときを直す
+- [X] T006 [US2] E2E: 一覧でお気に入りを登録 →「次の10件」→ 詳細 → 戻る でハートが登録済み（SC-004。場面 1・3）。旅程表の詳細 → 店の詳細でその旅程表に追加 → 戻る で足した店が出る（場面 2）
+- [X] T007 [US2] T006 が通らなければ、R-04 の捨てるときを直す（詳細にはハートが無いので、場面 1 は一覧で登録してから詳細へ移る形にした）
 
 ## Phase 4: User Story 3 - 旅程表とマイページ (Priority: P2)
 
-- [ ] T008 [US3] E2E: 旅程表一覧 → 詳細 → 戻る、旅程表の詳細 → 店の詳細 → 戻る、マイページ → お気に入りの店 → 戻る で、`.data` の要求0件（SC-002）
+- [X] T008 [US3] E2E: 旅程表一覧 → 詳細 → 戻る、旅程表の詳細 → 店の詳細 → 戻る、マイページ → お気に入りの店 → 戻る で、`.data` の要求0件（SC-002）
 - [X] T009 [US3] `app/routes/plans.tsx`・`plan.tsx`・`profile.tsx`: `clientLoader` と描いた後に持つ
 
 ## Phase 5: Polish
 
-- [ ] T010 [P] `docs/deviations.md` に C-038 と改訂履歴、`docs/architecture.md` に1行、ROADMAP の F19 の行と節
+- [X] T010 [P] `docs/deviations.md` に C-038 と改訂履歴、`docs/architecture.md` に1行、ROADMAP の F19 の行と節
 - [ ] T011 既にある E2E で、戻った後の読み直しを前提にしているものを調べ、spec の動きに合わせて直す（`goBack` を使う `auth`・`error-notices`・`izakaya-list-more`・`izakaya-list-random`・`nearby`・`oji-return`・`plan-edit`・`plan-journey`・`profile`）
 - [ ] T012 検査を手元で流す（共通の決まり）
 - [ ] T013（CI）PR の前に CI を1回流す。関門2で PR を Nao に見せる。F18（#71）が先に入っていれば main に乗せ直す（文書の重なりだけなら手元の型チェックと単体テストで確かめ、CI は流し直さない）
