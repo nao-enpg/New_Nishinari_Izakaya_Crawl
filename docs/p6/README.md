@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- |
 | P6-1 | 受け入れテスト（スマホの実機で、利用者として一通り使う） | Nao（手順は Claude） | **合格（2026-12-14）**。Nao の受け入れ OK | [acceptance.md](acceptance.md) |
 | P6-2 | 移行のリハーサル（旧 DB から取り出し、本番と同じ手順で D1 に取り込み、件数・関連・並び順を自動で確かめる） | Nao（PC）→ Claude | **合格（2026-12-20）**。旧 DB にはつながず、手元の移行データと店の確認のテーブルで、取り込み2回とも「すべて一致」。手元の D1 の片付けだけ残り | [migration-rehearsal.md](migration-rehearsal.md) |
-| P6-3 | 公開のリハーサル（staging にサブドメインをカスタムドメインで付け、証明書の発行にかかる時間と、`/__/auth` の中継でのログインを確かめる） | Nao（Cloudflare）→ Claude | 未 | 手順は P6-1 の後に作る |
+| P6-3 | 公開のリハーサル（staging にサブドメインをカスタムドメインで付け、証明書の発行にかかる時間と、`/__/auth` の中継でのログインを確かめる） | Nao（Cloudflare）→ Claude | 未（手順書はできた） | [publish-rehearsal.md](publish-rehearsal.md) |
 
 - staging に移行データを入れること（plan.md の P6 の最初の箇条）は、F2 の T17 で済んでいる（2026-12-06。[../staging-checks.md](../staging-checks.md) の F2）。
 - noindex と Cloudflare Access は P0・F1 で済んでいる。受け入れテストの中でも確かめる（acceptance.md の Z）。
