@@ -83,12 +83,13 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 - [X] T009 [US3] `e2e/plan-reorder.spec.ts`（FR-005・FR-006、R-04）: 「写真の部品の付け直しの回数を数える（報告のため）」を、「並べ替えても部品は作られない」（並べ替えの前後で `gmp-place-details-compact` が0個、`window.__e2eGoogle.placeElements` が0件）に替える。ほかのテストは変えない。T004 と一緒に、実装の前に失敗することを確かめる。
 - [X] T009a [US3] `e2e/oji-consult.spec.ts`（SC-003、R-04）: 「旅程表の詳細（持ち主。並べ替え）」のテストから、写真の部品の帰属を隠さないことの確かめ（`photoFrames`）を外し、テストの名前から「写真の部品の帰属」を除く（写真が無いと必ず落ちるため）。並行の #67 がこのテストを外していれば、乗せ直しで合わせる。
+- [X] T009b [US3] `e2e/opening-hours.spec.ts`（FR-006。コードのレビューで見つけた漏れ）: カードの写真の場所を確かめる画面の一覧（`CARD_SCREENS`）から旅程表の詳細を外し、「5つの画面」を「4つ」にする（旅程表の詳細で部品が0件であることは `plans.spec.ts` で確かめる）。
 
 **Checkpoint**: 並べ替え・削除・知らせの E2E が、写真の確かめのほかは変えずに通る（SC-003）。
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [X] T010 [P] `docs/architecture.md`（R-05）: 2 節の `plan-item-card.tsx` の説明、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、4 節の R13、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外し、14 節の詳細（`getPlanDetail`）の行と「一覧などに出す店」の行に、loader で全店の place_id を外すことを足す。F17 の行を足す。`e2e/helpers/f5-screens.ts` の冒頭の説明（写真の場所）も直す。
+- [X] T010 [P] `docs/architecture.md`（R-05。版の履歴に 0.15）・`docs/design.md`（7 節の幅の呼ぶ側から `plan-item-card.tsx` を外す）: 2 節の `plan-item-card.tsx` の説明、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、4 節の R13、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外し、14 節の詳細（`getPlanDetail`）の行と「一覧などに出す店」の行に、loader で全店の place_id を外すことを足す。F17 の行を足す。`e2e/helpers/f5-screens.ts` の冒頭の説明（写真の場所）も直す。
 - [X] T011 [P] `e2e/screenshots.spec.ts`（R-04）: `@f17` で、旅程表の詳細（`plan-show-owner`・`plan-show-other`・`plan-show-unlisted`）を、スマホとパソコンの幅 × ja / en、暗い配色（`colorScheme: "dark"`）で撮る（`e2e/helpers/f5-screens.ts` の状態）。F1 の撮り方の除外に `@f17` を足す。
 - [ ] T012 検査を流す（共通の決まりのコマンド）。E2E は手元で流せれば流す。
 - [ ] T013 （CI）push して、gh で CI を手動で起こし、`check`・`e2e`・`legacy-sql` の結果を PR に書く。撮影は Actions の「Screenshots」を `@f17` で流し、画像を `specs/017-plan-card-plain/screenshots/` に入れる（流せなければ Nao に頼む）。

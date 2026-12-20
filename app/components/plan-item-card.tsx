@@ -76,7 +76,8 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
       <span id={positionId} className="sr-only">
         {fillMessage(t.plans.show.position, { n: position })}
       </span>
-      <div className="flex flex-wrap gap-2">
+      {/* mt-auto: パソコンの幅（2〜3 列）で、店名の行の数が違っても、隣り合うカードのボタンの行の高さをそろえる（F17） */}
+      <div className="mt-auto flex flex-wrap gap-2">
         {item.listed && (
           <Button asChild variant="outline" size="lg" className="h-11 px-4">
             <LocaleLink to={detailPath} aria-labelledby={`${detailsId} ${headingId} ${positionId}`}>

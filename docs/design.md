@@ -145,7 +145,7 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 | 帰属 `dark-scheme-color` ／ `light-scheme-color` | white ／ white（OS がライトの設定でも地は暗い） |
 
 - テーブルに無い変数（secondary-container・on-neutral-container・info など）は Google のダークの既定に任せる。
-- 幅: カード（Compact）は 180〜300px、詳細（詳しい版）は 250〜400px の内。幅は部品の中（`place-photo.tsx`）ではなく、呼ぶ側の入れ物で決める（`izakaya-card.tsx`・`plan-card.tsx`・`plan-item-card.tsx` は 180〜300px、`izakaya.tsx` は 250〜400px。カードがそれより広いときは真ん中に置く）。最初の画面で作る数はスマホ 4・パソコン 12 まで（今の上限）。
+- 幅: カード（Compact）は 180〜300px、詳細（詳しい版）は 250〜400px の内。幅は部品の中（`place-photo.tsx`）ではなく、呼ぶ側の入れ物で決める（`izakaya-card.tsx`・`plan-card.tsx` は 180〜300px、`izakaya.tsx` は 250〜400px。カードがそれより広いときは真ん中に置く）。最初の画面で作る数はスマホ 4・パソコン 12 まで（今の上限）。旅程表の詳細の店のカード（`plan-item-card.tsx`）は、F17 から部品を入れない（差分台帳 C-033。`specs/017-plan-card-plain/`）。
 
 ## 8. 地図
 
