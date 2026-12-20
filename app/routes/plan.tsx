@@ -3,8 +3,9 @@
 // - loader: `:id` を `parseId` で読み（`^[1-9][0-9]{0,8}$` だけ）→ null なら 404 → `getPlanDetail` → 無ければ 404。
 //   非公開で持ち主でない人（未ログインを含む）は、中身を返さずに 302 `/plans?locale=<言語>` と Cookie の知らせ（alert・plans_public_false。S-07）。
 //   持ち主かは、旅程表の user_id とログイン中のユーザー（root の middleware の userContext）で決める（要求の値から読まない）。
-//   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items・maps（ブラウザ用キーだけ）。持ち主の番号（user_id）は渡さない。
-//   載せていない店の place_id も渡さない（getPlanDetail が null にする）
+//   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items（id・izakayaId・name・listed）だけ。持ち主の番号（user_id）は渡さない。
+//   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-033）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さず、
+//   店の place_id も（載せている店も）渡さない。getPlanDetail は変えず、ここで外す
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
 //   持ち主には公開設定（US5。「他の人に公開する: 公開か非公開」）と、公開中なら「Xに投稿」（US5。buildXShareUrl。オリジンは root の loader の値。target="_blank"・rel="noopener noreferrer"）、
 //   「居酒屋を追加」（US2。居酒屋一覧へのリンク）と、並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。持ち主は並べ替え・外す、
@@ -33,7 +34,6 @@ import { getLocale, useLocale, useT, withLocale } from "~/i18n";
 import { isFailedActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
-import { getMapsConfig } from "~/lib/env.server";
 import { serializeFlash } from "~/lib/flash.server";
 import { parseId } from "~/lib/izakaya-search";
 import { deletePlan } from "~/lib/plan-deletion.server";
@@ -57,12 +57,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     });
   }
 
-  const maps = getMapsConfig();
   const { plan } = detail;
   return {
     plan: { id: plan.id, name: plan.name, description: plan.description, isPublic: plan.isPublic, mine },
-    items: detail.items,
-    maps: maps === null ? null : { browserKey: maps.browserKey },
+    // place_id は渡さない（F17。写真の部品を作らないので使わない）
+    items: detail.items.map(({ id, izakayaId, name, listed }) => ({ id, izakayaId, name, listed })),
   };
 }
 
@@ -134,7 +133,7 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, default
 export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { plan, items, maps } = loaderData;
+  const { plan, items } = loaderData;
   // 「Xに投稿」の URL のオリジンは、要求の値ではなく root の loader の値を使う（R-10。staging と本番で違う）
   const origin = useRouteLoaderData<typeof rootLoader>("root")?.origin;
 
@@ -195,7 +194,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           {items.length > 0 && <p className="text-sm text-muted-foreground">{t.plans.show.description}</p>}
         </div>
       )}
-      {items.length > 0 && <PlanItemList key={plan.id} items={items} maps={maps} mine={plan.mine} />}
+      {items.length > 0 && <PlanItemList key={plan.id} items={items} mine={plan.mine} />}
     </main>
   );
 }

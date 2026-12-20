@@ -3,7 +3,7 @@
 // - ログインはテスト用ログイン（setE2eLogin）。持ち主の画面は新しい人（googleSub はテストごとに一意）で、旅程表を作ってから開く。
 //   他人の旅程表・載せていない店の入った旅程表は、合成のユーザー1（読むだけ。名前も旅程表も変えない）で開く
 // - どの関数も、画面が動き出す（<html data-hydrated>）のを待ってから返る。ボタンやリンクを押す前に、いつも待つ（contracts/screens.md）
-// - 写真の場所は F4 の settlePhotos（全部をいちど画面に入れて作らせてから先頭に戻す）で整える
+// - 写真の場所は F4 の settlePhotos（全部をいちど画面に入れて作らせてから先頭に戻す）で整える。F17 から旅程表の詳細の店のカードに写真は無い（settlePhotos は写真が0件でも動くので、そのまま呼ぶ）
 // - 旅程表に店を足すのは、居酒屋一覧のフォームと同じ要求（POST /izakaya_plans。Origin を付ける）。画面の操作の確かめは各 spec が担う
 import type { Locator, Page } from "@playwright/test";
 

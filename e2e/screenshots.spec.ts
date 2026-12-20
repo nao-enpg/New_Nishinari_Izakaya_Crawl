@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f17"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -80,6 +80,13 @@
 // F13 の分だけを F13 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/013-izakaya-list-random/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f13
 // F13 から一覧の並びは決まった種で混ぜた並びなので、F4〜F10 の居酒屋一覧の撮影のテストを今流すと、その並びで撮る（コミットしない。上と同じ）。
+//
+// F17（旅程表の詳細の店のカードを写真なしに。specs/017-plan-card-plain の research.md R-04、tasks.md T011）の撮影は、テストの名前に `@f17` を付けて分けてある。
+// F9 と同じく暗い配色だけで、スマホ（390×844、DPR 2、ページ全体）とパソコン（1280×800、画面の上の部分）× 日本語／英語で撮る。合成データと偽の Google で撮る。
+// 状態は e2e/helpers/f5-screens.ts（openF5State）の plan-show-owner（持ち主・店4件）・plan-show-other（ほかの人）・plan-show-unlisted（載せていない店入り）。
+// 名前は `plan-card-<owner|other|unlisted>-<sp|pc>-<ja|en>.jpg`。F17 の分だけを F17 のディレクトリに撮る:
+//   SCREENSHOTS_DIR=specs/017-plan-card-plain/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f17
+// F17 から旅程表の詳細の店のカードに写真が無いので、F5・F9 の旅程表の詳細の撮影のテストを今流すと、写真の無い画面を撮る（コミットしない。flow-forward）。
 //
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
@@ -612,6 +619,35 @@ for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICE
           await settleF9(page);
           // パソコンの幅（画面の上の部分だけを撮る）で押した後は、件数の文とボタンを画面に入れる（足したカードが写る）。最初の10件は先頭のまま
           if (!settings.fullPage && state === "more") await scrollToListMore(page);
+          await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: settings.fullPage });
+        });
+      }
+    });
+  }
+}
+
+// ---- F17（@f17）----
+
+/** F17 の撮影の名前の中の、端末の呼び方（F8〜F13 と同じ） */
+const F17_DEVICE_NAMES = F8_DEVICE_NAMES;
+
+const F17_SCENES: readonly { slug: string; state: F5State }[] = [
+  { slug: "owner", state: "plan-show-owner" },
+  { slug: "other", state: "plan-show-other" },
+  { slug: "unlisted", state: "plan-show-unlisted" },
+];
+
+for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICES, (typeof DEVICES)[keyof typeof DEVICES]][]) {
+  for (const scene of F17_SCENES) {
+    test.describe(`${device} f17 ${scene.slug}`, () => {
+      test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+      for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+        const name = `plan-card-${scene.slug}-${F17_DEVICE_NAMES[device]}-${locale}.jpg`;
+        test(`${name} @f17`, async ({ page }, testInfo) => {
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await openF5State(page, scene.state, { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+          await settleF9(page);
           await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70, fullPage: settings.fullPage });
         });
       }

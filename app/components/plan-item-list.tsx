@@ -3,7 +3,7 @@
 // - 持ち主でないとき: dnd-kit を使わず、PlanItemCard を並べるだけ（ボタンも出さない）
 // - 持ち主のとき: dnd-kit の DndContext・SortableContext。センサーは MouseSensor（5px 動かしたら開始）と TouchSensor（250ms の長押し。その間に 5px 動けばスクロール）だけ
 //   （KeyboardSensor は付けない。キーボードと読み上げソフトは「上へ」「下へ」で並べ替える）。カードには listeners だけを付け、attributes（role・tabIndex・aria-*）は付けない。
-//   押し始めがリンク・ボタン・入力の部品なら、ドラッグを始めない（写真の部品の shadow DOM の中も composedPath() で見る）
+//   押し始めがリンク・ボタン・入力の部品なら、ドラッグを始めない（composedPath() で、shadow DOM の中も見る。F17 で店のカードの写真の部品は外したが、見方はそのまま）
 // - dnd-kit の既定の読み上げ（英語の直書き）は出さない: announcements はどれも undefined を返し、screenReaderInstructions.draggable は並べ替えの説明（plans.show.description）。
 //   知らせは自前の読み上げの領域（aria-live="polite"）だけで出す
 // - 状態（data-model.md の 6）: order（画面の順）・confirmed（サーバーが受け付けた最後の順。useRef）・pending（保存中に動かしたときの次に送る順。最後の1つだけ。useRef）・
@@ -46,12 +46,10 @@ import { moveItem, moveItemTo } from "~/lib/plans/rules";
 import type { ReorderActionResult } from "~/routes/izakaya-plan-reorder";
 
 /** 旅程表の店（loader の items の1件。data-model.md の 4） */
-export type PlanItemListItem = { id: number; izakayaId: number; name: string; listed: boolean; placeId: string | null };
+export type PlanItemListItem = { id: number; izakayaId: number; name: string; listed: boolean };
 
 export type PlanItemListProps = {
   items: PlanItemListItem[];
-  /** Maps の設定。null なら代替の画像 */
-  maps: { browserKey: string } | null;
   /** 旅程表の持ち主か（持ち主だけが、並べ替え・外すを使える） */
   mine: boolean;
 };
@@ -63,22 +61,22 @@ const ITEM_DESTROY_ROUTE_ID = "routes/izakaya-plan";
 
 const LIST_CLASS = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
-export function PlanItemList({ items, maps, mine }: PlanItemListProps) {
+export function PlanItemList({ items, mine }: PlanItemListProps) {
   if (!mine) {
     return (
       <ol className={LIST_CLASS}>
         {items.map((item, index) => (
           <li key={item.id}>
-            <PlanItemCard position={index + 1} item={item} maps={maps} />
+            <PlanItemCard position={index + 1} item={item} />
           </li>
         ))}
       </ol>
     );
   }
-  return <SortablePlanItems items={items} maps={maps} />;
+  return <SortablePlanItems items={items} />;
 }
 
-/** 押し始めた場所が、リンク・ボタン・入力の部品か（写真の部品の shadow DOM の中も、composedPath() で見る） */
+/** 押し始めた場所が、リンク・ボタン・入力の部品か（shadow DOM の中も、composedPath() で見る） */
 const INTERACTIVE_TAGS = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
 function startsOnInteractive(event: SyntheticEvent): boolean {
   const path = event.nativeEvent.composedPath();
@@ -96,7 +94,7 @@ const SILENT_ANNOUNCEMENTS: Announcements = {
 
 type Move = { order: number[]; movedId: number };
 
-function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
+function SortablePlanItems({ items }: Omit<PlanItemListProps, "mine">) {
   const t = useT();
   const locale = useLocale();
   const hydrated = useHydrated();
@@ -274,7 +272,6 @@ function SortablePlanItems({ items, maps }: Omit<PlanItemListProps, "mine">) {
                   <PlanItemCard
                     position={index + 1}
                     item={item}
-                    maps={maps}
                     draggable
                     dragging={dragging}
                     actions={({ headingId, positionId }) => (

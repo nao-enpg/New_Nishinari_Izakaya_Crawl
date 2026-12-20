@@ -1,7 +1,7 @@
 // 旅程表の店のカード（旅程表の詳細。読むだけの形。specs/005-plans の contracts/screens.md の「共通」「詳細」、research.md S-02・S-09・C-003、tasks.md T021）。
 // - `<li>` の中に置く `<article aria-labelledby>`。見出し（h2）は自前の店名。載せている店は店の詳細へのリンク、載せていない店（非表示・place_id なし。FR-024）はリンクにしない
-// - 載せていない店は、見出しの下に「今は見られない店」の印（アイコンと文字。色だけに頼らない。見出しの外に置き、ボタンの読み上げの名前には入れない）を出し、
-//   写真の場所は place_id が無い（PlacePhoto が部品を作らずに代替の画像を出す。リンクにしない）。「詳細」は出さない
+// - 載せていない店は、見出しの下に「今は見られない店」の印（アイコンと文字。色だけに頼らない。見出しの外に置き、ボタンの読み上げの名前には入れない）を出す。
+//   「詳細」は出さない
 // - 位置の文字（`plans.show.position` の `{n}` を埋めたもの。「n 番目」）は、見た目は隠して置く。「詳細」の読み上げの名前は「ボタンの文字 + 店名 + 位置」
 //   （同じ店が2回入っていても、名前が重ならない。D-014）
 // - 持ち主の操作（「削除」「上へ」「下へ」。US3）の差し込み口は actions。ボタンの読み上げの名前は「ボタンの文字 + 見出し + 位置の文字」なので、
@@ -9,12 +9,12 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、docs/design.md の 2・4・5・7、FR-013・FR-015、tasks.md T032）: 構成・文言・操作は今のまま、class だけ替える。
 //   カードは --card の地・--border の線・角 20px・中の余白 16px で、影は付けない。見出しは base の層の書体（font-bold は付けない）。店名のリンクのフォーカスの輪は base の層の2色の輪。
 //   ドラッグ中（つかんでいる店）は、シアンの 2px の破線の枠と中の光（--glow）で見分ける（破線の形があるので、色だけに頼らない。spec の US4 の 2）。
-//   写真の部品の枠は、一覧のカード（izakaya-card.tsx）と同じく入れ物の div で幅 180〜300px にし、カードがそれより広いときは真ん中に置く（部品の上には何も重ねない）
+// - F17（specs/017-plan-card-plain の FR-001・FR-004、research.md の S-01・R-01。差分台帳 C-033）: 写真の部品（PlacePhoto）と、載せていない店の代替の画像を出さない。
+//   カードは、店名の見出し → 載せていない店の印 → ボタンの行（折り返す）だけ。Maps の設定と place_id は受け取らない（旅程表の詳細では Maps を読み込まない）
 import { EyeOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { LocaleLink } from "~/components/locale-link";
-import { PlacePhoto } from "~/components/place-photo";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
@@ -24,9 +24,7 @@ export type PlanItemCardProps = {
   /** 1 から数える、旅程表の中の位置（読み上げの名前に使う） */
   position: number;
   /** 旅程表の店（data-model.md の 4 の items の1件） */
-  item: { izakayaId: number; name: string; listed: boolean; placeId: string | null };
-  /** Maps の設定。null なら代替の画像 */
-  maps: { browserKey: string } | null;
+  item: { izakayaId: number; name: string; listed: boolean };
   /** 持ち主の操作の差し込み口（US3。持ち主でなければ渡さない）。ボタンの読み上げの名前に使う、見出しと位置の文字の id を受け取る */
   actions?: (ids: { headingId: string; positionId: string }) => ReactNode;
   /** ドラッグ中か（シアンの破線の枠と中の光で見分ける。破線の形で、色だけに頼らない） */
@@ -35,7 +33,7 @@ export type PlanItemCardProps = {
   draggable?: boolean;
 };
 
-export function PlanItemCard({ position, item, maps, actions, dragging = false, draggable = false }: PlanItemCardProps) {
+export function PlanItemCard({ position, item, actions, dragging = false, draggable = false }: PlanItemCardProps) {
   const t = useT();
   const locale = useLocale();
   const headingId = useId();
@@ -75,10 +73,6 @@ export function PlanItemCard({ position, item, maps, actions, dragging = false, 
           <span>{t.plans.show.unavailable}</span>
         </p>
       )}
-      {/* 載せていない店の placeId は null（部品を作らずに代替の画像。リンクにしない）。href は渡さない */}
-      <div className="mx-auto w-full max-w-[300px] min-w-[180px]">
-        <PlacePhoto placeId={item.placeId} maps={maps} />
-      </div>
       <span id={positionId} className="sr-only">
         {fillMessage(t.plans.show.position, { n: position })}
       </span>
