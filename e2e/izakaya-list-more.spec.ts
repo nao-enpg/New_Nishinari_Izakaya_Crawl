@@ -2,7 +2,7 @@
 // SC-001・SC-004・SC-005、contracts/screens.md の「カードの並び」「件数の文とボタン」「押したとき（JavaScript あり）」、contracts/http.md の R05・
 // 「一覧の中の移り方」、research.md S-01・R-02・R-03・R-05、tasks.md T007）。
 // US2（受け入れシナリオ 1〜5。FR-004・FR-007・FR-008、SC-003、research.md R-04・R-05、tasks.md T013）: 詳細から「戻る」「進む」、読み直し、
-// 検索・検索解除・タグ・絞り込み解除、JP / EN、JavaScript を止めたときの押下。
+// 検索・店名を外す・タグ・タグを外す（F20 から）、JP / EN、JavaScript を止めたときの押下。
 // - 合成データ（pnpm db:reset の後。載せている店は 25 店）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
 // - 店名・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに店の値を書かない）
 // - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（e2e/helpers/login.ts の waitForHydration）
@@ -38,7 +38,7 @@ const TEXTS: Record<
     showMore: "次の10件を表示",
     showRemaining: (n) => `残りの${n}件を表示`,
     shownCount: (shown, total) => `${total}件中${shown}件を表示`,
-    searchByName: "店名で検索する",
+    searchByName: "店名でさがす",
     search: "検索",
     login: "Googleログイン",
     mypage: "マイページ",
@@ -48,7 +48,7 @@ const TEXTS: Record<
     showMore: "Show next 10",
     showRemaining: (n) => `Show remaining ${n}`,
     shownCount: (shown, total) => `Showing ${shown} of ${total}`,
-    searchByName: "Search by Name",
+    searchByName: "Search by name",
     search: "Search",
     login: "Google Login",
     mypage: "My Page",
@@ -498,12 +498,10 @@ test.describe("写真の要素の数: スマホ（390×844）", () => {
 
 // ---- US2: 戻る・読み直し・条件の変更・言語の切り替え・JavaScript を止めたとき ---------------------------
 
-/** US2 で使う一覧の文言（日本語。F4 の e2e/izakayas.spec.ts・e2e/map.spec.ts と同じ） */
+/** US2 で使う一覧の文言（日本語。F20 の e2e/izakaya-list-toolbar.spec.ts と同じ）。条件を外すリンクの名前は「{name}を外す」 */
 const LIST_TEXTS = {
-  searchByTags: "タグで検索する",
-  clearSearch: "検索解除",
-  clearNarrowDown: "絞り込み解除",
-  showMap: "Googleマップを表示",
+  showMap: "地図",
+  remove: (name: string) => `${name}を外す`,
 };
 
 /** 詳細へ移って「戻る」の確かめに使う店（次の10件の中の7つ目。並びの17件目で、スマホの幅では画面の下の外にある。F13: 決まった種の並びから決める） */
@@ -520,8 +518,8 @@ async function expectNoShown(page: Page, locale: Locale = "ja"): Promise<void> {
   await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && !url.searchParams.has("shown") && url.searchParams.get("locale") === locale);
 }
 
-/** 開閉の欄（店名検索・タグ）を開く */
-async function openDisclosure(page: Page, testId: "name-search" | "tag-search"): Promise<void> {
+/** 開閉の欄（タグ）を開く（F20 から店名の欄はいつも開いている） */
+async function openDisclosure(page: Page, testId: "tag-search"): Promise<void> {
   const details = page.getByTestId(testId);
   if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
@@ -612,7 +610,6 @@ test.describe("条件を変えると shown が外れ、新しい条件の先頭1
   test("店名の検索（全店に当たる語）: URL に shown が無く、先頭10件と「次の10件を表示」", async ({ page }) => {
     await openList(page, FROM);
     await expectCards(page, FIRST_20);
-    await openDisclosure(page, "name-search");
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(COMMON_WORD);
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.get("q[name_cont]") === COMMON_WORD);
@@ -622,11 +619,10 @@ test.describe("条件を変えると shown が外れ、新しい条件の先頭1
     await expect(moreButton(page, TEXTS.ja.showMore)).toBeVisible();
   });
 
-  test("検索解除: URL に shown が無く、先頭10件", async ({ page }) => {
+  test("店名を外す（F20 で検索解除を置き換えた）: URL に shown が無く、先頭10件", async ({ page }) => {
     await openList(page, `/izakayas?locale=ja&q%5Bname_cont%5D=${encodeURIComponent(COMMON_WORD)}&shown=20`);
     await expectCards(page, FIRST_20);
-    await openDisclosure(page, "name-search");
-    const clear = main(page).getByRole("link", { name: LIST_TEXTS.clearSearch, exact: true });
+    const clear = main(page).getByRole("link", { name: LIST_TEXTS.remove(COMMON_WORD), exact: true });
     // 種を引き継ぐ（F13。random は locale の前）
     await expect(clear).toHaveAttribute("href", `/izakayas?random=${E2E_LIST_SEED}&locale=ja`);
     await clear.click();
@@ -647,10 +643,10 @@ test.describe("条件を変えると shown が外れ、新しい条件の先頭1
     await expect(anyMoreButton(page)).toHaveCount(0);
   });
 
-  test("絞り込み解除: URL に shown が無く、先頭10件", async ({ page }) => {
+  test("タグを外す（F20 で絞り込み解除を置き換えた）: URL に shown が無く、先頭10件", async ({ page }) => {
     await openList(page, `/izakayas?locale=ja&q%5Btags_id_all%5D%5B%5D=${TAG_A}&shown=20`);
     await expectCards(page, idsWithTagA);
-    const clear = main(page).getByRole("link", { name: LIST_TEXTS.clearNarrowDown, exact: true });
+    const clear = main(page).getByRole("link", { name: LIST_TEXTS.remove(tagNameOf(TAG_A)), exact: true });
     await expect(clear).toHaveAttribute("href", `/izakayas?random=${E2E_LIST_SEED}&locale=ja`);
     await clear.click();
     await expectNoShown(page);
@@ -756,7 +752,7 @@ test.describe("JavaScript を止めた一覧（US2 の 5、FR-004、contracts/sc
 // ---- US3: 地図のピンと近い10件は、出している件数に左右されない --------------------------------------
 
 /** US3 で使う一覧の文言（日本語。F4 の e2e/nearby.spec.ts と同じ） */
-const NEARBY_TEXT = "現在地から近い10件を表示";
+const NEARBY_TEXT = "近くの10件";
 
 /** 合成の現在地（実在の場所ではない。F4 の e2e/nearby.spec.ts の POSITION と同じ架空の点） */
 const NEARBY_POSITION = { lat: 34.64567, lng: 135.49876 };

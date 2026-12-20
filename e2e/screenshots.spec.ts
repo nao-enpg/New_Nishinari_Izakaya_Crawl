@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -99,6 +99,10 @@
 // 押す動きは写らないので、居酒屋のカードの「詳細」（スマホ。ログイン中はハートと並ぶ・未ログインの英語）と、指したときの見た目（パソコン）の3枚だけ撮る（2026-12-20 Nao「ci減らして」）。
 // 画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact か、保存先を別の場所にする）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f18
+// F20（一覧の上の操作の整理。specs/020-izakaya-list-toolbar の research.md S-05、tasks.md T011）の撮影は、テストの名前に `@f20` を付けて分けてある。暗い配色だけ。
+// スマホ（390×844、DPR 2、画面の上の部分）・日本語の4枚だけ（2026-12-20 Nao「推しでok」）: 条件なし、店名とタグで絞ってタグの欄を開いた、地図を開いた、0件。
+// 画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f20
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -845,5 +849,35 @@ test.describe("pc f18 card hover", () => {
     const box = (await card.boundingBox())!;
     await page.mouse.move(box.x + 6, box.y + box.height - 6);
     await page.screenshot({ path: join(OUT_DIR, "card-hover-pc-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+// ---- F20（@f20）----
+
+test.describe("phone f20 list toolbar", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  const states: { name: string; state: F4State }[] = [
+    { name: "toolbar-sp-ja.jpg", state: "list" },
+    { name: "toolbar-tags-sp-ja.jpg", state: "list-search" },
+    { name: "toolbar-map-sp-ja.jpg", state: "list-map" },
+  ];
+  for (const { name, state } of states) {
+    test(`${name} @f20`, async ({ page }, testInfo) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF4State(page, state, { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
+    });
+  }
+
+  test("toolbar-empty-sp-ja.jpg @f20", async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await open(page, "/izakayas?q%5Bname_cont%5D=%E5%AD%98%E5%9C%A8%E3%81%97%E3%81%AA%E3%81%84%E5%BA%97%E5%90%8Dzzz", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    await expect(page.getByTestId("izakaya-count")).toHaveText("0件");
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "toolbar-empty-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });

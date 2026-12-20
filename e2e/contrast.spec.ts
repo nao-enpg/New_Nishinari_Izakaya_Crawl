@@ -144,8 +144,8 @@ function defineF8Tests(colorScheme: ColorScheme, locale: Locale): void {
 type F7State = "bar-danger" | "bar-alert" | "bar-notice" | "field-errors";
 
 const F7_TEXTS = {
-  ja: { login: "Googleログイン", mypage: "マイページ", favorite: "お気に入り", nearby: "現在地から近い10件を表示", planName: "旅程タイトル", planDescription: "旅程の説明", create: "作成", down: "下へ" },
-  en: { login: "Google Login", mypage: "My Page", favorite: "Favorite", nearby: "Show 10 Nearby from Current Location", planName: "Plan Title", planDescription: "Plan Description", create: "Create", down: "Move down" },
+  ja: { login: "Googleログイン", mypage: "マイページ", favorite: "お気に入り", nearby: "近くの10件", planName: "旅程タイトル", planDescription: "旅程の説明", create: "作成", down: "下へ" },
+  en: { login: "Google Login", mypage: "My Page", favorite: "Favorite", nearby: "10 nearby", planName: "Plan Title", planDescription: "Plan Description", create: "Create", down: "Move down" },
 } as const;
 
 async function openF7State(page: Page, state: F7State, options: { locale: Locale; colorScheme: ColorScheme; googleSub: string; baseURL: string }): Promise<void> {
@@ -346,16 +346,13 @@ async function measureFocusRing(page: Page): Promise<FocusMeasure | null> {
   });
 }
 
-/** 居酒屋の一覧で店名検索の欄を開き、Tab で部品を移りながら輪を測る。リンク・ボタン・入力欄をそれぞれ1つ以上測り、どれも 3:1 以上 */
+/** 居酒屋の一覧で、Tab で部品を移りながら輪を測る。リンク・ボタン・入力欄をそれぞれ1つ以上測り、どれも 3:1 以上 */
 function defineFocusRingTests(colorScheme: ColorScheme, locale: Locale): void {
   test(`フォーカスの輪（居酒屋の一覧。Tab で移したリンク・ボタン・入力欄）が 3:1 以上: ${colorScheme}・${locale}`, async ({ page }) => {
     await open(page, "/izakayas", { locale, colorScheme });
     await waitForHydration(page);
     await waitForSeedIfList(page);
-    // 店名検索の欄を開く（入力欄に Tab で移れるように）。押した後のフォーカスは欄の見出し（summary）で、次の Tab から入力欄へ移る
-    const nameSearch = page.getByTestId("name-search");
-    await nameSearch.locator("summary").click();
-    await expect(nameSearch).toHaveAttribute("open", "");
+    // 店名の入力欄はいつも出ている（F20）ので、ページの頭から Tab で移る
 
     const measured: FocusMeasure[] = [];
     for (let i = 0; i < 40; i += 1) {

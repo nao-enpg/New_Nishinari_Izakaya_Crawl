@@ -15,9 +15,10 @@ import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { LISTED_IDS_BY_NUMBER, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { waitForHydration } from "./helpers/login";
 
-const TEXTS: Record<Locale, { showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string }> = {
-  ja: { showMap: "Googleマップを表示", hideMap: "Googleマップを隠す", searchByTags: "タグで検索する", searchByName: "店名で検索する", search: "検索" },
-  en: { showMap: "Show Google Map", hideMap: "Hide Google Map", searchByTags: "Search by Tags", searchByName: "Search by Name", search: "Search" },
+// F20（specs/020-izakaya-list-toolbar の S-04）: 地図のボタンの文字は開いても閉じても「地図」。開いているかは aria-expanded
+const TEXTS: Record<Locale, { map: string; searchByName: string; search: string }> = {
+  ja: { map: "地図", searchByName: "店名でさがす", search: "検索" },
+  en: { map: "Map", searchByName: "Search by name", search: "Search" },
 };
 
 /** contracts/google.md の「地図」で固定した値 */
@@ -80,8 +81,9 @@ const sortedMarkers = (record: E2eGoogle) => [...record.markers].sort((a, b) => 
 const cards = (page: Page) => page.getByRole("article");
 const cardHeadings = (page: Page) => page.getByRole("article").getByRole("heading", { level: 2 });
 const mapFrame = (page: Page) => page.getByTestId("map");
+/** 地図のボタン。"show" は閉じている（押すと開く）、"hide" は開いている（押すと閉じる）ときのボタン */
 const mapButton = (page: Page, locale: Locale, state: "show" | "hide" = "show") =>
-  page.getByRole("button", { name: state === "show" ? TEXTS[locale].showMap : TEXTS[locale].hideMap, exact: true });
+  page.getByRole("button", { name: TEXTS[locale].map, exact: true, expanded: state === "hide" });
 
 function listPath(params: [string, string][] = [], locale: Locale = "ja"): string {
   const query = new URLSearchParams(params);
@@ -223,7 +225,8 @@ test.describe("結果が変わったとき", () => {
     await expectMarkers(page, idsWithTags(TAG_A));
     expect((await google(page)).maps).toBe(1);
 
-    await page.getByRole("link", { name: "絞り込み解除", exact: true }).click();
+    // タグを外す（F20 で「絞り込み解除」を置き換えた）
+    await page.getByRole("link", { name: `${tagNameOf(TAG_A)}を外す`, exact: true }).click();
     await expect(cardHeadings(page)).toHaveText(FIRST_PAGE_IDS.map(nameOf));
     await expectMarkers(page, LISTED_IDS);
     const record = await google(page);
@@ -239,7 +242,6 @@ test.describe("結果が変わったとき", () => {
 
     const target = markerIds(LISTED_IDS)[0]!;
     const word = nameOf(target);
-    await page.getByTestId("name-search").locator("summary").click();
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));
@@ -253,7 +255,6 @@ test.describe("結果が変わったとき", () => {
     await openList(page);
     await openMap(page);
     await expectMarkers(page, LISTED_IDS);
-    await page.getByTestId("name-search").locator("summary").click();
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill("存在しない店名zzz");
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(cards(page)).toHaveCount(0);

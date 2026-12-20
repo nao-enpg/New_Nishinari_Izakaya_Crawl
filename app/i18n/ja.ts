@@ -108,16 +108,17 @@ export const ja = {
   // 居酒屋の画面の文言（data-model.md の 5。F4。tasks.md T021。キーは出そろっている）
   izakayas: {
     index: {
-      search_by_name: "店名で検索する",
-      hide_search_by_name: "店名検索を隠す",
-      search_by_tags: "タグで検索する",
-      hide_search_by_tags: "タグで検索を隠す",
+      // 一覧の上の操作（F20。specs/020-izakaya-list-toolbar の research.md の文言の案。2026-12-20 Nao 承認）。`{n}`・`{name}` は fillMessage で埋める
+      name_label: "店名でさがす",
+      tags: "タグ",
+      tags_selected: "{n}つ選択中",
+      nearby: "近くの10件",
+      map: "地図",
+      result_count: "{n}件",
+      nearby_count: "現在地から近い10件",
+      remove_condition: "{name}を外す",
+      clear_all: "すべて解除",
       search: "検索",
-      clear_search: "検索解除",
-      clear_narrow_down: "絞り込み解除",
-      show_map: "Googleマップを表示",
-      hide_map: "Googleマップを隠す",
-      search_nearby: "現在地から近い10件を表示",
       // 旅程表のプルダウン（一覧の上に1つ。差分台帳 C-024）と、各カードの追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
       select_plan: "旅程表を選択",
       add_izakaya: "追加",

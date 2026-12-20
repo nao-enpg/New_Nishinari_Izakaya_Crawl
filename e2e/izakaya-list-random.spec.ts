@@ -35,8 +35,8 @@ const TEXTS: Record<
     shownCount: (shown: number, total: number) => string;
     searchByName: string;
     search: string;
-    clearSearch: string;
-    clearNarrowDown: string;
+    /** 条件を外すリンクの名前（F20。「検索解除」「絞り込み解除」を置き換えた） */
+    remove: (name: string) => string;
     nearby: string;
     showMap: string;
     /** トップのカード「呑みに行く」（e2e/top.spec.ts と同じ） */
@@ -47,24 +47,22 @@ const TEXTS: Record<
     showMore: "次の10件を表示",
     showRemaining: (n) => `残りの${n}件を表示`,
     shownCount: (shown, total) => `${total}件中${shown}件を表示`,
-    searchByName: "店名で検索する",
+    searchByName: "店名でさがす",
     search: "検索",
-    clearSearch: "検索解除",
-    clearNarrowDown: "絞り込み解除",
-    nearby: "現在地から近い10件を表示",
-    showMap: "Googleマップを表示",
+    remove: (name) => `${name}を外す`,
+    nearby: "近くの10件",
+    showMap: "地図",
     topIzakaya: "呑みに行く",
   },
   en: {
     showMore: "Show next 10",
     showRemaining: (n) => `Show remaining ${n}`,
     shownCount: (shown, total) => `Showing ${shown} of ${total}`,
-    searchByName: "Search by Name",
+    searchByName: "Search by name",
     search: "Search",
-    clearSearch: "Clear Search",
-    clearNarrowDown: "Clear Narrow Down",
-    nearby: "Show 10 Nearby from Current Location",
-    showMap: "Show Google Map",
+    remove: (name) => `Remove ${name}`,
+    nearby: "10 nearby",
+    showMap: "Map",
     topIzakaya: "Go Drinking",
   },
 };
@@ -139,8 +137,8 @@ async function openList(page: Page, path: string): Promise<void> {
   await waitForSeedWritten(page, expectedSeedOf(path));
 }
 
-/** 開閉の欄（店名検索・タグ）を開く */
-async function openDisclosure(page: Page, testId: "name-search" | "tag-search"): Promise<void> {
+/** 開閉の欄（タグ）を開く（F20 から店名の欄はいつも開いている） */
+async function openDisclosure(page: Page, testId: "tag-search"): Promise<void> {
   const details = page.getByTestId(testId);
   if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
   await expect(details).toHaveAttribute("open", "");
@@ -408,7 +406,7 @@ test.describe("US2: JavaScript のある一覧（種 777）", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: タグ・絞り込み解除・店名の検索・検索解除で、random=777 が残り、shown が外れて10件に戻る（href とフォームの hidden の値も 777）`, async ({ page }) => {
+    test(`${locale}: タグ・タグを外す・店名の検索・店名を外す（F20）で、random=777 が残り、shown が外れて10件に戻る（href とフォームの hidden の値も 777）`, async ({ page }) => {
       const t = TEXTS[locale];
       await openList(page, listPath(locale, OTHER_SEED, 20));
       await expectCards(page, ORDER_OTHER.slice(0, 20));
@@ -423,8 +421,8 @@ test.describe("US2: JavaScript のある一覧（種 777）", () => {
       expect(new URL(page.url()).searchParams.has("shown")).toBe(false);
       await expectCards(page, seededOrder(IDS_WITH_TAG_A, OTHER_SEED));
 
-      // 絞り込み解除
-      const clearNarrow = main(page).getByRole("link", { name: t.clearNarrowDown, exact: true });
+      // タグを外す（F20 で絞り込み解除を置き換えた）
+      const clearNarrow = main(page).getByRole("link", { name: t.remove(tagNameOf(TAG_A)), exact: true });
       await expect(clearNarrow).toHaveAttribute("href", `/izakayas?random=${OTHER_SEED}&locale=${locale}`);
       await clearNarrow.click();
       await expect(page).toHaveURL((url) => url.pathname + url.search === `/izakayas?random=${OTHER_SEED}&locale=${locale}`);
@@ -432,7 +430,6 @@ test.describe("US2: JavaScript のある一覧（種 777）", () => {
       await expect(moreButton(page, t.showMore)).toBeVisible();
 
       // 店名の検索（全店に当たる語）。フォームの hidden に種
-      await openDisclosure(page, "name-search");
       await expect(page.getByTestId("name-search").locator('input[type="hidden"][name="random"]')).toHaveAttribute("value", String(OTHER_SEED));
       await page.getByRole("textbox", { name: t.searchByName }).fill(COMMON_WORD);
       await page.getByRole("button", { name: t.search, exact: true }).click();
@@ -441,9 +438,8 @@ test.describe("US2: JavaScript のある一覧（種 777）", () => {
       expect(new URL(page.url()).searchParams.has("shown")).toBe(false);
       await expectCards(page, ORDER_OTHER.slice(0, 10));
 
-      // 検索解除
-      await openDisclosure(page, "name-search");
-      const clearSearch = main(page).getByRole("link", { name: t.clearSearch, exact: true });
+      // 店名を外す（F20 で検索解除を置き換えた）
+      const clearSearch = main(page).getByRole("link", { name: t.remove(COMMON_WORD), exact: true });
       await expect(clearSearch).toHaveAttribute("href", `/izakayas?random=${OTHER_SEED}&locale=${locale}`);
       await clearSearch.click();
       await expect(page).toHaveURL((url) => url.pathname + url.search === `/izakayas?random=${OTHER_SEED}&locale=${locale}`);

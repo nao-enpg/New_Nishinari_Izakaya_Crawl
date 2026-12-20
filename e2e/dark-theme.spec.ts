@@ -212,13 +212,10 @@ interface ControlScreen {
 /** 入力欄と outline のボタンが出る画面（ログインしていない画面と、ログイン中の作成・名前の編集の画面） */
 const CONTROL_SCREENS: readonly ControlScreen[] = [
   {
-    name: "居酒屋の一覧（店名検索の欄とタグの欄を開いた状態。現在地のボタン・地図のボタン）",
+    name: "居酒屋の一覧（店名の欄はいつも出ている。タグの欄を開いた状態。現在地のボタン・地図のボタン）",
     expects: ["input", "outline-button"],
     open: async ({ page, colorScheme }) => {
       await openPublic(page, "/izakayas", colorScheme);
-      const nameSearch = page.getByTestId("name-search");
-      await nameSearch.locator("summary").click();
-      await expect(nameSearch).toHaveAttribute("open", "");
       const tagSearch = page.getByTestId("tag-search");
       await tagSearch.locator("summary").click();
       await expect(tagSearch).toHaveAttribute("open", "");
