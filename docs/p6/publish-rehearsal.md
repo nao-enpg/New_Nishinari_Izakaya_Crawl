@@ -49,15 +49,16 @@ Cloudflare のダッシュボードで、`nishinari-izakaya.net` のゾーンを
 | 3-1 | Firebase（staging のプロジェクト `nishinari-stg`）→ Authentication → 設定 → 承認済みドメイン | `staging.nishinari-izakaya.net` |
 | 3-2 | Google Cloud（`nishinari-stg`）→ API とサービス → 認証情報 → Firebase が作った Web クライアント | 承認済みのリダイレクト URI に `https://staging.nishinari-izakaya.net/__/auth/handler`。承認済みの JavaScript 生成元に `workers.dev` のホストが入っていれば、`https://staging.nishinari-izakaya.net` も同じように足す |
 | 3-3 | Google Cloud（Maps のプロジェクト）→ 認証情報 → ブラウザ用キー → ウェブサイトの制限 | `https://staging.nishinari-izakaya.net/*` |
+| 3-4 | Google Cloud（`nishinari-stg`）→ 認証情報 → Firebase が自動で作ったブラウザ用の API キー → ウェブサイトの制限 | `https://staging.nishinari-izakaya.net/*`（2026-12-20 のリハーサルで足りないと分かった。無いと、ログインの最初の `getProjectConfig` が 403 になり、ログインできない） |
 
 Google の設定は反映に数分かかることがある。5 の 4・5 が失敗したら、5分待ってから試し直す。
 
 ### 4. カスタムドメインを付けて、時間を測る
 
-1. Workers & Pages → `nishinari-next-staging` → Settings → **Domains & Routes** → Add → **Custom domain** に `staging.nishinari-izakaya.net` を入れて追加する。**押した時刻を T0 として控える**。
-2. 一覧のそのドメインの状態が有効（証明書が Active）になった時刻を **T1** として控える（画面を数分おきに読み込み直す）。
+1. Workers & Pages → `nishinari-next-staging` → **Domains** タブ → **Add domain** → ゾーンに `nishinari-izakaya.net` を選び、サブドメインに `staging` を入れて（Production に流す）追加する。**押した時刻を T0 として控える**。ゾーンの画面の「Connect your domain」は別のもので、使わない（2026-12-20 のリハーサルの画面に合わせた）。
+2. 一覧のそのドメインの状態が有効（証明書が Active）になった時刻を **T1** として控える（画面を数分おきに読み込み直す）。一覧に証明書の状態が出ないときは、PC で `https://staging.nishinari-izakaya.net/` を開けた時刻で代える。
 3. スマホ（モバイル回線。Wi-Fi を切る）で `https://staging.nishinari-izakaya.net/` を開き、Access のログイン画面が出た時刻を **T2** として控える。開けなければ1分おきに試す。
-4. **すぐに**、PC のシークレットウィンドウで同じ URL を開き、**Access のログイン画面が出る**ことを確かめる。アプリの画面がログインなしで出たら、すぐに Domains & Routes でカスタムドメインを外し、2 に戻る。
+4. **すぐに**、PC のシークレットウィンドウで同じ URL を開き、**Access のログイン画面が出る**ことを確かめる。アプリの画面がログインなしで出たら、すぐに Domains タブ でカスタムドメインを外し、2 に戻る。
 5. DNS → Records に、`staging` の Worker 用のレコードが自動で足されたことを見る（触らない）。
 
 ### 5. 新しいホストでの確かめ
@@ -79,7 +80,7 @@ Google の設定は反映に数分かかることがある。5 の 4・5 が失�
 P7 の後は、ふだんのデプロイ（`wrangler deploy`）でカスタムドメインが外れないことが大事なので、ここで確かめる。`wrangler.jsonc` の staging には `routes` が無いので、Wrangler はダッシュボードで付けたものを変えない見込み（Cloudflare の文書「Configuration → Source of truth」）。
 
 1. Actions の「Deploy staging」を main で1回動かす（中身は今と同じ）。
-2. 成功したら、Domains & Routes に `staging.nishinari-izakaya.net` が残っていることと、5-1 と 5-4 をもう一度確かめる。
+2. 成功したら、Domains タブ に `staging.nishinari-izakaya.net` が残っていることと、5-1 と 5-4 をもう一度確かめる。
 3. 外れていたら、記録して止まる（P7 の付け方を、`wrangler.jsonc` に `custom_domain: true` で書く形に変えるかを Claude と決める）。
 
 ### 7. 結果を Claude に伝える
@@ -88,7 +89,7 @@ T0・T1・T2 の時刻、1 で控えたこと（Rocket Loader を切ったか、
 
 ## 戻し方
 
-- Domains & Routes でカスタムドメインを外す（DNS のレコードも一緒に消える）。`workers.dev` の staging はそのまま動く。
+- Domains タブ でカスタムドメインを外す（DNS のレコードも一緒に消える）。`workers.dev` の staging はそのまま動く。
 - 3 で足した Google 側の設定は、残しても害は無い（staging のプロジェクトとキーのため）。
 - リハーサルの後もカスタムドメインを残すかは、結果を見て決める（おすすめは残す。staging の URL を本番に近い形で使える）。
 
@@ -96,20 +97,23 @@ T0・T1・T2 の時刻、1 で控えたこと（Rocket Loader を切ったか、
 
 結果を見て、[../plan.md](../plan.md) の P7 と STATUS.md の T26 に写す。
 
-- 付け方: 本番もダッシュボードで付ければ、トークンにゾーンの Workers Routes Write を足さなくてよい（STATUS.md の Cloudflare の準備の注は「P7 で足す」と書いている。6 の結果で決める）。
-- 本番の Firebase のプロジェクト・OAuth のクライアント・Maps のブラウザ用キーにも、3 と同じ3つ（`nishinari-izakaya.net`）を、ドメインを付ける**前に**足す。
+- 付け方: 本番も、ダッシュボード（Worker の Domains タブ → Add domain）で付ける。6 で、デプロイの後もドメインが残ると確かめた。トークンにゾーンの Workers Routes Write を足さなくてよい（STATUS.md の Cloudflare の準備の注の「P7 で足す」は要らなくなった）。
+- 本番の Firebase のプロジェクト・OAuth のクライアント・Maps のブラウザ用キー・Firebase の API キーにも、3 と同じ4つ（`nishinari-izakaya.net`）を、ドメインを付ける**前に**足す。Firebase の API キーのウェブサイトの制限（3-4）を忘れると、ログインが 403 で失敗する。
+- apex と `www` は、今は旧サイト（Koyeb）を向いた CNAME で、旧サイトは 404 を返す。カスタムドメインは CNAME のあるホスト名には付けられないので、P7 では apex の CNAME を消してからすぐにカスタムドメインを付ける。`www` は Page Rule で apex へ 301 の転送がある（`www` を使うかは P7 の前に決める）。
 - 本番には Access が無いので、ドメインを付けた瞬間に公開になる。最終移行と secret の登録（`GEMINI_API_KEY` を含む）を先に済ませる。
-- 証明書の時間（T0〜T2）から、告知を出すまでの待ち時間を決める。apex は旧サイトの HSTS（2年）があるので、証明書が出るまで過去の訪問者は開けない（plan.md の P7 の 3）。
-- 1 のゾーンの設定（Rocket Loader などを切ったか）と、一覧の HTML がキャッシュされないこと（5-2）を、本番の公開の後にもう一度確かめる。
+- 証明書の時間: staging では付けてから3分でスマホから開けた（T0 14:31 → T2 14:34）。本番でも告知は、スマホで開けたのを確かめてから出す。apex は旧サイトの HSTS（2年）があるので、証明書が出るまで過去の訪問者は開けない（plan.md の P7 の 3）。
+- 1 のゾーンの設定は、ゾーン全体（本番も同じ）に効く。Speed Brain はリハーサルで切った。Rocket Loader はオフのまま。本番の公開の後に、ゾーンの設定と一覧の HTML がキャッシュされないこと（5-2）をもう一度確かめる。
 
 ## 結果
 
-（リハーサルの後に Claude が書く）
+**2026-12-20 に合格**（Nao が行い、Claude が記録）。出したもの: main（PR #60 のマージの後）。T0〜T2 の時刻は日本時間。
 
 | 項目 | 結果 |
 | --- | --- |
-| T0 → T1 → T2 | 未 |
-| 1（ゾーンの設定） | 未 |
-| 2（Access の形） | 未 |
-| 5-1〜5-7 | 未 |
-| 6（デプロイの後） | 未 |
+| T0 → T1 → T2 | T0 14:31（追加を押した）→ 14:32（PC のシークレットウィンドウで Access の画面が出た。一覧に証明書の状態が出ないので T1 の代わり）→ T2 14:34（iPhone、モバイル回線）。付けてから3分 |
+| 1（ゾーンの設定） | 合格。`staging` のレコードは無かった。Universal SSL は Active。WAF の国の制限（日本以外を Block）は有効。Cache Rules と Cache Response Rules は無い。Page Rules は `www` から apex への 301 だけ。**Speed Brain がオンだったので切った**。Rocket Loader はオフ（途中で一度オンにしてしまい、オフに戻した）。メールの難読化・Web Analytics・Zaraz は画面では控えず、5-3 で足されたスクリプトが無いことで確かめた。apex と `www` は旧サイト（Koyeb）を向いた CNAME |
+| 2（Access の形） | 変えていない。Access のアプリは Worker 全体を守る形（行き先は Workers の `nishinari-next-staging`、ドメインは All Domains）で、ポリシーは Cloudflare のアカウントのメンバー。新しいドメインにも自動でかかり、PC のシークレットウィンドウでも Access の画面が出た |
+| 3（Google 側） | 3-1〜3-3 を足した（3-2 はリダイレクト URI と JavaScript 生成元）。それだけではログインの最初の `getProjectConfig` が 403 で失敗し、Firebase の API キーのウェブサイトの制限にも足して通った（3-4 として足した） |
+| 4（付け方） | Worker の Domains タブ → Add domain → ゾーンを選んでサブドメインを入れる（手順を画面に合わせて直した）。ゾーンと staging の Worker は同じ Cloudflare のアカウント |
+| 5-1〜5-7 | 合格（Nao「すべて確認OK」） |
+| 6（デプロイの後） | 合格。「Deploy staging」の後もドメインが残った（Nao「OK」）。本番もダッシュボードで付ける形でよい |
