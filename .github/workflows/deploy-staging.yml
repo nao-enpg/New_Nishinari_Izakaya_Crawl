@@ -9,9 +9,16 @@ name: Deploy staging
 # - CI を飛ばすとき（2026-12-19 Nao の選択「自動で飛ばす」）: 出すコミットとファイルの木が同じコミットで「CI」が成功していれば、
 #   check を飛ばして deploy へ進む（scripts/find-passed-ci.ts）。無いとき・CI の記録を読めないときは、今までどおり CI を流す。
 #   PR の最後のコミットで CI を流してからマージすれば、マージのコミットも同じ木なので飛ばせる。ビルドの検査は deploy.sh の中で毎回流す
+# - 実行の画面の「CI を飛ばす」に印を付けると、同じ木の CI が無くても check を飛ばす（2026-12-20 Nao。docs だけの変更のときなど）。
+#   既定は印なしで、上の自動の判断のまま。ビルドの検査（deploy.sh）は印を付けても流れる
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_ci:
+        description: "CI を飛ばす（docs だけの変更など。印なしなら、同じ中身で CI が通っていないときは CI を流す）"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,15 +47,16 @@ jobs:
 
   check:
     needs: ci-status
-    if: needs.ci-status.outputs.passed != 'true'
+    if: ${{ !inputs.skip_ci && needs.ci-status.outputs.passed != 'true' }}
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: [ci-status, check]
-    # check を流したなら成功したとき、飛ばしたなら同じ木の CI が成功していたときだけ出す
+    # check を流したなら成功したとき、飛ばしたなら同じ木の CI が成功していたか「CI を飛ばす」に印があったときだけ出す
     if: >-
       ${{ !cancelled() && needs.ci-status.result == 'success' &&
-      (needs.check.result == 'success' || (needs.check.result == 'skipped' && needs.ci-status.outputs.passed == 'true')) }}
+      (needs.check.result == 'success' ||
+      (needs.check.result == 'skipped' && (needs.ci-status.outputs.passed == 'true' || inputs.skip_ci))) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: staging
@@ -74,6 +82,7 @@ jobs:
         env:
           CI_PASSED: ${{ needs.ci-status.outputs.passed }}
           CI_RUN_ID: ${{ needs.ci-status.outputs.run_id }}
+          SKIP_CI: ${{ inputs.skip_ci }}
         run: |
           {
             echo "## staging にデプロイした"
@@ -82,6 +91,8 @@ jobs:
             echo "- ブランチ: \`${GITHUB_REF_NAME}\`"
             if [ "${CI_PASSED}" = "true" ]; then
               echo "- CI: 同じ中身で通った実行 ${CI_RUN_ID} があったので飛ばした"
+            elif [ "${SKIP_CI}" = "true" ]; then
+              echo "- CI: 実行の画面で「CI を飛ばす」に印があったので飛ばした（同じ中身で通った実行は無かった）"
             else
               echo "- CI: このデプロイの中で流した"
             fi
