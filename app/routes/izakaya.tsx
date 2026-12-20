@@ -11,10 +11,14 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 5、docs/design.md の 3〜5・7、FR-012・FR-013、tasks.md T024）: 順は、店名（h1。見出しの書体）とタグ →
 //   写真の部品（詳しい版。--card の地の枠の中で、部品の枠の幅は 250〜400px） → 3つのリンク（1行ずつ。アイコンと外へ出る印。リンクの中身と読み上げの名前は今の文言のまま。
 //   飾りのアイコンはリンクの外に重ねて置き、読み上げない） → 紹介文。中身・文言・URL は今のまま。タグの ul は本文の中の唯一の一覧（3つのリンクは一覧にしない）
+// - #64（#53 の1件目。2026-12-20 Nao 承認、spec なし）: 自前の「Googleマップで見る」を外す（写真の部品が「マップで開く」の導線を出すため。行はコメントで残す。
+//   loader の links.googleMap と辞書の google_map は残す）。紹介文を、写真の部品と「行き方を調べる」の間へ移す。
+//   順は、店名（h1）とタグ → 写真の部品 → 紹介文（あれば） → 行き方を調べる → YouTube。docs/deviations.md の C-033
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
-import { ExternalLink, MapPin, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
+// MapPin は「Googleマップで見る」の行（#64 でコメントにした）で使っていた。戻すときに import も戻す
+import { ExternalLink, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
 
 import { PlacePhoto } from "~/components/place-photo";
 import { useLocale, useT } from "~/i18n";
@@ -68,10 +72,17 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
         </div>
       </div>
+      {shop.description !== null && (
+        <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
+          {shop.description}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
+        {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（戻すときは MapPin の import も戻す）
         <ExternalRow href={links.googleMap} icon={MapPin}>
           {t.izakayas.show.google_map}
         </ExternalRow>
+        */}
         <ExternalRow href={links.directions} icon={Navigation}>
           {t.izakayas.show.direction_search}
         </ExternalRow>
@@ -79,11 +90,6 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           {t.izakayas.show.youtube_search}
         </ExternalRow>
       </div>
-      {shop.description !== null && (
-        <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
-          {shop.description}
-        </p>
-      )}
     </main>
   );
 }

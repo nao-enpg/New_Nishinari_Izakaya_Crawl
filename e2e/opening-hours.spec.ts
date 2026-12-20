@@ -134,14 +134,15 @@ for (const locale of ["ja", "en"] as const) {
         if (instruction === "photo-error") await expect.poll(async () => (await placeElementKinds(page)).length).toBe(1);
         await expect(photo(page).locator("gmp-place-details, gmp-place-details-compact")).toHaveCount(0);
         await expect(photo(page).getByTestId("e2e-place-details")).toHaveCount(0);
-        // 店名・タグ・3つのボタン・紹介文は、そのまま出る
+        // 店名・タグ・2つのボタン・紹介文は、そのまま出る（「Googleマップで見る」は #64 で外した）
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(shop.name);
         expect(TAG_NAMES.length).toBeGreaterThan(0);
         await expect(page.getByRole("main").getByRole("list").getByRole("listitem")).toHaveText(TAG_NAMES);
         await expect(page.getByTestId("shop-description")).toHaveText(shop.description!);
-        for (const name of [TEXTS[locale].googleMap, TEXTS[locale].directions, TEXTS[locale].youtube]) {
+        for (const name of [TEXTS[locale].directions, TEXTS[locale].youtube]) {
           await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
         }
+        await expect(page.getByRole("link", { name: TEXTS[locale].googleMap, exact: true })).toHaveCount(0);
         // 本文（main）に、失敗の知らせ（status・alert）が無い（ヘッダーの下の案内の場所は main の外）
         const main = page.getByRole("main");
         await expect(main.getByRole("status")).toHaveCount(0);
