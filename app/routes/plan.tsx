@@ -4,7 +4,7 @@
 //   非公開で持ち主でない人（未ログインを含む）は、中身を返さずに 302 `/plans?locale=<言語>` と Cookie の知らせ（alert・plans_public_false。S-07）。
 //   持ち主かは、旅程表の user_id とログイン中のユーザー（root の middleware の userContext）で決める（要求の値から読まない）。
 //   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items（id・izakayaId・name・listed）だけ。持ち主の番号（user_id）は渡さない。
-//   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-034）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さず、
+//   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-035）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さず、
 //   店の place_id も（載せている店も）渡さない。getPlanDetail は変えず、ここで外す
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
 //   持ち主には公開設定（US5。「他の人に公開する: 公開か非公開」）と、公開中なら「Xに投稿」（US5。buildXShareUrl。オリジンは root の loader の値。target="_blank"・rel="noopener noreferrer"）、

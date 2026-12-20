@@ -578,7 +578,7 @@ test.describe("旅程表の詳細", () => {
         await expect(link).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
         if (lang) await expect(link).toHaveAttribute("lang", lang);
         else await expect(link).not.toHaveAttribute("lang", /.*/);
-        // F17（C-034）: 店のカードに写真の部品も代替の画像も無い
+        // F17（C-035）: 店のカードに写真の部品も代替の画像も無い
         await expect(card.getByTestId("place-photo")).toHaveCount(0);
         // 「詳細」は店の詳細へのリンク。読み上げの名前は「詳細 + 店名 + 位置」
         const details = card.getByRole("link", { name: new RegExp(`^${t.details} `) });
@@ -642,7 +642,7 @@ test.describe("旅程表の詳細", () => {
         const card = cards(page).nth(index);
         if (unlisted.includes(item.izakayaId)) {
           unavailableCount += 1;
-          // 店名はリンクにしない。「今は見られない店」の印。「詳細」は出さない。F17（C-034）から、代替の画像も出さない
+          // 店名はリンクにしない。「今は見られない店」の印。「詳細」は出さない。F17（C-035）から、代替の画像も出さない
           await expect(card.getByRole("heading", { level: 2 })).toHaveText(nameOf(item.izakayaId));
           await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
           // 店名の要素（リンクでないので見出し）に、英語の画面では lang="ja"
@@ -670,7 +670,7 @@ test.describe("旅程表の詳細", () => {
     });
   }
 
-  // ---- F17（specs/017-plan-card-plain の FR-001・FR-002・SC-001・SC-002・SC-004。C-034）------------------------------------
+  // ---- F17（specs/017-plan-card-plain の FR-001・FR-002・SC-001・SC-002・SC-004。C-035）------------------------------------
 
   /** 偽の Google の記録（app/lib/google/maps-loader.e2e.ts）。maps-loader を読み込んだページにだけ置かれる */
   async function googleRecord(page: Page): Promise<{ hasRecord: boolean; loads: number; placeElements: number; hasGoogle: boolean }> {

@@ -30,7 +30,7 @@
 
 - 外す: `PlacePhoto` の入れ物（`<div class="mx-auto w-full max-w-[300px] min-w-[180px]">`）と、`maps`・`item.placeId` の受け取り。ファイルの冒頭の説明から写真の行を消し、F17 の行を足す。
 - 残す: `<article aria-labelledby>`、見出し（h2）の店名とリンク（載せている店だけ）と `lang`、載せていない店の印（`EyeOff` と `plans.show.unavailable`）、位置の文字（`sr-only`）、「詳細」とその `aria-labelledby`、`actions` の差し込み口、`draggable`・`dragging` の class。
-- `place-photo.tsx` と Maps の読み込み（`app/lib/google/`）は、ほかの5画面で使い続けるので変えない。
+- `place-photo.tsx` と Maps の読み込み（`app/lib/google/`）は、ほかの画面（居酒屋の一覧・詳細・お気に入り・旅程表の一覧）で使い続けるので変えない。
 
 ### R-02 並び（FR-004・FR-005）
 
@@ -54,7 +54,7 @@
   - 足す: スマホの幅（390×844）で、`openF5State(page, "plan-show-owner")`（知らせを使い切った後。公開・説明2行・「Xに投稿」のある、いちばん厳しい形）を開くと、最初の1画面に丸ごと入るカード（下の端が下のナビの `boundingBox().y` 以下）が日本語で3枚以上・英語で2枚以上（SC-002。英語はボタンが2行に折り返す。実際の数はテストの注記に残す）。
 - `e2e/oji-consult.spec.ts`（SC-007 の「旅程表の詳細（持ち主。並べ替え）」）: 写真の部品の帰属を隠さないことの確かめ（`photoFrames`）を外し、テストの名前から「写真の部品の帰属」を除く（操作を隠さないことの確かめは今のまま）。並行の #67（おぢを一覧だけに）がこのテストを外すなら、後にマージした方が乗せ直しで合わせる。
 - `e2e/plan-reorder.spec.ts`: 「写真の部品の付け直しの回数を数える（報告のため）」を、「並べ替えても部品は作られない（`gmp-place-details-compact` が0、`placeElements` が0件）」に替える。ほかのテストは変えない。
-- 旅程表の一覧（`/plans`）・マイページの旅程表のカードの写真の確かめ（`plans.spec.ts` の一覧の所、`profile.spec.ts`）は変えない（C-003 の (4) のまま）。
+- 旅程表の一覧（`/plans`）のカードの写真の確かめ（`plans.spec.ts` の一覧の所）は変えない（C-003 の (4) のまま）。
 - 撮影: `e2e/screenshots.spec.ts` に `@f17` で、旅程表の詳細（持ち主・ほかの人・載せていない店の入った旅程表）を、スマホとパソコンの幅 × ja / en、暗い配色（`colorScheme: "dark"`。F9 から暗い配色だけ）で撮る（`e2e/helpers/f5-screens.ts` の状態を使う。保存先は `specs/017-plan-card-plain/screenshots/`）。F1 の撮り方の除外に `@f17` を足す。
 - 単体テスト（Vitest）: 新しいファイルは足さない（判断の処理は無い）。loader の返す値は、上の `test/plans-route.test.ts` の書き直しで確かめる。
 - `e2e/helpers/f5-screens.ts`: `plan-show-*` の状態で呼ぶ `settlePhotos` は写真が0件でも動くので、そのまま。冒頭の説明の文だけ直す。
@@ -77,7 +77,7 @@
 - 高: 詳細の loader の単体テスト（`test/plans-route.test.ts`）が `maps`・`placeId` を確かめていて、直すタスクが無かった → R-04 と T001a に足した。
 - 高: `e2e/oji-consult.spec.ts` の旅程表の詳細のテストが写真の枠を求めていて、必ず落ちる → R-04 と T009a に足した。
 - 高: SC-002 は英語の画面（ボタンが2行）では3枚に届かない見込み（日本語 約3枚、英語 約2枚） → 日本語3枚以上・英語2枚以上にした。
-- 中: F17 の後は直接開いた詳細に `window.__e2eGoogle` が無い → 「無いか0件」の形にし、直接開いて測ると書いた。`architecture.md` の直す所（4 節の R13、14 節の2行）を足した。C-034 の細部は関門1で確かめると状態に書いた。T003 は `openF5State` の `plan-show-owner` を使うと決めた。
+- 中: F17 の後は直接開いた詳細に `window.__e2eGoogle` が無い → 「無いか0件」の形にし、直接開いて測ると書いた。`architecture.md` の直す所（4 節の R13、14 節の2行）を足した。C-035 の細部は関門1で確かめると状態に書いた。T003 は `openF5State` の `plan-show-owner` を使うと決めた。
 - 低: 撮影は暗い配色だけ、plan の Scale に変えるテストを足した、C-003 の (5) に注記、R-03 と quickstart の書き方（サイト内で移ってきたときは Maps が残る）、`f5-screens.ts` の説明、並行で作る例外を ROADMAP と plan に書いた。
 
 ## コードのレビュー（2026-12-20。実装に関わっていないサブエージェント）
@@ -92,3 +92,5 @@
 ## main に乗せ直し（2026-12-20）
 
 #64（PR #76）が先に main に入り、差分台帳の C-033 と v0.34 を使ったので、F17 の項目を C-034・v0.35 に付け直した（コード・テスト・文書の参照も）。
+
+同じ日に #69（PR #78）も先に main に入り、C-034・v0.35 を使ったので、もう一度乗せ直して C-035・v0.36 に付け直した。#69 でマイページの旅程表が無くなったので、`e2e/opening-hours.spec.ts` のカードの画面は3つ（居酒屋一覧・お気に入り・旅程表一覧）になった。

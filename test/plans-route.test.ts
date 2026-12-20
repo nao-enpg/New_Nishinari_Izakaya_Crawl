@@ -395,7 +395,7 @@ describe("/plans/:id の loader（R13）", () => {
     expect(await response.text()).not.toContain("合成の旅程表");
   });
 
-  it("載せていない店は listed が偽。items の各行は番号・店の番号・店名・載せているかだけで、店の place_id は（載せている店も）どの値にも入らない（F17。C-034）", async () => {
+  it("載せていない店は listed が偽。items の各行は番号・店の番号・店名・載せているかだけで、店の place_id は（載せている店も）どの値にも入らない（F17。C-035）", async () => {
     const result = returned<DetailData>(await detail("6", USER_1));
     expect(result.items.map((i) => [i.izakayaId, i.listed])).toEqual([
       [8, false],

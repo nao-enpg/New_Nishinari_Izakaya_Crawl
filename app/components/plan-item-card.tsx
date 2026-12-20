@@ -9,7 +9,7 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、docs/design.md の 2・4・5・7、FR-013・FR-015、tasks.md T032）: 構成・文言・操作は今のまま、class だけ替える。
 //   カードは --card の地・--border の線・角 20px・中の余白 16px で、影は付けない。見出しは base の層の書体（font-bold は付けない）。店名のリンクのフォーカスの輪は base の層の2色の輪。
 //   ドラッグ中（つかんでいる店）は、シアンの 2px の破線の枠と中の光（--glow）で見分ける（破線の形があるので、色だけに頼らない。spec の US4 の 2）。
-// - F17（specs/017-plan-card-plain の FR-001・FR-004、research.md の S-01・R-01。差分台帳 C-034）: 写真の部品（PlacePhoto）と、載せていない店の代替の画像を出さない。
+// - F17（specs/017-plan-card-plain の FR-001・FR-004、research.md の S-01・R-01。差分台帳 C-035）: 写真の部品（PlacePhoto）と、載せていない店の代替の画像を出さない。
 //   カードは、店名の見出し → 載せていない店の印 → ボタンの行（折り返す）だけ。Maps の設定と place_id は受け取らない（旅程表の詳細では Maps を読み込まない）
 import { EyeOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
