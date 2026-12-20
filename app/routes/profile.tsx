@@ -1,8 +1,8 @@
 // マイページ（`/profile`）と名前の更新（action）（specs/003-auth-mypage の contracts/http.md の「名前の更新」、contracts/screens.md の「マイページ」、
 // research.md R-15・R-16、data-model.md の 1・6、FR-013・FR-015〜FR-018、tasks.md T063）。
-// - loader: 要ログイン。名前と、お気に入りの店（F4 US4。specs/004-izakaya の research.md R-10・S-04、data-model.md の 4 `ProfileData`）と、自分の旅程表
-//   （F5 US6。specs/005-plans の data-model.md の 3・4。お気に入りの文と1つの batch()）と、Maps の設定（写真の部品に要る
-//   ブラウザ用キーだけ。Map ID は返さない）を返す（ユーザーの番号・Google アカウントの ID・セッション ID・旅程表の持ち主の番号は返さない）
+// - loader: 要ログイン。名前と、お気に入りの店（F4 US4。specs/004-izakaya の research.md R-10・S-04、data-model.md の 4 `ProfileData`）と、Maps の設定（写真の部品に要る
+//   ブラウザ用キーだけ。Map ID は返さない）を返す（ユーザーの番号・Google アカウントの ID・セッション ID は返さない）。
+//   自分の旅程表（F5 US6）は、Issue #69 でマイページから外したので読まない（旅程表は旅程表の画面〈/plans〉で見る）
 // - action: 要ログイン。POST・PATCH・PUT を受け、DELETE などは 404。確かめの順は「方法 → 本文 → ログイン → 書く」で、inline=1 の未ログイン
 //   （行が無いときも）は 401 の { error: "unauthenticated" }（specs/007-error-notices の contracts/http.md の 2）。読む値は `user[name]` と `inline` だけ（番号などでユーザーを指定させない）。
 //   本文は 8192 バイトまで読む（Content-Length が上限を超える・数でないときは読まずに、無いときは読みながら上限で止めて、「値が無い」と同じ 422）。
@@ -13,10 +13,11 @@
 // - 画面: 「名前を編集」は、JavaScript が動いていれば、その場で入力欄を開く（useFetcher）。動いていなければ /profile/edit へのリンクとして動く。
 //   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
 // - 写真の上の枠には半透明の地を敷く（research.md R-06）
-// - 画面（上から）: 見出しと名前の枠 → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）
-//   → 見出し「作成した旅程表」とカード（旅程表一覧と同じ PlanCard。「見る」だけ。1〜3列。無ければ見出しだけ）→「戻る」→「ログアウト」（中身の最後。F9 でヘッダーから移した）
+// - 画面（上から。Issue #69〈#53 の1件〉で並べ替えた。差分台帳 C-034）: 見出しと名前の枠 →「ログアウト」（F9 でヘッダーから移した）
+//   → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）
 //   → お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks。本文の一番下。F9 の FR-021、C-031。フッターの代わり）。
-//   お気に入りと旅程表の節は、それぞれ見出しを指す `section aria-labelledby`（E2E が節ごとにカードを数えられるように）
+//   「作成した旅程表」の節（F5 US6）と「トップページに戻る」は Issue #69 で外した（旅程表は旅程表の画面で見る。トップへは下のナビで移れる）。
+//   お気に入りの節は、見出しを指す `section aria-labelledby`（E2E が節のカードを数えられるように）
 // - F9（specs/009-design-refresh の contracts/screens.md の 8・9、docs/design.md の 3〜5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま、class だけ替える。
 //   写真の上の枠（bg-photo-scrim）は、ログインの画面（login.tsx。T030）と同じく角 20px と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
 //   見出し（h1・h2）の書体と太さは base の層（font-bold は付けない）
@@ -39,9 +40,8 @@ import { updateProfileName } from "~/lib/auth/profile.server";
 import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
 import { IzakayaCard } from "~/components/izakaya-card";
-import { PlanCard } from "~/components/plan-card";
 import { getMapsConfig } from "~/lib/env.server";
-import { listProfileLists } from "~/lib/plans.server";
+import { listProfileFavorites } from "~/lib/favorites.server";
 import { INITIAL_INLINE_NAME_STATE, inlineNameReducer } from "~/lib/profile-inline";
 import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
@@ -50,9 +50,9 @@ const ACCEPTED_METHODS = ["POST", "PATCH", "PUT"];
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context, request);
-  const { favorites, plans } = await listProfileLists(env.DB, user.id);
+  const favorites = await listProfileFavorites(env.DB, user.id);
   const maps = getMapsConfig();
-  return { name: user.name, favorites, plans, maps: maps === null ? null : { browserKey: maps.browserKey } };
+  return { name: user.name, favorites, maps: maps === null ? null : { browserKey: maps.browserKey } };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -133,7 +133,6 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const t = useT();
   const locale = useLocale();
   const favoriteHeadingId = useId();
-  const planHeadingId = useId();
   const { show, clear } = useActionNotice();
   const fetcher = useFetcher<typeof action>();
   const [editing, setEditing] = useState(false);
@@ -214,6 +213,15 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </>
         )}
       </div>
+      {/* ログアウト（プロフィールの枠のすぐ後。Issue #69。F9〈specs/009-design-refresh の contracts/screens.md の 8、FR-009〉では最後だった）。今までヘッダーにあったものと同じフォーム:
+          JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}
+      <div className="flex w-full max-w-md justify-center rounded-[20px] border bg-photo-scrim p-3">
+        <Form method="post" action={`/logout?locale=${locale}`} reloadDocument>
+          <Button type="submit" variant="outline" size="lg">
+            {t.header.logout}
+          </Button>
+        </Form>
+      </div>
       <section aria-labelledby={favoriteHeadingId} className="w-full max-w-6xl space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
         <h2 id={favoriteHeadingId} className="text-center text-xl">
           {t.profiles.show.favorite_izakaya}
@@ -227,34 +235,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </div>
         )}
       </section>
-      <section aria-labelledby={planHeadingId} className="w-full max-w-6xl space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
-        <h2 id={planHeadingId} className="text-center text-xl">
-          {t.profiles.show.plan_list}
-        </h2>
-        {loaderData.plans.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* 持ち主の操作（「編集」「削除」）は出さない（「見る」だけ。FR-023） */}
-            {loaderData.plans.map((plan) => (
-              <PlanCard key={plan.id} id={plan.id} name={plan.name} coverPlaceId={plan.coverPlaceId} maps={loaderData.maps} />
-            ))}
-          </div>
-        )}
-      </section>
-      <p className="w-full max-w-md rounded-[20px] border bg-photo-scrim p-3 text-center text-photo-foreground">
-        <LocaleLink to="/" className="underline underline-offset-4">
-          {t.profiles.show.back}
-        </LocaleLink>
-      </p>
-      {/* ログアウト（最後。specs/009-design-refresh の contracts/screens.md の 8、FR-009）。今までヘッダーにあったものと同じフォーム:
-          JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}
-      <div className="flex w-full max-w-md justify-center rounded-[20px] border bg-photo-scrim p-3">
-        <Form method="post" action={`/logout?locale=${locale}`} reloadDocument>
-          <Button type="submit" variant="outline" size="lg">
-            {t.header.logout}
-          </Button>
-        </Form>
-      </div>
-      {/* 本文の一番下（ログアウトのボタンの下）に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた） */}
+      {/* 本文の一番下（お気に入りの節の下）に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた） */}
       <LegalLinks />
     </main>
   );

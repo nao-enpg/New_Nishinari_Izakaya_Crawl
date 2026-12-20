@@ -100,7 +100,6 @@ export const ja = {
     show: {
       favorite_izakaya: "お気に入り居酒屋",
       plan_list: "作成した旅程表",
-      back: "トップページに戻る",
     },
     edit: {
       submit: "更新",

@@ -108,7 +108,7 @@ async function openF9StateInner(page: Page, state: F9State, locale: Locale): Pro
       break;
     }
     case "profile": {
-      // 合成のユーザー1（読むだけ）。お気に入り 4 件と旅程表 4 件（F4 の profile-favorites が数を確かめる）
+      // 合成のユーザー1（読むだけ）。お気に入り 4 件（F4 の profile-favorites が数を確かめる。旅程表は Issue #69 でマイページから外した）
       await openF4State(page, "profile-favorites", reused);
       break;
     }

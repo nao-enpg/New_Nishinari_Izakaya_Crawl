@@ -1,7 +1,7 @@
 // F5（旅程表）の画面を「ある状態」にして開く部品（画面の撮影 e2e/screenshots.spec.ts とコントラストの検査 e2e/contrast.spec.ts が共有する。tasks.md T059）。
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts）だけを使う。旅程表名・店名は scripts/seed/synthetic.ts から読む
 // - ログインはテスト用ログイン（setE2eLogin）。持ち主の画面は新しい人（googleSub はテストごとに一意）で、旅程表を作ってから開く。
-//   他人の旅程表・載せていない店の入った旅程表・マイページの旅程表は、合成のユーザー1（読むだけ。名前も旅程表も変えない）で開く
+//   他人の旅程表・載せていない店の入った旅程表は、合成のユーザー1（読むだけ。名前も旅程表も変えない）で開く
 // - どの関数も、画面が動き出す（<html data-hydrated>）のを待ってから返る。ボタンやリンクを押す前に、いつも待つ（contracts/screens.md）
 // - 写真の場所は F4 の settlePhotos（全部をいちど画面に入れて作らせてから先頭に戻す）で整える
 // - 旅程表に店を足すのは、居酒屋一覧のフォームと同じ要求（POST /izakaya_plans。Origin を付ける）。画面の操作の確かめは各 spec が担う
@@ -15,7 +15,7 @@ import { LEGACY_GOOGLE_SUB, waitForHydration } from "./login";
 
 const TEXTS: Record<
   Locale,
-  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; nameBlank: string; reorderFailed: string; xShare: string; selectPlan: string; planList: string }
+  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; nameBlank: string; reorderFailed: string; xShare: string; selectPlan: string }
 > = {
   ja: {
     name: "旅程タイトル",
@@ -30,7 +30,6 @@ const TEXTS: Record<
     reorderFailed: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
     xShare: "Xに投稿",
     selectPlan: "旅程表を選択",
-    planList: "作成した旅程表",
   },
   en: {
     name: "Plan Title",
@@ -43,7 +42,6 @@ const TEXTS: Record<
     reorderFailed: "A problem occurred on the server. Please wait a moment and try again.",
     xShare: "Post on X",
     selectPlan: "Select Itinerary",
-    planList: "Created Itineraries",
   },
 };
 
@@ -58,8 +56,7 @@ export type F5State =
   | "plan-show-other"
   | "plan-show-unlisted"
   | "plan-reorder-failed"
-  | "izakayas-select"
-  | "profile-plans";
+  | "izakayas-select";
 
 interface Options {
   locale: Locale;
@@ -78,8 +75,6 @@ const nameOf = (id: number): string => DATASET.izakayas.find((i) => i.id === id)
 const OTHER_PUBLIC_PLAN_ID = 5;
 /** 合成のユーザー1の、載せていない店（先頭）と place_id の無い店が入った旅程表（読むだけ） */
 const UNLISTED_PLAN_ID = 6;
-/** 合成のユーザー1の旅程表の数（マイページに出る。e2e/profile.spec.ts の PLAN_IDS_NEWEST_FIRST） */
-const LEGACY_PLAN_COUNT = 4;
 /** 合成のユーザー1の名前（ログインで名前を変えないよう、同じ値を渡す。scripts/seed/synthetic.ts の user(1)） */
 const LEGACY_NAME = "合成ユーザー1";
 /** 旅程表一覧（未ログイン）に出る、合成データの公開中の旅程表の数（旅程表 1・5・7。ほかの E2E が作る公開の旅程表も混ざりうるので「以上」で確かめる） */
@@ -274,22 +269,6 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       await select.selectOption({ label: SHOWCASE_NAME });
       await expect(select).not.toHaveValue("");
       await settlePhotos(page, false);
-      break;
-    }
-    case "profile-plans": {
-      // 合成のユーザー1（読むだけ）。「作成した旅程表」の節に、自分の旅程表のカード（見るだけ。編集・削除は無い）
-      await loginAsLegacy(page, options);
-      await gotoAndHydrate(page, "/profile", locale);
-      const plans = main(page).getByRole("region", { name: t.planList, exact: true });
-      await expect(plans.getByRole("article")).toHaveCount(LEGACY_PLAN_COUNT);
-      await settlePhotos(page, false);
-      // PC 幅（画面の上の部分だけを撮る）では、「作成した旅程表」の見出しがヘッダーの下に来るまでスクロールする（お気に入りの節に隠れて、旅程表の節が写らないため）。スマホ幅は全体を撮る
-      if ((page.viewportSize()?.width ?? 0) >= 768) {
-        await plans.getByRole("heading", { level: 2, name: t.planList, exact: true }).evaluate((heading) => {
-          heading.scrollIntoView({ block: "start" });
-          window.scrollBy(0, -80); // 上に固定のヘッダー（高さ 57px）に見出しが隠れないよう、少し戻す
-        });
-      }
       break;
     }
   }
