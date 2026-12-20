@@ -24,6 +24,8 @@ type Texts = {
   selectPlan: string;
   add: string;
   added: string;
+  /** 追加の成功の帯の、足した旅程表へのリンク（F14） */
+  viewPlan: string;
   down: string;
   position: (n: number) => string;
   edit: string;
@@ -50,6 +52,7 @@ const TEXTS: Record<Locale, Texts> = {
     selectPlan: "旅程表を選択",
     add: "追加",
     added: "旅程表に追加しました。",
+    viewPlan: "旅程表を見る",
     down: "下へ",
     position: (n) => `${n} 番目`,
     edit: "編集",
@@ -74,6 +77,7 @@ const TEXTS: Record<Locale, Texts> = {
     selectPlan: "Select Itinerary",
     add: "Add",
     added: "Added to the itinerary.",
+    viewPlan: "View itinerary",
     down: "Move down",
     position: (n) => `No. ${n}`,
     edit: "Edit",
@@ -131,25 +135,29 @@ for (const locale of LOCALES) {
     await expect(page.getByTestId("plan-public")).toHaveText(`${t.publicLabel}: ${t.publicFalse}`);
     await expect(main(page).getByRole("link", { name: t.xShare, exact: true })).toHaveCount(0);
 
-    // 詳細の「居酒屋を追加」→ 居酒屋一覧。上のプルダウンで旅程表を選び、カードの「追加」。3回くり返す
-    const added: string[] = [];
+    // 詳細の「居酒屋を追加」→ 居酒屋一覧。上のプルダウンで旅程表を選び、カードの「追加」を3回続けて押す。
+    // F14（specs/014-in-page-actions の US1）: 画面は移らず、帯に知らせと「旅程表を見る」が出る。最後に帯の「旅程表を見る」で詳細へ戻る
+    const planUrl = page.url();
+    await waitForHydration(page);
+    await main(page).getByRole("link", { name: t.addIzakaya, exact: true }).click();
+    // 一覧の URL には、動き出した後に種が書き込まれる（F13）ので、種を除いて比べる
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && searchWithoutRandom(url.search) === `?locale=${locale}`);
+    await waitForHydration(page);
+    await waitForSeedWritten(page);
+    const listUrl = page.url();
+    await main(page).getByRole("combobox", { name: t.selectPlan, exact: true }).selectOption({ label: planName });
     for (const shop of [A, B, C]) {
-      await waitForHydration(page);
-      await main(page).getByRole("link", { name: t.addIzakaya, exact: true }).click();
-      // 一覧の URL には、動き出した後に種が書き込まれる（F13）ので、種を除いて比べる
-      await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && searchWithoutRandom(url.search) === `?locale=${locale}`);
-      await waitForHydration(page);
-      await waitForSeedWritten(page);
-      await main(page).getByRole("combobox", { name: t.selectPlan, exact: true }).selectOption({ label: planName });
+      const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
       await main(page)
         .getByRole("article", { name: shop, exact: true })
         .getByRole("button", { name: `${t.add} ${shop}`, exact: true })
         .click();
-      await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
-      await expect(page.getByRole("status").filter({ hasText: t.added })).toBeVisible();
-      added.push(shop);
-      expect(await itemNames(page)).toEqual(added);
+      await posted;
+      await expect(page.getByTestId("action-notice")).toContainText(t.added);
+      expect(page.url()).toBe(listUrl);
     }
+    await page.getByTestId("action-notice").getByRole("link", { name: t.viewPlan, exact: true }).click();
+    await expect(page).toHaveURL(planUrl);
     expect(await itemNames(page)).toEqual([A, B, C]);
 
     // 詳細で並べ替える: A の「下へ」→ B・A・C。保存の要求が成功するまで待つ

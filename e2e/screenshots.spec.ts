@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f17|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -689,4 +689,58 @@ test.describe("phone i74 login intro oji", () => {
       await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
     });
   }
+});
+
+// ---- F14（@f14）----
+// 保存・削除で画面を移らない（specs/014-in-page-actions の spec.md の Assumptions、tasks.md T029）。暗い配色だけで、スマホ（390×844、DPR 2、画面の見えている部分。
+// 帯は画面の下に貼り付くので、ページ全体ではなく見えている部分を撮る）。合成データと偽の Google で撮る。画像はリポジトリに入れない（PR で見せるだけ）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f14
+// - in-page-add-list-sp-<ja|en>.jpg: 居酒屋一覧で旅程表を選び、最初のカードの「追加」を押した後（帯に知らせと「旅程表を見る」）
+// - in-page-remove-plan-sp-ja.jpg: 旅程表の詳細（店4件）で2番目の店を外した後（帯に知らせ。カードは3枚）
+// - in-page-add-oji-sp-ja.jpg: おぢのおすすめで旅程表を選び、最初の店の「追加」を押した後（シートの中の欄の下に知らせ）
+
+const F14_ADDED: Record<Locale, string> = { ja: "旅程表に追加しました。", en: "Added to the itinerary." };
+
+test.describe("phone f14 in-page actions", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+    const name = `in-page-add-list-sp-${locale}.jpg`;
+    test(`${name} @f14`, async ({ page }, testInfo) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+      const add = page.getByRole("main").getByRole("article").first().getByRole("button", { name: locale === "ja" ? /^追加 / : /^Add / });
+      await add.scrollIntoViewIfNeeded();
+      await add.click();
+      await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED[locale]);
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
+    });
+  }
+
+  test("in-page-remove-plan-sp-ja.jpg @f14", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF5State(page, "plan-show-owner", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    page.on("dialog", (dialog) => void dialog.accept());
+    const remove = page.getByRole("main").getByRole("article").nth(1).getByRole("button", { name: /^削除 / });
+    await remove.scrollIntoViewIfNeeded();
+    await remove.click();
+    await expect(page.getByTestId("action-notice")).toContainText("旅程表から削除しました。");
+    await expect(page.getByRole("main").getByRole("article")).toHaveCount(3);
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "in-page-remove-plan-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("in-page-add-oji-sp-ja.jpg @f14", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF10State(page, "recommended", "ja", testInfo);
+    const sheet = ojiSheet(page, "ja");
+    await sheet.getByRole("combobox", { name: "旅程表を選択", exact: true }).selectOption({ index: 1 });
+    await sheet.getByRole("article").first().getByRole("button", { name: /^追加 / }).click();
+    const inline = sheet.getByTestId("inline-action-notice");
+    await expect(inline).toContainText(F14_ADDED.ja);
+    await inline.scrollIntoViewIfNeeded();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "in-page-add-oji-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
 });

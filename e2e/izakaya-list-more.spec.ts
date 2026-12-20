@@ -486,12 +486,32 @@ test.describe("ログイン中（FR-003 のハート、FR-014・C-024 の「追�
 
     const added = NEXT_10[0]!;
     await main(page).getByRole("combobox", { name: PLAN_TEXTS.selectPlan, exact: true }).selectOption({ label: planName });
-    await main(page)
+    // F14（specs/014-in-page-actions の US1・SC-002・SC-004）: 足しても画面は移らず、出している件数とスクロールの位置はそのまま。一覧の loader も呼び直さない
+    const listUrl = page.url();
+    const addButton = main(page)
       .getByRole("article", { name: nameOf(added), exact: true })
-      .getByRole("button", { name: `${PLAN_TEXTS.add} ${nameOf(added)}`, exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
-    await expect(page.getByRole("status").filter({ hasText: PLAN_TEXTS.added })).toBeVisible();
+      .getByRole("button", { name: `${PLAN_TEXTS.add} ${nameOf(added)}`, exact: true });
+    await addButton.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    const historyBefore = await page.evaluate(() => history.length);
+    let listLoads = 0;
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (request.method() === "GET" && url.pathname.endsWith(".data")) listLoads += 1;
+    });
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
+    await addButton.click();
+    await posted;
+    await expect(page.getByTestId("action-notice")).toContainText(PLAN_TEXTS.added);
+    expect(page.url()).toBe(listUrl);
+    await expectCards(page, FIRST_20);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore)).toBeLessThanOrEqual(50);
+    expect(await page.evaluate(() => history.length)).toBe(historyBefore);
+    expect(listLoads).toBe(0);
+    // 足したボタンにフォーカスが残る
+    await expect(addButton).toBeFocused();
+
+    await page.goto(`/plans/${planId}?locale=ja`);
     await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
     await expect(main(page).getByRole("article").getByRole("heading", { level: 2 })).toHaveText([nameOf(added)]);
   });

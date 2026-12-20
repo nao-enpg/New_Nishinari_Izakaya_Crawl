@@ -252,7 +252,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(nameOf(1));
   });
 
-  test("旅程表がある人: シートの欄で旅程表を選んで店の「追加」を押すと、その旅程表の詳細へ移り、最後にその店があり、F5 の知らせが出る（場面 2、FR-011）", async ({ page }, testInfo) => {
+  test("旅程表がある人: シートの欄で旅程表を選んで店の「追加」を押すと、シートは開いたままで、欄の下に F5 の知らせと「旅程表を見る」が出る。旅程表の最後にその店がある（場面 2、FR-011。F14 で移らない形に）", async ({ page }, testInfo) => {
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     const planId = await createPlan(page, locale, "合成のおぢの旅程表");
@@ -263,11 +263,23 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await expect(sheetSelect(sheet, locale)).toHaveCount(1);
     await expect(sheetSelect(sheet, locale)).toHaveValue("");
     await sheetSelect(sheet, locale).selectOption({ label: "合成のおぢの旅程表" });
+    const url = page.url();
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
     await sheetAdd(sheet, locale, nameOf(2)).click();
+    await posted;
 
+    // F14（specs/014-in-page-actions の US1 の 3、research.md R-08）: 移らず、シートも結果も選んだ旅程表もそのまま。知らせはシートの中の欄の下
+    expect(page.url()).toBe(url);
+    await expect(ojiSheet(page, locale)).toHaveCount(1);
+    await expect(sheetSelect(sheet, locale)).toHaveValue(String(planId));
+    await expect(sheetAdd(sheet, locale, nameOf(2))).toBeVisible();
+    const inline = sheet.getByTestId("inline-action-notice");
+    await expect(inline.getByRole("status")).toContainText(F5_TEXTS[locale].added);
+    await expect(inline.getByRole("link", { name: "旅程表を見る", exact: true })).toHaveAttribute("href", `/plans/${planId}?locale=${locale}`);
+    // 帯（シートに隠れる）には出さない
+    await expect(page.getByTestId("action-notice")).toHaveCount(0);
+    await inline.getByRole("link", { name: "旅程表を見る", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
-    await expect(ojiSheet(page, locale)).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: F5_TEXTS[locale].added })).toBeVisible();
     expect(await planItemNames(page)).toEqual([nameOf(2)]);
   });
 
