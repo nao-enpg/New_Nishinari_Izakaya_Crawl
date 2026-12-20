@@ -119,6 +119,8 @@ export const en = {
       google_map: "View on Google Map",
       direction_search: "Search Directions",
       youtube_search: "Search on YouTube",
+      add_to_plan: "Add to a plan",
+      no_plans: "Create a plan to add this izakaya to it.",
     },
     photo_alt: "Izakaya photo",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）

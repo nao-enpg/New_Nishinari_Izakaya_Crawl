@@ -83,6 +83,15 @@ function expectNotFound(outcome: Outcome): void {
   expect(thrownResponse(outcome).status).toBe(404);
 }
 
+/**
+ * JavaScript が無いときの失敗とログインの戻り先（F15。specs/015-detail-add-to-plan の FR-010、research.md R-04）。
+ * 本文の店の番号の形が合えばその店の詳細、合わなければ（欄が無いを含む）居酒屋一覧。店が載せているかは見ない
+ */
+function backTo(entries: [string, string][], locale = "ja"): string {
+  const shop = entries.find(([key]) => key === "izakaya_plan[izakaya_id]")?.[1];
+  return shop !== undefined && /^[1-9][0-9]{0,8}$/.test(shop) ? `/izakayas/${shop}?locale=${locale}` : `/izakayas?locale=${locale}`;
+}
+
 /** 303 で、移動先と Cookie の知らせを確かめる。redirect() は投げずに返す */
 function expectRedirect(outcome: Outcome, location: string, cookie: string): void {
   expect(outcome.kind).toBe("returned");
@@ -113,12 +122,26 @@ describe("loader（GET・HEAD は、いつも 404 を投げる。画面の経路
 });
 
 describe("action（R17。店の追加）", () => {
-  it.each(["ja", "en"])("未ログイン: 302 で /login?locale=%s&return_to=/izakayas?locale=%s へ。行が増えない", async (locale) => {
+  it.each(["ja", "en"])("未ログイン: 302 で /login?locale=%s&return_to=<足そうとした店の詳細> へ（F15）。行が増えない", async (locale) => {
     const before = await items();
     const response = thrownResponse(await runAction(addRequest(form(OWN_PLAN, LISTED_SHOP), { locale }), null));
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe(`/login?locale=${locale}&return_to=${encodeURIComponent(`/izakayas?locale=${locale}`)}`);
+    expect(response.headers.get("Location")).toBe(`/login?locale=${locale}&return_to=${encodeURIComponent(`/izakayas/${LISTED_SHOP}?locale=${locale}`)}`);
     expect(await items()).toEqual(before);
+  });
+
+  it("未ログインで店の番号の形が合わない・欄が無い: 戻り先は居酒屋一覧（F15）", async () => {
+    for (const entries of [form(OWN_PLAN, "2x"), [["izakaya_plan[plan_id]", String(OWN_PLAN)]] as [string, string][]]) {
+      const response = thrownResponse(await runAction(addRequest(entries), null));
+      expect(response.headers.get("Location")).toBe(`/login?locale=ja&return_to=${encodeURIComponent("/izakayas?locale=ja")}`);
+    }
+  });
+
+  it("戻り先の決まり（F15 の FR-010）: 形の合う店の番号ならその店の詳細。無い店・載せていない店も同じ形（存在を明かさない）", () => {
+    expect(backTo(form(OWN_PLAN, LISTED_SHOP))).toBe(`/izakayas/${LISTED_SHOP}?locale=ja`);
+    expect(backTo(form(OWN_PLAN, HIDDEN_SHOP), "en")).toBe(`/izakayas/${HIDDEN_SHOP}?locale=en`);
+    expect(backTo(form(OWN_PLAN, "02"))).toBe("/izakayas?locale=ja");
+    expect(backTo([])).toBe("/izakayas?locale=ja");
   });
 
   it.each(["GET", "PUT", "PATCH", "DELETE"])("%s は 404 を投げる（未ログインでもログイン中でも。ログインの確かめより前）。行が増えない", async (method) => {
@@ -151,11 +174,11 @@ describe("action（R17。店の追加）", () => {
     ["旅程表の欄が無い", [["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]] as [string, string][]],
     ["本文が空", [] as [string, string][]],
   ])(
-    "旅程表を選んでいない（%s）: 同じ 303 /izakayas?locale=<言語> と、欄の下に出す知らせ（alert・izakaya_plans_plan_required）。行が増えない",
+    "旅程表を選んでいない（%s）: 同じ 303 <店の詳細か居酒屋一覧> と、欄の下に出す知らせ（alert・izakaya_plans_plan_required）。行が増えない",
     async (_name, entries) => {
       const before = await items();
-      expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", PLAN_REQUIRED_COOKIE);
-      expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), "/izakayas?locale=en", PLAN_REQUIRED_COOKIE);
+      expectRedirect(await runAction(addRequest(entries), USER_1), backTo(entries), PLAN_REQUIRED_COOKIE);
+      expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), backTo(entries, "en"), PLAN_REQUIRED_COOKIE);
       expect(await items()).toEqual(before);
     },
   );
@@ -173,10 +196,10 @@ describe("action（R17。店の追加）", () => {
     ["無い店", form(OWN_PLAN, MISSING_SHOP)],
     ["非表示の店", form(OWN_PLAN, HIDDEN_SHOP)],
     ["place_id の無い店", form(OWN_PLAN, NO_PLACE_SHOP)],
-  ])("足せない（%s）: どれも同じ 303 /izakayas?locale=<言語> と知らせ（danger・izakaya_plans_create_failure。区別しない。FR-004）。行が増えない", async (_name, entries) => {
+  ])("足せない（%s）: どれも同じ 303 <店の詳細か居酒屋一覧> と知らせ（danger・izakaya_plans_create_failure。区別しない。FR-004）。行が増えない", async (_name, entries) => {
     const before = await items();
-    expectRedirect(await runAction(addRequest(entries), USER_1), "/izakayas?locale=ja", FAILURE_COOKIE);
-    expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), "/izakayas?locale=en", FAILURE_COOKIE);
+    expectRedirect(await runAction(addRequest(entries), USER_1), backTo(entries), FAILURE_COOKIE);
+    expectRedirect(await runAction(addRequest(entries, { locale: "en" }), USER_1), backTo(entries, "en"), FAILURE_COOKIE);
     expect(await items()).toEqual(before);
   });
 
@@ -192,7 +215,7 @@ describe("action（R17。店の追加）", () => {
     const before = await items();
     expectRedirect(
       await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), ["user_id", "1"], ["izakaya_plan[user_id]", "1"]]), USER_2),
-      "/izakayas?locale=ja",
+      `/izakayas/${LISTED_SHOP}?locale=ja`,
       FAILURE_COOKIE,
     );
     expect(await items()).toEqual(before);
