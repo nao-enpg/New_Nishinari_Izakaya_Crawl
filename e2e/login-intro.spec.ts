@@ -73,7 +73,7 @@ const INTRO_TEXTS: Record<
     slideN: (n, total) => `${n} of ${total}`,
     prev: "Previous",
     next: "Next",
-    titles: ["Save shops you like", "Build and order a crawl plan", "Ask Nishinari Oji", "See everything on My page"],
+    titles: ["Save shops you like", "Build and order a crawl plan", "Ask Nishinari Oji", "See your favorites on My page"],
     createPlanLogin: "Create Itinerary (Google Login)",
   },
 };
@@ -81,6 +81,13 @@ const INTRO_TEXTS: Record<
 const SLIDE_COUNT = 4;
 /** 旅程表の「Xに投稿」のボタンの文字（plans.show.x_share）。紹介には出さない（Issue #74） */
 const X_SHARE: Record<Locale, string> = { ja: "Xに投稿", en: "Post on X" };
+/** マイページのお気に入りの見出し（profiles.show.favorite_izakaya）。4枚目の絵に出る */
+const MYPAGE_FAVORITES: Record<Locale, string> = { ja: "お気に入り居酒屋", en: "Favorite Izakayas" };
+/** 4枚目に出さない旅程表の言葉（Issue #69 で外したマイページの「作成した旅程表」の見出しと、絵の中の旅程表の名前〈login_intro.illustration.plan_name〉） */
+const MYPAGE_NO_PLANS: Record<Locale, readonly string[]> = {
+  ja: ["作成した旅程表", "旅程表", "西成はしご酒"],
+  en: ["Created Itineraries", "itinerar", "Nishinari Bar Hop"],
+};
 /** 合成の名前（ログインする新しい人） */
 const SYNTHETIC_USER_NAME = "合成の紹介の確かめ";
 /** 日本語の文字（ひらがな・カタカナ・漢字・半角カナ） */
@@ -318,6 +325,15 @@ for (const locale of LOCALES) {
       // 4枚のどれにも、旅程表の「Xに投稿」のボタンの文字が無い（F9 の3枚目の絵にあったもの。旅程表の機能は残る）
       const text = (await intro(page, locale).evaluate((element) => element.textContent ?? "")).replace(/\s+/g, " ");
       expect(text).not.toContain(X_SHARE[locale]);
+    });
+
+    test("4枚目（マイページ）は、お気に入りだけを紹介し、旅程表の欄が無い（Issue #69 でマイページから旅程表を外したのに合わせる）", async ({ page }) => {
+      await openLogin(page, locale);
+      const fourth = slides(page, locale).nth(3);
+      await expect(fourth).toContainText(INTRO_TEXTS[locale].titles[3]);
+      await expect(fourth).toContainText(MYPAGE_FAVORITES[locale]);
+      const text = (await fourth.evaluate((element) => element.textContent ?? "")).replace(/\s+/g, " ");
+      for (const word of MYPAGE_NO_PLANS[locale]) expect(text).not.toContain(word);
     });
   });
 }
