@@ -708,3 +708,55 @@ describe("/plans/:id の action（R16。削除）", () => {
     expect(await planRows()).toEqual(plansBefore);
   });
 });
+
+// ---- 削除（画面を移らない送信。specs/014-in-page-actions の research.md R-02） ---------------------------
+
+describe("/plans/:id の action の削除（inline=1）", () => {
+  const removeInline = (id: string | number, user: SessionUser | null) =>
+    runAction(planRoute, new Request(`${ORIGIN}/plans/${id}?locale=ja`, { method: "DELETE", body: new URLSearchParams([["inline", "1"]]) }), user, {
+      id: String(id),
+    });
+  const itemRows = async () => (await env.DB.prepare(`SELECT id, plan_id FROM plan_items ORDER BY id`).all<{ id: number; plan_id: number }>()).results;
+
+  it("持ち主: 旅程表と店が消え、200 の { ok: true }。Cookie の知らせは付けない", async () => {
+    const plansBefore = await planRows();
+    const itemsBefore = await itemRows();
+    const { data, init } = dataResult(await removeInline(7, USER_1));
+    expect(init.status ?? 200).toBe(200);
+    expect(data).toEqual({ ok: true });
+    expect(new Headers(init.headers).get("Set-Cookie")).toBeNull();
+    expect(await planRows()).toEqual(plansBefore.filter((r) => r.id !== 7));
+    expect(await itemRows()).toEqual(itemsBefore.filter((i) => i.plan_id !== 7));
+  });
+
+  it("未ログイン: 401 の { ok: false, error: unauthenticated }（/login へ移さない）。何も消えない", async () => {
+    const plansBefore = await planRows();
+    const { data, init } = dataResult(await removeInline(1, null));
+    expect(init.status).toBe(401);
+    expect(data).toEqual({ ok: false, error: "unauthenticated" });
+    expect(await planRows()).toEqual(plansBefore);
+  });
+
+  it.each([
+    ["他人の旅程表", "1", USER_2],
+    ["無い番号", "999999", USER_1],
+    ["形が合わない番号", "abc", USER_1],
+  ])("%s: 404 の { ok: false, error: not_found } を返す（投げない）。何も消えない", async (_name, id, user) => {
+    const plansBefore = await planRows();
+    const { data, init } = dataResult(await removeInline(id, user));
+    expect(init.status).toBe(404);
+    expect(data).toEqual({ ok: false, error: "not_found" });
+    expect(new Headers(init.headers).get("Set-Cookie")).toBeNull();
+    expect(await planRows()).toEqual(plansBefore);
+  });
+
+  it("更新（PATCH）は inline=1 でも今までどおり（inline を読まない）", async () => {
+    const outcome = await runAction(
+      planRoute,
+      new Request(`${ORIGIN}/plans/7?locale=ja`, { method: "PATCH", body: new URLSearchParams([["inline", "1"], ["plan[name]", "新しい名前"], ["plan[public]", "1"]]) }),
+      USER_1,
+      { id: "7" },
+    );
+    expect(responseOf(outcome).status).toBe(303);
+  });
+});

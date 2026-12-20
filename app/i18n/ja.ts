@@ -247,6 +247,9 @@ export const ja = {
       // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
       izakaya_plans_plan_required: "追加する旅程表を選んでください。",
       izakaya_plans_destroy_success: "旅程表から削除しました。",
+      // F14（specs/014-in-page-actions の research.md R-03。案。関門2で Nao が承認する）: ほかの画面で消えたものを外そうとしたとき
+      izakaya_plans_destroy_not_found: "この店は、すでに旅程表にありません。",
+      plans_destroy_not_found: "この旅程表は、すでにありません。",
       // F7 の帯の知らせ（specs/007-error-notices の data-model.md の 5。案。関門2で Nao が承認する）
       action_network_failure: "通信がつながりませんでした。電波の良い所で、もう一度お試しください。",
       action_server_failure: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
@@ -276,6 +279,8 @@ export const ja = {
   action_notice: {
     close: "閉じる",
     login: "ログイン",
+    // 追加の成功の帯の、足した旅程表へのリンク（F14。S-01 の A。案）
+    view_plan: "旅程表を見る",
   },
   // 西成おぢに相談（F10。specs/010-oji-consult の contracts/screens.md、tasks.md T026。案で、関門2で Nao が承認する）。
   // おぢの文（あいさつ・質問・選択肢・理由）は Gemini が作るので、ここには置かない。`{n}`・`{total}` は fillMessage で埋める

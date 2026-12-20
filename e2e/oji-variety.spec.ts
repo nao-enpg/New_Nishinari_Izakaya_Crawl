@@ -239,7 +239,7 @@ test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめて�
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(nameOf(1));
   });
 
-  test("ja: きまぐれの店を、シートの欄で選んだ旅程表に追加すると、その旅程表の詳細へ移り、その店があり、F5 の知らせが出る", async ({ page }, testInfo) => {
+  test("ja: きまぐれの店を、シートの欄で選んだ旅程表に追加すると、シートは開いたままで欄の下に F5 の知らせが出て、旅程表にその店がある（F14）", async ({ page }, testInfo) => {
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     const planId = await createPlan(page, locale, "合成のきまぐれの旅程表");
@@ -248,11 +248,16 @@ test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめて�
     await pickFromFirstQuestion(sheet, locale);
 
     await sheet.getByRole("combobox", { name: F5_TEXTS[locale].selectPlan, exact: true }).selectOption({ label: "合成のきまぐれの旅程表" });
+    const url = page.url();
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
     await sheet.getByRole("button", { name: `${F5_TEXTS[locale].add} ${nameOf(1)}`, exact: true }).click();
+    await posted;
 
-    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
-    await expect(ojiSheet(page, locale)).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: F5_TEXTS[locale].added })).toBeVisible();
+    // F14（specs/014-in-page-actions の research.md R-08）: 移らず、シートは開いたまま。知らせはシートの中の欄の下
+    expect(page.url()).toBe(url);
+    await expect(ojiSheet(page, locale)).toHaveCount(1);
+    await expect(sheet.getByTestId("inline-action-notice").getByRole("status")).toContainText(F5_TEXTS[locale].added);
+    await page.goto(`/plans/${planId}?locale=${locale}`);
     expect(await planItemNames(page)).toEqual([nameOf(1)]);
   });
 

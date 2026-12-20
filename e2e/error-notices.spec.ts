@@ -323,9 +323,13 @@ test.describe("店の追加の誤り（US1）", () => {
       await expect(selectByName).not.toHaveAttribute("aria-invalid", "true");
       await expect(selectByName).toHaveAccessibleName(t.selectPlan);
       await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
+      // F14（specs/014-in-page-actions）: 足しても画面を移らず、帯に知らせ
+      const url = page.url();
       await addOf(page, locale, shopName).click();
-      await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
-      await expect(page.getByRole("status").filter({ hasText: t.added })).toBeVisible();
+      await expect(actionNotice(page).getByRole("status")).toContainText(t.added);
+      expect(page.url()).toBe(url);
+      await page.goto(`/plans/${planId}?locale=${locale}`);
+      await expect(main(page).getByRole("article")).toHaveCount(1);
     });
   }
 
@@ -609,7 +613,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
     }
   }
 
-  test("削除と店を外すの成功の後の移動は、今の <Form> と同じく履歴を置き換える（履歴の数が変わらず、戻るボタンで前の画面）", async ({ page, baseURL }, testInfo) => {
+  test("削除と店を外すの成功の後も、画面を移らず履歴の数が変わらない（戻るボタンで前の画面。F14 で移動そのものが無くなった）", async ({ page, baseURL }, testInfo) => {
     const u = US2_TEXTS.ja;
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     const name = "合成の履歴の旅程表";
@@ -826,7 +830,7 @@ test.describe("ログインが切れた（US2）", () => {
       );
     });
 
-    test(`${locale}: 旅程表の作成・削除は、ログインの画面に移り、ヘッダーの下に理由が出る（帯ではない）。ログインすると元の画面`, async ({ page }, testInfo) => {
+    test(`${locale}: 旅程表の作成は、ログインの画面に移り、ヘッダーの下に理由が出る（帯ではない）。削除は画面を移らず、帯に理由とログインのリンク（F14）。ログインすると元の画面`, async ({ page }, testInfo) => {
       const n = ACTION_NOTICE_TEXTS[locale];
       const t = TEXTS[locale];
       const u = US2_TEXTS[locale];
@@ -849,14 +853,19 @@ test.describe("ログインが切れた（US2）", () => {
       await expect(page).toHaveURL(new RegExp(`/plans/new\\?locale=${locale}$`));
       await expect(planFields(page, locale).name).toHaveValue("");
 
-      // 削除（旅程表一覧のカード）
+      // 削除（旅程表一覧のカード）。F14（specs/014-in-page-actions の US4）から、画面を移らない操作（ハートと同じく帯にログインのリンク）
       await open(page, "/plans", { locale });
       await waitForHydration(page);
       page.on("dialog", (dialog) => void dialog.accept());
       await page.context().clearCookies();
       await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
-      await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/plans?locale=${locale}`);
-      await expect(page.getByRole("alert").filter({ hasText: n.sessionExpired })).toBeVisible();
+      await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
+      await expect(main(page).getByRole("article", { name, exact: true })).toBeVisible();
+      const plansLogin = actionNotice(page).getByRole("link", { name: n.login, exact: true });
+      await expect(plansLogin).toHaveAttribute("href", `/login?locale=${locale}&return_to=${encodeURIComponent(`/plans?locale=${locale}`)}`);
+      await plansLogin.click();
+      await expect(page).toHaveURL((url) => url.pathname === "/login");
       await waitForHydration(page);
       await loginPageButton(page, locale).click();
       await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));

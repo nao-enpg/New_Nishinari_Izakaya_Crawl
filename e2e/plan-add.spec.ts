@@ -19,6 +19,8 @@ type Texts = {
   add: string;
   addIzakaya: string;
   added: string;
+  /** 追加の成功の帯の、足した旅程表へのリンク（F14） */
+  viewPlan: string;
   /** 旅程表を選んでいないときの欄の下の理由（F7 の flash.messages.izakaya_plans_plan_required） */
   planRequired: string;
   untitled: string;
@@ -34,6 +36,7 @@ const TEXTS: Record<Locale, Texts> = {
     add: "追加",
     addIzakaya: "居酒屋を追加",
     added: "旅程表に追加しました。",
+    viewPlan: "旅程表を見る",
     planRequired: "追加する旅程表を選んでください。",
     untitled: "名前なし",
     name: "旅程タイトル",
@@ -46,6 +49,7 @@ const TEXTS: Record<Locale, Texts> = {
     add: "Add",
     addIzakaya: "Add Izakaya",
     added: "Added to the itinerary.",
+    viewPlan: "View itinerary",
     planRequired: "Choose an itinerary to add to.",
     untitled: "Untitled",
     name: "Plan Title",
@@ -132,11 +136,26 @@ async function itemNames(page: Page): Promise<string[]> {
   return (await main(page).getByRole("article").getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
 }
 
+/**
+ * 一覧で「追加」を押し、画面を移らずに足せたことを確かめる（F14。specs/014-in-page-actions の US1）。
+ * 送った POST の応答を待ってから、画面の下の帯に「旅程表に追加しました。」が出ることを確かめる（続けて押すときに、前の帯と取り違えないため）
+ */
+async function addInPlace(page: Page, locale: Locale, shopName: string): Promise<void> {
+  const url = page.url();
+  const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
+  await addOf(page, locale, shopName).click();
+  await posted;
+  const bar = page.getByTestId("action-notice");
+  await expect(bar).toContainText(TEXTS[locale].added);
+  await expect(bar.getByRole("link", { name: TEXTS[locale].viewPlan, exact: true })).toBeVisible();
+  expect(page.url()).toBe(url);
+}
+
 // ---- 追加する ----------------------------------------------------------------------------------
 
 test.describe("居酒屋一覧のプルダウンから足す", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 一覧の上にプルダウンが1つ（最初は「${TEXTS[locale].selectPlan}」、続けて新しい順）、各カードに「${TEXTS[locale].add}」。選んで押すと、詳細に移って最後に入り、知らせが出る。同じ店をもう一度足すと2件になる`, async ({ page }, testInfo) => {
+    test(`${locale}: 一覧の上にプルダウンが1つ（最初は「${TEXTS[locale].selectPlan}」、続けて新しい順）、各カードに「${TEXTS[locale].add}」。選んで押すと、画面を移らずに最後に入り、帯に知らせと「旅程表を見る」が出る。同じ店をもう一度足すと2件になる`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       const suffix = uniqueGoogleSub(testInfo).slice(-10);
       const planA = `合成の旅程表A ${suffix}`;
@@ -177,24 +196,13 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
       await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("name", "izakaya_plan[izakaya_id]");
       await expect(addOf(page, locale, nameOf(SHOP))).toHaveAttribute("value", String(SHOP));
 
-      // 選んで追加 → 詳細に移り、最後に店が入り、知らせが出る
+      // 選んで追加 → 画面は移らず（F14）、帯に知らせと「旅程表を見る」。同じ店をもう一度足すと、もう1件として最後に入る（D-014）。別の店も最後に入る
       await select.selectOption({ label: planA });
-      await addOf(page, locale, nameOf(SHOP)).click();
-      await expect(page).toHaveURL(new RegExp(`/plans/${idA}\\?locale=${locale}$`));
-      await expect(page.getByRole("status").filter({ hasText: t.added })).toBeVisible();
-      expect(await itemNames(page)).toEqual([nameOf(SHOP)]);
-
-      // 同じ店をもう一度足すと、もう1件として最後に入る（D-014）
-      await openIzakayas(page, locale);
-      await selectOf(page, locale).selectOption({ label: planA });
-      await addOf(page, locale, nameOf(SHOP)).click();
-      await expect(page).toHaveURL(new RegExp(`/plans/${idA}\\?locale=${locale}$`));
-      expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP)]);
-
-      // 別の店は、最後に入る
-      await openIzakayas(page, locale);
-      await selectOf(page, locale).selectOption({ label: planA });
-      await addOf(page, locale, nameOf(OTHER_SHOP)).click();
+      await addInPlace(page, locale, nameOf(SHOP));
+      await addInPlace(page, locale, nameOf(SHOP));
+      await addInPlace(page, locale, nameOf(OTHER_SHOP));
+      // 帯の「旅程表を見る」で、足した旅程表の詳細へ移る（言語を保つ）
+      await page.getByTestId("action-notice").getByRole("link", { name: t.viewPlan, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/plans/${idA}\\?locale=${locale}$`));
       expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP), nameOf(OTHER_SHOP)]);
     });
@@ -242,9 +250,8 @@ test.describe("居酒屋一覧のプルダウンから足す", () => {
     const last = cardOf(page, lastName);
     await last.scrollIntoViewIfNeeded();
     await selectOf(page, "ja").selectOption({ label: "合成の旅程表" });
-    await addOf(page, "ja", lastName).click();
-    await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
-    await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.added })).toBeVisible();
+    await addInPlace(page, "ja", lastName);
+    await page.goto(`/plans/${planId}?locale=ja`);
     expect(await itemNames(page)).toEqual([lastName]);
   });
 

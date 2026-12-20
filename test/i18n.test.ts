@@ -95,8 +95,10 @@ const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**",
  *   キーの一覧は test/field-errors.test.ts が、返すキーと辞書のキーが一致することで確かめる（specs/007-error-notices の data-model.md の 5）
  * - oji.sheet.thinkingPhrases: 待つ間の一言の束（F11 US4）。考え中に入るたびに乱数で番号を選んで引く（t.oji.sheet.thinkingPhrases[phrase]）。
  *   日英の数と空でないことは test/oji-sheet-thinking.test.tsx が確かめる（specs/011-oji-variety の research.md R-14）
+ * - action_notice.view_plan: 帯の行き先のリンクの文字（F14）。知らせの link.label で引く（t.action_notice[notice.link.label]）。
+ *   使われることは test/action-notice-bar.test.tsx が確かめる
  */
-const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./, /^oji\.sheet\.thinkingPhrases\./];
+const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./, /^oji\.sheet\.thinkingPhrases\./, /^action_notice\.view_plan$/];
 
 describe("使われていない訳語が無い（FR-013）", () => {
   it("画面のコードが読み込めている", () => {

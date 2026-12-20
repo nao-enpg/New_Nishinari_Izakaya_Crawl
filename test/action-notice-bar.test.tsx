@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ActionNoticeBar, actionNoticeLoginHref } from "../app/components/action-notice-bar";
+import { ActionNoticeBar, actionNoticeLoginHref, InlineActionNotice } from "../app/components/action-notice-bar";
 import { messages } from "../app/i18n";
 import type { NoticeSpec } from "../app/lib/action-notice";
 import {
@@ -219,6 +219,28 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
     expect(withoutLogin).not.toContain(messages.ja.action_notice.login);
   });
 
+  // F14（specs/014-in-page-actions の research.md R-03・S-01 の A）: 追加の成功の帯に「旅程表を見る」（足した旅程表の詳細へ。言語つき）
+  it("link があるときだけ、行き先へのリンク（ボタンの見た目、高さ 44px）を出す。行き先は言語つき", () => {
+    const added: NoticeSpec = { type: "notice", key: "izakaya_plans_create_success", link: { to: "/plans/7", label: "view_plan" } };
+    const ja = render({ notice: added, id: 1, returnFocusTo: null }, "/izakayas?locale=ja");
+    const link = /<a [^>]*>/.exec(ja)?.[0] ?? "";
+    expect(link).toContain('href="/plans/7?locale=ja"');
+    expect(link).toMatch(/\bh-11\b/);
+    expect(ja).toContain(messages.ja.action_notice.view_plan);
+    expect(ja).toContain(messages.ja.flash.messages.izakaya_plans_create_success);
+    const en = render({ notice: added, id: 1, returnFocusTo: null }, "/izakayas?locale=en");
+    expect(en).toContain('href="/plans/7?locale=en"');
+    expect(en).toContain(messages.en.action_notice.view_plan);
+    // リンクは役割（role）の付いた文の外
+    expect(roleElement(ja)?.inner ?? "").not.toContain("<a ");
+  });
+
+  it("show は link を写す（login と一緒には出さない作りのまま）", () => {
+    const added: NoticeSpec = { type: "notice", key: "izakaya_plans_create_success", link: { to: "/plans/7", label: "view_plan" } };
+    const state = actionNoticeReducer(INITIAL_ACTION_NOTICE_STATE, { type: "show", notice: added, returnFocusTo: null });
+    expect(state.notice).toEqual(added);
+  });
+
   it("英語の画面は英語の文", () => {
     const html = render({ notice: NETWORK, id: 1, returnFocusTo: null }, "/izakayas?locale=en");
     expect(html).toContain(messages.en.flash.messages.action_network_failure);
@@ -354,5 +376,38 @@ describe("ActionNoticeBar が <html> に書く scroll-padding-bottom（偽の DO
     expect(inlineScrollPadding()).toBe("calc(52px + var(--nav-offset) + var(--oji-button-space, 0px))");
     await view.rerender(tree({ notice: null, id: 1, returnFocusTo: null }));
     expect(inlineScrollPadding()).toBe("");
+  });
+});
+
+// おぢのシートの中の知らせ（F14。specs/014-in-page-actions の research.md R-08）。帯と同じ見た目・読み上げの役割・リンク。閉じるボタンは無い
+describe("InlineActionNotice（サーバーの描画）", () => {
+  function renderInline(notice: NoticeSpec | null, url = "/izakayas?locale=ja"): string {
+    return renderToStaticMarkup(
+      <MemoryRouter initialEntries={[url]}>
+        <InlineActionNotice notice={notice} id={1} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("知らせが無いときは、中身の空の role=\"status\" の場所だけ（data-testid も無い）", () => {
+    const html = renderInline(null);
+    expect(html).not.toContain("inline-action-notice");
+    expect(roleElement(html)).toBeNull();
+    expect(roleElements(html).map((element) => element.role)).toEqual(["status"]);
+  });
+
+  it("追加の成功: role=\"status\" の文と「旅程表を見る」（言語つき）。閉じるボタンは無い", () => {
+    const html = renderInline({ type: "notice", key: "izakaya_plans_create_success", link: { to: "/plans/7", label: "view_plan" } }, "/izakayas?locale=en");
+    expect(roleElement(html)).toMatchObject({ role: "status" });
+    expect(roleElement(html)!.inner).toContain(messages.en.flash.messages.izakaya_plans_create_success);
+    expect(html).toContain('href="/plans/7?locale=en"');
+    expect(html).toContain(messages.en.action_notice.view_plan);
+    expect(html).not.toContain("<button");
+  });
+
+  it("ログイン切れ: role=\"alert\" の文とログインの画面へのリンク（今の画面へ戻る）", () => {
+    const html = renderInline(SESSION_EXPIRED);
+    expect(roleElement(html)).toMatchObject({ role: "alert" });
+    expect(html).toContain(`href="/login?locale=ja&amp;return_to=${encodeURIComponent("/izakayas?locale=ja")}"`);
   });
 });

@@ -20,7 +20,7 @@ import { PlanCard } from "~/components/plan-card";
 import { PlanForm } from "~/components/plan-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
-import { isFailedActionResult, runServerAction } from "~/lib/action-failure";
+import { isFailedActionResult, isGoneActionResult, runServerAction } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
@@ -69,6 +69,8 @@ export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runSer
 /** 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03） */
 export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (isFailedActionResult(actionResult)) return false;
+  // 旅程表の削除で「すでに無い」（404）のときも、読み直して消えたカードを外す（F14）
+  if (isGoneActionResult(actionResult)) return true;
   return defaultShouldRevalidate;
 }
 

@@ -129,6 +129,17 @@ export function isReorderSubmission(formMethod: string | undefined, formAction: 
   return formMethod?.toUpperCase() === "PATCH" && formAction !== undefined && REORDER_ACTION_PATTERN.test(formAction);
 }
 
+/** 店の追加の送り先（`/izakaya_plans`、クエリは問わない） */
+const ADD_ITEM_ACTION_PATTERN = /^\/izakaya_plans(?:\?|$)/;
+
+/**
+ * 店の追加の送信（POST /izakaya_plans）か（F14。specs/014-in-page-actions の research.md R-04）。真なら root と居酒屋一覧は読み直さない
+ * （足した結果で変わる値が無い。Workers の要求・CPU と、一覧の写真の部品の作り直しを増やさない）
+ */
+export function isAddItemSubmission(formMethod: string | undefined, formAction: string | undefined): boolean {
+  return formMethod?.toUpperCase() === "POST" && formAction !== undefined && ADD_ITEM_ACTION_PATTERN.test(formAction);
+}
+
 /** 「上へ」「下へ」。隣と入れ替えた新しい並びを返す。先頭の up・最後の down・無い番号は null（動かさない。D-032） */
 export function moveItem(order: readonly number[], itemId: number, direction: "up" | "down"): number[] | null {
   const from = order.indexOf(itemId);

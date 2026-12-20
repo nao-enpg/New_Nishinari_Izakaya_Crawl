@@ -33,6 +33,11 @@ describe("動き出す前の描画", () => {
     expect(button).toMatch(/\sdisabled=""/);
   });
 
+  it("送る本文に inline=1 を足す（画面を移らない送信。specs/014-in-page-actions の research.md R-01）", () => {
+    const html = render();
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="inline"[^>]*value="1"/);
+  });
+
   it("読み上げの名前は、ボタンの文字の後ろに labelledBy の要素が続く（今のまま）", () => {
     const html = render();
     const button = /<button[^>]*>/.exec(html)![0];

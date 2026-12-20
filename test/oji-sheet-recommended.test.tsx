@@ -5,7 +5,7 @@
 // 合成データだけを使う（店名・旅程表名は架空のもの）。
 // F11（specs/011-oji-variety の data-model.md の 5、tasks.md T029）: おすすめの状態は回の並び（rounds）になった。ここは最初の回だけを描く。
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { OjiRecommendedView, type OjiSheetState } from "../app/components/oji-sheet";
@@ -34,11 +34,11 @@ const STATE: RecommendedState = {
 };
 
 function render(locale: Locale, state: RecommendedState = STATE): string {
-  return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[`/izakayas?locale=${locale}`]}>
-      <OjiRecommendedView state={state} t={messages[locale]} />
-    </MemoryRouter>,
-  );
+  // F14: 「追加」は fetcher で送るので、データの router の中で描く
+  const router = createMemoryRouter([{ path: "*", Component: () => <OjiRecommendedView state={state} t={messages[locale]} /> }], {
+    initialEntries: [`/izakayas?locale=${locale}`],
+  });
+  return renderToStaticMarkup(<RouterProvider router={router} />);
 }
 
 const escapeForRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\:]/g, "\\$&");

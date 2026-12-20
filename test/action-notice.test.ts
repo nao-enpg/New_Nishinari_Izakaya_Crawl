@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ActionFailure } from "../app/lib/action-failure";
-import { noticeForActionResult, noticeKeyFor, type ActionOperation, type NoticeSpec } from "../app/lib/action-notice";
+import { noticeForActionResult, noticeForActionSuccess, noticeKeyFor, type ActionOperation, type NoticeSpec } from "../app/lib/action-notice";
 
 const OPERATIONS: ActionOperation[] = [
   "favorite_add",
@@ -14,6 +14,7 @@ const OPERATIONS: ActionOperation[] = [
   "plan_update",
   "plan_destroy",
   "plan_item_destroy",
+  "plan_item_add",
   "map_load",
   "login",
 ];
@@ -64,12 +65,31 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
   },
   plan_create: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
   plan_update: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
-  plan_destroy: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
+  // F14（specs/014-in-page-actions の research.md R-03）: 削除・店を外す・追加は、画面を移らない操作（ログインが切れたら帯にログインのボタン）
+  plan_destroy: {
+    validation: null,
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "plans_destroy_not_found" },
+    invalid: { type: "danger", key: "plans_destroy_not_found" },
+    conflict: null,
+    network: NETWORK,
+    server: SERVER,
+  },
   plan_item_destroy: {
     validation: null,
-    unauthenticated: null,
-    not_found: null,
-    invalid: null,
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "izakaya_plans_destroy_not_found" },
+    invalid: { type: "danger", key: "izakaya_plans_destroy_not_found" },
+    conflict: null,
+    network: NETWORK,
+    server: SERVER,
+  },
+  plan_item_add: {
+    // サーバーの検証で止まった（ふつうはブラウザで止める）ときも、帯で「追加に失敗しました。」
+    validation: { type: "danger", key: "izakaya_plans_create_failure" },
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "izakaya_plans_create_failure" },
+    invalid: { type: "danger", key: "izakaya_plans_create_failure" },
     conflict: null,
     network: NETWORK,
     server: SERVER,
@@ -81,8 +101,8 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
 describe("noticeKeyFor（R-02 のテーブルのすべての組）", () => {
   const cases = OPERATIONS.flatMap((operation) => FAILURES.map((failure) => [operation, failure] as const));
 
-  it("組の数は 10 × 7", () => {
-    expect(cases).toHaveLength(70);
+  it("組の数は 11 × 7", () => {
+    expect(cases).toHaveLength(77);
   });
 
   it.each(cases)("%s × %s", (operation, failure) => {
@@ -95,11 +115,11 @@ describe("決まり（FR-004・S-03）", () => {
     expect(noticeKeyFor(operation, "invalid")).toEqual(noticeKeyFor(operation, "not_found"));
   });
 
-  it.each(OPERATIONS)("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
+  it.each(OPERATIONS.filter((operation) => operation !== "plan_item_add"))("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
     expect(noticeKeyFor(operation, "validation")).toBeNull();
   });
 
-  it.each(["plan_create", "plan_update", "plan_destroy", "plan_item_destroy"] as const)(
+  it.each(["plan_create", "plan_update"] as const)(
     "%s: ページを移る送信の unauthenticated は帯に出さない（302 でログインの画面へ移る）",
     (operation) => {
       expect(noticeKeyFor(operation, "unauthenticated")).toBeNull();
@@ -164,5 +184,32 @@ describe("noticeForActionResult", () => {
     expect(noticeForActionResult("favorite_add", { favoriteId: 5 })).toBeNull();
     expect(noticeForActionResult("favorite_remove", { favoriteId: null, notFound: true })).toBeNull();
     for (const value of [undefined, null, "network", 1]) expect(noticeForActionResult("plan_create", value)).toBeNull();
+  });
+});
+
+// 成功の帯（specs/014-in-page-actions の research.md R-03）。種類とキーは、今までの Cookie の知らせと同じ
+describe("noticeForActionSuccess", () => {
+  it("追加: notice・izakaya_plans_create_success と、足した旅程表へのリンク「旅程表を見る」", () => {
+    expect(noticeForActionSuccess("plan_item_add", { ok: true, planId: 7 })).toEqual({
+      type: "notice",
+      key: "izakaya_plans_create_success",
+      link: { to: "/plans/7", label: "view_plan" },
+    });
+  });
+
+  it("店を外す: notice・izakaya_plans_destroy_success。旅程表の削除: success・plans_destroy_success", () => {
+    expect(noticeForActionSuccess("plan_item_destroy", { ok: true })).toEqual({ type: "notice", key: "izakaya_plans_destroy_success" });
+    expect(noticeForActionSuccess("plan_destroy", { ok: true })).toEqual({ type: "success", key: "plans_destroy_success" });
+  });
+
+  it("成功でない値・ほかの操作・追加で番号の形が合わないときは null", () => {
+    for (const value of [undefined, null, { ok: false, error: "network" }, { ok: "true" }, 1]) {
+      expect(noticeForActionSuccess("plan_item_destroy", value)).toBeNull();
+    }
+    expect(noticeForActionSuccess("plan_item_add", { ok: true })).toBeNull();
+    expect(noticeForActionSuccess("plan_item_add", { ok: true, planId: "7" })).toBeNull();
+    expect(noticeForActionSuccess("plan_item_add", { ok: true, planId: 0 })).toBeNull();
+    expect(noticeForActionSuccess("reorder", { ok: true })).toBeNull();
+    expect(noticeForActionSuccess("favorite_add", { ok: true })).toBeNull();
   });
 });

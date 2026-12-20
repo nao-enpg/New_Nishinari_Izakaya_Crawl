@@ -70,6 +70,7 @@ import {
 } from "~/lib/izakaya-search";
 import { resolveListSeed } from "~/lib/list-seed.server";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
+import { isAddItemSubmission } from "~/lib/plans/rules";
 import { cn } from "~/lib/utils";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -88,6 +89,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  */
 export function shouldRevalidate({ currentUrl, nextUrl, formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (formAction?.startsWith("/favorites")) return false;
+  // 店の追加（F14。specs/014-in-page-actions の research.md R-04）の後も呼び直さない
+  if (isAddItemSubmission(formMethod, formAction)) return false;
   if (formMethod === undefined && currentUrl.pathname === nextUrl.pathname && currentUrl.search === nextUrl.search) return false;
   return defaultShouldRevalidate;
 }

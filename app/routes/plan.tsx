@@ -17,6 +17,9 @@
 //   （持ち主の条件つき。0 行なら 404）→ 303 /plans/<番号>?locale=<言語> と知らせ（notice・plans_update_success）。
 //   削除: F2 の deletePlan（旅程表の店 → 旅程表を1つの batch()。両方に持ち主の条件）。消えなければ（他人・無い番号）404 → 303 /plans?locale=<言語> と知らせ（success・plans_destroy_success）。
 //   持ち主はログイン中のユーザーだけ（本文の plan[user_id] などは読まない）。D1 の失敗は捕まえずに投げる（F1 の 500 のエラーページ）。ログに項目を足さない
+// - F14（specs/014-in-page-actions の research.md R-02。差分台帳 C-036）: 削除の本文に inline=1 があるとき（旅程表一覧の DeleteButton）は、移さずに値で返す。
+//   消せたら 200 の { ok: true }（Cookie の知らせは付けない）。未ログインは 401 の { ok: false, error: "unauthenticated" }、形が合わない・他人の・無い番号は
+//   404 の { ok: false, error: "not_found" }（投げない）。inline が無い削除と、更新は今までどおり（更新は inline を読まない）
 // - shouldRevalidate: 並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder）の後は、詳細の loader を呼び直さない（R-06）。店を外す（DELETE /izakaya_plans/<番号>）の後や、
 //   409 の読み直し（revalidate()）は、既定のまま
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、FR-015、tasks.md T032）: 構成・文言・操作は今のまま。見出し（h1）の書体と太さは base の層（font-bold は付けない）
@@ -31,8 +34,9 @@ import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
-import { isFailedActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
+import { isFailedActionResult, isGoneActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
+import { readInline } from "~/lib/favorites-request.server";
 import { userContext } from "~/lib/auth/user-context";
 import { serializeFlash } from "~/lib/flash.server";
 import { parseId } from "~/lib/izakaya-search";
@@ -74,6 +78,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!isUpdate && method !== "DELETE") throw new Response(null, { status: 404 });
 
   const locale = getLocale(new URL(request.url));
+  // 画面を移らない削除（F14）。更新の本文は readPlanForm が読むので、ここでは削除のときだけ読む
+  if (!isUpdate && (await readInline(request))) return destroyInline(context, parseId(params.id));
   const id = parseId(params.id);
   // 未ログインの戻り先: 更新は編集の画面、削除は一覧（番号の形が合わないときは、番号を戻り先に使わない）
   const returnTo = isUpdate && id !== null ? withLocale(`/plans/${id}/edit`, locale) : withLocale("/plans", locale);
@@ -114,6 +120,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
+/** 画面を移らない削除（F14。research.md R-02）。値で返し、移さない・投げない（D1 の失敗は投げる） */
+async function destroyInline(context: Route.ActionArgs["context"], id: number | null) {
+  const user = context.get(userContext);
+  if (user === null) return data({ ok: false as const, error: "unauthenticated" as const }, { status: 401 });
+  const deleted = id !== null && (await deletePlan(env.DB, { planId: id, userId: user.id })).deleted;
+  if (!deleted) return data({ ok: false as const, error: "not_found" as const }, { status: 404 });
+  return data({ ok: true as const });
+}
+
 /**
  * 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（specs/007-error-notices の research.md R-03）。
  * 成功の転送が今の画面と同じとき（旅程表一覧の削除 → 旅程表一覧）は、今の <Form> と同じく履歴を置き換える（runServerActionOnSamePage）
@@ -127,6 +142,8 @@ export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runSer
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (isReorderSubmission(formMethod, formAction)) return false;
   if (isFailedActionResult(actionResult)) return false;
+  // 店を外すで「すでに無い」（404）のときも、読み直して消えた店を外す（F14）
+  if (isGoneActionResult(actionResult)) return true;
   return defaultShouldRevalidate;
 }
 
