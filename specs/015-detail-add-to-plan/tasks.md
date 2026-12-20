@@ -79,7 +79,7 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 - [X] T018 一覧から足していた E2E を直す（research.md の R-07 の一覧）。
 - [X] T019 [P] 撮影 @f15（詳細の枠 ja・en、足した後の帯、旅程表0件、一覧）を `e2e/screenshots.spec.ts` に足す。
 - [X] T020 [P] `docs/architecture.md`（一覧と詳細の loader の値）、`docs/deviations.md`（C-037 の状態）、`ROADMAP.md`（F15 の状態）を直す。
-- [ ] T021 手元の検査（共通の決まり）と、CI の1回（PR を見せる前）。
+- [X] T021 手元の検査（共通の決まり）と、CI の1回（PR を見せる前）。
 
 ## 実装の記録（2026-12-20）
 
@@ -87,6 +87,8 @@ description: "Task list for F15 旅程表への追加を居酒屋の詳細へ移
 - T006・T011・T012・T014・T017 の E2E は、新しいファイルを作らず、今の `e2e/plan-add.spec.ts`（F5 US2）を詳細から足す形に書き直して入れた（一覧の欄の確かめは、一覧に無いことの確かめに替えた）。失敗とログイン切れは `e2e/in-page-actions.spec.ts` の US4 を詳細へ移した。
 - 旅程表が1つだと欄が選んである（S-03 の A）ので、「選ばずに押す」を確かめる E2E（`error-notices.spec.ts`・`error-notices-a11y.spec.ts`・撮影の `izakayas-plan-required`）は旅程表を2つ作る形にした。
 - この作業環境には Chromium が無く入れられないので、E2E と撮影は CI の1回で流す。
+
+- CI（`94aad1c`、run 50631732428）: `check`・`e2e`・`legacy-sql` がすべて成功。撮影 @f15 は Screenshots の run 50631734548。関門2は 2026-12-20 Nao「ok」（文言を含む）。
 
 ## analyze（2026-12-20）
 
