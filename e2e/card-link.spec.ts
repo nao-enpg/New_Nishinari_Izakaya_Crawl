@@ -48,7 +48,7 @@ async function expectAt(page: Page, pathAndSearch: string): Promise<void> {
 async function focusableCount(card: Locator): Promise<number> {
   return card.evaluate(
     (element) =>
-      element.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])").length,
+      element.querySelectorAll("a[href], button:not([disabled]), input:not([disabled]):not([type='hidden']), select, textarea, [tabindex]:not([tabindex='-1'])").length,
   );
 }
 

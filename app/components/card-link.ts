@@ -8,7 +8,7 @@
 //   dnd-kit のドラッグを離したときにブラウザが出すクリックで、店の詳細へ移らないように）
 import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
 
-import { shouldFollowCardClick, type CardClickPathEntry } from "~/lib/card-link";
+import { CARD_CONTROL_SELECTOR, shouldFollowCardClick, type CardClickPathEntry } from "~/lib/card-link";
 
 export type UseCardLinkOptions = {
   /** 押せるカードか（載せていない店の旅程表の店のカードは false。リンクが無いので何もしない） */
@@ -45,6 +45,19 @@ function pathToCard(event: MouseEvent<HTMLElement>, card: HTMLElement): CardClic
 }
 
 /**
+ * 押した点が、カードの中の操作の部品か Google の部品の枠の内にあるか。押しを受けない部品（送っている間のハートは pointer-events: none）を押すと、
+ * 押しが下のカードに抜けて並びに部品が入らないので、点の位置で見る（F18 の CI で、送っている間のハートをもう一度押すと詳細へ移っていた）
+ */
+function isOnControl(event: MouseEvent<HTMLElement>, card: HTMLElement): boolean {
+  const { clientX: x, clientY: y } = event;
+  for (const control of card.querySelectorAll(CARD_CONTROL_SELECTOR)) {
+    const rect = control.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0 && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return true;
+  }
+  return false;
+}
+
+/**
  * カード全体を押して詳細へ。返す linkRef をカードの中の詳細へのリンクに、cardProps をカードの <article> に付ける。
  * enabled が false なら cardProps は空（押しても何もしない）。
  */
@@ -73,6 +86,7 @@ export function useCardLink({ enabled = true, dragging = false }: UseCardLinkOpt
       defaultPrevented: event.defaultPrevented,
       selecting: isSelectingIn(card),
       dragged: dragged.current,
+      onControl: isOnControl(event, card),
       path: pathToCard(event, card),
     });
     if (follow) link.click();

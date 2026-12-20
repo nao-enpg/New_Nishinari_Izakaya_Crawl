@@ -2,7 +2,7 @@
 // workerd には DOM が無いので、押した所からカードまでの要素の並びを、タグ名・role・contenteditable だけの値で渡して確かめる。押したときの動きは E2E（e2e/card-link.spec.ts）
 import { describe, expect, it } from "vitest";
 
-import { shouldFollowCardClick, type CardClickInput, type CardClickPathEntry } from "../app/lib/card-link";
+import { CARD_CONTROL_SELECTOR, shouldFollowCardClick, type CardClickInput, type CardClickPathEntry } from "../app/lib/card-link";
 
 const el = (tagName: string, role: string | null = null, contentEditable = false): CardClickPathEntry => ({ tagName, role, contentEditable });
 
@@ -16,6 +16,7 @@ function input(overrides: Partial<CardClickInput> = {}): CardClickInput {
     defaultPrevented: false,
     selecting: false,
     dragged: false,
+    onControl: false,
     path: [el("LI"), el("UL")],
     ...overrides,
   };
@@ -115,5 +116,18 @@ describe("移らないとき（R-02）", () => {
 
   it("6. ドラッグ（並べ替え）が始まった後", () => {
     expect(shouldFollowCardClick(input({ dragged: true }))).toBe(false);
+  });
+
+  it("7. 押した点が操作の部品・Google の部品の枠の内（押しを受けない部品の下に抜けた押し。並びには部品が入らない）", () => {
+    expect(shouldFollowCardClick(input({ onControl: true, path: [] }))).toBe(false);
+  });
+});
+
+describe("点の位置で見る部品のセレクター（CARD_CONTROL_SELECTOR）", () => {
+  it("操作の部品・役割・Google の部品を含む", () => {
+    const parts = CARD_CONTROL_SELECTOR.split(", ");
+    for (const part of ["a", "button", "input", "select", "textarea", '[role="button"]', '[role="link"]', "gmp-place-details-compact", "gmp-place-details"]) {
+      expect(parts).toContain(part);
+    }
   });
 });
