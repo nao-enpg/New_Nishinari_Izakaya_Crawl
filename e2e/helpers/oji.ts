@@ -28,7 +28,7 @@ export const OJI_TEXTS: Record<
     createPlan: string;
     /** おすすめの後と失敗の知らせの「もう一度相談する」（US3・US4。FR-013・FR-019） */
     retry: string;
-    /** 未ログイン・ログイン切れのときの案内の文と、ログインの画面へのリンク（F9 のナビと同じ nav.login。US4。FR-014） */
+    /** 未ログイン・ログイン切れのときの案内の文と、ログインの画面へ進むボタンのリンク（oji.sheet.login_button。US4。FR-014。Issue #67） */
     loginRequired: string;
     login: string;
     /** 失敗の知らせ（US4。FR-015・FR-019。1人の上限の文は回数〈10。F11 の FR-021a で 20 から下げた〉を埋めたもの） */
@@ -61,8 +61,8 @@ export const OJI_TEXTS: Record<
     noPlans: "旅程表を作ると、おすすめの店を旅程表に追加できます。",
     createPlan: "旅程表を作成",
     retry: "もう一度相談する",
-    loginRequired: "ログインすると、おぢに相談できます。",
-    login: "ログイン",
+    loginRequired: "Googleアカウントでログインすると、おぢに相談できます。",
+    login: "ログイン画面に進む",
     limitedUser: "今日はもう店じまいだヨ。おぢへの相談は1人1日10回までです。",
     timeout: "おぢが考えるのに時間がかかりすぎました。もう一度相談してください。",
     pick: "おぢのきまぐれ",
@@ -89,8 +89,8 @@ export const OJI_TEXTS: Record<
     noPlans: "Create an itinerary to add these picks to it.",
     createPlan: "Create Itinerary",
     retry: "Ask again",
-    loginRequired: "Log in to ask Oji.",
-    login: "Log in",
+    loginRequired: "Log in with your Google account to ask Oji.",
+    login: "Go to log in",
     limitedUser: "Oji's done for today. You can ask up to 10 times a day.",
     timeout: "Oji took too long to answer. Please ask again.",
     pick: "Oji's pick",
@@ -183,8 +183,8 @@ export async function ojiQuestionText(sheet: Locator): Promise<string> {
   return (await ojiQuestionBox(sheet).locator("p").last().innerText()).trim();
 }
 
-/** 新しい人（uniqueGoogleSub）としてログインし、path を開いて動き出すのを待つ */
-export async function loginAsNewPerson(page: Page, testInfo: TestInfo, locale: Locale = "ja", path = "/"): Promise<void> {
+/** 新しい人（uniqueGoogleSub）としてログインし、path（既定はおぢのボタンがある居酒屋一覧。Issue #67）を開いて動き出すのを待つ */
+export async function loginAsNewPerson(page: Page, testInfo: TestInfo, locale: Locale = "ja", path = "/izakayas"): Promise<void> {
   await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のおぢの相談者" });
   await open(page, "/", { locale });
   await loginViaNav(page, locale);

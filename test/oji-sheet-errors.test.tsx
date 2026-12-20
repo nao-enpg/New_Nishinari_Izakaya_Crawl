@@ -148,7 +148,20 @@ describe("ログインの案内（OjiLoginRequiredView。FR-014、research.md R-
     const links = [...html.matchAll(/<a([^>]*)>([^<]*)<\/a>/g)];
     expect(links).toHaveLength(1);
     expect(links[0]![1]).toContain(`href="${escapeHtml(href)}"`);
-    expect(links[0]![2]).toBe(messages[locale].nav.login);
+    // ボタンの文字は「ログイン画面に進む」（Issue #67。ナビの「ログイン」とは別の文言）
+    expect(links[0]![2]).toBe(messages[locale].oji.sheet.login_button);
+  });
+
+  it("案内の文言とボタンの文字（Issue #67。2026-12-20 Nao 承認の日本語）", () => {
+    expect(messages.ja.oji.sheet.login_required).toBe("Googleアカウントでログインすると、おぢに相談できます。");
+    expect(messages.ja.oji.sheet.login_button).toBe("ログイン画面に進む");
+    expect(messages.en.oji.sheet.login_button).not.toBe(messages.en.nav.login);
+  });
+
+  it("文とボタンをシートの真ん中にそろえる（Issue #67）", () => {
+    const html = renderLogin("/izakayas?locale=ja", "ja");
+    const root = html.match(/^<div class="([^"]*)"/)?.[1] ?? "";
+    expect(root.split(" ")).toEqual(expect.arrayContaining(["items-center", "text-center"]));
   });
 
   it("ログインすると相談できることを伝える（日本語と英語）", () => {
