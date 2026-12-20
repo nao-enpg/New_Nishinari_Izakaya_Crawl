@@ -1,6 +1,6 @@
 // サイトの情報へのリンク（ログインの画面とマイページの一番下。specs/009-design-refresh の FR-021、C-031、contracts/screens.md の 1・6・8、tasks.md T050）。
 // - F9 からフッターをやめた（2026-12-15 Nao が関門2で決めた）。お問い合わせ・利用規約・プライバシーポリシーへのリンクは、
-//   ログインの画面（/login。未ログイン）の一番下と、マイページ（/profile。ログイン中）の一番下（ログアウトのボタンの下）にだけ置く
+//   ログインの画面（/login。未ログイン）の一番下と、マイページ（/profile。ログイン中）の一番下（お気に入りの節の下。Issue #69 までは、ログアウトのボタンの下）にだけ置く
 // - 言語の指定を保つ（D-008。日英）。文言は今のフッターの訳語のまま
 // - スマホの幅（390×844）で、いちばん下までスクロールすると、3つのリンクが見えて、下のナビに隠れない（要素の下の端がナビの上の端より上。
 //   e2e/bottom-nav.spec.ts と同じ測り方）。押すと、言語を保ってその画面へ移る
@@ -111,20 +111,21 @@ test.describe("マイページの一番下のリンク（/profile。ログイン
   test.use({ viewport: MOBILE });
 
   for (const locale of LOCALES) {
-    test(`${locale}: 3つのリンクがログアウトのボタンの下（本文の一番下）にあり、言語を保ち、ナビに隠れない。X の共有と © は無い`, async ({ page }, testInfo) => {
+    test(`${locale}: 3つのリンクがお気に入りの節の下（本文の一番下）にあり、言語を保ち、ナビに隠れない。X の共有と © は無い`, async ({ page }, testInfo) => {
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await expectLegalLinksAtBottomOfMain(page, locale);
-      // ログアウトのボタンは、3つのリンクのすぐ前（本文の中のリンクとボタンのうち、リンクの並びを除いた最後）
+      // 並びは、ログアウトのボタン → お気に入りの節 → 3つのリンク（Issue #69。それまでは、ログアウトのボタンが3つのリンクのすぐ前）
       const order = await page.getByRole("main").evaluate((main, label) => {
+        const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
         const nav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === label)!;
-        const focusable = [...main.querySelectorAll("a[href], button, input, select, textarea")].filter((el) => !nav.contains(el));
+        const favorites = main.querySelector("section[aria-labelledby]");
         const logoutButton = main.querySelector('form[action^="/logout"] button');
         return {
-          logoutBeforeLinks: logoutButton !== null && !!(logoutButton.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING),
-          logoutIsLastBeforeLinks: logoutButton !== null && focusable.at(-1) === logoutButton,
+          logoutBeforeFavorites: logoutButton !== null && favorites !== null && follows(logoutButton, favorites),
+          favoritesBeforeLinks: favorites !== null && follows(favorites, nav),
         };
       }, LEGAL_LINK_TEXTS[locale].label);
-      expect(order).toEqual({ logoutBeforeLinks: true, logoutIsLastBeforeLinks: true });
+      expect(order).toEqual({ logoutBeforeFavorites: true, favoritesBeforeLinks: true });
       await expectNotHiddenByNav(page, locale);
       await expectNoShareOrCopyright(page);
     });

@@ -5,9 +5,10 @@
 // JavaScript を切った context は、JavaScript の動く context でログインした後、その Cookie を新しい context に入れて使う。
 // F9 から、ログインはナビの「ログイン」→ /login のボタン、マイページへはナビの「マイページ」、ログアウトはマイページの最後のボタン
 // （specs/009-design-refresh の contracts/screens.md の 2・8、FR-009、research.md R-10、tasks.md T013・T013a）。
+// Issue #69（#53 の1件）から、並びはプロフィールの枠 → ログアウト → お気に入り → サイトの情報へのリンク。「トップページに戻る」と「作成した旅程表」は出さない。
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
-import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
+import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { LEGAL_LINK_TEXTS, legalLinkTargets } from "./helpers/legal-links";
@@ -24,6 +25,7 @@ interface Texts {
   editName: string;
   nameLabel: string;
   submit: string;
+  /** Issue #69 で外した「トップページに戻る」（無いことを確かめる） */
   back: string;
   success: string;
   /** 欄の下の理由（空・51 文字。F7 の field_errors.name_blank・name_too_long） */
@@ -32,12 +34,9 @@ interface Texts {
   loginHeading: string;
   favoriteIzakaya: string;
   favorite: string;
+  /** Issue #69 で外した「作成した旅程表」の見出し（無いことを確かめる） */
   planList: string;
-  untitled: string;
   show: string;
-  edit: string;
-  del: string;
-  photoAlt: string;
 }
 
 const TEXTS: Record<Locale, Texts> = {
@@ -58,11 +57,7 @@ const TEXTS: Record<Locale, Texts> = {
     favoriteIzakaya: "お気に入り居酒屋",
     favorite: "お気に入り",
     planList: "作成した旅程表",
-    untitled: "名前なし",
     show: "見る",
-    edit: "編集",
-    del: "削除",
-    photoAlt: "居酒屋の写真",
   },
   en: {
     login: "Google Login",
@@ -81,11 +76,7 @@ const TEXTS: Record<Locale, Texts> = {
     favoriteIzakaya: "Favorite Izakayas",
     favorite: "Favorite",
     planList: "Created Itineraries",
-    untitled: "Untitled",
     show: "View",
-    edit: "Edit",
-    del: "Delete",
-    photoAlt: "Izakaya photo",
   },
 };
 
@@ -180,7 +171,7 @@ async function newContextWith(browser: Browser, baseURL: string, cookies: Cookie
 
 test.describe("マイページの表示", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: ナビの「${TEXTS[locale].mypage}」から開くと、見出し・名前・「${TEXTS[locale].editName}」・「${TEXTS[locale].back}」が出る`, async ({ page }, testInfo) => {
+    test(`${locale}: ナビの「${TEXTS[locale].mypage}」から開くと、見出し・名前・「${TEXTS[locale].editName}」が出る。「${TEXTS[locale].back}」と「${TEXTS[locale].planList}」は無い`, async ({ page }, testInfo) => {
       const texts = TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       await waitForHydration(page);
@@ -190,25 +181,21 @@ test.describe("マイページの表示", () => {
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
       await expect(main(page).getByText(INITIAL_NAME, { exact: true })).toBeVisible();
       await expect(editLink(page, locale)).toHaveAttribute("href", `/profile/edit?locale=${locale}`);
-      await expect(main(page).getByRole("link", { name: texts.back })).toHaveAttribute("href", `/?locale=${locale}`);
+      // Issue #69: 「トップページに戻る」と「作成した旅程表」の節は出さない（旅程表は旅程表の画面で見る。トップへは下のナビで移れる）
+      await expect(main(page).getByRole("link", { name: texts.back })).toHaveCount(0);
+      await expect(main(page).getByRole("heading", { name: texts.planList })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       // 入力欄は、「名前を編集」を押すまで出ない
       await expect(nameInput(page, locale)).toHaveCount(0);
     });
   }
-
-  test("「トップページに戻る」でトップへ移る", async ({ page }, testInfo) => {
-    await openProfile(page, "en", uniqueGoogleSub(testInfo));
-    await main(page).getByRole("link", { name: TEXTS.en.back }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === "en");
-  });
 });
 
 // ログアウト（F9。contracts/screens.md の 8、FR-009）。今のヘッダーのものと同じフォーム（/logout?locale=<言語> への POST、reloadDocument）を、
-// マイページの最後に置く。CSRF の確かめ（他のオリジンの POST は 403）は e2e/headers.spec.ts、ログアウトの後の画面と Cookie は e2e/auth.spec.ts
+// マイページのプロフィールの枠のすぐ後（お気に入りの節の前）に置く（Issue #69。F9 では最後だった）。CSRF の確かめ（他のオリジンの POST は 403）は e2e/headers.spec.ts、ログアウトの後の画面と Cookie は e2e/auth.spec.ts
 test.describe("マイページのログアウト", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 「${TEXTS[locale].logout}」はマイページの最後の操作で、ヘッダーには無い。押すと /logout?locale=${locale} への POST でトップに移り、「${TEXTS[locale].loggedOut}」が出る`, async ({ page, context }, testInfo) => {
+    test(`${locale}: 「${TEXTS[locale].logout}」はプロフィールの枠のすぐ後で、ヘッダーには無い。押すと /logout?locale=${locale} への POST でトップに移り、「${TEXTS[locale].loggedOut}」が出る`, async ({ page, context }, testInfo) => {
       const texts = TEXTS[locale];
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
 
@@ -223,11 +210,12 @@ test.describe("マイページのログアウト", () => {
       const navMypage = header.getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true }).getByRole("link", { name: texts.mypage, exact: true });
       await expect(navMypage).toHaveCount(1);
       await expect(headerMypage).toHaveCount(1);
-      // 最後: マイページの中身（一番下のサイトの情報へのリンクの並びを除く）のリンクとボタンのうち、最後のもの。
-      // その後には、お問い合わせ・利用規約・プライバシーポリシーの3つのリンクだけが続く（FR-021、C-031）
+      // 並び（Issue #69）: プロフィールの枠（「名前を編集」）→ ログアウト → お気に入りの節 → サイトの情報へのリンクの並び（main の一番下）。
+      // 新しい人はお気に入りが無いので、ログアウトの後には、お問い合わせ・利用規約・プライバシーポリシーの3つのリンクだけが続く（FR-021、C-031）
       const controls = main(page).locator("a[href], button");
       const legalNames = legalLinkTargets(locale).map((target) => target.name);
       const count = await controls.count();
+      await expect(controls.nth(count - legalNames.length - 2)).toHaveAccessibleName(texts.editName);
       await expect(controls.nth(count - legalNames.length - 1)).toHaveAccessibleName(texts.logout);
       for (const [index, name] of legalNames.entries()) {
         await expect(controls.nth(count - legalNames.length + index)).toHaveAccessibleName(name);
@@ -371,8 +359,9 @@ test.describe("その場の編集（JavaScript が動くとき）", () => {
     await submitButton(page, "ja").click();
     await expectNameReason(page, "ja", "blank");
 
-    await main(page).getByRole("link", { name: TEXTS.ja.back }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/");
+    // サイトの中の別の画面（利用規約）へ移る（Issue #69 で「トップページに戻る」を外したので、一番下のリンクを使う）
+    await main(page).getByRole("link", { name: LEGAL_LINK_TEXTS.ja.terms, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/terms");
     await expect(page.getByText(TEXTS.ja.nameBlank)).toHaveCount(0);
 
     await page.goBack();
@@ -624,46 +613,49 @@ test.describe("お気に入りの店（US4）", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas/15" && url.searchParams.get("locale") === locale);
     });
 
-    test(`${locale}: 「${TEXTS[locale].back}」は、お気に入りのカードの後（「${TEXTS[locale].logout}」のフォームを除いた画面の最後）にあり、「${TEXTS[locale].logout}」が main の最後（その下はサイトの情報へのリンクの並びだけ）`, async ({ page }) => {
+    test(`${locale}: 並びは、プロフィールの枠 →「${TEXTS[locale].logout}」→ お気に入りの節 → サイトの情報へのリンクの並び（main の最後）。「${TEXTS[locale].back}」は無い`, async ({ page }) => {
       await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
       await page.goto(withLocaleParam("/profile", locale));
       await waitForHydration(page);
 
-      const back = main(page).getByRole("link", { name: TEXTS[locale].back, exact: true });
-      await expect(back).toHaveAttribute("href", `/?locale=${locale}`);
-      // F9 の契約（contracts/screens.md の 8、FR-009）で「ログアウト」をマイページの最後に置いた。その下（main の一番下）には、
-      // サイトの情報へのリンクの並び（お問い合わせ・利用規約・プライバシーポリシー。FR-021、C-031）だけがある。
-      // 「戻る」はログアウトのフォームとリンクの並びを除いた中で最後、ログアウトのボタンはリンクの並びを除いた中で最後のフォーカスできる要素、
-      // リンクの並びは main の最後の3つのフォーカスできる要素
-      const after = await page.evaluate(
-        ({ text, label, legalNames }) => {
+      await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toHaveCount(0);
+      // Issue #69: ログアウトはプロフィールの枠（「名前を編集」）のすぐ後、お気に入りの見出しとカードより前。
+      // サイトの情報へのリンクの並び（お問い合わせ・利用規約・プライバシーポリシー。FR-021、C-031）は main の最後の3つのフォーカスできる要素で、カードより後
+      const order = await page.evaluate(
+        ({ editText, favoriteText, label, legalNames }) => {
           const main = document.querySelector("main")!;
-          const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === text)!;
+          const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+          const editEl = [...main.querySelectorAll("a")].find((el) => el.textContent === editText)!;
+          const favoriteEl = [...main.querySelectorAll("h2")].find((el) => el.textContent === favoriteText && !el.closest("article"))!;
           const cards = [...main.querySelectorAll("article")];
           const legalNav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === label) ?? null;
           const focusable = [...main.querySelectorAll("a, button, input")];
-          const content = focusable.filter((el) => legalNav === null || !legalNav.contains(el));
           const logoutButton = main.querySelector('form[action^="/logout"] button');
-          const exceptLogout = content.filter((el) => el.closest('form[action^="/logout"]') === null);
+          const editIndex = focusable.indexOf(editEl);
           return {
-            afterEveryCard: cards.every((card) => !!(card.compareDocumentPosition(backEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
-            lastExceptLogout: exceptLogout.at(-1) === backEl,
-            logoutIsLast: logoutButton !== null && content.at(-1) === logoutButton,
+            logoutRightAfterEdit: logoutButton !== null && focusable[editIndex + 1] === logoutButton,
+            logoutBeforeFavorites: logoutButton !== null && follows(logoutButton, favoriteEl),
+            hasCards: cards.length > 0,
+            legalAfterEveryCard: legalNav !== null && cards.every((card) => follows(card, legalNav)),
             legalLinksAreLast:
               legalNav !== null &&
               focusable.slice(-legalNames.length).every((el, index) => legalNav.contains(el) && el.textContent === legalNames[index]),
           };
         },
-        { text: TEXTS[locale].back, label: LEGAL_LINK_TEXTS[locale].label, legalNames: legalLinkTargets(locale).map((target) => target.name) },
+        {
+          editText: TEXTS[locale].editName,
+          favoriteText: TEXTS[locale].favoriteIzakaya,
+          label: LEGAL_LINK_TEXTS[locale].label,
+          legalNames: legalLinkTargets(locale).map((target) => target.name),
+        },
       );
-      expect(after).toEqual({ afterEveryCard: true, lastExceptLogout: true, logoutIsLast: true, legalLinksAreLast: true });
+      expect(order).toEqual({ logoutRightAfterEdit: true, logoutBeforeFavorites: true, hasCards: true, legalAfterEveryCard: true, legalLinksAreLast: true });
     });
 
-    test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
+    test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない`, async ({ page }, testInfo) => {
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await expect(favoriteHeading(page, locale)).toBeVisible();
       await expect(favoriteCards(page, locale)).toHaveCount(0);
-      await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toBeVisible();
     });
   }
 
@@ -695,129 +687,42 @@ test.describe("お気に入りの店（US4）", () => {
   });
 });
 
-// ---- 作成した旅程表（F5 US6。specs/005-plans の spec.md の US6、contracts/screens.md の「マイページ」、FR-023、tasks.md T052） ----
-// 合成のユーザー1（読むだけ）の旅程表は、作った日時の新しい順に 7（公開・店 7 件）・6（非公開・先頭が載せていない店）・3（非公開・名前なし・店なし）・1（公開）。
-// 他人（ユーザー2）の公開中の旅程表 5 は出ない。新しい人は旅程表が無い。
+// ---- 作成した旅程表（F5 US6 で足し、Issue #69 で外した） ----
+// マイページには旅程表の節を出さない（旅程表は旅程表の画面で見る）。合成のユーザー1（読むだけ）は自分の旅程表 7・6・3・1 を持つが、
+// 見出しもカードも出ず、画面のデータ（/profile.data）にも旅程表の名前が入らない（loader が旅程表を読まない）
 
-const PLAN_IDS_NEWEST_FIRST = [7, 6, 3, 1];
-const OTHER_USERS_PLAN_IDS = [4, 5];
+const PLAN_IDS = [7, 6, 3, 1];
 const planOf = (id: number) => SYNTHETIC_SEED_DATASET.plans.find((p) => p.id === id)!;
-const placeIdOf = (izakayaId: number): string => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === izakayaId)!.placeId!;
-const firstListedIzakayaOf = (planId: number): number | null => {
-  const items = SYNTHETIC_SEED_DATASET.planItems.filter((i) => i.planId === planId).sort((a, b) => a.position - b.position);
-  for (const item of items) {
-    const extra = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === item.izakayaId);
-    if (extra !== undefined && !extra.hidden && extra.placeId) return item.izakayaId;
-  }
-  return null;
-};
 
-function planSection(page: Page, locale: Locale) {
-  return main(page).getByRole("region", { name: TEXTS[locale].planList, exact: true });
-}
-
-function planCards(page: Page, locale: Locale) {
-  return planSection(page, locale).getByRole("article");
-}
-
-/** 旅程表のカードの見出し（名前なしの旅程表は訳語） */
-const planTitle = (locale: Locale, id: number): string => planOf(id).name ?? TEXTS[locale].untitled;
-
-test.describe("作成した旅程表（US6）", () => {
+test.describe("作成した旅程表は出さない（Issue #69）", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 合成のユーザー1は、お気に入りの後に見出し「${TEXTS[locale].planList}」（h2）と、自分の旅程表のカードが新しい順に並ぶ（公開・非公開とも）。他人の公開中は出ない`, async ({ page }) => {
+    test(`${locale}: 旅程表のある合成のユーザー1でも、見出し「${TEXTS[locale].planList}」と旅程表のカード・「${TEXTS[locale].show}」のリンクが無い`, async ({ page }) => {
       const texts = TEXTS[locale];
       await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
       await page.goto(withLocaleParam("/profile", locale));
       await waitForHydration(page);
 
-      await expect(main(page).getByRole("heading", { level: 2, name: texts.planList, exact: true })).toBeVisible();
-      await expect(planCards(page, locale)).toHaveCount(PLAN_IDS_NEWEST_FIRST.length);
-      await expect(planCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(PLAN_IDS_NEWEST_FIRST.map((id) => planTitle(locale, id)));
-      for (const id of OTHER_USERS_PLAN_IDS) await expect(main(page).getByText(planOf(id).name!, { exact: true })).toHaveCount(0);
-      // お気に入りの節のカードは、旅程表のカードを数えない
-      await expect(favoriteCards(page, locale)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
-
-      // 見出しの並び: 名前 → お気に入り → 作成した旅程表 → 「戻る」
-      const order = await page.evaluate(
-        ({ favoriteText, planText, backText, legalLabel }) => {
-          const main = document.querySelector("main")!;
-          const headings = [...main.querySelectorAll("h2")].filter((el) => !el.closest("article"));
-          const favoriteEl = headings.find((el) => el.textContent === favoriteText)!;
-          const planEl = headings.find((el) => el.textContent === planText)!;
-          const backEl = [...main.querySelectorAll("a")].find((el) => el.textContent === backText)!;
-          const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-          // 「戻る」はログアウトのフォームを除いた中で最後、ログアウトのボタンは main の最後（F9 の contracts/screens.md の 8、FR-009）。
-          // どちらも、main の一番下のサイトの情報へのリンクの並び（FR-021、C-031）を除いて数え、並びはログアウトのボタンの後
-          const legalNav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === legalLabel) ?? null;
-          const focusable = [...main.querySelectorAll("a, button, input")].filter((el) => legalNav === null || !legalNav.contains(el));
-          const logoutButton = main.querySelector('form[action^="/logout"] button');
-          const exceptLogout = focusable.filter((el) => el.closest('form[action^="/logout"]') === null);
-          return {
-            favoriteBeforePlans: follows(favoriteEl, planEl),
-            plansBeforeBack: follows(planEl, backEl),
-            lastExceptLogout: exceptLogout.at(-1) === backEl,
-            logoutIsLast: logoutButton !== null && focusable.at(-1) === logoutButton,
-            legalLinksAfterLogout: legalNav !== null && logoutButton !== null && follows(logoutButton, legalNav),
-          };
-        },
-        { favoriteText: texts.favoriteIzakaya, planText: texts.planList, backText: texts.back, legalLabel: LEGAL_LINK_TEXTS[locale].label },
-      );
-      expect(order).toEqual({ favoriteBeforePlans: true, plansBeforeBack: true, lastExceptLogout: true, logoutIsLast: true, legalLinksAfterLogout: true });
-    });
-
-    test(`${locale}: カードは「${TEXTS[locale].show}」だけ（「${TEXTS[locale].edit}」「${TEXTS[locale].del}」・フォームが無い）。見出しはリンクにしない。写真の場所は並べた順の載せている店の1件目`, async ({ page }) => {
-      const texts = TEXTS[locale];
-      await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
-      await page.goto(withLocaleParam("/profile", locale));
-      await waitForHydration(page);
-
-      for (const id of PLAN_IDS_NEWEST_FIRST) {
-        const title = planTitle(locale, id);
-        const card = planCards(page, locale).filter({ has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
-        await expect(card).toHaveCount(1);
-        await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
-        await expect(card.getByRole("link", { name: `${texts.show} ${title}`, exact: true })).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
-        await expect(card.getByRole("link")).toHaveCount(1);
-        await expect(card.getByRole("button")).toHaveCount(0);
-        await expect(card.getByRole("link", { name: texts.edit })).toHaveCount(0);
-        await expect(card.getByRole("button", { name: texts.del })).toHaveCount(0);
-        await expect(card.locator("form")).toHaveCount(0);
-
-        const cover = firstListedIzakayaOf(id);
-        if (cover === null) {
-          // 載せている店が無い旅程表（名前なしの 3）は、代替の画像
-          await expect(card.getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
-          await expect(card.getByRole("img", { name: texts.photoAlt })).toBeVisible();
-        } else {
-          await expect(card.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(cover));
-        }
+      await expect(main(page).getByRole("heading", { name: texts.planList })).toHaveCount(0);
+      await expect(main(page).getByRole("region", { name: texts.planList })).toHaveCount(0);
+      await expect(main(page).locator('a[href^="/plans/"]')).toHaveCount(0);
+      for (const id of PLAN_IDS) {
+        const name = planOf(id).name;
+        if (name !== null) await expect(main(page).getByText(name, { exact: true })).toHaveCount(0);
       }
-      // 名前の無い旅程表は「${texts.untitled}」（斜体）で出る
-      await expect(planCards(page, locale).getByRole("heading", { level: 2, name: texts.untitled, exact: true })).toHaveCount(1);
-    });
-
-    test(`${locale}: 旅程表の無い新しい人は、見出し「${TEXTS[locale].planList}」だけで、カードは出ない。「${TEXTS[locale].back}」は出る`, async ({ page }, testInfo) => {
-      await openProfile(page, locale, uniqueGoogleSub(testInfo));
-      await expect(main(page).getByRole("heading", { level: 2, name: TEXTS[locale].planList, exact: true })).toBeVisible();
-      await expect(planCards(page, locale)).toHaveCount(0);
-      await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toBeVisible();
+      // お気に入りのカードは今までどおり出る
+      await expect(favoriteCards(page, locale)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
     });
   }
 
-  test("「見る」を押すと、旅程表の詳細へ移る", async ({ page }) => {
-    await loginAs(page, "ja", LEGACY_GOOGLE_SUB, "合成ユーザー1");
-    await page.goto(withLocaleParam("/profile", "ja"));
-    await waitForHydration(page);
-    await planCards(page, "ja").first().getByRole("link", { name: `${TEXTS.ja.show} ${planTitle("ja", 7)}`, exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/plans/7" && url.searchParams.get("locale") === "ja");
-  });
-
-  test("画面のデータ（/profile.data）に、自分の旅程表の名前は入り、他人の旅程表の名前・googleSub・持ち主の番号は入らない", async ({ page, context }) => {
+  test("画面のデータ（/profile.data）に、旅程表の名前・googleSub・持ち主の番号が入らない", async ({ page, context }) => {
     await loginAs(page, "ja", LEGACY_GOOGLE_SUB, "合成ユーザー1");
     const data = await (await context.request.get("/profile.data?locale=ja")).text();
-    for (const id of [7, 6, 1]) expect(data).toContain(planOf(id).name!);
-    for (const id of OTHER_USERS_PLAN_IDS) expect(data).not.toContain(planOf(id).name!);
+    expect(data).toContain(nameOf(15));
+    for (const id of PLAN_IDS) {
+      const name = planOf(id).name;
+      if (name !== null) expect(data).not.toContain(name);
+    }
+    expect(data).not.toContain("coverPlaceId");
     expect(data).not.toContain(LEGACY_GOOGLE_SUB);
     expect(data).not.toContain("userId");
     expect(data).not.toContain("user_id");

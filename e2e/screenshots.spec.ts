@@ -18,7 +18,7 @@
 //   SCREENSHOTS_DIR=specs/004-izakaya/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f4
 //
 // F5（旅程表。specs/005-plans/contracts/screens.md の「撮影」、tasks.md T059・T060）の撮影は、テストの名前に `@f5` を付けて分けてある。
-// 合成データ（pnpm db:reset の後）と偽の Google で撮る。持ち主の画面は新しい人（旅程表を作ってから）、他人の旅程表・載せていない店の入った旅程表・マイページの旅程表は合成のユーザー1（読むだけ）。
+// 合成データ（pnpm db:reset の後）と偽の Google で撮る。持ち主の画面は新しい人（旅程表を作ってから）、他人の旅程表・載せていない店の入った旅程表は合成のユーザー1（読むだけ）。マイページの旅程表（profile-plans）は Issue #69 でマイページから外したので撮らない。
 // F5 の分だけを F5 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/005-plans/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f5
 //
@@ -276,7 +276,6 @@ const F5_SCENES: readonly F5Scene[] = [
   { slug: "plan-show-unlisted", state: "plan-show-unlisted", desktop: true },
   { slug: "plan-reorder-failed", state: "plan-reorder-failed", desktop: false },
   { slug: "izakayas-select", state: "izakayas-select", desktop: true },
-  { slug: "profile-plans", state: "profile-plans", desktop: true },
 ];
 
 for (const [device, settings] of Object.entries(DEVICES)) {
@@ -321,7 +320,6 @@ const F6_SCENES: readonly F6Scene[] = [
   { slug: "list", source: "f4", state: "list", desktop: true },
   { slug: "detail", source: "f4", state: "detail", desktop: true },
   { slug: "profile-favorites", source: "f4", state: "profile-favorites", desktop: false },
-  { slug: "profile-plans", source: "f5", state: "profile-plans", desktop: false },
   { slug: "plans-list", source: "f5", state: "plans-list", desktop: false },
   { slug: "plan-show-owner", source: "f5", state: "plan-show-owner", desktop: false },
 ];

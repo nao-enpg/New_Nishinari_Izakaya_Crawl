@@ -177,13 +177,12 @@ test.describe("言語の切り替え（US1 の6）", () => {
 /** カードの写真の場所の部品の、直下の子の名前（gmp- で始まるもの）。評価・種類・価格帯・店名・営業時間が無い */
 const CARD_CHILDREN = ["gmp-place-details-place-request", "gmp-place-media", "gmp-place-open-now-status", "gmp-place-attribution"];
 
-/** カードを出す5つの画面（tasks.md T012）。居酒屋一覧・マイページのお気に入り・旅程表一覧・旅程表の詳細・マイページの旅程表 */
+/** カードを出す4つの画面（tasks.md T012）。居酒屋一覧・マイページのお気に入り・旅程表一覧・旅程表の詳細（マイページの旅程表は Issue #69 で外した） */
 const CARD_SCREENS: readonly { name: string; state: { kind: "f4"; value: F4State } | { kind: "f5"; value: F5State } }[] = [
   { name: "居酒屋一覧", state: { kind: "f4", value: "list" } },
   { name: "マイページのお気に入り", state: { kind: "f4", value: "profile-favorites" } },
   { name: "旅程表一覧", state: { kind: "f5", value: "plans-list" } },
   { name: "旅程表の詳細", state: { kind: "f5", value: "plan-show-owner" } },
-  { name: "マイページの旅程表", state: { kind: "f5", value: "profile-plans" } },
 ];
 
 for (const locale of ["ja", "en"] as const) {

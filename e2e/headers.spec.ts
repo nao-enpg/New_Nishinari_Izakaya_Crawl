@@ -138,7 +138,7 @@ test.describe("他のオリジンからのログイン中の操作（403。ロ�
     expect((await response.headersArray()).filter((h) => h.name.toLowerCase() === "set-cookie")).toEqual([]);
     expectSecurityHeaders(response, "POST /logout（他のオリジン）");
     await expectStillLoggedInWithSameName(page);
-    // 画面でもログイン中のまま（F9 から、ナビが「マイページ」で、ログアウトのボタンはマイページの最後にある）
+    // 画面でもログイン中のまま（F9 から、ナビが「マイページ」で、ログアウトのボタンはマイページにある）
     await page.goto("/?locale=ja");
     await expect(navMypageLink(page, "ja")).toBeVisible();
     await page.goto("/profile?locale=ja");

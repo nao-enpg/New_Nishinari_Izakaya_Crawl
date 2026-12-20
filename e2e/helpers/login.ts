@@ -122,7 +122,7 @@ export const NAV_TEXTS: Record<"ja" | "en", {
   mypage: string;
   /** /login の画面の Google のログインのボタン（header.login） */
   loginButton: string;
-  /** マイページの最後のログアウトのボタン（header.logout） */
+  /** マイページのログアウトのボタン（header.logout。プロフィールの枠のすぐ後） */
   logout: string;
   /** ログアウトの後のフラッシュ */
   loggedOut: string;
@@ -190,7 +190,7 @@ export async function loginViaNav(page: Page, locale: "ja" | "en" = "ja"): Promi
 }
 
 /**
- * ナビの「マイページ」→ マイページの最後の「ログアウト」で、ログアウトする。
+ * ナビの「マイページ」→ マイページの「ログアウト」で、ログアウトする。
  * ログアウトの後の画面（その言語のトップで、ナビが「ログイン」に戻った画面）まで待つ。言語は今の画面の <html lang> で決める
  */
 export async function logoutViaProfile(page: Page): Promise<void> {
@@ -199,7 +199,7 @@ export async function logoutViaProfile(page: Page): Promise<void> {
   await navMypageLink(page, locale).click();
   await expect(page).toHaveURL((url) => url.pathname === "/profile");
   await waitForHydration(page);
-  // ログアウトのボタンはマイページの中身の最後（contracts/screens.md の 8。その下は、サイトの情報へのリンクの並びだけ。FR-021）
+  // ログアウトのボタンはマイページのプロフィールの枠のすぐ後（Issue #69。F9 の contracts/screens.md の 8 では中身の最後だった）
   await page.getByRole("button", { name: NAV_TEXTS[locale].logout, exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
   await expect(navLoginLink(page, locale)).toBeVisible();
