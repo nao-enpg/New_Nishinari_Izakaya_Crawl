@@ -789,7 +789,8 @@ test.describe("店を外す", () => {
     page.once("dialog", (dialog) => void dialog.accept());
     await buttonOf(page, "ja", "del", A, 1).click();
     await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.removed })).toBeVisible();
-    expect(await itemNames(page)).toEqual([B, A]);
+    // 知らせは読み直しの途中で出る（delete-button.tsx）。読み直しが届くまで待って比べる（F19 から、旅程表の詳細の読み直しは root と別の要求になった）
+    await expect.poll(() => itemNames(page)).toEqual([B, A]);
   });
 
   test("JavaScript を切った文脈では、店の「削除」は押せない（disabled。確認なしに消えない。C-022）", async ({ page, browser, baseURL }, testInfo) => {

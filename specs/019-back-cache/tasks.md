@@ -19,6 +19,13 @@ description: "Task list for F19 戻ったときに呼び直さない"
 > - 済み: plan の選択 S-01・S-02 と C-038 は、どれも推しどおりで承認（2026-12-20 Nao「72はおすすめでok」）。
 > - 関門1を通った（2026-12-20）。
 >
+> **実装の後（2026-12-20）**
+>
+> - 単体テスト（Vitest 3,399 件・scripts 693 件）・型チェック・禁止パターン・マイグレーションの検査・本番のビルドとその検査が手元で通った。この作業環境には Chromium が無いので、E2E は CI に任せた。
+> - CI の1回目（run 50662234545）は、新しい E2E の1件がお気に入りの応答の URL（`/favorites.data`）を待ち違えて落ちた（テストの誤り）。テストだけを直した2回目（run 50664374583、`6e5d477`）で check・e2e（1,189 件）・legacy-sql が成功した。
+> - 2回目で再試行で通った2件: `oji-return` の「ログアウトすると捨てる」（F16 の PR の CI でも再試行で通っていた）と、`plan-reorder` の「同じ店が2回入った旅程表」。後者は、外した知らせが読み直しの途中で出る（`delete-button.tsx`）のに、テストが1回だけ読んで比べていたため。F19 で旅程表の詳細の読み直しが root と別の要求になり、待ちが少し延びた。テストを待って比べる形に直した（CI の後のコミット。テストだけなので流し直していない）。
+> - 実装の中で決めたこと: 詳細の画面にはハートが無いので、US2 の場面 1 は「一覧で登録してから詳細へ移って戻る」にした。送信の終わりにも捨てる（送信の途中で読み直した値も持たない）。
+
 > **共通の決まり**
 >
 > - 依存を足さない・外さない。マイグレーションを足さない。サーバーの loader と応答のヘッダーは変えない。必要が出たら止めて報告する。
@@ -55,8 +62,8 @@ description: "Task list for F19 戻ったときに呼び直さない"
 ## Phase 5: Polish
 
 - [X] T010 [P] `docs/deviations.md` に C-038 と改訂履歴、`docs/architecture.md` に1行、ROADMAP の F19 の行と節
-- [ ] T011 既にある E2E で、戻った後の読み直しを前提にしているものを調べ、spec の動きに合わせて直す（`goBack` を使う `auth`・`error-notices`・`izakaya-list-more`・`izakaya-list-random`・`nearby`・`oji-return`・`plan-edit`・`plan-journey`・`profile`）
-- [ ] T012 検査を手元で流す（共通の決まり）
+- [X] T011 既にある E2E で、戻った後の読み直しを前提にしているものを調べ、spec の動きに合わせて直す（直す要るものは無かった。CI で分かった `plan-reorder` の待ち方だけ直した）（`goBack` を使う `auth`・`error-notices`・`izakaya-list-more`・`izakaya-list-random`・`nearby`・`oji-return`・`plan-edit`・`plan-journey`・`profile`）
+- [X] T012 検査を手元で流す（共通の決まり）
 - [ ] T013（CI）PR の前に CI を1回流す。関門2で PR を Nao に見せる。F18（#71）が先に入っていれば main に乗せ直す（文書の重なりだけなら手元の型チェックと単体テストで確かめ、CI は流し直さない）
 - [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 
