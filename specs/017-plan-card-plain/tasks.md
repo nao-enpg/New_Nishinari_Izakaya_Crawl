@@ -102,7 +102,7 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 - [X] T012 検査を流す（共通の決まりのコマンド）。E2E は手元で流せれば流す。
 - [X] T013 （CI）push して、gh で CI を手動で起こし、`check`・`e2e`・`legacy-sql` の結果を PR に書く。撮影は Actions の「Screenshots」を `@f17` で流し、画像を `specs/017-plan-card-plain/screenshots/` に入れる（流せなければ Nao に頼む）。
 - [X] T014 設計に関わっていないサブエージェントがコードをレビューし、指摘を直す。`/speckit-converge` で Converged にする。
-- [ ] T015 ROADMAP の F17 の状態と `docs/STATUS.md` は、マージの PR で「完了」にする（マージの後の確認は `docs/staging-checks.md`）。
+- [X] T015 ROADMAP の F17 の状態と `docs/STATUS.md` は、マージの PR で「完了」にする（関門2の後、マージの直前に docs だけのコミットで足した。2026-12-20 Nao「おけ」）（マージの後の確認は `docs/staging-checks.md`）。
 
 ## Dependencies & Execution Order
 
