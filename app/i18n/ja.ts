@@ -78,7 +78,7 @@ export const ja = {
     },
     mypage: {
       title: "マイページでまとめて見る",
-      body: "お気に入りの店と作った旅程表を、マイページでまとめて見られます。",
+      body: "お気に入りに入れた店を、マイページでまとめて見られます。",
     },
     illustration: {
       shop_1: "立ち呑み みほん",
@@ -100,7 +100,6 @@ export const ja = {
     name_hint: "必須・50 文字まで",
     show: {
       favorite_izakaya: "お気に入り居酒屋",
-      plan_list: "作成した旅程表",
     },
     edit: {
       submit: "更新",

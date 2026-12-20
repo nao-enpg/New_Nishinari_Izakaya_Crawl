@@ -136,7 +136,12 @@ function OjiIllustration({ t }: { t: Messages }) {
   );
 }
 
+/**
+ * マイページ（Issue #69 の後の形。見出し「お気に入り居酒屋」と、写真の場所と店名だけのカード。ハートと旅程表の節は無い）。
+ * 4枚目の絵は Issue #69 でマイページから旅程表を外したのに合わせて、旅程表の欄を外した（Issue #74 の続き。2026-12-20 Nao）
+ */
 function MypageIllustration({ t }: { t: Messages }) {
+  const shops = [t.login_intro.illustration.shop_1, t.login_intro.illustration.shop_2];
   return (
     <Illustration>
       <UserRound x={14} y={10} width={18} height={18} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-primary" />
@@ -146,19 +151,18 @@ function MypageIllustration({ t }: { t: Messages }) {
       <text x="14" y="50" fontSize={11} className="fill-muted-foreground">
         {t.profiles.show.favorite_izakaya}
       </text>
-      <rect x="14" y="56" width="252" height="28" rx="10" className="fill-card stroke-border" />
-      <Heart x={22} y={62} width={16} height={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="fill-accent-neon text-accent-neon" />
-      <text x="46" y="74" className="fill-foreground">
-        {t.login_intro.illustration.shop_1}
-      </text>
-      <text x="14" y="104" fontSize={11} className="fill-muted-foreground">
-        {t.profiles.show.plan_list}
-      </text>
-      <rect x="14" y="110" width="252" height="28" rx="10" className="fill-card stroke-border" />
-      <Route x={22} y={116} width={16} height={16} strokeWidth={ICON_STROKE} aria-hidden="true" className="text-primary" />
-      <text x="46" y="128" className="fill-foreground">
-        {t.login_intro.illustration.plan_name}
-      </text>
+      {shops.map((shop, index) => {
+        const y = 56 + index * 44;
+        return (
+          <g key={shop}>
+            <rect x="14" y={y} width="252" height="38" rx="10" className="fill-card stroke-border" />
+            <rect x="22" y={y + 7} width="36" height="24" rx="6" className="fill-input-surface" />
+            <text x="68" y={y + 23} className="fill-foreground">
+              {shop}
+            </text>
+          </g>
+        );
+      })}
     </Illustration>
   );
 }

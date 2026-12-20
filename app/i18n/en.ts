@@ -70,8 +70,8 @@ export const en = {
       body: "Answer a few of Oji's questions to get shops that fit your mood.",
     },
     mypage: {
-      title: "See everything on My page",
-      body: "See your favorite shops and the plans you made together on My page.",
+      title: "See your favorites on My page",
+      body: "See all the shops you added to your favorites on My page.",
     },
     illustration: {
       shop_1: "Sample Standing Bar",
@@ -92,7 +92,6 @@ export const en = {
     name_hint: "Required. Up to 50 characters.",
     show: {
       favorite_izakaya: "Favorite Izakayas",
-      plan_list: "Created Itineraries",
     },
     edit: {
       submit: "Update",
