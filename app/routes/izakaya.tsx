@@ -3,7 +3,7 @@
 // - loader: `:id` を `parseId` で読み（`^[1-9][0-9]{0,8}$` だけ。`favorites`・`01`・`1-x` などは null）→ null なら 404 を投げる → `getIzakayaDetail` → 無ければ 404 を投げる。
 //   載せていない店（非表示・place_id なし）も無い番号も、同じ 404（FR-009。root の ErrorBoundary が、表示中の言語のエラーページを出す）。
 //   紹介文が空白だけなら null として返す。ボタンの URL は izakayaLinks。maps は { browserKey } だけ（Map ID は詳細に要らないので返さない）。
-//   秘密・ユーザーの番号・座標は返さない。ログイン中かどうかも見ない（詳細にお気に入りと旅程表への追加は無い）
+//   秘密・ユーザーの番号・座標は返さない（ログイン中かと自分の旅程表は F15 で足した）
 // - 画面: 見出し（h1）は自前の店名。写真の場所は PlacePhoto（href を渡さない。同じ画面なので、代替の画像をリンクにしない）。
 //   写真の場所の部品は詳しい版（variant="detail"。F6 の S-02）で、写真・曜日ごとの営業時間・帰属を部品が出す。タグ。3つのボタン（リンク。新しいタブ）。
 //   紹介文（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）
@@ -14,23 +14,44 @@
 // - #64（#53 の1件目。2026-12-20 Nao 承認、spec なし）: 自前の「Googleマップで見る」を外す（写真の部品が「マップで開く」の導線を出すため。行はコメントで残す。
 //   loader の links.googleMap と辞書の google_map は残す）。紹介文を、写真の部品と「行き方を調べる」の間へ移す。
 //   順は、店名（h1）とタグ → 写真の部品 → 紹介文（あれば） → 行き方を調べる → YouTube。docs/deviations.md の C-033
+// - F15（specs/015-detail-add-to-plan の FR-001〜FR-007・FR-011、research.md R-01・R-02・R-04、S-01 の A・S-02 の B。差分台帳 C-037）:
+//   loader はログイン中か（userContext。要求の値から読まない）を見て、ログイン中だけ自分の旅程表（番号と名前。ownPlanOptionsStatement）を店と並べて読み、
+//   isLoggedIn・plans を返す。ログイン中は、紹介文の後・「行き方を調べる」の前に「旅程表に追加」の枠（DetailAddToPlan）を置く。ログインしていないときは何も出さない。
+//   足した後（POST /izakaya_plans）は loader を呼び直さない（shouldRevalidate）。JavaScript が無いときに旅程表を選ばずに送って戻ったら、
+//   root の loader のフラッシュ（izakaya_plans_plan_required）の id を枠に渡し、欄の下に理由を出す
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
+import type { loader as rootLoader } from "~/root";
 // MapPin は「Googleマップで見る」の行（#64 でコメントにした）で使っていた。戻すときに import も戻す
 import { ExternalLink, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
+import { useRouteLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 
+import { DetailAddToPlan } from "~/components/add-to-plan-form";
 import { PlacePhoto } from "~/components/place-photo";
 import { useLocale, useT } from "~/i18n";
+import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { izakayaLinks } from "~/lib/izakaya-links";
 import { getIzakayaDetail } from "~/lib/izakaya-list.server";
 import { parseId } from "~/lib/izakaya-search";
+import { ownPlanOptionsStatement } from "~/lib/plans.server";
+import { isAddItemSubmission } from "~/lib/plans/rules";
 
-export async function loader({ params }: Route.LoaderArgs) {
+type PlanOption = { id: number; name: string | null };
+
+/** 自分の旅程表（番号と名前だけ。作った日時の新しい順） */
+async function ownPlans(userId: number): Promise<PlanOption[]> {
+  const rows = await ownPlanOptionsStatement(env.DB, userId).all<PlanOption>();
+  return rows.results.map((row) => ({ id: row.id, name: row.name }));
+}
+
+export async function loader({ params, context }: Route.LoaderArgs) {
   const id = parseId(params.id);
   if (id === null) throw new Response(null, { status: 404 });
-  const shop = await getIzakayaDetail(env.DB, id);
+  const user = context.get(userContext);
+  // ログイン中だけ、自分の旅程表を店と並べて読む（待ちを足さない。F15 の R-02）
+  const [shop, plans] = await Promise.all([getIzakayaDetail(env.DB, id), user === null ? Promise.resolve([]) : ownPlans(user.id)]);
   if (shop === null) throw new Response(null, { status: 404 });
 
   const maps = getMapsConfig();
@@ -39,13 +60,24 @@ export async function loader({ params }: Route.LoaderArgs) {
     shop: { ...shop, description: shop.description !== null && shop.description.trim() !== "" ? shop.description : null },
     links: izakayaLinks({ name: shop.name, placeId: shop.placeId }),
     maps: maps === null ? null : { browserKey: maps.browserKey },
+    isLoggedIn: user !== null,
+    plans,
   };
+}
+
+/** 店の追加（POST /izakaya_plans）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。ほかは既定のまま */
+export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  if (isAddItemSubmission(formMethod, formAction)) return false;
+  return defaultShouldRevalidate;
 }
 
 export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { shop, links, maps } = loaderData;
+  const { shop, links, maps, isLoggedIn, plans } = loaderData;
+  // JavaScript が無いときに旅程表を選ばずに送って戻った: 理由は旅程表を選ぶ欄の下に出す（F7 の S-02 の A。ヘッダーの下には出さない）
+  const rootFlash = useRouteLoaderData<typeof rootLoader>("root")?.flash ?? null;
+  const planRequiredFlashId = rootFlash?.key === "izakaya_plans_plan_required" ? rootFlash.id : null;
   // 店名・タグ名・紹介文は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
 
@@ -77,6 +109,8 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           {shop.description}
         </p>
       )}
+      {/* 旅程表に追加（F15。ログイン中だけ。ログインしていないときは何も出さない〈S-02 の B〉） */}
+      {isLoggedIn && <DetailAddToPlan izakayaId={shop.id} plans={plans} planRequiredFlashId={planRequiredFlashId} />}
       <div className="flex flex-col gap-2">
         {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（戻すときは MapPin の import も戻す）
         <ExternalRow href={links.googleMap} icon={MapPin}>

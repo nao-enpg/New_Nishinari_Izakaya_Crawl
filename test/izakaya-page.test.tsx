@@ -2,7 +2,7 @@
 // research.md R-08・R-11、tasks.md T034・T038）。workerd には DOM が無いので、確かめるのはサーバーの描画だけ。
 // 紹介文が、改行を保つ表示（white-space: pre-line）の文字として出て、HTML として解釈されないことは、合成データに改行や < を含む店が無いので、ここで確かめる。
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import Izakaya from "../app/routes/izakaya";
@@ -31,16 +31,16 @@ function data(overrides: Partial<LoaderData["shop"]> = {}, maps: LoaderData["map
     },
     links: LINKS,
     maps,
+    isLoggedIn: false,
+    plans: [],
   };
 }
 
 function render(url: string, loaderData: LoaderData): string {
   const props = { loaderData } as unknown as Props;
-  return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[url]}>
-      <Izakaya {...props} />
-    </MemoryRouter>,
-  );
+  // F15: 「旅程表に追加」は fetcher で送るので、データの router の中で描く
+  const router = createMemoryRouter([{ path: "*", Component: () => <Izakaya {...props} /> }], { initialEntries: [url] });
+  return renderToStaticMarkup(<RouterProvider router={router} />);
 }
 
 describe("紹介文", () => {
@@ -144,11 +144,52 @@ describe("写真の場所", () => {
   });
 });
 
-describe("お気に入りと旅程表への追加は無い", () => {
-  it("button・form・aria-pressed が無い", () => {
+describe("お気に入りは無い（未ログインの画面）", () => {
+  it("未ログインでは button・form・aria-pressed が無い（旅程表への追加は F15 でログイン中だけ出す）", () => {
     const html = render("/izakayas/1?locale=ja", data());
     expect(html).not.toContain("<button");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("aria-pressed");
+  });
+});
+
+// F15（specs/015-detail-add-to-plan の FR-001・FR-005・FR-006、S-01 の A・S-02 の B）
+describe("旅程表に追加（F15）", () => {
+  const PLANS = [
+    { id: 9, name: "合成の旅程表B" },
+    { id: 4, name: "合成の旅程表A" },
+  ];
+
+  it("ログイン中で旅程表あり: 紹介文の後、「行き方を調べる」の前に「旅程表に追加」の枠（欄と「追加」）", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans: PLANS });
+    const description = html.indexOf('data-testid="shop-description"');
+    const box = html.indexOf("旅程表に追加</h2>");
+    const directions = html.indexOf("行き方を調べる");
+    expect(description).toBeGreaterThan(-1);
+    expect(box).toBeGreaterThan(description);
+    expect(directions).toBeGreaterThan(box);
+    expect(html).toContain('name="izakaya_plan[plan_id]"');
+    expect(html).toContain('value="1"');
+  });
+
+  it("紹介文が無い店でも、写真の部品の後・行き方の前", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data({ description: null }), isLoggedIn: true, plans: PLANS });
+    expect(html.indexOf("旅程表に追加</h2>")).toBeGreaterThan(html.indexOf('data-testid="place-photo"'));
+    expect(html.indexOf("行き方を調べる")).toBeGreaterThan(html.indexOf("旅程表に追加</h2>"));
+  });
+
+  it("ログイン中で旅程表が無い: 案内と「旅程表を作成」。欄は無い", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans: [] });
+    expect(html).toContain("旅程表に追加</h2>");
+    expect(html).toContain('href="/plans/new?locale=ja"');
+    expect(html).not.toContain("<select");
+  });
+
+  it("ログインしていない: 枠も案内も出さない（S-02 の B）", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    expect(html).not.toContain("旅程表に追加");
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("<select");
+    expect(html).not.toContain("/plans/new");
   });
 });

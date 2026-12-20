@@ -15,6 +15,9 @@
 //   足せたら 200 の { ok: true, planId }（Cookie の知らせは付けない。帯は画面が出す）。未ログインは 401 の { ok: false, error: "unauthenticated" }（/login へ移さない）。
 //   旅程表を選んでいない・形が合わないは 422 の { ok: false, error: "validation" }、他人の・無い・載せていない店は 404 の { ok: false, error: "not_found" }。
 //   inline が無い要求（JavaScript が無いとき）は、上の今までどおりの応答。本文は readAddItemRequest で1回だけ読む（方法の確かめの後、ログインの確かめの前）
+// - F15（specs/015-detail-add-to-plan の FR-010、research.md R-04。差分台帳 C-037）: 追加は居酒屋の詳細から送るので、inline の無い要求の失敗と未ログイン
+//   （requireUser の戻り先）の道は、本文の izakaya_plan[izakaya_id] が parseId の形に合えばその店の詳細（/izakayas/<番号>?locale=<言語>）、合わなければ居酒屋一覧。
+//   店が載せているかは見ない（存在を明かさない）。番号は形を確かめた数だけなので、ほかのサイトへ移す道にはならない
 // - clientAction（F14）: 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（F7 の runServerAction）
 // - D1 の失敗（例外）は、捕まえずに投げる（F1 の 500 のエラーページ）。ログに項目を足さない
 import { env } from "cloudflare:workers";
@@ -24,6 +27,7 @@ import type { Route } from "./+types/izakaya-plans";
 import { getLocale, withLocale } from "~/i18n";
 import { runServerAction } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
+import { parseId } from "~/lib/izakaya-search";
 import { userContext } from "~/lib/auth/user-context";
 import { serializeFlash } from "~/lib/flash.server";
 import { addPlanItem } from "~/lib/plans.server";
@@ -53,11 +57,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (request.method.toUpperCase() !== "POST") throw new Response(null, { status: 404 });
 
   const locale = getLocale(new URL(request.url));
-  const listPath = withLocale("/izakayas", locale);
   const { body, inline } = await readAddItemRequest(request);
+  // JavaScript が無いときの戻り先（F15）: 足そうとした店の詳細か、居酒屋一覧
+  const shopId = parseId(body.izakayaId);
+  const backPath = withLocale(shopId === null ? "/izakayas" : `/izakayas/${shopId}`, locale);
   // 画面を移らない送信で未ログイン（切れた）: 何も足さずに 401 の値（帯にログインのボタン）
   if (inline && context.get(userContext) === null) return data({ ok: false as const, error: "unauthenticated" as const }, { status: 401 });
-  const user = requireUser(context, request, listPath);
+  const user = requireUser(context, request, backPath);
 
   const outcome = await addFromBody(body, user.id);
   if (inline) {
@@ -70,7 +76,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       outcome.failure === "validation" && outcome.reason === "plan_required"
         ? serializeFlash({ type: "alert", key: "izakaya_plans_plan_required" })
         : serializeFlash({ type: "danger", key: "izakaya_plans_create_failure" });
-    return redirect(listPath, { status: 303, headers: { "Set-Cookie": flash } });
+    return redirect(backPath, { status: 303, headers: { "Set-Cookie": flash } });
   }
   return redirect(withLocale(`/plans/${outcome.planId}`, locale), {
     status: 303,

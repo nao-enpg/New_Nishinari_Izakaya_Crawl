@@ -13,7 +13,6 @@
 import { isLocationValid } from "./izakaya-rules";
 import { likePattern, type IzakayaQuery, type IzakayaSearch } from "./izakaya-search";
 import { seededShuffle } from "./seeded-shuffle";
-import { ownPlanOptionsStatement } from "./plans.server";
 
 /** 一覧の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・Google アカウントの ID・セッション ID は入れない） */
 export type IzakayaListData = {
@@ -38,8 +37,6 @@ export type IzakayaListData = {
   maps: { browserKey: string; mapId: string | null } | null;
   /** 並びの種（F13。URL の random。無ければ loader が決めた値）。リンクとフォームに付ける種は、いつもこの値 */
   seed: number;
-  /** ログイン中のユーザーの旅程表（カードのプルダウン。作った日時の新しい順）。未ログインは空の配列。持ち主の番号・他人の旅程表は入れない（F5 の data-model.md の 3・4） */
-  plans: { id: number; name: string | null }[];
 };
 
 type ShopRow = {
@@ -53,7 +50,6 @@ type ShopRow = {
 type TagLinkRow = { izakaya_id: number; tag_id: number };
 type TagRow = { id: number; name: string };
 type FavoriteRow = { id: number; izakaya_id: number };
-type PlanOptionRow = { id: number; name: string | null };
 
 /** 店の文と、その引数（条件に応じて足す） */
 function buildShopsStatement(db: Pick<D1Database, "prepare">, search: IzakayaSearch): D1PreparedStatement {
@@ -77,7 +73,7 @@ function buildShopsStatement(db: Pick<D1Database, "prepare">, search: IzakayaSea
 
 /**
  * 一覧に出す店・タグ・今の条件を読む（loader が isLoggedIn と maps を足す）。
- * `batch()` の1回（店・載せている店のタグ・すべてのタグ。ログイン中だけ、そのユーザーのお気に入りと旅程表〈カードのプルダウン〉を足した5文）。
+ * `batch()` の1回（店・載せている店のタグ・すべてのタグ。ログイン中だけ、そのユーザーのお気に入りを足した4文。旅程表のプルダウンの文は F15 で外した）。
  */
 export async function listIzakayas(
   db: Pick<D1Database, "prepare" | "batch">,
@@ -86,14 +82,14 @@ export async function listIzakayas(
   now: Date,
   /** 並びの種（F13）。渡したときは、番号の順の店を seededShuffle で混ぜる。渡さなければ番号の順（テスト用） */
   seed?: number,
-): Promise<Pick<IzakayaListData, "shops" | "tags" | "query" | "plans">> {
+): Promise<Pick<IzakayaListData, "shops" | "tags" | "query">> {
   const query: IzakayaQuery = { name: search.name, tagIds: search.tagIds };
   const tagsStatement = db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`);
   // 「0 件」の印: どの店にも当たらない条件。店・店のタグ・お気に入りは読まず、タグの欄のためにすべてのタグだけを読む
   if (search.none) {
     const [tagResult] = await db.batch([tagsStatement]);
     const tagRows = tagResult!.results as TagRow[];
-    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name })), query, plans: [] };
+    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name })), query };
   }
 
   const statements = [
@@ -103,10 +99,9 @@ export async function listIzakayas(
     ),
     tagsStatement,
   ];
-  // ログイン中だけ、そのユーザーのお気に入りと旅程表（カードのプルダウン。F5）を足す。同じ batch() の中（往復は1回のまま）
+  // ログイン中だけ、そのユーザーのお気に入りを足す。同じ batch() の中（往復は1回のまま）。旅程表は F15 で詳細へ移したので読まない
   if (userId !== null) {
     statements.push(db.prepare(`SELECT id, izakaya_id FROM favorites WHERE user_id = ?`).bind(userId));
-    statements.push(ownPlanOptionsStatement(db, userId));
   }
 
   const results = await db.batch(statements);
@@ -114,7 +109,6 @@ export async function listIzakayas(
   const tagLinkRows = results[1]!.results as TagLinkRow[];
   const tags = results[2]!.results as TagRow[];
   const favoriteRows = userId === null ? [] : (results[3]!.results as FavoriteRow[]);
-  const planRows = userId === null ? [] : (results[4]!.results as PlanOptionRow[]);
 
   // 店ごとのタグの番号（タグの表示順。文 2 の並びのまま）
   const tagIdsByShop = new Map<number, number[]>();
@@ -138,7 +132,6 @@ export async function listIzakayas(
     shops,
     tags: tags.map((tag) => ({ id: tag.id, name: tag.name })),
     query,
-    plans: planRows.map((plan) => ({ id: plan.id, name: plan.name })),
   };
 }
 

@@ -89,15 +89,18 @@ async function openF7StateInner(page: Page, state: F7State, options: Options): P
       break;
     }
     case "izakayas-plan-required": {
-      // 旅程表を1つ作ってから一覧を開き、下のほうのカードの「追加」を、旅程表を選ばずに押す → 送らずに、旅程表を選ぶ欄の下に理由（欄へ移る）
+      // 旅程表を2つ作ってから店の詳細を開き、「追加」を、旅程表を選ばずに押す → 送らずに、旅程表を選ぶ欄の下に理由（欄へ移る）
+      // （F15〈specs/015-detail-add-to-plan〉で一覧から詳細へ移した。旅程表が1つだと選んである〈S-03 の A〉ので2つ作る。状態の名前は撮影の名前のため今のまま）
       await loginAsNewcomer(page, options);
-      await gotoAndHydrate(page, "/plans/new", locale);
-      await planFields(page, locale).name.fill(PLAN_NAME[locale]);
-      await main(page).getByRole("button", { name: t.create, exact: true }).click();
-      await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
-      await gotoAndHydrate(page, "/izakayas", locale);
+      for (const name of [PLAN_NAME[locale], `${PLAN_NAME[locale]}2`]) {
+        await gotoAndHydrate(page, "/plans/new", locale);
+        await planFields(page, locale).name.fill(name);
+        await main(page).getByRole("button", { name: t.create, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
+      }
+      await gotoAndHydrate(page, "/izakayas/2", locale);
       await settlePhotos(page, false);
-      const last = main(page).getByRole("button", { name: new RegExp(`^${t.add} `) }).last();
+      const last = main(page).getByRole("button", { name: t.add, exact: true });
       await last.scrollIntoViewIfNeeded();
       await last.click();
       const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });

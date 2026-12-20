@@ -259,11 +259,12 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "izakayas-select": {
-      // 新しい人で旅程表を 2 つ作り、居酒屋一覧を開く。一覧の上のプルダウンで新しい方を選んだ状態。各カードに「追加」
+      // 新しい人で旅程表を 2 つ作り、店の詳細を開く。「旅程表に追加」の枠の欄で新しい方を選んだ状態
+      // （F15〈specs/015-detail-add-to-plan〉で、居酒屋一覧のプルダウンとカードの「追加」を詳細の枠へ移した。状態の名前は撮影の名前のため今のまま）
       await loginAsNewcomer(page, options);
       await createPlan(page, locale, { name: SECOND_NAME });
       await createPlan(page, locale, { name: SHOWCASE_NAME });
-      await gotoAndHydrate(page, "/izakayas", locale);
+      await gotoAndHydrate(page, `/izakayas/${SHOPS[1]!}`, locale);
       const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });
       await expect(select).toBeVisible();
       await select.selectOption({ label: SHOWCASE_NAME });

@@ -130,6 +130,9 @@ export const ja = {
       google_map: "Google Mapで見る",
       direction_search: "行き方を調べる",
       youtube_search: "YouTubeで検索",
+      // 旅程表に追加の枠（F15。specs/015-detail-add-to-plan の research.md R-06。関門2で Nao が承認する案）
+      add_to_plan: "旅程表に追加",
+      no_plans: "旅程表を作ると、この店を旅程表に追加できます。",
     },
     photo_alt: "居酒屋の写真",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）

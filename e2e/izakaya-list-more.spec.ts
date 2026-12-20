@@ -6,7 +6,7 @@
 // - 合成データ（pnpm db:reset の後。載せている店は 25 店）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
 // - 店名・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに店の値を書かない）
 // - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（e2e/helpers/login.ts の waitForHydration）
-// - 合成のユーザー1のお気に入りと旅程表は変えない。ハートと旅程表の「追加」は、uniqueGoogleSub の新しい人でログインして確かめる
+// - 合成のユーザー1のお気に入りと旅程表は変えない。ハートは、uniqueGoogleSub の新しい人でログインして確かめる
 // US3（受け入れシナリオ 1〜3。FR-009・FR-010、contracts/screens.md の「地図のピン」、research.md R-02、tasks.md T015）: 地図のピンは
 // 出している件数によらず全店（押しても立て直さない）、近い10件は全店から選び、「戻る」で shown の件数に戻る。
 // - 現在地は合成の座標（NEARBY_POSITION）。Playwright の context.setGeolocation で渡す（F4 の e2e/nearby.spec.ts と同じ形）
@@ -57,7 +57,6 @@ const TEXTS: Record<
 };
 
 /** 旅程表の「追加」の確かめに使う文言（F5 の e2e/plan-add.spec.ts と同じ） */
-const PLAN_TEXTS = { selectPlan: "旅程表を選択", add: "追加", added: "旅程表に追加しました。", name: "旅程タイトル", submit: "作成" };
 
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
@@ -466,55 +465,7 @@ test.describe("ログイン中（FR-003 のハート、FR-014・C-024 の「追�
     await expect(heartOf(page, shop)).toHaveAttribute("aria-pressed", "true");
     await expect(heartOf(page, added)).toHaveAttribute("aria-pressed", "true");
   });
-
-  test("旅程表のある人は、足したカード（並びの11件目）の「追加」で旅程表に足せる（プルダウンは一覧の上に1つのまま）", async ({ page }, testInfo) => {
-    await loginAsNewUser(page, testInfo);
-    const planName = `合成の段階表示の旅程表 ${uniqueGoogleSub(testInfo).slice(-10)}`;
-    await open(page, "/plans/new", { locale: "ja" });
-    await waitForHydration(page);
-    await page.getByLabel(PLAN_TEXTS.name, { exact: true }).fill(planName);
-    await page.getByRole("button", { name: PLAN_TEXTS.submit, exact: true }).click();
-    await expect(page).toHaveURL(/\/plans\/[1-9][0-9]*\?locale=ja$/);
-    const planId = Number(new URL(page.url()).pathname.split("/").at(-1));
-
-    await openList(page);
-    await moreButton(page, TEXTS.ja.showMore).click();
-    await expectCards(page, FIRST_20);
-    await expect(main(page).getByRole("combobox")).toHaveCount(1);
-    // 足したカードにも「追加」がある（カードの数だけ）
-    await expect(main(page).getByRole("button", { name: new RegExp(`^${PLAN_TEXTS.add} `) })).toHaveCount(20);
-
-    const added = NEXT_10[0]!;
-    await main(page).getByRole("combobox", { name: PLAN_TEXTS.selectPlan, exact: true }).selectOption({ label: planName });
-    // F14（specs/014-in-page-actions の US1・SC-002・SC-004）: 足しても画面は移らず、出している件数とスクロールの位置はそのまま。一覧の loader も呼び直さない
-    const listUrl = page.url();
-    const addButton = main(page)
-      .getByRole("article", { name: nameOf(added), exact: true })
-      .getByRole("button", { name: `${PLAN_TEXTS.add} ${nameOf(added)}`, exact: true });
-    await addButton.scrollIntoViewIfNeeded();
-    const scrollBefore = await page.evaluate(() => window.scrollY);
-    const historyBefore = await page.evaluate(() => history.length);
-    let listLoads = 0;
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (request.method() === "GET" && url.pathname.endsWith(".data")) listLoads += 1;
-    });
-    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
-    await addButton.click();
-    await posted;
-    await expect(page.getByTestId("action-notice")).toContainText(PLAN_TEXTS.added);
-    expect(page.url()).toBe(listUrl);
-    await expectCards(page, FIRST_20);
-    expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore)).toBeLessThanOrEqual(50);
-    expect(await page.evaluate(() => history.length)).toBe(historyBefore);
-    expect(listLoads).toBe(0);
-    // 足したボタンにフォーカスが残る
-    await expect(addButton).toBeFocused();
-
-    await page.goto(`/plans/${planId}?locale=ja`);
-    await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(main(page).getByRole("article").getByRole("heading", { level: 2 })).toHaveText([nameOf(added)]);
-  });
+  // 「足したカードの『追加』で旅程表に足せる」の確かめは、F15（specs/015-detail-add-to-plan）で追加を居酒屋の詳細へ移したので外した
 });
 
 // ---- 写真の要素の数（SC-001・FR-013） -------------------------------------------------------------
