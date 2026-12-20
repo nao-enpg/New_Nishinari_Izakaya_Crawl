@@ -19,7 +19,6 @@ import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS } from "./helpers/action-notice";
 import { createPlan } from "./helpers/error-notices";
 import { openF4State, waitForAnimations } from "./helpers/f4-screens";
-import { openF5State } from "./helpers/f5-screens";
 import { openF8State } from "./helpers/f8-screens";
 import { E2E_LIST_SEED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, mainNav, navMypageLink, NAV_TEXTS, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
@@ -57,6 +56,11 @@ function countGeminiRequests(page: Page): () => number {
 }
 
 /** /oji/answers の応答を少し遅らせる（考え中の表示を確かめるため。中身は変えない） */
+/** <html> に書かれた、おぢのボタンの分の下の空き（--oji-button-space。出していなければ空） */
+async function ojiButtonSpace(page: Page): Promise<string> {
+  return page.evaluate(() => document.documentElement.style.getPropertyValue("--oji-button-space"));
+}
+
 async function delayAnswers(page: Page, ms: number): Promise<void> {
   await page.route(
     (url) => url.pathname === "/oji/answers",
@@ -68,18 +72,38 @@ async function delayAnswers(page: Page, ms: number): Promise<void> {
 }
 
 test.describe("おぢのボタン（場面 1、FR-001）", () => {
-  test("ログイン中に、トップ・居酒屋一覧・詳細・旅程表の一覧・マイページにボタンがあり、名前は「西成おぢに相談」、押せる大きさは 44px 以上", async ({ page }, testInfo) => {
+  test("ログイン中に、居酒屋一覧にボタンがあり、名前は「西成おぢに相談」、押せる大きさは 44px 以上。下の空き（--oji-button-space）が付く", async ({ page }, testInfo) => {
     await loginAsNewPerson(page, testInfo, "ja");
-    for (const path of ["/", "/izakayas", "/izakayas/1", "/plans", "/profile"]) {
+    const button = ojiButton(page, "ja");
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(await ojiButtonSpace(page)).toBe("calc(72px + 1rem)");
+  });
+
+  test("ログイン中に、居酒屋一覧でない画面（トップ・詳細・旅程表の一覧・マイページ）には無く、下の空きも付かない（Issue #67）", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    for (const path of ["/", "/izakayas/1", "/plans", "/profile"]) {
       await open(page, path, { locale: "ja" });
       await waitForHydration(page);
-      const button = ojiButton(page, "ja");
-      await expect(button, path).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box, path).not.toBeNull();
-      expect(box!.width, path).toBeGreaterThanOrEqual(44);
-      expect(box!.height, path).toBeGreaterThanOrEqual(44);
+      await expect(ojiButton(page, "ja"), path).toHaveCount(0);
+      expect(await ojiButtonSpace(page), path).toBe("");
     }
+  });
+
+  test("ナビで居酒屋一覧から別の画面へ移るとボタンと下の空きが消え、一覧へ戻ると出る（Issue #67）", async ({ page }, testInfo) => {
+    await loginAsNewPerson(page, testInfo, "ja");
+    await expect(ojiButton(page, "ja")).toBeVisible();
+    await mainNav(page, "ja").getByRole("link", { name: NAV_TEXTS.ja.plans, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/plans");
+    await expect(ojiButton(page, "ja")).toHaveCount(0);
+    expect(await ojiButtonSpace(page)).toBe("");
+    await mainNav(page, "ja").getByRole("link", { name: NAV_TEXTS.ja.search, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+    await expect(ojiButton(page, "ja")).toBeVisible();
+    expect(await ojiButtonSpace(page)).toBe("calc(72px + 1rem)");
   });
 
   test("404 と 500 のエラーページには無い（ログイン中）", async ({ page }, testInfo) => {
@@ -232,7 +256,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     const planId = await createPlan(page, locale, "合成のおぢの旅程表");
-    await open(page, "/", { locale });
+    await open(page, "/izakayas", { locale });
     const sheet = await consultUntilRecommended(page, locale);
 
     // 選ぶ欄はシートの中に1つ。最初は「旅程表を選択」、続けて自分の旅程表
@@ -251,7 +275,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     const planId = await createPlan(page, locale, "合成の選ばないおぢの旅程表");
-    await open(page, "/", { locale });
+    await open(page, "/izakayas", { locale });
     let posted = 0;
     page.on("request", (request) => {
       if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/izakaya_plans")) posted += 1;
@@ -266,7 +290,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     await expect(select).toBeFocused();
     // シートは開いたまま、画面も移らない
     await expect(ojiSheet(page, locale)).toBeVisible();
-    await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("locale") === locale);
     expect(posted).toBe(0);
 
     await page.goto(`/plans/${planId}?locale=${locale}`);
@@ -287,7 +311,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
   test("おすすめの中に、写真の部品（Places UI Kit）と地図が無い（FR-009）", async ({ page }, testInfo) => {
     await loginAsNewPerson(page, testInfo, "ja");
     await createPlan(page, "ja", "合成のおぢの旅程表");
-    await open(page, "/", { locale: "ja" });
+    await open(page, "/izakayas", { locale: "ja" });
     const sheet = await consultUntilRecommended(page, "ja");
     expect(await readOjiRecommendations(sheet)).toHaveLength(2);
     expect(await sheet.evaluate((element) => [...element.querySelectorAll("*")].filter((el) => el.tagName.toLowerCase().startsWith("gmp-")).length)).toBe(0);
@@ -300,7 +324,7 @@ test.describe("おすすめから詳細と旅程表へ（US2、FR-009〜FR-011�
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     await createPlan(page, locale, "合成のおぢの旅程表");
-    await open(page, "/", { locale });
+    await open(page, "/izakayas", { locale });
     const sheet = await consultUntilRecommended(page, locale);
 
     // 別のタブ（同じ Cookie）で、マイページの最後のボタンからログアウトする
@@ -444,6 +468,9 @@ test.describe("開いたまま画面を移ると閉じる（FR-012）", () => {
     await expect(ojiSheet(page, "ja")).toHaveCount(0);
     await expect(page.getByRole("main")).toBeVisible();
 
+    // ボタンは居酒屋一覧にだけある（Issue #67）ので、一覧へ戻ってから開き直す
+    await mainNav(page, "ja").getByRole("link", { name: NAV_TEXTS.ja.search, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
     const reopened = await openOjiSheet(page, "ja");
     await expectFreshConsultation(reopened, "ja");
     expectDistinctRequestIds(startIds(), 2);
@@ -479,7 +506,7 @@ async function logoutInAnotherTab(page: Page, locale: Locale): Promise<void> {
   await other.close();
 }
 
-/** シートの中のログインの案内（文と、ログインの画面へのリンク）。リンクの戻り先は今の画面 */
+/** シートの中のログインの案内（文と、真ん中の「ログイン画面に進む」のリンク。Issue #67）。リンクの戻り先は今の画面 */
 async function expectLoginGuide(sheet: Locator, locale: Locale, returnTo: string): Promise<Locator> {
   await expect(sheet.getByText(OJI_TEXTS[locale].loginRequired, { exact: true })).toBeVisible();
   const link = sheet.getByRole("link", { name: OJI_TEXTS[locale].login, exact: true });
@@ -527,7 +554,7 @@ test.describe("ログインしていない人（US4、FR-014）", () => {
     const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/oji/answers" && r.request().method() === "POST");
     await chooseOjiAnswer(sheet, OJI_STUB.ja.choices[0][0]!);
     expect((await answered).status()).toBe(401);
-    await expectLoginGuide(sheet, "ja", "/?locale=ja");
+    await expectLoginGuide(sheet, "ja", `/izakayas?locale=ja&random=${E2E_LIST_SEED}`);
     await expect(sheet.getByRole("alert")).toHaveCount(0);
   });
 });
@@ -755,22 +782,6 @@ for (const device of SC007_DEVICES) {
         await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
       });
 
-      test("旅程表の詳細（持ち主。並べ替え）: ボタンが並べ替えなどの操作と写真の部品の帰属を隠さない", async ({ page }, testInfo) => {
-        await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-        await expectNavNotHidden(page, locale);
-        // 店のカードの中の操作（上へ・下へ・外す）と、カードの外のリンク・ボタン（編集・削除・X の投稿など）
-        const controls = page.getByRole("main").locator("a[href]:visible, button:visible");
-        await expectNotHiddenByOji(page, locale, controls, "旅程表の操作");
-        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
-      });
-
-      test("居酒屋の詳細: ボタンが写真の部品（詳しい版）の帰属と、詳細の操作を隠さない", async ({ page }, testInfo) => {
-        await openF4State(page, "detail", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-        await expectNavNotHidden(page, locale);
-        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
-        await expectNotHiddenByOji(page, locale, page.getByRole("main").locator("a[href]:visible, button:visible"), "詳細の操作");
-      });
-
       test("シートの中の色のコントラスト（axe）: 1問目・失敗・おすすめ（旅程表の欄つき）・ログインの案内で違反が 0", async ({ page }, testInfo) => {
         // ログインの案内（未ログイン）。URL への種の書き込みを待ってから開く（書き込みでシートが閉じないように。F13）
         await open(page, "/izakayas", { locale });
@@ -800,12 +811,14 @@ for (const device of SC007_DEVICES) {
       });
 
       test("ボタンのフォーカスの輪が、F9 の2色の輪", async ({ page }) => {
-        await open(page, "/", { locale });
+        // ボタンは居酒屋一覧にだけある（Issue #67）。種の書き込みを待ってから Tab で進む
+        await open(page, "/izakayas", { locale });
         await waitForHydration(page);
+        await waitForSeedWritten(page);
         const button = ojiButton(page, locale);
         await expect(button).toBeVisible();
-        // Tab でボタンまで進む（ボタンは root の App の最後。ヘッダー・本文・ナビの後）
-        for (let i = 0; i < 80 && !(await button.evaluate((el) => el === document.activeElement)); i++) {
+        // Tab でボタンまで進む（ボタンは root の App の最後。ヘッダー・本文・ナビの後。一覧は店のカードの分だけ多い）
+        for (let i = 0; i < 300 && !(await button.evaluate((el) => el === document.activeElement)); i++) {
           await page.keyboard.press("Tab");
         }
         await expect(button).toBeFocused();

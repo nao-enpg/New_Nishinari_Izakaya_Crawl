@@ -243,7 +243,7 @@ test.describe("質問を飛ばして、おぢのきまぐれで1軒すすめて�
     const locale: Locale = "ja";
     await loginAsNewPerson(page, testInfo, locale);
     const planId = await createPlan(page, locale, "合成のきまぐれの旅程表");
-    await open(page, "/", { locale });
+    await open(page, "/izakayas", { locale });
     const sheet = await openOjiSheet(page, locale);
     await pickFromFirstQuestion(sheet, locale);
 

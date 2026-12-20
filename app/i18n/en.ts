@@ -279,7 +279,8 @@ export const en = {
       show_detail: "See details",
       no_plans: "Create an itinerary to add these picks to it.",
       retry: "Ask again",
-      login_required: "Log in to ask Oji.",
+      login_required: "Log in with your Google account to ask Oji.",
+      login_button: "Go to log in",
       errors: {
         limited_user: "Oji's done for today. You can ask up to {limit} times a day.",
         limited_site: "Oji has had too many questions today and is taking a break.",

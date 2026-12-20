@@ -874,9 +874,10 @@ export function OjiErrorView({
 }
 
 /**
- * ログインの案内（US4。FR-014、contracts/screens.md の 2、research.md R-12）
- * - ログインすると相談できる文と、ログインの画面へのリンク。口は呼ばない
- * - リンクは F9 のナビの「ログイン」と同じ（navItems() が未ログインのときに返す account の href。戻り先は今の pathname + search）。
+ * ログインの案内（US4。FR-014、contracts/screens.md の 2、research.md R-12。Issue #67 で文言とボタンを直した）
+ * - Google アカウントでログインすると相談できる文と、ログインの画面へ進むボタン（見た目はボタンのリンク）。口は呼ばない
+ * - 文とボタンはシートの真ん中にそろえる。ボタンの文字は「ログイン画面に進む」（辞書 oji.sheet.login_button。ナビの「ログイン」とは別）
+ * - リンクの先は F9 のナビの「ログイン」と同じ（navItems() が未ログインのときに返す account の href。戻り先は今の pathname + search）。
  *   言語の指定まで付けた完全な URL なので、LocaleLink でなくふつうのリンクにする（bottom-nav.tsx の NavLink と同じ）
  */
 export function OjiLoginRequiredView({ t }: { t: Messages }) {
@@ -884,11 +885,11 @@ export function OjiLoginRequiredView({ t }: { t: Messages }) {
   const locale = useLocale();
   const account = navItems({ pathname, search, locale, signedIn: false }).find((item) => item.id === "account");
   return (
-    <div className="flex flex-col items-start gap-3">
+    <div className="flex flex-col items-center gap-4 py-4 text-center">
       <p>{t.oji.sheet.login_required}</p>
       {account !== undefined && (
-        <Button asChild size="lg" className="h-11 px-4">
-          <a href={account.href}>{t.nav.login}</a>
+        <Button asChild size="lg" className="h-11 px-6">
+          <a href={account.href}>{t.oji.sheet.login_button}</a>
         </Button>
       )}
     </div>
