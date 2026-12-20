@@ -60,8 +60,8 @@ const A11Y_TEXTS: Record<
     types: Record<NoticeType, string>;
     /** 残りの文字数の超えた瞬間の読み上げ（char_count.limit_reached） */
     limit: (max: number) => string;
-    showMap: string;
-    hideMap: string;
+    /** 地図のボタン（F20 から文字は替わらない。開いているかは aria-expanded） */
+    map: string;
     nearby: string;
     geolocationFailed: string;
     serverTitle: string;
@@ -70,18 +70,16 @@ const A11Y_TEXTS: Record<
   ja: {
     types: { danger: "エラー", alert: "注意", notice: "お知らせ" },
     limit: (max) => `${max} 文字までです`,
-    showMap: "Googleマップを表示",
-    hideMap: "Googleマップを隠す",
-    nearby: "現在地から近い10件を表示",
+    map: "地図",
+    nearby: "近くの10件",
     geolocationFailed: "現在地を取得できませんでした。位置情報の利用を許可してください",
     serverTitle: "エラーが発生しました",
   },
   en: {
     types: { danger: "Error", alert: "Warning", notice: "Notice" },
     limit: (max) => `Up to ${max} characters`,
-    showMap: "Show Google Map",
-    hideMap: "Hide Google Map",
-    nearby: "Show 10 Nearby from Current Location",
+    map: "Map",
+    nearby: "10 nearby",
     geolocationFailed: "Could not get your current location. Please allow location access.",
     serverTitle: "Something went wrong",
   },
@@ -306,9 +304,9 @@ const A11Y_CASES: A11yCase[] = [
       await page.addInitScript(() => window.localStorage.setItem("e2e.google", "fail"));
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
-      await page.getByRole("button", { name: a.showMap, exact: true }).click();
-      // 押したボタンは同じ要素のまま、文字が「隠す」に替わる
-      const button = page.getByRole("button", { name: a.hideMap, exact: true });
+      await page.getByRole("button", { name: a.map, exact: true, expanded: false }).click();
+      // 押したボタンは同じ要素のまま、開いている印（aria-expanded）に替わる
+      const button = page.getByRole("button", { name: a.map, exact: true, expanded: true });
       return { kind: "bar", type: "danger", text: ACTION_NOTICE_TEXTS[locale].mapLoadFailure, login: false, focus: { kind: "kept", target: button } };
     },
   },

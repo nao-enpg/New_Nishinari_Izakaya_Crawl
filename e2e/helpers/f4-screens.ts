@@ -13,21 +13,20 @@ import { SYNTHETIC_NAME } from "./f3-screens";
 import { waitForSeedIfList, waitForSeedWritten } from "./list-seed";
 import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, waitForHydration } from "./login";
 
-const TEXTS: Record<Locale, { showMap: string; nearby: string; searchByName: string; searchByTags: string; search: string; favorite: string; failed: string }> = {
+// 一覧の上の操作の文言は F20（specs/020-izakaya-list-toolbar）の形
+const TEXTS: Record<Locale, { showMap: string; nearby: string; searchByName: string; search: string; favorite: string; failed: string }> = {
   ja: {
-    showMap: "Googleマップを表示",
-    nearby: "現在地から近い10件を表示",
-    searchByName: "店名で検索する",
-    searchByTags: "タグで検索する",
+    showMap: "地図",
+    nearby: "近くの10件",
+    searchByName: "店名でさがす",
     search: "検索",
     favorite: "お気に入り",
     failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
   },
   en: {
-    showMap: "Show Google Map",
-    nearby: "Show 10 Nearby from Current Location",
-    searchByName: "Search by Name",
-    searchByTags: "Search by Tags",
+    showMap: "Map",
+    nearby: "10 nearby",
+    searchByName: "Search by name",
     search: "Search",
     favorite: "Favorite",
     failed: "Could not get your current location. Please allow location access.",
@@ -145,14 +144,12 @@ async function pressFirstHearts(page: Page, locale: Locale): Promise<void> {
   await expect(hearts(page, locale).nth(2)).toHaveAttribute("aria-pressed", "false");
 }
 
-/** 店名検索とタグの欄を開き、店名を入れて検索し、タグを選ぶ（欄は開いたまま） */
+/** タグの欄を開き、店名を入れて検索し、タグを選ぶ（欄は開いたまま。店名の欄は F20 からいつも開いている） */
 async function searchByNameAndTag(page: Page, locale: Locale): Promise<void> {
   const texts = TEXTS[locale];
   const nameSearch = page.getByTestId("name-search");
   const tagSearch = page.getByTestId("tag-search");
-  await nameSearch.locator("summary").click();
   await tagSearch.locator("summary").click();
-  await expect(nameSearch).toHaveAttribute("open", "");
   await expect(tagSearch).toHaveAttribute("open", "");
 
   await nameSearch.getByLabel(texts.searchByName, { exact: true }).fill(NAME_QUERY);
@@ -161,7 +158,6 @@ async function searchByNameAndTag(page: Page, locale: Locale): Promise<void> {
 
   await tagSearch.getByRole("link", { name: TAG_NAME, exact: true }).click();
   await expect(tagSearch.getByRole("link", { name: TAG_NAME, exact: true })).toHaveAttribute("aria-current", "true");
-  await expect(nameSearch).toHaveAttribute("open", "");
   await expect(tagSearch).toHaveAttribute("open", "");
 }
 

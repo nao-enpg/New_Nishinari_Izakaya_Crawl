@@ -48,7 +48,8 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 | 所 | 光 | 付け方 |
 | --- | --- | --- |
 | 今いるナビの項目 | 中 | 文字に `text-shadow`、アイコンに `filter: drop-shadow()`（`bottom-nav.tsx`） |
-| 選んだタグ | 弱い | `box-shadow`（シアンの枠と一緒に。`izakayas.tsx`） |
+| 選んだタグ | 弱い | `box-shadow`（シアンの枠と一緒に。`izakaya-list-toolbar.tsx`） |
+| 一覧の上のボタン（タグを選んでいる「タグ」・開いている「地図」・近い10件を出している「近くの10件」。F20） | 弱い | `box-shadow`（シアンの枠と一緒に。`izakaya-list-toolbar.tsx`） |
 | フォーカスの輪 | 弱い | `:focus-visible` の `box-shadow`（`app/app.css` の base の層） |
 | トップの見出し | 弱い | `text-shadow`（`home.tsx`） |
 | 並べ替えでつかんでいる店 | 中 | `box-shadow`（破線の枠と一緒に。`plan-item-card.tsx`） |
@@ -76,6 +77,7 @@ F9（`specs/009-design-refresh/`）で決めた、全部の画面の見た目の
 | 部品 | 丸み | 書く所 |
 | --- | --- | --- |
 | ボタン・入力欄（基準） | 12px | `app/app.css` の `--radius: 0.75rem`（`rounded-lg`）。`--radius-sm`〜`--radius-4xl` はこれの倍率 |
+| 居酒屋一覧の上のボタンの列（「タグ」「近くの10件」「地図」）と条件を外すボタン（F20。モックの案A） | 丸い（`rounded-full`） | `izakaya-list-toolbar.tsx` |
 | カード（店・旅程表・入口・紹介の各枚・開閉の欄・写真の上の枠） | 20px | 部品に直に書く（`ui/card.tsx` の `rounded-[1.25rem]`、ほかは `rounded-[20px]`）。基準の倍率では 20px にならないため |
 | 写真の部品の枠 | 16px | `app/app.css` の `.place-photo-frame` と、その中の部品の要素の両方 |
 | タグ・ヘッダーのナビの項目・紹介の点 | 999px（丸） | `rounded-full` |

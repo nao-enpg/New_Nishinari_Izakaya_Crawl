@@ -33,30 +33,30 @@ description: "Task list for F20 居酒屋一覧の上の操作の整理"
 
 ## Phase 1: Foundational（辞書）
 
-- [ ] T001 `app/i18n/ja.ts`・`en.ts` に research.md の文言を足す（関門1で決まった形）。使わなくなる文言は T010 で外す
+- [X] T001 `app/i18n/ja.ts`・`en.ts` に research.md の文言を足す（関門1で決まった形）。使わなくなる文言は T010 で外す
 
 ## Phase 2: User Story 1 - 開いてすぐ何ができるか分かる (Priority: P1) 🎯 MVP
 
-- [ ] T002 [US1] 単体テスト（`test/izakayas-page.test.tsx`）: 並び（入力欄 → タグ → 近く → 地図 → 件数の行 → カード。S-01）、店名のフォームが開閉の欄の中に無いこと、0件の「0件」、件数「25件」（S-03）、タグのボタンの選んだ数。先に流して失敗を確かめる
-- [ ] T003 [US1] E2E `e2e/izakaya-list-toolbar.spec.ts`（スマホの幅・日本語）: US1 の場面 1〜4（390×844 で入力欄・3つのボタン・件数が画面の中。SC-001）
-- [ ] T004 [US1] `app/components/izakaya-list-toolbar.tsx` を作り、`app/routes/izakayas.tsx` の上の部分を替える（R-01〜R-04）。T002 を通す
+- [X] T002 [US1] 単体テスト（`test/izakayas-page.test.tsx`）: 並び（入力欄 → タグ → 近く → 地図 → 件数の行 → カード。S-01）、店名のフォームが開閉の欄の中に無いこと、0件の「0件」、件数「25件」（S-03）、タグのボタンの選んだ数。先に流して失敗を確かめる
+- [X] T003 [US1] E2E `e2e/izakaya-list-toolbar.spec.ts`（スマホの幅・日本語）: US1 の場面 1〜4（390×844 で入力欄・3つのボタン・件数が画面の中。SC-001）
+- [X] T004 [US1] `app/components/izakaya-list-toolbar.tsx` を作り、`app/routes/izakayas.tsx` の上の部分を替える（R-01〜R-04）。T002 を通す
 
 ## Phase 3: User Story 2 - 今の条件が見えて1つずつ外せる (Priority: P1)
 
-- [ ] T005 [US2] 単体テスト: 条件の行（条件なし・店名だけ・タグ2つ・店名とタグ）、外すリンクと「すべて解除」の href（種あり・`shown` なし・`locale=en`）、「すべて解除」は条件1つでは出ない、読み上げ「{name}を外す」。先に流して失敗を確かめる
-- [ ] T006 [US2] E2E: US2 の場面 1〜4。JavaScript を止めても外す・「すべて解除」・タグの開閉が動く
-- [ ] T007 [US2] T004 の部品に条件の行を足し、T005 を通す
+- [X] T005 [US2] 単体テスト: 条件の行（条件なし・店名だけ・タグ2つ・店名とタグ）、外すリンクと「すべて解除」の href（種あり・`shown` なし・`locale=en`）、「すべて解除」は条件1つでは出ない、読み上げ「{name}を外す」。先に流して失敗を確かめる
+- [X] T006 [US2] E2E: US2 の場面 1〜4。JavaScript を止めても外す・「すべて解除」・タグの開閉が動く
+- [X] T007 [US2] T004 の部品に条件の行を足し、T005 を通す
 
 ## Phase 4: User Story 3 - 地図と近くの10件は今までどおり (Priority: P2)
 
-- [ ] T008 [US3] 今の E2E を新しい形に合わせて直す（確かめる中身は変えない）: `izakayas`・`izakaya-list-more`・`map`・`nearby`・`bottom-nav`・`contrast`・`dark-theme`・`error-notices`・`error-notices-a11y`・`head-and-analytics`、`e2e/helpers/f4-screens.ts`・`f8-screens.ts`。「地図」の `aria-expanded`、近い10件の件数の所（US3 の場面 1・2）を足す
-- [ ] T009 [US3] 今の単体テスト（`test/izakayas-page.test.tsx` の種のリンク、`test/favorites-route.test.ts` ほか、古い文言を使うもの）を直す
+- [X] T008 [US3] 今の E2E を新しい形に合わせて直す（確かめる中身は変えない）: `izakayas`・`izakaya-list-more`・`map`・`nearby`・`bottom-nav`・`contrast`・`dark-theme`・`error-notices`・`error-notices-a11y`・`head-and-analytics`、`e2e/helpers/f4-screens.ts`・`f8-screens.ts`。「地図」の `aria-expanded`、近い10件の件数の所（US3 の場面 1・2）を足す
+- [X] T009 [US3] 今の単体テスト（`test/izakayas-page.test.tsx` の種のリンク、`test/favorites-route.test.ts` ほか、古い文言を使うもの）を直す
 
 ## Phase 5: Polish
 
-- [ ] T010 [P] 使わなくなった文言を辞書から外す。`docs/deviations.md` に C-040 と改訂履歴、`docs/design.md` の光を付ける所、ROADMAP の F20 の行と節、`docs/STATUS.md`
-- [ ] T011 [P] `e2e/screenshots.spec.ts` に `@f20` の4枚（S-05 の A のとき）
-- [ ] T012 検査を手元で流す（共通の決まり）
+- [X] T010 [P] 使わなくなった文言を辞書から外す。`docs/deviations.md` に C-040 と改訂履歴、`docs/design.md` の光を付ける所、ROADMAP の F20 の行と節、`docs/STATUS.md`
+- [X] T011 [P] `e2e/screenshots.spec.ts` に `@f20` の4枚（S-05 の A のとき）
+- [X] T012 検査を手元で流す（共通の決まり）
 - [ ] T013（CI）PR の前に CI を1回流す。撮影のワークフローを `@f20` で1回（S-05 の A のとき）。関門2で PR を Nao に見せる
 - [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 

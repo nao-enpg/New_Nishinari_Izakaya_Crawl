@@ -18,24 +18,20 @@ import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./h
 
 const TEXTS: Record<
   Locale,
-  { nearby: string; showMap: string; hideMap: string; searchByTags: string; searchByName: string; search: string; unsupported: string; failed: string }
+  { nearby: string; map: string; searchByName: string; search: string; unsupported: string; failed: string }
 > = {
   ja: {
-    nearby: "現在地から近い10件を表示",
-    showMap: "Googleマップを表示",
-    hideMap: "Googleマップを隠す",
-    searchByTags: "タグで検索する",
-    searchByName: "店名で検索する",
+    nearby: "近くの10件",
+    map: "地図",
+    searchByName: "店名でさがす",
     search: "検索",
     unsupported: "このブラウザは位置情報に対応していません",
     failed: "現在地を取得できませんでした。位置情報の利用を許可してください",
   },
   en: {
-    nearby: "Show 10 Nearby from Current Location",
-    showMap: "Show Google Map",
-    hideMap: "Hide Google Map",
-    searchByTags: "Search by Tags",
-    searchByName: "Search by Name",
+    nearby: "10 nearby",
+    map: "Map",
+    searchByName: "Search by name",
     search: "Search",
     unsupported: "Geolocation is not supported by this browser.",
     failed: "Could not get your current location. Please allow location access.",
@@ -104,7 +100,7 @@ const cards = (page: Page) => page.getByRole("article");
 const cardHeadings = (page: Page) => page.getByRole("article").getByRole("heading", { level: 2 });
 const nearbyButton = (page: Page, locale: Locale = "ja") => page.getByRole("button", { name: TEXTS[locale].nearby, exact: true });
 const mapButton = (page: Page, locale: Locale = "ja", state: "show" | "hide" = "show") =>
-  page.getByRole("button", { name: state === "show" ? TEXTS[locale].showMap : TEXTS[locale].hideMap, exact: true });
+  page.getByRole("button", { name: TEXTS[locale].map, exact: true, expanded: state === "hide" });
 const mapFrame = (page: Page) => page.getByTestId("map");
 
 function listPath(params: [string, string][] = [], locale: Locale = "ja"): string {
@@ -234,9 +230,8 @@ test.describe("ボタン", () => {
   test("地図のボタンと同じ行にあり、画面が動き出した後に使える", async ({ page }) => {
     await openList(page);
     await expect(nearbyButton(page)).toBeEnabled();
-    // 同じ行（同じ親）に並ぶ
-    const row = page.locator("div").filter({ has: mapButton(page) }).filter({ has: nearbyButton(page) }).last();
-    await expect(row.getByRole("button")).toHaveCount(2);
+    // 同じ行（同じ親）に並ぶ（F20 から、行の先頭は「タグ」の開閉の欄）
+    expect(await nearbyButton(page).evaluate((el) => el.parentElement?.contains(document.querySelector('[data-testid="map-button"]')) ?? false)).toBe(true);
     await expect(nearbyButton(page)).not.toHaveAttribute("aria-busy", "true");
   });
 
@@ -275,9 +270,11 @@ test.describe("近い10件を出す", () => {
     expect(await page.evaluate(() => (window as unknown as { __geoOptions: unknown[] }).__geoOptions)).toEqual([
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     ]);
-    // 近い10件でも、ほかの条件の欄と選んだタグの印は残る（絞り込み解除は、タグを選んでいないので無い）
+    // 近い10件でも、ほかの条件の欄は残る。件数の所は「現在地から近い10件」、「近くの10件」は選んだ見た目（F20 の FR-008）
     await expect(page.getByTestId("tag-search")).toBeVisible();
     await expect(page.getByTestId("name-search")).toBeVisible();
+    await expect(page.getByTestId("izakaya-count")).toHaveText("現在地から近い10件");
+    await expect(nearbyButton(page)).toHaveClass(/border-primary/);
   });
 
   test("タグで絞った状態から押すと、その結果の中から近い順に出る。2〜9 店にだけ付いたタグでは、その数だけ", async ({ page, context }) => {
@@ -289,7 +286,8 @@ test.describe("近い10件を出す", () => {
     // 選んだタグの印は残る
     await page.getByTestId("tag-search").locator("summary").click();
     await expect(page.getByTestId("tag-search").getByRole("link", { name: tagNameOf(TAG_A), exact: true })).toHaveAttribute("aria-current", "true");
-    await expect(page.getByRole("link", { name: "絞り込み解除", exact: true })).toBeVisible();
+    // 選んだタグは件数の行にも出る（F20 で「絞り込み解除」を置き換えた）
+    await expect(page.getByRole("link", { name: `${tagNameOf(TAG_A)}を外す`, exact: true })).toBeVisible();
   });
 
   test("タグを選んだ状態に、画面の中の移動で来ても、同じ（条件の結果から選ぶ）", async ({ page, context }) => {
@@ -379,7 +377,6 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await pressNearby(page, nearestIds(LISTED_IDS));
 
     const word = nameOf(markerIds(LISTED_IDS)[0]!);
-    await page.getByTestId("name-search").locator("summary").click();
     await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill(word);
     await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.has("q[name_cont]"));

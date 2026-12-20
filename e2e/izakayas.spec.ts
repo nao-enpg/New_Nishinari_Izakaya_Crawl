@@ -16,28 +16,27 @@ import { expect, open, test, type Locale } from "./fixtures";
 import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED, searchWithoutRandom, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
-const TEXTS: Record<Locale, Record<"searchByName" | "hideSearchByName" | "searchByTags" | "hideSearchByTags" | "search" | "clearSearch" | "clearNarrowDown" | "photoAlt", string>> = {
+// F20（specs/020-izakaya-list-toolbar）: 店名の欄はいつも開いている。「タグ」は開閉の欄。条件は件数の行で1つずつ外し、2つ以上なら「すべて解除」
+const TEXTS: Record<Locale, Record<"nameLabel" | "tags" | "search" | "clearAll" | "photoAlt", string>> = {
   ja: {
-    searchByName: "店名で検索する",
-    hideSearchByName: "店名検索を隠す",
-    searchByTags: "タグで検索する",
-    hideSearchByTags: "タグで検索を隠す",
+    nameLabel: "店名でさがす",
+    tags: "タグ",
     search: "検索",
-    clearSearch: "検索解除",
-    clearNarrowDown: "絞り込み解除",
+    clearAll: "すべて解除",
     photoAlt: "居酒屋の写真",
   },
   en: {
-    searchByName: "Search by Name",
-    hideSearchByName: "Hide Name Search",
-    searchByTags: "Search by Tags",
-    hideSearchByTags: "Hide Tag Search",
+    nameLabel: "Search by name",
+    tags: "Tags",
     search: "Search",
-    clearSearch: "Clear Search",
-    clearNarrowDown: "Clear Narrow Down",
+    clearAll: "Clear all",
     photoAlt: "Izakaya photo",
   },
 };
+
+/** 条件の行の「{name}を外す」のリンク（F20） */
+const removeLink = (page: Page, locale: Locale, name: string) =>
+  page.getByTestId("izakaya-conditions").getByRole("link", { name: locale === "ja" ? `${name}を外す` : `Remove ${name}`, exact: true });
 
 // ---- 合成データから決める期待の値 ------------------------------------------------------------
 
@@ -90,11 +89,9 @@ async function expectCards(page: Page, ids: number[]): Promise<void> {
   await expect(cardHeadings(page)).toHaveText(namesOf(ids));
 }
 
-/** 店名検索の欄を開き、語を入れて「検索」を押す */
+/** 店名の欄（F20 からいつも開いている）に語を入れて「検索」を押す */
 async function searchByName(page: Page, locale: Locale, word: string): Promise<void> {
-  const details = nameSearch(page);
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
-  await page.getByRole("textbox", { name: TEXTS[locale].searchByName }).fill(word);
+  await page.getByRole("textbox", { name: TEXTS[locale].nameLabel }).fill(word);
   await page.getByRole("button", { name: TEXTS[locale].search, exact: true }).click();
 }
 
@@ -168,7 +165,7 @@ test.describe("店名の検索", () => {
       expect(currentParams(page).get("q[name_cont]")).toBe(word);
       await expectCards(page, ids);
       // 入力欄には、前後の空白を除いた語が入る
-      await expect(page.getByRole("textbox", { name: TEXTS.ja.searchByName })).toHaveValue(word.trim());
+      await expect(page.getByRole("textbox", { name: TEXTS.ja.nameLabel })).toHaveValue(word.trim());
     });
   }
 
@@ -230,42 +227,40 @@ test.describe("タグの絞り込み", () => {
   test("タグの番号が数でない（abc）と 0 件。存在しない番号も 0 件", async ({ page }) => {
     await openList(page, [["q[tags_id_all][]", "abc"]]);
     await expect(cards(page)).toHaveCount(0);
-    // 0 件でも、タグの欄にはすべてのタグが表示順に出る（FR-004。抜け道が「検索解除」だけにならない）
+    // 0 件でも、タグの欄にはすべてのタグが表示順に出る（FR-004。抜け道が条件を外すリンクだけにならない）
     await openTags(page);
     await expect(tagSearch(page).getByRole("link")).toHaveText(DATASET.tags.map((tag) => tag.name));
     await openList(page, [["q[tags_id_all][]", "999999"]]);
     await expect(cards(page)).toHaveCount(0);
   });
 
-  test("「絞り込み解除」はタグを選んでいるときだけ出る。押すとタグが外れ、店名と言語が残る", async ({ page }) => {
+  test("選んだタグは件数の行に出て、そのタグを外すと店名と言語が残る（F20 で「絞り込み解除」を置き換えた）", async ({ page }) => {
     await openList(page, [["q[name_cont]", "架空酒場"]]);
-    const clear = page.getByRole("link", { name: TEXTS.ja.clearNarrowDown, exact: true });
-    await expect(clear).toHaveCount(0);
+    await expect(removeLink(page, "ja", tagNameOf(TAG_B))).toHaveCount(0);
 
     await openTags(page);
     await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_B), exact: true }).click();
     await expectCards(page, idsWithTags(TAG_B));
-    await expect(clear).toBeVisible();
+    await expect(removeLink(page, "ja", tagNameOf(TAG_B))).toBeVisible();
 
-    await clear.click();
+    await removeLink(page, "ja", tagNameOf(TAG_B)).click();
     // 店名「架空酒場」はどの店にも当たるので、全店の並びの先頭10件（F8）
     await expectCards(page, FIRST_PAGE_IDS);
-    await expect(clear).toHaveCount(0);
+    await expect(removeLink(page, "ja", tagNameOf(TAG_B))).toHaveCount(0);
     expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([]);
     expect(currentParams(page).get("q[name_cont]")).toBe("架空酒場");
     expect(currentParams(page).get("locale")).toBe("ja");
   });
 
-  test("「検索解除」は店名を外し、タグと言語が残る。入力欄が空になる", async ({ page }) => {
+  test("店名を外すと、タグと言語が残り、入力欄が空になる（F20 で「検索解除」を置き換えた）", async ({ page }) => {
     await openList(page, [
       ["q[name_cont]", "架空酒場"],
       ["q[tags_id_all][]", String(TAG_B)],
     ]);
-    await nameSearch(page).locator("summary").click();
-    const input = page.getByRole("textbox", { name: TEXTS.ja.searchByName });
+    const input = page.getByRole("textbox", { name: TEXTS.ja.nameLabel });
     await expect(input).toHaveValue("架空酒場");
 
-    await page.getByRole("link", { name: TEXTS.ja.clearSearch, exact: true }).click();
+    await removeLink(page, "ja", "架空酒場").click();
     await expect(page).toHaveURL((url) => !url.searchParams.has("q[name_cont]"));
     expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([String(TAG_B)]);
     expect(currentParams(page).get("locale")).toBe("ja");
@@ -275,31 +270,25 @@ test.describe("タグの絞り込み", () => {
 });
 
 test.describe("欄の開閉", () => {
-  test("開くと文言が「隠す」に替わり、一覧の中の移動で開いたまま。読み直すと閉じる", async ({ page }) => {
+  test("店名の欄はいつも開いている。「タグ」の欄は一覧の中の移動で開いたまま。読み直すと閉じる", async ({ page }) => {
     await openList(page);
-    const name = nameSearch(page);
     const tags = tagSearch(page);
-    await expect(name).not.toHaveAttribute("open");
-    await expect(name.getByText(TEXTS.ja.searchByName, { exact: true })).toBeVisible();
-    await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeHidden();
-    await expect(tags.getByText(TEXTS.ja.searchByTags, { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: TEXTS.ja.nameLabel })).toBeVisible();
+    await expect(tags).not.toHaveAttribute("open");
+    await expect(tags.locator("summary")).toContainText(TEXTS.ja.tags);
 
-    await name.locator("summary").click();
     await tags.locator("summary").click();
-    await expect(name).toHaveAttribute("open", "");
-    await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeVisible();
-    await expect(name.getByText(TEXTS.ja.searchByName, { exact: true })).toBeHidden();
-    await expect(tags.getByText(TEXTS.ja.hideSearchByTags, { exact: true })).toBeVisible();
+    await expect(tags).toHaveAttribute("open", "");
 
     // 条件を変えて移っても（サイト内の移動）、開いたまま
     await tags.getByRole("link", { name: tagNameOf(TAG_A), exact: true }).click();
     await expectCards(page, idsWithTags(TAG_A));
-    await expect(name).toHaveAttribute("open", "");
     await expect(tags).toHaveAttribute("open", "");
 
     // もう一度押すと閉じる
-    await name.locator("summary").click();
-    await expect(name).not.toHaveAttribute("open");
+    await tags.locator("summary").click();
+    await expect(tags).not.toHaveAttribute("open");
+    await tags.locator("summary").click();
 
     // 読み直すと閉じている
     await page.reload();
@@ -307,7 +296,7 @@ test.describe("欄の開閉", () => {
     await expect(tags).not.toHaveAttribute("open");
   });
 
-  test("JavaScript を止めても、<details> が開閉でき、検索のフォームが送れる", async ({ browser, baseURL }) => {
+  test("JavaScript を止めても、店名のフォームが送れ、「タグ」の <details> が開閉でき、条件を外せる", async ({ browser, baseURL }) => {
     const context = await newContext(browser, baseURL!, false);
     const page = await context.newPage();
     try {
@@ -316,27 +305,26 @@ test.describe("欄の開閉", () => {
       // 最初は並びの先頭10件（F8）
       await expect(cards(page)).toHaveCount(FIRST_PAGE_IDS.length);
 
-      const name = nameSearch(page);
-      await expect(name).not.toHaveAttribute("open");
-      await name.locator("summary").click();
-      await expect(name).toHaveAttribute("open", "");
-      await expect(name.getByText(TEXTS.ja.hideSearchByName, { exact: true })).toBeVisible();
-      await name.locator("summary").click();
-      await expect(name).not.toHaveAttribute("open");
-
-      await name.locator("summary").click();
-      await page.getByRole("textbox", { name: TEXTS.ja.searchByName }).fill("いろは");
+      await page.getByRole("textbox", { name: TEXTS.ja.nameLabel }).fill("いろは");
       await page.getByRole("button", { name: TEXTS.ja.search, exact: true }).click();
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && url.searchParams.get("q[name_cont]") === "いろは");
       expect(currentParams(page).get("locale")).toBe("ja");
       await expect(cardHeadings(page)).toHaveText([nameOf(1)]);
 
       // タグのリンクは、JavaScript が無くても、ふつうのリンクとして動く（ページを読み直す）
-      await tagSearch(page).locator("summary").click();
-      await tagSearch(page).getByRole("link", { name: tagNameOf(TAG_B), exact: true }).click();
+      const tags = tagSearch(page);
+      await expect(tags).not.toHaveAttribute("open");
+      await tags.locator("summary").click();
+      await expect(tags).toHaveAttribute("open", "");
+      await tags.getByRole("link", { name: tagNameOf(TAG_B), exact: true }).click();
       await expect(page).toHaveURL((url) => url.searchParams.getAll("q[tags_id_all][]").join(",") === String(TAG_B));
       // 店名「いろは」とタグ B の両方に当たるのは店 1 だけ
       await expectCards(page, [1]);
+
+      // 「すべて解除」も、ふつうのリンクとして動く
+      await page.getByRole("link", { name: TEXTS.ja.clearAll, exact: true }).click();
+      await expect(page).toHaveURL((url) => !url.searchParams.has("q[name_cont]") && url.searchParams.getAll("q[tags_id_all][]").length === 0);
+      await expect(cards(page)).toHaveCount(FIRST_PAGE_IDS.length);
     } finally {
       await context.close();
     }
@@ -357,8 +345,8 @@ test.describe("英語の画面", () => {
   test("文言が英語で、店名とタグ名に lang=ja が付き、移動しても locale=en が残る", async ({ page }) => {
     await openList(page, [], "en");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(nameSearch(page).getByText(TEXTS.en.searchByName, { exact: true })).toBeVisible();
-    await expect(tagSearch(page).getByText(TEXTS.en.searchByTags, { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: TEXTS.en.nameLabel })).toBeVisible();
+    await expect(tagSearch(page).locator("summary")).toContainText(TEXTS.en.tags);
 
     // 店名とタグ名の要素に lang=ja（カード）
     const first = cards(page).first();
@@ -378,9 +366,9 @@ test.describe("英語の画面", () => {
     await searchByName(page, "en", "bar");
     await expect(page).toHaveURL((url) => url.searchParams.get("locale") === "en" && url.searchParams.get("q[name_cont]") === "bar");
     expect(currentParams(page).getAll("q[tags_id_all][]")).toEqual([String(TAG_A)]);
-    await expect(page.getByRole("link", { name: TEXTS.en.clearNarrowDown, exact: true })).toHaveAttribute("href", /locale=en/);
-    await expect(page.getByRole("link", { name: TEXTS.en.clearSearch, exact: true })).toHaveAttribute("href", /locale=en/);
-    await expect(nameSearch(page).getByText(TEXTS.en.hideSearchByName, { exact: true })).toBeVisible();
+    await expect(removeLink(page, "en", tagNameOf(TAG_A))).toHaveAttribute("href", /locale=en/);
+    await expect(removeLink(page, "en", "bar")).toHaveAttribute("href", /locale=en/);
+    await expect(page.getByRole("link", { name: TEXTS.en.clearAll, exact: true })).toHaveAttribute("href", /locale=en/);
   });
 
   test("日本語の画面では、店名とタグ名に lang を付けない", async ({ page }) => {

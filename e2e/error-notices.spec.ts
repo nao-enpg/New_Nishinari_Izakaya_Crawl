@@ -905,7 +905,7 @@ const US5_TEXTS: Record<Locale, { serverTitle: string; networkTitle: string; not
     networkTitle: "ページを開けませんでした",
     notFoundTitle: "ページが見つかりません",
     back: "トップへ戻る",
-    searchByName: "店名で検索する",
+    searchByName: "店名でさがす",
     search: "検索",
     home: "Welcome to DEEP OSAKA",
   },
@@ -914,7 +914,7 @@ const US5_TEXTS: Record<Locale, { serverTitle: string; networkTitle: string; not
     networkTitle: "Could not open the page",
     notFoundTitle: "Page not found",
     back: "Back to top",
-    searchByName: "Search by Name",
+    searchByName: "Search by name",
     search: "Search",
     home: "Welcome to DEEP OSAKA",
   },
@@ -957,8 +957,8 @@ test.describe("エラーページ（US5）", () => {
       const t = US5_TEXTS[locale];
       await open(page, "/izakayas", { locale });
       await waitForHydration(page);
+      // 店名の欄はいつも開いている（F20）
       const details = page.getByTestId("name-search");
-      if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
       await details.getByRole("textbox", { name: t.searchByName }).fill("合成の検索語");
 
       await page.context().setOffline(true);

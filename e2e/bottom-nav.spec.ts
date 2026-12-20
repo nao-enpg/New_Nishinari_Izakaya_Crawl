@@ -32,10 +32,10 @@ import {
 const MOBILE = { width: 390, height: 844 } as const;
 const DESKTOP = { width: 1280, height: 800 } as const;
 
-/** ヘッダーのサイト名（header.title）と、一覧の「現在地から近い10件を表示」（帯の知らせを出すのに使う） */
+/** ヘッダーのサイト名（header.title）と、一覧の「近くの10件」（帯の知らせを出すのに使う。F20 の文言） */
 const TEXTS: Record<Locale, { siteName: string; nearby: string; searchByName: string }> = {
-  ja: { siteName: "西成泥酔旅行", nearby: "現在地から近い10件を表示", searchByName: "店名で検索する" },
-  en: { siteName: "Nishinari Izakaya Crawl", nearby: "Show 10 Nearby from Current Location", searchByName: "Search by Name" },
+  ja: { siteName: "西成泥酔旅行", nearby: "近くの10件", searchByName: "店名でさがす" },
+  en: { siteName: "Nishinari Izakaya Crawl", nearby: "10 nearby", searchByName: "Search by name" },
 };
 
 /** ナビの項目（data-model.md の 2 の順）。4つ目はログインの有無で替わる */
@@ -387,10 +387,8 @@ test.describe("スマホの幅（390×844）", () => {
     const innerHeight = await page.evaluate(() => window.innerHeight);
     const keyboard = { height: Math.floor(innerHeight * 0.6), scale: 1 };
 
-    // 店名検索の欄を開き、入力欄にフォーカスする
+    // 店名の入力欄にフォーカスする（F20 から欄はいつも開いている）
     const nameSearch = page.getByTestId("name-search");
-    await nameSearch.locator("summary").click();
-    await expect(nameSearch).toHaveAttribute("open", "");
     const input = nameSearch.getByLabel(TEXTS.ja.searchByName, { exact: true });
     await input.focus();
     await expect(input).toBeFocused();
