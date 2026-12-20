@@ -65,9 +65,9 @@ export const en = {
       title: "Build and order a crawl plan",
       body: "Add the shops you want to visit to a plan and arrange them in the order you'll go.",
     },
-    share: {
-      title: "Publish and share on X",
-      body: "Publish a plan and post it on X to show it to your friends.",
+    oji: {
+      title: "Ask Nishinari Oji",
+      body: "Answer a few of Oji's questions to get shops that fit your mood.",
     },
     mypage: {
       title: "See everything on My page",

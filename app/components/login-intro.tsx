@@ -1,5 +1,6 @@
 // ログインの画面の紹介のスライド（specs/009-design-refresh の FR-019、contracts/screens.md の 6、data-model.md の 3・4、research.md S-04、tasks.md T029）。
-// - 4枚（お気に入り → 旅程表を作って並べる → 公開して X で共有 → マイページ）。状態は「今の枚数」だけで、ブラウザの保存に残さない
+// - 4枚（お気に入り → 旅程表を作って並べる → 西成おぢに相談 → マイページ）。状態は「今の枚数」だけで、ブラウザの保存に残さない
+//   （3枚目は F9 では「公開して X で共有」だった。Issue #74〈#53 の1件。2026-12-20 Nao〉でおぢの紹介に替えた。旅程表の「Xに投稿」の機能は残る）
 // - 読み上げ: 全体は <section>（名前 login_intro.label を持つので role は region）に aria-roledescription（login_intro.carousel）。
 //   各枚は role="group"・aria-roledescription（login_intro.slide）・aria-label（login_intro.slide_n。「1 / 4」など）。
 //   横の並び（スクロールする欄）は tabindex="0" と名前（login_intro.track。section の名前と別の言葉。T039 のレビュー）を持ち、
@@ -13,6 +14,7 @@
 //   JavaScript があるときは最初から横の並びで描く（動き出した後に縦から横へ切り替えない）
 // - 絵はアプリの画面を簡単にした SVG（aria-hidden。読み上げは各枚の見出しと説明）。文字は辞書から（英語の画面では英語）。
 //   店名と旅程表の名前は架空のもの（login_intro.illustration.*）。色は docs/design.md の 1 の変数（class で付ける。インラインの style は使わない）
+//   おぢの枚だけ、おぢのボタンとシートと同じ /images/oji.png を SVG の <image> で置く（画像のファイルは足さない。CSP の img-src 'self' の中）
 import { ChevronLeft, ChevronRight, GripVertical, Heart, Route, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -23,7 +25,7 @@ import { cn } from "~/lib/utils";
 
 /** 紹介の1枚（data-model.md の 4。文言は辞書の道筋を省略せずに書く〈test/i18n.test.ts が使われているキーを文字で探すため〉） */
 interface IntroSlide {
-  id: "favorites" | "plans" | "share" | "mypage";
+  id: "favorites" | "plans" | "oji" | "mypage";
   title: (t: Messages) => string;
   body: (t: Messages) => string;
   illustration: (t: Messages) => ReactNode;
@@ -104,22 +106,31 @@ function PlansIllustration({ t }: { t: Messages }) {
   );
 }
 
-function ShareIllustration({ t }: { t: Messages }) {
+/** おぢの画像（public/images/oji.png）の幅と高さ（oji-button.tsx・oji-sheet.tsx の <img> と同じ比） */
+const OJI_IMAGE = { src: "/images/oji.png", width: 58, height: 124 } as const;
+
+/**
+ * 西成おぢに相談（F10・F11 のシートを簡単にしたもの）。上におぢの絵とシートの見出し、おぢの吹き出し（文は Gemini が作るので棒で表す）、
+ * 「おぢのおすすめ」の見出しと、すすめられた店のカード（架空の店名）。文字は辞書から（oji.sheet.title・oji.sheet.recommended_heading）
+ */
+function OjiIllustration({ t }: { t: Messages }) {
+  const ojiHeight = 30;
+  const ojiWidth = (ojiHeight * OJI_IMAGE.width) / OJI_IMAGE.height;
   return (
     <Illustration>
-      <rect x="14" y="14" width="252" height="122" rx="14" className="fill-card stroke-border" />
-      <text x="28" y="40" className="fill-foreground">
-        {t.login_intro.illustration.plan_name}
+      <image href={OJI_IMAGE.src} x={14} y={6} width={ojiWidth} height={ojiHeight} preserveAspectRatio="xMidYMid meet" />
+      <text x={22 + ojiWidth} y="26" className="fill-foreground">
+        {t.oji.sheet.title}
       </text>
-      <rect x="28" y="52" width="56" height="20" rx="10" className="fill-secondary stroke-primary" />
-      <text x="56" y="66" textAnchor="middle" fontSize={11} className="fill-secondary-foreground">
-        {t.plans.show.public_true}
+      <rect x="14" y="42" width="220" height="30" rx="15" className="fill-background stroke-border" />
+      <rect x="28" y="53" width="150" height="8" rx="4" className="fill-input-surface" />
+      <text x="14" y="92" fontSize={11} className="fill-muted-foreground">
+        {t.oji.sheet.recommended_heading}
       </text>
-      <rect x="28" y="82" width="150" height="8" rx="4" className="fill-input-surface" />
-      <rect x="28" y="96" width="110" height="8" rx="4" className="fill-input-surface" />
-      <rect x="172" y="104" width="82" height="24" rx="8" className="fill-primary" />
-      <text x="213" y="120" textAnchor="middle" fontSize={11} className="fill-primary-foreground">
-        {t.plans.show.x_share}
+      <rect x="14" y="100" width="252" height="38" rx="10" className="fill-card stroke-primary" />
+      <rect x="24" y="107" width="36" height="24" rx="6" className="fill-input-surface" />
+      <text x="70" y="123" className="fill-foreground">
+        {t.login_intro.illustration.shop_1}
       </text>
     </Illustration>
   );
@@ -167,10 +178,10 @@ const SLIDES: readonly IntroSlide[] = [
     illustration: (t) => <PlansIllustration t={t} />,
   },
   {
-    id: "share",
-    title: (t) => t.login_intro.share.title,
-    body: (t) => t.login_intro.share.body,
-    illustration: (t) => <ShareIllustration t={t} />,
+    id: "oji",
+    title: (t) => t.login_intro.oji.title,
+    body: (t) => t.login_intro.oji.body,
+    illustration: (t) => <OjiIllustration t={t} />,
   },
   {
     id: "mypage",

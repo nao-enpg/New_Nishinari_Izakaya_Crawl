@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -84,6 +84,10 @@
 // 居酒屋一覧は F8 から最初の10件と件数の文・ボタンで出るので、F4・F5・F6 の居酒屋一覧の撮影のテスト（F4 の list など、F5 の izakayas-select、F6 の list）を
 // 今流すと、F8 の画面を撮る。それらの画像は、マージした時点の記録なのでコミットしない（flow-forward。specs/008-izakaya-list-more/research.md R-10）。
 // 流すときは、保存先を scratchpad などの別の場所にする。
+// Issue #74（ログインの紹介の3枚目を西成おぢの紹介に替えた）の撮影は、テストの名前に `@i74` を付けて分けてある。
+// 暗い配色だけで、スマホ（390×844、DPR 2、画面の上の部分）× 日本語／英語。未ログインで /login を開き、「次へ」を2回押して3枚目を出してから撮る。
+// 名前は `login-intro-oji-sp-<ja|en>.jpg`。画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact か、保存先を別の場所にする）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @i74
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -618,3 +622,34 @@ for (const [device, settings] of Object.entries(DEVICES) as [keyof typeof DEVICE
     });
   }
 }
+
+// ---- Issue #74（@i74）----
+
+/** 紹介の名前と「次へ」のボタンの名前（e2e/login-intro.spec.ts の INTRO_TEXTS と同じ。辞書の login_intro.label・login_intro.next） */
+const I74_INTRO: Record<Locale, { label: string; next: string }> = {
+  ja: { label: "ログインするとできること", next: "次へ" },
+  en: { label: "What you can do after logging in", next: "Next" },
+};
+
+test.describe("phone i74 login intro oji", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+    const name = `login-intro-oji-sp-${locale}.jpg`;
+    test(`${name} @i74`, async ({ page }) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF9State(page, "login", locale);
+      await settleF9(page);
+      const intro = page.getByRole("region", { name: I74_INTRO[locale].label, exact: true });
+      const next = intro.getByRole("button", { name: I74_INTRO[locale].next, exact: true });
+      const third = intro.locator('[role="group"][aria-roledescription]').nth(2);
+      await next.click();
+      await next.click();
+      // 3枚目が横の並びの左の端に止まるのを待つ（滑らかなスクロールの途中で撮らない）
+      await expect
+        .poll(() => third.evaluate((element: HTMLElement) => Math.abs(element.offsetLeft - element.parentElement!.scrollLeft) <= 1))
+        .toBe(true);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
+    });
+  }
+});
