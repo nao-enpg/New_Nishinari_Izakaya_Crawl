@@ -1,7 +1,7 @@
 // ブラウザ側の知らせ（画面の下の帯）の状態（specs/007-error-notices の data-model.md の 6、research.md R-01、contracts/screens.md の 2、tasks.md T013）。
 // F3 の ClientFlashProvider（specs/003-auth-mypage の research.md R-16）を作り替えた。表示は app/components/action-notice-bar.tsx。
 // 画面を移らずに出す知らせ（ログインの失敗・その場の編集・ハート・並べ替え・現在地・地図など）を持つ。Cookie のフラッシュ（移った先でヘッダーの下に出す）とは別。
-// - 渡せるのは種類（FlashType）と、辞書の flash.messages のキー（FlashKey）と、ログインのリンクを出すか（login）だけ。文言は呼ぶ側が持たない
+// - 渡せるのは種類（FlashType）と、辞書の flash.messages のキー（FlashKey）と、ログインのリンクを出すか（login）と、行き先のリンク（link。F14）だけ。文言は呼ぶ側が持たない
 // - 1つだけ: 新しい show は前の知らせを置き換える。show のたびに番号を増やす（表示する側が key に使い、同じ文の知らせも出し直して読み上げ直す）
 // - show のときにフォーカスのあった要素を覚える（閉じるボタンで閉じたときのフォーカスの戻り先）
 // - 次にサイトの中で移動したら（useLocation().key が変わったら）消す。最初の描画では消さない。時間では消えない
@@ -26,8 +26,11 @@ export const INITIAL_ACTION_NOTICE_STATE: ActionNoticeState = { notice: null, id
 /** 状態の移り変わり（純粋）。show は置き換えて番号を増やす。clear は消す（出ていなければ同じ状態を返す） */
 export function actionNoticeReducer(state: ActionNoticeState, action: ActionNoticeAction): ActionNoticeState {
   if (action.type === "show") {
-    const { type, key, login } = action.notice;
-    const notice: NoticeSpec = login === true ? { type, key, login: true } : { type, key };
+    const { type, key, login, link } = action.notice;
+    const notice: NoticeSpec = { type, key };
+    if (login === true) notice.login = true;
+    // 行き先のリンク（F14。specs/014-in-page-actions の research.md R-03）
+    if (link !== undefined) notice.link = { to: link.to, label: link.label };
     return { notice, id: state.id + 1, returnFocusTo: action.returnFocusTo };
   }
   if (state.notice === null && state.returnFocusTo === null) return state;

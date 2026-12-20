@@ -609,7 +609,8 @@ export function OjiQuestionView({
  * - 「旅程表に追加」: F5 の部品（app/components/add-to-plan-form.tsx）をそのまま使い回す。新しい口を作らない（FR-011）。
  *   シートの中に旅程表を選ぶ欄（AddToPlanForm。POST /izakaya_plans?locale=<言語> への同じオリジンのふつうのフォーム）を1つ置き、
  *   店ごとの「追加」（AddToPlanButton。form 属性でその欄のフォームに結ぶ。読み上げの名前は「追加 + 店名」）で送る。
- *   旅程表を選んでいないときは、送らずに欄の下に理由を出す（AddToPlanForm の F7 の決まりのまま）。送った後は F5 の口が 303 で移す
+ *   旅程表を選んでいないときは、送らずに欄の下に理由を出す（AddToPlanForm の F7 の決まりのまま）。送った後は、画面を移らず、シートも開いたまま
+ *   （F14。specs/014-in-page-actions の research.md R-08）。結果は帯でなく欄の下に出す（帯はシートに隠れるため。noticeIn="inline"）。JavaScript が無いときは F5 の口が 303 で移す
  *   （成功は旅程表の詳細と知らせ、ログイン切れはログインの画面。シートは画面の移動で閉じる）
  * - 旅程表が無い（plans が空）ときは、欄と「追加」の代わりに、旅程表を作る画面（/plans/new）への案内
  * - 最後に「もう一度相談する」（FR-013、US3。tasks.md T031）。フォームに結ばないふつうのボタンで、押すと onRetry で新しい相談を始める。
@@ -671,7 +672,7 @@ export function OjiRecommendedView({
       {state.reaction !== null && <OjiReactionBubble text={state.reaction} />}
       {first !== undefined && first.kind !== "exhausted" && <p>{first.intro}</p>}
       {hasPlans ? (
-        <AddToPlanForm formId={formId} plans={state.plans} />
+        <AddToPlanForm formId={formId} plans={state.plans} noticeIn="inline" />
       ) : (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-muted-foreground">{t.oji.sheet.no_plans}</p>

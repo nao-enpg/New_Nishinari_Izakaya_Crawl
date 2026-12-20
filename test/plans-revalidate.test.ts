@@ -1,12 +1,14 @@
 // 並べ替えの送信の後に、詳細と root の loader を呼び直さない条件のテスト（app/routes/plan.tsx と app/root.tsx の shouldRevalidate。
 // specs/005-plans の research.md R-06、contracts/http.md の「並べ替え」、tasks.md T036）。
 // 呼び直さない（false）のは、formMethod が PATCH で formAction が /izakaya_plans/<番号>/reorder（?locale=… つきも）のときだけ。
-// 店を外す（DELETE /izakaya_plans/<番号>。外した後の転送を含む）・店の追加（POST /izakaya_plans）・送信なしの revalidate()・同じ URL は、defaultShouldRevalidate のまま。
+// 店を外す（DELETE /izakaya_plans/<番号>。外した後の転送を含む）・送信なしの revalidate()・同じ URL は、defaultShouldRevalidate のまま。
+// 店の追加（POST /izakaya_plans）の後は、root と居酒屋一覧は読み直さない（F14）。
 // root の /favorites の決まり（F4）は変えない。
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { shouldRevalidate as rootShouldRevalidate } from "../app/root";
+import { shouldRevalidate as listShouldRevalidate } from "../app/routes/izakayas";
 import { shouldRevalidate as planShouldRevalidate } from "../app/routes/plan";
 import { shouldRevalidate as planEditShouldRevalidate } from "../app/routes/plan-edit";
 import { shouldRevalidate as planNewShouldRevalidate } from "../app/routes/plan-new";
@@ -49,7 +51,6 @@ describe.each(targets)("%s の shouldRevalidate", (_name, shouldRevalidate) => {
   it.each([
     ["/izakaya_plans/5?locale=ja", "DELETE"],
     ["/izakaya_plans/5", "DELETE"],
-    ["/izakaya_plans?locale=ja", "POST"],
     ["/izakaya_plans/5/reorder?locale=ja", "POST"],
     ["/izakaya_plans/5/reorder?locale=ja", "DELETE"],
     ["/izakaya_plans/5/reorder?locale=ja", "PUT"],
@@ -74,6 +75,30 @@ describe.each(targets)("%s の shouldRevalidate", (_name, shouldRevalidate) => {
     expect(
       shouldRevalidate(args({ current: "/plans/3?locale=ja", next: "/plans/3?locale=ja", formAction: "/izakaya_plans/5?locale=ja", formMethod: "DELETE" })),
     ).toBe(true);
+  });
+});
+
+// 店の追加（POST /izakaya_plans）の後は、root と居酒屋一覧を読み直さない（specs/014-in-page-actions の research.md R-04）。
+// 足した結果で変わる値が無いため（Workers の要求・CPU と、一覧の写真の部品の作り直しを増やさない）。詳細は今のまま
+describe("店の追加（POST /izakaya_plans）の後（F14）", () => {
+  it.each(["/izakaya_plans?locale=ja", "/izakaya_plans?locale=en", "/izakaya_plans"])("formAction が %s なら root と一覧は false", (formAction) => {
+    for (const shouldRevalidate of [rootShouldRevalidate, listShouldRevalidate]) {
+      expect(shouldRevalidate(args({ formAction, formMethod: "POST", defaultShouldRevalidate: true, current: "/izakayas?locale=ja", next: "/izakayas?locale=ja" }))).toBe(false);
+    }
+  });
+
+  it("方法が POST でない・経路が /izakaya_plans でない（/izakaya_plans/5 など）ときは今のまま", () => {
+    for (const [formAction, formMethod] of [
+      ["/izakaya_plans?locale=ja", "DELETE"],
+      ["/izakaya_plans/5?locale=ja", "POST"],
+      ["/izakaya_plansx?locale=ja", "POST"],
+    ] as const) {
+      expect(rootShouldRevalidate(args({ formAction, formMethod, defaultShouldRevalidate: true }))).toBe(true);
+    }
+  });
+
+  it("詳細（plan.tsx）は今のまま（defaultShouldRevalidate）", () => {
+    expect(planShouldRevalidate(args({ formAction: "/izakaya_plans?locale=ja", formMethod: "POST", defaultShouldRevalidate: true }))).toBe(true);
   });
 });
 

@@ -11,16 +11,23 @@
 //   ほかの足せない（番号の形が合わない・他人の旅程表・無い旅程表・無い店・載せていない店）は、どれも同じ 303 /izakayas?locale=<言語> と知らせ
 //   （danger・izakaya_plans_create_failure。F7 で失敗は赤。S-03 の A）。コードの中では validation（本文の形）と not_found（文が0行）を分けて持つ（FR-031）。
 //   応答では分けない（存在を明かさない。S-05、FR-004）
+// - F14（specs/014-in-page-actions の research.md R-02。差分台帳 C-036）: 本文に inline=1 があるとき（JavaScript があるときの画面を移らない送信）は、移さずに値で返す。
+//   足せたら 200 の { ok: true, planId }（Cookie の知らせは付けない。帯は画面が出す）。未ログインは 401 の { ok: false, error: "unauthenticated" }（/login へ移さない）。
+//   旅程表を選んでいない・形が合わないは 422 の { ok: false, error: "validation" }、他人の・無い・載せていない店は 404 の { ok: false, error: "not_found" }。
+//   inline が無い要求（JavaScript が無いとき）は、上の今までどおりの応答。本文は readAddItemRequest で1回だけ読む（方法の確かめの後、ログインの確かめの前）
+// - clientAction（F14）: 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（F7 の runServerAction）
 // - D1 の失敗（例外）は、捕まえずに投げる（F1 の 500 のエラーページ）。ログに項目を足さない
 import { env } from "cloudflare:workers";
-import { redirect } from "react-router";
+import { data, redirect } from "react-router";
 
 import type { Route } from "./+types/izakaya-plans";
 import { getLocale, withLocale } from "~/i18n";
+import { runServerAction } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
+import { userContext } from "~/lib/auth/user-context";
 import { serializeFlash } from "~/lib/flash.server";
 import { addPlanItem } from "~/lib/plans.server";
-import { readAddItemForm } from "~/lib/plans-request.server";
+import { readAddItemRequest, type AddItemBody } from "~/lib/plans-request.server";
 import { parseAddItem, type AddItemReason, type PlanFailure } from "~/lib/plans/rules";
 
 /** GET・HEAD は、いつも 404 */
@@ -33,9 +40,9 @@ type AddOutcome =
   | { ok: false; failure: Extract<PlanFailure, "validation">; reason: AddItemReason }
   | { ok: false; failure: Extract<PlanFailure, "not_found"> };
 
-/** 本文を読み、足す。失敗の種類（validation・not_found）は、ここで分けて持つ */
-async function addFromRequest(request: Request, userId: number): Promise<AddOutcome> {
-  const parsed = parseAddItem(await readAddItemForm(request));
+/** 本文の値で足す。失敗の種類（validation・not_found）は、ここで分けて持つ */
+async function addFromBody(body: AddItemBody, userId: number): Promise<AddOutcome> {
+  const parsed = parseAddItem(body);
   if (!parsed.ok) return { ok: false, failure: parsed.failure, reason: parsed.reason };
   const planId = await addPlanItem(env.DB, userId, parsed.planId, parsed.izakayaId, new Date());
   return planId === null ? { ok: false, failure: "not_found" } : { ok: true, planId };
@@ -47,9 +54,16 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const locale = getLocale(new URL(request.url));
   const listPath = withLocale("/izakayas", locale);
+  const { body, inline } = await readAddItemRequest(request);
+  // 画面を移らない送信で未ログイン（切れた）: 何も足さずに 401 の値（帯にログインのボタン）
+  if (inline && context.get(userContext) === null) return data({ ok: false as const, error: "unauthenticated" as const }, { status: 401 });
   const user = requireUser(context, request, listPath);
 
-  const outcome = await addFromRequest(request, user.id);
+  const outcome = await addFromBody(body, user.id);
+  if (inline) {
+    if (outcome.ok) return data({ ok: true as const, planId: outcome.planId });
+    return data({ ok: false as const, error: outcome.failure }, { status: outcome.failure === "validation" ? 422 : 404 });
+  }
   if (!outcome.ok) {
     // 旅程表を選んでいないときだけ、欄の下に出す知らせ。ほかの失敗は同じ応答（失敗の種類は応答に出さない。FR-004）
     const flash =
@@ -63,6 +77,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     headers: { "Set-Cookie": serializeFlash({ type: "notice", key: "izakaya_plans_create_success" }) },
   });
 }
+
+/** 通信とサーバーの失敗を、投げずに { ok: false, error } の値で返す（F14。specs/007-error-notices の research.md R-03 と同じ） */
+export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runServerAction(serverAction);
 
 /** 画面の経路にするためだけの部品（描かれることは無い） */
 export default function IzakayaPlans() {

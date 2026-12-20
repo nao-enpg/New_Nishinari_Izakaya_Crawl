@@ -15,14 +15,18 @@
 //   書く値は calc(<帯の高さ>px + var(--nav-offset) + var(--oji-button-space, 0px))（ナビの分と、右下のおぢのボタンの分〈出している間だけ。
 //   oji-button.tsx が書く〉を上書きして消さない）。帯が消えたら書いた値を外し、CSS の値（app.css）に戻る
 //   あわせて <html> に --action-notice-height（<帯の高さ>px）を書く。右下のおぢのボタン（app/components/oji-button.tsx）はこの分だけ上へ動き、帯にもフォーカスにも隠れない。帯が消えたら外す
+// - 行き先のリンク（F14。specs/014-in-page-actions の research.md R-03・S-01 の A）: 知らせが link を持つときだけ、ログインのボタンと同じ場所・見た目（高さ 44px）で
+//   サイトの中のリンク（LocaleLink。言語を付ける）を出す。押して移ると、帯は移動で消える
 // - 閉じるボタン: 押すと消える。押したときに閉じるボタンにフォーカスがあれば、帯を出した操作の要素（画面に残っていれば）か本文の見出しへ移す
 import { X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 import { FLASH_STYLES } from "~/components/flash-message";
+import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, type Locale } from "~/i18n";
+import type { NoticeSpec } from "~/lib/action-notice";
 import { focusAfterClose, useActionNotice } from "~/lib/auth/client-flash";
 import { cn } from "~/lib/utils";
 
@@ -127,6 +131,11 @@ export function ActionNoticeBar() {
               <a href={actionNoticeLoginHref(locale, pathname, search)}>{t.action_notice.login}</a>
             </Button>
           )}
+          {notice?.link !== undefined && (
+            <Button asChild variant="outline" size="lg" className="h-11 shrink-0 px-4">
+              <LocaleLink to={notice.link.to}>{t.action_notice[notice.link.label]}</LocaleLink>
+            </Button>
+          )}
           {notice !== null && (
             <Button
               ref={closeRef}
@@ -143,5 +152,54 @@ export function ActionNoticeBar() {
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * 帯と同じ知らせを、その場（シートの中など）に出す形（F14。specs/014-in-page-actions の research.md R-08）。
+ * おぢのシート（Radix の Dialog。モーダル）が開いている間は、画面の下の帯がシートに隠れ、シートの外は読み上げからも外れるため、
+ * シートの中の「追加」の結果は、旅程表を選ぶ欄の下にこの形で出す。色・印・読み上げの役割・リンク（ログイン・旅程表を見る）は帯と同じ。閉じるボタンは無い
+ * （次の送信で消える）。role="status" の場所はいつも置き、中身だけを入れ替える（帯と同じ理由）。id が替わると出し直す（同じ文でも読み上げ直す）
+ */
+export function InlineActionNotice({ notice, id }: { notice: NoticeSpec | null; id: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const { pathname, search } = useLocation();
+  const style = notice === null ? null : FLASH_STYLES[notice.type];
+  const content =
+    notice === null || style === null ? null : (
+      <Fragment key={id}>
+        <style.Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <span>
+          <span className="sr-only">{t.flash.types[notice.type]}: </span>
+          {t.flash.messages[notice.key]}
+        </span>
+      </Fragment>
+    );
+  const textClassName = "flex flex-1 items-start gap-2";
+  return (
+    <div
+      data-testid={notice !== null ? "inline-action-notice" : undefined}
+      className={cn(style !== null && "flex flex-col gap-2 rounded-lg border px-4 py-3 text-sm", style?.className)}
+    >
+      <p role="status" className={style?.role === "status" ? textClassName : "sr-only"}>
+        {style?.role === "status" && content}
+      </p>
+      {style?.role === "alert" && (
+        <p key={id} role="alert" className={textClassName}>
+          {content}
+        </p>
+      )}
+      {notice?.login === true && (
+        <Button asChild variant="outline" size="lg" className="h-11 self-start px-4">
+          <a href={actionNoticeLoginHref(locale, pathname, search)}>{t.action_notice.login}</a>
+        </Button>
+      )}
+      {notice?.link !== undefined && (
+        <Button asChild variant="outline" size="lg" className="h-11 self-start px-4">
+          <LocaleLink to={notice.link.to}>{t.action_notice[notice.link.label]}</LocaleLink>
+        </Button>
+      )}
+    </div>
   );
 }

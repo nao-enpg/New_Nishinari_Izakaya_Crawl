@@ -1,7 +1,7 @@
 // 旅程表に店を足す、一覧の上の共有のフォームと、カードの「追加」ボタン（app/components/add-to-plan-form.tsx）と、店のカードの差し込み口（izakaya-card.tsx）。
 // specs/005-plans の contracts/screens.md の「居酒屋一覧」、tasks.md T029・T030・T070。workerd には DOM が無いので、確かめるのはサーバーの描画だけ（test/izakaya-page.test.tsx に倣う）。
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { AddToPlanButton, AddToPlanForm, nextPlanRequired } from "../app/components/add-to-plan-form";
@@ -9,7 +9,9 @@ import { IzakayaCard } from "../app/components/izakaya-card";
 import { messages } from "../app/i18n";
 
 function render(url: string, node: React.ReactNode): string {
-  return renderToStaticMarkup(<MemoryRouter initialEntries={[url]}>{node}</MemoryRouter>);
+  // F14: 「追加」は fetcher で送るので、データの router の中で描く
+  const router = createMemoryRouter([{ path: "*", Component: () => node }], { initialEntries: [url] });
+  return renderToStaticMarkup(<RouterProvider router={router} />);
 }
 
 const PLANS = [

@@ -150,3 +150,55 @@ describe("action（R18。店を外す）", () => {
     expect(await items()).toEqual(before);
   });
 });
+
+// 画面を移らない送信（specs/014-in-page-actions の research.md R-02）
+describe("action の inline=1（店を外す）", () => {
+  const inlineBody = () => new URLSearchParams([["inline", "1"]]);
+  function dataResult(outcome: Outcome): { data: unknown; status: number; setCookie: string | null } {
+    expect(outcome.kind).toBe("returned");
+    const value = outcome.value as { type?: string; data: unknown; init: ResponseInit | null };
+    expect(value.type).toBe("DataWithResponseInit");
+    const init = value.init ?? {};
+    return { data: value.data, status: init.status ?? 200, setCookie: new Headers(init.headers).get("Set-Cookie") };
+  }
+
+  it("外せたら 200 の { ok: true }。Cookie の知らせは付けない。ほかの行は残る", async () => {
+    const before = await items();
+    const { data, status, setCookie } = dataResult(await runAction(removeRequest(OWN_ITEM, { body: inlineBody() }), USER_1, String(OWN_ITEM)));
+    expect(status).toBe(200);
+    expect(data).toEqual({ ok: true });
+    expect(setCookie).toBeNull();
+    expect(await items()).toEqual(before.filter((row) => row.id !== OWN_ITEM));
+  });
+
+  it("未ログイン: 401 の { ok: false, error: unauthenticated }（/login へ移さない）。行は消えない", async () => {
+    const before = await items();
+    const { data, status } = dataResult(await runAction(removeRequest(OWN_ITEM, { body: inlineBody() }), null, String(OWN_ITEM)));
+    expect(status).toBe(401);
+    expect(data).toEqual({ ok: false, error: "unauthenticated" });
+    expect(await items()).toEqual(before);
+  });
+
+  it.each([
+    ["他人の旅程表の行", String(OTHER_ITEM)],
+    ["無い行", "999999"],
+    ["形が合わない番号", "abc"],
+  ])("%s: 404 の { ok: false, error: not_found } を返す（投げない）。行は消えない", async (_name, id) => {
+    const before = await items();
+    const { data, status, setCookie } = dataResult(await runAction(removeRequest(id, { body: inlineBody() }), USER_1, id));
+    expect(status).toBe(404);
+    expect(data).toEqual({ ok: false, error: "not_found" });
+    expect(setCookie).toBeNull();
+    expect(await items()).toEqual(before);
+  });
+
+  it("受けない方法は inline=1 でも 404 を投げる（ログインの確かめより前）", async () => {
+    expectNotFound(await runAction(removeRequest(OWN_ITEM, { method: "POST", body: inlineBody() }), null, String(OWN_ITEM)));
+  });
+
+  it("inline が無いときは今までどおり 303 と Cookie の知らせ", async () => {
+    const outcome = await runAction(removeRequest(OWN_ITEM), USER_1, String(OWN_ITEM));
+    expect(outcome.kind).toBe("returned");
+    expect((outcome.value as Response).headers.getSetCookie()).toEqual([DESTROY_COOKIE]);
+  });
+});

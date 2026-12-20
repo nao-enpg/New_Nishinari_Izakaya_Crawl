@@ -65,6 +65,19 @@ export async function readAddItemForm(request: Request): Promise<AddItemBody> {
   return { planId: text(form, "izakaya_plan[plan_id]"), izakayaId: text(form, "izakaya_plan[izakaya_id]") };
 }
 
+/**
+ * 店の追加の本文を1回で読む（F14。specs/014-in-page-actions の research.md R-02）。2つの欄（readAddItemForm と同じ）と、
+ * 画面を移らない送信の印 inline（`inline=1` のときだけ真。お気に入りの readInline と同じ決まり）。ほかの欄は読まない。
+ * 本文は1回しか読めないので、経路はこれだけを呼ぶ
+ */
+export async function readAddItemRequest(request: Request): Promise<{ body: AddItemBody; inline: boolean }> {
+  const form = await readForm(request, ADD_ITEM_FORM_MAX_BYTES);
+  return {
+    body: { planId: text(form, "izakaya_plan[plan_id]"), izakayaId: text(form, "izakaya_plan[izakaya_id]") },
+    inline: text(form, "inline") === "1",
+  };
+}
+
 /** Content-Type の種類（; 以降の付け足しを除き、小文字にしたもの）が application/json か */
 function isJsonContentType(contentType: string | null): boolean {
   if (contentType === null) return false;

@@ -7,6 +7,7 @@ import {
   PLAN_FORM_MAX_BYTES,
   REORDER_BODY_MAX_BYTES,
   readAddItemForm,
+  readAddItemRequest,
   readPlanForm,
   readReorderJson,
 } from "../app/lib/plans-request.server";
@@ -149,6 +150,23 @@ describe("readAddItemForm", () => {
   it("フォームでない本文は両方 null（投げない）", async () => {
     expect(await readAddItemForm(json('{"izakaya_plan[plan_id]":"5"}'))).toEqual({ planId: null, izakayaId: null });
     expect(await readAddItemForm(new Request("https://example.com/izakaya_plans", { method: "POST" }))).toEqual({ planId: null, izakayaId: null });
+  });
+});
+
+describe("readAddItemRequest（specs/014-in-page-actions の research.md R-02）", () => {
+  it("2つの欄と inline を1回で読む。inline は 1 のときだけ真", async () => {
+    const entries: [string, string][] = [["izakaya_plan[plan_id]", "5"], ["izakaya_plan[izakaya_id]", "12"]];
+    expect(await readAddItemRequest(urlEncoded([...entries, ["inline", "1"]]))).toEqual({ body: { planId: "5", izakayaId: "12" }, inline: true });
+    for (const value of ["0", "", "true", "11"]) {
+      expect(await readAddItemRequest(urlEncoded([...entries, ["inline", value]]))).toEqual({ body: { planId: "5", izakayaId: "12" }, inline: false });
+    }
+    expect(await readAddItemRequest(urlEncoded(entries))).toEqual({ body: { planId: "5", izakayaId: "12" }, inline: false });
+  });
+
+  it("1,024 バイトを超える・フォームでない本文は、両方 null で inline も偽", async () => {
+    const big = urlEncoded([["inline", "1"], ["izakaya_plan[izakaya_id]", "1".repeat(ADD_ITEM_FORM_MAX_BYTES)]]);
+    expect(await readAddItemRequest(big)).toEqual({ body: { planId: null, izakayaId: null }, inline: false });
+    expect(await readAddItemRequest(json('{"inline":"1"}'))).toEqual({ body: { planId: null, izakayaId: null }, inline: false });
   });
 });
 

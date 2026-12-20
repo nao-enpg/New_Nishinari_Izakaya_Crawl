@@ -226,3 +226,72 @@ describe("action（R17。店の追加）", () => {
     expect(await items()).toEqual(before);
   });
 });
+
+/** `data()` の戻り値（React Router の DataWithResponseInit）から、本体と init を取り出す。投げずに返したことも確かめる（test/favorites-route.test.ts と同じ） */
+function dataResult(outcome: Outcome): { data: unknown; status: number; setCookie: string | null } {
+  expect(outcome.kind).toBe("returned");
+  const value = outcome.value as { type?: string; data: unknown; init: ResponseInit | null };
+  expect(value.type).toBe("DataWithResponseInit");
+  const init = value.init ?? {};
+  return { data: value.data, status: init.status ?? 200, setCookie: new Headers(init.headers).get("Set-Cookie") };
+}
+
+const INLINE: [string, string] = ["inline", "1"];
+
+describe("action の画面を移らない送信（inline=1。specs/014-in-page-actions の research.md R-02）", () => {
+  it("足せたら 200 の { ok: true, planId }。Cookie の知らせは付けない。最後に入る", async () => {
+    const before = await items();
+    const { data, status, setCookie } = dataResult(await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), INLINE]), USER_1));
+    expect(status).toBe(200);
+    expect(data).toEqual({ ok: true, planId: OWN_PLAN });
+    expect(setCookie).toBeNull();
+    const after = await items();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)).toMatchObject({ plan_id: OWN_PLAN, izakaya_id: LISTED_SHOP });
+  });
+
+  it("未ログイン: 401 の { ok: false, error: unauthenticated }（/login へ移さない）。行が増えない", async () => {
+    const before = await items();
+    const { data, status, setCookie } = dataResult(await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), INLINE]), null));
+    expect(status).toBe(401);
+    expect(data).toEqual({ ok: false, error: "unauthenticated" });
+    expect(setCookie).toBeNull();
+    expect(await items()).toEqual(before);
+  });
+
+  it("旅程表を選んでいない・番号の形が合わない: 422 の { ok: false, error: validation }。行が増えない", async () => {
+    const before = await items();
+    for (const entries of [[["izakaya_plan[izakaya_id]", String(LISTED_SHOP)]], form("abc", LISTED_SHOP), form(OWN_PLAN, "0")] as [string, string][][]) {
+      const { data, status, setCookie } = dataResult(await runAction(addRequest([...entries, INLINE]), USER_1));
+      expect(status).toBe(422);
+      expect(data).toEqual({ ok: false, error: "validation" });
+      expect(setCookie).toBeNull();
+    }
+    expect(await items()).toEqual(before);
+  });
+
+  it.each([
+    ["他人の旅程表", OTHER_PLAN, LISTED_SHOP],
+    ["無い旅程表", MISSING_PLAN, LISTED_SHOP],
+    ["無い店", OWN_PLAN, MISSING_SHOP],
+    ["非表示の店", OWN_PLAN, HIDDEN_SHOP],
+    ["place_id の無い店", OWN_PLAN, NO_PLACE_SHOP],
+  ])("%s: 404 の { ok: false, error: not_found }（種類を分けない）。行が増えない", async (_label, planId, izakayaId) => {
+    const before = await items();
+    const { data, status, setCookie } = dataResult(await runAction(addRequest([...form(planId, izakayaId), INLINE]), USER_1));
+    expect(status).toBe(404);
+    expect(data).toEqual({ ok: false, error: "not_found" });
+    expect(setCookie).toBeNull();
+    expect(await items()).toEqual(before);
+  });
+
+  it("inline が 1 でない（0・空・ほかの値）ときは、今までどおり 303 と Cookie の知らせ", async () => {
+    for (const value of ["0", "", "true"]) {
+      expectRedirect(await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), ["inline", value]]), USER_1), `/plans/${OWN_PLAN}?locale=ja`, SUCCESS_COOKIE);
+    }
+  });
+
+  it("受けない方法は、inline=1 でも 404 を投げる（ログインの確かめより前）", async () => {
+    expectNotFound(await runAction(addRequest([...form(OWN_PLAN, LISTED_SHOP), INLINE], { method: "PUT" }), null));
+  });
+});

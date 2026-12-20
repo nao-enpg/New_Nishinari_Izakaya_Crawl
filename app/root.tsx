@@ -10,7 +10,8 @@
 //   画面の下の帯（ActionNoticeBar）に出す（specs/007-error-notices の research.md R-01・S-01 の A、tasks.md T013）
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
 //   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
-// - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）の後は呼び直さない。ほかは既定のまま
+// - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）と、
+//   店の追加（POST /izakaya_plans。F14）の後は呼び直さない。ほかは既定のまま
 // - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
@@ -49,7 +50,7 @@ import { flashMiddleware } from "~/lib/flash-middleware.server";
 import { buildMeta } from "~/lib/meta";
 import { isFailedActionResult } from "~/lib/action-failure";
 import { noticeKeyFor } from "~/lib/action-notice";
-import { isReorderSubmission } from "~/lib/plans/rules";
+import { isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
@@ -77,6 +78,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (formAction?.startsWith("/favorites")) return false;
   if (isReorderSubmission(formMethod, formAction)) return false;
+  // 店の追加（F14。画面を移らない送信）の後は読み直さない
+  if (isAddItemSubmission(formMethod, formAction)) return false;
   // 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03）
   if (isFailedActionResult(actionResult)) return false;
   return defaultShouldRevalidate;

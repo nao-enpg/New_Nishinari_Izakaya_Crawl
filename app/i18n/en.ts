@@ -222,6 +222,9 @@ export const en = {
       // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
       izakaya_plans_plan_required: "Choose an itinerary to add to.",
       izakaya_plans_destroy_success: "Removed from the itinerary.",
+      // F14（specs/014-in-page-actions の research.md R-03。案。関門2で Nao が承認する）: ほかの画面で消えたものを外そうとしたとき
+      izakaya_plans_destroy_not_found: "This izakaya is no longer in the itinerary.",
+      plans_destroy_not_found: "This itinerary no longer exists.",
       action_network_failure: "Could not connect. Please try again where the signal is better.",
       action_server_failure: "A problem occurred on the server. Please wait a moment and try again.",
       session_expired: "Your login has expired. Please log in again.",
@@ -246,6 +249,8 @@ export const en = {
   action_notice: {
     close: "Close",
     login: "Log in",
+    // 追加の成功の帯の、足した旅程表へのリンク（F14。S-01 の A。案）
+    view_plan: "View itinerary",
   },
   oji: {
     button: {
