@@ -4,14 +4,14 @@
 //   （要求の値から読まない）。ブラウザに渡る値は小さくする（タグの名前は1回だけ。秘密・ユーザーの番号・Google アカウントの ID・セッション ID は渡さない）
 // - shouldRevalidate: URL（パスとクエリ）が同じで送信が無いときは呼び直さない（近い10件〈US6〉の「戻る」「進む」で一覧の loader を呼ばない）。
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
-// - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
-//   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
+// - 一覧の上の操作（店名の検索・「タグ」「近くの10件」「地図」・件数と今の条件）は F20 で IzakayaListToolbar に移した
+//   （specs/020-izakaya-list-toolbar の research.md R-01〜R-04。差分台帳 C-040）。地図と近い10件の状態と押したときの関数は、この部品が持つ
 // - 旅程表の追加（F5 US2。差分台帳 C-024）は、F15（specs/015-detail-add-to-plan の FR-008、research.md R-03。差分台帳 C-037）で居酒屋の詳細へ移し、
 //   一覧の上の欄とカードの「追加」を外した（loader も旅程表を返さない）。おぢのシートの「追加」は、この画面の上で今のまま送られる（shouldRevalidate の決まりは残す）
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
-// - 地図（US5）: 「Googleマップを表示」のボタンと地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
+// - 地図（US5）: 「地図」のボタン（F20 から IzakayaListToolbar の中）と地図の欄（IzakayaMap）。開閉は一覧の部品の状態で持ち、一覧の中の移動（条件の変更）で保つ。
 //   ボタンは画面が動き出すまで disabled（useHydrated）。ピンにする店は、条件に合う全店（下の近い10件のときは、その10件）の座標から作る
 //   （結果が変わったときだけ作り直す。F8 の段階表示で出していないカードの店もピンにする）
 // - 近い10件（US6。research.md R-04・S-01・S-02）: 地図のボタンと同じ行のボタン。押すと getCurrentPosition で現在地を取り、座標は useRef にだけ置く
@@ -35,20 +35,18 @@
 //   シアンの枠と弱い光（--glow-soft）を足す（色だけで見分けさせない。WCAG 1.4.1）。カードはスマホの幅（768px 未満）で1列、パソコンの幅で2〜3列。
 //   フォーカスの輪は base の層の2色の輪（半透明の ring-ring/50 は使わない。research.md R-07）
 import { env } from "cloudflare:workers";
-import { Check, ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaListMore } from "~/components/izakaya-list-more";
+import { IzakayaListToolbar } from "~/components/izakaya-list-toolbar";
 import { IzakayaMap } from "~/components/izakaya-map";
 import { useHydrated } from "~/components/locale-link";
-import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
-import { useLocale, useT } from "~/i18n";
+import { useLocale } from "~/i18n";
 import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
@@ -56,20 +54,17 @@ import { getAppEnv, getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
 import { LIST_MORE_STEP as SHOW_MORE_STEP, listMoreState } from "~/lib/izakaya-list-more";
 import {
-  izakayasHref,
   izakayasMoreHref,
   parseIzakayaSearch,
   parseRandom,
   parseShown,
   searchToWriteSeed,
-  toggleTag,
   withoutShown,
   withShown,
 } from "~/lib/izakaya-search";
 import { resolveListSeed } from "~/lib/list-seed.server";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { isAddItemSubmission } from "~/lib/plans/rules";
-import { cn } from "~/lib/utils";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
@@ -111,11 +106,9 @@ export async function clientLoader({ request, serverLoader }: Route.ClientLoader
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 描いた後に、この履歴の位置の値として持つ（F19。R-02）
   useRememberForBack("izakayas", loaderData);
-  const t = useT();
   const locale = useLocale();
   const { shops, tags, query, maps, isLoggedIn, seed } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
-  const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
   const [mapOpen, setMapOpen] = useState(false);
   // 店の番号ごとの、ハートの最後の応答（favoriteId）。shops が替わった（loader の呼び直し）ら空に戻す（新しい loader の値が正）
@@ -265,79 +258,22 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
           <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
         </>
       )}
-      <div className="grid items-start gap-3 sm:grid-cols-2">
-        <Disclosure testId="name-search" label={t.izakayas.index.search_by_name} hideLabel={t.izakayas.index.hide_search_by_name}>
-          {/* key を今の語にして、語が変わったら作り直す（「検索解除」で入力欄が空になる） */}
-          <Form method="get" action="/izakayas" key={query.name} className="flex flex-wrap items-center gap-2">
-            <Input
-              name="q[name_cont]"
-              defaultValue={query.name}
-              aria-label={t.izakayas.index.search_by_name}
-              autoComplete="off"
-              className="max-w-xs min-w-40 flex-1"
-            />
-            {query.tagIds.map((id) => (
-              <input key={id} type="hidden" name="q[tags_id_all][]" value={id} />
-            ))}
-            {/* 種を引き継ぐ（F13。Clarifications の Q2） */}
-            <input type="hidden" name="random" value={seed} />
-            <input type="hidden" name="locale" value={locale} />
-            <Button type="submit" size="lg">
-              {t.izakayas.index.search}
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link to={izakayasHref({ name: "", tagIds: query.tagIds }, locale, seed)}>{t.izakayas.index.clear_search}</Link>
-            </Button>
-          </Form>
-        </Disclosure>
-        <Disclosure testId="tag-search" label={t.izakayas.index.search_by_tags} hideLabel={t.izakayas.index.hide_search_by_tags}>
-          <ul className="flex flex-wrap gap-2">
-            {tags.map((tag) => {
-              const selected = query.tagIds.includes(tag.id);
-              const next = toggleTag(query.tagIds, tag.id, orderedTagIds);
-              return (
-                <li key={tag.id}>
-                  <Link
-                    to={izakayasHref({ name: query.name, tagIds: next }, locale, seed)}
-                    aria-current={selected ? "true" : undefined}
-                    lang={locale === "en" ? "ja" : undefined}
-                    className={cn(
-                      "inline-flex min-h-9 items-center gap-1 rounded-full border bg-secondary px-3 py-1 text-sm underline-offset-4 hover:underline",
-                      selected ? "border-primary text-primary-strong shadow-(--glow-soft)" : "border-border text-secondary-foreground",
-                    )}
-                  >
-                    {/* 色だけでなく、印のアイコンで選んでいることを示す（枠の色と弱い光は添えるだけ） */}
-                    {selected && <Check aria-hidden="true" className="size-4" />}
-                    {tag.name}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Disclosure>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="lg" disabled={!hydrated} onClick={() => {
-            // 地図を開くときは、前の帯の知らせを消す（読み込みの失敗は地図の部品が帯に出す。R-01）
-            if (!mapOpen) clear();
-            setMapOpen(!mapOpen);
-          }}
-        >
-          {mapOpen ? t.izakayas.index.hide_map : t.izakayas.index.show_map}
-        </Button>
-        <Button type="button" variant="outline" size="lg" disabled={!hydrated} aria-busy={locating ? "true" : undefined} onClick={showNearby}>
-          {t.izakayas.index.search_nearby}
-        </Button>
-      </div>
-
-      {query.tagIds.length > 0 && (
-        <div>
-          <Button asChild variant="outline" size="lg">
-            <Link to={izakayasHref({ name: query.name, tagIds: [] }, locale, seed)}>{t.izakayas.index.clear_narrow_down}</Link>
-          </Button>
-        </div>
-      )}
+      <IzakayaListToolbar
+        query={query}
+        tags={tags}
+        seed={seed}
+        total={shops.length}
+        nearby={nearbyShops !== null}
+        locating={locating}
+        mapOpen={mapOpen}
+        hydrated={hydrated}
+        onNearby={showNearby}
+        onToggleMap={() => {
+          // 地図を開くときは、前の帯の知らせを消す（読み込みの失敗は地図の部品が帯に出す。R-01）
+          if (!mapOpen) clear();
+          setMapOpen(!mapOpen);
+        }}
+      />
 
       <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
@@ -378,22 +314,5 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
         />
       )}
     </main>
-  );
-}
-
-/**
- * 開閉の欄（<details>）。open は指定しない（ブラウザに任せる）。summary の中に開いたときと閉じたときの2つの文言を置き、CSS で片方だけを見せる
- * （見えているほうだけが読み上げられる）。
- */
-function Disclosure({ testId, label, hideLabel, children }: { testId: string; label: string; hideLabel: string; children: ReactNode }) {
-  return (
-    <details data-testid={testId} className="group rounded-[20px] border bg-card text-card-foreground">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[20px] px-4 py-2 text-sm font-medium select-none hover:bg-muted [&::-webkit-details-marker]:hidden">
-        <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
-        <span className="group-open:hidden">{label}</span>
-        <span className="hidden group-open:inline">{hideLabel}</span>
-      </summary>
-      <div className="border-t p-4">{children}</div>
-    </details>
   );
 }

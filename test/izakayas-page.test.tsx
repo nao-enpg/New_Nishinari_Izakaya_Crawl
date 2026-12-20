@@ -210,11 +210,11 @@ describe("リンクとフォームの種（F13。spec の FR-004・FR-005、rese
     expect(moreLink(render("/izakayas?random=abc&locale=ja", data(25)))?.href).toBe("/izakayas?locale=ja&random=777&shown=20#izakaya-111");
   });
 
-  it("タグ・検索解除・絞り込み解除のリンクに種が付き、shown は付かない", () => {
+  it("タグ・条件を外す・すべて解除のリンクに種が付き、shown は付かない（F20 で検索解除・絞り込み解除を置き換えた）", () => {
     const html = render("/izakayas?q%5Bname_cont%5D=a&q%5Btags_id_all%5D%5B%5D=1&locale=ja&shown=20", withTags());
     const hrefs = [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map((m) => m[1]!.replaceAll("&amp;", "&")).filter((h) => h.startsWith("/izakayas?"));
     const conditionLinks = hrefs.filter((h) => !h.includes("#"));
-    expect(conditionLinks.length).toBeGreaterThanOrEqual(4);
+    expect(conditionLinks.length).toBeGreaterThanOrEqual(5);
     for (const href of conditionLinks) {
       expect(new URL(href, "http://localhost").searchParams.getAll("random")).toEqual(["777"]);
       expect(href).not.toContain("shown=");
@@ -224,5 +224,130 @@ describe("リンクとフォームの種（F13。spec の FR-004・FR-005、rese
   it("店名検索のフォームに、種の hidden が1つある", () => {
     const html = render("/izakayas?locale=ja", data(25));
     expect([...html.matchAll(/<input[^>]*name="random"[^>]*>/g)].map((m) => /value="([^"]*)"/.exec(m[0])?.[1])).toEqual(["777"]);
+  });
+});
+
+// ---- F20（specs/020-izakaya-list-toolbar の spec の FR-001〜FR-006、research.md S-01〜S-04・R-01〜R-03、tasks.md T002・T005） ----
+
+/** 2つの合成タグと、条件（店名・タグ）を入れた loader の値 */
+function withQuery(n: number, name: string, tagIds: number[]): LoaderData {
+  return { ...data(n), tags: [{ id: 1, name: "合成タグA" }, { id: 2, name: "合成タグB" }], query: { name, tagIds } } as LoaderData;
+}
+
+/** 件数（data-testid="izakaya-count"）の文字。無ければ null */
+function countText(html: string): string | null {
+  return /<p[^>]*data-testid="izakaya-count"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? null;
+}
+
+/** 条件の行の中のリンク（aria-label と href）。行が無ければ空 */
+function conditionLinks(html: string): { label: string | null; href: string; text: string }[] {
+  const row = /<div[^>]*data-testid="izakaya-conditions"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+  return [...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({
+    label: /aria-label="([^"]*)"/.exec(m[1]!)?.[1] ?? null,
+    href: /href="([^"]*)"/.exec(m[1]!)![1]!.replaceAll("&amp;", "&"),
+    text: m[2]!.replace(/<[^>]*>/g, ""),
+  }));
+}
+
+describe("F20 上の操作の並び（FR-001・FR-003、S-01）", () => {
+  it("上から、店名の入力欄 → 「検索」 → タグ → 近くの10件 → 地図 → 件数 → カードの順", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    const order = [
+      html.indexOf('name="q[name_cont]"'),
+      html.indexOf(">検索</button>"),
+      html.indexOf('data-testid="tag-search"'),
+      html.indexOf('data-testid="nearby-button"'),
+      html.indexOf('data-testid="map-button"'),
+      html.indexOf('data-testid="izakaya-count"'),
+      html.indexOf("<article"),
+    ];
+    for (const at of order) expect(at).toBeGreaterThan(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("店名の検索の欄は開閉の欄（<details>）の中に無く、いつも出る。入力欄の名前と見える文字は「店名でさがす」", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    expect(html.match(/<details/g)?.length).toBe(1);
+    expect(html.indexOf('name="q[name_cont]"')).toBeLessThan(html.indexOf("<details"));
+    const input = /<input[^>]*name="q\[name_cont\]"[^>]*>/.exec(html)![0];
+    expect(input).toContain('aria-label="店名でさがす"');
+    expect(input).toContain('placeholder="店名でさがす"');
+  });
+
+  it("文言: 「タグ」「近くの10件」「地図」。今の「店名で検索する」「タグで検索する」「Googleマップを表示」「現在地から近い10件を表示」は無い", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    expect(html).toMatch(/<summary[^>]*>[\s\S]*タグ[\s\S]*<\/summary>/);
+    const buttonText = (testId: string) => new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>([\\s\\S]*?)<\\/button>`).exec(html)?.[1]?.replace(/<[^>]*>/g, "");
+    expect(buttonText("nearby-button")).toBe("近くの10件");
+    expect(buttonText("map-button")).toBe("地図");
+    for (const old of ["店名で検索する", "タグで検索する", "Googleマップを表示", "現在地から近い10件を表示", "検索解除", "絞り込み解除"]) expect(html).not.toContain(old);
+  });
+
+  it("「地図」は閉じているとき aria-expanded=\"false\"（S-04）。「地図」「近くの10件」は動き出すまで押せない", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    const map = /<button[^>]*data-testid="map-button"[^>]*>/.exec(html)![0];
+    expect(map).toContain('aria-expanded="false"');
+    expect(map).toContain("disabled");
+    expect(/<button[^>]*data-testid="nearby-button"[^>]*>/.exec(html)![0]).toContain("disabled");
+  });
+
+  it("タグを2つ選んでいると、「タグ」に数 2 と読み上げの「2つ選択中」。選んでいなければ数は出ない", () => {
+    const summary = (html: string) => /<summary[^>]*>([\s\S]*?)<\/summary>/.exec(html)![1]!;
+    const chosen = summary(render("/izakayas?locale=ja", withQuery(25, "", [1, 2])));
+    expect(chosen).toContain("2つ選択中");
+    expect(chosen).toMatch(/aria-hidden="true"[^>]*>2</);
+    const none = summary(render("/izakayas?locale=ja", withQuery(25, "", [])));
+    expect(none).not.toContain("選択中");
+  });
+});
+
+describe("F20 件数（FR-004、S-03）", () => {
+  it("上に「25件」。0件のときも「0件」", () => {
+    expect(countText(render("/izakayas?locale=ja", data(25)))).toBe("25件");
+    expect(countText(render("/izakayas?locale=ja", data(0)))).toBe("0件");
+  });
+
+  it("英語は「25 places」。件数は role=\"status\" にしない（下の件数の文と読み上げが重ならない。R-03）", () => {
+    const html = render("/izakayas?locale=en", data(25));
+    expect(countText(html)).toBe("25 places");
+    expect(/<p[^>]*data-testid="izakaya-count"[^>]*>/.exec(html)![0]).not.toContain("role=");
+  });
+});
+
+describe("F20 今の条件と外し方（FR-004〜FR-006、S-02）", () => {
+  it("条件が無いときは、外すリンクも「すべて解除」も無い", () => {
+    expect(conditionLinks(render("/izakayas?locale=ja", data(25)))).toEqual([]);
+  });
+
+  it("店名だけ: 店名を外すリンク1つ（読み上げ「aを外す」）。行き先は種と言語を残し、shown を付けない。「すべて解除」は無い", () => {
+    const links = conditionLinks(render("/izakayas?q%5Bname_cont%5D=a&locale=ja&shown=20", withQuery(25, "a", [])));
+    expect(links).toEqual([{ label: "aを外す", href: "/izakayas?random=777&locale=ja", text: "a" }]);
+  });
+
+  it("タグ2つ: タグを表示順に外すリンク2つ。1つを外すと、もう1つのタグは残る", () => {
+    const links = conditionLinks(render("/izakayas?locale=ja", withQuery(25, "", [2, 1])));
+    expect(links.map((l) => l.label ?? l.text)).toEqual(["合成タグAを外す", "合成タグBを外す", "すべて解除"]);
+    expect(links[0]!.href).toBe("/izakayas?q%5Btags_id_all%5D%5B%5D=2&random=777&locale=ja");
+    expect(links[1]!.href).toBe("/izakayas?q%5Btags_id_all%5D%5B%5D=1&random=777&locale=ja");
+  });
+
+  it("店名とタグ: 店名を外すとタグが残り、タグを外すと店名が残る。「すべて解除」は両方を外し、種と言語を残す", () => {
+    const links = conditionLinks(render("/izakayas?q%5Bname_cont%5D=a&q%5Btags_id_all%5D%5B%5D=1&locale=ja", withQuery(25, "a", [1])));
+    expect(links).toEqual([
+      { label: "aを外す", href: "/izakayas?q%5Btags_id_all%5D%5B%5D=1&random=777&locale=ja", text: "a" },
+      { label: "合成タグAを外す", href: "/izakayas?q%5Bname_cont%5D=a&random=777&locale=ja", text: "合成タグA" },
+      { label: null, href: "/izakayas?random=777&locale=ja", text: "すべて解除" },
+    ]);
+  });
+
+  it("英語: 「Remove a」「Clear all」。タグの名前の所だけ lang=\"ja\"", () => {
+    const html = render("/izakayas?q%5Bname_cont%5D=a&q%5Btags_id_all%5D%5B%5D=1&locale=en", withQuery(25, "a", [1]));
+    const links = conditionLinks(html);
+    expect(links.map((l) => l.label ?? l.text)).toEqual(["Remove a", "Remove 合成タグA", "Clear all"]);
+    expect(links[2]!.href).toBe("/izakayas?random=777&locale=en");
+    // 読み上げの英語の文には lang を付けず、タグの名前の所だけ lang="ja"
+    const tagLink = /<a[^>]*aria-label="Remove 合成タグA"[^>]*>[\s\S]*?<\/a>/.exec(html)![0];
+    expect(tagLink).toContain('<span lang="ja"');
+    expect(/<a[^>]*aria-label="Remove 合成タグA"[^>]*>/.exec(html)![0]).not.toContain("lang=");
   });
 });
