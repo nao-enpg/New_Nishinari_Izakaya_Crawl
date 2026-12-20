@@ -34,7 +34,7 @@ import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
-import { isFailedActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
+import { isFailedActionResult, isGoneActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { readInline } from "~/lib/favorites-request.server";
 import { userContext } from "~/lib/auth/user-context";
@@ -142,6 +142,8 @@ export const clientAction = ({ serverAction }: Route.ClientActionArgs) => runSer
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (isReorderSubmission(formMethod, formAction)) return false;
   if (isFailedActionResult(actionResult)) return false;
+  // 店を外すで「すでに無い」（404）のときも、読み直して消えた店を外す（F14）
+  if (isGoneActionResult(actionResult)) return true;
   return defaultShouldRevalidate;
 }
 

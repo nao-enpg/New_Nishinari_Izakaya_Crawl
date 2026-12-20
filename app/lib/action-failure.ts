@@ -66,6 +66,16 @@ export function isFailedActionResult(actionResult: unknown): boolean {
   return READ_AGAIN_STOPPERS.has((actionResult as { error?: unknown }).error);
 }
 
+/**
+ * 画面を移らない削除（店を外す・旅程表の削除）の「すでに無い」の値（404 の { ok: false, error: "not_found" }）か（F14。specs/014-in-page-actions の
+ * research.md R-04）。真なら、送った画面の loader を読み直す（ほかの画面で消えたものを画面から外す）。React Router は、4xx の action の後は既定で読み直さないため
+ */
+export function isGoneActionResult(actionResult: unknown): boolean {
+  if (actionResult === null || typeof actionResult !== "object") return false;
+  const { ok, error } = actionResult as { ok?: unknown; error?: unknown };
+  return ok === false && error === "not_found";
+}
+
 const LOCAL_BASE = "http://same-page.invalid";
 
 /**

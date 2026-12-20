@@ -135,7 +135,7 @@ describe("失敗の値の後は読み直さない（F7）", () => {
     { ok: true },
     { failure: "validation", values: { name: "", isPublic: false, description: "" }, reasons: ["blank"] },
     { ok: false, error: "conflict" },
-    { ok: false, error: "not_found" },
+    // { ok: false, error: "not_found" } は、F14 から旅程表一覧と詳細では読み直す（下の「「すでに無い」の後は読み直す」）
   ] as const;
   // 送信の形（作成・編集・削除・店を外す）
   const SUBMISSIONS = [
@@ -168,5 +168,31 @@ describe("失敗の値の後は読み直さない（F7）", () => {
         expect(shouldRevalidate(args({ current, next: current, ...rest, actionResult, defaultShouldRevalidate: false })), current).toBe(false);
       }
     });
+  });
+});
+
+// 画面を移らない削除で「すでに無い」（404 の { ok: false, error: "not_found" }）のときは、詳細と旅程表一覧を読み直す（F14。specs/014-in-page-actions の research.md R-04）。
+// React Router は 4xx の action の後は既定で読み直さない（defaultShouldRevalidate が偽）ので、ほかの画面で消えたものを画面から外すため
+describe("「すでに無い」の後は読み直す（F14）", () => {
+  it.each([
+    ["詳細（plan.tsx。店を外す）", planShouldRevalidate, "/izakaya_plans/5?locale=ja"],
+    ["旅程表一覧（plans.tsx。旅程表の削除）", plansShouldRevalidate, "/plans/3?locale=ja"],
+  ] as const)("%s: defaultShouldRevalidate が偽でも true", (_name, shouldRevalidate, formAction) => {
+    expect(
+      shouldRevalidate(args({ formAction, formMethod: "DELETE", actionResult: { ok: false, error: "not_found" }, defaultShouldRevalidate: false })),
+    ).toBe(true);
+  });
+
+  it("並べ替えの 404（{ ok: false, error: not_found }）は、今のまま詳細を読み直さない", () => {
+    expect(
+      planShouldRevalidate(
+        args({ formAction: "/izakaya_plans/5/reorder?locale=ja", formMethod: "PATCH", actionResult: { ok: false, error: "not_found" }, defaultShouldRevalidate: false }),
+      ),
+    ).toBe(false);
+  });
+
+  it("ほかの失敗の値・成功は今のまま", () => {
+    expect(planShouldRevalidate(args({ formAction: "/izakaya_plans/5?locale=ja", formMethod: "DELETE", actionResult: { ok: true }, defaultShouldRevalidate: false }))).toBe(false);
+    expect(plansShouldRevalidate(args({ formAction: "/plans/3?locale=ja", formMethod: "DELETE", actionResult: { ok: false, error: "network" }, defaultShouldRevalidate: true }))).toBe(false);
   });
 });
