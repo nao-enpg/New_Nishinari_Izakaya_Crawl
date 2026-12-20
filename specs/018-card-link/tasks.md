@@ -16,12 +16,18 @@ description: "Task list for F18 カード全体を押して詳細へ"
 > **始める条件（憲法の関門1）**
 >
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）。結果は下の「analyze」。
-> - 待ち: plan の選択 S-01・S-02 と C-038 を Nao が承認する。
-> - 待ち: `checklists/review.md` の印を Nao が付ける。
+> - 済み: plan の選択 S-01（A に加えて、居酒屋のカードに「詳細」のボタン。R-07）・S-02（A）と C-038 は承認（2026-12-20 Nao「推しに加え、…そこに　詳細　ボタンを追加して明確な動線も置いておく」「2はok」）。
+> - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
+> - 関門1を通った（2026-12-20）。
+>
+> **実装の後（2026-12-20）**
+>
+> - 手元（Node 26）で `pnpm typecheck`・`pnpm test`（3408 件と scripts の 693 件）・`pnpm check:forbidden` が通った。Chromium が無いので E2E と撮影は CI で1回だけ流す。
+> - T010: STATUS.md は main への取り込みの後に「完了」にする（F17 と同じ）。
 >
 > **共通の決まり**
 >
-> - 依存を足さない・外さない。マイグレーションを足さない。辞書の文言を足さない。必要が出たら止めて報告する。
+> - 依存を足さない・外さない。マイグレーションを足さない。辞書の文言は「詳細」（`izakayas.index.details`）だけ足す。必要が出たら止めて報告する。
 > - push の前に、`pnpm typecheck`・`pnpm test`・`pnpm check:forbidden` を流す。E2E は Chromium のある環境でだけ流し、無ければ GitHub Actions の CI に任せる（CI は PR を見せる前に1回だけ。2026-12-20 Nao「ci減らして」）。
 > - `place-photo.tsx`・`app/lib/google/`・`plan-item-list.tsx` の並べ替えの処理は変えない。
 > - テストと撮影は合成データだけ。本文とコメントは日本語で、「表」と言わず「テーブル」と言う。
@@ -31,26 +37,26 @@ description: "Task list for F18 カード全体を押して詳細へ"
 
 ## Phase 1: Foundational（判断とフック）
 
-- [ ] T001 [P] 単体テスト `test/card-link.test.ts` を書く（research.md の R-06 の単体テスト。`shouldFollowCardClick` の R-02 の 1〜6 と、移る場合）。実装の前に、モジュールが無いので失敗することを確かめる
-- [ ] T002 `app/lib/card-link.ts` に `shouldFollowCardClick` と、並びの要素の型を作る（R-02）。T001 を通す
-- [ ] T003 `app/components/card-link.ts` に `useCardLink({ dragging? })` を作る（R-01・R-03）。`linkRef`・カードに付ける `onClick`・`onPointerDown` と、押せるか（`enabled`）を返す。`composedPath()` の押した所から `<article>`（`currentTarget`）の手前までを並びにし、文字の選択を見て判断に渡し、true ならリンクの `click()` を呼ぶ
+- [X] T001 [P] 単体テスト `test/card-link.test.ts` を書く（research.md の R-06 の単体テスト。`shouldFollowCardClick` の R-02 の 1〜6 と、移る場合）。実装の前に、モジュールが無いので失敗することを確かめる
+- [X] T002 `app/lib/card-link.ts` に `shouldFollowCardClick` と、並びの要素の型を作る（R-02）。T001 を通す
+- [X] T003 `app/components/card-link.ts` に `useCardLink({ dragging? })` を作る（R-01・R-03）。`linkRef`・カードに付ける `onClick`・`onPointerDown` と、押せるか（`enabled`）を返す。`composedPath()` の押した所から `<article>`（`currentTarget`）の手前までを並びにし、文字の選択を見て判断に渡し、true ならリンクの `click()` を呼ぶ
 
 **Checkpoint**: `pnpm typecheck`・`pnpm test` が通る
 
 ## Phase 2: User Story 1〜4（3つのカード） 🎯 MVP
 
-- [ ] T004 [US1][US2][US3][US4] E2E `e2e/card-link.spec.ts` を書く（R-06 の E2E）。実装の前に、移る確かめが失敗することを確かめる（手元に Chromium があれば。無ければ型チェックまで）
-- [ ] T005 [US1] `app/components/izakaya-card.tsx`: フックを使い、店名のリンクへ回す。`<article>` に `onClick`・`onPointerDown` と `cursor-pointer hover:border-primary` を足す（R-04・R-05）。冒頭の説明に F18 の行を足す
-- [ ] T006 [US2] `app/components/plan-card.tsx`: 同じく「見る」へ回す
-- [ ] T007 [US3] `app/components/plan-item-card.tsx`: 載せている店だけ、店名のリンクへ回す。`dragging` をフックに渡す。ドラッグできるカードは `cursor-grab` のまま `hover:border-primary` だけ足す
-- [ ] T008 [P] `docs/design.md` の 5 のカードの行に、押せるカードの指したときの見た目（R-04）と F18 を足す。変更の記録に1行
+- [X] T004 [US1][US2][US3][US4] E2E `e2e/card-link.spec.ts` を書く（R-06 の E2E）。実装の前に、移る確かめが失敗することを確かめる（手元に Chromium があれば。無ければ型チェックまで）
+- [X] T005 [US1] `app/components/izakaya-card.tsx`: フックを使い、店名のリンクへ回す。タグの下の行に「詳細」のボタンと差し込み口を並べる（R-07）。辞書 `app/i18n/ja.ts`・`en.ts` に `izakayas.index.details` を足す。`app/routes/izakayas.tsx` の差し込み口の入れ物を外す。`<article>` に `onClick`・`onPointerDown` と `cursor-pointer hover:border-primary` を足す（R-04・R-05）。冒頭の説明に F18 の行を足す
+- [X] T006 [US2] `app/components/plan-card.tsx`: 同じく「見る」へ回す
+- [X] T007 [US3] `app/components/plan-item-card.tsx`: 載せている店だけ、店名のリンクへ回す。`dragging` をフックに渡す。ドラッグできるカードは `cursor-grab` のまま `hover:border-primary` だけ足す
+- [X] T008 [P] `docs/design.md` の 5 のカードの行に、押せるカードの指したときの見た目（R-04）と F18 を足す。変更の記録に1行
 
 **Checkpoint**: `pnpm typecheck`・`pnpm test`・`pnpm check:forbidden` が通る。E2E は CI で
 
 ## Phase 3: Polish
 
-- [ ] T009 撮影 `e2e/screenshots.spec.ts` に `@f18`（パソコンの幅・ja、居酒屋一覧と旅程表一覧の1枚目のカードを指した状態。2枚）。冒頭の撮り方の説明と F1 の除外に `@f18` を足す
-- [ ] T010 `docs/deviations.md` の C-038 の状態を関門1の答えで直し、ROADMAP の F18 の状態を直す。STATUS.md の該当の行があれば直す
+- [X] T009 撮影 `e2e/screenshots.spec.ts` に `@f18`（パソコンの幅・ja、居酒屋一覧と旅程表一覧の1枚目のカードを指した状態。2枚）。冒頭の撮り方の説明と F1 の除外に `@f18` を足す
+- [X] T010 `docs/deviations.md` の C-038 の状態を関門1の答えで直し、ROADMAP の F18 の状態を直す。STATUS.md の該当の行があれば直す
 - [ ] T011（CI）PR を見せる前に、CI（E2E 込み）と撮影 @f18 を1回だけ流す
 - [ ] T012 converge: spec・plan・tasks と今のコードを照らす
 

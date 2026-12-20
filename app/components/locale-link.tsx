@@ -1,6 +1,6 @@
 // 言語を保つリンク（specs/001-foundation/research.md R-05、contracts/locale.md、D-008）。
 // サイト内のリンクは、いつも ?locale=<表示中の言語> を付ける（日本語でも付ける。現行の default_url_options と同じ）。
-import { useContext, useEffect, useState, type MouseEvent } from "react";
+import { useContext, useEffect, useState, type MouseEvent, type Ref } from "react";
 import { Link, UNSAFE_DataRouterDataContext, useLocation, type LinkProps } from "react-router";
 
 import { useLocale, useT, withLocale } from "~/i18n";
@@ -9,6 +9,8 @@ import { searchToWriteSeed } from "~/lib/izakaya-search";
 type LocaleLinkProps = Omit<LinkProps, "to"> & {
   /** サイト内のパス（クエリと # を含めてよい）。?locale= はこの部品が付ける */
   to: string;
+  /** <a> への ref（F18 のカード全体の押しが、このリンクの click() を呼ぶため。specs/018-card-link の research.md R-05） */
+  ref?: Ref<HTMLAnchorElement>;
 };
 
 export function LocaleLink({ to, ...props }: LocaleLinkProps) {

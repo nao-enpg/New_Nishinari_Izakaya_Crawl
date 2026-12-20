@@ -111,6 +111,7 @@ export const en = {
       search_nearby: "Show 10 Nearby from Current Location",
       select_plan: "Select Itinerary",
       add_izakaya: "Add",
+      details: "Details",
       show_more: "Show next 10",
       show_remaining: "Show remaining {n}",
       shown_count: "Showing {shown} of {total}",
