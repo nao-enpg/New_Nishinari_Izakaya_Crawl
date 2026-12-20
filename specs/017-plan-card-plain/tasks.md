@@ -17,7 +17,7 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 >
 > - 済み: plan・research・tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 4・低 5）を受けて全部を反映した（research.md の最後）。
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（FR-004〈見た目は今のまま〉を確かめるのは撮影と既にある E2E〈`contrast.spec.ts`・`dark-theme.spec.ts`〉だけで、新しいテストは無い。見た目の class を変えないので見送る）。FR-001〜FR-006・SC-001〜SC-004 は、どれもタスクに対応がある。
-> - 済み: plan の選択 S-01・S-02 と C-033 の細部は、どれも推しどおりで承認（2026-12-20 Nao「推しどおりでOK」）。
+> - 済み: plan の選択 S-01・S-02 と C-034 の細部は、どれも推しどおりで承認（2026-12-20 Nao「推しどおりでOK」）。
 > - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
 > - 関門1を通った（2026-12-20）。
 >
@@ -59,7 +59,7 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 ### 実装
 
-- [X] T005 [US1] `app/components/plan-item-card.tsx`（R-01、S-01 の A）: `PlacePhoto` の入れ物と `maps` の受け取りを外し、`item` の型から `placeId` を外す。冒頭の説明から写真の行を消し、F17 の行を足す（店名 → 印 → ボタンの行。C-033）。
+- [X] T005 [US1] `app/components/plan-item-card.tsx`（R-01、S-01 の A）: `PlacePhoto` の入れ物と `maps` の受け取りを外し、`item` の型から `placeId` を外す。冒頭の説明から写真の行を消し、F17 の行を足す（店名 → 印 → ボタンの行。C-034）。
 - [X] T006 [US1] `app/components/plan-item-list.tsx`（R-02）: `PlanItemListProps`・`SortablePlanItems` から `maps` を、`PlanItemListItem` から `placeId` を外す。`startsOnInteractive` の説明の文を直す（動きは変えない）。
 - [X] T007 [US1] `app/routes/plan.tsx`（R-03、S-02 の A）: loader は `getMapsConfig()` を呼ばず、`maps` を返さず、`items` を `id`・`izakayaId`・`name`・`listed` だけにして返す。部品は `maps` を渡さない。冒頭の説明を直す。
 

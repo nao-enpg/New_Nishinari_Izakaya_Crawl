@@ -6,7 +6,7 @@
 
 ## Summary
 
-旅程表の詳細（`/plans/:id`）の店のカードから、Google の写真の部品（`PlacePhoto`）を外し、店名の見出しとボタンだけのカードにする。詳細の loader は Maps の設定と店の place_id を返さなくなり、詳細では Maps を読み込まない（C-033。2026-12-20 Nao 承認）。カードの見た目・文言・並べ替え・削除は F5・F7・F9 のまま。
+旅程表の詳細（`/plans/:id`）の店のカードから、Google の写真の部品（`PlacePhoto`）を外し、店名の見出しとボタンだけのカードにする。詳細の loader は Maps の設定と店の place_id を返さなくなり、詳細では Maps を読み込まない（C-034。2026-12-20 Nao 承認）。カードの見た目・文言・並べ替え・削除は F5・F7・F9 のまま。
 
 作り方の要点（詳細は [research.md](research.md)）:
 
@@ -38,7 +38,7 @@
 
 | 原則 | 照らした結果 |
 | --- | --- |
-| I. Legacy Parity | 写真を出さない違いを差分台帳 C-033 に書いた（承認）。対応表は spec の Legacy Coverage |
+| I. Legacy Parity | 写真を出さない違いを差分台帳 C-034 に書いた（承認）。対応表は spec の Legacy Coverage |
 | II. Data Integrity on D1 | 書き込み・文・マイグレーションの変更なし |
 | III. Security & Privacy | ブラウザに渡す値が減る（Maps のブラウザ用キーと place_id を渡さない）。持ち主の確かめ・ログは変えない |
 | IV. Google の規約 | 旅程表の詳細では Places の情報も写真も出さないので、帰属の表示も要らない。有料の SKU の呼び出しは減る（増やさない） |
