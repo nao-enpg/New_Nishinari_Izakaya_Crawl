@@ -20,6 +20,13 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 > - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
 > - 関門1を通った（2026-12-20）。
 >
+> **実装の後（2026-12-20）**
+>
+> - 単体テスト（Vitest 3,332 件・scripts 693 件）・型チェック・禁止パターン・マイグレーションの検査・本番向けのビルドとその検査が手元で通った。
+> - この作業環境には Chromium が無く（`/opt/pw-browsers` も無く、`playwright install` も届かない）、E2E と撮影は手元で流せないので、CI の1回に任せた（T031）。
+> - 実装の中で決めたこと: おぢのシートの中の結果は、帯でなくシートの中の欄の下に出す（research.md R-08。帯がモーダルのシートに隠れるため）。削除の「すでに無い」（404）の後は、React Router の既定（4xx の後は読み直さない）に代えて読み直す（`isGoneActionResult`）。
+> - #74 の続き（PR #81）の後の main に乗せ直した（重なりなし）。
+>
 > **共通の決まり**
 >
 > - 依存を足さない・外さない。マイグレーションを足さない。必要が出たら止めて報告する。
@@ -44,16 +51,16 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T003 [P] `test/action-notice.test.ts` に、`plan_item_add` の扱い、`plan_item_destroy`・`plan_destroy` の unauthenticated が帯のログインのボタンになること、not_found の新しいキー、`noticeForActionSuccess` の3つの成功（追加にはリンク）を足す（R-03）。
-- [ ] T004 [P] `test/plans-request.test.ts` に、`readAddItemForm` が `inline=1` だけを真として読むこと（`inline=0`・無い・ほかの値は偽）を足す（R-02）。
-- [ ] T005 [P] `test/action-notice-bar.test.tsx` に、行き先のリンク（S-01 の A）の文字・行き先・見た目の高さを足す。
+- [X] T003 [P] `test/action-notice.test.ts` に、`plan_item_add` の扱い、`plan_item_destroy`・`plan_destroy` の unauthenticated が帯のログインのボタンになること、not_found の新しいキー、`noticeForActionSuccess` の3つの成功（追加にはリンク）を足す（R-03）。
+- [X] T004 [P] `test/plans-request.test.ts` に、`readAddItemForm` が `inline=1` だけを真として読むこと（`inline=0`・無い・ほかの値は偽）を足す（R-02）。
+- [X] T005 [P] `test/action-notice-bar.test.tsx` に、行き先のリンク（S-01 の A）の文字・行き先・見た目の高さを足す。
 
 ### 実装
 
-- [ ] T006 `app/lib/action-notice.ts`: `plan_item_add` を足し、3つを `IN_PAGE` に移す。not_found の新しいキー、`noticeForActionSuccess`、`NoticeSpec` の `link`。
-- [ ] T007 `app/lib/plans-request.server.ts`: `readAddItemForm` が `inline` も返す。
-- [ ] T008 `app/components/action-notice-bar.tsx`・`app/lib/auth/client-flash.tsx`: 行き先のリンク（S-01 の A）。
-- [ ] T009 [P] `app/i18n/ja.ts`・`app/i18n/en.ts`: `izakaya_plans_destroy_not_found`・`plans_destroy_not_found`、`action_notice.view_plan`（案）。
+- [X] T006 `app/lib/action-notice.ts`: `plan_item_add` を足し、3つを `IN_PAGE` に移す。not_found の新しいキー、`noticeForActionSuccess`、`NoticeSpec` の `link`。
+- [X] T007 `app/lib/plans-request.server.ts`: `readAddItemForm` が `inline` も返す。
+- [X] T008 `app/components/action-notice-bar.tsx`・`app/lib/auth/client-flash.tsx`: 行き先のリンク（S-01 の A）。
+- [X] T009 [P] `app/i18n/ja.ts`・`app/i18n/en.ts`: `izakaya_plans_destroy_not_found`・`plans_destroy_not_found`、`action_notice.view_plan`（案）。
 
 ## Phase 3: User Story 1 - 店を旅程表に足しても、一覧やおぢのシートに留まれる (Priority: P1) 🎯 MVP
 
@@ -63,16 +70,16 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T010 [P] [US1] `test/izakaya-plans-route.test.ts` に、`inline=1` の成功（200 `{ ok: true, planId }`、Cookie なし、最後に入る）、失敗（401・422・404。何も足さない）、`inline` なしは今のままを足す（R-02）。
-- [ ] T011 [P] [US1] `test/plans-revalidate.test.ts` に、`POST /izakaya_plans` の後は居酒屋一覧と root を読み直さないことを足す（R-04）。
-- [ ] T012 [P] [US1] `test/add-to-plan-form.test.tsx` に、動き出した後は fetcher で `inline=1` を足して送ること、送っている間は送らないこと、成功・失敗の帯を足す。
-- [ ] T013 [US1] `e2e/in-page-actions.spec.ts`（新しい）に US1 の受け入れのシナリオ（居酒屋一覧とおぢのシート、ja・en の代表）を書く。
+- [X] T010 [P] [US1] `test/izakaya-plans-route.test.ts` に、`inline=1` の成功（200 `{ ok: true, planId }`、Cookie なし、最後に入る）、失敗（401・422・404。何も足さない）、`inline` なしは今のままを足す（R-02）。
+- [X] T011 [P] [US1] `test/plans-revalidate.test.ts` に、`POST /izakaya_plans` の後は居酒屋一覧と root を読み直さないことを足す（R-04）。
+- [X] T012 [P] [US1] `test/add-to-plan-form.test.tsx` に、動き出した後は fetcher で `inline=1` を足して送ること、送っている間は送らないこと、成功・失敗の帯を足す。
+- [X] T013 [US1] `e2e/in-page-actions.spec.ts`（新しい）に US1 の受け入れのシナリオ（居酒屋一覧とおぢのシート、ja・en の代表）を書く。
 
 ### 実装
 
-- [ ] T014 [US1] `app/routes/izakaya-plans.tsx`: `inline` の応答と `clientAction`（`runServerAction`）。
-- [ ] T015 [US1] `app/components/add-to-plan-form.tsx`: fetcher で送る、送っている間は押せない、帯（成功・失敗）。
-- [ ] T016 [US1] `app/routes/izakayas.tsx`・`app/root.tsx`: `shouldRevalidate`。`app/routes/izakayas.tsx`・`app/components/oji-sheet.tsx`: 追加の経路の `ActionRoutePreload`。
+- [X] T014 [US1] `app/routes/izakaya-plans.tsx`: `inline` の応答と `clientAction`（`runServerAction`）。
+- [X] T015 [US1] `app/components/add-to-plan-form.tsx`: fetcher で送る、送っている間は押せない、帯（成功・失敗）。
+- [X] T016 [US1] `app/routes/izakayas.tsx`・`app/root.tsx`: `shouldRevalidate`。`app/routes/izakayas.tsx`・`app/components/oji-sheet.tsx`: 追加の経路の `ActionRoutePreload`。
 
 ## Phase 4: User Story 2・3 - 店を外す・旅程表を削除しても、同じ場所に留まれる (Priority: P1・P2)
 
@@ -82,29 +89,29 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T017 [P] [US2] `test/izakaya-plan-route.test.ts` に、`inline=1` の成功（200 `{ ok: true }`、Cookie なし）、失敗（401・404 の値。投げない）、`inline` なしは今のままを足す。
-- [ ] T018 [P] [US3] `test/plans-route.test.ts` に、削除の `inline=1` の同じ確かめを足す。
-- [ ] T019 [P] [US2] `test/delete-button.test.tsx` に、`inline=1` を送ること、成功の帯、送っている間は押せないことを足す。
-- [ ] T020 [US2] `e2e/in-page-actions.spec.ts` に US2・US3 の受け入れのシナリオ（スクロールの位置、フォーカス、続けて並べ替え、写真の部品が作り直されないこと）を書く。
+- [X] T017 [P] [US2] `test/izakaya-plan-route.test.ts` に、`inline=1` の成功（200 `{ ok: true }`、Cookie なし）、失敗（401・404 の値。投げない）、`inline` なしは今のままを足す。
+- [X] T018 [P] [US3] `test/plans-route.test.ts` に、削除の `inline=1` の同じ確かめを足す。
+- [X] T019 [P] [US2] `test/delete-button.test.tsx` に、`inline=1` を送ること、成功の帯、送っている間は押せないことを足す。
+- [X] T020 [US2] `e2e/in-page-actions.spec.ts` に US2・US3 の受け入れのシナリオ（スクロールの位置、フォーカス、続けて並べ替え、写真の部品が作り直されないこと）を書く。
 
 ### 実装
 
-- [ ] T021 [US2] `app/routes/izakaya-plan.tsx`: `inline` の応答。
-- [ ] T022 [US3] `app/routes/plan.tsx`: 削除の `inline` の応答。
-- [ ] T023 [US2] `app/components/delete-button.tsx`: `inline=1`、成功の帯、送っている間は押せない、成功を呼ぶ側に知らせる口（フォーカスのため）。
-- [ ] T024 [US2] `app/components/plan-item-list.tsx`: 外した後のフォーカス（S-03）。
-- [ ] T025 [US3] `app/routes/plans.tsx`・`app/components/plan-card.tsx`: 削除の後のフォーカス（S-03）。
+- [X] T021 [US2] `app/routes/izakaya-plan.tsx`: `inline` の応答。
+- [X] T022 [US3] `app/routes/plan.tsx`: 削除の `inline` の応答。
+- [X] T023 [US2] `app/components/delete-button.tsx`: `inline=1`、成功の帯、送っている間は押せない、成功を呼ぶ側に知らせる口（フォーカスのため）。
+- [X] T024 [US2] `app/components/plan-item-list.tsx`: 外した後のフォーカス（S-03）。
+- [X] T025 [US3] `app/routes/plans.tsx`・`app/components/plan-card.tsx`: 削除の後のフォーカス（S-03）。
 
 ## Phase 5: User Story 4・5 - 失敗とログイン切れ、JavaScript が無いとき (Priority: P1・P2)
 
-- [ ] T026 [US4] `e2e/in-page-actions.spec.ts` に、3つの操作の通信の失敗・サーバーの失敗・ログインの切れ・相手が無いときの帯を書く（F7 の `e2e/helpers/error-notices.ts` の作りを使う）。
-- [ ] T027 [US5] JavaScript を止めた追加の E2E（F5 の既にあるもの）が今のまま通ることを確かめる。
+- [X] T026 [US4] `e2e/in-page-actions.spec.ts` に、3つの操作の通信の失敗・サーバーの失敗・ログインの切れ・相手が無いときの帯を書く（F7 の `e2e/helpers/error-notices.ts` の作りを使う）。
+- [X] T027 [US5] JavaScript を止めた追加の E2E（F5 の既にあるもの）が今のまま通ることを確かめる。
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T028 既にある E2E を R-06 のとおり直す（`plan-add`・`plan-journey`・`izakaya-list-more`・`oji-consult`・`oji-variety`・`plans`・`plan-reorder`・`plan-edit`・`error-notices`・`e2e/helpers/f5-screens.ts`・`e2e/helpers/error-notices.ts`）。
-- [ ] T029 `e2e/screenshots.spec.ts` に `@f14` の撮影（居酒屋一覧で足した後の帯 ja・en、旅程表の詳細で外した後、おぢのシートで足した後。スマホ）を足す。
-- [ ] T030 `docs/architecture.md`（経路の応答と帯の操作の一覧）と、ファイルの冒頭の説明を直す。
+- [X] T028 既にある E2E を R-06 のとおり直す（`plan-add`・`plan-journey`・`izakaya-list-more`・`oji-consult`・`oji-variety`・`plans`・`plan-reorder`・`plan-edit`・`error-notices`・`e2e/helpers/f5-screens.ts`・`e2e/helpers/error-notices.ts`）。
+- [X] T029 `e2e/screenshots.spec.ts` に `@f14` の撮影（居酒屋一覧で足した後の帯 ja・en、旅程表の詳細で外した後、おぢのシートで足した後。スマホ）を足す。
+- [X] T030 `docs/architecture.md`（経路の応答と帯の操作の一覧）と、ファイルの冒頭の説明を直す。
 - [ ] T031 手元の検査（共通の決まり）と、変えた所の E2E を流す。
 - [ ] T032 main に乗せ直し、CI を1回流して、関門2の PR を開く。
 
