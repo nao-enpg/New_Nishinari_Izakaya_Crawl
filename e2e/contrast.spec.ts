@@ -108,7 +108,7 @@ const F5_SCREENS: readonly { name: string; state: F5State }[] = [
   { name: "詳細（他人の公開中の旅程表）", state: "plan-show-other" },
   { name: "詳細（載せていない店の印）", state: "plan-show-unlisted" },
   { name: "詳細（並べ替えの保存の失敗の知らせ）", state: "plan-reorder-failed" },
-  { name: "居酒屋一覧のプルダウンと「追加」", state: "izakayas-select" },
+  { name: "居酒屋の詳細の「旅程表に追加」（F15）", state: "izakayas-select" },
 ];
 
 function defineF5Tests(colorScheme: ColorScheme, locale: Locale): void {

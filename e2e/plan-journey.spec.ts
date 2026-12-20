@@ -135,8 +135,8 @@ for (const locale of LOCALES) {
     await expect(page.getByTestId("plan-public")).toHaveText(`${t.publicLabel}: ${t.publicFalse}`);
     await expect(main(page).getByRole("link", { name: t.xShare, exact: true })).toHaveCount(0);
 
-    // 詳細の「居酒屋を追加」→ 居酒屋一覧。上のプルダウンで旅程表を選び、カードの「追加」を3回続けて押す。
-    // F14（specs/014-in-page-actions の US1）: 画面は移らず、帯に知らせと「旅程表を見る」が出る。最後に帯の「旅程表を見る」で詳細へ戻る
+    // 詳細の「居酒屋を追加」→ 居酒屋一覧 → 店のカードの店名から店の詳細へ。詳細の「旅程表に追加」で「追加」を押す（旅程表が1つなので選んである）。
+    // F15（specs/015-detail-add-to-plan の US1）: 画面は移らず、帯に知らせと「旅程表を見る」が出る。一覧へ戻って次の店も足す。最後に帯の「旅程表を見る」で詳細へ戻る
     const planUrl = page.url();
     await waitForHydration(page);
     await main(page).getByRole("link", { name: t.addIzakaya, exact: true }).click();
@@ -144,17 +144,24 @@ for (const locale of LOCALES) {
     await expect(page).toHaveURL((url) => url.pathname === "/izakayas" && searchWithoutRandom(url.search) === `?locale=${locale}`);
     await waitForHydration(page);
     await waitForSeedWritten(page);
-    const listUrl = page.url();
-    await main(page).getByRole("combobox", { name: t.selectPlan, exact: true }).selectOption({ label: planName });
+    // 一覧には旅程表を選ぶ欄が無い（F15）
+    await expect(main(page).getByRole("combobox", { name: t.selectPlan, exact: true })).toHaveCount(0);
     for (const shop of [A, B, C]) {
+      await main(page).getByRole("article", { name: shop, exact: true }).getByRole("link", { name: shop, exact: true }).click();
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(shop);
+      await waitForHydration(page);
+      const detailUrl = page.url();
+      await expect(main(page).getByRole("combobox", { name: t.selectPlan, exact: true })).toHaveValue(new RegExp(`^${new URL(planUrl).pathname.split("/").at(-1)}$`));
       const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
-      await main(page)
-        .getByRole("article", { name: shop, exact: true })
-        .getByRole("button", { name: `${t.add} ${shop}`, exact: true })
-        .click();
+      await main(page).getByRole("button", { name: t.add, exact: true }).click();
       await posted;
       await expect(page.getByTestId("action-notice")).toContainText(t.added);
-      expect(page.url()).toBe(listUrl);
+      expect(page.url()).toBe(detailUrl);
+      if (shop !== C) {
+        await page.goBack();
+        await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+        await waitForHydration(page);
+      }
     }
     await page.getByTestId("action-notice").getByRole("link", { name: t.viewPlan, exact: true }).click();
     await expect(page).toHaveURL(planUrl);

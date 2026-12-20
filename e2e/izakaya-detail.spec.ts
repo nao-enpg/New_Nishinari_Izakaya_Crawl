@@ -2,7 +2,7 @@
 // contracts/google.md の「写真の部品」「E2E の差し替え」、research.md R-08・S-09、tasks.md T035）。
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts。window.__e2eGoogle に記録する）だけを使う
 // - 店名・タグ名・紹介文・place_id は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET と SYNTHETIC_SEED_EXTRAS から読む（このファイルに値を書かない）
-// - ログインはしない（詳細にお気に入りと旅程表への追加は無い）。合成のユーザー1のお気に入りは変えない
+// - ログインはしない（未ログインの詳細には、お気に入りも旅程表への追加も無い。ログイン中の「旅程表に追加」は F15 の e2e/plan-add.spec.ts）。合成のユーザー1のお気に入りは変えない
 // - リンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ
 // - F9（specs/009-design-refresh の FR-012・FR-014、contracts/screens.md の 5、tasks.md T020）: 順（店名とタグ → 写真の部品 → 3つのリンク〈1行ずつ〉→ 紹介文）と、
 //   写真の部品の枠の幅（250〜400px。390px と 1280px の幅）、部品を包むリンクや上に重なる要素が無いこと
@@ -194,7 +194,7 @@ test.describe("詳細の中身（日本語）", () => {
     expect(yt.searchParams.get("search_query")).toBe(`西成 ${shopOf(id).name}`);
   });
 
-  test("お気に入りと旅程表への追加は無い（ボタン・フォーム・ハートが無い）", async ({ page }) => {
+  test("未ログインでは、お気に入りと旅程表への追加は無い（ボタン・フォーム・ハートが無い。F15 の S-02 の B）", async ({ page }) => {
     await openDetail(page, WITH_DESCRIPTION_ID);
     const main = page.getByRole("main");
     await expect(main.getByRole("button")).toHaveCount(0);

@@ -9,7 +9,7 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { addShopByRequest, createPlan, induceFailure, loginAs, main, waitForActionRoute } from "./helpers/error-notices";
-import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
+import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 const TEXTS: Record<Locale, { del: string; position: (n: number) => string; removed: string; destroyed: string; itemGone: string; planGone: string; selectPlan: string; add: string; added: string; addFailed: string }> = {
@@ -202,22 +202,21 @@ test.describe("旅程表の削除（US3）", () => {
   });
 });
 
-// ---- US4: 追加の失敗とログイン切れ（居酒屋一覧） ---------------------------------------------------------
+// ---- US4: 追加の失敗とログイン切れ（F15 で居酒屋の詳細へ移した。specs/015-detail-add-to-plan の US4） -----------------
 
 test.describe("追加の失敗とログイン切れ（US4）", () => {
-  /** 新しい人で旅程表を1つ作り、居酒屋一覧を開いて旅程表を選ぶ。最初のカードの店の番号を返す */
+  /** 新しい人で旅程表を1つ作り、店の詳細を開いて旅程表を選ぶ（1つなので選んである。S-03 の A）。店の番号を返す */
   async function openListWithPlan(page: Page, locale: Locale, googleSub: string): Promise<{ planId: number; shop: number }> {
     await loginAs(page, locale, googleSub);
     const planId = await createPlan(page, locale, "合成の失敗の旅程表");
-    await open(page, "/izakayas", { locale });
+    const shop = LISTED_IDS_SEEDED[0]!;
+    await open(page, `/izakayas/${shop}`, { locale });
     await waitForHydration(page);
-    await waitForSeedWritten(page);
     await waitForActionRoute(page, "routes/izakaya-plans");
     await main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true }).selectOption({ label: "合成の失敗の旅程表" });
-    return { planId, shop: LISTED_IDS_SEEDED[0]! };
+    return { planId, shop };
   }
-  const addOf = (page: Page, locale: Locale, shop: number) =>
-    main(page).getByRole("article", { name: nameOf(shop), exact: true }).getByRole("button", { name: `${TEXTS[locale].add} ${nameOf(shop)}`, exact: true });
+  const addOf = (page: Page, locale: Locale, _shop: number) => main(page).getByRole("button", { name: TEXTS[locale].add, exact: true });
 
   for (const failure of ["network", "server"] as const) {
     test(`${failure}: 足すのに失敗すると、画面を移らず、帯に理由（赤）。何も足されない。戻して押し直すと足せる`, async ({ page }, testInfo) => {
@@ -237,7 +236,7 @@ test.describe("追加の失敗とログイン切れ（US4）", () => {
   }
 
   for (const locale of ["ja", "en"] as const) {
-    test(`${locale}: ログインが切れていると、画面を移らず、帯に理由とログインのリンク（戻り先は今の一覧）`, async ({ page }, testInfo) => {
+    test(`${locale}: ログインが切れていると、画面を移らず、帯に理由とログインのリンク（戻り先は今の詳細）`, async ({ page }, testInfo) => {
       const n = ACTION_NOTICE_TEXTS[locale];
       const { shop } = await openListWithPlan(page, locale, uniqueGoogleSub(testInfo));
       const url = new URL(page.url());
