@@ -112,8 +112,8 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 - [X] T028 既にある E2E を R-06 のとおり直す（`plan-add`・`plan-journey`・`izakaya-list-more`・`oji-consult`・`oji-variety`・`plans`・`plan-reorder`・`plan-edit`・`error-notices`・`e2e/helpers/f5-screens.ts`・`e2e/helpers/error-notices.ts`）。
 - [X] T029 `e2e/screenshots.spec.ts` に `@f14` の撮影（居酒屋一覧で足した後の帯 ja・en、旅程表の詳細で外した後、おぢのシートで足した後。スマホ）を足す。
 - [X] T030 `docs/architecture.md`（経路の応答と帯の操作の一覧）と、ファイルの冒頭の説明を直す。
-- [ ] T031 手元の検査（共通の決まり）と、変えた所の E2E を流す。
-- [ ] T032 main に乗せ直し、CI を1回流して、関門2の PR を開く。
+- [X] T031 手元の検査（共通の決まり）と、変えた所の E2E を流す。
+- [X] T032 main に乗せ直し、CI を流して、関門2の PR を開く（PR #82。関門2は 2026-12-20 Nao「ok」。ROADMAP の F14 と STATUS は、マージの直前に docs だけのコミットで「完了」にした）。
 
 ## Dependencies & Execution Order
 
