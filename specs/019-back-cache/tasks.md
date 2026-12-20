@@ -1,0 +1,64 @@
+---
+
+description: "Task list for F19 戻ったときに呼び直さない"
+---
+
+# Tasks: 戻ったときに呼び直さない（F19）
+
+**Input**: Design documents from `specs/019-back-cache/`
+
+**Prerequisites**: plan.md, spec.md, research.md（S-01・S-02、R-01〜R-07）, quickstart.md
+
+**Tests**: 憲法 VI と spec の FR-010 がテストを求めている。単体テストと E2E を実装の前に書き、失敗することを確かめてから実装する。
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+> **始める条件（憲法の関門1）**
+>
+> - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（S-01 が B になったら、R-03 の `popstate` の印をやめ、`useRevalidator` と送信の後の読み直しを分ける決まりを足す。T002・T004 を直す）。FR-001〜FR-010・SC-001〜SC-005 は、どれもタスクに対応がある。
+> - 関門1で Nao が S-01・S-02 と C-038 を承認する。
+>
+> **共通の決まり**
+>
+> - 依存を足さない・外さない。マイグレーションを足さない。サーバーの loader と応答のヘッダーは変えない。必要が出たら止めて報告する。
+> - push の前に、`pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm check:forbidden`・`pnpm typecheck`・`pnpm test`・`CLOUDFLARE_ENV=production pnpm build` と `node scripts/check-build-artifacts.ts` を流す。
+> - CI（E2E 込み）は PR を見せる前に1回だけ流す（2026-12-20 Nao「ci減らして」）。撮影は足さない（見た目が変わらない）。
+> - テストは合成データだけ。本文とコメントは日本語で、「表」と言わず「テーブル」と言う。
+> - マージ済みの spec は直さない（flow-forward）。
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+
+## Phase 1: Foundational（持つ・使う・捨てる）
+
+- [ ] T001 単体テスト `test/back-cache.test.ts`（R-07）: 持った1件を、`popstate` の印・履歴の印・URL・経路が合うときだけ返す。印を忘れた後（送信の後の読み直し・`useRevalidator`）・別の URL・別の経路・決めた長さを過ぎた・10件を超えて捨てた ものは返さない。全部捨てた後は返さず、捨てる前に初めて見た値は持ち直さない（世代）。root の判定（送信が無く、来た先が当たるときだけ読み直さない）。先に流して失敗を確かめる
+- [ ] T002 `app/lib/back-cache.ts` を作り、T001 を通す（R-01〜R-04）
+
+## Phase 2: User Story 1 - 一覧に戻るとすぐ出る (Priority: P1) 🎯 MVP
+
+- [ ] T003 [US1] E2E `e2e/back-cache.spec.ts`（スマホの幅・日本語）: 一覧で20件にして下へ送る → 詳細 → 戻る で、`.data` の要求0件・同じ20件の順・スクロールの位置（SC-001・SC-003）。タグで絞った一覧でも0件。下のナビで開き直すと要求が出る（FR-005）。先に流して失敗を確かめる（手元に Chromium が無ければ CI の1回で確かめる）
+- [ ] T004 [US1] `app/root.tsx`: `shouldRevalidate` に当たる戻る・進むの判定、送信で全部捨てる、移動が済んだら `popstate` の印を忘れる（R-03・R-04）
+- [ ] T005 [US1] `app/routes/izakayas.tsx`: `clientLoader` と描いた後に持つ（R-02・R-03）
+
+## Phase 3: User Story 2 - 変えた後に戻ると古い状態が出ない (Priority: P1)
+
+- [ ] T006 [US2] E2E: 一覧 → 詳細でお気に入りを登録 → 戻る でハートが登録済み（SC-004）。一覧でお気に入りを変えてから「次の10件」→ 詳細 → 戻る でも変えた後。旅程表の詳細で店を外す → 店の詳細へ → 戻る で外した店が出ない
+- [ ] T007 [US2] T006 が通らなければ、R-04 の捨てるときを直す
+
+## Phase 4: User Story 3 - 旅程表とマイページ (Priority: P2)
+
+- [ ] T008 [US3] E2E: 旅程表一覧 → 詳細 → 戻る、旅程表の詳細 → 店の詳細 → 戻る、マイページ → お気に入りの店 → 戻る で、`.data` の要求0件（SC-002）
+- [ ] T009 [US3] `app/routes/plans.tsx`・`plan.tsx`・`profile.tsx`: `clientLoader` と描いた後に持つ
+
+## Phase 5: Polish
+
+- [ ] T010 [P] `docs/deviations.md` に C-038 と改訂履歴、`docs/architecture.md` に1行、ROADMAP の F19 の行と節
+- [ ] T011 既にある E2E で、戻った後の読み直しを前提にしているものを調べ、spec の動きに合わせて直す（`goBack` を使う `auth`・`error-notices`・`izakaya-list-more`・`izakaya-list-random`・`nearby`・`oji-return`・`plan-edit`・`plan-journey`・`profile`）
+- [ ] T012 検査を手元で流す（共通の決まり）
+- [ ] T013（CI）PR の前に CI を1回流す。関門2で PR を Nao に見せる。F18（#71）が先に入っていれば main に乗せ直す（文書の重なりだけなら手元の型チェックと単体テストで確かめ、CI は流し直さない）
+- [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
+
+## Dependencies
+
+- T001 → T002 → Phase 2 → Phase 3・Phase 4（並べて書ける）→ Phase 5。
