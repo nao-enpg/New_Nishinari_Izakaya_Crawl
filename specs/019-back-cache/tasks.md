@@ -16,7 +16,8 @@ description: "Task list for F19 戻ったときに呼び直さない"
 > **始める条件（憲法の関門1）**
 >
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（S-01 が B になったら、R-03 の `popstate` の印をやめ、`useRevalidator` と送信の後の読み直しを分ける決まりを足す。T002・T004 を直す）。FR-001〜FR-010・SC-001〜SC-005 は、どれもタスクに対応がある。
-> - 関門1で Nao が S-01・S-02 と C-038 を承認する。
+> - 済み: plan の選択 S-01・S-02 と C-038 は、どれも推しどおりで承認（2026-12-20 Nao「72はおすすめでok」）。
+> - 関門1を通った（2026-12-20）。
 >
 > **共通の決まり**
 >
@@ -32,14 +33,14 @@ description: "Task list for F19 戻ったときに呼び直さない"
 
 ## Phase 1: Foundational（持つ・使う・捨てる）
 
-- [ ] T001 単体テスト `test/back-cache.test.ts`（R-07）: 持った1件を、`popstate` の印・履歴の印・URL・経路が合うときだけ返す。印を忘れた後（送信の後の読み直し・`useRevalidator`）・別の URL・別の経路・決めた長さを過ぎた・10件を超えて捨てた ものは返さない。全部捨てた後は返さず、捨てる前に初めて見た値は持ち直さない（世代）。root の判定（送信が無く、来た先が当たるときだけ読み直さない）。先に流して失敗を確かめる
-- [ ] T002 `app/lib/back-cache.ts` を作り、T001 を通す（R-01〜R-04）
+- [X] T001 単体テスト `test/back-cache.test.ts`（R-07）: 持った1件を、`popstate` の印・履歴の印・URL・経路が合うときだけ返す。印を忘れた後（送信の後の読み直し・`useRevalidator`）・別の URL・別の経路・決めた長さを過ぎた・10件を超えて捨てた ものは返さない。全部捨てた後は返さず、捨てる前に初めて見た値は持ち直さない（世代）。root の判定（送信が無く、来た先が当たるときだけ読み直さない）。先に流して失敗を確かめる
+- [X] T002 `app/lib/back-cache.ts` を作り、T001 を通す（R-01〜R-04）
 
 ## Phase 2: User Story 1 - 一覧に戻るとすぐ出る (Priority: P1) 🎯 MVP
 
 - [ ] T003 [US1] E2E `e2e/back-cache.spec.ts`（スマホの幅・日本語）: 一覧で20件にして下へ送る → 詳細 → 戻る で、`.data` の要求0件・同じ20件の順・スクロールの位置（SC-001・SC-003）。タグで絞った一覧でも0件。下のナビで開き直すと要求が出る（FR-005）。先に流して失敗を確かめる（手元に Chromium が無ければ CI の1回で確かめる）
-- [ ] T004 [US1] `app/root.tsx`: `shouldRevalidate` に当たる戻る・進むの判定、送信で全部捨てる、移動が済んだら `popstate` の印を忘れる（R-03・R-04）
-- [ ] T005 [US1] `app/routes/izakayas.tsx`: `clientLoader` と描いた後に持つ（R-02・R-03）
+- [X] T004 [US1] `app/root.tsx`: `shouldRevalidate` に当たる戻る・進むの判定、送信で全部捨てる、移動が済んだら `popstate` の印を忘れる（R-03・R-04）
+- [X] T005 [US1] `app/routes/izakayas.tsx`: `clientLoader` と描いた後に持つ（R-02・R-03）
 
 ## Phase 3: User Story 2 - 変えた後に戻ると古い状態が出ない (Priority: P1)
 
@@ -49,7 +50,7 @@ description: "Task list for F19 戻ったときに呼び直さない"
 ## Phase 4: User Story 3 - 旅程表とマイページ (Priority: P2)
 
 - [ ] T008 [US3] E2E: 旅程表一覧 → 詳細 → 戻る、旅程表の詳細 → 店の詳細 → 戻る、マイページ → お気に入りの店 → 戻る で、`.data` の要求0件（SC-002）
-- [ ] T009 [US3] `app/routes/plans.tsx`・`plan.tsx`・`profile.tsx`: `clientLoader` と描いた後に持つ
+- [X] T009 [US3] `app/routes/plans.tsx`・`plan.tsx`・`profile.tsx`: `clientLoader` と描いた後に持つ
 
 ## Phase 5: Polish
 
