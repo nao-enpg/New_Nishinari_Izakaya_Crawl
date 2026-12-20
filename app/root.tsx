@@ -11,7 +11,10 @@
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
 //   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
 // - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）と、
-//   店の追加（POST /izakaya_plans。F14）の後は呼び直さない。ほかは既定のまま
+//   店の追加（POST /izakaya_plans。F14）の後は呼び直さない。戻る・進むで、来た先の画面の前の結果をタブのメモリから出すとき（F19。app/lib/back-cache.ts）も
+//   呼び直さない（root の分の .data の要求も出さない）。ほかは既定のまま
+// - BackCacheBridge（F19。specs/019-back-cache の research.md R-03・R-04）: 送信（GET でない画面の移動・fetcher）の始まりと終わりに、持っている前の結果を全部捨て、
+//   移動が済んだら戻る・進むの印を忘れる。Layout の中に置く（エラーページでも動く）
 // - App: 計測（page_view）と、子の経路の出力
 // - meta: 題名・説明・OGP・canonical（app/lib/meta.ts）
 // - 計測: 測定 ID があり、エラーページでないときだけ（app/components/analytics.tsx）
@@ -24,7 +27,10 @@ import {
   Scripts,
   ScrollRestoration,
   type ShouldRevalidateFunctionArgs,
+  useFetchers,
   useLoaderData,
+  useLocation,
+  useNavigation,
   useRouteError,
   useRouteLoaderData,
 } from "react-router";
@@ -51,6 +57,7 @@ import { buildMeta } from "~/lib/meta";
 import { isFailedActionResult } from "~/lib/action-failure";
 import { noticeKeyFor } from "~/lib/action-notice";
 import { isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
+import { backCache, isBackHit, isMutationMethod } from "~/lib/back-cache";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
@@ -75,7 +82,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
  * お気に入りの送信（formAction が /favorites で始まる。登録・解除）の後は、root の loader を呼び直さない（ハートの表示は応答で決まるので、要求1回分の CPU を省く。
  * specs/004-izakaya の research.md R-09）。ほかは React Router の既定のまま
  */
-export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+export function shouldRevalidate({ formMethod, formAction, actionResult, nextUrl, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  // 戻る・進むで、来た先の画面の前の結果を出すとき（F19）は読み直さない（root の値は送信と画面の読み直しの後にしか変わらない。research.md R-03）
+  if (formMethod === undefined && isBackHit(nextUrl)) return false;
   if (formAction?.startsWith("/favorites")) return false;
   if (isReorderSubmission(formMethod, formAction)) return false;
   // 店の追加（F14。画面を移らない送信）の後は読み直さない
@@ -140,6 +149,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body className="min-h-svh pb-[calc(var(--nav-offset)+var(--oji-button-space,0px))]">
         <ActionNoticeProvider>
           <LoginFlowBridge />
+          <BackCacheBridge />
           <SiteHeader />
           <FlashArea serverFlash={flash} />
           {children}
@@ -192,6 +202,33 @@ function LoginFlowBridge(): null {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  return null;
+}
+
+/**
+ * 戻ったときに呼び直さない（F19）の後始末。何も描かない。
+ * 送信（GET でない画面の移動と fetcher）が始まったとき・終わったときに、持っている前の結果を全部捨てる（どの画面の値が変わるかを分けない。R-04）。
+ * 移動が済んだ（location.key が変わった）ら、戻る・進むの印を忘れる（同じ位置での読み直しでは前の結果を使わない。R-03）
+ */
+function BackCacheBridge(): null {
+  const navigation = useNavigation();
+  const fetchers = useFetchers();
+  const location = useLocation();
+  const mutations = [
+    isMutationMethod(navigation.formMethod) ? `navigation:${navigation.state}` : "",
+    ...fetchers.filter((fetcher) => isMutationMethod(fetcher.formMethod)).map((fetcher) => `${fetcher.key}:${fetcher.state}`),
+  ]
+    .filter((part) => part !== "")
+    .join("|");
+  const previous = useRef(mutations);
+  useEffect(() => {
+    if (previous.current === mutations) return;
+    previous.current = mutations;
+    backCache.forgetAll();
+  }, [mutations]);
+  useEffect(() => {
+    backCache.settle();
+  }, [location.key]);
   return null;
 }
 

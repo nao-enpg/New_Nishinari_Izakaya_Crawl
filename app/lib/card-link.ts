@@ -1,4 +1,4 @@
-// カードの押しを、カードの中の詳細へのリンクに回すかの判断（specs/018-card-link の research.md R-01〜R-03、FR-002〜FR-004。差分台帳 C-038）。
+// カードの押しを、カードの中の詳細へのリンクに回すかの判断（specs/018-card-link の research.md R-01〜R-03、FR-002〜FR-004。差分台帳 C-039）。
 // DOM を使わない純粋な関数にする（workerd の Vitest で確かめるため。test/card-link.test.ts）。DOM から値を作るのは app/components/card-link.ts の useCardLink。
 // - 押した所からカード（<article>）の手前までの要素の並びに、操作の部品（リンク・ボタン・入力の部品・操作の役割・編集できる要素）があれば移らない（その部品の動きだけ）
 // - Google の写真の部品（gmp- で始まる要素）の中は、丸ごと Google の動きだけ（S-01 の A。部品の中は閉じた作りで、写真と帰属のリンクを見分けられないため。2026-12-20 Nao 承認）

@@ -49,6 +49,7 @@ import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
+import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getAppEnv, getMapsConfig } from "~/lib/env.server";
@@ -99,7 +100,17 @@ const cardAnchorId = (id: number): string => `izakaya-${id}`;
 /** 現在地の取り方（contracts/google.md の「位置情報」。research.md R-04） */
 const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 } as const;
 
+/**
+ * 戻る・進むで来たときは、前に読んだ値をタブのメモリから出し、サーバーへ読みに行かない（F19。specs/019-back-cache の research.md R-03）。
+ * ほか（新しく開いた・送信の後の読み直し・30分を過ぎた）は、今までの loader を呼ぶ。最初の表示はサーバーの値のまま（hydrate は付けない）
+ */
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return recallOrLoad("izakayas", request, serverLoader);
+}
+
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
+  // 描いた後に、この履歴の位置の値として持つ（F19。R-02）
+  useRememberForBack("izakayas", loaderData);
   const t = useT();
   const locale = useLocale();
   const { shops, tags, query, maps, isLoggedIn, seed } = loaderData;

@@ -7,7 +7,7 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、docs/design.md の 4・5・7、FR-013・FR-015、tasks.md T032）: 構成・文言・操作は今のまま、class だけ替える。
 //   カードは --card の地・--border の線・角 20px・中の余白 16px で、影は付けない。見出しは base の層の書体（font-bold は付けない）。
 //   写真の部品の枠は、一覧のカード（izakaya-card.tsx）と同じく入れ物の div で幅 180〜300px にし、カードがそれより広いときは真ん中に置く（部品の上には何も重ねない）
-// - F18（specs/018-card-link の FR-001・FR-005、research.md R-04・R-05。差分台帳 C-038）: カードのボタンでない所を押すと、「見る」を押したのと同じ移動
+// - F18（specs/018-card-link の FR-001・FR-005、research.md R-04・R-05。差分台帳 C-039）: カードのボタンでない所を押すと、「見る」を押したのと同じ移動
 //   （useCardLink。写真の部品の中・「編集」「削除」では移らない）。指したときは指の形のカーソルと枠の線のシアン
 import { useId } from "react";
 

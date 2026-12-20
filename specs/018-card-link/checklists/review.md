@@ -16,8 +16,8 @@
 
 ## Legacy Parity（現行との対応）
 
-- [x] CHK001 現行と変わるところ（カードのボタンでない所から詳細へ移れる）が C-038 に収まり、C-003（部品はリンクにしない）との関係がはっきりしているか？ [Consistency, Spec §FR-001・FR-003]
-  - 根拠: 差分台帳の C-038 と C-003、spec の Legacy Coverage。
+- [x] CHK001 現行と変わるところ（カードのボタンでない所から詳細へ移れる）が C-039 に収まり、C-003（部品はリンクにしない）との関係がはっきりしているか？ [Consistency, Spec §FR-001・FR-003]
+  - 根拠: 差分台帳の C-039 と C-003、spec の Legacy Coverage。
 - [x] CHK002 変えないもの（リンクの数と行き先、Tab の止まる所、文言、見た目、ハート・削除・並べ替えの動き、JavaScript が無いとき）が、要件か Edge Cases に書かれているか？ [Completeness, Spec §FR-006・FR-007, Edge Cases]
   - 根拠: spec の FR-006・FR-007、research.md の R-01。
 

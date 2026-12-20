@@ -34,6 +34,7 @@ import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
 import { isFailedActionResult, isGoneActionResult, runServerActionOnSamePage } from "~/lib/action-failure";
 import { requireUser } from "~/lib/auth/require-user.server";
 import { readInline } from "~/lib/favorites-request.server";
@@ -147,7 +148,17 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, default
   return defaultShouldRevalidate;
 }
 
+/**
+ * 戻る・進むで来たときは、前に読んだ値をタブのメモリから出し、サーバーへ読みに行かない（F19。specs/019-back-cache の research.md R-03）。
+ * ほか（新しく開いた・送信の後の読み直し・30分を過ぎた）は、今までの loader を呼ぶ。最初の表示はサーバーの値のまま（hydrate は付けない）
+ */
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return recallOrLoad("plan", request, serverLoader);
+}
+
 export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
+  // 描いた後に、この履歴の位置の値として持つ（F19。R-02）
+  useRememberForBack("plan", loaderData);
   const t = useT();
   const locale = useLocale();
   const { plan, items } = loaderData;

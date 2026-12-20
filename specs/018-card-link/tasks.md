@@ -16,14 +16,17 @@ description: "Task list for F18 カード全体を押して詳細へ"
 > **始める条件（憲法の関門1）**
 >
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）。結果は下の「analyze」。
-> - 済み: plan の選択 S-01（A に加えて、居酒屋のカードに「詳細」のボタン。R-07）・S-02（A）と C-038 は承認（2026-12-20 Nao「推しに加え、…そこに　詳細　ボタンを追加して明確な動線も置いておく」「2はok」）。
+> - 済み: plan の選択 S-01（A に加えて、居酒屋のカードに「詳細」のボタン。R-07）・S-02（A）と C-039 は承認（2026-12-20 Nao「推しに加え、…そこに　詳細　ボタンを追加して明確な動線も置いておく」「2はok」）。
 > - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
 > - 関門1を通った（2026-12-20）。
 >
 > **実装の後（2026-12-20）**
 >
 > - 手元（Node 26）で `pnpm typecheck`・`pnpm test`（3408 件と scripts の 693 件）・`pnpm check:forbidden` が通った。Chromium が無いので E2E と撮影は CI で1回だけ流す。
-> - T010: STATUS.md は main への取り込みの後に「完了」にする（F17 と同じ）。
+> - T010: STATUS.md と ROADMAP は関門2の後に「完了」にした。
+> - T011: CI 1回目（run 50663125208）は、送っている間のハートを押すと押しが下のカードに抜けて詳細へ移る不具合で落ちた（research.md R-02 の 7 で直した）。2回目（run 50666358197、`04e4238`）で `check`・`e2e` 1,201 件・`legacy-sql` が成功。撮影 @f18 は run 50663126706（3枚）。
+> - T012 converge: spec・plan・tasks と今のコードを照らし、残りは無い（Converged）。
+> - 関門2（2026-12-20 Nao「両方ok」）。F19（#86）の後に main へ乗せ直し、差分台帳の項目を C-039（v0.43）に付け直した。重なりは `izakayas.tsx` の別の所と台帳・ROADMAP・STATUS だけなので、手元の型チェックと単体テストで確かめ、CI は流し直していない。
 >
 > **共通の決まり**
 >
@@ -56,9 +59,9 @@ description: "Task list for F18 カード全体を押して詳細へ"
 ## Phase 3: Polish
 
 - [X] T009 撮影 `e2e/screenshots.spec.ts` に `@f18`（パソコンの幅・ja、居酒屋一覧と旅程表一覧の1枚目のカードを指した状態。2枚）。冒頭の撮り方の説明と F1 の除外に `@f18` を足す
-- [X] T010 `docs/deviations.md` の C-038 の状態を関門1の答えで直し、ROADMAP の F18 の状態を直す。STATUS.md の該当の行があれば直す
-- [ ] T011（CI）PR を見せる前に、CI（E2E 込み）と撮影 @f18 を1回だけ流す
-- [ ] T012 converge: spec・plan・tasks と今のコードを照らす
+- [X] T010 `docs/deviations.md` の C-039 の状態を関門1の答えで直し、ROADMAP の F18 の状態を直す。STATUS.md の該当の行があれば直す
+- [X] T011（CI）PR を見せる前に、CI（E2E 込み）と撮影 @f18 を1回だけ流す
+- [X] T012 converge: spec・plan・tasks と今のコードを照らす
 
 ## analyze（2026-12-20）
 
