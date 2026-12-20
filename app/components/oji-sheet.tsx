@@ -44,6 +44,11 @@
 //   （409 も同じ）、時間切れ・通信の失敗で応答が無いときは回を1つ使ったものとして1減らす。401 はログインの案内
 // - フォーカス: 回が増えたら、新しい回の見出し（none・exhausted ならその文の囲み。tabIndex={-1}）へ移す。失敗では移さない（role="alert" で読み上げる）。
 //   おすすめの見出しへ移すのは、出たとき（相談が替わったとき）だけ（「ほかの店も」の描き直しで見出しへ戻さない）
+// F16（specs/016-oji-return の research.md R-01〜R-04、FR-001〜FR-010。差分台帳 A-005 の Issue #68 の変更）:
+// - おすすめの状態になったとき（送っている間を除く）と「詳細を見る」を押したときに、結果をタブの中に持つ（app/lib/oji/return-state.ts。
+//   戻り先は今の location の key と pathname + search。「詳細を見る」では押した店の番号も持つ）。新しい相談を始めたら捨てる
+// - 開け閉めを持つ oji-button.tsx が、同じ一覧の履歴の位置に戻ったときに、持った結果（restore）を渡して開く。そのときは口を呼ばず、
+//   渡された状態をそのまま出す（FR-002）。フォーカスは押した「詳細を見る」のリンク（同じ店が2つの回にあれば最後の回）、無ければ見出しへ（S-03 の A）
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
@@ -57,6 +62,7 @@ import { fillMessage } from "~/i18n/fill";
 import { withoutRandom } from "~/lib/izakaya-search";
 import { navItems } from "~/lib/nav-items";
 import { OJI_OTHERS_MAX, OJI_QUESTION_COUNT, OJI_USER_DAILY_LIMIT } from "~/lib/oji/limits";
+import { clearOjiReturn, ojiReturnRecordFrom, writeOjiReturn } from "~/lib/oji/return-state";
 import { cn } from "~/lib/utils";
 import type { loader as rootLoader } from "~/root";
 
@@ -321,8 +327,13 @@ export function ojiLocationKey(location: { pathname: string; search: string; has
 }
 
 /** 相談の状態と、口の呼び出し（開いている間だけ動く） */
-function useOjiConsultation(open: boolean, random: () => number) {
+function useOjiConsultation(open: boolean, random: () => number, restore: RecommendedState | null, restoreFocusShopId: number | null) {
   const locale = useLocale();
+  const location = useLocation();
+  // 結果を持つときの戻り先（今の一覧の履歴の位置と URL。シートはモーダルなので、開いている間は変わらない）
+  const entry = { key: location.key, path: location.pathname + location.search };
+  // 最後に押した「詳細を見る」の店の番号（F16。持つ値に入れ、戻ったときのフォーカスに使う）
+  const focusShopId = useRef<number | null>(null);
   // ログイン中か（root の loader。エラーページでは無いが、ボタンはエラーページに出ない。無ければ、ログインしていない側にする）
   const signedIn = useRouteLoaderData<typeof rootLoader>("root")?.isLoggedIn ?? false;
   const [state, setState] = useState<OjiSheetState>({ kind: "closed" });
@@ -335,6 +346,9 @@ function useOjiConsultation(open: boolean, random: () => number) {
   const [othersPhrase, setOthersPhrase] = useState(0);
 
   const start = useCallback(async () => {
+    // 新しい相談を始めたら、持っていた結果を捨てる（F16。FR-006）
+    clearOjiReturn();
+    focusShopId.current = null;
     session.current = beginOjiSession(session.current);
     const { generation, requestId } = session.current;
     sending.current = true;
@@ -355,6 +369,14 @@ function useOjiConsultation(open: boolean, random: () => number) {
       setState({ kind: "login_required" });
       return;
     }
+    if (open && restore !== null) {
+      // 戻ったとき（F16）: 口を呼ばずに、持っていた結果をそのまま出す（FR-002）。届いていない応答は番号を進めて捨てる
+      session.current = discardOjiSession(session.current);
+      sending.current = false;
+      focusShopId.current = restoreFocusShopId;
+      setState(restore);
+      return;
+    }
     if (open) {
       void start();
       return;
@@ -364,6 +386,25 @@ function useOjiConsultation(open: boolean, random: () => number) {
     setState({ kind: "closed" });
     // 開いたときだけ始める（言語が変わったら、画面を移るので閉じる。FR-012）
   }, [open]);
+
+  // おすすめの状態になったら、結果を持つ（F16。送っている間は書かず、送る前の値を残す。R-02）
+  useEffect(() => {
+    if (state.kind !== "recommended") return;
+    const record = ojiReturnRecordFrom(state, entry, locale, focusShopId.current);
+    if (record !== null) writeOjiReturn(record);
+    // 状態が替わったときだけ書く（戻り先と言語は、開いている間は変わらない）
+  }, [state]);
+
+  /** 「詳細を見る」を押したとき（F16）: 押した店の番号を足して持ち直す（この後に画面を移る） */
+  const rememberDetail = useCallback(
+    (shopId: number) => {
+      focusShopId.current = shopId;
+      if (state.kind !== "recommended") return;
+      const record = ojiReturnRecordFrom(state, entry, locale, shopId);
+      if (record !== null) writeOjiReturn(record);
+    },
+    [state, entry.key, entry.path, locale],
+  );
 
   const answer = useCallback(async (previous: QuestionState, choice: number) => {
     if (sending.current) return;
@@ -417,7 +458,7 @@ function useOjiConsultation(open: boolean, random: () => number) {
     void start();
   }, [start]);
 
-  return { state, answer, pick, others, retry, moveFocus, othersPhrase };
+  return { state, answer, pick, others, retry, moveFocus, othersPhrase, rememberDetail };
 }
 
 /**
@@ -429,19 +470,32 @@ export function OjiSheet({
   onClose,
   onCloseAutoFocus,
   random = Math.random,
+  restore = null,
+  restoreFocusShopId = null,
 }: {
   open: boolean;
   onClose: () => void;
   onCloseAutoFocus?: (event: Event) => void;
+  /** 戻ったときに出す、持っていた結果（F16。あれば口を呼ばずにこれを出す） */
+  restore?: RecommendedState | null;
+  /** 戻ったときにフォーカスを戻す店の番号（F16。S-03 の A） */
+  restoreFocusShopId?: number | null;
   /** 待つ間の一言を選ぶ乱数（0 以上 1 未満。ふだんは Math.random。F11 US4、research.md R-14） */
   random?: () => number;
 }) {
   const t = useT();
-  const { state, answer, pick, others, retry, moveFocus, othersPhrase } = useOjiConsultation(open, random);
+  const { state, answer, pick, others, retry, moveFocus, othersPhrase, rememberDetail } = useOjiConsultation(open, random, restore, restoreFocusShopId);
   const loading = state.kind === "loading";
+  // 戻って開いたときは、Radix に閉じるボタンへ移させず、押した「詳細を見る」へ移す（OjiRecommendedView。R-04）
+  const restoring = restore !== null && state === restore;
 
   return (
-    <SheetContent closeLabel={t.oji.sheet.close} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
+    <SheetContent
+      closeLabel={t.oji.sheet.close}
+      aria-describedby={undefined}
+      onCloseAutoFocus={onCloseAutoFocus}
+      onOpenAutoFocus={restore !== null ? (event) => event.preventDefault() : undefined}
+    >
       <SheetHeader className="flex-row items-center gap-3 border-b pr-16">
         <img src="/images/oji.png" alt="" width={58} height={124} className="h-10 w-auto shrink-0" />
         <SheetTitle>{t.oji.sheet.title}</SheetTitle>
@@ -472,8 +526,12 @@ export function OjiSheet({
           <OjiRecommendedView
             state={state}
             t={t}
-            autoFocus={moveFocus}
-            onShowDetail={onClose}
+            autoFocus={moveFocus || restoring}
+            returnFocusShopId={restoring ? restoreFocusShopId : null}
+            onShowDetail={(shopId) => {
+              rememberDetail(shopId);
+              onClose();
+            }}
             onRetry={retry}
             retryDisabled={loading || state.othersLoading}
             onOthers={() => void others(state)}
@@ -630,11 +688,15 @@ export function OjiRecommendedView({
   retryDisabled = false,
   onOthers,
   othersPhrase = 0,
+  returnFocusShopId = null,
 }: {
   state: RecommendedState;
   t: Messages;
   autoFocus?: boolean;
-  onShowDetail?: () => void;
+  /** 「詳細を見る」を押したとき（押した店の番号。F16 で結果を持つため） */
+  onShowDetail?: (shopId: number) => void;
+  /** 戻って開いたときに、フォーカスを戻す「詳細を見る」の店の番号（F16。S-03 の A。autoFocus のときだけ使う） */
+  returnFocusShopId?: number | null;
   onRetry?: () => void;
   retryDisabled?: boolean;
   /** 「ほかの店も」を押したとき（F11 US6） */
@@ -644,8 +706,21 @@ export function OjiRecommendedView({
 }) {
   const idPrefix = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (autoFocus) headingRef.current?.focus();
+    if (!autoFocus) return;
+    // 戻って開いたとき（F16）: 押した店の「詳細を見る」のリンク（同じ店が2つの回にあれば最後の回）へ。無ければ見出しへ
+    if (returnFocusShopId !== null) {
+      const links = Array.from(sectionRef.current?.querySelectorAll("a") ?? []).filter(
+        (link) => link.getAttribute("data-oji-detail") === String(returnFocusShopId),
+      );
+      const link = links.at(-1);
+      if (link !== undefined) {
+        link.focus();
+        return;
+      }
+    }
+    headingRef.current?.focus();
   }, [autoFocus, state.consultationId]);
   // 回が増えたら（「ほかの店も」の応答）、新しい回の見出しか文の囲みへ移す。出たときは移さない（上の見出しへ移すため）
   const lastRoundRef = useRef<HTMLElement | null>(null);
@@ -664,7 +739,7 @@ export function OjiRecommendedView({
   const showOthers = state.othersLeft > 0 && state.rounds.at(-1)?.kind !== "exhausted";
   const failure = FLASH_STYLES.danger;
   return (
-    <section className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
+    <section ref={sectionRef} className="flex flex-col gap-3" aria-labelledby={`${idPrefix}-heading`}>
       <h3 ref={headingRef} id={`${idPrefix}-heading`} tabIndex={-1} className="rounded-md text-lg">
         {t.oji.sheet.recommended_heading}
       </h3>
@@ -759,7 +834,7 @@ function OjiShopCards({
   formId: string;
   hasPlans: boolean;
   t: Messages;
-  onShowDetail?: () => void;
+  onShowDetail?: (shopId: number) => void;
 }) {
   return (
     <ul className="flex flex-col gap-3">
@@ -777,7 +852,12 @@ function OjiShopCards({
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="lg" className="h-11 px-4">
-                  <LocaleLink to={`/izakayas/${shop.id}`} onClick={onShowDetail} aria-labelledby={`${detailId} ${headingId}`}>
+                  <LocaleLink
+                    to={`/izakayas/${shop.id}`}
+                    onClick={() => onShowDetail?.(shop.id)}
+                    aria-labelledby={`${detailId} ${headingId}`}
+                    data-oji-detail={shop.id}
+                  >
                     <span id={detailId}>{t.oji.sheet.show_detail}</span>
                   </LocaleLink>
                 </Button>
