@@ -64,7 +64,7 @@ description: "Task list for F19 戻ったときに呼び直さない"
 - [X] T010 [P] `docs/deviations.md` に C-038 と改訂履歴、`docs/architecture.md` に1行、ROADMAP の F19 の行と節
 - [X] T011 既にある E2E で、戻った後の読み直しを前提にしているものを調べ、spec の動きに合わせて直す（直す要るものは無かった。CI で分かった `plan-reorder` の待ち方だけ直した）（`goBack` を使う `auth`・`error-notices`・`izakaya-list-more`・`izakaya-list-random`・`nearby`・`oji-return`・`plan-edit`・`plan-journey`・`profile`）
 - [X] T012 検査を手元で流す（共通の決まり）
-- [ ] T013（CI）PR の前に CI を1回流す。関門2で PR を Nao に見せる。F18（#71）が先に入っていれば main に乗せ直す（文書の重なりだけなら手元の型チェックと単体テストで確かめ、CI は流し直さない）
+- [X] T013（CI）PR の前に CI を1回流す（run 50664374583、`6e5d477` で成功）。関門2で PR #86 を Nao に見せた（2026-12-20 Nao「両方ok」）。main は動いていなかったので乗せ直していない。F18（#71）が先に入っていれば main に乗せ直す（文書の重なりだけなら手元の型チェックと単体テストで確かめ、CI は流し直さない）
 - [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 
 ## Dependencies

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Approved（2026-12-20 関門1を通った）
+**Status**: Implemented（2026-12-20 関門2を通った）
 
 **Input**: User description: "F19 戻ったときに呼び直さない。Parent roadmap: ROADMAP.md → entry F19。Issue #72（親 #53「UX 改善」の sub issue。2026-12-20 Nao 承認）。居酒屋詳細から一覧にブラウザで戻ったときに、一覧の読み込み（loader の .data）をもう一度呼んでいて、無駄で表示も遅れる。戻ったときは前の結果を使う。旅程表とマイページも同じことが起きていないかを確かめ、起きていれば同じく直す。結果はブラウザの中（React Router の clientLoader など）で持ち、HTTP のキャッシュ（Cache-Control・Cloudflare のキャッシュ）は足さない。P7 の確認「一覧の HTML の cf-cache-status が HIT でない」（docs/p7/launch.md C-3-2）を崩さないため。一覧の並びの種（F13 の random）は URL のまま保つ。戻ったときに Places の部品を作り直していないか（課金）も確かめる。受け入れの目安: 詳細から戻ったとき、一覧の .data の要求が出ず、前の並び・表示件数・スクロールの位置のまま出る。お気に入りなどを変えた後に戻ったとき、古い状態が出ない。一覧の HTML の応答のキャッシュの扱いは今のまま。依存: #66 の後。#71 と並行でよい。#73 より先。"
 
