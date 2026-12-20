@@ -270,9 +270,9 @@ async function openF4StateInner(page: Page, state: F4State, options: Options): P
       // 合成のユーザー1（読むだけ）。お気に入りは、載せている店が入れた日時の新しい順（e2e/profile.spec.ts の FAVORITE_IDS_NEWEST_FIRST）
       await loginAtTop(page, locale, colorScheme, LEGACY_GOOGLE_SUB, LEGACY_NAME);
       await gotoAndHydrate(page, "/profile", locale);
-      // お気に入りの節（先頭の section）のカードだけを数える（F5 US6 で、その後に旅程表の節が増えた）。全体は、お気に入り 4 + 旅程表 4（合成のユーザー1。e2e/profile.spec.ts の PLAN_IDS_NEWEST_FIRST）
+      // お気に入りの節のカードを数える。F5 US6 で旅程表の節が増えたが、Issue #69 でマイページから外したので、全体もお気に入りの 4 件だけ
       await expect(main(page).getByRole("region").first().getByRole("article")).toHaveCount(4);
-      await expect(main(page).getByRole("article")).toHaveCount(8);
+      await expect(main(page).getByRole("article")).toHaveCount(4);
       await settlePhotos(page, fallback);
       break;
     }
