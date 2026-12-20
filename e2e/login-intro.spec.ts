@@ -51,7 +51,7 @@ const INTRO_TEXTS: Record<
     prev: string;
     /** login_intro.next */
     next: string;
-    /** 4枚の見出し（login_intro.favorites・plans・share・mypage の title。この順） */
+    /** 4枚の見出し（login_intro.favorites・plans・oji・mypage の title。この順。3枚目は Issue #74 で「公開して X で共有」から替えた） */
     titles: readonly [string, string, string, string];
     createPlanLogin: string;
   }
@@ -63,7 +63,7 @@ const INTRO_TEXTS: Record<
     slideN: (n, total) => `${n} / ${total}`,
     prev: "前へ",
     next: "次へ",
-    titles: ["気になる店をお気に入りに", "呑み歩きの旅程表を作って並べる", "公開して X で共有", "マイページでまとめて見る"],
+    titles: ["気になる店をお気に入りに", "呑み歩きの旅程表を作って並べる", "西成おぢに相談", "マイページでまとめて見る"],
     createPlanLogin: "旅程表を作成(Googleログイン)",
   },
   en: {
@@ -73,12 +73,14 @@ const INTRO_TEXTS: Record<
     slideN: (n, total) => `${n} of ${total}`,
     prev: "Previous",
     next: "Next",
-    titles: ["Save shops you like", "Build and order a crawl plan", "Publish and share on X", "See everything on My page"],
+    titles: ["Save shops you like", "Build and order a crawl plan", "Ask Nishinari Oji", "See everything on My page"],
     createPlanLogin: "Create Itinerary (Google Login)",
   },
 };
 
 const SLIDE_COUNT = 4;
+/** 旅程表の「Xに投稿」のボタンの文字（plans.show.x_share）。紹介には出さない（Issue #74） */
+const X_SHARE: Record<Locale, string> = { ja: "Xに投稿", en: "Post on X" };
 /** 合成の名前（ログインする新しい人） */
 const SYNTHETIC_USER_NAME = "合成の紹介の確かめ";
 /** 日本語の文字（ひらがな・カタカナ・漢字・半角カナ） */
@@ -302,6 +304,20 @@ for (const locale of LOCALES) {
       const illustration = await region.locator("svg").evaluateAll((elements) => elements.map((element) => element.textContent ?? "").join("\n"));
       for (const shop of SYNTHETIC_SEED_DATASET.izakayas) expect(illustration, shop.name).not.toContain(shop.name);
       await expect(region.getByTestId("place-photo")).toHaveCount(0);
+    });
+
+    test("3枚目は西成おぢの紹介で、絵におぢの画像（ボタンとシートと同じ /images/oji.png）が読み込まれる。X の共有の紹介は無い", async ({ page }) => {
+      const ojiImage = page.waitForResponse((response) => new URL(response.url()).pathname === "/images/oji.png");
+      await openLogin(page, locale);
+      const third = slides(page, locale).nth(2);
+      await expect(third).toContainText(INTRO_TEXTS[locale].titles[2]);
+      const images = third.locator("svg image");
+      await expect(images).toHaveCount(1);
+      await expect(images).toHaveAttribute("href", "/images/oji.png");
+      expect((await ojiImage).status()).toBe(200);
+      // 4枚のどれにも、旅程表の「Xに投稿」のボタンの文字が無い（F9 の3枚目の絵にあったもの。旅程表の機能は残る）
+      const text = (await intro(page, locale).evaluate((element) => element.textContent ?? "")).replace(/\s+/g, " ");
+      expect(text).not.toContain(X_SHARE[locale]);
     });
   });
 }
