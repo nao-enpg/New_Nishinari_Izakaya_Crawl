@@ -5,7 +5,7 @@
 // - Google の地図・写真の部品の通信先への要求は、e2e/fixtures.ts が止めて、起きたらテストを失敗にする
 // - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
 // - ドラッグのテストは、画面を細くして（1 列）、すべてのカードが見える高さにする（自動のスクロールに頼らない）
-// - 写真の部品の付け直しの回数（research.md R-13）は、失敗にせず、テストの注記と標準出力に出す
+// - 写真の部品の付け直しの回数（research.md R-13）を数えるテストは、F17（specs/017-plan-card-plain）で、部品を作らないことの確かめに替えた
 import type { Locator, Page, Route } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
@@ -326,43 +326,21 @@ test.describe("ドラッグで並べ替える", () => {
     expect(reorder.started()).toBe(0);
   });
 
-  test("写真の部品の付け直しの回数を数える（報告のため。増えても失敗にしない。R-13）", async ({ page, baseURL }, testInfo) => {
+  test("並べ替えても、写真の部品は作られない（F17。specs/017-plan-card-plain の FR-001・SC-001。旅程表の詳細の店のカードは写真なし）", async ({ page, baseURL }, testInfo) => {
     await useTallNarrowViewport(page);
     await openOwnPlan(page, baseURL!, "ja", "写真の部品の数え", uniqueGoogleSub(testInfo));
-    // 4 枚とも写真の部品が作られるのを待つ
-    await expect(main(page).locator("gmp-place-details-compact")).toHaveCount(SHOPS.length);
-
-    // 並べ替えの前に MutationObserver を仕掛ける: 部品の要素が DOM から外された回数と、付けられた回数（動かしたカードの li の中身ごと数える）
-    await page.evaluate(() => {
-      const counts = { detached: 0, attached: 0 };
-      const countIn = (nodes: NodeList): number =>
-        Array.from(nodes).reduce((sum, node) => {
-          if (!(node instanceof Element)) return sum;
-          return sum + (node.matches("gmp-place-details-compact") ? 1 : 0) + node.querySelectorAll("gmp-place-details-compact").length;
-        }, 0);
-      new MutationObserver((records) => {
-        for (const record of records) {
-          counts.detached += countIn(record.removedNodes);
-          counts.attached += countIn(record.addedNodes);
-        }
-      }).observe(document.body, { childList: true, subtree: true });
-      (window as unknown as { __e2ePhotoCounts: typeof counts }).__e2ePhotoCounts = counts;
-    });
-    const createdBefore = await page.evaluate(() => (window as unknown as { __e2eGoogle: { placeElements: string[] } }).__e2eGoogle.placeElements.length);
+    const placeElementCount = () =>
+      page.evaluate(() => (window as unknown as { __e2eGoogle?: { placeElements: string[] } }).__e2eGoogle?.placeElements.length ?? 0);
+    await expect(main(page).locator("gmp-place-details-compact")).toHaveCount(0);
+    expect(await placeElementCount()).toBe(0);
 
     await buttonOf(page, "ja", "down", A, 1).click();
     await expect.poll(() => itemNames(page)).toEqual([B, A, C, D]);
     await page.waitForTimeout(300);
 
-    const result = await page.evaluate(() => ({
-      counts: (window as unknown as { __e2ePhotoCounts: { detached: number; attached: number } }).__e2ePhotoCounts,
-      created: (window as unknown as { __e2eGoogle: { placeElements: string[] } }).__e2eGoogle.placeElements.length,
-    }));
-    const summary = `写真の部品: 外された ${result.counts.detached} 回・付けられた ${result.counts.attached} 回（1回の並べ替え。店 4 件）、新しく作られた ${result.created - createdBefore} 回`;
-    testInfo.annotations.push({ type: "photo-reattach", description: summary });
-    console.log(`[T037] ${summary}`);
-    // 失敗にしない。部品がなくなっていないことだけ確かめる
-    await expect(main(page).locator("gmp-place-details-compact")).toHaveCount(SHOPS.length);
+    await expect(main(page).locator("gmp-place-details-compact")).toHaveCount(0);
+    await expect(main(page).getByTestId("place-photo")).toHaveCount(0);
+    expect(await placeElementCount()).toBe(0);
   });
 });
 

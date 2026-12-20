@@ -11,7 +11,8 @@ import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
-import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { openF5State } from "./helpers/f5-screens";
+import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, mainNav, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 type Texts = {
   login: string;
@@ -577,7 +578,8 @@ test.describe("旅程表の詳細", () => {
         await expect(link).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
         if (lang) await expect(link).toHaveAttribute("lang", lang);
         else await expect(link).not.toHaveAttribute("lang", /.*/);
-        await expect(card.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(item.izakayaId));
+        // F17（C-033）: 店のカードに写真の部品も代替の画像も無い
+        await expect(card.getByTestId("place-photo")).toHaveCount(0);
         // 「詳細」は店の詳細へのリンク。読み上げの名前は「詳細 + 店名 + 位置」
         const details = card.getByRole("link", { name: new RegExp(`^${t.details} `) });
         await expect(details).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
@@ -624,7 +626,7 @@ test.describe("旅程表の詳細", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 載せていない店（非表示・place_id なし）が入った旅程表は、店名がリンクでなく、「${TEXTS[locale].unavailable}」の印と代替の画像が出て、「${TEXTS[locale].details}」が無い（持ち主）`, async ({ page }) => {
+    test(`${locale}: 載せていない店（非表示・place_id なし）が入った旅程表は、店名がリンクでなく、「${TEXTS[locale].unavailable}」の印が出て、「${TEXTS[locale].details}」が無い。写真の場所も代替の画像も無い（持ち主。F17）`, async ({ page }) => {
       const t = TEXTS[locale];
       await loginAsLegacy(page, locale);
       await open(page, `/plans/${UNLISTED_PLAN}`, { locale });
@@ -640,30 +642,91 @@ test.describe("旅程表の詳細", () => {
         const card = cards(page).nth(index);
         if (unlisted.includes(item.izakayaId)) {
           unavailableCount += 1;
-          // 店名はリンクにしない。「今は見られない店」の印。代替の画像（リンクにしない）。「詳細」は出さない
+          // 店名はリンクにしない。「今は見られない店」の印。「詳細」は出さない。F17（C-033）から、代替の画像も出さない
           await expect(card.getByRole("heading", { level: 2 })).toHaveText(nameOf(item.izakayaId));
           await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
           // 店名の要素（リンクでないので見出し）に、英語の画面では lang="ja"
           if (locale === "en") await expect(card.getByRole("heading", { level: 2 })).toHaveAttribute("lang", "ja");
           else await expect(card.getByRole("heading", { level: 2 })).not.toHaveAttribute("lang", /.*/);
           await expect(card.getByText(t.unavailable)).toBeVisible();
-          await expect(card.getByTestId("place-photo").getByRole("img", { name: t.photoAlt })).toBeVisible();
-          await expect(card.getByTestId("place-photo")).not.toHaveAttribute("data-place-id", /.+/);
+          await expect(card.getByTestId("place-photo")).toHaveCount(0);
+          await expect(card.getByRole("img", { name: t.photoAlt })).toHaveCount(0);
           await expect(card.getByRole("link")).toHaveCount(0);
         } else {
           await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
           await expect(card.getByText(t.unavailable)).toHaveCount(0);
           await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toBeVisible();
+          await expect(card.getByTestId("place-photo")).toHaveCount(0);
         }
       }
       expect(unavailableCount).toBe(items.filter((item) => unlisted.includes(item.izakayaId)).length);
       await expect(main(page).getByText(t.unavailable)).toHaveCount(unavailableCount);
-      // 載せていない店の place_id は、画面のどこにも出ない（HTML にも）
+      // 店の place_id は、載せていない店も載せている店も、画面のどこにも出ない（HTML にも。F17 から載せている店も）
       const html = await page.content();
-      for (const id of unlisted) {
+      for (const id of items.map((item) => item.izakayaId)) {
         const placeId = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId;
         if (placeId !== null) expect(html).not.toContain(placeId);
       }
+    });
+  }
+
+  // ---- F17（specs/017-plan-card-plain の FR-001・FR-002・SC-001・SC-002・SC-004。C-033）------------------------------------
+
+  /** 偽の Google の記録（app/lib/google/maps-loader.e2e.ts）。maps-loader を読み込んだページにだけ置かれる */
+  async function googleRecord(page: Page): Promise<{ hasRecord: boolean; loads: number; placeElements: number; hasGoogle: boolean }> {
+    return page.evaluate(() => {
+      const w = window as unknown as { __e2eGoogle?: { loads: number; placeElements: string[] }; google?: unknown };
+      return {
+        hasRecord: w.__e2eGoogle !== undefined,
+        loads: w.__e2eGoogle?.loads ?? 0,
+        placeElements: w.__e2eGoogle?.placeElements.length ?? 0,
+        hasGoogle: w.google !== undefined,
+      };
+    });
+  }
+
+  /** 最後までスクロールして、部品を作るきっかけを与えてから、Google の部品と Maps の読み込みが0件であることを確かめる */
+  async function expectNoGoogle(page: Page): Promise<void> {
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await page.waitForTimeout(500);
+    await expect(main(page).locator("gmp-place-details-compact, gmp-place-details, [data-testid=\"place-photo\"]")).toHaveCount(0);
+    expect(await googleRecord(page)).toMatchObject({ loads: 0, placeElements: 0, hasGoogle: false });
+    expect(await main(page).evaluate((node) => Array.from(node.querySelectorAll("*")).filter((el) => el.tagName.toLowerCase().startsWith("gmp-")).length)).toBe(0);
+  }
+
+  for (const locale of LOCALES) {
+    test(`${locale}: 旅程表の詳細を直接開いて最後までスクロールしても、写真の部品と Maps の読み込みは0件。店の place_id は HTML に無い（ほかの人・持ち主。F17）`, async ({ page }) => {
+      // ほかの人（未ログイン）が公開中の旅程表を開く。ページ全体を読み込む（サイト内の移動では前の画面の記録が残るため）
+      await open(page, `/plans/${PUBLIC_PLAN_IDS[2]}`, { locale });
+      await waitForHydration(page);
+      await expect(cards(page)).toHaveCount(itemsOf(PUBLIC_PLAN_IDS[2]!).length);
+      await expectNoGoogle(page);
+      const html = await page.content();
+      for (const item of itemsOf(PUBLIC_PLAN_IDS[2]!)) expect(html).not.toContain(placeIdOf(item.izakayaId));
+
+      // 持ち主（合成のユーザー1）が、載せていない店の入った旅程表を開く
+      await loginAsLegacy(page, locale);
+      await open(page, `/plans/${UNLISTED_PLAN}`, { locale });
+      await waitForHydration(page);
+      await expect(cards(page)).toHaveCount(itemsOf(UNLISTED_PLAN).length);
+      await expectNoGoogle(page);
+    });
+
+    test(`${locale}: スマホの幅（390×844）で、店 4 件の旅程表（持ち主・公開・説明あり）の最初の1画面に、店のカードが${locale === "ja" ? "3" : "2"}枚以上丸ごと入る（F17 の SC-002）`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(cards(page)).toHaveCount(4);
+      const nav = await mainNav(page, locale).boundingBox();
+      expect(nav).not.toBeNull();
+      const bottomLimit = nav!.y;
+      let fullyVisible = 0;
+      for (let i = 0; i < 4; i++) {
+        const box = await cards(page).nth(i).boundingBox();
+        if (box !== null && box.y >= 0 && box.y + box.height <= bottomLimit) fullyVisible += 1;
+      }
+      testInfo.annotations.push({ type: "f17-cards-in-first-screen", description: `${locale}: ${fullyVisible} 枚（下のナビの上の端 ${Math.round(bottomLimit)}px）` });
+      expect(fullyVisible).toBeGreaterThanOrEqual(locale === "ja" ? 3 : 2);
     });
   }
 

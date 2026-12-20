@@ -17,8 +17,9 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 >
 > - 済み: plan・research・tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 4・低 5）を受けて全部を反映した（research.md の最後）。
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（FR-004〈見た目は今のまま〉を確かめるのは撮影と既にある E2E〈`contrast.spec.ts`・`dark-theme.spec.ts`〉だけで、新しいテストは無い。見た目の class を変えないので見送る）。FR-001〜FR-006・SC-001〜SC-004 は、どれもタスクに対応がある。
-> - 待ち: plan の選択 S-01・S-02 と C-033 の細部を Nao が承認する。
-> - 待ち: `checklists/review.md` の 8 項目に Nao が印を付ける。
+> - 済み: plan の選択 S-01・S-02 と C-033 の細部は、どれも推しどおりで承認（2026-12-20 Nao「推しどおりでOK」）。
+> - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
+> - 関門1を通った（2026-12-20）。
 >
 > **共通の決まり**
 >
@@ -36,7 +37,7 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 ## Phase 1: Setup
 
-- [ ] T001 `.specify/feature.json` を `{"feature_directory":"specs/017-plan-card-plain"}` にする（git 管理外）。
+- [X] T001 `.specify/feature.json` を `{"feature_directory":"specs/017-plan-card-plain"}` にする（git 管理外）。
 
 ## Phase 2: Foundational（Blocking Prerequisites）
 

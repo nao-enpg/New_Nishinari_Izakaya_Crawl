@@ -755,13 +755,12 @@ for (const device of SC007_DEVICES) {
         await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
       });
 
-      test("旅程表の詳細（持ち主。並べ替え）: ボタンが並べ替えなどの操作と写真の部品の帰属を隠さない", async ({ page }, testInfo) => {
+      test("旅程表の詳細（持ち主。並べ替え）: ボタンが並べ替えなどの操作を隠さない（F17 から店のカードに写真の部品は無い）", async ({ page }, testInfo) => {
         await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
         await expectNavNotHidden(page, locale);
         // 店のカードの中の操作（上へ・下へ・外す）と、カードの外のリンク・ボタン（編集・削除・X の投稿など）
         const controls = page.getByRole("main").locator("a[href]:visible, button:visible");
         await expectNotHiddenByOji(page, locale, controls, "旅程表の操作");
-        await expectNotHiddenByOji(page, locale, photoFrames(page), "写真の部品の帰属", { strip: ATTRIBUTION_STRIP });
       });
 
       test("居酒屋の詳細: ボタンが写真の部品（詳しい版）の帰属と、詳細の操作を隠さない", async ({ page }, testInfo) => {
