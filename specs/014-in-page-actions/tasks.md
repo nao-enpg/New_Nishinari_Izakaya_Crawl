@@ -16,8 +16,9 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 > **始める条件（憲法の関門1）**
 >
 > - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（FR-006〈作成・編集〉は S-02 の A なら変える所が無いのでタスクが無い。B になったらタスクを足す）。FR-001〜FR-013・SC-001〜SC-005 は、どれもタスクに対応がある。
-> - 未: plan の選択 S-01〜S-03 と C-036 を Nao が承認する。
-> - 未: `checklists/review.md` の 8 項目を Nao が判定する。
+> - 済み: plan の選択 S-01〜S-03 と C-036 は、どれも推しどおりで承認（2026-12-20 Nao「推しどおりでOK」）。
+> - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
+> - 関門1を通った（2026-12-20）。
 >
 > **共通の決まり**
 >
@@ -34,8 +35,8 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 
 ## Phase 1: Setup
 
-- [ ] T001 `.specify/feature.json` を `{"feature_directory":"specs/014-in-page-actions"}` にする（git 管理外）。
-- [ ] T002 差分台帳に C-036 を足し（v0.39）、ROADMAP に F14 の行と節を足す（関門1の答えを写す）。
+- [X] T001 `.specify/feature.json` を `{"feature_directory":"specs/014-in-page-actions"}` にする（git 管理外）。
+- [X] T002 差分台帳に C-036 を足し（v0.39）、ROADMAP に F14 の行と節を足す（関門1の答えを写す）。
 
 ## Phase 2: Foundational（Blocking Prerequisites）
 
@@ -43,7 +44,7 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T003 [P] `test/action-notice.test.ts` に、`plan_item_add` の扱い、`plan_item_destroy`・`plan_destroy` の unauthenticated が帯のログインのボタンになること、not_found の新しいキー、`noticeForActionSuccess` の3つの成功（S-01 の A なら追加にリンク）を足す（R-03）。
+- [ ] T003 [P] `test/action-notice.test.ts` に、`plan_item_add` の扱い、`plan_item_destroy`・`plan_destroy` の unauthenticated が帯のログインのボタンになること、not_found の新しいキー、`noticeForActionSuccess` の3つの成功（追加にはリンク）を足す（R-03）。
 - [ ] T004 [P] `test/plans-request.test.ts` に、`readAddItemForm` が `inline=1` だけを真として読むこと（`inline=0`・無い・ほかの値は偽）を足す（R-02）。
 - [ ] T005 [P] `test/action-notice-bar.test.tsx` に、行き先のリンク（S-01 の A）の文字・行き先・見た目の高さを足す。
 
@@ -52,7 +53,7 @@ description: "Task list for F14 保存・削除で画面を移らない土台"
 - [ ] T006 `app/lib/action-notice.ts`: `plan_item_add` を足し、3つを `IN_PAGE` に移す。not_found の新しいキー、`noticeForActionSuccess`、`NoticeSpec` の `link`。
 - [ ] T007 `app/lib/plans-request.server.ts`: `readAddItemForm` が `inline` も返す。
 - [ ] T008 `app/components/action-notice-bar.tsx`・`app/lib/auth/client-flash.tsx`: 行き先のリンク（S-01 の A）。
-- [ ] T009 [P] `app/i18n/ja.ts`・`app/i18n/en.ts`: `izakaya_plans_destroy_not_found`・`plans_destroy_not_found`、S-01 の A なら `action_notice.view_plan`（案）。
+- [ ] T009 [P] `app/i18n/ja.ts`・`app/i18n/en.ts`: `izakaya_plans_destroy_not_found`・`plans_destroy_not_found`、`action_notice.view_plan`（案）。
 
 ## Phase 3: User Story 1 - 店を旅程表に足しても、一覧やおぢのシートに留まれる (Priority: P1) 🎯 MVP
 
