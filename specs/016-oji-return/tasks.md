@@ -60,7 +60,7 @@ description: "Task list for F16 西成おぢのおすすめに戻れる"
 
 - [X] T011 [P] `docs/deviations.md` の A-005 に Issue #68 の変更と改訂履歴、`docs/architecture.md` のおぢの節に1行、ROADMAP の F16 の行と節
 - [ ] T012 検査を手元で流し（共通の決まり）、変えた E2E（`oji-return`・`oji-consult`・`oji-variety`・`in-page-actions`）を手元の Chromium で先に流す
-- [ ] T013（CI）PR の前に CI を1回流す。関門2で PR を Nao に見せる
+- [X] T013（CI）PR の前に CI を1回流す（run 50631514903、`e441f6f` で check・e2e・legacy-sql が成功）。関門2で PR #84 を Nao に見せた（2026-12-20 Nao「ok」）。F15（#83）の後の main に乗せ直した（ROADMAP と差分台帳の重なりだけ。台帳は v0.41 に付け直した。手元の型チェックと単体テストで確かめ、CI は流し直していない）
 - [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 
 ## Dependencies
