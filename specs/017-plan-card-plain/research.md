@@ -40,28 +40,42 @@
 ### R-03 loader（FR-002）
 
 - `getMapsConfig()` を呼ばない。返す値は `plan`・`items`（`id`・`izakayaId`・`name`・`listed`）だけ。Maps の設定が無い環境でも画面は同じになる。
-- 言語の切り替え（`LocaleSwitcher`）は、Maps を読み込んだページだけ読み込み直す（`window.google?.maps` を見る）。詳細は読み込まなくなるので、ふつうの移動になる（変える所は無い）。
+- 言語の切り替え（`LocaleSwitcher`）は、Maps を読み込んだページだけ読み込み直す（`window.google?.maps` を見る）。詳細を直接開いたときは読み込まなくなるので、ふつうの移動になる。居酒屋一覧などからサイト内で移ってきたときは、前の画面で読み込んだ Maps が残るので、今までどおり読み込み直す（害は無い。変える所は無い）。
 
 ### R-04 テスト（FR-006、憲法 VI）
 
 テストを実装より前に書き、実装の前に失敗することを確かめる。
 
+- `test/plans-route.test.ts`（詳細の loader。実装の前に書き直す）: 値のキーが `["items","plan"]`、items の各行のキーが `["id","izakayaId","listed","name"]`、Maps のキーを設定しても `maps` が無い、載せている店の place_id も `JSON.stringify` の結果に無い。今の「値は plan・items・maps だけ」「載せていない店は placeId は null」「maps: キーがあれば { browserKey } だけ」の3つを、この形に書き直す。FR-002・SC-004 の主な確かめはこのテストで、E2E は補い。
 - `e2e/plans.spec.ts`
   - 詳細（ほかの人・ja / en）の各カードの `place-photo` の `data-place-id` の確かめを、「カードの中に `place-photo` が無い」に替える。
   - 載せていない店の入った旅程表（持ち主・ja / en）の「代替の画像が出る」を、「`place-photo` も代替の画像も無い」に替える（印・リンクにしない・「詳細」が無い、は今のまま）。HTML に place_id が無い確かめを、載せている店にも広げる。
-  - 足す: 詳細を開いて最後までスクロールした後、偽の Google の記録（`window.__e2eGoogle`）の `loads` と `placeElements` が0件、`window.google` が無い（持ち主・ほかの人）。
-  - 足す: スマホの幅（390×844）で持ち主が店4件の旅程表を開くと、最初の1画面（下のナビの上まで）に丸ごと入るカードが3枚以上（SC-002。実際の数はテストの注記に残す）。
+  - 足す: 詳細を直接開いて（ページ全体を読み込んで。サイト内の移動では前の画面の記録が残るため）最後までスクロールした後、偽の Google の記録（`window.__e2eGoogle`）が無いか、あっても `loads` と `placeElements` が0件、`window.google` が無い、`main` の中に `gmp-` で始まる要素が0（持ち主・ほかの人）。偽の Google は `maps-loader` を読み込んだときだけ置かれるので、F17 の後は記録そのものが無いのがふつう。
+  - 足す: スマホの幅（390×844）で、`openF5State(page, "plan-show-owner")`（知らせを使い切った後。公開・説明2行・「Xに投稿」のある、いちばん厳しい形）を開くと、最初の1画面に丸ごと入るカード（下の端が下のナビの `boundingBox().y` 以下）が日本語で3枚以上・英語で2枚以上（SC-002。英語はボタンが2行に折り返す。実際の数はテストの注記に残す）。
+- `e2e/oji-consult.spec.ts`（SC-007 の「旅程表の詳細（持ち主。並べ替え）」）: 写真の部品の帰属を隠さないことの確かめ（`photoFrames`）を外し、テストの名前から「写真の部品の帰属」を除く（操作を隠さないことの確かめは今のまま）。並行の #67（おぢを一覧だけに）がこのテストを外すなら、後にマージした方が乗せ直しで合わせる。
 - `e2e/plan-reorder.spec.ts`: 「写真の部品の付け直しの回数を数える（報告のため）」を、「並べ替えても部品は作られない（`gmp-place-details-compact` が0、`placeElements` が0件）」に替える。ほかのテストは変えない。
 - 旅程表の一覧（`/plans`）・マイページの旅程表のカードの写真の確かめ（`plans.spec.ts` の一覧の所、`profile.spec.ts`）は変えない（C-003 の (4) のまま）。
-- 撮影: `e2e/screenshots.spec.ts` に `@f17` で、旅程表の詳細（持ち主・ほかの人・載せていない店の入った旅程表）を、スマホとパソコンの幅 × ja / en で撮る（`e2e/helpers/f5-screens.ts` の状態を使う。保存先は `specs/017-plan-card-plain/screenshots/`）。F1 の撮り方の除外に `@f17` を足す。
-- 単体テスト（Vitest）: 足さない。変えるのは部品の中身と loader の返す値だけで、判断の処理（ドメインロジック）は無い。loader の返す値は E2E の「HTML に place_id が無い」で確かめる。
+- 撮影: `e2e/screenshots.spec.ts` に `@f17` で、旅程表の詳細（持ち主・ほかの人・載せていない店の入った旅程表）を、スマホとパソコンの幅 × ja / en、暗い配色（`colorScheme: "dark"`。F9 から暗い配色だけ）で撮る（`e2e/helpers/f5-screens.ts` の状態を使う。保存先は `specs/017-plan-card-plain/screenshots/`）。F1 の撮り方の除外に `@f17` を足す。
+- 単体テスト（Vitest）: 新しいファイルは足さない（判断の処理は無い）。loader の返す値は、上の `test/plans-route.test.ts` の書き直しで確かめる。
+- `e2e/helpers/f5-screens.ts`: `plan-show-*` の状態で呼ぶ `settlePhotos` は写真が0件でも動くので、そのまま。冒頭の説明の文だけ直す。
 
 ### R-05 文書
 
-- `docs/architecture.md`: 3 節の loader の説明（`/plans/:id` は Maps の設定と place_id を返さない）、2 節の部品の一覧の `plan-item-card.tsx` の説明、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外す。
+- `docs/architecture.md`: 2 節の部品の一覧の `plan-item-card.tsx` の説明、3 節の loader の説明（`/plans/:id` は Maps の設定と place_id を返さない、と書き足す）、4 節の R13（載せている店の place_id も返さない）、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外す、14 節の詳細（`getPlanDetail`）の行と「一覧などに出す店」の行（loader で全店の place_id を外す）。
+- `docs/deviations.md`: C-003 の (5) の画面の一覧（旅程表の詳細を含む）に、(4) と同じく F17 の注記を足す（specify で済み）。
 - `docs/design.md`: 4・5 節はカードの地・線・角・余白と並べ替えの見た目だけで、写真の行に触れていないので変えない。
 - `docs/poc/2026-11-14-cost-estimate.md`: 見積もりの前提（全5画面）は記録として残し、変えない。STATUS.md の更新はマージの記録の PR で行う。
 
 ### R-06 費用（憲法 IV）
 
 旅程表の詳細では、画面に入った店のカードごとに Place Details Compact の要素を1つ作り、Places UI Kit の Query を1件数えていた（日次の上限 645 件の内）。F17 の後は詳細で0件になり、Maps JavaScript API の読み込みも無くなる。地図の読み込み（Map loads）は詳細では元から無い。月 500 PV の見込みでは、もともと無料枠の内なので金額は $0 のまま変わらず、日次の上限に届きにくくなる。
+
+## 設計のレビュー（2026-12-20。設計に関わっていないサブエージェント）
+
+高 3・中 4・低 5。全部を反映した。
+
+- 高: 詳細の loader の単体テスト（`test/plans-route.test.ts`）が `maps`・`placeId` を確かめていて、直すタスクが無かった → R-04 と T001a に足した。
+- 高: `e2e/oji-consult.spec.ts` の旅程表の詳細のテストが写真の枠を求めていて、必ず落ちる → R-04 と T009a に足した。
+- 高: SC-002 は英語の画面（ボタンが2行）では3枚に届かない見込み（日本語 約3枚、英語 約2枚） → 日本語3枚以上・英語2枚以上にした。
+- 中: F17 の後は直接開いた詳細に `window.__e2eGoogle` が無い → 「無いか0件」の形にし、直接開いて測ると書いた。`architecture.md` の直す所（4 節の R13、14 節の2行）を足した。C-033 の細部は関門1で確かめると状態に書いた。T003 は `openF5State` の `plan-show-owner` を使うと決めた。
+- 低: 撮影は暗い配色だけ、plan の Scale に変えるテストを足した、C-003 の (5) に注記、R-03 と quickstart の書き方（サイト内で移ってきたときは Maps が残る）、`f5-screens.ts` の説明、並行で作る例外を ROADMAP と plan に書いた。

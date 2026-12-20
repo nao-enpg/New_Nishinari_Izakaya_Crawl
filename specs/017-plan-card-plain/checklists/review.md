@@ -24,7 +24,7 @@
 
 - [ ] CHK003 カードの中の置き方（店名 → 印 → ボタンの行）と、英語の画面でボタンが折り返すことが、決まっているか？ [Clarity, Spec §FR-001・FR-004]
   - 根拠: research.md の S-01、plan の「Nao に知らせること」。
-- [ ] CHK004 「スマホで今より多くの店が1画面に入る」が、測れる形（幅・高さ・枚数）で書かれているか？ [Measurability, Spec §SC-002]
+- [ ] CHK004 「スマホで今より多くの店が1画面に入る」が、測れる形（幅・高さ・枚数。日本語と英語で別の枚数）で書かれているか？ [Measurability, Spec §SC-002]
   - 根拠: spec の SC-002、research.md の R-04。
 
 ## Google の規約と費用・安全
@@ -32,7 +32,7 @@
 - [ ] CHK005 旅程表の詳細で部品を作らず Maps も読み込まないことと、その確かめ方（偽の Google の記録で0件）が書かれているか？ [Measurability, Spec §FR-002・SC-001]
   - 根拠: research.md の R-03・R-04・R-06。
 - [ ] CHK006 ブラウザに渡す値から Maps の設定と place_id を外すことと、その確かめ方が書かれているか？ [Security, Spec §FR-002・SC-004]
-  - 根拠: research.md の S-02・R-03・R-04。
+  - 根拠: research.md の S-02・R-03・R-04（loader の単体テスト `test/plans-route.test.ts` が主な確かめ）。
 
 ## テスト
 

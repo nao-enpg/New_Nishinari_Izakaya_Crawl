@@ -15,10 +15,10 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 > **始める条件（憲法の関門1）**
 >
-> - 設計に関わっていないサブエージェントのレビューを反映する。
-> - `/speckit-analyze` の観点で照らし、CRITICAL と HIGH が無い。
-> - plan の選択 S-01・S-02 を Nao が承認する。
-> - `checklists/review.md` の 8 項目に Nao が印を付ける。
+> - 済み: plan・research・tasks は、設計に関わっていないサブエージェントのレビュー（高 3・中 4・低 5）を受けて全部を反映した（research.md の最後）。
+> - 済み: `/speckit-analyze` の観点で照らした（2026-12-20）: CRITICAL 0・HIGH 0・MEDIUM 0・LOW 1（FR-004〈見た目は今のまま〉を確かめるのは撮影と既にある E2E〈`contrast.spec.ts`・`dark-theme.spec.ts`〉だけで、新しいテストは無い。見た目の class を変えないので見送る）。FR-001〜FR-006・SC-001〜SC-004 は、どれもタスクに対応がある。
+> - 待ち: plan の選択 S-01・S-02 と C-033 の細部を Nao が承認する。
+> - 待ち: `checklists/review.md` の 8 項目に Nao が印を付ける。
 >
 > **共通の決まり**
 >
@@ -50,9 +50,10 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T002 [US1] `e2e/plans.spec.ts`（FR-001・FR-002・FR-006、SC-001・SC-004、R-04）: 詳細（ほかの人。ja / en）の各カードの `place-photo` の `data-place-id` の確かめを、「カードの中に `place-photo` が0個」に替える。足す: 持ち主とほかの人で詳細を開いて最後までスクロールした後、`window.__e2eGoogle` の `loads` と `placeElements` が0件で `window.google` が無いこと、HTML（`page.content()`）に旅程表の店の place_id（載せている店も）が無いこと。
-- [ ] T003 [US1] `e2e/plans.spec.ts` に足す（SC-002、S-01）: スマホの幅（390×844）で、持ち主が店4件の旅程表（合成の店。新しく作る）を開くと、最初の1画面（下のナビの上の端まで）に丸ごと入る店のカードが3枚以上。入った枚数をテストの注記（`testInfo.annotations`）に残す。
-- [ ] T004 [US1] T002・T003 を、今のコードで流して失敗することを確かめる（Chromium のある環境。無ければ CI で、実装の前のコミットで確かめる）。
+- [ ] T001a [US1] `test/plans-route.test.ts`（FR-002・FR-006、SC-004、R-04）: 詳細の loader の値のキーを `["items","plan"]`、items の各行のキーを `["id","izakayaId","listed","name"]` にし、Maps のキー（`MAPS_BROWSER_KEY`）を設定しても `maps` が無いこと、載せている店の place_id も `JSON.stringify` の結果に無いことを確かめる。今の「値は plan・items・maps だけ」「載せていない店は … placeId は null」「maps: キーがあれば { browserKey } だけ」を書き直す。`pnpm test` で失敗することを確かめる。
+- [ ] T002 [US1] `e2e/plans.spec.ts`（FR-001・FR-002・FR-006、SC-001・SC-004、R-04）: 詳細（ほかの人。ja / en）の各カードの `place-photo` の `data-place-id` の確かめを、「カードの中に `place-photo` が0個」に替える。足す: 持ち主とほかの人で詳細を直接開いて（ページ全体を読み込む）最後までスクロールした後、`window.__e2eGoogle` が無いか、あっても `loads` と `placeElements` が0件、`window.google` が無い、`main` の中に `gmp-` で始まる要素が0であること、HTML（`page.content()`）に旅程表の店の place_id（載せている店も）が無いこと。
+- [ ] T003 [US1] `e2e/plans.spec.ts` に足す（SC-002、S-01）: スマホの幅（390×844）で、`openF5State(page, "plan-show-owner", { locale, colorScheme: "dark" })`（`e2e/helpers/f5-screens.ts`。知らせを使い切った後で、公開・説明2行・「Xに投稿」のある形）を開くと、最初の1画面に丸ごと入る店のカード（下の端が下のナビの `boundingBox().y` 以下）が日本語で3枚以上・英語で2枚以上。入った枚数をテストの注記（`testInfo.annotations`）に残す。
+- [ ] T004 [US1] T001a・T002・T003 を、今のコードで流して失敗することを確かめる（Chromium のある環境。無ければ CI で、実装の前のコミットで確かめる）。
 
 ### 実装
 
@@ -79,13 +80,14 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 **Independent Test**: `e2e/plan-reorder.spec.ts`・`e2e/plans.spec.ts`・`e2e/error-notices.spec.ts` の旅程表の詳細のテストが通る。
 
 - [ ] T009 [US3] `e2e/plan-reorder.spec.ts`（FR-005・FR-006、R-04）: 「写真の部品の付け直しの回数を数える（報告のため）」を、「並べ替えても部品は作られない」（並べ替えの前後で `gmp-place-details-compact` が0個、`window.__e2eGoogle.placeElements` が0件）に替える。ほかのテストは変えない。T004 と一緒に、実装の前に失敗することを確かめる。
+- [ ] T009a [US3] `e2e/oji-consult.spec.ts`（SC-003、R-04）: 「旅程表の詳細（持ち主。並べ替え）」のテストから、写真の部品の帰属を隠さないことの確かめ（`photoFrames`）を外し、テストの名前から「写真の部品の帰属」を除く（写真が無いと必ず落ちるため）。並行の #67 がこのテストを外していれば、乗せ直しで合わせる。
 
 **Checkpoint**: 並べ替え・削除・知らせの E2E が、写真の確かめのほかは変えずに通る（SC-003）。
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T010 [P] `docs/architecture.md`（R-05）: 2 節の `plan-item-card.tsx` の説明、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外し、F17 の行を足す。
-- [ ] T011 [P] `e2e/screenshots.spec.ts`（R-04）: `@f17` で、旅程表の詳細（`plan-show-owner`・`plan-show-other`・`plan-show-unlisted`）を、スマホとパソコンの幅 × ja / en で撮る（`e2e/helpers/f5-screens.ts` の状態）。F1 の撮り方の除外に `@f17` を足す。
+- [ ] T010 [P] `docs/architecture.md`（R-05）: 2 節の `plan-item-card.tsx` の説明、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、4 節の R13、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外し、14 節の詳細（`getPlanDetail`）の行と「一覧などに出す店」の行に、loader で全店の place_id を外すことを足す。F17 の行を足す。`e2e/helpers/f5-screens.ts` の冒頭の説明（写真の場所）も直す。
+- [ ] T011 [P] `e2e/screenshots.spec.ts`（R-04）: `@f17` で、旅程表の詳細（`plan-show-owner`・`plan-show-other`・`plan-show-unlisted`）を、スマホとパソコンの幅 × ja / en、暗い配色（`colorScheme: "dark"`）で撮る（`e2e/helpers/f5-screens.ts` の状態）。F1 の撮り方の除外に `@f17` を足す。
 - [ ] T012 検査を流す（共通の決まりのコマンド）。E2E は手元で流せれば流す。
 - [ ] T013 （CI）push して、gh で CI を手動で起こし、`check`・`e2e`・`legacy-sql` の結果を PR に書く。撮影は Actions の「Screenshots」を `@f17` で流し、画像を `specs/017-plan-card-plain/screenshots/` に入れる（流せなければ Nao に頼む）。
 - [ ] T014 設計に関わっていないサブエージェントがコードをレビューし、指摘を直す。`/speckit-converge` で Converged にする。
@@ -93,7 +95,7 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 ## Dependencies & Execution Order
 
-- T001 → T002・T003・T008・T009（テスト）→ T004（失敗の確かめ）→ T005 → T006 → T007 → T010・T011 → T012 → T013 → T014 → T015。
+- T001 → T001a・T002・T003・T008・T009・T009a（テスト）→ T004（失敗の確かめ）→ T005 → T006 → T007 → T010・T011 → T012 → T013 → T014 → T015。
 - T005〜T007 は型でつながるので、同じ変更の中で行う（1つずつ型チェックが通らない）。
 
 ## Parallel Opportunities
@@ -103,4 +105,4 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 ## Implementation Strategy
 
-US1〜US3 はどれも P1 で、同じ3ファイルの変更で満たす。テスト（T002・T003・T008・T009）を先にまとめて書き、失敗を確かめてから T005〜T007 をまとめて行う。
+US1〜US3 はどれも P1 で、同じ3ファイルの変更で満たす。テスト（T001a・T002・T003・T008・T009・T009a）を先にまとめて書き、失敗を確かめてから T005〜T007 をまとめて行う。
