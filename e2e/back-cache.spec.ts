@@ -129,7 +129,7 @@ test.describe("変えた後に戻ると古い状態が出ない（US2）と、�
     const shop = LISTED_IDS_SEEDED[0]!;
     const heart = heartOf(page, "ja", nameOf(shop));
     await expect(heart).toHaveAttribute("aria-pressed", "false");
-    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/favorites");
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/favorites"));
     await heart.click();
     await posted;
     await expect(heart).toHaveAttribute("aria-pressed", "true");
