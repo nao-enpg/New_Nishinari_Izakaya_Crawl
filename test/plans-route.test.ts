@@ -335,8 +335,7 @@ describe("/plans/new の loader（R11）", () => {
 describe("/plans/:id の loader（R13）", () => {
   type DetailData = {
     plan: { id: number; name: string | null; description: string | null; isPublic: boolean; mine: boolean };
-    items: { id: number; izakayaId: number; name: string; listed: boolean; placeId: string | null }[];
-    maps: { browserKey: string } | null;
+    items: { id: number; izakayaId: number; name: string; listed: boolean }[];
   };
   const detail = (id: string, user: SessionUser | null, locale = "ja") =>
     runLoader(planRoute, new Request(`${ORIGIN}/plans/${id}?locale=${locale}`), user, { id });
@@ -350,10 +349,10 @@ describe("/plans/:id の loader（R13）", () => {
     expectNotFound(await detail(String(id), USER_1));
   });
 
-  it("公開中は誰でも 200（未ログインを含む）。値は plan・items・maps だけで、mine は持ち主だけ真", async () => {
+  it("公開中は誰でも 200（未ログインを含む）。値は plan・items だけで（F17: Maps の設定は返さない）、mine は持ち主だけ真", async () => {
     setMapsEnv({});
     const anonymous = returned<DetailData>(await detail("1", null));
-    expect(Object.keys(anonymous).sort()).toEqual(["items", "maps", "plan"]);
+    expect(Object.keys(anonymous).sort()).toEqual(["items", "plan"]);
     expect(anonymous.plan).toEqual({ id: 1, name: "合成の旅程表（公開）", description: "合成の説明です。", isPublic: true, mine: false });
     expect(anonymous.items.map((i) => i.izakayaId)).toEqual([1, 2, 1]);
 
@@ -396,16 +395,21 @@ describe("/plans/:id の loader（R13）", () => {
     expect(await response.text()).not.toContain("合成の旅程表");
   });
 
-  it("載せていない店は listed が偽で placeId は null。載せていない店の place_id は、どの値にも入らない", async () => {
+  it("載せていない店は listed が偽。items の各行は番号・店の番号・店名・載せているかだけで、店の place_id は（載せている店も）どの値にも入らない（F17。C-035）", async () => {
     const result = returned<DetailData>(await detail("6", USER_1));
-    expect(result.items.map((i) => [i.izakayaId, i.listed, i.placeId])).toEqual([
-      [8, false, null],
-      [7, false, null],
-      [1, true, placeIdOf(1)],
-      [2, true, placeIdOf(2)],
+    expect(result.items.map((i) => [i.izakayaId, i.listed])).toEqual([
+      [8, false],
+      [7, false],
+      [1, true],
+      [2, true],
     ]);
+    for (const item of result.items) expect(Object.keys(item).sort()).toEqual(["id", "izakayaId", "listed", "name"]);
     expect(result.items[0]!.name).toBe(nameOf(8));
-    expect(JSON.stringify(result)).not.toContain(placeIdOf(8));
+    const json = JSON.stringify(result);
+    expect(json).not.toContain(placeIdOf(1));
+    expect(json).not.toContain(placeIdOf(2));
+    expect(json).not.toContain(placeIdOf(8));
+    expect(json).not.toContain("placeId");
   });
 
   it("名前の無い旅程表は name が null のまま（「名前なし」は画面が出す）", async () => {
@@ -414,11 +418,12 @@ describe("/plans/:id の loader（R13）", () => {
     expect(result.items).toEqual([]);
   });
 
-  it("maps: キーがあれば { browserKey } だけ。無ければ null", async () => {
+  it("Maps のキーがあっても、Maps の設定（ブラウザ用キー）は返さない（F17。旅程表の詳細では Maps を読み込まない）", async () => {
     setMapsEnv({ MAPS_BROWSER_KEY: "synthetic-browser-key", MAPS_MAP_ID: "synthetic-map-id" });
-    expect(returned<DetailData>(await detail("1", null)).maps).toEqual({ browserKey: "synthetic-browser-key" });
+    const result = returned<Record<string, unknown>>(await detail("1", null));
+    expect(Object.keys(result).sort()).toEqual(["items", "plan"]);
+    expect(JSON.stringify(result)).not.toContain("synthetic-browser-key");
     setMapsEnv({});
-    expect(returned<DetailData>(await detail("1", null)).maps).toBeNull();
   });
 
   it("locale 以外のクエリは読まない（user_id=1 を付けても、他人の非公開は開けない）", async () => {
