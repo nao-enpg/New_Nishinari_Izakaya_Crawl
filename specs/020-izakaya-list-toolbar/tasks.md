@@ -57,7 +57,7 @@ description: "Task list for F20 居酒屋一覧の上の操作の整理"
 - [X] T010 [P] 使わなくなった文言を辞書から外す。`docs/deviations.md` に C-040 と改訂履歴、`docs/design.md` の光を付ける所、ROADMAP の F20 の行と節、`docs/STATUS.md`
 - [X] T011 [P] `e2e/screenshots.spec.ts` に `@f20` の4枚（S-05 の A のとき）
 - [X] T012 検査を手元で流す（共通の決まり）
-- [ ] T013（CI）PR の前に CI を1回流す。撮影のワークフローを `@f20` で1回（S-05 の A のとき）。関門2で PR を Nao に見せる
+- [X] T013（CI）PR の前に CI を1回流す（run 50693890035、`d832ab8` で成功）。撮影のワークフローを `@f20` で1回（run 50696621090。先に投げた run 50693891906 は GitHub の順番待ちで止まった）。関門2で PR #88 を Nao に見せた（2026-12-20 Nao「ok」）
 - [ ] T014 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 
 ## Dependencies
