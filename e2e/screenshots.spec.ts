@@ -110,7 +110,7 @@ import { F10_STATES, openF10State, replaceWithLongOjiTexts } from "./helpers/f10
 import { F11_STATES, openF11State } from "./helpers/f11-screens";
 import { F13_STATES, openF13State } from "./helpers/f13-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
-import { loginPageButton, navLoginLink, uniqueGoogleSub } from "./helpers/login";
+import { loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
@@ -695,7 +695,7 @@ test.describe("phone i74 login intro oji", () => {
 // 保存・削除で画面を移らない（specs/014-in-page-actions の spec.md の Assumptions、tasks.md T029）。暗い配色だけで、スマホ（390×844、DPR 2、画面の見えている部分。
 // 帯は画面の下に貼り付くので、ページ全体ではなく見えている部分を撮る）。合成データと偽の Google で撮る。画像はリポジトリに入れない（PR で見せるだけ）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f14
-// - in-page-add-list-sp-<ja|en>.jpg: 居酒屋一覧で旅程表を選び、最初のカードの「追加」を押した後（帯に知らせと「旅程表を見る」）
+// - in-page-add-list-sp-<ja|en>.jpg: 居酒屋一覧で旅程表を選び、最初のカードの「追加」を押した後（帯に知らせと「旅程表を見る」）。F15 からは店の詳細の枠で押した後
 // - in-page-remove-plan-sp-ja.jpg: 旅程表の詳細（店4件）で2番目の店を外した後（帯に知らせ。カードは3枚）
 // - in-page-add-oji-sp-ja.jpg: おぢのおすすめで旅程表を選び、最初の店の「追加」を押した後（シートの中の欄の下に知らせ）
 
@@ -709,7 +709,8 @@ test.describe("phone f14 in-page actions", () => {
     test(`${name} @f14`, async ({ page }, testInfo) => {
       await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
       await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-      const add = page.getByRole("main").getByRole("article").first().getByRole("button", { name: locale === "ja" ? /^追加 / : /^Add / });
+      // F15 から追加は店の詳細の枠（izakayas-select の状態は詳細を開く）
+      const add = page.getByRole("main").getByRole("button", { name: locale === "ja" ? "追加" : "Add", exact: true });
       await add.scrollIntoViewIfNeeded();
       await add.click();
       await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED[locale]);
@@ -742,5 +743,66 @@ test.describe("phone f14 in-page actions", () => {
     await inline.scrollIntoViewIfNeeded();
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "in-page-add-oji-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+// 旅程表への追加を居酒屋の詳細へ（specs/015-detail-add-to-plan の spec.md の Assumptions、tasks.md T019）。暗い配色だけで、スマホ（390×844、DPR 2）。
+// 合成データと偽の Google で撮る。画像はリポジトリに入れない（PR で見せるだけ）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f15
+// - detail-add-box-sp-<ja|en>.jpg: 店の詳細の「旅程表に追加」の枠（旅程表2つ。新しい方を選んだ状態。枠を画面に入れて撮る）
+// - detail-add-done-sp-ja.jpg: 枠の「追加」を押した後（帯に知らせと「旅程表を見る」）
+// - detail-add-no-plans-sp-ja.jpg: 旅程表の無い人の枠（案内と「旅程表を作成」）
+// - list-no-add-sp-ja.jpg: 旅程表のある人の居酒屋一覧（欄とカードの「追加」が無い。画面の上の部分）
+
+test.describe("phone f15 detail add to plan", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+    const name = `detail-add-box-sp-${locale}.jpg`;
+    test(`${name} @f15`, async ({ page }, testInfo) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+      const box = page.getByRole("main").getByRole("region", { name: locale === "ja" ? "旅程表に追加" : "Add to a plan", exact: true });
+      await box.scrollIntoViewIfNeeded();
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
+    });
+  }
+
+  test("detail-add-done-sp-ja.jpg @f15", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF5State(page, "izakayas-select", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    const add = page.getByRole("main").getByRole("button", { name: "追加", exact: true });
+    await add.scrollIntoViewIfNeeded();
+    await add.click();
+    await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED.ja);
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "detail-add-done-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("detail-add-no-plans-sp-ja.jpg @f15", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    // 旅程表を作らずに詳細を開く（izakayas-select は旅程表を2つ作るので使わない）
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成の撮影の利用者" });
+    await open(page, "/", { locale: "ja", colorScheme: "dark" });
+    await loginViaNav(page, "ja");
+    await open(page, "/izakayas/2", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    const box = page.getByRole("main").getByRole("region", { name: "旅程表に追加", exact: true });
+    await expect(box.getByRole("link", { name: "旅程表を作成", exact: true })).toBeVisible();
+    await box.scrollIntoViewIfNeeded();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "detail-add-no-plans-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("list-no-add-sp-ja.jpg @f15", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF5State(page, "izakayas-select", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    await open(page, "/izakayas", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    await expect(page.getByRole("main").getByRole("article").first()).toBeVisible();
+    await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "list-no-add-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });

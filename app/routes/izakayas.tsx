@@ -6,9 +6,8 @@
 //   お気に入りの送信（formAction が /favorites で始まる）の後も呼び直さない（US3）
 // - 店名検索とタグの欄は <details>（React で open を指定しない。ブラウザに任せるので、JavaScript が無くても開閉でき、一覧の中の移動で開いたまま）。
 //   summary の中に開閉の2つの文言を置き、CSS（group-open:）で片方だけを見せる。店名検索のフォームは key を今の語にして、入力欄を作り直す（「検索解除」で空になる）
-// - 旅程表の追加（F5 US2。差分台帳 C-024）: ログイン中で loader の plans が1つ以上あり、カードが1件以上あるときだけ、共有のフォーム（AddToPlanForm。プルダウン1つ）を
-//   地図の後・カードの並びの直前に1つ置き、各カードのハートの後に「追加」（AddToPlanButton。form 属性で共有のフォームに結ぶ。見出しの id を IzakayaCard から受ける）を置く
-//   旅程表を選んでいないときの理由は、旅程表を選ぶ欄の下に出す（root の loader のフラッシュが izakaya_plans_plan_required なら、その id を AddToPlanForm に渡す。F7 の S-02 の A）
+// - 旅程表の追加（F5 US2。差分台帳 C-024）は、F15（specs/015-detail-add-to-plan の FR-008、research.md R-03。差分台帳 C-037）で居酒屋の詳細へ移し、
+//   一覧の上の欄とカードの「追加」を外した（loader も旅程表を返さない）。おぢのシートの「追加」は、この画面の上で今のまま送られる（shouldRevalidate の決まりは残す）
 // - ハート（ログイン中だけ。FavoriteButton）はカードの差し込み口に入れる（US3）。ハートの状態は「最後の action の応答」（data-model.md の 7）。
 //   近い10件から「戻る」でカードが作り直されるとき、loader の古い値に戻らないよう、店の番号ごとの最後の応答を一覧の部品が持ち、カードの初期値にする
 //   （loaderData の shops が替わったら捨てる）
@@ -37,12 +36,10 @@
 //   フォーカスの輪は base の層の2色の輪（半透明の ring-ring/50 は使わない。research.md R-07）
 import { env } from "cloudflare:workers";
 import { Check, ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Form, Link, useLocation, useNavigate, useRouteLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Form, Link, useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
-import type { loader as rootLoader } from "~/root";
-import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
@@ -105,11 +102,10 @@ const GEOLOCATION_OPTIONS = { enableHighAccuracy: false, timeout: 10000, maximum
 export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
-  const { shops, tags, query, maps, isLoggedIn, plans, seed } = loaderData;
+  const { shops, tags, query, maps, isLoggedIn, seed } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const orderedTagIds = tags.map((tag) => tag.id);
   const hydrated = useHydrated();
-  const addToPlanFormId = useId();
   const [mapOpen, setMapOpen] = useState(false);
   // 店の番号ごとの、ハートの最後の応答（favoriteId）。shops が替わった（loader の呼び直し）ら空に戻す（新しい loader の値が正）
   const [favoriteResults, setFavoriteResults] = useState<{ source: typeof shops; byShop: Map<number, number | null> }>({ source: shops, byShop: new Map() });
@@ -198,11 +194,6 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     );
   }
 
-  // 旅程表に足せるのは、ログイン中で自分の旅程表があり、出しているカードが1件以上あるとき
-  const showAddToPlan = isLoggedIn && plans.length > 0 && visibleShops.length > 0;
-  // 店の追加で旅程表を選んでいなかった（JavaScript が無いときのサーバーの 303 の後）: 理由は旅程表を選ぶ欄の下に出す（F7 の S-02 の A。ヘッダーの下には出さない）
-  const rootFlash = useRouteLoaderData<typeof rootLoader>("root")?.flash ?? null;
-  const planRequiredFlashId = rootFlash?.key === "izakaya_plans_plan_required" ? rootFlash.id : null;
 
   // 地図のピン。配列が替わるとピンを立て直すので、結果が変わったときだけ作り直す。
   // 近い10件でないときは、出す件数によらず全店（shops だけに頼る。押しても同じ配列）。近い10件のときは、その10件
@@ -339,9 +330,6 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
 
       <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
 
-      {/* 旅程表を選ぶ共有のフォーム（F5 US2）。各カードの「追加」が form 属性でこのフォームに結ぶ */}
-      {showAddToPlan && <AddToPlanForm formId={addToPlanFormId} plans={plans} planRequiredFlashId={planRequiredFlashId} />}
-
       {visibleShops.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {/* key は店の番号（一覧の中の移動で、残った店の写真の要素を作り直さない） */}
@@ -355,19 +343,15 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
               maps={maps}
               action={
-                isLoggedIn
-                  ? (headingId) => (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <FavoriteButton
-                          izakayaId={shop.id}
-                          favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
-                          onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
-                        />
-                        {/* 旅程表の「追加」（F5 US2）。共有のフォームがあるときだけ、ハートの後に置く */}
-                        {showAddToPlan && <AddToPlanButton formId={addToPlanFormId} izakayaId={shop.id} headingId={headingId} />}
-                      </div>
-                    )
-                  : undefined
+                isLoggedIn ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FavoriteButton
+                      izakayaId={shop.id}
+                      favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
+                      onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
+                    />
+                  </div>
+                ) : undefined
               }
             />
           ))}

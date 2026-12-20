@@ -2,11 +2,12 @@
 // data-model.md の 4 `IzakayaDetailData`、tasks.md T034）。ローカルの D1（合成データ）で確かめる。
 // loader を直接呼ぶ。Maps の設定は env を上書きして確かめる（手元の .dev.vars に MAPS_BROWSER_KEY があっても結果が変わらないように）。
 import { env } from "cloudflare:workers";
-import { RouterContextProvider } from "react-router";
+import { RouterContextProvider, type ShouldRevalidateFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { izakayaLinks } from "../app/lib/izakaya-links";
-import { loader } from "../app/routes/izakaya";
+import { loader, shouldRevalidate } from "../app/routes/izakaya";
 import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 
@@ -50,10 +51,14 @@ afterEach(() => {
 
 type DetailData = Awaited<ReturnType<typeof loader>>;
 
-async function run(id: string | undefined): Promise<DetailData> {
+const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
+
+async function run(id: string | undefined, user: SessionUser | null = null, query = "?locale=ja"): Promise<DetailData> {
+  const context = new RouterContextProvider();
+  context.set(userContext, user);
   const args = {
-    request: new Request(`${ORIGIN}/izakayas/${id ?? ""}?locale=ja`),
-    context: new RouterContextProvider(),
+    request: new Request(`${ORIGIN}/izakayas/${id ?? ""}${query}`),
+    context,
     params: id === undefined ? {} : { id },
   };
   return await (loader as (args: unknown) => Promise<DetailData>)(args);
@@ -99,9 +104,9 @@ describe("誤った番号・載せていない店は 404 を投げる（R06・R0
 });
 
 describe("loader の値（IzakayaDetailData）", () => {
-  it("shop・links・maps だけを返す", async () => {
+  it("shop・links・maps・isLoggedIn・plans だけを返す", async () => {
     const result = await run(String(WITH_DESCRIPTION.id));
-    expect(Object.keys(result).sort()).toEqual(["links", "maps", "shop"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "links", "maps", "plans", "shop"]);
     expect(Object.keys(result.shop).sort()).toEqual(["description", "id", "name", "placeId", "tags"]);
   });
 
@@ -175,5 +180,69 @@ describe("loader の maps（env を上書きして確かめる）", () => {
     const { maps: _a, ...restWithout } = without;
     const { maps: _b, ...restWith } = withKey;
     expect(restWith).toEqual(restWithout);
+  });
+});
+
+describe("旅程表に追加の値（F15。specs/015-detail-add-to-plan の FR-007、research.md R-02）", () => {
+  it("未ログイン: isLoggedIn は偽、plans は空の配列", async () => {
+    const result = await run(String(WITH_DESCRIPTION.id));
+    expect(result.isLoggedIn).toBe(false);
+    expect(result.plans).toEqual([]);
+  });
+
+  it("ログイン中: plans は自分の旅程表の { id, name } だけ（作った日時の新しい順）。他人の旅程表・持ち主の番号は入らない", async () => {
+    const result = await run(String(WITH_DESCRIPTION.id), USER_1);
+    expect(result.isLoggedIn).toBe(true);
+    // ユーザー1: 旅程表 1・3・6・7（作った日時は 7 > 6 > 3 > 1）。名前の無い旅程表 3 は name が null
+    expect(result.plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
+    for (const plan of result.plans) expect(Object.keys(plan).sort()).toEqual(["id", "name"]);
+    expect(result.plans.find((p) => p.id === 3)!.name).toBeNull();
+    const json = JSON.stringify(result.plans);
+    expect(json).not.toContain("他人の公開");
+    expect(json).not.toContain("合成の旅程表（非公開）");
+    expect(json).not.toContain("user_id");
+    expect(json).not.toContain("userId");
+  });
+
+  it("ログイン中でも旅程表が無ければ plans は空の配列", async () => {
+    const result = await run(String(WITH_DESCRIPTION.id), { id: 3, name: "合成ユーザー3" });
+    expect(result.isLoggedIn).toBe(true);
+    expect(result.plans).toEqual([]);
+  });
+
+  it("要求の値で別のユーザーの旅程表を読ませない（user_id・plan_id のクエリは無視する）", async () => {
+    expect((await run(String(WITH_DESCRIPTION.id), null, "?user_id=2&userId=2&plan_id=4")).plans).toEqual([]);
+    expect((await run(String(WITH_DESCRIPTION.id), USER_1, "?user_id=2&userId=2")).plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
+  });
+
+  it("店・リンク・maps は、ログインの有無で変わらない", async () => {
+    const anonymous = await run(String(WITH_DESCRIPTION.id));
+    const loggedIn = await run(String(WITH_DESCRIPTION.id), USER_1);
+    expect(loggedIn.shop).toEqual(anonymous.shop);
+    expect(loggedIn.links).toEqual(anonymous.links);
+    expect(loggedIn.maps).toEqual(anonymous.maps);
+  });
+});
+
+describe("shouldRevalidate（F15 の FR-003）", () => {
+  const base = (overrides: Partial<ShouldRevalidateFunctionArgs>): ShouldRevalidateFunctionArgs =>
+    ({
+      currentUrl: new URL(`${ORIGIN}/izakayas/1?locale=ja`),
+      nextUrl: new URL(`${ORIGIN}/izakayas/1?locale=ja`),
+      currentParams: { id: "1" },
+      nextParams: { id: "1" },
+      defaultShouldRevalidate: true,
+      ...overrides,
+    }) as ShouldRevalidateFunctionArgs;
+
+  it("店の追加（POST /izakaya_plans）の後は呼び直さない", () => {
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_plans?locale=ja" }))).toBe(false);
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_plans" }))).toBe(false);
+  });
+
+  it("ほかの送信と移動は既定のまま", () => {
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/favorites?locale=ja" }))).toBe(true);
+    expect(shouldRevalidate(base({}))).toBe(true);
+    expect(shouldRevalidate(base({ defaultShouldRevalidate: false }))).toBe(false);
   });
 });

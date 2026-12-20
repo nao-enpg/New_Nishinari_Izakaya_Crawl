@@ -64,9 +64,8 @@ describe("loader の値（IzakayaListData）", () => {
   it("未ログイン: 店・タグ・今の条件・isLoggedIn・maps だけを返す。お気に入りの番号はすべて null", async () => {
     setMapsEnv({});
     const result = await run("/izakayas?locale=ja");
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "seed", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags"]);
     expect(result.isLoggedIn).toBe(false);
-    expect(result.plans).toEqual([]);
     // 19〜28 は F8 で足した座標とタグの無い店（scripts/seed/synthetic.ts）。並びは loader が決めた種で混ぜる（F13）
     expect(result.shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, result.seed));
     expect(result.shops.every((s) => s.favoriteId === null)).toBe(true);
@@ -80,38 +79,18 @@ describe("loader の値（IzakayaListData）", () => {
     expect(result.isLoggedIn).toBe(true);
     expect(result.shops.find((s) => s.id === 1)!.favoriteId).toBe(1);
     expect(result.shops.find((s) => s.id === 2)!.favoriteId).toBeNull();
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "plans", "query", "seed", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags"]);
     const json = JSON.stringify(result);
     expect(json).not.toContain(USER_1.name);
     expect(json).not.toContain("userId");
     expect(json).not.toContain("synthetic-user");
   });
 
-  it("ログイン中: plans は自分の旅程表の { id, name } だけ（作った日時の新しい順）。他人の旅程表・持ち主の番号は入らない", async () => {
+  it("ログイン中でも旅程表は返さない（F15。追加は居酒屋の詳細へ移した）", async () => {
     setMapsEnv({});
     const result = await run("/izakayas?locale=ja", USER_1);
-    expect(result.plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
-    for (const plan of result.plans) expect(Object.keys(plan).sort()).toEqual(["id", "name"]);
-    expect(result.plans.find((p) => p.id === 3)!.name).toBeNull();
-    // ユーザー1の loader の値に、ユーザー2の旅程表（4・5）の名前は入らない
-    const json = JSON.stringify(result.plans);
-    expect(json).not.toContain("他人の公開");
-    expect(json).not.toContain("合成の旅程表（非公開）");
-    expect(json).not.toContain("user_id");
-    expect(json).not.toContain("userId");
-  });
-
-  it("ログイン中でも旅程表が無ければ plans は空の配列", async () => {
-    setMapsEnv({});
-    expect((await run("/izakayas?locale=ja", { id: 3, name: "合成ユーザー3" })).plans).toEqual([]);
-  });
-
-  it("要求の値で別のユーザーの旅程表を読ませない（user_id・plan_id のクエリは無視する）", async () => {
-    setMapsEnv({});
-    const result = await run("/izakayas?user_id=2&userId=2&plan_id=4&q[user_id_eq]=2", null);
-    expect(result.plans).toEqual([]);
-    const loggedIn = await run("/izakayas?user_id=2&userId=2", USER_1);
-    expect(loggedIn.plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
+    expect(result).not.toHaveProperty("plans");
+    expect(JSON.stringify(result)).not.toContain("合成の旅程表");
   });
 
   it("要求の値で別のユーザーのお気に入りを読ませない（user_id・userId のクエリは無視する）", async () => {

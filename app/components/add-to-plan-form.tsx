@@ -24,23 +24,30 @@
 //   失敗（通信・サーバー・ログイン切れ・追加に失敗）を帯に出す。フォーカスは動かさない。送り先の経路は先に読んでおく（ActionRoutePreload。F7）。
 //   JavaScript が無い・動き出す前は、今までどおりふつうのフォームの送信（303 で詳細へ移る）。
 //   おぢのシートの中（noticeIn="inline"）では、帯がシートに隠れるので、結果は帯でなく欄の下（InlineActionNotice）に出す（research.md R-08）
-import { useEffect, useId, useRef, useState } from "react";
+// - F15（specs/015-detail-add-to-plan の research.md R-01・R-05、S-01・S-03 の A。差分台帳 C-037）: 居酒屋一覧から外し（おぢのシートは今のまま使う）、
+//   居酒屋の詳細の「旅程表に追加」の枠（DetailAddToPlan）を足した。枠は見出しで名前を付けた section。中は1つのフォームに、旅程表を選ぶ欄・店の番号の隠し欄・「追加」。
+//   旅程表が1つだけのときは、それを選んだ状態で出す（initialPlanId）。旅程表が無いときは、案内と「旅程表を作成」（/plans/new）。
+//   送り方・帯・二重送信の止め方・欄の下の理由は、共有のフォームと同じ決まりを useAddToPlanSubmit にまとめて両方が使う
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useFetcher } from "react-router";
 
 import { InlineActionNotice } from "~/components/action-notice-bar";
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FieldError } from "~/components/field-error";
+import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
 import { noticeForActionResult, noticeForActionSuccess, type NoticeSpec } from "~/lib/action-notice";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { planDisplayName } from "~/lib/plans/rules";
 
+type PlanOption = { id: number; name: string | null };
+
 export type AddToPlanFormProps = {
   /** フォームの id（各カードの「追加」の form 属性が指す。useId で作る） */
   formId: string;
   /** 自分の旅程表（作った日時の新しい順。loader の plans） */
-  plans: { id: number; name: string | null }[];
+  plans: PlanOption[];
   /**
    * サーバーから「旅程表を選んでいない」の知らせ（Cookie のフラッシュ izakaya_plans_plan_required）が来たときの、その知らせの id（root の loader の flash.id）。
    * あれば欄の下に理由を出し、欄に autofocus。知らせごとに替わる
@@ -62,15 +69,19 @@ export function nextPlanRequired(current: boolean, event: PlanRequiredEvent): bo
   return event.planId === "" ? current : false;
 }
 
-/** 一覧の上の共有のフォーム（旅程表を選ぶプルダウンだけ） */
-export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, noticeIn = "bar" }: AddToPlanFormProps) {
-  const t = useT();
+/** 詳細の欄の最初の値（F15 の S-03 の A）。旅程表が1つだけならその番号、ほかは空（「旅程表を選択」） */
+export function initialPlanId(plans: readonly PlanOption[]): string {
+  return plans.length === 1 ? String(plans[0]!.id) : "";
+}
+
+/**
+ * 「追加」の送り方（F14。共有のフォームと詳細の枠で同じ）。fetcher の key はフォームの id。
+ * 送り始めたら前の知らせを消し、結果が届いたら（送信ごとに1回）成功か失敗を帯（か欄の下）に出す。旅程表を選んでいなければ送らずに理由を出す
+ */
+function useAddToPlanSubmit(formId: string, planRequiredFlashId: string | null, noticeIn: "bar" | "inline") {
   const locale = useLocale();
-  const selectId = useId();
-  const errorId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
-  const fromServer = planRequiredFlashId !== null;
-  const [planRequired, setPlanRequired] = useState(fromServer);
+  const [planRequired, setPlanRequired] = useState(planRequiredFlashId !== null);
   const fetcher = useFetcher({ key: formId });
   const busy = fetcher.state !== "idle";
   const { show, clear } = useActionNotice();
@@ -78,7 +89,6 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, notic
   /** 欄の下に出す知らせ（noticeIn="inline" のとき）と、出し直しの番号 */
   const [inlineNotice, setInlineNotice] = useState<{ notice: NoticeSpec | null; id: number }>({ notice: null, id: 0 });
 
-  // 送り始めたら前の帯の知らせを消し、結果が届いたら（送信ごとに1回）成功か失敗を帯に出す
   const handled = useRef<unknown>(null);
   useEffect(() => {
     if (fetcher.state !== "submitting") return;
@@ -98,34 +108,49 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, notic
     if (planRequiredFlashId !== null) setPlanRequired(true);
   }, [planRequiredFlashId]);
 
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    // この関数が動くのは、画面が動き出した後だけ（JavaScript が無いときは、ふつうのフォームの送信）
+    event.preventDefault();
+    // 送っている間は送らない（二重に送らない）
+    if (busy) return;
+    const planId = selectRef.current?.value ?? "";
+    const required = nextPlanRequired(planRequired, { type: "submit", planId });
+    setPlanRequired(required);
+    if (required) {
+      // 送らずに、欄の下に理由を出して欄へ移る（ブラウザが欄を画面に入れる）
+      selectRef.current?.focus();
+      return;
+    }
+    // 押したボタンの名前と値も入れる（共有のフォームでは form 属性で結んだ「追加」の店の番号。詳細では隠し欄）
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const formData = new FormData(event.currentTarget, submitter ?? undefined);
+    formData.set("inline", "1");
+    void fetcher.submit(formData, { method: "post", action });
+  }
+
+  function onSelectChange(planId: string) {
+    setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId }));
+  }
+
+  return { selectRef, planRequired, busy, action, inlineNotice, onSubmit, onSelectChange };
+}
+
+type PlanSelectProps = {
+  selectRef: RefObject<HTMLSelectElement | null>;
+  plans: PlanOption[];
+  defaultValue: string;
+  planRequired: boolean;
+  autoFocus: boolean;
+  onSelectChange: (planId: string) => void;
+};
+
+/** 旅程表を選ぶ欄（見た目は隠した label「旅程表を選択」）と、選んでいないときの欄の下の理由 */
+function PlanSelect({ selectRef, plans, defaultValue, planRequired, autoFocus, onSelectChange }: PlanSelectProps) {
+  const t = useT();
+  const selectId = useId();
+  const errorId = useId();
   return (
-    <form
-      id={formId}
-      method="post"
-      action={action}
-      className="w-full space-y-1.5 sm:max-w-xs"
-      onSubmit={(event) => {
-        // この関数が動くのは、画面が動き出した後だけ（JavaScript が無いときは、ふつうのフォームの送信）
-        event.preventDefault();
-        // 送っている間は送らない（二重に送らない）
-        if (busy) return;
-        const planId = selectRef.current?.value ?? "";
-        const required = nextPlanRequired(planRequired, { type: "submit", planId });
-        setPlanRequired(required);
-        if (required) {
-          // 送らずに、欄の下に理由を出して欄へ移る（ブラウザが欄を画面に入れる）
-          selectRef.current?.focus();
-          return;
-        }
-        // 押したボタン（form 属性で結んだ「追加」）の名前と値も入れる
-        const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        const formData = new FormData(event.currentTarget, submitter ?? undefined);
-        formData.set("inline", "1");
-        void fetcher.submit(formData, { method: "post", action });
-      }}
-    >
-      {/* 送り先の経路を先に読む（最初の送信で通信が切れても、帯で知らせるため。F7 の ActionRoutePreload） */}
-      <ActionRoutePreload action={action} method="post" routeId="routes/izakaya-plans" />
+    <>
       <label htmlFor={selectId} className="sr-only">
         {t.izakayas.index.select_plan}
       </label>
@@ -133,13 +158,12 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, notic
         ref={selectRef}
         id={selectId}
         name="izakaya_plan[plan_id]"
-        defaultValue=""
+        defaultValue={defaultValue}
         onChange={(event) => {
           // 値は、ここで読んでおく（更新の関数は後で呼ばれ、そのときには event.currentTarget が null になっている）
-          const planId = event.currentTarget.value;
-          setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId }));
+          onSelectChange(event.currentTarget.value);
         }}
-        autoFocus={fromServer}
+        autoFocus={autoFocus}
         aria-invalid={planRequired ? "true" : undefined}
         aria-describedby={planRequired ? errorId : undefined}
         className="h-11 w-full min-w-0 scroll-mt-24 rounded-lg border border-input bg-input-surface px-3 text-base text-foreground aria-invalid:border-destructive md:text-sm"
@@ -152,6 +176,25 @@ export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, notic
         ))}
       </select>
       {planRequired && <FieldError id={errorId} message={t.flash.messages.izakaya_plans_plan_required} />}
+    </>
+  );
+}
+
+/** 一覧の上の共有のフォーム（旅程表を選ぶプルダウンだけ。おぢのシートが使う） */
+export function AddToPlanForm({ formId, plans, planRequiredFlashId = null, noticeIn = "bar" }: AddToPlanFormProps) {
+  const { selectRef, planRequired, action, inlineNotice, onSubmit, onSelectChange } = useAddToPlanSubmit(formId, planRequiredFlashId, noticeIn);
+  return (
+    <form id={formId} method="post" action={action} className="w-full space-y-1.5 sm:max-w-xs" onSubmit={onSubmit}>
+      {/* 送り先の経路を先に読む（最初の送信で通信が切れても、帯で知らせるため。F7 の ActionRoutePreload） */}
+      <ActionRoutePreload action={action} method="post" routeId="routes/izakaya-plans" />
+      <PlanSelect
+        selectRef={selectRef}
+        plans={plans}
+        defaultValue=""
+        planRequired={planRequired}
+        autoFocus={planRequiredFlashId !== null}
+        onSelectChange={onSelectChange}
+      />
       {noticeIn === "inline" && <InlineActionNotice notice={inlineNotice.notice} id={inlineNotice.id} />}
     </form>
   );
@@ -186,5 +229,62 @@ export function AddToPlanButton({ formId, izakayaId, headingId }: AddToPlanButto
     >
       <span id={addLabelId}>{t.izakayas.index.add_izakaya}</span>
     </Button>
+  );
+}
+
+export type DetailAddToPlanProps = {
+  /** 足す店の番号（詳細の店） */
+  izakayaId: number;
+  /** 自分の旅程表（作った日時の新しい順。詳細の loader の plans）。空なら案内を出す */
+  plans: PlanOption[];
+  /** 共有のフォームと同じ（JavaScript が無いときに、旅程表を選ばずに送って詳細へ戻ったときの知らせの id） */
+  planRequiredFlashId?: string | null;
+};
+
+/** 居酒屋の詳細の「旅程表に追加」の枠（F15。ログイン中だけ、詳細の画面が置く） */
+export function DetailAddToPlan({ izakayaId, plans, planRequiredFlashId = null }: DetailAddToPlanProps) {
+  const t = useT();
+  const headingId = useId();
+  const formId = useId();
+  return (
+    <section aria-labelledby={headingId} className="space-y-3 rounded-[20px] border bg-card p-4">
+      <h2 id={headingId} className="text-lg leading-tight">
+        {t.izakayas.show.add_to_plan}
+      </h2>
+      {plans.length > 0 ? (
+        <DetailAddToPlanForm formId={formId} izakayaId={izakayaId} plans={plans} planRequiredFlashId={planRequiredFlashId} />
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-muted-foreground">{t.izakayas.show.no_plans}</p>
+          <Button asChild variant="outline" size="lg" className="h-11 px-4">
+            <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DetailAddToPlanForm({ formId, izakayaId, plans, planRequiredFlashId }: { formId: string; izakayaId: number; plans: PlanOption[]; planRequiredFlashId: string | null }) {
+  const t = useT();
+  const { selectRef, planRequired, busy, action, onSubmit, onSelectChange } = useAddToPlanSubmit(formId, planRequiredFlashId, "bar");
+  return (
+    <form id={formId} method="post" action={action} className="space-y-2" onSubmit={onSubmit}>
+      <ActionRoutePreload action={action} method="post" routeId="routes/izakaya-plans" />
+      <input type="hidden" name="izakaya_plan[izakaya_id]" value={String(izakayaId)} />
+      <div className="space-y-1.5">
+        <PlanSelect
+          selectRef={selectRef}
+          plans={plans}
+          defaultValue={initialPlanId(plans)}
+          planRequired={planRequired}
+          autoFocus={planRequiredFlashId !== null}
+          onSelectChange={onSelectChange}
+        />
+      </div>
+      <Button type="submit" size="lg" className="h-11 w-full px-4 aria-disabled:opacity-50 sm:w-auto" aria-disabled={busy ? "true" : undefined}>
+        {t.izakayas.index.add_izakaya}
+      </Button>
+    </form>
   );
 }

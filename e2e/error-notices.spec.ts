@@ -289,27 +289,28 @@ test.describe("旅程表の誤り（US1）", () => {
 // ---- 店の追加（旅程表を選んでいない） --------------------------------------------------------------
 
 const selectOf = (page: Page, locale: Locale) => main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true });
-const addButtons = (page: Page, locale: Locale) => main(page).getByRole("button", { name: new RegExp(`^${TEXTS[locale].add} `) });
-const addOf = (page: Page, locale: Locale, name: string) =>
-  main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${TEXTS[locale].add} ${name}`, exact: true });
+/** 居酒屋の詳細の「追加」（F15。specs/015-detail-add-to-plan で一覧から詳細へ移した。欄とボタンは1つずつ） */
+const addOf = (page: Page, locale: Locale) => main(page).getByRole("button", { name: TEXTS[locale].add, exact: true });
 
 test.describe("店の追加の誤り（US1）", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: スマホの幅で一覧の下のほうの「${TEXTS[locale].add}」を選ばずに押すと、送らずに、旅程表を選ぶ欄の下に理由が出て欄へ移る（ヘッダーに隠れない）。選んで押し直すと足せる`, async ({ page }, testInfo) => {
+    test(`${locale}: スマホの幅で詳細の「${TEXTS[locale].add}」を選ばずに押すと、送らずに、旅程表を選ぶ欄の下に理由が出て欄へ移る（ヘッダーに隠れない）。選んで押し直すと足せる`, async ({ page }, testInfo) => {
       const t = TEXTS[locale];
       await page.setViewportSize({ width: 390, height: 844 });
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      // 旅程表が2つなので、欄は「旅程表を選択」から（F15 の S-03 の A）
       const planId = await createPlan(page, locale, "合成の追加の誤り");
-      await open(page, "/izakayas", { locale });
+      await createPlan(page, locale, "合成の追加の誤り2");
+      await open(page, `/izakayas/${SHOP}`, { locale });
       await waitForHydration(page);
       let posted = 0;
       page.on("request", (request) => {
         if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/izakaya_plans")) posted += 1;
       });
 
-      const last = addButtons(page, locale).last();
-      await last.scrollIntoViewIfNeeded();
-      await last.click();
+      const add = addOf(page, locale);
+      await add.scrollIntoViewIfNeeded();
+      await add.click();
       const select = selectOf(page, locale);
       await expectFieldError(page, select, t.planRequired, null);
       await expect(select).toBeFocused();
@@ -325,7 +326,7 @@ test.describe("店の追加の誤り（US1）", () => {
       await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
       // F14（specs/014-in-page-actions）: 足しても画面を移らず、帯に知らせ
       const url = page.url();
-      await addOf(page, locale, shopName).click();
+      await addOf(page, locale).click();
       await expect(actionNotice(page).getByRole("status")).toContainText(t.added);
       expect(page.url()).toBe(url);
       await page.goto(`/plans/${planId}?locale=${locale}`);
@@ -333,23 +334,24 @@ test.describe("店の追加の誤り（US1）", () => {
     });
   }
 
-  test("JavaScript が無いとき: 選ばずに押すと、一覧に戻って、旅程表を選ぶ欄の下に理由と autofocus（ヘッダーの下には出ない）。選んで押し直すと足せる", async ({ page, browser, baseURL }, testInfo) => {
+  test("JavaScript が無いとき: 選ばずに押すと、同じ店の詳細に戻って、旅程表を選ぶ欄の下に理由と autofocus（ヘッダーの下には出ない。F15）。選んで押し直すと足せる", async ({ page, browser, baseURL }, testInfo) => {
     const t = TEXTS.ja;
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     const planId = await createPlan(page, "ja", "合成の JavaScript なしの追加");
+    await createPlan(page, "ja", "合成の JavaScript なしの追加2");
     const context = await noScriptContext(page, browser, baseURL!);
     try {
       const plain = await context.newPage();
-      await plain.goto("/izakayas?locale=ja");
-      await addOf(plain, "ja", shopName).click();
-      await expect(plain).toHaveURL(/\/izakayas\?locale=ja$/);
+      await plain.goto(`/izakayas/${SHOP}?locale=ja`);
+      await addOf(plain, "ja").click();
+      await expect(plain).toHaveURL(new RegExp(`/izakayas/${SHOP}\\?locale=ja$`));
       const select = selectOf(plain, "ja");
       await expectFieldError(plain, select, t.planRequired, null);
       await expect(select).toHaveAttribute("autofocus", "");
       await expect(select).toBeFocused();
 
       await select.selectOption({ label: "合成の JavaScript なしの追加" });
-      await addOf(plain, "ja", shopName).click();
+      await addOf(plain, "ja").click();
       await expect(plain).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
     } finally {
       await context.close();

@@ -257,15 +257,17 @@ const A11Y_CASES: A11yCase[] = [
     },
   },
   {
-    operation: "旅程表に店を足す（居酒屋一覧）",
+    operation: "旅程表に店を足す（居酒屋の詳細。F15）",
     failure: "旅程表を選んでいない",
     run: async ({ page, locale, testInfo }) => {
       const t = ERROR_NOTICE_TEXTS[locale];
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      // 旅程表が2つなので、欄は「旅程表を選択」から（F15 の S-03 の A）
       await createPlan(page, locale, "合成の読み上げの追加");
-      await open(page, "/izakayas", { locale });
+      await createPlan(page, locale, "合成の読み上げの追加2");
+      await open(page, `/izakayas/${SHOP}`, { locale });
       await waitForHydration(page);
-      await main(page).getByRole("article", { name: shopName, exact: true }).getByRole("button", { name: `${t.add} ${shopName}`, exact: true }).click();
+      await main(page).getByRole("button", { name: t.add, exact: true }).click();
       const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });
       return { kind: "field", fields: [{ field: select, reason: t.planRequired, hint: null }], focus: select, counter: null };
     },
