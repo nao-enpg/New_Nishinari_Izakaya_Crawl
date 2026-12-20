@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -95,6 +95,10 @@
 // 暗い配色だけで、スマホ（390×844、DPR 2、画面の上の部分）× 日本語／英語。未ログインで /login を開き、「次へ」を2回押して3枚目を出してから撮る。
 // 名前は `login-intro-oji-sp-<ja|en>.jpg`。画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact か、保存先を別の場所にする）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @i74
+// F18（カード全体を押して詳細へ。specs/018-card-link の research.md R-06・R-07、tasks.md T009）の撮影は、テストの名前に `@f18` を付けて分けてある。暗い配色だけ。
+// 押す動きは写らないので、居酒屋のカードの「詳細」（スマホ。ログイン中はハートと並ぶ・未ログインの英語）と、指したときの見た目（パソコン）の3枚だけ撮る（2026-12-20 Nao「ci減らして」）。
+// 画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact か、保存先を別の場所にする）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f18
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -804,5 +808,42 @@ test.describe("phone f15 detail add to plan", () => {
     await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "list-no-add-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+// ---- F18（@f18）----
+
+test.describe("phone f18 card details", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  test("card-details-logged-in-sp-ja.jpg @f18", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF4State(page, "list-logged-in", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    await page.getByRole("main").getByRole("article").first().scrollIntoViewIfNeeded();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "card-details-logged-in-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("card-details-sp-en.jpg @f18", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF4State(page, "list", { locale: "en", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    await page.getByRole("main").getByRole("article").first().scrollIntoViewIfNeeded();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "card-details-sp-en.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+test.describe("pc f18 card hover", () => {
+  test.use({ viewport: DEVICES.desktop.viewport, deviceScaleFactor: DEVICES.desktop.deviceScaleFactor });
+
+  test("card-hover-pc-ja.jpg @f18", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF4State(page, "list", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    const card = page.getByRole("main").getByRole("article").first();
+    await card.scrollIntoViewIfNeeded();
+    await settleF9(page);
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 6, box.y + box.height - 6);
+    await page.screenshot({ path: join(OUT_DIR, "card-hover-pc-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });

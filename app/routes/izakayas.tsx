@@ -355,13 +355,12 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               maps={maps}
               action={
                 isLoggedIn ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <FavoriteButton
-                      izakayaId={shop.id}
-                      favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
-                      onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
-                    />
-                  </div>
+                  // カードの「詳細」と同じ行に並ぶ（F18。izakaya-card.tsx が行の入れ物を持つ）
+                  <FavoriteButton
+                    izakayaId={shop.id}
+                    favoriteId={resultsByShop?.has(shop.id) ? resultsByShop.get(shop.id)! : shop.favoriteId}
+                    onResult={(favoriteId) => recordFavoriteResult(shop.id, favoriteId)}
+                  />
                 ) : undefined
               }
             />

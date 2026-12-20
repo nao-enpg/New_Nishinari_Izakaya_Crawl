@@ -11,9 +11,13 @@
 //   ドラッグ中（つかんでいる店）は、シアンの 2px の破線の枠と中の光（--glow）で見分ける（破線の形があるので、色だけに頼らない。spec の US4 の 2）。
 // - F17（specs/017-plan-card-plain の FR-001・FR-004、research.md の S-01・R-01。差分台帳 C-035）: 写真の部品（PlacePhoto）と、載せていない店の代替の画像を出さない。
 //   カードは、店名の見出し → 載せていない店の印 → ボタンの行（折り返す）だけ。Maps の設定と place_id は受け取らない（旅程表の詳細では Maps を読み込まない）
+// - F18（specs/018-card-link の FR-001・FR-004・FR-005、research.md R-03〜R-05。差分台帳 C-039）: 載せている店のカードは、ボタンでない所を押すと、見出しの店名のリンクを押したのと
+//   同じ移動（useCardLink）。ドラッグが始まった後の押し・「詳細」「削除」「上へ」「下へ」では移らない。指したときは枠の線のシアン（ドラッグできるカードは cursor-grab のまま、
+//   それ以外は指の形のカーソル）。載せていない店のカードは押せない（移る先が無い）
 import { EyeOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
+import { useCardLink } from "~/components/card-link";
 import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT } from "~/i18n";
@@ -42,11 +46,16 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
   // 店名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
   const detailPath = `/izakayas/${item.izakayaId}`;
+  const { linkRef, cardProps } = useCardLink({ enabled: item.listed, dragging });
   return (
     <article
       aria-labelledby={headingId}
+      {...cardProps}
       className={cn(
         "flex h-full flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground",
+        // 押せるカード（F18）: 指したら枠の線をシアン。ドラッグできないカードは指の形のカーソル（ドラッグできるカードは下の cursor-grab）
+        item.listed && "hover:border-primary",
+        item.listed && !draggable && "cursor-pointer",
         // カード全体をつかむ（S-01）。長押しで文字の選択や iOS のメニューが出ない
         draggable && "cursor-grab touch-manipulation select-none [-webkit-touch-callout:none]",
         // ドラッグ中: シアンの 2px の破線の枠と中の光（--glow）。破線の形で、色だけに頼らない（docs/design.md の 5 の並べ替え）
@@ -57,6 +66,7 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
       <h2 id={headingId} lang={item.listed ? undefined : lang} className="text-lg leading-snug break-words">
         {item.listed ? (
           <LocaleLink
+            ref={linkRef}
             to={detailPath}
             lang={lang}
             className="rounded-sm underline-offset-4 hover:underline"

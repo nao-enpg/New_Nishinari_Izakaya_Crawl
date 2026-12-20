@@ -10,11 +10,16 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 3〜5・7、FR-011・FR-013、tasks.md T024）: 上から店名（見出しの書体。h2 は base の層）、
 //   写真の部品、タグ、差し込み口（ハートと追加）。カードは --card の地・--border の線・角 20px・中の余白 16px で、枠の光と影は付けない。
 //   写真の部品の枠は幅 180〜300px（Compact の推奨の幅）で、カードがそれより広いときは真ん中に置く（入れ物の div で決める。部品の上には何も重ねない）
+// - F18（specs/018-card-link の FR-001・FR-001a・FR-005、research.md R-04・R-05・R-07。差分台帳 C-039）: カードのボタンでない所を押すと、見出しの店名のリンクを押したのと同じ移動
+//   （useCardLink。写真の部品の中・ハートでは移らない）。指したときは指の形のカーソルと枠の線のシアン。タグの下の行に、どの人にも「詳細」（読み上げの名前は「詳細 + 店名」）を置き、
+//   差し込み口（ハート）はその後ろに並べる（F15 の前に「追加」があった所。2026-12-20 Nao）
 import { useId, type ReactNode } from "react";
 
+import { useCardLink } from "~/components/card-link";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
-import { useLocale } from "~/i18n";
+import { Button } from "~/components/ui/button";
+import { useLocale, useT } from "~/i18n";
 import { cn } from "~/lib/utils";
 
 export type IzakayaCardProps = {
@@ -35,7 +40,10 @@ export type IzakayaCardProps = {
 
 export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }: IzakayaCardProps) {
   const headingId = useId();
+  const detailsId = useId();
   const locale = useLocale();
+  const t = useT();
+  const { linkRef, cardProps } = useCardLink();
   // 店名とタグ名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
   const detailPath = `/izakayas/${id}`;
@@ -43,11 +51,15 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
     <article
       id={anchorId}
       aria-labelledby={headingId}
+      {...cardProps}
       // ヘッダーの高さ（最小 3.5rem と余白）より大きい余白を、# とフォーカスで動いたときの上に取る
-      className={cn("flex flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground", anchorId !== undefined && "scroll-mt-24")}
+      className={cn(
+        "flex cursor-pointer flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground hover:border-primary",
+        anchorId !== undefined && "scroll-mt-24",
+      )}
     >
       <h2 id={headingId} className="text-lg leading-snug break-words">
-        <LocaleLink to={detailPath} lang={lang} className="rounded-sm underline-offset-4 hover:underline">
+        <LocaleLink ref={linkRef} to={detailPath} lang={lang} className="rounded-sm underline-offset-4 hover:underline">
           {name}
         </LocaleLink>
       </h2>
@@ -63,7 +75,14 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
           ))}
         </ul>
       )}
-      {typeof action === "function" ? action(headingId) : action}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" size="lg" className="h-11 px-4">
+          <LocaleLink to={detailPath} aria-labelledby={`${detailsId} ${headingId}`}>
+            <span id={detailsId}>{t.izakayas.index.details}</span>
+          </LocaleLink>
+        </Button>
+        {typeof action === "function" ? action(headingId) : action}
+      </div>
     </article>
   );
 }
