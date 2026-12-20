@@ -32,6 +32,7 @@ import { PhotoBackground } from "~/components/photo-background";
 import { ProfileNameForm } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
+import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
 import { isFailedActionResult, runServerAction } from "~/lib/action-failure";
 import { noticeForActionResult } from "~/lib/action-notice";
 import { useActionNotice } from "~/lib/auth/client-flash";
@@ -129,7 +130,17 @@ function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
+/**
+ * 戻る・進むで来たときは、前に読んだ値をタブのメモリから出し、サーバーへ読みに行かない（F19。specs/019-back-cache の research.md R-03）。
+ * ほか（新しく開いた・送信の後の読み直し・30分を過ぎた）は、今までの loader を呼ぶ。最初の表示はサーバーの値のまま（hydrate は付けない）
+ */
+export async function clientLoader({ request, serverLoader }: Route.ClientLoaderArgs) {
+  return recallOrLoad("profile", request, serverLoader);
+}
+
 export default function Profile({ loaderData, actionData }: Route.ComponentProps) {
+  // 描いた後に、この履歴の位置の値として持つ（F19。R-02）
+  useRememberForBack("profile", loaderData);
   const t = useT();
   const locale = useLocale();
   const favoriteHeadingId = useId();
