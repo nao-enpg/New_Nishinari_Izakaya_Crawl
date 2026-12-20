@@ -21,6 +21,14 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 > - 済み: `checklists/review.md` の 8 項目は、同じ答えで OK として写した（一覧そのものは関門2の PR の本文で Nao に見せる）。
 > - 関門1を通った（2026-12-20）。
 >
+> **実装の後（2026-12-20）**
+>
+> - コードの独立したレビュー（高 1・中 2・低 4）を、低の2つのほかは反映した（research.md の最後）。
+> - converge: spec・plan・tasks と今のコードを照らし、残りは無い（Converged）。FR-001〜FR-006・SC-001〜SC-004 は、どれもコードとテストに対応がある。
+> - #64（PR #76）の後の main に乗せ直し、差分台帳の項目を C-034（v0.35）に付け直した。
+> - CI（`22a888d`、run 50598547879）: `check`・`e2e`（1192 件）・`legacy-sql` がすべて成功。スマホの1画面に丸ごと入るカードは、日本語で3枚以上・英語で2枚以上（今の形では1枚）。撮影 @f17 は Screenshots の run 50598549538（12 枚。この作業環境からは成果物を取り出せないので、リポジトリには入れていない）。
+> - T012 の手元の検査は、この作業環境に依存を入れていないので、同じ検査を流す CI に任せた。
+>
 > **共通の決まり**
 >
 > - 依存を足さない・外さない。マイグレーションを足さない。必要が出たら止めて報告する。
@@ -91,9 +99,9 @@ description: "Task list for F17 旅程表の詳細の店のカードを写真な
 
 - [X] T010 [P] `docs/architecture.md`（R-05。版の履歴に 0.15）・`docs/design.md`（7 節の幅の呼ぶ側から `plan-item-card.tsx` を外す）: 2 節の `plan-item-card.tsx` の説明、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、4 節の R13、5 節の写真の部品の「カード」の画面の一覧から旅程表の詳細を外し、14 節の詳細（`getPlanDetail`）の行と「一覧などに出す店」の行に、loader で全店の place_id を外すことを足す。F17 の行を足す。`e2e/helpers/f5-screens.ts` の冒頭の説明（写真の場所）も直す。
 - [X] T011 [P] `e2e/screenshots.spec.ts`（R-04）: `@f17` で、旅程表の詳細（`plan-show-owner`・`plan-show-other`・`plan-show-unlisted`）を、スマホとパソコンの幅 × ja / en、暗い配色（`colorScheme: "dark"`）で撮る（`e2e/helpers/f5-screens.ts` の状態）。F1 の撮り方の除外に `@f17` を足す。
-- [ ] T012 検査を流す（共通の決まりのコマンド）。E2E は手元で流せれば流す。
-- [ ] T013 （CI）push して、gh で CI を手動で起こし、`check`・`e2e`・`legacy-sql` の結果を PR に書く。撮影は Actions の「Screenshots」を `@f17` で流し、画像を `specs/017-plan-card-plain/screenshots/` に入れる（流せなければ Nao に頼む）。
-- [ ] T014 設計に関わっていないサブエージェントがコードをレビューし、指摘を直す。`/speckit-converge` で Converged にする。
+- [X] T012 検査を流す（共通の決まりのコマンド）。E2E は手元で流せれば流す。
+- [X] T013 （CI）push して、gh で CI を手動で起こし、`check`・`e2e`・`legacy-sql` の結果を PR に書く。撮影は Actions の「Screenshots」を `@f17` で流し、画像を `specs/017-plan-card-plain/screenshots/` に入れる（流せなければ Nao に頼む）。
+- [X] T014 設計に関わっていないサブエージェントがコードをレビューし、指摘を直す。`/speckit-converge` で Converged にする。
 - [ ] T015 ROADMAP の F17 の状態と `docs/STATUS.md` は、マージの PR で「完了」にする（マージの後の確認は `docs/staging-checks.md`）。
 
 ## Dependencies & Execution Order
