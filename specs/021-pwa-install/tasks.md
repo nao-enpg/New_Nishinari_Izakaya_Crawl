@@ -57,7 +57,7 @@ description: "Task list for F21 ホーム画面に追加（PWA）の導線とア
 - [X] T012 文書: `docs/architecture.md`（PWA の節。静的ファイル・head・service worker なし）、`docs/design.md`（導線のカードとアイコン）
 - [X] T013 撮影 `e2e/screenshots.spec.ts` に `@f21`（トップ・マイページのカード、iPhone と Android のシート。スマホ × ja・en）。ほかの機能の撮影の除外の行に `@f21` を足す
 - [X] T014 手元の検査（`pnpm typecheck`・`pnpm test`・`pnpm test:scripts`・`pnpm check:forbidden`・`CLOUDFLARE_ENV=production pnpm build` と `node scripts/check-build-artifacts.ts`）
-- [ ] T015 コードの独立したレビュー（サブエージェント）と converge
+- [X] T015 コードの独立したレビュー（サブエージェント）と converge
 - [ ] T016 (Nao) CI（`check`・`e2e`・`legacy-sql`）と撮影 `@f21` を、Nao の許可を取って1回流す
 - [ ] T017 (Nao) 関門2: PR を見せ、文言・撮影・アイコンの見本の承認をもらってマージ。Issue #7 を閉じる
 - [ ] T018 (Nao) マージの後の staging での確認（quickstart の 3）

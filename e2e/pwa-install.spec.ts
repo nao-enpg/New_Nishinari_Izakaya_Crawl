@@ -100,6 +100,11 @@ async function follows(a: Locator, b: Locator): Promise<boolean> {
   return a.evaluate((el, other) => !!(other!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING), handle);
 }
 
+/** カードは画面が動き出した後の再描画で出るので、「出ない」を確かめる前に1こま待つ（レビューの低-4） */
+async function nextFrame(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
+}
+
 async function openTop(page: Page, locale: Locale): Promise<void> {
   await open(page, "/", { locale, colorScheme: "dark" });
   await waitForHydration(page);
@@ -168,8 +173,10 @@ test.describe("iPhone の Safari（手順のシート）", () => {
       };
     });
     await openTop(page, "ja");
+    await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
+    await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
   });
 });
@@ -180,6 +187,7 @@ test.describe("アプリ内ブラウザ（X）", () => {
 
   test("ja: カードを出さない（A-002 の判定と同じ）", async ({ page }) => {
     await openTop(page, "ja");
+    await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
   });
 });
@@ -219,12 +227,14 @@ test.describe("Android の Chrome", () => {
 test.describe("パソコン（S-02 の A）", () => {
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
 
-  test("ja: 確認を出せないときは出さず、出せるようになると出して、押すと確認が出る", async ({ page }) => {
+  test("ja: 確認を出せないときは出さず、出せるようになると出して、押すと確認が出る。使った後はカードが消える（パソコンの手順は無い）", async ({ page }) => {
     await openTop(page, "ja");
+    await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
     await dispatchFakeInstallPrompt(page);
     await addButton(page, "ja").click();
     await expect.poll(() => promptCalls(page)).toBe(1);
+    await expect(card(page, "ja")).toHaveCount(0);
   });
 });
 

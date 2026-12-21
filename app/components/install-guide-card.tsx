@@ -4,8 +4,10 @@
 // - 「ホーム画面に追加」を押すと、ブラウザの追加の確認を出せるならそれを出す。出せない（または1回使った）ときは、端末ごとの手順を下から出るシートで見せる
 // - 追加が済んだら（appinstalled）、カードを消す
 // - 見た目は docs/design.md の決まり（カードの地・線・角 12px・中の余白 16px、主なボタン）。光は付けない
-// - シートは今の Sheet（radix の Dialog）。開くとシートの中へ、閉じると「ホーム画面に追加」のボタンへフォーカスが戻る（Radix の決まり）
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+// - シートは今の Sheet（radix の Dialog）。開くとシートの中へ移る。Trigger を使わず open で開け閉めするので、Radix は閉じた後に戻す先を持たない。
+//   onCloseAutoFocus で「ホーム画面に追加」のボタンへ自分で戻す（FR-009。レビューの高-1）
+// - ブラウザの確認（prompt）が失敗したときは、手順のシートへ進む（レビューの中-3）。パソコンは確認を1回使うとカードが消える（手順が無いため。spec の Edge Cases）
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
@@ -38,13 +40,20 @@ export function InstallGuideCard({ className }: { className?: string }) {
   const snapshot = useSyncExternalStore(store?.subscribe ?? noopSubscribe, store?.getSnapshot ?? initialSnapshot, initialSnapshot);
   // 手順のシート（開いていないときは null）
   const [steps, setSteps] = useState<"ios" | "android" | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   if (device === null || snapshot.installed) return null;
   const guide: InstallGuide = decideInstallGuide({ ...device, hasPrompt: snapshot.hasPrompt });
   if (guide === "hidden") return null;
 
   async function onClick() {
-    if (guide === "prompt" && store && (await store.prompt())) return;
+    if (guide === "prompt" && store) {
+      try {
+        if (await store.prompt()) return;
+      } catch {
+        // 確認を出せなかった（ブラウザが断った）。手順へ進む
+      }
+    }
     setSteps(guide === "ios" ? "ios" : "android");
   }
 
@@ -63,13 +72,20 @@ export function InstallGuideCard({ className }: { className?: string }) {
         <p id={textId} className="min-w-0 flex-[1_1_12rem] text-sm leading-relaxed md:text-base">
           {t.pwa_install.text}
         </p>
-        <Button type="button" size="lg" aria-describedby={textId} onClick={onClick}>
+        <Button ref={buttonRef} type="button" size="lg" aria-describedby={textId} onClick={onClick}>
           {t.pwa_install.button}
         </Button>
       </div>
       <Sheet open={steps !== null} onOpenChange={(open) => !open && setSteps(null)}>
         {/* 右上の ✕ は出さない（下の「閉じる」と同じ名前のボタンが2つにならないように）。Esc と外側を押しても閉じる */}
-        <SheetContent aria-describedby={undefined} className="h-auto max-h-[75svh] overflow-y-auto">
+        <SheetContent
+          aria-describedby={undefined}
+          className="h-auto max-h-[75svh] overflow-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            buttonRef.current?.focus();
+          }}
+        >
           <SheetHeader className="border-b">
             <SheetTitle>{t.pwa_install.title}</SheetTitle>
           </SheetHeader>
