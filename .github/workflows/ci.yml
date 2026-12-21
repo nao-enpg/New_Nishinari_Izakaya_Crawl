@@ -60,7 +60,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium webkit
       # 手元の D1 にマイグレーションと合成データを入れる（E2E のログインが旧ユーザーを使うため）
       - run: pnpm db:reset
-      - run: pnpm exec playwright test --project=webkit-iphone --project=chromium-touch --retries=0
+      - run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/key.pem -out /tmp/cert.pem -days 1 -subj "/CN=localhost"
+          E2E_HTTPS_KEY=/tmp/key.pem E2E_HTTPS_CERT=/tmp/cert.pem pnpm exec playwright test --project=webkit-iphone --project=chromium-touch --retries=0
       # webServer が作った E2E のビルドに、目印の値と口があること（検査が素通りしないことの確かめ。ビルドを2回しない）
       - if: failure()
         uses: actions/upload-artifact@v7

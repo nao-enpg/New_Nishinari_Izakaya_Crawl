@@ -12,6 +12,7 @@ const PORT = 4173;
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
 const launchOptions = executablePath ? { executablePath } : {};
 const isCI = !!process.env.CI;
+const scheme = process.env.E2E_HTTPS_KEY ? "https" : "http";
 
 export default defineConfig({
   testDir: "e2e",
@@ -20,7 +21,8 @@ export default defineConfig({
   retries: isCI ? 1 : 0,
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: `${scheme}://localhost:${PORT}`,
+    ignoreHTTPSErrors: true,
     trace: "on-first-retry",
   },
   projects: [
@@ -39,7 +41,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build:e2e && pnpm exec vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/robots.txt`,
+    url: `${scheme}://localhost:${PORT}/robots.txt`,
+    ignoreHTTPSErrors: true,
     reuseExistingServer: !isCI,
     timeout: 180_000,
   },

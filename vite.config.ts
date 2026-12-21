@@ -1,6 +1,7 @@
 import { reactRouter } from "@react-router/dev/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
@@ -38,6 +39,10 @@ export default defineConfig({
     tailwindcss(),
     reactRouter(),
   ],
+  // 一時の調べ（Issue #85）: E2E_HTTPS_KEY があれば vite preview を https で動かす（WebKit が __Host- の Cookie を受けるように）
+  preview: process.env.E2E_HTTPS_KEY
+    ? { https: { key: readFileSync(process.env.E2E_HTTPS_KEY), cert: readFileSync(process.env.E2E_HTTPS_CERT ?? "") } }
+    : undefined,
   resolve: {
     alias: e2eAliases,
     tsconfigPaths: true,
