@@ -12,6 +12,7 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { acceptDeleteConfirmations, answerDeleteConfirm } from "./helpers/delete-confirm";
 
 type Texts = {
   login: string;
@@ -736,22 +737,16 @@ test.describe("店を外す", () => {
       const dialogs: string[] = [];
 
       // 取り消す → 何も消えない
-      page.once("dialog", (dialog) => {
-        dialogs.push(dialog.message());
-        void dialog.dismiss();
-      });
       await buttonOf(page, locale, "del", A, 2).click();
+      dialogs.push(await answerDeleteConfirm(page, "cancel"));
       await page.waitForTimeout(400);
       expect(dialogs).toEqual([confirmText]);
       expect(await itemNames(page)).toEqual([B, A, C, D]);
       await expect(page.getByRole("status").filter({ hasText: t.removed })).toHaveCount(0);
 
       // 確かめる → 消えて、詳細に戻り、知らせが出る。画面の順は作り直され、残りの順は変わらない
-      page.once("dialog", (dialog) => {
-        dialogs.push(dialog.message());
-        void dialog.accept();
-      });
       await buttonOf(page, locale, "del", A, 2).click();
+      dialogs.push(await answerDeleteConfirm(page, "confirm"));
       await expect(page).toHaveURL(new RegExp(`/plans/${planId}\\?locale=${locale}$`));
       await expect(page.getByRole("status").filter({ hasText: t.removed })).toBeVisible();
       await expect(main(page).getByRole("article")).toHaveCount(3);
@@ -786,7 +781,7 @@ test.describe("店を外す", () => {
     await expect(buttonOf(page, "ja", "del", A, 1)).toBeVisible();
     await expect(buttonOf(page, "ja", "del", A, 3)).toBeVisible();
 
-    page.once("dialog", (dialog) => void dialog.accept());
+    await acceptDeleteConfirmations(page);
     await buttonOf(page, "ja", "del", A, 1).click();
     await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.removed })).toBeVisible();
     // 知らせは読み直しの途中で出る（delete-button.tsx）。読み直しが届くまで待って比べる（F19 から、旅程表の詳細の読み直しは root と別の要求になった）

@@ -145,6 +145,8 @@ export const ja = {
   // 新しい文言〈untitled・form.*・show.unavailable・show.position など〉は、2026-12-12 の関門2で Nao が承認。キーは出そろっている）
   plans: {
     untitled: "名前なし",
+    // 削除の確認（画面の中の確認の取り消しのボタン。Issue #85。差分台帳 C-022）
+    confirm_cancel: "キャンセル",
     index: {
       create_plan: "旅程表を作成",
       create_plan_login: "旅程表を作成(Googleログイン)",

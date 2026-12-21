@@ -124,6 +124,7 @@ import { F13_STATES, openF13State } from "./helpers/f13-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
 import { loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
+import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -734,7 +735,7 @@ test.describe("phone f14 in-page actions", () => {
   test("in-page-remove-plan-sp-ja.jpg @f14", async ({ page }, testInfo) => {
     await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
     await openF5State(page, "plan-show-owner", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-    page.on("dialog", (dialog) => void dialog.accept());
+    await acceptDeleteConfirmations(page);
     const remove = page.getByRole("main").getByRole("article").nth(1).getByRole("button", { name: /^削除 / });
     await remove.scrollIntoViewIfNeeded();
     await remove.click();

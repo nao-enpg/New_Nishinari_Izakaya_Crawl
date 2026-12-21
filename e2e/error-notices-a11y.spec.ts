@@ -34,6 +34,7 @@ import {
 } from "./helpers/error-notices";
 import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { loginPageButton, navLoginLink, reloadedBy, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const NAME_50 = "あ".repeat(50);
@@ -244,7 +245,7 @@ const A11Y_CASES: A11yCase[] = [
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       const id = await createPlan(page, locale, "合成の読み上げの店を外す");
       await addShopByRequest(page, baseURL, id, SHOP);
-      page.on("dialog", (dialog) => void dialog.accept());
+      await acceptDeleteConfirmations(page);
       await open(page, `/plans/${id}`, { locale });
       await waitForHydration(page);
       await waitForActionRoute(page, "routes/izakaya-plan");

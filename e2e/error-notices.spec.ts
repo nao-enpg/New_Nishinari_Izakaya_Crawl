@@ -31,6 +31,7 @@ import {
 } from "./helpers/error-notices";
 import { E2E_LIST_SEED, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, navMypageLink, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const SESSION_COOKIE = "__Host-session";
@@ -578,7 +579,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         const name = "合成の消す旅程表";
         const id = await createPlan(page, locale, name);
         await addShopByRequest(page, baseURL!, id, SHOP);
-        page.on("dialog", (dialog) => void dialog.accept());
+        await acceptDeleteConfirmations(page);
 
         // 店を外す（詳細）
         await open(page, `/plans/${id}`, { locale });
@@ -621,7 +622,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
     const name = "合成の履歴の旅程表";
     const id = await createPlan(page, "ja", name);
     await addShopByRequest(page, baseURL!, id, SHOP);
-    page.on("dialog", (dialog) => void dialog.accept());
+    await acceptDeleteConfirmations(page);
 
     // 店を外す: トップ → 詳細 → 外す（同じ詳細に置き換え）→ 戻るとトップ
     await open(page, "/", { locale: "ja" });
@@ -858,7 +859,7 @@ test.describe("ログインが切れた（US2）", () => {
       // 削除（旅程表一覧のカード）。F14（specs/014-in-page-actions の US4）から、画面を移らない操作（ハートと同じく帯にログインのリンク）
       await open(page, "/plans", { locale });
       await waitForHydration(page);
-      page.on("dialog", (dialog) => void dialog.accept());
+      await acceptDeleteConfirmations(page);
       await page.context().clearCookies();
       await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
       await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
