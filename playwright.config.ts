@@ -26,9 +26,11 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /screenshots\.spec\.ts$/,
+      testIgnore: /(screenshots|debug-touch)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], launchOptions },
     },
+    { name: "webkit-iphone", testMatch: /debug-touch\.spec\.ts$/, use: { ...devices["iPhone 15"] } },
+    { name: "chromium-touch", testMatch: /debug-touch\.spec\.ts$/, use: { ...devices["Pixel 7"], launchOptions } },
     {
       name: "screenshots",
       testMatch: /screenshots\.spec\.ts$/,
