@@ -13,7 +13,7 @@ F1 の画面が使う画像。Cloudflare の静的ファイルの配信で返す
 | `web_dark_rd_na.svg` | 現行のまま | ログインの画面（`/login`）のログインのボタン（Google のロゴ。F9 からヘッダーにログインのボタンは無い） |
 | `oji.png` | いらすとやの「立っているおじさんのイラスト」（Issue #24 で Nao が挙げた絵。元 373×800 の透過 PNG） | F10 のおぢのボタンとシートの見出し（白い丸の中に全身を出す）。下の「oji.png」 |
 
-`public/favicon.ico` は現行の `favicon.ico`（F21 でも替えない。specs/021-pwa-install の S-03）。`public/apple-touch-icon.png` は、F1 では `ogp.png` のジョッキを切り出したもの（下の apple_touch_icon.py）だったが、F21 でホーム画面のアイコン（ネオン文字「西成泥酔」）に替えた（下の pwa_icons.py）。元の画像は `docs/legacy/source/images/` にある。
+`public/favicon.ico` は現行の `favicon.ico`（F21 でも替えない。specs/021-pwa-install の S-03）。`public/apple-touch-icon.png` は、F1 では `ogp.png` のジョッキを切り出したもの（下の apple_touch_icon.py）だったが、F21 でホーム画面のアイコン（線で描き直したネオンのジョッキ）に替えた（下の pwa_icons_jug.py）。元の画像は `docs/legacy/source/images/` にある。
 
 ## 作り方（specs/001-foundation/research.md の S-06・S-08。2026-12-05 に1回だけ流した）
 
@@ -111,54 +111,58 @@ im.resize((180, 180), Image.Resampling.LANCZOS).save(dst, optimize=True)
 
 ### apple_touch_icon.py は履歴
 
-F1 の apple-touch-icon（ジョッキ）の作り方。F21 で `public/apple-touch-icon.png` を下の pwa_icons.py の絵に替えたので、今は使わない。
+F1 の apple-touch-icon（ジョッキ）の作り方。F21 で `public/apple-touch-icon.png` を下の pwa_icons_jug.py の絵に替えたので、今は使わない。
 
-## ホーム画面のアイコン（F21、specs/021-pwa-install の research.md R-06・S-04。2026-12-21 に1回だけ流した）
+## ホーム画面のアイコン（F21、specs/021-pwa-install の research.md R-06。2026-12-21 に作り直した）
 
-ホーム画面に追加したときのアイコン（案C。藍の地に、見出しの書体のシアンの光る文字「西成泥酔」を 2×2）。ビルドのたびには作らない。作り直すときだけ流す。
+ホーム画面に追加したときのアイコン（案A。藍の地に、今のファビコンと OGP のジョッキを線で描き直したネオンのジョッキ）。F21 では最初に案C（ネオン文字「西成泥酔」）で入れたが、staging の iPhone で見て、2026-12-21 Nao が「アイコンをやっぱりAのジョッキに変更」と決めた。ビルドのたびには作らない。作り直すときだけ流す。
 
-- 道具: Python 3 と Pillow 13.0.0、フォント RocknRoll One（Google Fonts の `RocknRollOne-Regular.ttf`。SIL Open Font License。リポジトリには入れない。google/fonts の `ofl/rocknrollone/` から取る）
-- 小さい大きさ（ホーム画面の 60px ほど）で4文字が読めるよう、ふつうの用途は文字の塊を幅の約 84% に広げ、芯を光より明るいシアン（#9be6f7）、光のにじみを細くした（2026-12-21 Nao が関門1で承認）。Android の丸い切り抜き用（maskable）は、塊を安全な円（直径 80%）に収まる約 56% にした
+- 道具: Python 3 と Pillow 13.0.0、cairosvg（線を描く。SVG のぼかしの filter は描かないので、光は Pillow のぼかしで足す）
+- 線の色: 取っ手と体は橙 #ff6a3d、泡は黄 #ffd23f、中の線はシアン #4cc9e8（`--primary`）。地は #07091a（`--background`）
+- ふつうの用途はジョッキを幅の約 7 割に、Android の丸い切り抜き用（maskable）は安全な円（直径 80%）の内側に収めた
 
 ```sh
-python3 -I pwa_icons.py RocknRollOne-Regular.ttf public
+python3 -I pwa_icons_jug.py public
 ```
 
 | ファイル | 大きさ（px） | バイト | 使う所 |
 | --- | --- | --- | --- |
-| `../icons/icon-192.png` | 192×192 | 26,282 | manifest（用途 any） |
-| `../icons/icon-512.png` | 512×512 | 83,973 | manifest（用途 any） |
-| `../icons/icon-maskable-512.png` | 512×512 | 50,380 | manifest（用途 maskable） |
-| `../apple-touch-icon.png` | 180×180 | 24,108 | iPhone・iPad のホーム画面 |
+| `../icons/icon-192.png` | 192×192 | 14,259 | manifest（用途 any） |
+| `../icons/icon-512.png` | 512×512 | 48,935 | manifest（用途 any） |
+| `../icons/icon-maskable-512.png` | 512×512 | 36,407 | manifest（用途 maskable） |
+| `../apple-touch-icon.png` | 180×180 | 13,067 | iPhone・iPad のホーム画面 |
 
-### pwa_icons.py
+### pwa_icons_jug.py
 
 ```python
-# 使い方: python3 -I pwa_icons.py <RocknRollOne-Regular.ttf> <public のディレクトリ>
-import sys
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-font_path, public = sys.argv[1], sys.argv[2]
+# 使い方: python3 -I pwa_icons_jug.py <public のディレクトリ>
+# ホーム画面のアイコン（案A。ネオンのジョッキ。今のファビコンと OGP のジョッキを線で描き直したもの）。
+# 線は cairosvg で描き、光（にじみ）は Pillow のぼかしで足す（cairosvg は SVG のぼかしの filter を描かないため）。
+import io, sys
+import cairosvg
+from PIL import Image, ImageFilter
+public = sys.argv[1]
 S = 512
-BG = (7, 9, 26, 255)        # --background #07091a
-GLOW = (76, 201, 232, 255)  # --primary #4cc9e8（光）
-CORE = (155, 230, 247, 255) # 文字の芯 #9be6f7（光より明るい）
-def icon(block, stroke, blur):
-    size = int(block / 2 * 0.98)
-    font = ImageFont.truetype(font_path, size)
-    def layer(color, width):
-        im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        for i, row in enumerate(["西成", "泥酔"]):
-            y = S / 2 + (i - 0.5) * block / 2
-            d.text((S / 2, y), row, font=font, fill=color, anchor="mm", stroke_width=width, stroke_fill=color)
-        return im
+BG = (7, 9, 26, 255)  # --background #07091a
+# ジョッキの線（取っ手・体は橙、泡は黄、中の線はシアン）。元の座標で描き、中心（261, 245）を絵の真ん中へ寄せて k 倍する
+STROKES = """
+<path d="M330 215 h38 a28 28 0 0 1 28 28 v72 a28 28 0 0 1 -28 28 h-38" stroke="#ff6a3d" stroke-width="14"/>
+<path d="M150 190 v170 a24 24 0 0 0 24 24 h132 a24 24 0 0 0 24 -24 v-170" stroke="#ff6a3d" stroke-width="14"/>
+<path d="M140 196 c-22 -6 -26 -44 2 -54 c4 -30 46 -38 62 -16 c12 -26 58 -30 72 -2 c22 -16 62 -4 62 28 c24 6 26 40 4 46 c-6 22 -24 26 -34 12 v18 a12 12 0 0 1 -24 0 v-14 c-30 8 -96 6 -144 -18 z" stroke="#ffd23f" stroke-width="12"/>
+<path d="M198 250 v74 M240 250 v74 M282 250 v74" stroke="#4cc9e8" stroke-width="12"/>
+"""
+def icon(k):
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}">
+<g transform="translate(256 256) scale({k}) translate(-261 -245)" fill="none" stroke-linecap="round" stroke-linejoin="round">{STROKES}</g></svg>'''
+    lines = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode()))).convert("RGBA")
     im = Image.new("RGBA", (S, S), BG)
-    im = Image.alpha_composite(im, layer(GLOW, stroke + 6).filter(ImageFilter.GaussianBlur(blur)))
-    im = Image.alpha_composite(im, layer(GLOW, stroke + 2))
-    im = Image.alpha_composite(im, layer(CORE, max(stroke - 1, 0)))
+    glow = lines.filter(ImageFilter.GaussianBlur(9))
+    im = Image.alpha_composite(im, glow)
+    im = Image.alpha_composite(im, glow)
+    im = Image.alpha_composite(im, lines)
     return im.convert("RGB")
-any_ = icon(430, 4, 10)       # ふつう: 文字の塊は幅の約 84%
-mask = icon(286, 3, 8)        # 切り抜き用: 安全な円（直径 80%）に収まる約 56%
+any_ = icon(1.2)    # ふつう: ジョッキを大きめに（幅の約 7 割）
+mask = icon(0.86)   # 切り抜き用: 安全な円（直径 80%）の内側
 any_.save(f"{public}/icons/icon-512.png", optimize=True)
 any_.resize((192, 192), Image.Resampling.LANCZOS).save(f"{public}/icons/icon-192.png", optimize=True)
 mask.save(f"{public}/icons/icon-maskable-512.png", optimize=True)
