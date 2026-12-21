@@ -26,6 +26,7 @@ import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { data, Form, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/profile";
+import { InstallGuideCard } from "~/components/install-guide-card";
 import { LegalLinks } from "~/components/legal-links";
 import { LocaleLink } from "~/components/locale-link";
 import { PhotoBackground } from "~/components/photo-background";
@@ -246,6 +247,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           </div>
         )}
       </section>
+      {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。サイトの情報へのリンクのすぐ上。出さないときは何も描かない */}
+      <InstallGuideCard className="max-w-md" />
       {/* 本文の一番下（お気に入りの節の下）に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた） */}
       <LegalLinks />
     </main>

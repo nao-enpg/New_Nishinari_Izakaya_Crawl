@@ -60,7 +60,7 @@
 
 ### R-04 追加の確認のイベントを取り逃がさない
 
-- `beforeinstallprompt` は、画面が動き出す（hydration）前に来ることがある。`app/lib/pwa/install-prompt.client.ts` を root から読み込み、モジュールを評価した時点で `window` に聞き耳を立てて、イベントを `preventDefault()` して持っておく（ブラウザの小さな帯は出さず、カードから出す）。`appinstalled` が来たら捨て、カードに知らせる。
+- `beforeinstallprompt` は、画面が動き出す（hydration）前に来ることがある。`app/lib/pwa/install-prompt.ts` を root から読み込み、モジュールを評価した時点で `window` に聞き耳を立てて、イベントを `preventDefault()` して持っておく（ブラウザの小さな帯は出さず、カードから出す）。`appinstalled` が来たら捨て、カードに知らせる。
 - 部品は、この小さな置き場（購読の関数を持つ）を `useSyncExternalStore` で読む。
 - `prompt()` は1回しか使えない。使った後は持っているイベントを捨て、次に押されたときは手順のシート（`android`）を出す。
 - インラインのスクリプトは足さない（CSP の nonce を増やさない）。

@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -103,6 +103,10 @@
 // スマホ（390×844、DPR 2、画面の上の部分）・日本語の4枚だけ（2026-12-20 Nao「推しでok」）: 条件なし、店名とタグで絞ってタグの欄を開いた、地図を開いた、0件。
 // 画像はリポジトリに入れない（PR で見せるだけ。撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f20
+// F21（ホーム画面に追加。specs/021-pwa-install の research.md R-07、tasks.md T013）の撮影は、テストの名前に `@f21` を付けて分けてある。暗い配色だけ。
+// スマホ（390×844、DPR 2）× 日本語と英語: トップのカード（iPhone の UA）、iPhone の手順のシート、Android の手順のシート、マイページのカード（日本語）。
+// 本物の beforeinstallprompt は止める（e2e/pwa-install.spec.ts と同じ）。画像はリポジトリに入れない（撮影の CI の artifact）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f21
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -881,3 +885,64 @@ test.describe("phone f20 list toolbar", () => {
     await page.screenshot({ path: join(OUT_DIR, "toolbar-empty-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });
+
+// ---- F21（@f21）----
+
+const F21_UA = {
+  ios: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+  android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+} as const;
+const F21_BUTTON = { ja: "ホーム画面に追加", en: "Add to Home Screen" } as const;
+
+async function blockRealInstallPromptF21(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.addEventListener("beforeinstallprompt", (event) => event.stopImmediatePropagation(), { capture: true });
+  });
+}
+
+for (const os of ["ios", "android"] as const) {
+  test.describe(`phone f21 install guide ${os}`, () => {
+    test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor, userAgent: F21_UA[os], hasTouch: true });
+
+    for (const locale of ["ja", "en"] as const) {
+      if (os === "ios") {
+        test(`install-card-top-sp-${locale}.jpg @f21`, async ({ page }) => {
+          await blockRealInstallPromptF21(page);
+          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+          await open(page, "/", { locale, colorScheme: "dark" });
+          await waitForHydration(page);
+          const button = page.getByRole("button", { name: F21_BUTTON[locale], exact: true });
+          await button.scrollIntoViewIfNeeded();
+          await settleF9(page);
+          await page.screenshot({ path: join(OUT_DIR, `install-card-top-sp-${locale}.jpg`), type: "jpeg", quality: 70 });
+        });
+      }
+
+      test(`install-sheet-${os}-sp-${locale}.jpg @f21`, async ({ page }) => {
+        await blockRealInstallPromptF21(page);
+        await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+        await open(page, "/", { locale, colorScheme: "dark" });
+        await waitForHydration(page);
+        await page.getByRole("button", { name: F21_BUTTON[locale], exact: true }).click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await settleF9(page);
+        await page.screenshot({ path: join(OUT_DIR, `install-sheet-${os}-sp-${locale}.jpg`), type: "jpeg", quality: 70 });
+      });
+    }
+
+    if (os === "ios") {
+      test("install-card-profile-sp-ja.jpg @f21", async ({ page }, testInfo) => {
+        await blockRealInstallPromptF21(page);
+        await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+        await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のホーム画面の撮影" });
+        await open(page, "/", { locale: "ja", colorScheme: "dark" });
+        await loginViaNav(page, "ja");
+        await page.goto("/profile?locale=ja");
+        await waitForHydration(page);
+        await page.getByRole("button", { name: F21_BUTTON.ja, exact: true }).scrollIntoViewIfNeeded();
+        await settleF9(page);
+        await page.screenshot({ path: join(OUT_DIR, "install-card-profile-sp-ja.jpg"), type: "jpeg", quality: 70 });
+      });
+    }
+  });
+}

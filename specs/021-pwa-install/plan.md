@@ -85,7 +85,7 @@ public/apple-touch-icon.png                 # 絵を案C に替える（URL は�
 public/images/README.md                     # アイコンの作り方（R-06）
 app/root.tsx                                # manifest のリンク・iPhone の名前・確認のイベントの置き場の読み込み
 app/lib/pwa/install-guide.ts                # 新規。decideInstallGuide（R-03）
-app/lib/pwa/install-prompt.client.ts        # 新規。beforeinstallprompt・appinstalled の置き場（R-04）
+app/lib/pwa/install-prompt.ts        # 新規。beforeinstallprompt・appinstalled の置き場（R-04）
 app/components/install-guide-card.tsx       # 新規。カードとシート（R-05）
 app/routes/home.tsx                         # 入口のカードの下に置く
 app/routes/profile.tsx                      # LegalLinks の直前に置く

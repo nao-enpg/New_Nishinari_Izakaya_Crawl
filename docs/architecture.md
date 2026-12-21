@@ -1,6 +1,6 @@
 # システム全体の設計（architecture）
 
-**版**: 0.16（2026-12-20） | **状態**: F17 の実装（旅程表の詳細の店のカードを写真なしに）と突き合わせ済み。F13 の実装（一覧のランダムな並び）と突き合わせ済み。F12 の実装（US1〜US5。移行の道具だけ）と突き合わせ済み（F1〜F11 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9、F10 の本物の Gemini・おすすめの要求の CPU・費用は `specs/010-oji-consult/quickstart.md` の 6・8、F11 の本物の Gemini での変化・おすすめの偏り・考える量 low の待ち時間と費用・CPU 時間は `specs/011-oji-variety/quickstart.md` の 7、F12 の Nao のテーブルでの取り込みは `specs/012-place-sheet-tags/quickstart.md` の 4・5）など、マージの後に staging で確かめるものが残っている
+**版**: 0.17（2026-12-21） | **状態**: F21 の実装（ホーム画面に追加。manifest・アイコン・導線。service worker なし）と突き合わせ済み。F17 の実装（旅程表の詳細の店のカードを写真なしに）と突き合わせ済み。F13 の実装（一覧のランダムな並び）と突き合わせ済み。F12 の実装（US1〜US5。移行の道具だけ）と突き合わせ済み（F1〜F11 の実装とも突き合わせてある。認証・CSRF は F3 の実装で確かめた）。本物の Google ログイン（`specs/003-auth-mypage/quickstart.md` の 6）と、本物の Places UI Kit・Maps・CPU 時間（`specs/004-izakaya/quickstart.md` の 7、F5 の居酒屋一覧・旅程表の CPU は `specs/005-plans/research.md` の R-12、F8 の段階表示の写真の要素の数と一覧の CPU は `specs/008-izakaya-list-more/quickstart.md` の 6 と spec の Assumptions、F7 の帯と欄の誤りの実機と VoiceOver は `specs/007-error-notices/tasks.md` の Phase 9、F10 の本物の Gemini・おすすめの要求の CPU・費用は `specs/010-oji-consult/quickstart.md` の 6・8、F11 の本物の Gemini での変化・おすすめの偏り・考える量 low の待ち時間と費用・CPU 時間は `specs/011-oji-variety/quickstart.md` の 7、F12 の Nao のテーブルでの取り込みは `specs/012-place-sheet-tags/quickstart.md` の 4・5）など、マージの後に staging で確かめるものが残っている
 
 この文書は、西成泥酔旅行 TS版のシステム全体の設計の正（憲法「Technology & Platform Constraints」）。
 
@@ -176,6 +176,11 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
   - 色の種類（S-03）: 操作が通らなかった失敗は赤（`danger`）。黄（`alert`）は、失敗ではないが気を付けてほしいこと（非公開の旅程表・ログインが切れた・現在地を取れない〈D-030〉）だけ。並べ替えの「ほかの画面で変わっていた」は青（`notice`）。
   - Cookie の知らせも帯の知らせも、知らせごとに `key` を替えて出し直し、同じ文が続いても読み上げ直す（F3 の R-16）。
 - **送信中のボタン**（F7。`specs/007-error-notices/contracts/screens.md` の 4a）: 名前のその場の編集の「更新」と、旅程表の作成・編集の送信のボタンは、送っている間 `disabled` にせず `aria-disabled="true"` にする（見た目と読み上げは「押せない」、フォーカスは押したボタンに残る。送っている間の押しは `onSubmit` で止め、2回目は送らない）。ハートも `aria-disabled`。動き出す前の HTML は変えない。
+- **ホーム画面に追加（PWA）**（F21。`specs/021-pwa-install/`。A-006。S-01〜S-04・R-01〜R-06）:
+  - manifest は静的なファイル `public/manifest.webmanifest`（Worker を通らない。`public/_headers` のヘッダーが付く）。名前「西成泥酔旅行」、開く画面と範囲は `/`、standalone、色 #07091a、アイコンは `public/icons/` の 192px・512px（any）と 512px（maskable）。iPhone 用は `public/apple-touch-icon.png`（180px。URL は F1 のまま、絵だけ替えた）。作り方は `public/images/README.md`。ファビコンは替えない（S-03）。
+  - head（`app/root.tsx`）に、manifest のリンク（`crossorigin="use-credentials"`。Cloudflare Access の後ろの staging でも取れるように）と `apple-mobile-web-app-title`。
+  - **service worker は入れない**（S-01）。オフラインの表示と、画面・応答のキャッシュは無い。CSP（7 節）と一覧の HTML をキャッシュしない方針は変えない。
+  - 導線のカード（`app/components/install-guide-card.tsx`）は、トップの入口のカードの下と、マイページのサイトの情報へのリンクの上。どの案内を出すかは `app/lib/pwa/install-guide.ts` の `decideInstallGuide`（ブラウザの中だけ。ホーム画面から開いている・アプリ内ブラウザ・確認を出せないパソコンは出さない）。追加の確認のイベント（`beforeinstallprompt`）は、root が読み込む `app/lib/pwa/install-prompt.ts` が画面が動き出す前から止めて持つ（1回だけ使える。`appinstalled` でカードを消す）。確認を出せないときは、端末ごとの手順を下から出るシート（`ui/sheet.tsx`）で見せる。
 - 画面が動き出すと、`<html>` に `data-hydrated` が付く（E2E が、動き出す前のボタンを押さないための印）。
 - **居酒屋の画面（F4。`specs/004-izakaya/contracts/screens.md`）**:
   - **店のカード**（`app/components/izakaya-card.tsx`。一覧とマイページで同じもの）: `<article aria-labelledby>`。見出し（`h2`）の中に、自前の店名の詳細へのリンク（`LocaleLink`）。その下に写真の場所、タグ（表示順の `ul`）。ログイン中の一覧だけ、ハートを差し込み口に入れる。マイページのお気に入りも同じカード（現行の「背景に写真を敷き、店名を重ねたカード」はやめた。部品の上に文字を重ねないため。C-003）。
@@ -589,3 +594,4 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | 0.14 | 2026-12-19 | F13（一覧のランダムな並び。C-032）の実装と突き合わせた。4 節の R05（種 `random`、並び、リンクとフォームの種）、2 節の部品、10 節の canonical と計測（`random` を除く）、14 節の一覧の並び。 |
 | 0.15 | 2026-12-20 | F17（旅程表の詳細の店のカードを写真なしに。C-035）の実装と突き合わせた。2 節の部品（`plan-item-card.tsx`）、3 節の loader（`/plans/:id` は Maps の設定と place_id を返さない）、4 節の R13、5 節の写真の部品の画面の一覧、14 節の詳細と「一覧などに出す店」 |
 | 0.16 | 2026-12-20 | F19（戻ったときに呼び直さない。C-038）を3節の「呼び直さない決まり」に足した |
+| 0.17 | 2026-12-21 | F21 の実装と突き合わせた。5 節にホーム画面に追加（manifest・アイコン・head・導線のカード・service worker なし）を足した |

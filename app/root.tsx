@@ -58,6 +58,8 @@ import { isFailedActionResult } from "~/lib/action-failure";
 import { noticeKeyFor } from "~/lib/action-notice";
 import { isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
 import { backCache, isBackHit, isMutationMethod } from "~/lib/back-cache";
+// ホーム画面に追加の確認のイベント（beforeinstallprompt）を、画面が動き出す前から持っておく（ブラウザだけ。specs/021-pwa-install の research.md R-04）
+import "~/lib/pwa/install-prompt";
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
@@ -113,6 +115,9 @@ export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
   { rel: "icon", href: "/favicon.ico" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+  // ホーム画面に追加（F21。specs/021-pwa-install の FR-001・FR-002、research.md R-01・R-02）。
+  // manifest の取得は既定で Cookie を付けないので、Cloudflare Access の後ろの staging でも取れるよう use-credentials にする
+  { rel: "manifest", href: "/manifest.webmanifest", crossOrigin: "use-credentials" },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -134,6 +139,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* 暗い配色だけ（R-01、contracts/screens.md の 1）。ブラウザの部品と、iPhone の上の帯も暗くする */}
         <meta name="color-scheme" content="dark" />
         <meta name="theme-color" content="#07091a" />
+        {/* iPhone・iPad でホーム画面に追加するときの名前の初期値（画面の題名にならないように。specs/021-pwa-install の research.md R-02） */}
+        <meta name="apple-mobile-web-app-title" content="西成泥酔旅行" />
         <Meta />
         <Links />
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: LOAD_FONTS_SCRIPT }} />
