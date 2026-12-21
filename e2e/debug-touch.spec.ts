@@ -37,7 +37,7 @@ async function cookieJar(page: import("@playwright/test").Page) {
 }
 
 async function openPlan(page: import("@playwright/test").Page, sub: string, baseURL: string) {
-  const jar = page.context().browser()?.browserType().name() === "webkit" ? await cookieJar(page) : null;
+  const jar = process.env.DEBUG_JAR && page.context().browser()?.browserType().name() === "webkit" ? await cookieJar(page) : null;
   await loginAs(page, "ja", sub);
   const planId = await createPlan(page, "ja", "合成のタッチの旅程表");
   for (const shop of THREE) {
