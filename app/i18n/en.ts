@@ -302,4 +302,18 @@ export const en = {
       retry_time: "{mon} {d}, {h}:{mm}",
     },
   },
+  pwa_install: {
+    label: "Add to Home Screen",
+    text: "Put it on your home screen to open it like an app.",
+    button: "Add to Home Screen",
+    title: "Add to Home Screen",
+    ios_step1: "Tap the Share button (a square with an arrow pointing up).",
+    ios_step2: "Choose “Add to Home Screen”. If you don't see it, scroll down.",
+    ios_step3: "Tap “Add” in the top right.",
+    ios_note: "When you open it from the home screen, your sign-in is separate from Safari. Please sign in once more the first time.",
+    android_step1: "Tap the browser menu (⋮).",
+    android_step2: "Choose “Add to Home screen” or “Install app”.",
+    android_step3: "Tap “Add” or “Install” to confirm.",
+    close: "Close",
+  },
 } satisfies Messages;

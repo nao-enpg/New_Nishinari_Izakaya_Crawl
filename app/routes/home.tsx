@@ -13,6 +13,7 @@
 //     フォーカスの輪は base の層の2色の輪（シアンの 2px の輪と、地の色に固めた 2px の隙間。research.md R-07、docs/design.md の 5）
 import { useId } from "react";
 
+import { InstallGuideCard } from "~/components/install-guide-card";
 import { LocaleLink } from "~/components/locale-link";
 import { useLocale, useT } from "~/i18n";
 
@@ -58,6 +59,10 @@ export default function Home() {
           title={t.static_pages.top.plan}
           description={t.static_pages.top.plan_description}
         />
+      </div>
+      {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。入口のカードのすぐ下（カードの間と同じ 12px）。出さないときは包みごと消す */}
+      <div className="mx-auto -mt-7 w-full max-w-3xl px-4 pb-10 empty:hidden">
+        <InstallGuideCard />
       </div>
     </main>
   );

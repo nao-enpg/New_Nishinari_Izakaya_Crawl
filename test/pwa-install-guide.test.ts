@@ -1,0 +1,138 @@
+// ホーム画面に追加の案内を出すかの判定と、追加の確認のイベントの置き場（specs/021-pwa-install の research.md R-03・R-04、FR-007・FR-008、tasks.md T003）。
+// - decideInstallGuide: ホーム画面から開いている・アプリ内ブラウザでは出さない。確認を出せるなら prompt、iPhone・iPad は ios、Android は android、パソコンは出さない（S-02 の A）
+// - createInstallPromptStore: beforeinstallprompt を止めて持ち、1回だけ使える。appinstalled で捨てて「追加済み」にする
+import { describe, expect, it, vi } from "vitest";
+
+import { decideInstallGuide, type InstallGuideInput } from "../app/lib/pwa/install-guide";
+import { createInstallPromptStore } from "../app/lib/pwa/install-prompt";
+
+const UA = {
+  iphoneSafari:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+  iphoneChrome:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+  ipadOld:
+    "Mozilla/5.0 (iPad; CPU OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+  // iPadOS 13 以降の Safari は、パソコンの Mac を名乗る
+  macSafari:
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+  androidChrome:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  windowsChrome:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  iphoneX:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.70",
+  androidLine:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Line/14.20.0",
+};
+
+function input(overrides: Partial<InstallGuideInput>): InstallGuideInput {
+  return { userAgent: UA.iphoneSafari, maxTouchPoints: 5, standalone: false, hasPrompt: false, ...overrides };
+}
+
+describe("decideInstallGuide（R-03）", () => {
+  it("iPhone の Safari は ios（共有ボタンからの手順）", () => {
+    expect(decideInstallGuide(input({}))).toBe("ios");
+  });
+
+  it("iPhone の Chrome も ios（iOS 16.4 以降は共有から追加できる）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.iphoneChrome }))).toBe("ios");
+  });
+
+  it("iPad は ios（古い iPad の UA も、Mac を名乗るがタッチのある iPadOS も）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.ipadOld }))).toBe("ios");
+    expect(decideInstallGuide(input({ userAgent: UA.macSafari, maxTouchPoints: 5 }))).toBe("ios");
+  });
+
+  it("タッチの無い Mac の Safari は出さない（パソコン。S-02 の A）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.macSafari, maxTouchPoints: 0 }))).toBe("hidden");
+  });
+
+  it("Android で確認を出せないときは android（メニューからの手順）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.androidChrome }))).toBe("android");
+  });
+
+  it("確認を出せるときは prompt（Android でもパソコンでも）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.androidChrome, hasPrompt: true }))).toBe("prompt");
+    expect(decideInstallGuide(input({ userAgent: UA.windowsChrome, maxTouchPoints: 0, hasPrompt: true }))).toBe("prompt");
+  });
+
+  it("確認を出せないパソコンは出さない（S-02 の A）", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.windowsChrome, maxTouchPoints: 0 }))).toBe("hidden");
+  });
+
+  it("ホーム画面から開いているときは、どの端末でも出さない", () => {
+    expect(decideInstallGuide(input({ standalone: true }))).toBe("hidden");
+    expect(decideInstallGuide(input({ userAgent: UA.androidChrome, standalone: true, hasPrompt: true }))).toBe("hidden");
+  });
+
+  it("アプリ内ブラウザ（A-002 の一覧）では出さない", () => {
+    expect(decideInstallGuide(input({ userAgent: UA.iphoneX }))).toBe("hidden");
+    expect(decideInstallGuide(input({ userAgent: UA.androidLine, hasPrompt: true }))).toBe("hidden");
+  });
+});
+
+/** beforeinstallprompt の偽物（prompt と userChoice を持つ） */
+function fakeBeforeInstallPrompt() {
+  const event = new Event("beforeinstallprompt", { cancelable: true }) as Event & {
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+  };
+  event.prompt = vi.fn(async () => {});
+  event.userChoice = Promise.resolve({ outcome: "dismissed" as const });
+  return event;
+}
+
+describe("createInstallPromptStore（R-04）", () => {
+  it("はじめは確認を持たず、追加済みでもない", () => {
+    const store = createInstallPromptStore(new EventTarget());
+    expect(store.getSnapshot()).toEqual({ hasPrompt: false, installed: false });
+  });
+
+  it("beforeinstallprompt を止めて持ち、購読者に知らせる", () => {
+    const target = new EventTarget();
+    const store = createInstallPromptStore(target);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const event = fakeBeforeInstallPrompt();
+    target.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(store.getSnapshot()).toEqual({ hasPrompt: true, installed: false });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("状態が変わらない間は、同じオブジェクトを返す（useSyncExternalStore のため）", () => {
+    const store = createInstallPromptStore(new EventTarget());
+    expect(store.getSnapshot()).toBe(store.getSnapshot());
+  });
+
+  it("確認は1回だけ使える（prompt を呼び、持っていたイベントを捨てる）", async () => {
+    const target = new EventTarget();
+    const store = createInstallPromptStore(target);
+    const event = fakeBeforeInstallPrompt();
+    target.dispatchEvent(event);
+    await expect(store.prompt()).resolves.toBe(true);
+    expect(event.prompt).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot()).toEqual({ hasPrompt: false, installed: false });
+    await expect(store.prompt()).resolves.toBe(false);
+    expect(event.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("appinstalled で持っていた確認を捨て、追加済みにする", () => {
+    const target = new EventTarget();
+    const store = createInstallPromptStore(target);
+    target.dispatchEvent(fakeBeforeInstallPrompt());
+    target.dispatchEvent(new Event("appinstalled"));
+    expect(store.getSnapshot()).toEqual({ hasPrompt: false, installed: true });
+  });
+
+  it("購読をやめた後は知らせない", () => {
+    const target = new EventTarget();
+    const store = createInstallPromptStore(target);
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    unsubscribe();
+    target.dispatchEvent(fakeBeforeInstallPrompt());
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

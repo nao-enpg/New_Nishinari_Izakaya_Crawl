@@ -172,6 +172,11 @@ const STATIC_FILES = [
   ["/images/web_dark_rd_na.svg", "image/svg+xml"],
   ["/favicon.ico", /^image\/(x-icon|vnd\.microsoft\.icon)$/],
   ["/apple-touch-icon.png", "image/png"],
+  // ホーム画面に追加（F21。specs/021-pwa-install の FR-001、research.md R-01）
+  ["/manifest.webmanifest", "application/manifest+json"],
+  ["/icons/icon-192.png", "image/png"],
+  ["/icons/icon-512.png", "image/png"],
+  ["/icons/icon-maskable-512.png", "image/png"],
 ] as const;
 
 test.describe("静的ファイル（public/_headers）", () => {
