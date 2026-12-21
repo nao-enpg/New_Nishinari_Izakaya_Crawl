@@ -8,10 +8,50 @@ import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
 const nameOf = (id: number): string => SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === id)!.name;
 const THREE = LISTED_IDS_BY_NUMBER.slice(0, 3);
 
+/** WebKit は http://localhost で Secure（__Host-）の Cookie を受けないので、テストの中で持って付ける */
+async function cookieJar(page: import("@playwright/test").Page) {
+  const jar = new Map<string, string>();
+  await page.route("**/*", async (route) => {
+    const req = route.request();
+    if (!req.url().startsWith("http://localhost")) return route.fallback();
+    const headers = { ...req.headers() };
+    if (jar.size > 0) headers["cookie"] = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+    await route.continue({ headers });
+  });
+  page.on("response", async (res) => {
+    if (!res.url().startsWith("http://localhost")) return;
+    for (const h of await res.headersArray()) {
+      if (h.name.toLowerCase() !== "set-cookie") continue;
+      for (const line of h.value.split("\n")) {
+        const [pair = "", ...attrs] = line.split(";");
+        const i = pair.indexOf("=");
+        const name = pair.slice(0, i).trim();
+        const value = pair.slice(i + 1).trim();
+        const expired = attrs.some((a) => /^\s*max-age=0\s*$/i.test(a) || /1970/.test(a));
+        if (expired || value === "") jar.delete(name);
+        else jar.set(name, value);
+      }
+    }
+  });
+  return jar;
+}
+
 async function openPlan(page: import("@playwright/test").Page, sub: string, baseURL: string) {
+  const jar = page.context().browser()?.browserType().name() === "webkit" ? await cookieJar(page) : null;
   await loginAs(page, "ja", sub);
   const planId = await createPlan(page, "ja", "合成のタッチの旅程表");
-  for (const shop of THREE) await addShopByRequest(page, baseURL, planId, shop);
+  for (const shop of THREE) {
+    if (jar === null) {
+      await addShopByRequest(page, baseURL, planId, shop);
+      continue;
+    }
+    const response = await page.request.post("/izakaya_plans?locale=ja", {
+      form: { "izakaya_plan[plan_id]": String(planId), "izakaya_plan[izakaya_id]": String(shop) },
+      headers: { Origin: baseURL, Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") },
+      maxRedirects: 0,
+    });
+    console.log("add:", response.status(), response.headers()["location"]);
+  }
   await open(page, `/plans/${planId}`, { locale: "ja" });
   await waitForHydration(page);
   await waitForActionRoute(page, "routes/izakaya-plan");
