@@ -5,7 +5,7 @@
 //   ブラウザ標準の確認（window.confirm）は使わない（Issue #85。C-022）: iPhone の Safari は、画面を移って（history.pushState）戻った後に、
 //   確認を出さずに false を返すため、押しても何も起きなくなっていた。キャンセル・Esc では送らない。開いたときのフォーカスは「キャンセル」（Radix の決まり。誤って消さない）
 // - ボタンは今までどおり `<fetcher.Form method="delete" action=…>`（HTML では method="post"）の中に置く（隠した inline=1 の欄も）。ボタンは type="button" で、
-//   押してもフォームは送らない。確認の「削除」で、そのフォームを `fetcher.submit(form)` で送る（DELETE。本文は inline=1）。
+//   押してもフォームは送らない。確認の「削除」で、そのフォームを `fetcher.submit(form, { method: "delete", action })` で送る（本文は inline=1）。
 //   通信・サーバーの失敗（clientAction の { ok: false, error }）は画面を移らずに帯に出す（specs/007-error-notices の S-04、research.md R-03、tasks.md T038）。送り始めたら帯を消す
 // - 読み上げの名前は「ボタンの文字 + labelledBy の各要素」（同じ名前のボタンが並ぶため。呼ぶ側が見出し・位置の id を渡す。S-02）
 // - F14（specs/014-in-page-actions の research.md R-01・R-03・R-05・S-03 の A。差分台帳 C-036）: 送る本文に inline=1 を付け、画面を移らずに送る
@@ -125,7 +125,8 @@ export function DeleteButton({ action, operation, confirmMessage, label, labelle
                 className="h-11 px-4"
                 onClick={() => {
                   const form = formRef.current;
-                  if (form !== null) void fetcher.submit(form);
+                  // 方法と送り先は明示する（HTML の form の method は "post" なので、フォームだけを渡すと POST で送られ、DELETE だけを受ける経路が 404 を返す）
+                  if (form !== null) void fetcher.submit(form, { method: "delete", action });
                 }}
               >
                 {label}
