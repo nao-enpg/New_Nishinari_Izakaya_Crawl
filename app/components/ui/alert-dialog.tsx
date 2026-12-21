@@ -37,7 +37,8 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">)
   return <div data-slot="alert-dialog-footer" className={cn("flex flex-wrap justify-end gap-2", className)} {...props} />
 }
 
+const AlertDialogTrigger = AlertDialogPrimitive.Trigger
 const AlertDialogAction = AlertDialogPrimitive.Action
 const AlertDialogCancel = AlertDialogPrimitive.Cancel
 
-export { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogFooter, AlertDialogAction, AlertDialogCancel }
+export { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogTitle, AlertDialogFooter, AlertDialogAction, AlertDialogCancel }

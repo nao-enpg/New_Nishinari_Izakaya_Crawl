@@ -20,7 +20,15 @@ import { useFetcher } from "react-router";
 
 import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogTitle } from "~/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog";
 import { useT } from "~/i18n";
 import { noticeForActionResult, noticeForActionSuccess } from "~/lib/action-notice";
 import { useActionNotice } from "~/lib/auth/client-flash";
@@ -90,25 +98,26 @@ export function DeleteButton({ action, operation, confirmMessage, label, labelle
     >
       {/* 画面を移らない送信の印（F14。経路は値で返す） */}
       <input type="hidden" name="inline" value="1" />
-      <Button
-        ref={buttonRef}
-        type="button"
-        variant="destructive"
-        size="lg"
-        disabled={!hydrated}
-        aria-disabled={busy ? "true" : undefined}
-        aria-haspopup="dialog"
-        aria-labelledby={[labelId, ...labelledBy].join(" ")}
-        className="h-11 min-w-11 px-4 aria-disabled:opacity-50"
-        onClick={() => {
-          // 送っている間は開かない（二重に送らない。F14）
-          if (busy) return;
-          setConfirming(true);
-        }}
-      >
-        <span id={labelId}>{label}</span>
-      </Button>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        {/* 確認を開くボタン（Radix の Trigger。閉じた後にフォーカスをこのボタンへ戻すのに要る。Trigger を使わないと、閉じた後のフォーカスが body に落ちる） */}
+        <AlertDialogTrigger asChild>
+          <Button
+            ref={buttonRef}
+            type="button"
+            variant="destructive"
+            size="lg"
+            disabled={!hydrated}
+            aria-disabled={busy ? "true" : undefined}
+            aria-labelledby={[labelId, ...labelledBy].join(" ")}
+            className="h-11 min-w-11 px-4 aria-disabled:opacity-50"
+            onClick={(event) => {
+              // 送っている間は開かない（二重に送らない。F14。既定の動きを止めると、Radix は開かない）
+              if (busy) event.preventDefault();
+            }}
+          >
+            <span id={labelId}>{label}</span>
+          </Button>
+        </AlertDialogTrigger>
         <AlertDialogContent aria-describedby={undefined}>
           <AlertDialogTitle>{confirmMessage}</AlertDialogTitle>
           <AlertDialogFooter>
