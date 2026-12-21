@@ -1,6 +1,7 @@
 // カード全体を押して詳細へ（specs/018-card-link の research.md R-01・R-03、FR-001〜FR-004・FR-006。差分台帳 C-039）。
 // カード（<article>）の押しを受け、押した所が操作の部品でなければ、カードの中の詳細へのリンク（店名・「見る」）の click() を呼ぶ。
-// - リンクを重ねない（写真の部品の上に何も重ねず帰属を隠さない〈FR-027〉、旅程表の詳細でカード全体をつかむドラッグを止めない、文字を選べる）
+// - リンクを重ねない（旅程表の詳細でカード全体をつかむドラッグを止めない、文字を選べる）。写真の部品の上には、Issue #92 から
+//   押しを受けるだけの透明の覆い（card-photo.tsx。リンクではない）を重ねる
 // - カードに役割・Tab の止まる所・読み上げの名前を足さない。キーボードと読み上げは今のリンクのまま（FR-006）。JavaScript が無いときは何もしない
 // - 移るかの判断は app/lib/card-link.ts の shouldFollowCardClick。ここは DOM から値を作るだけ
 //   （押した所からカードの手前までの要素は composedPath() で集める。閉じた shadow DOM の中は入らず、部品の外枠〈gmp-…〉までが入る）
@@ -45,7 +46,7 @@ function pathToCard(event: MouseEvent<HTMLElement>, card: HTMLElement): CardClic
 }
 
 /**
- * 押した点が、カードの中の操作の部品か Google の部品の枠の内にあるか。押しを受けない部品（送っている間のハートは pointer-events: none）を押すと、
+ * 押した点が、カードの中の操作の部品の枠の内にあるか（Google の部品は見ない。写真の上の覆いを押した点は部品の枠の内になるため。Issue #92）。押しを受けない部品（送っている間のハートは pointer-events: none）を押すと、
  * 押しが下のカードに抜けて並びに部品が入らないので、点の位置で見る（F18 の CI で、送っている間のハートをもう一度押すと詳細へ移っていた）
  */
 function isOnControl(event: MouseEvent<HTMLElement>, card: HTMLElement): boolean {

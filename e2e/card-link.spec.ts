@@ -1,5 +1,5 @@
 // カード全体を押して詳細へ（F18。specs/018-card-link の spec US1〜US4、FR-001〜FR-006、SC-001〜SC-004、research.md R-06、tasks.md T004）。
-// 居酒屋一覧・マイページのお気に入り・旅程表一覧・旅程表の詳細のカードで、ボタンでない所を押すと詳細へ移り、操作の部品・写真の部品の中・ドラッグの後・修飾キー付きでは移らないこと、
+// 居酒屋一覧・マイページのお気に入り・旅程表一覧・旅程表の詳細のカードで、ボタンでない所を押すと詳細へ移り、操作の部品・ドラッグの後・修飾キー付きでは移らないこと、写真の部品の上は覆いが受けて移ること（Issue #92）、
 // 居酒屋のカードの「詳細」、Tab で止まる所とリンクの数、指したときの見た目を確かめる。スマホの幅を主にする。合成データだけ
 import type { Locator, Page } from "@playwright/test";
 
@@ -61,21 +61,21 @@ async function expectPlainArticle(card: Locator): Promise<void> {
 
 test.describe("居酒屋一覧（US1）", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: タグ・余白を押すと店の詳細へ。写真の部品の中を押しても移らず、部品の作成の数は変わらない`, async ({ page }, testInfo) => {
+    test(`${locale}: 写真の部品の上・タグ・余白を押すと店の詳細へ（写真の上は Issue #92）`, async ({ page }, testInfo) => {
       await page.setViewportSize(PHONE);
       await openF4State(page, "list", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
       const listUrl = page.url();
       const card = cards(page).first();
       const href = await headingHref(card);
 
-      // 写真の部品（偽の部品の箱）の中: 移らない（Google の動きだけ。S-01 の A）
-      const before = await page.evaluate(() => (window as unknown as { __e2eGoogle?: { placeElements: string[] } }).__e2eGoogle?.placeElements.length ?? 0);
-      await card.getByTestId("e2e-place-photo").click();
-      await expectStays(page, listUrl);
-      expect(await page.evaluate(() => (window as unknown as { __e2eGoogle?: { placeElements: string[] } }).__e2eGoogle?.placeElements.length ?? 0)).toBe(before);
+      // 写真の部品（偽の部品の箱）の上: 覆いが押しを受けて、店名のリンクと同じ移動（指で押したときと同じく、部品の真ん中を押す。覆いが上にあるので force）
+      await card.getByTestId("e2e-place-photo").click({ force: true });
+      await expectAt(page, href);
+      await page.goBack();
+      await expect.poll(() => page.url()).toBe(listUrl);
 
       // タグ
-      await card.getByRole("listitem").first().click();
+      await cards(page).first().getByRole("listitem").first().click();
       await expectAt(page, href);
       await page.goBack();
       await expect.poll(() => page.url()).toBe(listUrl);
@@ -180,13 +180,14 @@ test.describe("旅程表一覧（US2）", () => {
     await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/plans\/[1-9][0-9]*\/edit$/);
   });
 
-  test("ja: 写真の部品の中を押しても移らない", async ({ page }, testInfo) => {
+  test("ja: 写真の部品の上を押すと旅程表の詳細へ（Issue #92）", async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plans-list", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-    const listUrl = page.url();
-    const photo = cards(page).getByTestId("e2e-place-photo").first();
-    await photo.click();
-    await expectStays(page, listUrl);
+    const card = cards(page).filter({ has: page.getByTestId("e2e-place-photo") }).first();
+    const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
+    const href = (await card.getByRole("link", { name: `${TEXTS.ja.show} ${name}`, exact: true }).getAttribute("href"))!;
+    await card.getByTestId("e2e-place-photo").click({ force: true });
+    await expectAt(page, href);
   });
 });
 

@@ -93,3 +93,41 @@ describe("居酒屋のカードの「詳細」のボタン（FR-001a・R-07）",
     expect(row.indexOf("合成のハート")).toBeGreaterThan(row.indexOf("詳細"));
   });
 });
+
+describe("写真の上の覆い（Issue #92。写真の部品の上を押してもカードの詳細へ）", () => {
+  /** data-card-cover を持つ要素の開きタグをすべて */
+  const covers = (html: string): string[] => [...html.matchAll(/<div\b[^>]*\sdata-card-cover=""[^>]*>/g)].map((m) => m[0]);
+  const maps = { browserKey: "synthetic-browser-key" };
+
+  it("居酒屋のカードと旅程表のカードは、写真の枠の上に覆いが1つ。読み上げに出ず、Tab で止まらず、色を付けない", () => {
+    for (const html of [
+      render("/izakayas?locale=ja", <IzakayaCard id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={maps} />),
+      render("/izakayas?locale=ja", <IzakayaCard id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={null} />),
+      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId="synthetic-place-0002" maps={maps} />),
+      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />),
+    ]) {
+      const found = covers(html);
+      expect(found).toHaveLength(1);
+      const cover = found[0]!;
+      expect(attr(cover, "aria-hidden")).toBe("true");
+      expect(cover).not.toMatch(/\stabindex=|\srole=|\shref=/);
+      const cls = attr(cover, "class")!.split(/\s+/);
+      expect(cls).toContain("absolute");
+      expect(cls).toContain("inset-0");
+      // 帰属を隠さない・薄めない（地・不透明度・ぼかしの class を付けない）
+      expect(cls.filter((c) => /^(bg-|opacity-|backdrop-|blur)/.test(c))).toEqual([]);
+      // 覆いは写真の部品の入れ物（data-testid="place-photo"）の後ろ、同じ入れ物の中
+      expect(html.indexOf('data-testid="place-photo"')).toBeLessThan(html.indexOf(cover));
+    }
+  });
+
+  it("旅程表の詳細の店のカード（写真なし）には覆いが無い", () => {
+    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true }} />);
+    expect(covers(html)).toHaveLength(0);
+  });
+
+  it("覆いを足しても、居酒屋のカードのリンクは店名と「詳細」の2つのまま", () => {
+    const html = render("/izakayas?locale=ja", <IzakayaCard id={7} name="架空酒場" placeId="synthetic-place-0007" tags={[]} maps={maps} />);
+    expect(anchors(html)).toHaveLength(2);
+  });
+});
