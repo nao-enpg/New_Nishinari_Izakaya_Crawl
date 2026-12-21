@@ -904,3 +904,78 @@ test.describe("持ち主の操作が出ないところ", () => {
     await expect(card.getByRole("button", { name: new RegExp(`^上へ ${unlistedName} `) })).toHaveAttribute("aria-disabled", "true");
   });
 });
+
+// ---- 順番の数字（Issue #93。差分台帳 C-041） ------------------------------------------------------
+
+/** 店のカードの [番号の札の数字, 見出しの店名]（並べた順） */
+async function numberedNames(page: Page): Promise<[string, string][]> {
+  await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
+  return main(page)
+    .getByRole("article")
+    .evaluateAll((articles) =>
+      articles.map((article) => [
+        article.querySelector("[data-slot='plan-item-number']")?.textContent?.trim() ?? "",
+        article.querySelector("h2")?.textContent?.trim() ?? "",
+      ]),
+    );
+}
+
+const numbered = (names: string[]): [string, string][] => names.map((name, index) => [String(index + 1), name]);
+
+test.describe("順番の数字", () => {
+  test("パソコンの幅（3 列）で、店名の左に 1 から順の数字が左から右・上から下に出る。「上へ」・ドラッグ・保存の失敗で戻したとき・外した後に振り直る", async ({ page, baseURL }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openOwnPlan(page, baseURL!, "ja", "順番の数字", uniqueGoogleSub(testInfo));
+    expect(await numberedNames(page)).toEqual(numbered([A, B, C, D]));
+
+    // 3 列: 1〜3 番目は同じ行で左から右、4 番目は次の行の左端。札は店名の左
+    const boxes = await Promise.all([A, B, C, D].map(async (name) => (await cardOf(page, name).boundingBox())!));
+    expect(boxes[1]!.y).toBeCloseTo(boxes[0]!.y, 0);
+    expect(boxes[2]!.y).toBeCloseTo(boxes[0]!.y, 0);
+    expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
+    expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
+    expect(boxes[3]!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(boxes[3]!.x).toBeCloseTo(boxes[0]!.x, 0);
+    const badge = cardOf(page, A).locator("[data-slot='plan-item-number']");
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveAttribute("aria-hidden", "true");
+    expect((await badge.boundingBox())!.x).toBeLessThan((await cardOf(page, A).getByRole("heading", { level: 2 }).boundingBox())!.x);
+
+    // 「上へ」: B を 1 番目へ → 札も振り直る
+    const reorder = trackReorder(page);
+    await buttonOf(page, "ja", "up", B, 2).click();
+    await expect.poll(() => numberedNames(page)).toEqual(numbered([B, A, C, D]));
+    await reorder.settled();
+
+    // ドラッグ（細い幅の 1 列で）: D を B の場所へ → D・B・A・C
+    await useTallNarrowViewport(page);
+    await dragCard(page, D, B);
+    await expect.poll(() => numberedNames(page)).toEqual(numbered([D, B, A, C]));
+    await reorder.settled();
+
+    // 保存の失敗: 元の順に戻すと、札も元の数字に戻る
+    await page.route(
+      (url) => isReorderRequest(url),
+      (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "server error" }),
+    );
+    await buttonOf(page, "ja", "down", D, 1).click();
+    await expect(FAILURE_FLASH(page, "ja", "server")).toBeVisible();
+    await expect.poll(() => numberedNames(page)).toEqual(numbered([D, B, A, C]));
+    await page.unroute((url) => isReorderRequest(url));
+
+    // 外す: B（2 番目）を外すと、残りが 1〜3 に振り直る
+    await buttonOf(page, "ja", "del", B, 2).click();
+    await answerDeleteConfirm(page, "confirm");
+    await expect(main(page).getByRole("article")).toHaveCount(3);
+    await expect.poll(() => numberedNames(page)).toEqual(numbered([D, A, C]));
+  });
+
+  test("持ち主でない人が見る公開中の旅程表にも、1 から順の数字が出る（カードの名前は店名のまま）", async ({ page }) => {
+    await page.goto(`/plans/${OTHER_PUBLIC_PLAN.id}?locale=ja`);
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(OTHER_PUBLIC_PLAN.name!);
+    const rows = await numberedNames(page);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map(([n]) => n)).toEqual(rows.map((_, index) => String(index + 1)));
+    for (const [, name] of rows) await expect(cardOf(page, name)).toHaveCount(rows.filter(([, other]) => other === name).length);
+  });
+});

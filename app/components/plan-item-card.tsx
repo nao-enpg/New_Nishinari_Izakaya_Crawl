@@ -14,6 +14,9 @@
 // - F18（specs/018-card-link の FR-001・FR-004・FR-005、research.md R-03〜R-05。差分台帳 C-039）: 載せている店のカードは、ボタンでない所を押すと、見出しの店名のリンクを押したのと
 //   同じ移動（useCardLink）。ドラッグが始まった後の押し・「詳細」「削除」「上へ」「下へ」では移らない。指したときは枠の線のシアン（ドラッグできるカードは cursor-grab のまま、
 //   それ以外は指の形のカーソル）。載せていない店のカードは押せない（移る先が無い）
+// - 順番の数字（Issue #93。差分台帳 C-041）: 見出しの左に、丸い札で position を出す（シアンの 2px の線、文字はカードの文字の色）。札は aria-hidden で、見出しの外に置く
+//   （カードの名前は店名のまま。位置の読み上げは今の「n 番目」の文字）。position は並べ替えの画面の順から作るので、上へ・下へ・ドラッグを落としたとき・
+//   保存の失敗で元に戻したとき・外した後の読み直しで、そのまま振り直る（plan-item-list.tsx）
 import { EyeOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
@@ -25,7 +28,7 @@ import { fillMessage } from "~/i18n/fill";
 import { cn } from "~/lib/utils";
 
 export type PlanItemCardProps = {
-  /** 1 から数える、旅程表の中の位置（読み上げの名前に使う） */
+  /** 1 から数える、旅程表の中の位置（読み上げの名前と、番号の札に使う） */
   position: number;
   /** 旅程表の店（data-model.md の 4 の items の1件） */
   item: { izakayaId: number; name: string; listed: boolean };
@@ -62,21 +65,31 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
         dragging && "cursor-grabbing border-2 border-dashed border-primary shadow-(--glow)",
       )}
     >
-      {/* lang は店名を含む要素に付ける（リンクなら、リンク。リンクでなければ、見出し） */}
-      <h2 id={headingId} lang={item.listed ? undefined : lang} className="text-lg leading-snug break-words">
-        {item.listed ? (
-          <LocaleLink
-            ref={linkRef}
-            to={detailPath}
-            lang={lang}
-            className="rounded-sm underline-offset-4 hover:underline"
-          >
-            {item.name}
-          </LocaleLink>
-        ) : (
-          item.name
-        )}
-      </h2>
+      <div className="flex items-start gap-3">
+        {/* 順番の数字の札（Issue #93。差分台帳 C-041）。読み上げない（位置は「n 番目」の文字で、ボタンの読み上げの名前に入っている） */}
+        <span
+          data-slot="plan-item-number"
+          aria-hidden="true"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-primary text-sm font-bold tabular-nums"
+        >
+          {position}
+        </span>
+        {/* lang は店名を含む要素に付ける（リンクなら、リンク。リンクでなければ、見出し） */}
+        <h2 id={headingId} lang={item.listed ? undefined : lang} className="min-w-0 text-lg leading-snug break-words">
+          {item.listed ? (
+            <LocaleLink
+              ref={linkRef}
+              to={detailPath}
+              lang={lang}
+              className="rounded-sm underline-offset-4 hover:underline"
+            >
+              {item.name}
+            </LocaleLink>
+          ) : (
+            item.name
+          )}
+        </h2>
+      </div>
       {!item.listed && (
         <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
           <EyeOff aria-hidden="true" className="size-4 shrink-0" />
