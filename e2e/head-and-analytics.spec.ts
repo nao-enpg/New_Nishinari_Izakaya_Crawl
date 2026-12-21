@@ -78,9 +78,12 @@ test.describe("<head>（HTTP の応答の HTML）", () => {
         expect(linksIn(head, "icon")).toEqual(["/favicon.ico"]);
         expect(linksIn(head, "apple-touch-icon")).toEqual(["/apple-touch-icon.png"]);
         // ホーム画面に追加（F21。specs/021-pwa-install の FR-002、research.md R-02）。staging の Access の後ろでも取れるよう、Cookie を付けて取る
-        expect(tags(head, "link").filter((l) => l.rel === "manifest")).toEqual([
-          { rel: "manifest", href: "/manifest.webmanifest", crossorigin: "use-credentials" },
-        ]);
+        // （React Router の <Links> は nonce も付けるので、見るのは href と crossorigin だけ）
+        expect(
+          tags(head, "link")
+            .filter((l) => l.rel === "manifest")
+            .map((l) => ({ href: l.href, crossorigin: l.crossorigin })),
+        ).toEqual([{ href: "/manifest.webmanifest", crossorigin: "use-credentials" }]);
         expect(one("apple-mobile-web-app-title", "name")).toBe("西成泥酔旅行");
 
         // 本文の側に混ざらない（現行は <head> の中の Turbo Frame のせいで、本文に入っていた。D-021）
