@@ -3,7 +3,7 @@
 // - サーバーの描画と、画面が動き出す前・JavaScript が無いときは何も描かない（空の要素も置かない）。動き出してから、端末を見て出すかを決める
 // - 「ホーム画面に追加」を押すと、ブラウザの追加の確認を出せるならそれを出す。出せない（または1回使った）ときは、端末ごとの手順を下から出るシートで見せる
 // - 追加が済んだら（appinstalled）、カードを消す
-// - 見た目は docs/design.md の決まり（カードの地・線・角 12px・中の余白 16px、主なボタン）。光は付けない
+// - 見た目は docs/design.md の決まり（カードの地・線・角 12px・中の余白 16px、主なボタン）。説明とボタンは真ん中に寄せる。光は付けない
 // - シートは今の Sheet（radix の Dialog）。開くとシートの中へ移る。Trigger を使わず open で開け閉めするので、Radix は閉じた後に戻す先を持たない。
 //   onCloseAutoFocus で「ホーム画面に追加」のボタンへ自分で戻す（FR-009。レビューの高-1）
 // - ブラウザの確認（prompt）が失敗したときは、手順のシートへ進む（レビューの中-3）。パソコンは確認を1回使うとカードが消える（手順が無いため。spec の Edge Cases）
@@ -68,8 +68,9 @@ export function InstallGuideCard({ className }: { className?: string }) {
       <h2 id={labelId} className="sr-only">
         {t.pwa_install.label}
       </h2>
-      <div className="flex flex-wrap items-center gap-3">
-        <p id={textId} className="min-w-0 flex-[1_1_12rem] text-sm leading-relaxed md:text-base">
+      {/* 説明の一文とボタンを縦に並べ、真ん中に寄せる（2026-12-21 Nao「追加ボタンをセンタリングする」。staging の iPhone を見て） */}
+      <div className="flex flex-col items-center gap-3 text-center">
+        <p id={textId} className="text-sm leading-relaxed md:text-base">
           {t.pwa_install.text}
         </p>
         <Button ref={buttonRef} type="button" size="lg" aria-describedby={textId} onClick={onClick}>
