@@ -8,12 +8,13 @@
 // - ボタンを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。JavaScript を止めた context だけは待たない
 // - Playwright の request で GET・HEAD 以外を送るときは、Origin（サイトのオリジン）を付ける（付けないと入口の CSRF の確かめで 403。F3）
 // - 受けない方法（GET・HEAD・OPTIONS など）の 404 は、経路のテスト（test/plans-route.test.ts）で確かめる（OPTIONS は入口が先に応える）
-// - 確認（window.confirm）は、Playwright が自動で取り消すので、`page.once("dialog", …)` で受ける
+// - 削除の確認は画面の中の確認（Issue #85）。e2e/helpers/delete-confirm.ts の answerDeleteConfirm で答える
 import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { acceptDeleteConfirmations, answerDeleteConfirm } from "./helpers/delete-confirm";
 
 type Texts = {
   login: string;
@@ -417,21 +418,15 @@ test.describe("旅程表を削除する", () => {
 
       // 取り消すと、何も送らずに消えない
       const messages: string[] = [];
-      page.once("dialog", (dialog) => {
-        messages.push(dialog.message());
-        void dialog.dismiss();
-      });
       await del.click();
-      await expect.poll(() => messages).toEqual([t.confirmDelete]);
+      messages.push(await answerDeleteConfirm(page, "cancel"));
+      expect(messages).toEqual([t.confirmDelete]);
       await expect(card).toBeVisible();
       expect(placeOf(page)).toBe(`/plans?locale=${locale}`);
 
       // 確かめると消えて、一覧に戻る。知らせ（success）
-      page.once("dialog", (dialog) => {
-        messages.push(dialog.message());
-        void dialog.accept();
-      });
       await del.click();
+      messages.push(await answerDeleteConfirm(page, "confirm"));
       await expect(page.getByRole("status").filter({ hasText: t.destroyed })).toBeVisible();
       expect(placeOf(page)).toBe(`/plans?locale=${locale}`);
       await expect(main(page).getByRole("article", { name, exact: true })).toHaveCount(0);
@@ -459,7 +454,7 @@ test.describe("旅程表を削除する", () => {
     await expect(main(page).getByRole("article")).toHaveCount(2);
 
     await openList(page, "ja");
-    page.once("dialog", (dialog) => void dialog.accept());
+    await acceptDeleteConfirmations(page);
     await cardOf(page, name).getByRole("button", { name: `${TEXTS.ja.del} ${name}`, exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.destroyed })).toBeVisible();
 

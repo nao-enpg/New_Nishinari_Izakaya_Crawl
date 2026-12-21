@@ -130,6 +130,8 @@ export const en = {
   },
   plans: {
     untitled: "Untitled",
+    // 削除の確認（画面の中の確認の取り消しのボタン。Issue #85。差分台帳 C-022）
+    confirm_cancel: "Cancel",
     index: {
       create_plan: "Create Itinerary",
       create_plan_login: "Create Itinerary (Google Login)",

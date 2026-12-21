@@ -11,6 +11,7 @@ import { ACTION_NOTICE_TEXTS, actionNotice } from "./helpers/action-notice";
 import { addShopByRequest, createPlan, induceFailure, loginAs, main, waitForActionRoute } from "./helpers/error-notices";
 import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { acceptDeleteConfirmations, answerDeleteConfirm, deleteConfirm } from "./helpers/delete-confirm";
 
 const TEXTS: Record<Locale, { del: string; position: (n: number) => string; removed: string; destroyed: string; itemGone: string; planGone: string; selectPlan: string; add: string; added: string; addFailed: string }> = {
   ja: {
@@ -67,8 +68,8 @@ async function openSixShopPlan(page: Page, locale: Locale, googleSub: string, ba
 // ---- US2: 店を外しても、詳細の同じ場所に留まれる -----------------------------------------------------
 
 test.describe("店を外す（US2）", () => {
-  test.beforeEach(({ page }) => {
-    page.on("dialog", (dialog) => void dialog.accept());
+  test.beforeEach(async ({ page }) => {
+    await acceptDeleteConfirmations(page);
   });
 
   for (const locale of ["ja", "en"] as const) {
@@ -146,6 +147,36 @@ test.describe("店を外す（US2）", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("合成の6店の旅程表");
   });
 
+  test("店の詳細へ移って戻った後も、削除の確認が画面の中に出て、取り消すと残り、確かめると消える。ブラウザの確認は出さない（Issue #85）", async ({ page, baseURL }, testInfo) => {
+    // iPhone の Safari は、画面を移って（history.pushState）戻った後にブラウザの確認を出さず、押しても何も起きなかった。
+    // Chromium ではその不具合は起きないので、ブラウザの確認を使わないこと（dialog の出来事が0回）と、戻った後も画面の中の確認で消せることを確かめる
+    const nativeDialogs: string[] = [];
+    page.on("dialog", (dialog) => {
+      nativeDialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.removeLocatorHandler(deleteConfirm(page));
+    await openSixShopPlan(page, "ja", uniqueGoogleSub(testInfo), baseURL!);
+    // 店の詳細へ（サイトの中の移動）→ 戻る
+    await main(page).getByRole("article", { name: nameOf(SIX[0]!), exact: true }).getByRole("link", { name: `詳細 ${nameOf(SIX[0]!)} ${TEXTS.ja.position(1)}`, exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${SIX[0]}`);
+    await page.goBack();
+    await expect(main(page).getByRole("article")).toHaveCount(6);
+
+    const button = removeButtonOf(page, "ja", nameOf(SIX[1]!), 2);
+    await button.click();
+    expect(await answerDeleteConfirm(page, "cancel")).toBe("削除しますか？");
+    await expect(main(page).getByRole("article")).toHaveCount(6);
+    // 取り消すと、フォーカスは押したボタンに戻る
+    await expect(button).toBeFocused();
+
+    await button.click();
+    expect(await answerDeleteConfirm(page, "confirm")).toBe("削除しますか？");
+    await expect(actionNotice(page).getByRole("status")).toContainText(TEXTS.ja.removed);
+    await expect(main(page).getByRole("article")).toHaveCount(5);
+    expect(nativeDialogs).toEqual([]);
+  });
+
   test("送っている間は、もう一度押しても送らない（二重に送らない）", async ({ page, baseURL }, testInfo) => {
     await openSixShopPlan(page, "ja", uniqueGoogleSub(testInfo), baseURL!);
     let deletes = 0;
@@ -172,7 +203,7 @@ test.describe("店を外す（US2）", () => {
 
 test.describe("旅程表の削除（US3）", () => {
   test("自分の旅程表を削除すると、URL はそのままで、そのカードが消え、帯に知らせ。フォーカスは次のカードの見出し。消えたものをもう一度消すと「すでに無い」", async ({ page, baseURL }, testInfo) => {
-    page.on("dialog", (dialog) => void dialog.accept());
+    await acceptDeleteConfirmations(page);
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await createPlan(page, "ja", "合成の古い旅程表");
     const newer = await createPlan(page, "ja", "合成の新しい旅程表");

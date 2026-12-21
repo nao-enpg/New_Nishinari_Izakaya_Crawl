@@ -7,6 +7,7 @@ import { expect, test, type Locale } from "./fixtures";
 import { openF4State } from "./helpers/f4-screens";
 import { openF5State } from "./helpers/f5-screens";
 import { uniqueGoogleSub } from "./helpers/login";
+import { answerDeleteConfirm } from "./helpers/delete-confirm";
 
 const TEXTS: Record<Locale, { details: string; favorite: string; show: string; edit: string; del: string; up: string; down: string; planDetails: string }> = {
   ja: { details: "詳細", favorite: "お気に入り", show: "見る", edit: "編集", del: "削除", up: "上へ", down: "下へ", planDetails: "詳細" },
@@ -158,8 +159,8 @@ test.describe("旅程表一覧（US2）", () => {
     await expectPlainArticle(card);
 
     // 「削除」: 確かめを取りやめる → 消えず、移らない
-    page.once("dialog", (dialog) => void dialog.dismiss());
     await card.getByRole("button", { name: `${TEXTS.ja.del} ${name}`, exact: true }).click();
+    await answerDeleteConfirm(page, "cancel");
     await expectStays(page, listUrl);
 
     // 名前（見出し。リンクではない）
