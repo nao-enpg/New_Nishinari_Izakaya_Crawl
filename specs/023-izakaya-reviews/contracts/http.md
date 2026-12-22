@@ -2,7 +2,7 @@
 
 **Spec**: [../spec.md](../spec.md) | **Plan**: [../plan.md](../plan.md) | **Data model**: [../data-model.md](../data-model.md)
 
-S-01〜S-04 が A（おすすめ）のときの形で書く。
+S-01〜S-04 がおすすめ（S-03 は A'、ほかは A）のときの形で書く。
 
 ## 0. 共通
 
@@ -53,19 +53,20 @@ S-01〜S-04 が A（おすすめ）のときの形で書く。
 | 429 | `{ ok: false, error: "limited" }` | その日（日本時間）に 10 件書いた（消したものも数える） |
 
 - 応答に `Cache-Control` は付けない（画面の経路の action の既定のまま。値に個人の値は無い）。
-- 画面は 200 を受けたらシートを閉じて帯に「クチコミを投稿しました。」を出し、詳細の loader を1回読み直す（root は読み直さない。`isReviewSubmission`）。422 は欄の下に理由、ほかの失敗はシートの中に帯と同じ見た目で出す（S-04 の A。contracts/screens.md の 5）。
+- 画面は 200 を受けたらシートを閉じ、閉じ終えてから帯に「クチコミを投稿しました。」を出し、詳細の loader を1回読み直す（root は読み直さない。`isReviewSubmission`）。422 は欄の下に理由（`reasons` が `display` だけなら「投稿できませんでした。」）、ほかの失敗はシートの中に帯と同じ見た目で出す（S-04 の A。contracts/screens.md の 5）。送っている途中でシートを閉じていたら、結果はどれも帯に出す。失敗の値のときの知らせのキーは data-model.md の 5 のテーブル。
 
 ### 応答（`inline` なし。JavaScript が無いときのフォーム。S-01 の A）
 
 | いつ | 応答 |
 | --- | --- |
 | 作った・二重送信 | 303 で `/izakayas/<番号>?locale=<言語>`、Cookie の知らせ `notice:izakaya_reviews_create_success`（ヘッダーの下に出す） |
-| 本文が空・長すぎ | 303 で同じ詳細、Cookie の知らせ `alert:izakaya_reviews_body_blank` か `alert:izakaya_reviews_body_too_long`（`FIELD_FLASH_KEYS` に足し、書くフォームの欄の下に出して欄に `autofocus`。F7 の店の追加と同じ形）。**入れた文字は残らない**（Cookie の知らせはキーだけを持つ） |
+| 本文が空・長すぎ（`reasons` に `blank` か `too_long` がある。`display` が重なっていても、こちらを先に出す） | 303 で同じ詳細、Cookie の知らせ `alert:izakaya_reviews_body_blank` か `alert:izakaya_reviews_body_too_long`（`FIELD_FLASH_KEYS` に足し、書くフォームの欄の下に出して欄に `autofocus`。F7 の店の追加と同じ形）。**入れた文字は残らない**（Cookie の知らせはキーだけを持つ） |
 | 上限 | 303 で同じ詳細、`danger:izakaya_reviews_limited` |
-| 形が違う・無い店・載せていない店・食い違い | 303 で 3 の戻り先、`danger:izakaya_reviews_create_failure`（失敗の種類は分けない） |
+| 形が違う（`request_id` の形が違う〈`invalid`〉と、名前の出し方の検証だけが通らない〈`reasons` が `display` だけ〉を含む）・無い店・載せていない店・食い違い | 303 で 3 の戻り先、`danger:izakaya_reviews_create_failure`（失敗の種類は分けない。I5） |
 | 未ログイン | 302 で `/login`（上の 4） |
 
 - 戻った詳細は、移った先なので URL に `#` は付けない（クチコミの節へは移らない。知らせはヘッダーの下）。
+- JavaScript が無いときに本文が大きすぎる（本文全体が `REVIEW_FORM_MAX_BYTES` を超える）と、2 のとおりどの値も無いものとして扱うので、店の番号も無く、居酒屋一覧へ戻って「投稿できませんでした。」になる（U5。200 書記素の本文なら上限に届かないので、ふつうは起きない。JavaScript があるときは送る前に `too_long` で止まる）。
 
 ## 2. `DELETE /izakaya_reviews/:id`（本人が消す。US5。FR-016）
 
@@ -90,19 +91,21 @@ S-01〜S-04 が A（おすすめ）のときの形で書く。
 | 401 | `{ ok: false, error: "unauthenticated" }` | （302 で `/login`） |
 | 404 | `{ ok: false, error: "not_found" }`（他人の・無い・もう消した。区別しない） | 404 を投げる（エラーページ） |
 
-- 画面は 200 を受けたら帯に「クチコミを削除しました。」を出し、節の見出しへフォーカスを移し（research.md R-09）、詳細の loader を1回読み直す。404 は帯に「このクチコミはすでにありません。」。
+- 画面は 200 を受けたら帯に「クチコミを削除しました。」を出し、節の見出しへフォーカスを移し（research.md R-09）、詳細の loader を1回読み直す。404 は帯に「このクチコミはすでにありません。」を出し、詳細の loader を1回読み直す（ほかのタブなどで消したクチコミを画面から外す。React Router は 4xx の後は既定で読み直さないので、詳細の `shouldRevalidate` が `isGoneActionResult` で真を返す。C2。research.md R-04）。
 
 ## 3. 詳細の loader（`GET /izakayas/:id`。US1・US3）
 
 - 今の確かめ（`parseId`・載せている店でなければ 404）と値はそのまま。値に `reviews`（`ReviewListData`）と `viewer`（ログイン中だけ。`{ name, requestId }`）を足す（data-model.md の 4）。
 - D1 の往復は今のまま: 店・タグ・クチコミの件数・クチコミの一覧の4文を1つの `batch()`、ログイン中だけ自分の旅程表の1文を並べて（`Promise.all`）。
-- `shouldRevalidate`: 店の追加（`isAddItemSubmission`）の後は呼び直さない（今のまま）。クチコミの送信（`isReviewSubmission`）の後は呼び直す（既定のまま。送った結果が失敗の値なら root と同じく呼び直さない）。
+- `shouldRevalidate`: 店の追加（`isAddItemSubmission`）の後は呼び直さない（今のまま）。クチコミの送信（`isReviewSubmission`）の後は呼び直す（既定のまま。送った結果が失敗の値〈`isFailedActionResult`〉なら root と同じく呼び直さない）。消す口（方法が `DELETE`）の 404 の値（`isGoneActionResult`）のときは呼び直す（C2）。書く口の 404・409・422・429 は呼び直さない（既定のまま）。
 - root の `shouldRevalidate`: クチコミの送信の後は呼び直さない（`isReviewSubmission` を足す）。
 - 画面のデータの URL（`/izakayas/<番号>.data`）の応答にも、FR-009 の値が無いこと（E2E で確かめる）。
 
 ## 4. 画面からの呼び方
 
 - **書く（JavaScript あり）**: 書くシートのフォーム（`<form method="post" action="/izakaya_reviews?locale=<言語>">`）の `onSubmit` で、送る前に `validateReviewForm` を流し（通らなければ送らずに欄の下に理由、欄へフォーカス）、通れば `preventDefault()` して `FormData` に `inline=1` を足し、`useFetcher` で送る。送っている間は「投稿する」を `aria-disabled` にし、2回目は送らない。送り先の経路は先に読んでおく（`ActionRoutePreload`。`routes/izakaya-reviews`）。
+  - `useFetcher` と書きかけ（本文・名前の出し方・`request_id`）はシートの外の `ReviewSection` が持つ（U2）。送っている途中でシートを閉じても送信は続く。
+  - `request_id` は、本文も名前の出し方も前に送ったときと同じなら同じ値で送り直し、どちらかを変えたら作り直す（U6）。成功したら作り直す（research.md R-05）。
 - **書く（JavaScript なし。S-01 の A）**: 節の下の書くフォームから、ふつうのフォームの送信（同じ送り先、`inline` なし。`request_id` は loader の値）。
 - **消す**: 自分のクチコミの「…」の中の「削除」（`DeleteButton` に操作 `review_destroy`）。画面の中の確認の「削除」で、`fetcher.Form method="delete"`（本文は `inline=1`）を送る。動き出すまで押せない。
 - **旅程表追加**: 今の F15 の口（`POST /izakaya_plans`）のまま。シートの中から `useAddToPlanSubmit` で送る（contracts/screens.md の 3）。

@@ -4,12 +4,12 @@
 
 決まり（憲法 II、`docs/architecture.md` の 14 節）: `$transaction` を使わない（1つの文か `env.DB.batch`）。連鎖削除を使わない（`ON DELETE NO ACTION`）。持ち主の確かめは書く文の条件の中。値はすべて `prepare().bind()` で渡す（`?1` から飛ばさずに番号を振る）。要求の中では Prisma の client を使わず、`env.DB` の文を使う。日時は `toDbDateTime`（`+00:00` 付きの ISO 8601、ミリ秒まで）。`CHECK` の制約は使わない（項目どうしの決まりは書く処理とテストで守る）。
 
-この文書は、S-02・S-03 が A（おすすめ）のときの形で書く。B・C に決まったら、関門1の後に直す。
+この文書は、S-02 が A、S-03 が A'（どちらもおすすめ。S-03 の小さな選択は a）のときの形で書く。ほかの案に決まったら、関門1の後に直す。
 
 ## 1. テーブル（`prisma/schema.prisma` に足す）
 
 ```prisma
-/// 居酒屋のクチコミ（F23。specs/023-izakaya-reviews の data-model.md）。1件1行。消しても行は残す（S-03 の A）
+/// 居酒屋のクチコミ（F23。specs/023-izakaya-reviews の data-model.md）。1件1行。消しても行は残し、本人が消した行は前の日より前のものを定期の処理で消す（S-03 の A'）
 model IzakayaReview {
   id          Int       @id @default(autoincrement())
   /// どの店へのクチコミか
@@ -47,6 +47,7 @@ model IzakayaReview {
   - `(izakaya_id, removed_at, id)`: 詳細の一覧（`WHERE izakaya_id = ? AND removed_at IS NULL ORDER BY id DESC LIMIT 50`）と件数。SQLite は `IS NULL` を索引の等しい条件として使い、番号の順に読める。結合テストで `EXPLAIN QUERY PLAN` がこの索引を使うことを確かめる。
   - `(user_id, day_jst)`: 1日の上限の数え上げ。ユーザーごとの行を探すとき（将来ユーザーを消す処理）にも先頭の列で使える。
   - `(user_id, request_id)` の一意: 二重送信を1行に限る守り（同時に届いた2つ）。
+- 定期の処理の削除（3.6）の `removed_by = 'author' AND day_jst < ?` には索引を足さない（見込みの行の数ではテーブルの全部を読んでも数千行。research.md R-18）。
 - 値どうしの決まり（書く処理とテストで守る）: `display` は `named`・`anonymous` だけ。`display = 'anonymous'` なら `display_name` は NULL。`removed_at` と `removed_by` は2つとも有るか2つとも無い。消した行は `body = ''`・`display_name` は NULL。
 - 入れないもの: メールアドレス・Google の ID・IP・セッション ID・Cookie・緯度経度・ブラウザの情報。
 - 大きさの見込み: 1行 1KB 未満（本文は UTF-8 で多くて約 6KB の値も入るが、ふつうは数百バイト）。1年に数千行までの見込み（D1 Free の 5GB に十分収まる）。
@@ -136,7 +137,7 @@ SELECT 1 AS listed FROM izakayas WHERE id = ?1 AND hidden = 0 AND place_id IS NO
 - 引数: `?1` ログイン中のユーザーの番号、`?2` 店の番号、`?3` `request_id`、`?4` `named` か `anonymous`、`?5` 整えた本文、`?6` 日本時間の日付、`?7` 今の日時、`?8` 1日の上限（`REVIEW_DAILY_LIMIT` = 10。定数から渡す）。2つ目・3つ目の文の番号は、それぞれの文で `?1` から振り直す。
 - 表示名は同じ文の中で `users.name` から写す（要求の値の名前は読まない。FR-015。research.md R-08）。
 - `NOT EXISTS` は、二重送信のときに行を作ろうとしない（作ろうとすると番号の記録が進むことがある）。`ON CONFLICT` は同時に届いた2つの守り（F10 の 3.1 と同じ）。
-- 1日の数は消した行も数える（`removed_at` で絞らない。FR-014、S-03 の A）。店を問わない。
+- 1日の数は消した行も数える（`removed_at` で絞らない。FR-014、S-03 の A'。今日の行は 3.6 の定期の処理で消さない）。店を問わない。
 - 結果の分け方:
 
 | 1つ目 | 2つ目 | 3つ目 | 結果 |
@@ -160,6 +161,7 @@ RETURNING id;
 
 - 1つの文の中に持ち主の条件（`user_id = ?2`。ログイン中のユーザー）を持つ。他人の行・無い番号・消した行は0行で、どれも同じ `not_found`。
 - 店が載せていなくても、自分の行は消せる（お気に入りの解除と同じ。画面からは消せないが、口としては拒まない）。
+- 行はここでは物理的に消さない（その日の1日の数に入れるため）。前の日より前のものは 3.6 の定期の処理が消す。
 
 ### 3.4 運営が消す（手順書。`docs/operations/review-removal.md`。research.md R-12）
 
@@ -171,13 +173,31 @@ SET body = '', display_name = NULL, removed_at = '<今の日時>', removed_by = 
 WHERE id = <番号> AND removed_at IS NULL;
 ```
 
-- `DELETE` は使わない（1日の数が崩れる。S-03 の A）。
+- 手で `DELETE` は使わない（その日の1日の数が崩れる）。S-03 の小さな選択が a（おすすめ）なら、運営が消した行は定期の処理でも消さずに残る（乱用の調べ。期間は決めない）。b なら 3.6 の文が消す。
 
 ### 3.5 書く処理の決まり（`docs/architecture.md` の 14 節に足す）
 
 - 行を変える文（消す）は `updated_at` を今にする。
 - 新しく作る行の持ち主はログイン中のユーザー（`?1`）だけ。
 - 消す文は文の中に持ち主の条件を持つ（先に読んで確かめてから書く形にしない）。
+
+### 3.6 本人が消した行の定期の削除（`cleanupRemovedReviews`。`workers/review-cleanup.ts`。S-03 の A'。research.md R-18）
+
+`workers/app.ts` の `scheduled` が、期限切れのセッションの削除の後に呼ぶ（今の Cron。毎時 23 分 UTC）。`?1` は前の日（日本時間）の日付（`dayJst(now)` の1日前。`YYYY-MM-DD`）。
+
+```sql
+DELETE FROM izakaya_reviews WHERE id IN (
+  SELECT id FROM izakaya_reviews
+  WHERE removed_by = 'author' AND removed_at IS NOT NULL AND day_jst < ?1
+  ORDER BY id
+  LIMIT 1000
+);
+```
+
+- 文は1つ（D1 の問い合わせ1回）。1回に 1,000 行まで（`REVIEW_CLEANUP_LIMIT`。`workers/review-cleanup.ts` の定数）。残りは次の回。
+- 今日と前の日に投稿した行は消さない（その日の1日の数に要る）。消していない行と、運営が消した行（S-03 の小さな選択が a のとき）は消さない。
+- 子のテーブルは無く、参照の壊れは起きない。番号は `AUTOINCREMENT` なので使い直さない。
+- 例外を外に投げない。ログは1回に1行（`{"type":"scheduled","job":"review-cleanup","ok":…,"deleted":…,"ms":…}`）で、番号・本文を出さない。
 
 ## 4. 画面に渡す値（詳細の loader。`app/routes/izakaya.tsx`）
 
@@ -213,7 +233,7 @@ type IzakayaDetailReviewAdditions = {
 };
 ```
 
-- `viewer.name` は見ている本人の名前（`userContext`。FR-009 の例外の範囲）。`viewer.requestId` は loader が `crypto.randomUUID()` で作る（読み直すたびに替わる）。
+- `viewer.name` は見ている本人の名前（`userContext`。FR-009 の例外の範囲）。`viewer.requestId` は loader が `newReviewRequestId()`（6）で作る（読み直すたびに替わる）。
 - 詳細の HTML は、ログイン中は人ごとに変わる（今も `Cache-Control` を付けていない。変えない）。
 
 ## 5. 応答の値（`contracts/http.md`）
@@ -233,7 +253,24 @@ type ReviewFormReason = "blank" | "too_long" | "display";
 ```
 
 - `clientAction`（`runServerAction`）が、通信とサーバーの失敗を `{ ok: false, error: "network" | "server" }` にする（F7 のまま）。
-- `ActionFailure`（`app/lib/action-failure.ts`）に `limited` を足す。`noticeKeyFor` に操作 `review_create`・`review_destroy` を足す（data-model の 6 の文のキー）。
+- `ActionFailure`（`app/lib/action-failure.ts`）に `limited` を足す。
+
+**操作 × 結果 → 知らせ（C1。`app/lib/action-notice.ts`）**: 操作 `review_create`（書く）・`review_destroy`（消す）を足す。キーは research.md の「文言の案」。出す所は、書くシートが開いていればシートの中（`InlineActionNotice`。S-04 の A）、閉じていれば画面の下の帯（送っている途中で閉じたとき。research.md R-02・R-05）。消すはいつも帯。
+
+| 操作 | 結果 | 知らせ（種類:キー） |
+| --- | --- | --- |
+| `review_create` | `{ ok: true }` | `notice:izakaya_reviews_create_success`（`noticeForActionSuccess`。シートを閉じ終えてから帯。A1） |
+| `review_create` | `validation`（`reasons` が `display` だけ） | `danger:izakaya_reviews_create_failure` |
+| `review_create` | `validation`（`reasons` に `blank` か `too_long` がある） | 出さない（欄の下に理由。`display` も重なっていれば、直して送り直したときに上の行になる） |
+| `review_create` | `invalid`・`not_found`・`conflict` | `danger:izakaya_reviews_create_failure`（種類を分けない） |
+| `review_create` | `limited` | `danger:izakaya_reviews_limited` |
+| `review_create`・`review_destroy` | `unauthenticated` | 今の `alert:session_expired`（ログインのボタン付き） |
+| `review_create`・`review_destroy` | `network`・`server` | 今の `danger:action_network_failure`・`danger:action_server_failure` |
+| `review_destroy` | `{ ok: true }` | `success:izakaya_reviews_destroy_success`（`noticeForActionSuccess`） |
+| `review_destroy` | `not_found`（`invalid` も同じ扱い） | `danger:izakaya_reviews_destroy_not_found`（詳細を読み直す。research.md R-04） |
+| `review_destroy` | ほかの種類（届かない） | 出さない |
+
+- 作り: `ACTION_FAILURES` に `limited`、`IN_PAGE` に `review_create`・`review_destroy`（未ログインの 401 でログインのボタン付きの知らせを出すため）、`NOT_FOUND_KEYS` に2つの操作のキー。`noticeKeyFor` は、`review_create` の `validation`・`conflict` を `izakaya_reviews_create_failure`、`limited` を `izakaya_reviews_limited` にする（ほかの操作の `limited` は null）。`reasons` を見て `blank`・`too_long` のときに出さないのは `noticeForActionResult` の役目（`noticeKeyFor` は失敗の種類しか受けないため）。今の操作の結果は変えない。
 
 ## 6. 決まりの値（`app/lib/reviews/rules.ts`）
 
@@ -248,7 +285,9 @@ type ReviewFormReason = "blank" | "too_long" | "display";
 | `REVIEW_LIST_STEP` | 10 | S-02 の A |
 | `REVIEW_LIST_MAX` | 50 | S-02 の A |
 
-- 関数: `normalizeReviewBody(text)`、`validateReviewForm({ body, display })` → `{ ok: true; value: { body; display } } | { ok: false; reasons }`、`reviewAuthorLabel(author, anonymousLabel)`、`formatReviewDate(dayJst, locale)`、`visibleReviewCount(shown, total)`（「もっと見る」の件数）、`isReviewSubmission(formMethod, formAction)`（`POST` で `^/izakaya_reviews(\?|$)`、`DELETE` で `^/izakaya_reviews/[1-9][0-9]{0,8}(\?|$)`）。
+定期の処理の上限 `REVIEW_CLEANUP_LIMIT`（1,000）は `workers/review-cleanup.ts` に置く（3.6。`SESSION_CLEANUP_LIMIT` と同じ置き方）。
+
+- 関数: `normalizeReviewBody(text)`、`validateReviewForm({ body, display })` → `{ ok: true; value: { body; display } } | { ok: false; reasons }`、`reviewAuthorLabel(author, anonymousLabel)`、`formatReviewDate(dayJst, locale)`、`visibleReviewCount(shown, total)`（「もっと見る」の件数）、`isReviewSubmission(formMethod, formAction)`（`POST` で `^/izakaya_reviews(\?|$)`、`DELETE` で `^/izakaya_reviews/[1-9][0-9]{0,8}(\?|$)`）、`newReviewRequestId(cryptoLike = globalThis.crypto)`（`randomUUID` があればそれ、無ければ `getRandomValues` の 16 バイトから版 4 の UUID の形〈小文字〉を作る。research.md R-05。テストで偽の `crypto` を渡せるように引数で受ける）。
 - 番号の読み方は今の `parseId`（`^[1-9][0-9]{0,8}$`）。`request_id` は UUID の形（`^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`。小文字）だけ。
 
 ## 7. クチコミの状態の移り方
@@ -260,7 +299,8 @@ type ReviewFormReason = "blank" | "too_long" | "display";
   ├─ 同じ request_id の行がある ──→ 行を作らない（1回目と同じ 200）
   └─ 作る ──→ 載せている（removed_at が NULL）
                   ├─ 本人が消す ──→ 消した（removed_by = author。本文と名前を空に）
-                  └─ 運営が消す ──→ 消した（removed_by = operator。同上）
+                  │                    └─ 投稿した日が前の日より前になった最初の定期の処理 ──→ 行を物理的に消す（3.6）
+                  └─ 運営が消す ──→ 消した（removed_by = operator。同上。S-03 の小さな選択が a なら残す）
 ```
 
 - 消した行は、一覧・件数・画面のどこにも出ない。戻す操作は作らない。

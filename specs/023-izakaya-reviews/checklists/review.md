@@ -12,7 +12,7 @@
 
 - どの項目も「作ったものが動くか」ではなく、「要件と設計が、迷わず作れて確かめられる書き方になっているか」を問う。
 - 各項目の下の「根拠」は Claude が書いた、見る場所の案内（判定ではない）。
-- 設計の文書は S-01〜S-05 が A（おすすめ）のときの形で書いてある。関門1で B・C を選んだ項目は、その案で読み直して判定する。
+- 設計の文書は S-01〜S-05 がおすすめ（S-03 は A'、ほかは A）のときの形で書いてある。関門1でほかの案を選んだ項目は、その案で読み直して判定する。
 - 印は Nao が付ける（下書きの PR の本文か、チャットの答えを Claude が写す。Claude は自分の判断で付けない）。
 
 ## Legacy Parity（現行との同等性）
@@ -54,7 +54,7 @@
 - [ ] CHK015 ログと Workers Logs に出さないもの（本文・表示名・番号・`request_id`）と、D1 の失敗の扱い（値は `bind` で渡し、エラーの文に入らない）、Gemini（おぢ）に渡さないことが書かれ、確かめ方（口のテストのログの確かめ・staging の Logs）があるか？ [Completeness, Spec §FR-019]
   - 根拠: contracts/http.md の 0、research.md の R-14、quickstart の 3 の 6。
 - [ ] CHK016 消したクチコミの扱い（行を残すか・本文と名前を消すか・誰が消したかの印）が選べる案と推しで書かれ、1日の数え方・運営の手順書・プライバシーポリシーの書き方と結び付いているか？ [Clarity, Spec §FR-014・FR-016・FR-017・Key Entities]
-  - 根拠: research.md の S-03・R-11 の (4)・R-12、data-model.md の 3.3・3.4・7。
+  - 根拠: research.md の S-03・R-11 の (4)・R-12・R-18、data-model.md の 3.3・3.4・3.6・7。
 - [ ] CHK017 新しいテーブルが足すだけのマイグレーション（作り直しが無い）で、参照が NO ACTION、`$transaction` と連鎖削除を使わず、入れない列（メール・Google の ID・IP・セッション・緯度経度）が書かれているか？ [Completeness, Spec §Assumptions]
   - 根拠: data-model.md の 1・2、plan の Constitution Check の II。
 
