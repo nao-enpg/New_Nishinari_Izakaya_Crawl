@@ -23,6 +23,7 @@ import { actionNotice } from "./helpers/action-notice";
 import { openF3State, type F3State } from "./helpers/f3-screens";
 import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
+import { openPlanCardMenu } from "./helpers/plan-card";
 import { openF8State, type F8State } from "./helpers/f8-screens";
 import { loginPageButton, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
@@ -98,9 +99,11 @@ function defineF4Tests(colorScheme: ColorScheme, locale: Locale): void {
   }
 }
 
-const F5_SCREENS: readonly { name: string; state: F5State }[] = [
+const F5_SCREENS: readonly { name: string; state: F5State; openMenus?: boolean }[] = [
   { name: "旅程表一覧（未ログイン）", state: "plans-list" },
-  { name: "旅程表一覧（ログイン中。編集・削除つきのカード）", state: "plans-list-logged-in" },
+  // F22: 「編集」「削除」は「…」の中。閉じたままでは axe が見ないので、持ち主のカードの「…」を開いた形も確かめる
+  { name: "旅程表一覧（ログイン中。「…」を閉じたカード）", state: "plans-list-logged-in" },
+  { name: "旅程表一覧（ログイン中。「…」を開いて編集・削除）", state: "plans-list-logged-in", openMenus: true },
   { name: "作成（初め）", state: "plan-new" },
   { name: "作成（失敗の知らせ）", state: "plan-new-invalid" },
   { name: "編集", state: "plan-edit" },
@@ -115,6 +118,11 @@ function defineF5Tests(colorScheme: ColorScheme, locale: Locale): void {
   for (const target of F5_SCREENS) {
     test(`F5 ${target.name}: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
       await openF5State(page, target.state, { locale, colorScheme, googleSub: uniqueGoogleSub(testInfo) });
+      if (target.openMenus) {
+        const owned = page.getByRole("main").getByRole("article").filter({ has: page.locator("summary") });
+        expect(await owned.count()).toBeGreaterThan(0);
+        for (const card of await owned.all()) await openPlanCardMenu(card);
+      }
       await expectNoContrastViolations(page);
     });
   }

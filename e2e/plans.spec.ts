@@ -13,8 +13,11 @@ import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/s
 import { expect, open, test, type Locale } from "./fixtures";
 import { openF5State } from "./helpers/f5-screens";
 import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, mainNav, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 type Texts = {
+  /** `plans.show.position` の `{n}` を埋めたもの（F22。店名のリンクの説明） */
+  position: (n: number) => string;
   login: string;
   mypage: string;
   create: string;
@@ -46,6 +49,7 @@ type Texts = {
 
 const TEXTS: Record<Locale, Texts> = {
   ja: {
+    position: (n) => `${n} 番目`,
     login: "Googleログイン",
     mypage: "マイページ",
     create: "旅程表を作成",
@@ -73,6 +77,7 @@ const TEXTS: Record<Locale, Texts> = {
     photoAlt: "居酒屋の写真",
   },
   en: {
+    position: (n) => `No. ${n}`,
     login: "Google Login",
     mypage: "My Page",
     create: "Create Itinerary",
@@ -221,7 +226,7 @@ async function textsOf(locator: Locator): Promise<string[]> {
 
 test.describe("旅程表一覧（未ログイン）", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 公開中の旅程表だけが、作った日時の新しい順にカードで出る。見出しはリンクにせず、「${TEXTS[locale].show}」だけ（編集・削除は無い）`, async ({ page }) => {
+    test(`${locale}: 公開中の旅程表だけが、作った日時の新しい順にカードで出る。見出しの旅程表名が詳細へのリンク（F22。「見る」は無い）で、編集・削除・「…」は無い`, async ({ page }) => {
       const t = TEXTS[locale];
       await openList(page, locale);
 
@@ -235,13 +240,13 @@ test.describe("旅程表一覧（未ログイン）", () => {
 
       for (const id of PUBLIC_PLAN_IDS) {
         const card = cardOf(page, planOf(id).name!);
-        // 見出しは旅程表名でリンクにしない
+        // 見出しは旅程表名で、詳細へのリンク（F22。「見る」は外した）
         await expect(card.getByRole("heading", { level: 2 })).toHaveText(planOf(id).name!);
-        await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveCount(0);
-        // 操作は「見る」だけ（読み上げの名前は「見る + 見出し」）
-        const view = card.getByRole("link", { name: `${t.show} ${planOf(id).name}`, exact: true });
+        const view = card.getByRole("heading", { level: 2 }).getByRole("link", { name: planOf(id).name!, exact: true });
         await expect(view).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+        await expect(card.getByRole("link", { name: new RegExp(`^${t.show} `) })).toHaveCount(0);
         await expect(card.getByRole("link")).toHaveCount(1);
+        await expect(card.locator("summary")).toHaveCount(0);
         await expect(card.getByRole("button")).toHaveCount(0);
         await expect(card.getByRole("link", { name: t.edit })).toHaveCount(0);
         await expect(card.getByRole("button", { name: t.del })).toHaveCount(0);
@@ -400,8 +405,9 @@ test.describe("旅程表を作る", () => {
     expect(names.filter((name) => [first, second, ...publicNames].includes(name))).toEqual([second, first, ...publicNames]);
     // 非公開でも自分の旅程表は出る。他人の非公開は出ない
     expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
-    await expect(cardOf(page, first).getByRole("link", { name: `${TEXTS.ja.show} ${first}`, exact: true })).toBeVisible();
-    // 自分のカードには「編集」「削除」がある（操作は e2e/plan-edit.spec.ts〈US4〉で確かめる）
+    await expect(cardOf(page, first).getByRole("heading", { level: 2 }).getByRole("link", { name: first, exact: true })).toBeVisible();
+    // 自分のカードには「…」の中に「編集」「削除」がある（F22。操作は e2e/plan-edit.spec.ts〈US4〉で確かめる）
+    await openPlanCardMenu(cardOf(page, first));
     await expect(cardOf(page, first).getByRole("link", { name: TEXTS.ja.edit })).toHaveCount(1);
     await expect(cardOf(page, first).getByRole("button", { name: TEXTS.ja.del })).toHaveCount(1);
     // 店が無い旅程表は、写真の場所が代替の画像
@@ -557,7 +563,7 @@ test.describe("旅程表を作る", () => {
 
 test.describe("旅程表の詳細", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 公開中の旅程表は、見出し（h1）・説明・店のカードの並び（店名は店の詳細へのリンク・「${TEXTS[locale].details}」）が出る。未ログインでも開ける`, async ({ page }) => {
+    test(`${locale}: 公開中の旅程表は、見出し（h1）・説明・店のカードの並び（店名は店の詳細へのリンク。F22 で「${TEXTS[locale].details}」は外した）が出る。未ログインでも開ける`, async ({ page }) => {
       const t = TEXTS[locale];
       const plan = planOf(1);
       await open(page, `/plans/1`, { locale });
@@ -580,15 +586,12 @@ test.describe("旅程表の詳細", () => {
         else await expect(link).not.toHaveAttribute("lang", /.*/);
         // F17（C-035）: 店のカードに写真の部品も代替の画像も無い
         await expect(card.getByTestId("place-photo")).toHaveCount(0);
-        // 「詳細」は店の詳細へのリンク。読み上げの名前は「詳細 + 店名 + 位置」
-        const details = card.getByRole("link", { name: new RegExp(`^${t.details} `) });
-        await expect(details).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
-        await expect(details).toHaveAccessibleName(new RegExp(`^${t.details} ${nameOf(item.izakayaId)} `));
+        // F22: 「詳細」のボタンは無い。店名のリンクに位置の文字（「n 番目」）を添える（aria-describedby）
+        await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toHaveCount(0);
+        await expect(card.getByRole("link")).toHaveCount(1);
+        await expect(link).toHaveAccessibleDescription(t.position(index + 1));
         await expect(card.getByText(t.unavailable)).toHaveCount(0);
       }
-      // 同じ店でも、位置の文字が違うので読み上げの名前は重ならない
-      const names = await Promise.all(items.map((_, index) => cards(page).nth(index).getByRole("link", { name: new RegExp(`^${t.details} `) }).getAttribute("aria-labelledby")));
-      expect(new Set(names).size).toBe(items.length);
       // 持ち主の操作は出さない（未ログイン）
       await expect(main(page).getByRole("button")).toHaveCount(0);
     });
@@ -618,7 +621,7 @@ test.describe("旅程表の詳細", () => {
       await expect(card).toBeVisible();
       const heading = card.getByRole("heading", { level: 2 });
       await expect(heading.locator("em, i")).toHaveCSS("font-style", "italic");
-      await expect(card.getByRole("link", { name: `${TEXTS[locale].show} ${TEXTS[locale].untitled}`, exact: true })).toHaveAttribute(
+      await expect(heading.getByRole("link", { name: TEXTS[locale].untitled, exact: true })).toHaveAttribute(
         "href",
         `/plans/${UNTITLED_PLAN}?locale=${locale}`,
       );
@@ -626,7 +629,7 @@ test.describe("旅程表の詳細", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 載せていない店（非表示・place_id なし）が入った旅程表は、店名がリンクでなく、「${TEXTS[locale].unavailable}」の印が出て、「${TEXTS[locale].details}」が無い。写真の場所も代替の画像も無い（持ち主。F17）`, async ({ page }) => {
+    test(`${locale}: 載せていない店（非表示・place_id なし）が入った旅程表は、店名がリンクでなく、「${TEXTS[locale].unavailable}」の印が出て。写真の場所も代替の画像も無い（持ち主。F17）`, async ({ page }) => {
       const t = TEXTS[locale];
       await loginAsLegacy(page, locale);
       await open(page, `/plans/${UNLISTED_PLAN}`, { locale });
@@ -655,7 +658,7 @@ test.describe("旅程表の詳細", () => {
         } else {
           await expect(card.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/izakayas/${item.izakayaId}?locale=${locale}`);
           await expect(card.getByText(t.unavailable)).toHaveCount(0);
-          await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toBeVisible();
+          await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toHaveCount(0);
           await expect(card.getByTestId("place-photo")).toHaveCount(0);
         }
       }

@@ -15,6 +15,7 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { LEGACY_GOOGLE_SUB, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations, answerDeleteConfirm } from "./helpers/delete-confirm";
+import { openPlanCardMenu, planCardMenu } from "./helpers/plan-card";
 
 type Texts = {
   login: string;
@@ -198,6 +199,8 @@ test.describe("旅程表を編集する", () => {
       const id = await createPlan(page, locale, { name: before, description: "合成の編集前の説明" });
 
       await openList(page, locale);
+      // 「編集」は「…」の中（F22）
+      await openPlanCardMenu(cardOf(page, before));
       const edit = cardOf(page, before).getByRole("link", { name: `${t.edit} ${before}`, exact: true });
       await expect(edit).toHaveAttribute("href", `/plans/${id}/edit?locale=${locale}`);
       await edit.click();
@@ -353,12 +356,14 @@ test.describe("旅程表一覧の持ち主の操作", () => {
       const id = await createPlan(page, locale, { name: own, isPublic: true });
       await openList(page, locale);
 
-      // 自分のカード: 「見る」「編集」「削除」。読み上げの名前は「ボタンの文字 + 見出し」
+      // 自分のカード: 名前のリンクと「…」の中の「編集」「削除」（F22）。読み上げの名前は「ボタンの文字 + 見出し」
       const mine = cardOf(page, own);
-      await expect(mine.getByRole("link", { name: `${t.show} ${own}`, exact: true })).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+      await expect(mine.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+      await expect(planCardMenu(mine)).toBeVisible();
+      await openPlanCardMenu(mine);
       await expect(mine.getByRole("link", { name: `${t.edit} ${own}`, exact: true })).toHaveAttribute("href", `/plans/${id}/edit?locale=${locale}`);
       await expect(mine.getByRole("button", { name: `${t.del} ${own}`, exact: true })).toBeEnabled();
-      // 他人の公開中のカード（合成のユーザー1・2の旅程表）には、見る以外の操作が無い
+      // 他人の公開中のカード（合成のユーザー1・2の旅程表）には、名前のリンクのほかの操作（「…」も）が無い
       for (const planId of [LEGACY_PUBLIC_PLAN, OTHER_PUBLIC_PLAN]) {
         const other = cardOf(page, planOf(planId).name!);
         await expect(other).toBeVisible();
@@ -366,9 +371,10 @@ test.describe("旅程表一覧の持ち主の操作", () => {
         await expect(other.getByRole("button")).toHaveCount(0);
         await expect(other.getByRole("link", { name: t.edit })).toHaveCount(0);
         await expect(other.getByRole("button", { name: t.del })).toHaveCount(0);
+        await expect(planCardMenu(other)).toHaveCount(0);
       }
 
-      // 未ログイン（別の context）では、公開中の自分のカードも「見る」だけ
+      // 未ログイン（別の context）では、公開中の自分のカードも名前のリンクだけ（「…」も無い）
       const context = await newContextWith(browser, baseURL!, [], true);
       try {
         const anonymous = await context.newPage();
@@ -377,6 +383,7 @@ test.describe("旅程表一覧の持ち主の操作", () => {
         await expect(card).toBeVisible();
         await expect(card.getByRole("link")).toHaveCount(1);
         await expect(card.getByRole("button")).toHaveCount(0);
+        await expect(planCardMenu(card)).toHaveCount(0);
       } finally {
         await context.close();
       }
@@ -388,16 +395,19 @@ test.describe("旅程表一覧の持ち主の操作", () => {
     await openList(page, "ja");
     for (const planId of [LEGACY_PUBLIC_PLAN, 1]) {
       const card = cardOf(page, planOf(planId).name!);
+      await openPlanCardMenu(card);
       await expect(card.getByRole("link", { name: new RegExp(`^${TEXTS.ja.edit} `) })).toHaveCount(1);
       await expect(card.getByRole("button", { name: new RegExp(`^${TEXTS.ja.del} `) })).toHaveCount(1);
     }
     // 名前の無い旅程表（自分の非公開）も「編集」「削除」がある。読み上げの名前は「名前なし」を含む
     const untitled = cardOf(page, "名前なし");
+    await openPlanCardMenu(untitled);
     await expect(untitled.getByRole("link", { name: "編集 名前なし", exact: true })).toHaveAttribute("href", `/plans/${UNTITLED_PLAN}/edit?locale=ja`);
     await expect(untitled.getByRole("button", { name: "削除 名前なし", exact: true })).toBeEnabled();
     const other = cardOf(page, planOf(OTHER_PUBLIC_PLAN).name!);
     await expect(other.getByRole("link", { name: new RegExp(`^${TEXTS.ja.edit} `) })).toHaveCount(0);
     await expect(other.getByRole("button")).toHaveCount(0);
+    await expect(planCardMenu(other)).toHaveCount(0);
   });
 });
 
@@ -414,6 +424,7 @@ test.describe("旅程表を削除する", () => {
 
       await openList(page, locale);
       const card = cardOf(page, name);
+      await openPlanCardMenu(card);
       const del = card.getByRole("button", { name: `${t.del} ${name}`, exact: true });
 
       // 取り消すと、何も送らずに消えない
@@ -455,6 +466,7 @@ test.describe("旅程表を削除する", () => {
 
     await openList(page, "ja");
     await acceptDeleteConfirmations(page);
+    await openPlanCardMenu(cardOf(page, name));
     await cardOf(page, name).getByRole("button", { name: `${TEXTS.ja.del} ${name}`, exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: TEXTS.ja.destroyed })).toBeVisible();
 
@@ -475,6 +487,8 @@ test.describe("旅程表を削除する", () => {
     try {
       const plain = await context.newPage();
       await plain.goto("/plans?locale=ja");
+      // 「…」は JavaScript が無くても開ける（<details>。F22 の S-03 の A）
+      await openPlanCardMenu(cardOf(plain, name));
       const del = cardOf(plain, name).getByRole("button", { name: `${TEXTS.ja.del} ${name}`, exact: true });
       await expect(del).toBeVisible();
       await expect(del).toBeDisabled();

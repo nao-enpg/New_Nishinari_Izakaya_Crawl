@@ -36,6 +36,8 @@ export const en = {
     logout: "Logout",
     locale_ja: "JP",
     locale_en: "EN",
+    // 言語の切り替えの枠の読み上げの名前（F22。specs/022-header-buttons の research.md の文言の案）
+    locale_label: "Language",
   },
   nav: {
     label: "Main",
@@ -113,7 +115,6 @@ export const en = {
       search: "Search",
       select_plan: "Select Itinerary",
       add_izakaya: "Add",
-      details: "Details",
       show_more: "Show next 10",
       show_remaining: "Show remaining {n}",
       shown_count: "Showing {shown} of {total}",
@@ -136,7 +137,7 @@ export const en = {
     index: {
       create_plan: "Create Itinerary",
       create_plan_login: "Create Itinerary (Google Login)",
-      show: "View",
+      actions: "Actions for {name}",
       edit: "Edit",
       delete: "Delete",
       confirm_delete: "Are you sure you want to delete?",
@@ -154,7 +155,6 @@ export const en = {
       description_hint: "Up to 500 characters.",
     },
     show: {
-      show: "Details",
       add_izakaya: "Add Izakaya",
       public: "Public Status",
       public_true: "Public",

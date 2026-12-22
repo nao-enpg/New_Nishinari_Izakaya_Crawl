@@ -40,7 +40,7 @@ export type IzakayaListToolbarProps = {
   onToggleMap: () => void;
 };
 
-/** 丸いボタンの形（モックの案A）。選んだ・開いているときはシアンの枠と弱い光 */
+/** 丸いボタンの形（モックの案A）。選んだ・開いているときはシアンの枠と弱い光。地は副のボタンと同じ暗い塗り（F22 の S-04 の A） */
 const chip = "rounded-full";
 const chipActive = "border-primary text-primary-strong shadow-(--glow-soft)";
 
@@ -90,7 +90,7 @@ export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating,
         <details data-testid="tag-search" className="group open:basis-full">
           <summary
             className={cn(
-              "inline-flex h-11 cursor-pointer list-none items-center gap-1.5 border border-input bg-transparent px-4 text-sm font-medium select-none hover:bg-muted [&::-webkit-details-marker]:hidden",
+              "inline-flex h-11 cursor-pointer list-none items-center gap-1.5 border border-transparent bg-button-surface px-4 text-sm select-none hover:bg-[color-mix(in_oklch,var(--button-surface),var(--foreground)_6%)] [&::-webkit-details-marker]:hidden",
               chip,
               selectedCount > 0 && chipActive,
             )}

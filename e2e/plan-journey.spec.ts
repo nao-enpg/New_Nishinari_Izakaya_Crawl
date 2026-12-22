@@ -11,6 +11,7 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { LISTED_IDS_SEEDED, searchWithoutRandom, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 type Texts = {
   login: string;
@@ -183,6 +184,8 @@ for (const locale of LOCALES) {
     await main(page).getByRole("link", { name: t.topPlan, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));
     await waitForHydration(page);
+    // 「編集」は「…」の中（F22）
+    await openPlanCardMenu(main(page).getByRole("article", { name: planName, exact: true }));
     await main(page).getByRole("article", { name: planName, exact: true }).getByRole("link", { name: `${t.edit} ${planName}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*/edit\\?locale=${locale}$`));
     await waitForHydration(page);

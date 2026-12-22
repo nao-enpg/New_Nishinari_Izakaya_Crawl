@@ -5,6 +5,7 @@ import { Link, UNSAFE_DataRouterDataContext, useLocation, type LinkProps } from 
 
 import { useLocale, useT, withLocale } from "~/i18n";
 import { searchToWriteSeed } from "~/lib/izakaya-search";
+import { cn } from "~/lib/utils";
 
 type LocaleLinkProps = Omit<LinkProps, "to"> & {
   /** サイト内のパス（クエリと # を含めてよい）。?locale= はこの部品が付ける */
@@ -54,24 +55,48 @@ function useListSeed(): number | null {
  * # はサーバーに届かないので、サーバーで描いたリンクには付かない。ブラウザで動き出した後に付ける
  * （最初の描画から付けると、サーバーの描画と食い違い、React は属性を直さない）。JavaScript が無いときは # が消える
  */
-export function LocaleSwitcher({ className, linkClassName }: { className?: string; linkClassName?: string }) {
+/**
+ * 言語の切り替え（specs/022-header-buttons の FR-003、research.md R-02）。
+ * 1つの丸い枠（role="group"、名前は header.locale_label）に「JP」「EN」を並べ、今の言語の側を塗って aria-current="true" で示す。
+ * 押せる高さは 44px（枠の高さ h-11。中のリンクは高さいっぱい）。移動先の作り（言語の指定を保つ・地図を読み込んだ後の読み直し・一覧の種）は F1・F13 のまま
+ */
+export function LocaleSwitcher({ className }: { className?: string }) {
   const { pathname, search, hash } = useLocation();
   const t = useT();
+  const locale = useLocale();
   const hydrated = useHydrated();
   // 居酒屋一覧では、URL に種がまだ無くても（JavaScript が無いとき・書き込みの前）、loader の種を付ける（F13 の research.md R-04）
   const listSeed = useListSeed();
   const seededSearch = listSeed === null ? search : (searchToWriteSeed(search, listSeed) ?? search);
   const current = pathname + seededSearch + (hydrated ? hash : "");
-  const jaHref = withLocale(current, "ja");
-  const enHref = withLocale(current, "en");
+  const items = [
+    { lang: "ja", label: t.header.locale_ja, href: withLocale(current, "ja") },
+    { lang: "en", label: t.header.locale_en, href: withLocale(current, "en") },
+  ] as const;
   return (
-    <span className={className}>
-      <Link to={jaHref} hrefLang="ja" className={linkClassName} onClick={(event) => reloadDocumentIfMapsLoaded(event, jaHref)}>
-        {t.header.locale_ja}
-      </Link>
-      <Link to={enHref} hrefLang="en" className={linkClassName} onClick={(event) => reloadDocumentIfMapsLoaded(event, enHref)}>
-        {t.header.locale_en}
-      </Link>
+    <span
+      role="group"
+      aria-label={t.header.locale_label}
+      className={cn("flex h-11 shrink-0 items-stretch gap-0.5 rounded-full border bg-card p-1 text-[13px]", className)}
+    >
+      {items.map((item) => {
+        const selected = item.lang === locale;
+        return (
+          <Link
+            key={item.lang}
+            to={item.href}
+            hrefLang={item.lang}
+            aria-current={selected ? "true" : undefined}
+            className={cn(
+              "flex min-w-11 items-center justify-center rounded-full px-2.5 underline-offset-4",
+              selected ? "bg-secondary text-primary-strong" : "text-muted-foreground hover:text-foreground hover:underline",
+            )}
+            onClick={(event) => reloadDocumentIfMapsLoaded(event, item.href)}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
     </span>
   );
 }

@@ -97,7 +97,7 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
         size="icon-lg"
         aria-pressed={pressed}
         aria-disabled={sending ? "true" : undefined}
-        className="size-10 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-accent-neon text-accent-neon")} />
         <span className="sr-only">{t.izakayas.favorite}</span>

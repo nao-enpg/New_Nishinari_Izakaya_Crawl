@@ -12,6 +12,7 @@ import { addShopByRequest, createPlan, induceFailure, loginAs, main, waitForActi
 import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations, answerDeleteConfirm, deleteConfirm } from "./helpers/delete-confirm";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 const TEXTS: Record<Locale, { del: string; position: (n: number) => string; removed: string; destroyed: string; itemGone: string; planGone: string; selectPlan: string; add: string; added: string; addFailed: string }> = {
   ja: {
@@ -158,7 +159,7 @@ test.describe("店を外す（US2）", () => {
     await page.removeLocatorHandler(deleteConfirm(page));
     await openSixShopPlan(page, "ja", uniqueGoogleSub(testInfo), baseURL!);
     // 店の詳細へ（サイトの中の移動）→ 戻る
-    await main(page).getByRole("article", { name: nameOf(SIX[0]!), exact: true }).getByRole("link", { name: `詳細 ${nameOf(SIX[0]!)} ${TEXTS.ja.position(1)}`, exact: true }).click();
+    await main(page).getByRole("article", { name: nameOf(SIX[0]!), exact: true }).getByRole("heading", { level: 2 }).getByRole("link").click();
     await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${SIX[0]}`);
     await page.goBack();
     await expect(main(page).getByRole("article")).toHaveCount(6);
@@ -213,6 +214,8 @@ test.describe("旅程表の削除（US3）", () => {
     const url = page.url();
 
     const card = main(page).getByRole("article", { name: "合成の新しい旅程表", exact: true });
+    // 「削除」は「…」の中（F22）
+    await openPlanCardMenu(card);
     await card.getByRole("button", { name: `${TEXTS.ja.del} 合成の新しい旅程表`, exact: true }).focus();
     await page.keyboard.press("Enter");
     await expect(actionNotice(page).getByRole("status")).toContainText(TEXTS.ja.destroyed);
@@ -226,6 +229,7 @@ test.describe("旅程表の削除（US3）", () => {
     const olderForm = older.locator("form");
     const olderAction = (await olderForm.getAttribute("action"))!;
     expect((await page.request.delete(olderAction, { headers: { Origin: baseURL! }, maxRedirects: 0 })).status()).toBe(303);
+    await openPlanCardMenu(older);
     await older.getByRole("button", { name: `${TEXTS.ja.del} 合成の古い旅程表`, exact: true }).click();
     await expect(actionNotice(page).getByRole("alert")).toContainText(TEXTS.ja.planGone);
     await expect(older).toHaveCount(0);

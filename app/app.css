@@ -16,6 +16,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-input-surface: var(--input-surface);
+  --color-button-surface: var(--button-surface);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -86,6 +87,8 @@
   --accent-neon: #f07ab4;
   /* タグ・副のボタンの地と文字 */
   --secondary: #1a2142;
+  /* 副と削除のボタンの暗い塗り（F22。--secondary に --foreground を 8% 混ぜた色。タグの地より明るく、ボタンとタグを見分ける。docs/design.md の 1・5） */
+  --button-surface: #2b3251;
   --secondary-foreground: #d6dcef;
   --muted: #11162e;
   /* shadcn の --accent（メニューなどで指した項目の地）。桃の --accent-neon とは別 */

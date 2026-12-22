@@ -120,7 +120,7 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
         <LoginStartButton returnTo={withLocale("/plans/new", locale)}>{t.plans.index.create_plan_login}</LoginStartButton>
       )}
       {plans.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => (
             <PlanCard key={plan.id} id={plan.id} name={plan.name} coverPlaceId={plan.coverPlaceId} maps={maps} ownerActions={plan.mine} />
           ))}

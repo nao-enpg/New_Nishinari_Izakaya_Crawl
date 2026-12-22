@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -107,6 +107,10 @@
 // スマホ（390×844、DPR 2）× 日本語と英語: トップのカード（iPhone の UA）、iPhone の手順のシート、Android の手順のシート、マイページのカード（日本語）。
 // 本物の beforeinstallprompt は止める（e2e/pwa-install.spec.ts と同じ）。画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f21
+// F22（ヘッダーとボタン。specs/022-header-buttons の research.md S-05、tasks.md T016）の撮影は、テストの名前に `@f22` を付けて分けてある。暗い配色だけ・日本語だけ。
+// スマホ（390×844、DPR 2）の5枚: トップ、居酒屋一覧、旅程表一覧（持ち主。「…」を開いた）、旅程表の詳細（持ち主）、マイページ（ページ全体）。パソコン（1280×800）の1枚: 居酒屋一覧。
+// 画像はリポジトリに入れない（撮影の CI の artifact）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f22
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -125,6 +129,7 @@ import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9
 import { loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -947,3 +952,60 @@ for (const os of ["ios", "android"] as const) {
     }
   });
 }
+
+// ---- F22（@f22）----
+
+test.describe("phone f22 header and buttons", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const [name, state] of [
+    ["header-top-sp-ja.jpg", "top"],
+    ["header-izakayas-sp-ja.jpg", "izakayas"],
+  ] as const) {
+    test(`${name} @f22`, async ({ page }) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF9State(page, state, "ja");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
+    });
+  }
+
+  test("header-plans-menu-sp-ja.jpg @f22", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF5State(page, "plans-list-logged-in", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    const owned = page.getByRole("main").getByRole("article").filter({ has: page.locator("summary") }).first();
+    await openPlanCardMenu(owned);
+    await owned.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "header-plans-menu-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("header-plan-show-owner-sp-ja.jpg @f22", async ({ page }, testInfo) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF5State(page, "plan-show-owner", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "header-plan-show-owner-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("header-profile-sp-ja.jpg @f22", async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF9State(page, "profile", "ja");
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "header-profile-sp-ja.jpg"), type: "jpeg", quality: 70, fullPage: true });
+  });
+});
+
+test.describe("desktop f22 header and buttons", () => {
+  test.use({ viewport: DEVICES.desktop.viewport, deviceScaleFactor: DEVICES.desktop.deviceScaleFactor });
+
+  test("header-izakayas-pc-ja.jpg @f22", async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await openF9State(page, "izakayas", "ja");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "header-izakayas-pc-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
