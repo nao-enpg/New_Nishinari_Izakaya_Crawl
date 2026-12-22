@@ -49,6 +49,8 @@ export const ja = {
   login: {
     heading: "ログイン",
     description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
+    // 説明の下の、規約とプライバシーポリシーへの同意の一文（Issue #23。差分台帳 A-007。リンクは画面の一番下の LegalLinks）
+    consent: "ログインすると、下の利用規約とプライバシーポリシーに同意したものとします。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
   // /login の画面の紹介のスライド（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3・4、tasks.md T028）。

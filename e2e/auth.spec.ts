@@ -537,15 +537,17 @@ test.describe("ログアウト", () => {
 
 // ---- ログインの画面と旧 URL（US3。T056。contracts/http.md「経路の一覧」、contracts/screens.md「ログインの画面」、research.md R-11・R-12） ----
 
-const LOGIN_PAGE: Record<Locale, { heading: string; description: string; noscript: string }> = {
+const LOGIN_PAGE: Record<Locale, { heading: string; description: string; consent: string; noscript: string }> = {
   ja: {
     heading: "ログイン",
     description: "Googleアカウントでログインします。旧サイトでGoogleログインを使っていた方は、そのまま引き継げます。",
+    consent: "ログインすると、下の利用規約とプライバシーポリシーに同意したものとします。",
     noscript: "ログインにはJavaScriptが必要です。JavaScriptを有効にして、ページを読み込み直してください。",
   },
   en: {
     heading: "Log in",
     description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
+    consent: "By logging in, you agree to the Terms of Use and Privacy Policy below.",
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
 };
@@ -585,10 +587,12 @@ test.describe("旧 URL /oauth/google", () => {
 
 test.describe("/login の画面", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 見出し・説明・ボタンが出る`, async ({ page }) => {
+    test(`${locale}: 見出し・説明・同意の一文・ボタンが出る`, async ({ page }) => {
       await open(page, "/login", { locale });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(LOGIN_PAGE[locale].heading);
       await expect(page.getByRole("main").getByText(LOGIN_PAGE[locale].description)).toBeVisible();
+      // 説明の下の同意の一文（Issue #23。A-007）
+      await expect(page.getByRole("main").getByText(LOGIN_PAGE[locale].consent)).toBeVisible();
       await waitForHydration(page);
       await expect(pageButton(page, locale)).toBeEnabled();
       // Google のロゴは飾り（alt が空）で、ボタンの名前は「Googleログイン」だけ（D-028。F9 からロゴが出るのは /login のボタンだけ）

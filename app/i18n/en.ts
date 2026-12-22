@@ -47,6 +47,7 @@ export const en = {
   login: {
     heading: "Log in",
     description: "Log in with your Google account. If you logged in with Google on the previous site, your account carries over.",
+    consent: "By logging in, you agree to the Terms of Use and Privacy Policy below.",
     noscript: "JavaScript is required to log in. Please enable JavaScript and reload the page.",
   },
   login_intro: {
