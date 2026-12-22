@@ -11,7 +11,13 @@
 //   （useCardLink。「編集」「削除」では移らない）。指したときは指の形のカーソルと枠の線のシアン
 // - Issue #92（差分台帳 C-039。2026-12-21 Nao「旅程表一覧も同じに」）: 写真の場所は CardPhoto。部品の上の透明の覆いを押しても旅程表の詳細へ移る
 //   （上の C-003・F9 の「部品の上に何も重ねない」を改めた。覆いは色を付けず帰属は見えたまま）
-import { useId } from "react";
+// - F22（specs/022-header-buttons の FR-007・FR-009・FR-010、research.md R-04・R-05・S-03 の A。差分台帳 C-042）: 「見る」を外し、見出しの旅程表名を詳細へのリンクにする
+//   （カードを押したときの移動の元はこのリンク）。持ち主の「編集」「削除」は、名前の右上の「…」（<details> の <summary>）の中に入れる。
+//   <summary> だけをカードの右上に absolute で置き、<details> は見出しのすぐ後にふつうに並べる（閉じていると高さ 0、開くと見出しと写真の部品の間に行が入り、写真は下へずれる。
+//   中身を浮かせないので写真の部品に重ならない。憲法 IV）。React の open は付けない（JavaScript が無くても開閉でき、状態を持ち越さない）。
+//   カードを押したときの移動は、card-link.ts が <details>・<summary> の中の押しを除くので移らない。JavaScript があるときは Esc で閉じて「…」にフォーカスを戻す
+import { Ellipsis } from "lucide-react";
+import { useId, type KeyboardEvent } from "react";
 
 import { useCardLink } from "~/components/card-link";
 import { CardPhoto } from "~/components/card-photo";
@@ -21,12 +27,14 @@ import { PlacePhoto } from "~/components/place-photo";
 import { PlanName } from "~/components/plan-name";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
+import { fillMessage } from "~/i18n/fill";
+import { planDisplayName } from "~/lib/plans/rules";
 
 export type PlanCardProps = {
   id: number;
-  /** NULL・空のものは「名前なし」で出す */
+  /** 旅程表名（NULL なら「名前なし」） */
   name: string | null;
-  /** カードの写真の店の place_id。無ければ代替の画像 */
+  /** カードの写真の店の place_id。null なら代替の画像 */
   coverPlaceId: string | null;
   /** Maps の設定。null なら代替の画像 */
   maps: { browserKey: string } | null;
@@ -34,34 +42,40 @@ export type PlanCardProps = {
   ownerActions?: boolean;
 };
 
+/** 開いている「…」を Esc で閉じ、「…」にフォーカスを戻す（JavaScript があるときだけ。無くても開閉はできる） */
+function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
+  const details = event.currentTarget;
+  if (event.key !== "Escape" || !details.open) return;
+  // 削除の確認の小窓（ポータルの中）の Esc は、小窓が受ける（ここまで届かない）
+  details.open = false;
+  details.querySelector("summary")?.focus();
+}
+
 export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }: PlanCardProps) {
   const t = useT();
   const locale = useLocale();
   const headingId = useId();
-  const showId = useId();
   const editId = useId();
   const { linkRef, cardProps } = useCardLink();
+  const displayName = planDisplayName(name, t.plans.untitled).text;
   return (
     <article
       aria-labelledby={headingId}
       {...cardProps}
-      className="flex cursor-pointer flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground hover:border-primary"
+      className="relative flex cursor-pointer flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground hover:border-primary"
     >
-      <h2 id={headingId} className="text-lg leading-snug break-words">
-        <PlanName name={name} />
+      <h2 id={headingId} className={ownerActions ? "pr-12 text-lg leading-snug break-words" : "text-lg leading-snug break-words"}>
+        <LocaleLink ref={linkRef} to={`/plans/${id}`} className="rounded-sm underline-offset-4 hover:underline">
+          <PlanName name={name} />
+        </LocaleLink>
       </h2>
-      {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。操作は「見る」だけ） */}
-      <CardPhoto>
-        <PlacePhoto placeId={coverPlaceId} maps={maps} />
-      </CardPhoto>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" size="lg" className="h-11 px-4">
-          <LocaleLink ref={linkRef} to={`/plans/${id}`} aria-labelledby={`${showId} ${headingId}`}>
-            <span id={showId}>{t.plans.index.show}</span>
-          </LocaleLink>
-        </Button>
-        {ownerActions && (
-          <>
+      {ownerActions && (
+        <details className="group -mt-3 open:mt-0" onKeyDown={closeOnEscape}>
+          <summary className="absolute top-2 right-2 inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-transparent text-muted-foreground select-none group-open:border-primary group-open:text-primary-strong hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <Ellipsis aria-hidden="true" className="size-5" />
+            <span className="sr-only">{fillMessage(t.plans.index.actions, { name: displayName })}</span>
+          </summary>
+          <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" size="lg" className="h-11 px-4">
               <LocaleLink to={`/plans/${id}/edit`} aria-labelledby={`${editId} ${headingId}`}>
                 <span id={editId}>{t.plans.index.edit}</span>
@@ -74,9 +88,13 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
               label={t.plans.index.delete}
               labelledBy={[headingId]}
             />
-          </>
-        )}
-      </div>
+          </div>
+        </details>
+      )}
+      {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。移る先は名前のリンクとカードを押したとき） */}
+      <CardPhoto>
+        <PlacePhoto placeId={coverPlaceId} maps={maps} />
+      </CardPhoto>
     </article>
   );
 }

@@ -206,6 +206,12 @@ const PAIRS: Pair[] = [
   { label: "弱い地の上の弱い文字", text: "muted-foreground", ground: on("muted"), minimum: 4.5 },
   { label: "タグの文字（タグの地の上）", text: "secondary-foreground", ground: on("secondary"), minimum: 4.5 },
   { label: "押す前の文字（shadcn の --accent の上）", text: "accent-foreground", ground: on("accent"), minimum: 4.5 },
+  // 副と削除のボタンの暗い塗り（F22。specs/022-header-buttons の FR-012、research.md R-03）。押したハートの桃も同じ地の上
+  { label: "副のボタンの文字（ボタンの地の上）", text: "foreground", ground: on("button-surface"), minimum: 4.5 },
+  { label: "削除のボタンの文字（ボタンの地の上）", text: "destructive", ground: on("button-surface"), minimum: 4.5 },
+  { label: "押したハート（ボタンの地の上）", text: "accent-neon", ground: on("button-surface"), minimum: 4.5 },
+  // 言語の切り替えの今の言語の側（F22。R-02）
+  { label: "今の言語（タグの地の上）", text: "primary-strong", ground: on("secondary"), minimum: 4.5 },
   // 操作の部品の枠とフォーカスの輪（3:1）
   ...onEach("操作の部品の枠", "input", ["地", "カード", "入力欄の地"], 3),
   ...onEach("フォーカスの輪", "ring", ["地", "カード", "入力欄の地"], 3),
@@ -228,6 +234,15 @@ const PAIRS: Pair[] = [
     (photo): Pair => ({
       label: `ヘッダー（${photo === "white" ? "白" : "黒"}い写真の上）`,
       text: "foreground",
+      ground: { kind: "over", name: "header-background", photo },
+      minimum: 4.5,
+    }),
+  ),
+  // ヘッダーの看板（F22。明るい側のシアン）: トップでは写真の上に重なる
+  ...(["white", "black"] as const).map(
+    (photo): Pair => ({
+      label: `ヘッダーの看板（${photo === "white" ? "白" : "黒"}い写真の上）`,
+      text: "primary-strong",
       ground: { kind: "over", name: "header-background", photo },
       minimum: 4.5,
     }),

@@ -17,12 +17,13 @@
 // - 順番の数字（Issue #93。差分台帳 C-041）: 見出しの左に、丸い札で position を出す（シアンの 2px の線、文字はカードの文字の色）。札は aria-hidden で、見出しの外に置く
 //   （カードの名前は店名のまま。位置の読み上げは今の「n 番目」の文字）。position は並べ替えの画面の順から作るので、上へ・下へ・ドラッグを落としたとき・
 //   保存の失敗で元に戻したとき・外した後の読み直しで、そのまま振り直る（plan-item-list.tsx）
+// - F22（specs/022-header-buttons の FR-008、research.md R-04・S-06 の A。差分台帳 C-042）: 「詳細」のボタンを外した（カードを押せば店の詳細へ移る。移動の元は店名のリンクのまま）。
+//   「詳細」の読み上げの名前にあった位置（「n 番目」）は、店名のリンクの aria-describedby で伝える。持ち主のボタンの行（actions）は残す
 import { EyeOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
 import { LocaleLink } from "~/components/locale-link";
-import { Button } from "~/components/ui/button";
 import { useLocale, useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { cn } from "~/lib/utils";
@@ -44,7 +45,6 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
   const t = useT();
   const locale = useLocale();
   const headingId = useId();
-  const detailsId = useId();
   const positionId = useId();
   // 店名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
@@ -81,6 +81,7 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
               ref={linkRef}
               to={detailPath}
               lang={lang}
+              aria-describedby={positionId}
               className="rounded-sm underline-offset-4 hover:underline"
             >
               {item.name}
@@ -99,17 +100,8 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
       <span id={positionId} className="sr-only">
         {fillMessage(t.plans.show.position, { n: position })}
       </span>
-      {/* mt-auto: パソコンの幅（2〜3 列）で、店名の行の数が違っても、隣り合うカードのボタンの行の高さをそろえる（F17） */}
-      <div className="mt-auto flex flex-wrap gap-2">
-        {item.listed && (
-          <Button asChild variant="outline" size="lg" className="h-11 px-4">
-            <LocaleLink to={detailPath} aria-labelledby={`${detailsId} ${headingId} ${positionId}`}>
-              <span id={detailsId}>{t.plans.show.show}</span>
-            </LocaleLink>
-          </Button>
-        )}
-        {actions?.({ headingId, positionId })}
-      </div>
+      {/* mt-auto: パソコンの幅（2〜3 列）で、店名の行の数が違っても、隣り合うカードのボタンの行の高さをそろえる（F17）。持ち主のボタンが無ければ出さない */}
+      {actions !== undefined && <div className="mt-auto flex flex-wrap gap-2">{actions({ headingId, positionId })}</div>}
     </article>
   );
 }

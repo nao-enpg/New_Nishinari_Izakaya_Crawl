@@ -8,6 +8,7 @@ import { openF4State } from "./helpers/f4-screens";
 import { openF5State } from "./helpers/f5-screens";
 import { uniqueGoogleSub } from "./helpers/login";
 import { answerDeleteConfirm } from "./helpers/delete-confirm";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 const TEXTS: Record<Locale, { details: string; favorite: string; show: string; edit: string; del: string; up: string; down: string; planDetails: string }> = {
   ja: { details: "詳細", favorite: "お気に入り", show: "見る", edit: "編集", del: "削除", up: "上へ", down: "下へ", planDetails: "詳細" },
@@ -85,37 +86,37 @@ test.describe("居酒屋一覧（US1）", () => {
       await expectAt(page, href);
     });
 
-    test(`${locale}: どのカードにも「詳細」があり、名前は「詳細 + 店名」、押すと店の詳細へ。カードの Tab の止まる所は店名と「詳細」の2つ`, async ({ page }, testInfo) => {
+    test(`${locale}: どのカードにも「詳細」のボタンは無く（F22）、店名のリンクを押すと店の詳細へ。カードの Tab の止まる所は店名の1つ`, async ({ page }, testInfo) => {
       await page.setViewportSize(PHONE);
       await openF4State(page, "list", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
       const count = await cards(page).count();
       for (let i = 0; i < count; i++) {
         const card = cards(page).nth(i);
-        const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
-        const details = card.getByRole("link", { name: `${TEXTS[locale].details} ${name}`, exact: true });
-        await expect(details).toHaveAttribute("href", await headingHref(card));
-        expect(await focusableCount(card)).toBe(2);
+        await expect(card.getByRole("link", { name: TEXTS[locale].details, exact: true })).toHaveCount(0);
+        await expect(card.getByRole("link", { name: new RegExp(`^${TEXTS[locale].details} `) })).toHaveCount(0);
+        expect(await focusableCount(card)).toBe(1);
         await expectPlainArticle(card);
       }
       const first = cards(page).first();
       const href = await headingHref(first);
-      await first.getByRole("link", { name: new RegExp(`^${TEXTS[locale].details} `) }).click();
+      await first.getByRole("heading", { level: 2 }).getByRole("link").click();
       await expectAt(page, href);
     });
   }
 
-  test("ja: ログイン中は「詳細」とハートが同じ行に並ぶ。ハートを押すとお気に入りが切り替わり、画面は移らない", async ({ page }, testInfo) => {
+  test("ja: ログイン中はハートが 44px の丸いボタンでカードの右端（F22）。ハートを押すとお気に入りが切り替わり、画面は移らない", async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE);
     await openF4State(page, "list-logged-in", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const listUrl = page.url();
     const card = cards(page).nth(3);
     const heart = card.getByRole("button", { name: TEXTS.ja.favorite, exact: true });
-    const details = card.getByRole("link", { name: /^詳細 / });
-    // 同じ行（上の端がそろう）
-    const [heartBox, detailsBox] = [await heart.boundingBox(), await details.boundingBox()];
-    expect(Math.abs(heartBox!.y - detailsBox!.y)).toBeLessThan(4);
-    expect(heartBox!.x).toBeGreaterThan(detailsBox!.x);
-    expect(await focusableCount(card)).toBe(3);
+    const [heartBox, cardBox] = [await heart.boundingBox(), await card.boundingBox()];
+    expect(Math.round(heartBox!.width)).toBe(44);
+    expect(Math.round(heartBox!.height)).toBe(44);
+    // 右端（カードの中の余白 16px と線 1px の内）
+    expect(Math.abs(cardBox!.x + cardBox!.width - 17 - (heartBox!.x + heartBox!.width))).toBeLessThan(2);
+    // 店名のリンクとハートの2つ
+    expect(await focusableCount(card)).toBe(2);
 
     const pressed = await heart.getAttribute("aria-pressed");
     await heart.click();
@@ -132,39 +133,42 @@ test.describe("居酒屋一覧（US1）", () => {
 });
 
 test.describe("マイページのお気に入り（US1）", () => {
-  test("ja: カードの余白を押すと店の詳細へ。「詳細」もある", async ({ page }, testInfo) => {
+  test("ja: カードの余白を押すと店の詳細へ。「詳細」のボタンは無い（F22）", async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE);
     await openF4State(page, "profile-favorites", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).first();
     const href = await headingHref(card);
-    const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
-    await expect(card.getByRole("link", { name: `${TEXTS.ja.details} ${name}`, exact: true })).toHaveAttribute("href", href);
+    await expect(card.getByRole("link", { name: new RegExp(`^${TEXTS.ja.details}`) })).toHaveCount(0);
     await clickCardPadding(card);
     await expectAt(page, href);
   });
 });
 
 test.describe("旅程表一覧（US2）", () => {
-  test("ja: 持ち主のカードの名前・余白を押すと旅程表の詳細へ。「編集」は編集の画面へ。「削除」を取りやめると移らない", async ({ page }, testInfo) => {
+  test("ja: 持ち主のカードの名前・余白を押すと旅程表の詳細へ。「…」では移らず、「編集」は編集の画面へ。「削除」を取りやめると移らない（F22）", async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plans-list-logged-in", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const listUrl = page.url();
-    // 自分のカード（「編集」がある。並べて動くほかのテストの公開の旅程表も並ぶので、それで選ぶ）
-    const ownCard = () => cards(page).filter({ has: page.getByRole("link", { name: new RegExp(`^${TEXTS.ja.edit} `) }) }).first();
+    // 自分のカード（「…」がある。並べて動くほかのテストの公開の旅程表も並ぶので、それで選ぶ）
+    const ownCard = () => cards(page).filter({ has: page.locator("summary") }).first();
     const card = ownCard();
     const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
-    const show = card.getByRole("link", { name: `${TEXTS.ja.show} ${name}`, exact: true });
-    const href = (await show.getAttribute("href"))!;
+    const href = await headingHref(card);
+    // 名前のリンク・「編集」・「削除」（閉じた「…」の中の2つも DOM にはある）
     expect(await focusableCount(card)).toBe(3);
     await expectPlainArticle(card);
+
+    // 「…」: 開いても閉じても移らない
+    await openPlanCardMenu(card);
+    await expectStays(page, listUrl);
 
     // 「削除」: 確かめを取りやめる → 消えず、移らない
     await card.getByRole("button", { name: `${TEXTS.ja.del} ${name}`, exact: true }).click();
     await answerDeleteConfirm(page, "cancel");
     await expectStays(page, listUrl);
 
-    // 名前（見出し。リンクではない）
-    await card.getByRole("heading", { level: 2 }).click();
+    // 名前（見出しのリンク）
+    await card.getByRole("heading", { level: 2 }).getByRole("link").click();
     await expectAt(page, href);
     await page.goBack();
     await expect.poll(() => page.url()).toBe(listUrl);
@@ -176,6 +180,7 @@ test.describe("旅程表一覧（US2）", () => {
     await expect.poll(() => page.url()).toBe(listUrl);
 
     // 「編集」
+    await openPlanCardMenu(ownCard());
     await ownCard().getByRole("link", { name: `${TEXTS.ja.edit} ${name}`, exact: true }).click();
     await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/plans\/[1-9][0-9]*\/edit$/);
   });
@@ -184,8 +189,7 @@ test.describe("旅程表一覧（US2）", () => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plans-list", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).filter({ has: page.getByTestId("e2e-place-photo") }).first();
-    const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
-    const href = (await card.getByRole("link", { name: `${TEXTS.ja.show} ${name}`, exact: true }).getAttribute("href"))!;
+    const href = await headingHref(card);
     await card.getByTestId("e2e-place-photo").click({ force: true });
     await expectAt(page, href);
   });
@@ -199,8 +203,8 @@ test.describe("旅程表の詳細（US3）", () => {
     const planUrl = page.url();
     const names = async () => (await cards(page).getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
     const start = await names();
-    // 持ち主のカード: 店名・「詳細」・「削除」・「上へ」・「下へ」
-    expect(await focusableCount(cards(page).first())).toBe(5);
+    // 持ち主のカード: 店名・「削除」・「上へ」・「下へ」（F22 で「詳細」を外した）
+    expect(await focusableCount(cards(page).first())).toBe(4);
     await expectPlainArticle(cards(page).first());
 
     // 「下へ」（先頭の店）: 並びが変わり、移らない
@@ -232,7 +236,8 @@ test.describe("旅程表の詳細（US3）", () => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plan-show-other", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).first();
-    expect(await focusableCount(card)).toBe(2);
+    // 店名のリンクだけ（F22 で「詳細」を外した）
+    expect(await focusableCount(card)).toBe(1);
     const href = await headingHref(card);
     await clickCardPadding(card);
     await expectAt(page, href);

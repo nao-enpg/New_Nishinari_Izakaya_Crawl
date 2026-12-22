@@ -35,6 +35,8 @@ export const ja = {
     logout: "ログアウト",
     locale_ja: "JP", // 現行の直書き（D-007）
     locale_en: "EN", // 現行の直書き（D-007）
+    // 言語の切り替えの枠の読み上げの名前（F22。specs/022-header-buttons の research.md の文言の案）
+    locale_label: "言語",
   },
   // 画面の下のナビとヘッダーのナビ（F9 の新しい文言。案で、関門2で Nao が承認する。specs/009-design-refresh の data-model.md の 3、tasks.md T014）。
   // ログイン中の4つ目「マイページ」は header.mypage を使う
@@ -124,8 +126,6 @@ export const ja = {
       // 旅程表のプルダウン（一覧の上に1つ。差分台帳 C-024）と、各カードの追加のボタン（現行の訳語。ログイン中で旅程表があるときだけ出る）
       select_plan: "旅程表を選択",
       add_izakaya: "追加",
-      // カードの「詳細」（店の詳細へ。F18。specs/018-card-link の research.md R-07。旅程表の店のカードの「詳細」と同じ言葉）
-      details: "詳細",
       // 段階表示（F8。specs/008-izakaya-list-more の data-model.md の 5。2026-12-12 Nao 承認）。`{n}`・`{total}`・`{shown}` は fillMessage で埋める
       show_more: "次の10件を表示",
       show_remaining: "残りの{n}件を表示",
@@ -152,7 +152,8 @@ export const ja = {
     index: {
       create_plan: "旅程表を作成",
       create_plan_login: "旅程表を作成(Googleログイン)",
-      show: "見る",
+      // 持ち主のカードの「…」の読み上げの名前（F22。specs/022-header-buttons の research.md の文言の案。`{name}` は旅程表の名前か「名前なし」）
+      actions: "{name}の操作",
       edit: "編集",
       delete: "削除",
       confirm_delete: "削除しますか？",
@@ -170,7 +171,6 @@ export const ja = {
       description_hint: "500 文字まで",
     },
     show: {
-      show: "詳細",
       add_izakaya: "居酒屋を追加",
       // 公開設定（持ち主だけに出す。「<public>: <public_true か public_false>」）と、公開中の旅程表を X で共有するリンクの文言（x_message は X の投稿の本文の中ほど）
       public: "他の人に公開する",

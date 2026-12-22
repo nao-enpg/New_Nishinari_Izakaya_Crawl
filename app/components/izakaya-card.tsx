@@ -15,14 +15,15 @@
 //   差し込み口（ハート）はその後ろに並べる（F15 の前に「追加」があった所。2026-12-20 Nao）
 // - Issue #92（差分台帳 C-039。2026-12-21 Nao）: 写真の場所は CardPhoto。部品の上の透明の覆いを押しても店の詳細へ移る（上の F4〜F18 の「部品の上に何も重ねない」を改めた。
 //   覆いは色を付けず帰属は見えたまま。部品の中の撮影者と「Google マップ」はカードの上では押せない）
+// - F22（specs/022-header-buttons の FR-006、research.md R-04。差分台帳 C-042）: 「詳細」のボタンを外した（カードを押せば詳細へ移る。移動の元は見出しの店名のリンクのまま）。
+//   タグと差し込み口（ハート。塗りの丸いボタン）を同じ行に並べ、ハートは右端（狭いときは折り返す）
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
 import { CardPhoto } from "~/components/card-photo";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
-import { Button } from "~/components/ui/button";
-import { useLocale, useT } from "~/i18n";
+import { useLocale } from "~/i18n";
 import { cn } from "~/lib/utils";
 
 export type IzakayaCardProps = {
@@ -43,9 +44,7 @@ export type IzakayaCardProps = {
 
 export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }: IzakayaCardProps) {
   const headingId = useId();
-  const detailsId = useId();
   const locale = useLocale();
-  const t = useT();
   const { linkRef, cardProps } = useCardLink();
   // 店名とタグ名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
@@ -69,23 +68,20 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
       <CardPhoto>
         <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
       </CardPhoto>
-      {tags.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
-            <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground">
-              {tag.name}
-            </li>
-          ))}
-        </ul>
+      {(tags.length > 0 || action !== undefined) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground">
+                  {tag.name}
+                </li>
+              ))}
+            </ul>
+          )}
+          {action !== undefined && <div className="ml-auto flex items-center gap-2">{typeof action === "function" ? action(headingId) : action}</div>}
+        </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="lg" className="h-11 px-4">
-          <LocaleLink to={detailPath} aria-labelledby={`${detailsId} ${headingId}`}>
-            <span id={detailsId}>{t.izakayas.index.details}</span>
-          </LocaleLink>
-        </Button>
-        {typeof action === "function" ? action(headingId) : action}
-      </div>
     </article>
   );
 }

@@ -32,6 +32,7 @@ import {
 import { E2E_LIST_SEED, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, navMypageLink, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { openPlanCardMenu } from "./helpers/plan-card";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const SESSION_COOKIE = "__Host-session";
@@ -604,11 +605,14 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
         const card = main(page).getByRole("article", { name, exact: true });
         await waitForDiscovered(page, `/plans/${id}`);
         restore = await induceFailure(page, failure, (url) => url.pathname === `/plans/${id}.data`);
+        // 「削除」は「…」の中（F22）
+        await openPlanCardMenu(card);
         await card.getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
         await expect(noticeAlert(page, failureText(locale, failure))).toBeVisible();
         await expect(card).toBeVisible();
         await expectNoErrorPage(page);
         await restore();
+        await openPlanCardMenu(card);
         await card.getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
         await expect(page.getByRole("status").filter({ hasText: u.destroyed })).toBeVisible();
         await expect(main(page).getByRole("article", { name, exact: true })).toHaveCount(0);
@@ -639,6 +643,7 @@ test.describe("ページを移る送信の失敗（US2。JavaScript があると
     await open(page, "/plans", { locale: "ja" });
     await waitForHydration(page);
     const listLength = await page.evaluate(() => window.history.length);
+    await openPlanCardMenu(main(page).getByRole("article", { name, exact: true }));
     await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: u.destroyed })).toBeVisible();
     expect(await page.evaluate(() => window.history.length)).toBe(listLength);
@@ -861,6 +866,7 @@ test.describe("ログインが切れた（US2）", () => {
       await waitForHydration(page);
       await acceptDeleteConfirmations(page);
       await page.context().clearCookies();
+      await openPlanCardMenu(main(page).getByRole("article", { name, exact: true }));
       await main(page).getByRole("article", { name, exact: true }).getByRole("button", { name: `${u.del} ${name}`, exact: true }).click();
       await expect(noticeAlert(page, n.sessionExpired)).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/plans\\?locale=${locale}$`));

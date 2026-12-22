@@ -93,8 +93,10 @@ function LoginButtonContent({ busy }: { busy: boolean }) {
 
 // 狭い幅（拡大 200% のスマホ。CSS の幅 195px）では、ボタンを枠の幅までにして（max-w-full）文字を折り返し、高さを文字に合わせて伸ばす
 // （h-auto・min-h-11。押せる大きさの 44px は保つ）。ふつうの幅（390px・1280px）では今までどおり1行で、高さ 44px（tasks.md T048）
+// F22（specs/022-header-buttons の research.md R-03）: 副のボタンは暗い塗りになったが、Google のログインのボタンは「Sign in with Google」のブランドの決まり（枠と地）に
+// 合わせて、今までの枠の線（--input）と透明の地のまま残す（角は Google の決まりで認められている丸い形）
 const BUTTON_CLASS =
-  "h-auto min-h-11 max-w-full gap-1.5 py-1 pl-1 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  "h-auto min-h-11 max-w-full gap-1.5 border-input bg-transparent py-1 pl-1 whitespace-normal hover:bg-input-surface aria-expanded:bg-input-surface aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 /**
  * /login の画面のボタン（tasks.md T057、contracts/screens.md の「ログインの画面」）。
