@@ -11,6 +11,8 @@
 //   ログイン中に開いたときは今の振る舞いのまま（loader が画面を出さずに移す。紹介は出ない）
 // - 本文の一番下に、お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks。F9 の FR-021、C-031。フッターの代わり）。
 //   枠は残りの高さの中で上下の中央に置き、リンクはその下（本文の一番下）
+// - 説明の下に、利用規約とプライバシーポリシーへの同意の一文（Issue #23。差分台帳 A-007）。リンクは置かず、すぐ下の LegalLinks を指す
+//   （2026-12-22 Nao「説明の下部にたす。これならそのすぐ下に規約があるからok」）
 import { redirect } from "react-router";
 
 import type { Route } from "./+types/login";
@@ -45,6 +47,7 @@ export default function Login({ loaderData }: Route.ComponentProps) {
             <LoginPageButton returnTo={loaderData.returnTo} />
           </div>
           <p>{t.login.description}</p>
+          <p>{t.login.consent}</p>
           <noscript>
             <p className="font-bold">{t.login.noscript}</p>
           </noscript>
