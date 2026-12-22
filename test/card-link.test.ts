@@ -118,16 +118,26 @@ describe("移らないとき（R-02）", () => {
     expect(shouldFollowCardClick(input({ dragged: true }))).toBe(false);
   });
 
-  it("7. 押した点が操作の部品・Google の部品の枠の内（押しを受けない部品の下に抜けた押し。並びには部品が入らない）", () => {
+  it("7. 押した点が操作の部品の枠の内（押しを受けない部品の下に抜けた押し。並びには部品が入らない）", () => {
     expect(shouldFollowCardClick(input({ onControl: true, path: [] }))).toBe(false);
   });
 });
 
 describe("点の位置で見る部品のセレクター（CARD_CONTROL_SELECTOR）", () => {
-  it("操作の部品・役割・Google の部品を含む", () => {
+  it("操作の部品・役割を含む", () => {
     const parts = CARD_CONTROL_SELECTOR.split(", ");
-    for (const part of ["a", "button", "input", "select", "textarea", '[role="button"]', '[role="link"]', "gmp-place-details-compact", "gmp-place-details"]) {
+    for (const part of ["a", "button", "input", "select", "textarea", '[role="button"]', '[role="link"]']) {
       expect(parts).toContain(part);
     }
+  });
+
+  it("Google の写真の部品は含まない（写真の上の覆いを押した点は部品の枠の内になるため。Issue #92）", () => {
+    expect(CARD_CONTROL_SELECTOR).not.toMatch(/gmp-/i);
+  });
+});
+
+describe("写真の上の覆い（Issue #92）", () => {
+  it("覆い（サイトの div）を押したときは移る。部品の枠の内でも、並びに部品は入らない", () => {
+    expect(shouldFollowCardClick(input({ path: [el("DIV"), el("DIV")] }))).toBe(true);
   });
 });

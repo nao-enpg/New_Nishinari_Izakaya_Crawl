@@ -8,10 +8,13 @@
 //   カードは --card の地・--border の線・角 20px・中の余白 16px で、影は付けない。見出しは base の層の書体（font-bold は付けない）。
 //   写真の部品の枠は、一覧のカード（izakaya-card.tsx）と同じく入れ物の div で幅 180〜300px にし、カードがそれより広いときは真ん中に置く（部品の上には何も重ねない）
 // - F18（specs/018-card-link の FR-001・FR-005、research.md R-04・R-05。差分台帳 C-039）: カードのボタンでない所を押すと、「見る」を押したのと同じ移動
-//   （useCardLink。写真の部品の中・「編集」「削除」では移らない）。指したときは指の形のカーソルと枠の線のシアン
+//   （useCardLink。「編集」「削除」では移らない）。指したときは指の形のカーソルと枠の線のシアン
+// - Issue #92（差分台帳 C-039。2026-12-21 Nao「旅程表一覧も同じに」）: 写真の場所は CardPhoto。部品の上の透明の覆いを押しても旅程表の詳細へ移る
+//   （上の C-003・F9 の「部品の上に何も重ねない」を改めた。覆いは色を付けず帰属は見えたまま）
 import { useId } from "react";
 
 import { useCardLink } from "~/components/card-link";
+import { CardPhoto } from "~/components/card-photo";
 import { DeleteButton } from "~/components/delete-button";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
@@ -48,9 +51,9 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
         <PlanName name={name} />
       </h2>
       {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。操作は「見る」だけ） */}
-      <div className="mx-auto w-full max-w-[300px] min-w-[180px]">
+      <CardPhoto>
         <PlacePhoto placeId={coverPlaceId} maps={maps} />
-      </div>
+      </CardPhoto>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline" size="lg" className="h-11 px-4">
           <LocaleLink ref={linkRef} to={`/plans/${id}`} aria-labelledby={`${showId} ${headingId}`}>

@@ -13,9 +13,12 @@
 // - F18（specs/018-card-link の FR-001・FR-001a・FR-005、research.md R-04・R-05・R-07。差分台帳 C-039）: カードのボタンでない所を押すと、見出しの店名のリンクを押したのと同じ移動
 //   （useCardLink。写真の部品の中・ハートでは移らない）。指したときは指の形のカーソルと枠の線のシアン。タグの下の行に、どの人にも「詳細」（読み上げの名前は「詳細 + 店名」）を置き、
 //   差し込み口（ハート）はその後ろに並べる（F15 の前に「追加」があった所。2026-12-20 Nao）
+// - Issue #92（差分台帳 C-039。2026-12-21 Nao）: 写真の場所は CardPhoto。部品の上の透明の覆いを押しても店の詳細へ移る（上の F4〜F18 の「部品の上に何も重ねない」を改めた。
+//   覆いは色を付けず帰属は見えたまま。部品の中の撮影者と「Google マップ」はカードの上では押せない）
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
+import { CardPhoto } from "~/components/card-photo";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
 import { Button } from "~/components/ui/button";
@@ -63,9 +66,9 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
           {name}
         </LocaleLink>
       </h2>
-      <div className="mx-auto w-full max-w-[300px] min-w-[180px]">
+      <CardPhoto>
         <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
-      </div>
+      </CardPhoto>
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (

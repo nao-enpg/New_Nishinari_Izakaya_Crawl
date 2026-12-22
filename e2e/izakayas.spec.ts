@@ -6,7 +6,7 @@
 // - ボタンやリンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ（サイト内の移動を確かめるため）。JavaScript を止めた context だけは待たない
 // - F9（specs/009-design-refresh の FR-011・FR-013・FR-014、SC-004、contracts/screens.md の 4、data-model.md の 5、tasks.md T020・T021）:
 //   カードの中の順（店名のリンク → 写真の部品 → タグ → ハートと追加）、スマホで1列、写真の部品の枠の幅（180〜300px）、
-//   部品を包むリンクや上に重なる要素が無いこと、帰属の dark-scheme-color="white" と枠の color-scheme: dark。ハートと追加の順だけはログインして確かめる
+//   部品を包むリンクが無く、上には色の無いカードの覆い（Issue #92）だけがあること、帰属の dark-scheme-color="white" と枠の color-scheme: dark。ハートと追加の順だけはログインして確かめる
 // - F13（specs/013-izakaya-list-random の tasks.md T022）: 一覧の並びは、E2E のビルドの決まった種で混ぜた並び（e2e/helpers/list-seed.ts）。
 //   絞った一覧は、絞った店の組を同じ種で混ぜた並び。動き出した後に URL へ種が書き込まれるので、URL は種を除いて比べる
 import type { Browser, Page } from "@playwright/test";
@@ -524,7 +524,10 @@ async function expectDarkPhotoParts(page: Page, tag: "gmp-place-details-compact"
   }
 }
 
-/** 写真の部品（最初の1つ）の枠（部品の親）の幅と、上に重なる要素・包むリンクが無いことを測る（部品を画面の真ん中に入れてから） */
+/**
+ * 写真の部品（最初の1つ）の枠（部品の親）の幅と、包むリンクが無いこと、部品の上に出ているのがカードの覆い（Issue #92。押すと詳細へ）だけで、
+ * 覆いは色も不透明度も持たない（帰属を隠さない・薄めない）ことを測る（部品を画面の真ん中に入れてから）
+ */
 async function measurePhotoFrame(page: Page, tag: "gmp-place-details-compact" | "gmp-place-details") {
   const part = page.locator(tag).first();
   await expect(part).toBeAttached();
@@ -538,10 +541,21 @@ async function measurePhotoFrame(page: Page, tag: "gmp-place-details-compact" | 
     // 部品の真ん中に出ている要素は、部品かその子
     const box = partBox.width > 0 && partBox.height > 0 ? partBox : frameBox;
     const atPart = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    const isCover = (node: Element | null) => node instanceof HTMLElement && node.dataset.cardCover !== undefined;
+    const cover = atPart instanceof HTMLElement && isCover(atPart) ? atPart : null;
+    const style = cover === null ? null : getComputedStyle(cover);
     return {
       width: frameBox.width,
-      frameCenterInside: atFrame !== null && frame.contains(atFrame),
-      partCenterIsPart: atPart !== null && (atPart === element || element.contains(atPart)),
+      // 枠の真ん中・部品の真ん中に出ている要素は、カードの覆い（同じ入れ物の中。外の要素は重なっていない）
+      frameCenterIsCover: isCover(atFrame) && atFrame!.parentElement!.contains(frame),
+      partCenterIsCover: cover !== null && cover.parentElement!.contains(element),
+      coverPlain:
+        style !== null &&
+        style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+        style.backgroundImage === "none" &&
+        style.opacity === "1" &&
+        style.backdropFilter === "none" &&
+        cover!.getAttribute("aria-hidden") === "true",
       insideLink: element.closest("a") !== null,
     };
   });
@@ -556,15 +570,16 @@ for (const viewport of [
   test.describe(`F9 カードの形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("写真の部品の枠の幅が 180〜300px。部品はリンクに包まれず、上に重なる要素が無い", async ({ page }) => {
+    test("写真の部品の枠の幅が 180〜300px。部品はリンクに包まれず、上に出ているのは色の無いカードの覆いだけ（Issue #92）", async ({ page }) => {
       await openList(page);
       await settledPlaceElements(page);
       const frame = await measurePhotoFrame(page, "gmp-place-details-compact");
       expect(frame.width).toBeGreaterThanOrEqual(180);
       expect(frame.width).toBeLessThanOrEqual(300);
       expect(frame.insideLink).toBe(false);
-      expect(frame.frameCenterInside).toBe(true);
-      expect(frame.partCenterIsPart).toBe(true);
+      expect(frame.frameCenterIsCover).toBe(true);
+      expect(frame.partCenterIsCover).toBe(true);
+      expect(frame.coverPlain).toBe(true);
       await expect(page.locator("a:has(gmp-place-details-compact)")).toHaveCount(0);
     });
 
