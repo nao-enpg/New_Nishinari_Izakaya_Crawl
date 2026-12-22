@@ -64,8 +64,8 @@ description: "Task list for F22 ヘッダーとボタンの管理画面らしさ
 
 - [X] T015 [P] 使わなくなった文言（`izakayas.index.details`・`plans.index.show`、S-06 が A なら `plans.show.show`）を辞書から外す。`docs/deviations.md` に C-042 と改訂履歴、ROADMAP の F22 の行と節、`docs/STATUS.md`
 - [X] T016 [P] `e2e/screenshots.spec.ts` に `@f22` の6枚（S-05 の A のとき）
-- [ ] T017 検査を手元で流す（共通の決まり）
-- [ ] T018（CI）PR の前に CI を1回流す。撮影のワークフローを `@f22` で1回。関門2で PR を Nao に見せる
+- [X] T017 検査を手元で流す（共通の決まり）
+- [X] T018（CI）PR の前に CI を1回流す（run 50967029543、`0bbae73` で成功）。撮影のワークフローを `@f22` で1回（run 50967032758）。関門2で PR #98 を Nao に見せた（2026-12-22 Nao「ok」）
 - [ ] T019 マージの後（Nao）: quickstart の 3 を staging で確かめ、`docs/staging-checks.md` に書く
 
 ## Dependencies
