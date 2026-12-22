@@ -69,7 +69,7 @@
 
 ### R-01 看板（ヘッダーの左）
 
-- ジョッキの絵は、ホーム画面のアイコン（F21。`public/images/README.md`）と同じ形を線で描いた小さな SVG を、部品（`app/components/neon-jug.tsx`。新しい）に直に書く（画像のファイルを読まない。要求を増やさない）。色はアイコンと同じ（取っ手と体は橙 #ff6a3d、泡は黄 #ffd23f、中の線はシアン `--primary`）。光は細い `drop-shadow`。`aria-hidden="true"`、大きさ 24px。
+- ジョッキの絵は、ホーム画面のアイコン（F21。`public/images/README.md`）と同じ形を線で描いた小さな SVG を、部品（`app/components/neon-jug.tsx`。新しい）に直に書く（画像のファイルを読まない。要求を増やさない）。色はアイコンと同じ（取っ手と体は橙 #ff6a3d、泡は黄 #ffd23f、中の線はシアン `--primary`）。橙と黄は情報を持たない絵の色なので、ホーム画面のアイコンと同じく docs/design.md の 9（写真と絵）に書き、1 の配色の変数には足さない（FR-012 の例外）。光は細い `drop-shadow`。`aria-hidden="true"`、大きさ 24px。
 - サイト名は今の `t.header.title`。`text-primary-strong`、`[text-shadow:var(--glow-soft)]`。太さは見出しの書体の 400 だけ（`font-synthesis: none` のまま）。
 - 絵と名前で1つの `LocaleLink`（トップへ）。読み上げの名前はサイト名の文字だけ（絵は読み上げない）。
 - 光を付ける所に「ヘッダーの看板（弱い光）」を足す（docs/design.md の 2）。
@@ -81,7 +81,8 @@
 
 ### R-03 ボタンの形
 
-- `app/components/ui/button.tsx` の種類を直す（新しい種類は作らない。使う側を全部直さずに済むため）: `outline` を暗い塗り（`bg-secondary`、`text-foreground`、枠の線は透明、指したときは `--secondary` と文字の色を 8% 混ぜた明るい地）、`destructive` を暗い塗りに `text-destructive`（指したときは失敗の色の 10% を足す）。`font-medium` を `font-normal` にする。角は S-02 で決める（A なら基の class の `rounded-lg` を `rounded-full` にし、`xs`・`sm`・`icon-*` の角の指定も外す）。
+- `app/components/ui/button.tsx` の種類を直す（新しい種類は作らない。使う側を全部直さずに済むため）: `outline` を暗い塗り（新しい変数 `--button-surface` #2b3251。`--secondary` に文字の色を 8% 混ぜた色で、タグの地〈`--secondary`〉より明るく、ボタンとタグを見分けられる。文字は `--foreground`、枠の線は透明、指したときは文字の色をさらに 6% 混ぜる）、`destructive` を同じ地に `text-destructive`（指したときは失敗の色の 10% を足す）。コントラスト: `--foreground` 11.1、`--destructive` 5.5、押したハートの `--accent-neon` 4.9（どれも `--button-surface` の上。T003 で確かめる）。
+- Google のログインのボタン（`login-button.tsx`）は、Google の「Sign in with Google」のブランドの決まり（枠と地）に合わせるため、今の枠の線の見た目のまま残す（`outline` の種類から外し、今の class を直に書く）。`font-medium` を `font-normal` にする。角は S-02 で決める（A なら基の class の `rounded-lg` を `rounded-full` にし、`xs`・`sm`・`icon-*` の角の指定も外す）。
 - `outline` の名前は残す（中身が塗りになる）。docs/design.md の 5 のボタンのテーブルを書き直す。
 - WCAG 1.4.11（操作の部品の見分け）: 文字のあるボタンは文字で見分けられるので、枠の線は要らない。アイコンだけのボタン（ハート・「…」・前後の矢印）は、アイコンの色（`--foreground`。暗い塗りの上で 13 以上）で 3:1 を満たす。
 - 写真の上の半透明の枠の中のボタン（マイページ・ログイン・問い合わせ）も、暗い塗りの地で文字が読める（地が不透明なので、写真の明るさに左右されない）。
@@ -91,19 +92,22 @@
 
 - 居酒屋のカード: 「詳細」のリンクのボタンを消す。カードを押したときの移動の元（`useCardLink` の `linkRef`）は今と同じ店名のリンク。ハート（`favorite-button.tsx`）は `size="icon-lg"`（44×44px）の塗りの丸いボタンにし、カードの右下に置く（タグの行と同じ行。狭いときは折り返す）。
 - 旅程表のカード: 旅程表の名前（`PlanName`）を `LocaleLink` で包み、`linkRef` をこの名前のリンクへ移す。「見る」を消す。
-- 旅程表の詳細の店のカード: S-06 が A なら「詳細」を消す（`linkRef` は今の店名のリンク）。持ち主のボタンの行は残る。
+- 旅程表の詳細の店のカード: S-06 が A なら「詳細」を消す（`linkRef` は今の店名のリンク）。「詳細」のボタンの読み上げにあった「n 番目」は、店名のリンクの `aria-describedby` で伝える。持ち主のボタンの行は残る。
+- ハートは「タグ」の札と見分けられるよう、大きさ（44px の丸）と地の色（R-03 の副のボタンの地。タグの地より明るい）で分ける。
 
 ### R-05 旅程表の「…」（S-03 の A のとき）
 
-- `plan-card.tsx` の持ち主のカードで、名前の行の右に `<details>` を置き、`summary` を「…」のアイコンのボタンの見た目（44×44px、丸い、暗い塗りでなく透明の地。開いているときはシアンの枠）にする。`summary` の中に見えない文字で「{name}の操作」。開くと名前の行の下に「編集」（`LocaleLink`）と「削除」（今の `DeleteButton`）を縦に並べた行。
-- カードを押したときの移動（`app/lib/card-link.ts`）は、今のまま `DETAILS`・`SUMMARY` の中の押しを除く（新しい作りは要らない）。
+- `<details>` は1つの箱で、`summary` と中身を離して置けない（`izakaya-list-toolbar.tsx` の R-02 と同じ）。そこで、`plan-card.tsx` の持ち主のカードでは、`<article>` を `relative` にし、`<details>` を見出し（`h2`）のすぐ後にふつうに置き、`summary` だけをカードの右上に `absolute` で置く（見出しには「…」の分の右の余白）。閉じているときの `<details>` の高さは 0 で、開くと見出しと写真の部品の間に「編集」（`LocaleLink`）と「削除」（今の `DeleteButton`）の行が入り、写真の部品は下へずれる（重ならない。中身を `absolute` で浮かせない）。
+- `summary` は「…」のアイコンのボタンの見た目（44×44px、丸い、透明の地。開いているときはシアンの枠）。中に見えない文字で「{name}の操作」（名前が無い旅程表は今の「名前なし」〈`plans.untitled`〉を入れる）。iOS の三角の印を消す（`[&::-webkit-details-marker]:hidden`・`list-none`）。JavaScript があるときは、開いている間に Esc で閉じて `summary` にフォーカスを戻す（無くても開閉はできる）。
+- パソコンの幅の格子（旅程表一覧）は、1枚を開くと同じ行のカードも伸びるので、格子を `items-start` にする。
+- カードを押したときの移動（`app/lib/card-link.ts`）は、今のまま `DETAILS`・`SUMMARY` の中の押しを除く（新しい作りは要らない）。開いた行の余白を押しても詳細へは移らない（中身の行は詰めて、広く取らない）。
 - 削除の確認（Radix の AlertDialog。C-022）は、確認を開いたボタンへ閉じた後にフォーカスを戻す今の作りのまま。消えた後は F14 の帯で知らせ、カードが消える（今のまま）。
 - `<details>` を React の `open` で指定しない（JavaScript が無くても開閉でき、一覧の中の移動で状態を持ち越さない）。
 
 ### R-06 テスト
 
-- 単体テスト（サーバーの描画。先に書いて失敗を確かめる）: `test/site-header.test.tsx`（新しい。看板のリンク・絵の `aria-hidden`・言語の枠の名前と `aria-current`）、`test/card-link-cards.test.tsx`（居酒屋のカードに「詳細」が無い、旅程表のカードの名前のリンク・「見る」が無い、持ち主だけの「…」とその名前、S-06）、`test/node/contrast.test.ts`（`--foreground`・`--destructive` を `--secondary` の上で 4.5:1、言語の今の側の `--primary-strong` を `--secondary` の上で 4.5:1）。
-- E2E: `e2e/header-buttons.spec.ts`（新しい。US1 の場面 1・2、US3 の場面 1〜4）。今の E2E のうち「詳細」「見る」「編集」「削除」を押すもの（`card-link`・`plans`・`plan-edit`・`plan-reorder`・`profile`・`izakayas`・`izakaya-detail`・`izakaya-list-more`・`izakaya-list-random`・`back-cache`・`opening-hours`・`error-notices` と `e2e/helpers/f4-screens.ts`・`oji.ts`）を新しい形に合わせて直す。確かめる中身は変えない。
+- 単体テスト（サーバーの描画。先に書いて失敗を確かめる）: `test/site-header.test.tsx`（新しい。看板のリンク・絵の `aria-hidden`・言語の枠の名前と `aria-current`）、`test/card-link-cards.test.tsx`（居酒屋のカードに「詳細」が無い、旅程表のカードの名前のリンク・「見る」が無い、持ち主だけの「…」とその名前〈名前なしも〉、「…」の中身が写真の部品より前にあり浮かせていないこと、S-06 の店名のリンクの「n 番目」）、`test/node/contrast.test.ts`（`--foreground`・`--destructive`・`--accent-neon` を `--button-surface` の上で 4.5:1、言語の今の側の `--primary-strong` を `--secondary` の上で 4.5:1）。
+- E2E: `e2e/header-buttons.spec.ts`（新しい。US1 の場面 1・2、US3 の場面 1〜4）。今の E2E のうち「詳細」「見る」「編集」「削除」を押すもの（`card-link`・`plans`・`plan-edit`・`plan-reorder`・`plan-journey`・`profile`・`izakayas`・`izakaya-detail`・`izakaya-list-more`・`izakaya-list-random`・`back-cache`・`opening-hours`・`error-notices`・`in-page-actions`・`screenshots` と `e2e/helpers/f4-screens.ts`・`oji.ts`）を新しい形に合わせて直す（一覧の「削除」は「…」を開いてから押す）。`contrast` の旅程表一覧の場面は、「…」を開いた形も axe にかける。確かめる中身は変えない。
 - 撮影（S-05 の A）: `e2e/screenshots.spec.ts` に `@f22` の6枚を足し、撮影のワークフローで1回撮る。
 
 ### R-07 CI の回数
