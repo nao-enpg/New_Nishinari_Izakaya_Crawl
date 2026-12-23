@@ -27,6 +27,7 @@
 //   JavaScript が動いていれば、修飾キー・中ボタンでない押下の既定の動きを止め、navigate（# なし、replace、preventScrollReset、defaultShouldRevalidate: false）で
 //   shown だけを置き換えた URL に移る（root と一覧の loader を呼ばない。.data の要求が出ない。shouldRevalidate は変えない）。
 //   素早く2回押したとき（描画の前の2回目）は、頼んだ件数（useRef）から10件を足す。足した最初の店の番号を useRef に置き、そのカードが出た後に見出しのリンクへ focus()
+//   押したときの扱いは、マイページのお気に入り（C-045）と共有するため useListMoreClick（app/components/izakaya-list-more.tsx）に移した（中身は同じ）
 // - 並びの種（F13。specs/013-izakaya-list-random の research.md R-02〜R-04）: loader が種を決め（URL の random → E2E の決まった種 → 新しい種）、
 //   店を混ぜて seed を返す。画面は、動き出した後に URL の種を loader の種にそろえる（replace、loader を呼ばない）。
 //   「次の10件を表示」・検索・タグ・解除のリンクと店名検索のフォームには、loader の種を付ける（JavaScript が無いときも）
@@ -35,14 +36,14 @@
 //   シアンの枠と弱い光（--glow-soft）を足す（色だけで見分けさせない。WCAG 1.4.1）。カードはスマホの幅（768px 未満）で1列、パソコンの幅で2〜3列。
 //   フォーカスの輪は base の層の2色の輪（半透明の ring-ring/50 は使わない。research.md R-07）
 import { env } from "cloudflare:workers";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/izakayas";
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { FavoriteButton } from "~/components/favorite-button";
 import { IzakayaCard } from "~/components/izakaya-card";
-import { IzakayaListMore } from "~/components/izakaya-list-more";
+import { IzakayaListMore, useListMoreClick } from "~/components/izakaya-list-more";
 import { IzakayaListToolbar } from "~/components/izakaya-list-toolbar";
 import { IzakayaMap } from "~/components/izakaya-map";
 import { useHydrated } from "~/components/locale-link";
@@ -52,7 +53,7 @@ import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
 import { getAppEnv, getMapsConfig } from "~/lib/env.server";
 import { listIzakayas } from "~/lib/izakaya-list.server";
-import { LIST_MORE_STEP as SHOW_MORE_STEP, listMoreState } from "~/lib/izakaya-list-more";
+import { listMoreState } from "~/lib/izakaya-list-more";
 import {
   izakayasMoreHref,
   parseIzakayaSearch,
@@ -60,7 +61,6 @@ import {
   parseShown,
   searchToWriteSeed,
   withoutShown,
-  withShown,
 } from "~/lib/izakaya-search";
 import { resolveListSeed } from "~/lib/list-seed.server";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
@@ -205,48 +205,17 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const nearbyMarkers = useMemo(() => (nearbyShops === null ? null : toMapMarkers(nearbyShops)), [nearbyShops]);
   const markers = nearbyMarkers ?? allMarkers;
 
-  // 「次の10件を表示」（F8。research.md R-03）。頼んだ件数は、押したときの「shown 以外のクエリ」と組で持つ（ほかの移動の後に古い値を使わない）
-  const requestedShownRef = useRef<{ rest: string; shown: number } | null>(null);
-  // 最後の押下で足した最初の店の番号。そのカードが出た後に、見出しのリンクへフォーカスを移す
-  const focusShopRef = useRef<number | null>(null);
-  // URL の shown が頼んだ件数に追いついた・条件が変わったら、頼んだ件数を空にする。条件が変わったときは、フォーカスの先も空にする
-  // （後の検索の結果にその店が入っても、フォーカスを急に動かさない）
-  useEffect(() => {
-    const requested = requestedShownRef.current;
-    if (requested === null) return;
-    if (requested.rest !== conditionKey) {
-      requestedShownRef.current = null;
-      focusShopRef.current = null;
-    } else if (shown >= requested.shown) {
-      requestedShownRef.current = null;
-    }
-  }, [conditionKey, shown]);
-  useEffect(() => {
-    const id = focusShopRef.current;
-    if (id === null || !visibleShops.some((shop) => shop.id === id)) return;
-    focusShopRef.current = null;
-    document.getElementById(cardAnchorId(id))?.querySelector<HTMLElement>("h2 a")?.focus();
-  }, [visibleShops]);
-
-  function showMore(event: MouseEvent<HTMLAnchorElement>) {
-    // 別のタブで開く操作（修飾キー・中ボタン）は、ブラウザに任せる（# 付きの URL のまま）
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (listMore === null) return;
-    const rest = conditionKey;
-    const requested = requestedShownRef.current;
-    // 描画の前の2回目の押下は、1回目で頼んだ件数から足す（同じ10件を2回足さない）
-    const base = requested !== null && requested.rest === rest && requested.shown > listMore.visible ? requested.shown : listMore.visible;
-    if (base >= shops.length) return;
-    const next = base + SHOW_MORE_STEP;
-    requestedShownRef.current = { rest, shown: next };
-    focusShopRef.current = shops[base]!.id;
-    void navigate(
-      // 種の書き込みの前に押しても種が落ちないよう、種を付けたクエリから作る（R-03）
-      { pathname: location.pathname, search: withShown(seededSearch, next) },
-      { replace: true, preventScrollReset: true, defaultShouldRevalidate: false },
-    );
-  }
+  // 「次の10件を表示」（F8。research.md R-03）。押したときの扱いは、マイページと共有する useListMoreClick（中身は前にここにあったもの）。
+  // 種の書き込みの前に押しても種が落ちないよう、種を付けたクエリから作る（R-03）
+  const showMore = useListMoreClick({
+    items: shops,
+    visibleItems: visibleShops,
+    state: listMore,
+    conditionKey,
+    search: seededSearch,
+    shown,
+    anchorId: cardAnchorId,
+  });
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6">

@@ -12,7 +12,7 @@ import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, withLocaleParam, type Locale } from "./fixtures";
 import { actionNotice } from "./helpers/action-notice";
 import { LEGAL_LINK_TEXTS, legalLinkTargets } from "./helpers/legal-links";
-import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
+import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { LEGACY_GOOGLE_SUB, loginViaNav, NAV_TEXTS, navLoginLink, navMypageLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
 interface Texts {
@@ -684,6 +684,77 @@ test.describe("お気に入りの店（US4）", () => {
     expect(data).toContain(nameOf(15));
     expect(data).not.toContain(LEGACY_GOOGLE_SUB);
     for (const id of UNLISTED_FAVORITE_IDS) expect(data).not.toContain(nameOf(id));
+  });
+});
+
+// ---- お気に入りの段階表示（差分台帳 C-045。2026-12-24 Nao「マイページのお気に入り居酒屋も、居酒屋一覧と同様に10件ずつのページネーションを導入」） ----
+// 居酒屋一覧（F8。e2e/izakaya-list-more.spec.ts）と同じ部品。新しい人で、載せている店を12件お気に入りに入れて確かめる（合成のユーザー1のお気に入りは変えない）
+
+const MORE_TEXTS: Record<Locale, { count10: string; count12: string; remaining: string }> = {
+  ja: { count10: "12件中10件を表示", count12: "12件中12件を表示", remaining: "残りの2件を表示" },
+  en: { count10: "Showing 10 of 12", count12: "Showing 12 of 12", remaining: "Show remaining 2" },
+};
+
+/** 載せている店を、番号の小さい順に12件、順にお気に入りに入れる。マイページの並び（新しい順）を返す */
+async function addTwelveFavorites(page: Page): Promise<number[]> {
+  const ids = LISTED_IDS_BY_NUMBER.slice(0, 12);
+  expect(ids).toHaveLength(12);
+  const origin = new URL(page.url()).origin;
+  for (const id of ids) {
+    const response = await page.context().request.post(`/favorites?izakaya_id=${id}&locale=ja`, { headers: { Origin: origin }, maxRedirects: 0 });
+    expect(response.status()).toBeLessThan(400);
+  }
+  return [...ids].reverse();
+}
+
+test.describe("お気に入りの段階表示（C-045）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 12件のお気に入りは、最初の10件と件数の文。「${MORE_TEXTS[locale].remaining}」を押すと残りが足され、URL は shown=20、.data の要求が無く、足した最初のカードの店名にフォーカス`, async ({ page }, testInfo) => {
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      const newestFirst = await addTwelveFavorites(page);
+      await page.goto(withLocaleParam("/profile", locale));
+      await waitForHydration(page);
+
+      const section = favoriteSection(page, locale);
+      await expect(favoriteCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(newestFirst.slice(0, 10).map(nameOf));
+      await expect(section.getByRole("status")).toHaveText(MORE_TEXTS[locale].count10);
+      const more = section.getByRole("link", { name: MORE_TEXTS[locale].remaining, exact: true });
+      await expect(more).toHaveAttribute("href", `/profile?locale=${locale}&shown=20#izakaya-${newestFirst[10]}`);
+
+      const dataRequests: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.endsWith(".data")) dataRequests.push(request.url());
+      });
+      await more.click();
+
+      await expect(page).toHaveURL(new RegExp(`/profile\\?locale=${locale}&shown=20$`));
+      await expect(favoriteCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(newestFirst.map(nameOf));
+      await expect(section.getByRole("status")).toHaveText(MORE_TEXTS[locale].count12);
+      await expect(section.getByRole("link", { name: MORE_TEXTS[locale].remaining, exact: true })).toHaveCount(0);
+      await expect(main(page).getByRole("link", { name: nameOf(newestFirst[10]!), exact: true })).toBeFocused();
+      expect(dataRequests).toEqual([]);
+
+      // 読み直しても、同じ件数のまま
+      await page.reload();
+      await waitForHydration(page);
+      await expect(favoriteCards(page, locale)).toHaveCount(12);
+    });
+  }
+
+  test("JavaScript が無くても、「残りの2件を表示」はふつうのリンクとして動き、12件が出る", async ({ page, context, browser, baseURL }, testInfo) => {
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const newestFirst = await addTwelveFavorites(page);
+    const noJs = await newContextWith(browser, baseURL!, await context.cookies(), false);
+    try {
+      const plain = await noJs.newPage();
+      await plain.goto("/profile?locale=ja");
+      await expect(favoriteCards(plain, "ja")).toHaveCount(10);
+      await favoriteSection(plain, "ja").getByRole("link", { name: MORE_TEXTS.ja.remaining, exact: true }).click();
+      await expect(plain).toHaveURL(new RegExp(`/profile\\?locale=ja&shown=20#izakaya-${newestFirst[10]}$`));
+      await expect(favoriteCards(plain, "ja").getByRole("heading", { level: 2 })).toHaveText(newestFirst.map(nameOf));
+    } finally {
+      await noJs.close();
+    }
   });
 });
 
