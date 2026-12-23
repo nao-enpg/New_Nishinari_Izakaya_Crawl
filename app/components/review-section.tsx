@@ -24,7 +24,7 @@ import { ReviewForm, useReviewWriter, type ReviewWriter } from "~/components/rev
 import { ReviewItem } from "~/components/review-item";
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
-import { useLocale, useT } from "~/i18n";
+import { useLocale, useT, withLocale } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { REVIEW_LIST_INITIAL, REVIEW_LIST_MAX, visibleReviewCount, type ReviewItem as ReviewItemData, type ReviewListData } from "~/lib/reviews/rules";
 import { cn } from "~/lib/utils";
@@ -57,10 +57,17 @@ export type ReviewListProps = {
 /** 一覧と「もっと見る」と capped の文（状態は持たない。件数は shown で受ける） */
 export function ReviewList({ items, capped, shown, onMore, listRef }: ReviewListProps) {
   const t = useT();
+  const locale = useLocale();
+  // 自分のクチコミを消す経路（clientAction がある）を、画面が動き出した後に先に読む（最初の「削除」で通信が切れても帯で知らせるため。F7 の T039 と同じ。
+  // 旅程表の店を外すと同じ形）。番号の入った経路なので、ほかの自分のクチコミの送り先も経路の情報を先に取る
+  const mineActions = items.flatMap((item) => (item.mine !== undefined ? [withLocale(`/izakaya_reviews/${item.mine.id}`, locale)] : []));
   const visible = items.slice(0, shown ?? REVIEW_LIST_MAX);
   const allShown = shown === null || shown >= items.length;
   return (
     <>
+      {mineActions[0] !== undefined && (
+        <ActionRoutePreload action={mineActions[0]} method="delete" routeId="routes/izakaya-review" discoverActions={mineActions} />
+      )}
       <ol ref={listRef} className="space-y-3">
         {visible.map((item, index) => (
           <li

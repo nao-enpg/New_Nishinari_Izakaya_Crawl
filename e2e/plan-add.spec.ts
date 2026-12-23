@@ -234,7 +234,8 @@ test.describe("居酒屋の詳細から足す（F15 の US1）", () => {
       // 帯の「旅程表を見る」で、足した旅程表の詳細へ移る（言語を保つ）
       await page.getByTestId("action-notice").getByRole("link", { name: t.viewPlan, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/plans/${idB}\\?locale=${locale}$`));
-      expect(await itemNames(page)).toEqual([nameOf(SHOP)]);
+      // サイト内の移動は、URL が変わってから画面が描き変わるまでに少し間があるので、待って読む
+      await expect.poll(() => itemNames(page)).toEqual([nameOf(SHOP)]);
       await page.goto(`/plans/${idA}?locale=${locale}`);
       expect(await itemNames(page)).toEqual([nameOf(SHOP), nameOf(SHOP)]);
     });

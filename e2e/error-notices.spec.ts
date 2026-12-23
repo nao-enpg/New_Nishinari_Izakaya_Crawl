@@ -68,7 +68,8 @@ async function noScriptContext(page: Page, browser: Browser, baseURL: string): P
 
 /** 欄の上の端が、上に貼り付くヘッダーの下の端より下（ヘッダーに隠れていない） */
 async function expectBelowHeader(page: Page, field: Locator): Promise<void> {
-  const header = await page.getByRole("banner").boundingBox();
+  // F23: 旅程表追加はシート（小窓）の中。開いている間は、シートの外（ヘッダーを含む）が読み上げから外れる（aria-hidden）ので、隠れたものも含めて探す
+  const header = await page.getByRole("banner", { includeHidden: true }).boundingBox();
   const box = await field.boundingBox();
   expect(header).not.toBeNull();
   expect(box).not.toBeNull();

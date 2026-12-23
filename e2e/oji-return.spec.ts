@@ -149,6 +149,7 @@ test.describe("開き直さないとき（US2、FR-006・FR-007、SC-004）", ()
     await showDetail(page, sheet, locale, shown[0]!.name);
     expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).not.toBeNull();
     await logoutViaProfile(page);
-    expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
+    // 捨てるのはログアウトの後の画面が動き出してから（少し後になることがある）なので、待って読む
+    await expect.poll(() => page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).toBeNull();
   });
 });
