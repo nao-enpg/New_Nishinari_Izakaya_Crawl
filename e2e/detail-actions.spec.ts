@@ -43,7 +43,7 @@ const TEXTS: Record<Locale, Texts> = {
     group: "この店の操作",
     addToPlan: "旅程表追加",
     directions: "経路検索",
-    youtube: "YouTube検索",
+    youtube: "動画検索",
     newTab: "（新しいタブで開きます）",
     reviews: (n) => `クチコミ ${n}`,
     reviewsHeading: (n) => `クチコミ ${n}件`,
@@ -143,7 +143,7 @@ test.describe("丸いボタンの列（US1）", () => {
   for (const locale of LOCALES) {
     const t = TEXTS[locale];
 
-    test(`${locale}: ログインしていないときは3つ（経路検索・YouTube検索・クチコミ X）。2つの行と「旅程表に追加」の枠は無い（場面 1）`, async ({ page }) => {
+    test(`${locale}: ログインしていないときは3つ（経路検索・動画検索・クチコミ X）。2つの行と「旅程表に追加」の枠は無い（場面 1）`, async ({ page }) => {
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       await expectControls(page, locale, [newTabName(locale, t.directions), newTabName(locale, t.youtube), t.reviews(MIXED_COUNT)]);
       await expect(groupOf(page, locale).getByRole("button")).toHaveCount(0);
@@ -152,14 +152,14 @@ test.describe("丸いボタンの列（US1）", () => {
       await expect(main(page).getByRole("combobox")).toHaveCount(0);
     });
 
-    test(`${locale}: ログイン中は4つ（旅程表追加・経路検索・YouTube検索・クチコミ X の順）（場面 2）`, async ({ page }, testInfo) => {
+    test(`${locale}: ログイン中は4つ（旅程表追加・経路検索・動画検索・クチコミ X の順）（場面 2）`, async ({ page }, testInfo) => {
       await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成の丸いボタンの利用者");
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       await expectControls(page, locale, [t.addToPlan, newTabName(locale, t.directions), newTabName(locale, t.youtube), t.reviews(MIXED_COUNT)]);
       for (const old of t.oldRows) await expect(page.getByRole("link", { name: old, exact: true })).toHaveCount(0);
     });
 
-    test(`${locale}: 経路検索・YouTube検索は新しいタブで開くリンク（opener を渡さない）（場面 3）`, async ({ page }) => {
+    test(`${locale}: 経路検索・動画検索は新しいタブで開くリンク（opener を渡さない）（場面 3）`, async ({ page }) => {
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       const expected = izakayaLinks({ name: shopOf(REVIEW_SHOP_MIXED).name, placeId: placeIdOf(REVIEW_SHOP_MIXED) });
       for (const [name, href] of [

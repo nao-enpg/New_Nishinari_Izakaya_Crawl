@@ -12,10 +12,10 @@ import { openF4State, WITH_DESCRIPTION_ID, type F4State } from "./helpers/f4-scr
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { reloadedBy, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
-// 2つのボタンは、F23（specs/023-izakaya-reviews の contracts/screens.md の 2、tasks.md T047）で丸いボタンの列の「経路検索」「YouTube検索」になった。
+// 2つのボタンは、F23（specs/023-izakaya-reviews の contracts/screens.md の 2、tasks.md T047）で丸いボタンの列の「経路検索」「動画検索」になった。
 // 読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」が続く（newTab）
 const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string; newTab: string }> = {
-  ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "経路検索", youtube: "YouTube検索", newTab: "（新しいタブで開きます）" },
+  ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "経路検索", youtube: "動画検索", newTab: "（新しいタブで開きます）" },
   en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Directions", youtube: "YouTube", newTab: "(opens in a new tab)" },
 };
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -23,7 +23,7 @@
 //   loader は見ている人の番号（userContext。要求の値から取らない。ログインしていなければ 0）を getIzakayaDetail に渡し、reviews（件数・新しい 50 件・
 //   capped）と viewer（ログイン中だけ { name }。本人の今の名前。request_id は持たない〈S-01 の B〉）を足す
 // - F23 の US1・US2（contracts/screens.md の 1・2・3・7、research.md R-01・R-02・R-09、tasks.md T017・T023）: 並びは、店名（h1）とタグ → 丸いボタンの列（DetailActions。
-//   ログイン中は「旅程表追加」「経路検索」「YouTube検索」「クチコミ X」、ログインしていないときは後ろの3つ） → 写真の部品 → 紹介文（あれば） → クチコミの節（ReviewSection）。
+//   ログイン中は「旅程表追加」「経路検索」「動画検索」「クチコミ X」、ログインしていないときは後ろの3つ） → 写真の部品 → 紹介文（あれば） → クチコミの節（ReviewSection）。
 //   「行き方を調べる」「YouTubeで検索」の行（ExternalRow）と、F15 の「旅程表に追加」の枠（DetailAddToPlan）はやめた。旅程表への追加は「旅程表追加」のシートから
 //   （JavaScript が無いときは押せない。S-01 の B。差分台帳 C-043）。詳細が root の loader のフラッシュ（izakaya_plans_plan_required）を読んで欄の下に出す道もやめた
 //   （旅程表に足す口〈/izakaya_plans〉は変えない）

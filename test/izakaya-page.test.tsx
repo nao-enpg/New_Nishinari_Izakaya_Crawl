@@ -85,14 +85,14 @@ describe("店名・タグ・紹介文の lang", () => {
 
 // F23（specs/023-izakaya-reviews の contracts/screens.md の 1・2・4・7、spec の FR-001、tasks.md T013）
 describe("丸いボタンの列（F23 の US1）", () => {
-  it("「行き方を調べる」「YouTubeで検索」の行は無い（丸いボタンの「経路検索」「YouTube検索」にした）", () => {
+  it("「行き方を調べる」「YouTubeで検索」の行は無い（丸いボタンの「経路検索」「動画検索」にした）", () => {
     for (const locale of ["ja", "en"] as const) {
       const html = render(`/izakayas/1?locale=${locale}`, data());
       for (const old of ["行き方を調べる", "YouTubeで検索", "Search Directions", "Search on YouTube"]) expect(html).not.toContain(old);
     }
   });
 
-  it("2つのリンク（経路検索・YouTube検索）は新しいタブで開き、opener を渡さない", () => {
+  it("2つのリンク（経路検索・動画検索）は新しいタブで開き、opener を渡さない", () => {
     const html = render("/izakayas/1?locale=ja", data());
     for (const url of [LINKS.directions, LINKS.youtube]) {
       expect(html).toMatch(new RegExp(`<a [^>]*href="${url.replace(/&/g, "&amp;").replace(/[?.]/g, "\\$&")}"[^>]*target="_blank"[^>]*rel="noopener noreferrer"`));

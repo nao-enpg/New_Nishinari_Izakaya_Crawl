@@ -9,7 +9,7 @@
 // - #64（#53 の1件目）: 自前の「Googleマップで見る」は出さない（写真の部品が地図で開く導線を出す）。順は、店名とタグ → 写真の部品 → 紹介文 →
 //   行き方を調べる → YouTube。ボタンは2つ（TEXTS の googleMap は、出ないことの確かめに使う）
 // - F23（specs/023-izakaya-reviews の contracts/screens.md の 1・2、research.md R-14、tasks.md T047）: 2つのボタンは、店名とタグのすぐ下の丸いボタンの列の
-//   「経路検索」「YouTube検索」（横に並ぶ。読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」）になった。順は、店名とタグ → 丸いボタンの列 → 写真の部品 →
+//   「経路検索」「動画検索」（横に並ぶ。読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」）になった。順は、店名とタグ → 丸いボタンの列 → 写真の部品 →
 //   紹介文 → クチコミの節。確かめる中身は今のまま、名前と置き場所だけを直した。クチコミの節の <ol> と <article> は、タグの <ul> と一覧のカードと分けて探す
 import type { Locator, Page } from "@playwright/test";
 
@@ -22,7 +22,7 @@ const TEXTS: Record<Locale, Record<"googleMap" | "directions" | "youtube" | "pho
   ja: {
     googleMap: "Google Mapで見る",
     directions: "経路検索",
-    youtube: "YouTube検索",
+    youtube: "動画検索",
     photoAlt: "居酒屋の写真",
     notFoundTitle: "ページが見つかりません",
     backToTop: "トップへ戻る",
@@ -386,7 +386,7 @@ for (const viewport of [
   test.describe(`F9 詳細の形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("順は、店名（h1）とタグ → 2つのリンク（丸いボタンの列で横に並ぶ。経路検索 → YouTube検索）→ 写真の部品 → 紹介文（F23）", async ({ page }) => {
+    test("順は、店名（h1）とタグ → 2つのリンク（丸いボタンの列で横に並ぶ。経路検索 → 動画検索）→ 写真の部品 → 紹介文（F23）", async ({ page }) => {
       const id = WITH_DESCRIPTION_ID;
       await openDetail(page, id);
       await expect.poll(async () => (await placeElements(page)).length).toBe(1);
@@ -415,7 +415,7 @@ for (const viewport of [
       expect(directionsBox.y + directionsBox.height).toBeLessThanOrEqual(photoBox.y + 1);
       expect(descriptionBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height - 1);
 
-      // 2つのリンクは1列に横に並ぶ（経路検索 → YouTube検索 の順に、左から右へ）
+      // 2つのリンクは1列に横に並ぶ（経路検索 → 動画検索 の順に、左から右へ）
       expect(Math.abs(youtubeBox.y - directionsBox.y)).toBeLessThanOrEqual(1);
       expect(youtubeBox.x).toBeGreaterThanOrEqual(directionsBox.x + directionsBox.width - 1);
     });

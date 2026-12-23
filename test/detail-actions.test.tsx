@@ -1,7 +1,7 @@
 // 詳細の丸いボタンの列（app/components/detail-actions.tsx の DetailActions。specs/023-izakaya-reviews の contracts/screens.md の 2、
 // research.md R-01・R-09 と「文言の案」、tasks.md T012）。workerd には DOM が無いので、確かめるのはサーバーの描画（動き出す前）だけ。
-// - role="group" と名前「この店の操作」。ログイン中は「旅程表追加」「経路検索」「YouTube検索」「クチコミ X」の順、ログインしていないときは後ろの3つ
-// - 「経路検索」「YouTube検索」は新しいタブのリンク（opener を渡さない）で、名前の後ろに見えない文字「（新しいタブで開きます）」
+// - role="group" と名前「この店の操作」。ログイン中は「旅程表追加」「経路検索」「動画検索」「クチコミ X」の順、ログインしていないときは後ろの3つ
+// - 「経路検索」「動画検索」は新しいタブのリンク（opener を渡さない）で、名前の後ろに見えない文字「（新しいタブで開きます）」
 // - 「クチコミ X」は href="#reviews"。X は件数（0 も出す）
 // - 「旅程表追加」は、サーバーの描画では disabled の button（JavaScript が無いと押せない。S-01 の B）。#detail-add-to-plan へのリンクは無い
 import { renderToStaticMarkup } from "react-dom/server";
@@ -48,16 +48,16 @@ describe("列（role=group）", () => {
     expect(render("en", props())).toContain('aria-label="Actions for this izakaya"');
   });
 
-  it("ログイン中は4つ（旅程表追加・経路検索・YouTube検索・クチコミ X の順）", () => {
+  it("ログイン中は4つ（旅程表追加・経路検索・動画検索・クチコミ X の順）", () => {
     const ja = controls(render("ja", props({ isLoggedIn: true, plans: PLANS })));
-    expect(ja.map((c) => c.text)).toEqual(["旅程表追加", "経路検索 （新しいタブで開きます）", "YouTube検索 （新しいタブで開きます）", "クチコミ 3"]);
+    expect(ja.map((c) => c.text)).toEqual(["旅程表追加", "経路検索 （新しいタブで開きます）", "動画検索 （新しいタブで開きます）", "クチコミ 3"]);
     const en = controls(render("en", props({ isLoggedIn: true, plans: PLANS })));
     expect(en.map((c) => c.text)).toEqual(["Add to plan", "Directions (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
   });
 
-  it("ログインしていないときは3つ（経路検索・YouTube検索・クチコミ X）。旅程表追加は無い", () => {
+  it("ログインしていないときは3つ（経路検索・動画検索・クチコミ X）。旅程表追加は無い", () => {
     const ja = controls(render("ja", props()));
-    expect(ja.map((c) => c.text)).toEqual(["経路検索 （新しいタブで開きます）", "YouTube検索 （新しいタブで開きます）", "クチコミ 3"]);
+    expect(ja.map((c) => c.text)).toEqual(["経路検索 （新しいタブで開きます）", "動画検索 （新しいタブで開きます）", "クチコミ 3"]);
     expect(render("ja", props())).not.toContain("旅程表追加");
     const en = controls(render("en", props()));
     expect(en.map((c) => c.text)).toEqual(["Directions (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
@@ -69,7 +69,7 @@ describe("列（role=group）", () => {
   });
 });
 
-describe("経路検索・YouTube検索（新しいタブ）", () => {
+describe("経路検索・動画検索（新しいタブ）", () => {
   it("izakayaLinks の directions・youtube へ、target=_blank・rel=noopener noreferrer の a", () => {
     const list = controls(render("ja", props()));
     const directions = list[0]!;
