@@ -52,10 +52,10 @@ pnpm exec wrangler d1 execute DB --env production --remote --command "SELECT day
 ## 4. 消す
 
 ```sh
-pnpm exec wrangler d1 execute DB --env production --remote --command "DELETE FROM izakaya_reviews WHERE id = 700123 RETURNING id"
+pnpm exec wrangler d1 execute DB --env production --remote --command "DELETE FROM izakaya_reviews WHERE id = 700123 AND izakaya_id = 4 RETURNING id"
 ```
 
-- `700123` は合成の例。3 で見つけた番号に替える。番号を間違えると別のクチコミが消えて戻せないので、流す前に番号をもう一度見る。
+- `700123` と `4`（店の番号）は合成の例。3 で見つけたクチコミの番号と、その店の番号に替える（店の番号も条件に入れ、番号を打ち間違えても別の店のクチコミは消えないようにする）。番号を間違えると別のクチコミが消えて戻せないので、流す前に番号をもう一度見る。
 - 結果に番号が1行出れば消えた。0 行なら、その番号のクチコミはもう無い（本人が先に消したなど）。
 - 消すと、その人のその日の1日の数（10 件まで）が1つ減る（その日に残っているクチコミで数えるため）。
 - 店を非表示にしても、クチコミは消えない（店を戻せばまた出る）。店ごと消したいときも、この手順で1件ずつ消す。
@@ -75,6 +75,6 @@ pnpm exec wrangler d1 execute DB --env production --remote --command "DELETE FRO
 
 - 見た本文・名前・番号を、PR・Issue・リポジトリの記録・Claude とのチャットに写さない。記録に残すのは、消した件数と合否だけ（`docs/staging-checks.md` と同じ書き方）。
 - 3 の乱用の記録は Nao の手元にだけ置き、本文を写さない。
-- 消す文は1件ずつ、番号で指す（`WHERE id = <番号>`）。番号の無い条件（店や日付だけ）で消さない。
+- 消す文は1件ずつ、番号と店で指す（`WHERE id = <番号> AND izakaya_id = <店の番号>`）。番号の無い条件（店や日付だけ）で消さない。
 - この手順のほかに、クチコミの行を変える文を流さない（本文の書き換えはしない。編集の機能も無い）。
 - 書いた人のユーザーの行は消さない。ユーザーを消す機能は今は無く、作るときは先にその人のクチコミの行を消す（`docs/architecture.md` の 14 節）。

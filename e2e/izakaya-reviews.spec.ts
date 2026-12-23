@@ -381,6 +381,7 @@ test.describe("クチコミを書く（US4）", () => {
       await waitForActionRoute(page, "routes/izakaya-reviews");
       const url = page.url();
       const before = await headingCount(page);
+      await markPhotoWidget(page);
 
       const sheet = await openWriteSheet(page, locale);
       await expect(bodyOf(page, locale)).toBeFocused();
@@ -401,6 +402,8 @@ test.describe("クチコミを書く（US4）", () => {
       await expect(top).toContainText(first);
       await expect(top).toContainText(t.anonymous);
       await expect(top.getByText(t.mine, { exact: true })).toBeVisible();
+      // loader を読み直しても、写真の部品は作り直されない（T065）
+      await expectPhotoWidgetKept(page);
 
       // もう一度: 空の欄・匿名に戻っている → 名前で出す
       await openWriteSheet(page, locale);
@@ -679,6 +682,23 @@ async function reviewIdOf(article: Locator): Promise<number> {
 }
 
 /** 消す口へ直に送る（画面と同じ形。single fetch の action の URL へ。応答の状態は action の値の状態） */
+/**
+ * 写真の部品（gmp-place-details）が作られるのを待って印を付ける（T065。plan.md の Constraints「書いた・消した後の読み直しで写真の部品は作り直されない」）。
+ * 作り直されると印は消える。e2e/izakayas.spec.ts の一覧の印と同じやり方
+ */
+async function markPhotoWidget(page: Page): Promise<void> {
+  await expect(page.locator("gmp-place-details")).toHaveCount(1);
+  await page.locator("gmp-place-details").evaluate((element) => {
+    (element as unknown as { __mark?: number }).__mark = 1;
+  });
+}
+
+/** 写真の部品が1つのままで、印が残っている（作り直されていない） */
+async function expectPhotoWidgetKept(page: Page): Promise<void> {
+  await expect(page.locator("gmp-place-details")).toHaveCount(1);
+  expect(await page.locator("gmp-place-details").evaluate((element) => (element as unknown as { __mark?: number }).__mark)).toBe(1);
+}
+
 async function deleteReview(request: APIRequestContext, origin: string, id: number): Promise<APIResponse> {
   return request.delete(`/izakaya_reviews/${id}.data?locale=ja`, { form: { inline: "1" }, headers: { Origin: origin }, maxRedirects: 0 });
 }
@@ -706,6 +726,7 @@ test.describe("自分のクチコミを消す（US5）", () => {
       await waitForActionRoute(page, "routes/izakaya-review");
       const url = page.url();
       const before = await headingCount(page);
+      await markPhotoWidget(page);
       const article = articleWith(page, text);
       await expect(article).toHaveCount(1);
       await expect(article.getByText(t.mine, { exact: true })).toBeVisible();
@@ -715,12 +736,13 @@ test.describe("自分のクチコミを消す（US5）", () => {
       const box = (await menu.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      // 閉じているときは「削除」が読み上げにも出ない
-      await expect(article.getByRole("button", { name: t.del, exact: true })).toHaveCount(0);
+      // 「削除」の読み上げの名前は「削除」＋「{日付}の自分のクチコミの操作」。閉じているときは読み上げにも出ない
+      const delName = `${t.del} ${t.actions(t.date(day))}`;
+      await expect(article.getByRole("button", { name: delName, exact: true })).toHaveCount(0);
 
       // 「…」を開いて Esc で閉じると、「…」にフォーカスが戻る
       await openReviewMenu(article);
-      const del = article.getByRole("button", { name: t.del, exact: true });
+      const del = article.getByRole("button", { name: delName, exact: true });
       await expect(del).toBeVisible();
       await del.focus();
       await page.keyboard.press("Escape");
@@ -748,6 +770,8 @@ test.describe("自分のクチコミを消す（US5）", () => {
       await expect(reviewsActionOf(page, locale, before - 1)).toBeVisible();
       await expect(headingOf(page)).toBeFocused();
       expect(page.url()).toBe(url);
+      // loader を読み直しても、写真の部品は作り直されない（T065）
+      await expectPhotoWidgetKept(page);
     }
   });
 

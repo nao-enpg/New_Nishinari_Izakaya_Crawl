@@ -367,7 +367,6 @@ export const ja = {
       retry_time: "{m}月{d}日 {h}:{mm}",
     },
   },
-  // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
   // クチコミ（F23。specs/023-izakaya-reviews の research.md の「文言の案」。関門1で Nao が承認）。`{n}` は fillMessage で埋める。キーは使う Phase で足す
   izakaya_reviews: {
     heading: "クチコミ",
@@ -398,6 +397,7 @@ export const ja = {
       submit: "投稿する",
     },
   },
+  // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
   pwa_install: {
     // カード（トップの入口のカードの下と、マイページの一番下）。region の名前とボタンの名前は同じ
     label: "ホーム画面に追加",

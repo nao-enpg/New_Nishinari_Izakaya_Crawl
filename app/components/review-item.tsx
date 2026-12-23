@@ -13,7 +13,7 @@
 // - 他人のクチコミ（mine が無い。値に番号も無い。R-06）には、印も「…」も描かない
 // - <article> は tabIndex=-1（「もっと見る」で足した最初の1件へフォーカスを移すため。research.md R-09）
 import { Ellipsis } from "lucide-react";
-import type { KeyboardEvent, Ref } from "react";
+import { useId, type KeyboardEvent, type Ref } from "react";
 
 import { DeleteButton } from "~/components/delete-button";
 import { REVIEWS_HEADING_ID } from "~/components/detail-actions";
@@ -41,6 +41,7 @@ export function ReviewItem({ item, ref }: { item: ReviewItemData; ref?: Ref<HTML
   const locale = useLocale();
   const mine = item.mine;
   const date = formatReviewDate(item.date, locale);
+  const actionsLabelId = useId();
   return (
     <article
       ref={ref}
@@ -61,7 +62,9 @@ export function ReviewItem({ item, ref }: { item: ReviewItemData; ref?: Ref<HTML
         <details className="group -mt-2 open:mt-0" onKeyDown={closeOnEscape}>
           <summary className="absolute top-2 right-2 inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-transparent text-muted-foreground select-none group-open:border-primary group-open:text-primary-strong hover:text-foreground [&::-webkit-details-marker]:hidden">
             <Ellipsis aria-hidden="true" className="size-5" />
-            <span className="sr-only">{fillMessage(t.izakaya_reviews.actions, { date })}</span>
+            <span id={actionsLabelId} className="sr-only">
+              {fillMessage(t.izakaya_reviews.actions, { date })}
+            </span>
           </summary>
           <div className="flex flex-wrap gap-2">
             <DeleteButton
@@ -69,7 +72,7 @@ export function ReviewItem({ item, ref }: { item: ReviewItemData; ref?: Ref<HTML
               operation="review_destroy"
               confirmMessage={t.izakaya_reviews.confirm_delete}
               label={t.plans.index.delete}
-              labelledBy={[]}
+              labelledBy={[actionsLabelId]}
               focusAfterRemoval={reviewsHeading}
             />
           </div>

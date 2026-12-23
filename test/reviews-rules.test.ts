@@ -97,6 +97,22 @@ describe("normalizeReviewBody（research.md R-07）", () => {
     expect(normalizeReviewBody(`${ENGLAND_FLAG}\u{E0061}x`)).toBe(`${ENGLAND_FLAG}x`);
   });
 
+  it("旗とみなすのは、地域の符号の形（数字・小文字のタグ文字が2〜6個）だけ。長い並びや大文字・記号のタグ文字は、黒旗の後ろでも除く", () => {
+    // 見えない文（タグ文字で書いた "hiddenmessage"）を黒旗の後ろに隠す
+    const hidden = [..."hiddenmessage"].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
+    expect(normalizeReviewBody(`\u{1F3F4}${hidden}\u{E007F}うまい`)).toBe("\u{1F3F4}うまい");
+    // 7個は長すぎる
+    expect(normalizeReviewBody("\u{1F3F4}\u{E0061}\u{E0062}\u{E0063}\u{E0064}\u{E0065}\u{E0066}\u{E0067}\u{E007F}x")).toBe("\u{1F3F4}x");
+    // 大文字（U+E0041）・空白（U+E0020）のタグ文字は地域の符号に使わない
+    expect(normalizeReviewBody("\u{1F3F4}\u{E0047}\u{E0042}\u{E007F}x")).toBe("\u{1F3F4}x");
+    expect(normalizeReviewBody("\u{1F3F4}\u{E0020}\u{E0062}\u{E007F}x")).toBe("\u{1F3F4}x");
+    // 1個は短すぎる
+    expect(normalizeReviewBody("\u{1F3F4}\u{E0067}\u{E007F}x")).toBe("\u{1F3F4}x");
+    // ウェールズ（gbwls）・スコットランド（gbsct）は残る
+    const wales = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}";
+    expect(normalizeReviewBody(`${wales}x`)).toBe(`${wales}x`);
+  });
+
   it("各行の末尾の空白を除き、空白だけの行を空行にする", () => {
     expect(normalizeReviewBody("一行目  \n 　 \n三行目\u3000")).toBe("一行目\n\n三行目");
   });

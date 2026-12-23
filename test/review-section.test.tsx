@@ -347,10 +347,10 @@ describe("自分のクチコミの「自分」と「…」（US5。T042）", () 
     expect(summary).toMatch(/class="[^"]*size-11[^"]*"/);
     expect(summary).toMatch(/class="[^"]*rounded-full[^"]*"/);
     expect(summary).toContain("[&amp;::-webkit-details-marker]:hidden");
-    expect(summary).toMatch(/<span class="sr-only">2026年12月21日の自分のクチコミの操作<\/span>/);
+    expect(summary).toMatch(/<span id="[^"]+" class="sr-only">2026年12月21日の自分のクチコミの操作<\/span>/);
     expect(summary).toMatch(/<svg[^>]*aria-hidden="true"/);
     const en = articleOf(render("/izakayas/7?locale=en", <ReviewSection {...section()} />), MINE.body);
-    expect(en).toMatch(/<span class="sr-only">Actions for your review on Dec 21, 2026<\/span>/);
+    expect(en).toMatch(/<span id="[^"]+" class="sr-only">Actions for your review on Dec 21, 2026<\/span>/);
     expect(articleOf(ja, NAMED.body)).not.toContain("<details");
     expect(articleOf(ja, ANON.body)).not.toContain("<summary");
   });
@@ -364,6 +364,11 @@ describe("自分のクチコミの「自分」と「…」（US5。T042）", () 
     const deleteButton = /<button[^>]*>[\s\S]*?<\/button>/.exec(details)![0];
     expect(deleteButton).toMatch(/\sdisabled=""/);
     expect(deleteButton).toContain(">削除<");
+    // 読み上げの名前は「削除」＋「{日付}の自分のクチコミの操作」（ほかの日の自分のクチコミの「削除」と区別する）
+    const labelId = /<span id="([^"]+)" class="sr-only">2026年12月21日の自分のクチコミの操作<\/span>/.exec(ja)![1];
+    const labelledby = /aria-labelledby="([^"]+)"/.exec(deleteButton)![1].split(" ");
+    expect(labelledby).toHaveLength(2);
+    expect(labelledby[1]).toBe(labelId);
     // 「削除」の行は本文の後ろ
     expect(ja.indexOf(MINE.body)).toBeLessThan(ja.indexOf("<form"));
     const en = articleOf(render("/izakayas/7?locale=en", <ReviewSection {...section()} />), MINE.body);
