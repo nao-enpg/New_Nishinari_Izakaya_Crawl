@@ -2,7 +2,7 @@
 // 第1条〜第10条は現行（docs/legacy/source/static_pages/terms.html.erb）の本文をそのまま写した。
 // 第11条は C-010 の追記（新しい構成: Google マップ、Firebase、Cloudflare）。2026-12-05 に Nao が承認（T044）。
 // 第12条は A-005（西成おぢに相談。F10 の FR-025、tasks.md T037）の追記。文案で、F10 の関門2で Nao が承認する（承認の前）。
-// 第13条は A-008（居酒屋のクチコミ。F23 の FR-018、research.md R-11、tasks.md T053）の追記。文案で、F23 の関門2で Nao が承認する（承認の前）。
+// 第13条は A-008（居酒屋のクチコミ。F23 の FR-018、research.md R-11、tasks.md T053）の追記。F23 の関門2（2026-12-23）で Nao が承認した。
 // 第6条・第7条は現行の本文なので直さず、第13条から当てはめる。
 // 18 歳未満の方が使えないことは、Gemini API の追加の規約（18 歳未満が使う・使いそうなアプリでの利用を認めていない）に合わせたもの（spec の Assumptions）。
 export function TermsContent() {
@@ -129,7 +129,7 @@ export function TermsContent() {
         </li>
       </ol>
 
-      {/* A-008 の追記（F23。文案で、Nao の承認の前） */}
+      {/* A-008 の追記（F23。2026-12-23 の関門2で Nao が承認） */}
       <h2>第13条（クチコミ）</h2>
       <ol>
         <li>

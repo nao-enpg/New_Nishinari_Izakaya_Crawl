@@ -6,7 +6,7 @@
 // 「西成おぢに相談」の節と、「外部サービスの利用」の Gemini API の項目は、A-005（F10 の FR-022・FR-023・FR-025、tasks.md T037）の追記。
 // 文案で、F10 の関門2で Nao が承認する（承認の前）。送るもの・送らないもの・記録の中身は、実装（app/lib/oji/prompt.server.ts、
 // migrations/0003_oji_consult.sql）に合わせた。記録を決めた期間で消す処理は作らない（FR-023）ので、期間は「目的が無くなるまで」と書く。
-// 「クチコミ」の節は、A-008（F23 の FR-018、research.md R-11、tasks.md T053）の追記。文案で、F23 の関門2で Nao が承認する（承認の前）。
+// 「クチコミ」の節は、A-008（F23 の FR-018、research.md R-11、tasks.md T053）の追記。F23 の関門2（2026-12-23）で Nao が承認した。
 // 保存するもの・消し方は、実装（migrations/0005_izakaya_reviews.sql、app/lib/reviews.server.ts、docs/operations/review-removal.md）に合わせた。
 // 本人が削除しても当社が削除しても行ごと消す（research.md S-03 の D）。「お客様から取得する情報」は、クチコミが今の「入力履歴」に
 // 含まれるので直さない（関門2で Nao と確かめる）。
@@ -110,7 +110,7 @@ export function PrivacyPolicyContent() {
         </li>
       </ul>
 
-      {/* A-008 の追記（F23。文案で、Nao の承認の前） */}
+      {/* A-008 の追記（F23。2026-12-23 の関門2で Nao が承認） */}
       <h2>クチコミ</h2>
       <p>本サービスの居酒屋のクチコミでは、お客様の情報を以下のとおり取り扱います。</p>
       <ul>
