@@ -40,6 +40,7 @@ model Izakaya {
   planItems          PlanItem[]
   favorites          Favorite[]
   ojiRecommendations OjiRecommendation[]
+  izakayaReviews     IzakayaReview[]
 
   @@map("izakayas")
 }
@@ -80,6 +81,7 @@ model User {
   favorites        Favorite[]
   sessions         Session[]
   ojiConsultations OjiConsultation[]
+  izakayaReviews   IzakayaReview[]
 
   @@map("users")
 }
@@ -234,4 +236,32 @@ model OjiRecommendation {
   @@unique([consultationId, position], map: "oji_recommendations_consultation_id_position_key")
   @@index([izakayaId], map: "oji_recommendations_izakaya_id_idx")
   @@map("oji_recommendations")
+}
+
+/// 居酒屋のクチコミ（F23。specs/023-izakaya-reviews の data-model.md）。1件1行。本人が消しても運営が消しても、行ごと消す（S-03 の D）
+model IzakayaReview {
+  id          Int      @id @default(autoincrement())
+  /// どの店へのクチコミか
+  izakayaId   Int      @map("izakaya_id")
+  /// 書いた人（セッションのユーザー。画面と応答には出さない。FR-009）
+  userId      Int      @map("user_id")
+  /// 書くシートが書きかけごとに作る UUID（二重送信の確かめ。research.md R-05）
+  requestId   String   @map("request_id")
+  /// 名前の出し方: named（ユーザー名で出す）・anonymous（匿名で出す）
+  display     String
+  /// named のときだけ、投稿したときのユーザーの名前（FR-015）。anonymous は NULL
+  displayName String?  @map("display_name")
+  /// 整えた後の本文（200 書記素まで。research.md R-07）
+  body        String
+  /// 日本時間の日付 YYYY-MM-DD（1日の上限の「1日」と、画面に出す日付。FR-007・FR-014）
+  dayJst      String   @map("day_jst")
+  createdAt   DateTime @map("created_at")
+  updatedAt   DateTime @map("updated_at")
+  izakaya     Izakaya  @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user        User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, requestId], map: "izakaya_reviews_user_id_request_id_key")
+  @@index([izakayaId, id], map: "izakaya_reviews_izakaya_id_id_idx")
+  @@index([userId, dayJst], map: "izakaya_reviews_user_id_day_jst_idx")
+  @@map("izakaya_reviews")
 }

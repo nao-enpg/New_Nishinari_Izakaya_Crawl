@@ -8,6 +8,9 @@ import { validateDataInput } from "../../migrate/lib/import-validate.ts";
 import {
   SYNTHETIC_DATASET,
   SYNTHETIC_IZAKAYA_EXTRAS,
+  SYNTHETIC_REVIEWS,
+  SYNTHETIC_REVIEW_AUTHORS,
+  SYNTHETIC_REVIEW_SHOPS,
   SYNTHETIC_SEED_DATASET,
   SYNTHETIC_SEED_EXTRAS,
   locationFetchedAt,
@@ -457,5 +460,100 @@ describe("一覧の段階表示の合成データ（SYNTHETIC_SEED_DATASET・SYN
     const listed = new Set(extras.filter((e) => isListed(e)).map((e) => e.izakayaId));
     const counts = seed.tags.map((t) => seed.izakayaTags.filter((r) => r.tagId === t.id && listed.has(r.izakayaId)).length);
     expect(counts).toEqual([5, 8, 3, 2, 3]);
+  });
+});
+
+// 合成のクチコミ（F23。specs/023-izakaya-reviews の research.md R-06 の確かめ方・R-14 の「合成データ」、data-model.md の 1、tasks.md T006）
+describe("合成のクチコミ（SYNTHETIC_REVIEWS。F23）", () => {
+  const seed = SYNTHETIC_SEED_DATASET;
+  const reviews = SYNTHETIC_REVIEWS;
+  const authors = SYNTHETIC_REVIEW_AUTHORS;
+  const listed = (id: number) => isListed(SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!);
+  const reviewsOf = (shop: number) => reviews.filter((r) => r.izakayaId === shop);
+  const userOf = (id: number) => seed.users.find((u) => u.id === id);
+
+  it("合成のクチコミの番号は 700001 からの連番で、ほかの合成データの番号と重ならない", () => {
+    expect(reviews.map((r) => r.id)).toEqual(reviews.map((_, i) => 700_001 + i));
+    const others = [seed.users, seed.izakayas, seed.tags, seed.plans, seed.planItems, seed.favorites].flatMap((rows) => rows.map((r) => r.id));
+    expect(Math.max(...others)).toBeLessThan(700_000);
+  });
+
+  it("書く人は合成データにすでにいるユーザーだけ（高い番号のユーザーを足さない。ログインで作られる人の番号を変えない）", () => {
+    for (const r of reviews) expect(userOf(r.userId), `クチコミ ${r.id}`).toBeDefined();
+    expect(new Set(reviews.map((r) => r.userId))).toEqual(new Set([authors.legacy.id, authors.named.id, authors.anonymous.id]));
+    expect(authors.legacy).toEqual({ id: 1, name: userOf(1)!.name });
+    expect(userOf(authors.legacy.id)!.googleSub).toBe("synthetic-user-0001");
+  });
+
+  it("匿名だけを書く人は名前で出すクチコミを書かず、その人の名前はどのクチコミの値にも無い", () => {
+    const anonymous = reviews.filter((r) => r.userId === authors.anonymous.id);
+    expect(anonymous.length).toBeGreaterThanOrEqual(1);
+    for (const r of anonymous) expect(r.display).toBe("anonymous");
+    expect(JSON.stringify(reviews)).not.toContain(authors.anonymous.name);
+    // 名前で出す人は名前だけ
+    for (const r of reviews.filter((x) => x.userId === authors.named.id)) expect(r.display).toBe("named");
+  });
+
+  it("名前で出したもの・匿名のもの・旧ユーザー（synthetic-user-0001）の名前と匿名・本文に改行と HTML のような文字がある", () => {
+    expect(reviews.some((r) => r.display === "named" && r.userId !== authors.legacy.id)).toBe(true);
+    expect(reviews.some((r) => r.display === "anonymous" && r.userId !== authors.legacy.id)).toBe(true);
+    const legacyReviews = reviews.filter((r) => r.userId === authors.legacy.id);
+    expect(legacyReviews.map((r) => r.display).sort()).toEqual(["anonymous", "named"]);
+    expect(reviews.some((r) => r.body.includes("\n"))).toBe(true);
+    expect(reviews.some((r) => /<[a-z]+>/.test(r.body) && r.body.includes("&"))).toBe(true);
+  });
+
+  it("値どうしの決まり: display は named・anonymous だけ。named は書いた人の名前、anonymous は NULL", () => {
+    for (const r of reviews) {
+      expect(["named", "anonymous"]).toContain(r.display);
+      if (r.display === "named") expect(r.displayName).toBe(userOf(r.userId)!.name);
+      else expect(r.displayName).toBeNull();
+    }
+  });
+
+  it("request_id は人ごとに重ならない（本文の整い方と request_id の形は test/db/seed.test.ts で確かめる）", () => {
+    const pairs = reviews.map((r) => `${r.userId}-${r.requestId}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  it("日付と日時は決まった過去の値（今日の上限に数えられない）", () => {
+    for (const r of reviews) {
+      expect(r.dayJst).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(r.dayJst < "2026-12-01").toBe(true);
+      expect(r.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+00:00$/);
+    }
+  });
+
+  it("51 件以上ある店（REVIEW_SHOP_MANY）と、名前・匿名の混ざった店（REVIEW_SHOP_MIXED）がある。どちらも載せている店", () => {
+    expect(listed(SYNTHETIC_REVIEW_SHOPS.many)).toBe(true);
+    expect(reviewsOf(SYNTHETIC_REVIEW_SHOPS.many).length).toBeGreaterThanOrEqual(51);
+    // 旧ユーザーは REVIEW_SHOP_MIXED だけに書く（旧ユーザーとして見たときの「自分」の印を1つの店で確かめる）
+    expect(reviewsOf(SYNTHETIC_REVIEW_SHOPS.many).some((r) => r.userId === authors.legacy.id)).toBe(false);
+    expect(listed(SYNTHETIC_REVIEW_SHOPS.mixed)).toBe(true);
+    const mixed = reviewsOf(SYNTHETIC_REVIEW_SHOPS.mixed);
+    expect(mixed.some((r) => r.display === "named")).toBe(true);
+    expect(mixed.some((r) => r.display === "anonymous")).toBe(true);
+    expect(mixed.some((r) => r.userId === authors.legacy.id)).toBe(true);
+  });
+
+  it("クチコミの無い店が 10 店（REVIEW_SHOP_EMPTY と REVIEW_SHOP_W1〜W9）。どれも載せている店で重ならない", () => {
+    const empty = [SYNTHETIC_REVIEW_SHOPS.empty, ...SYNTHETIC_REVIEW_SHOPS.writable];
+    expect(empty).toHaveLength(10);
+    expect(new Set([...empty, SYNTHETIC_REVIEW_SHOPS.mixed, SYNTHETIC_REVIEW_SHOPS.many]).size).toBe(12);
+    for (const shop of empty) {
+      expect(listed(shop), `店 ${shop}`).toBe(true);
+      expect(reviewsOf(shop), `店 ${shop}`).toEqual([]);
+    }
+  });
+
+  it("クチコミは載せている店を指す", () => {
+    for (const r of reviews) expect(listed(r.izakayaId)).toBe(true);
+  });
+
+  it("本文は合成の値で、メールや実在の値の形が無い", () => {
+    const text = JSON.stringify(reviews);
+    expect(text).not.toMatch(/@/);
+    expect(text).not.toMatch(/ChIJ|AIza/);
+    for (const r of reviews) expect(r.body).toMatch(/合成|<b>/);
   });
 });

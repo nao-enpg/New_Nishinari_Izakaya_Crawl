@@ -24,12 +24,18 @@ const FIELD_ERRORS = {
     email_blank: { field: "email", key: "contact_email_blank" },
     message_blank: { field: "message", key: "contact_message_blank" },
   },
+  // クチコミの本文（F23。specs/023-izakaya-reviews の research.md の「文言の案」）。理由は validateReviewForm の blank・too_long（display は知らせに出す）
+  review: {
+    blank: { field: "body", key: "review_body_blank" },
+    too_long: { field: "body", key: "review_body_too_long" },
+  },
 } as const satisfies Record<string, Record<string, { field: string; key: FieldErrorKey }>>;
 
 const FIELD_ORDER = {
   profile: ["name"],
   plan: ["name", "description"],
   contact: ["email", "message"],
+  review: ["body"],
 } as const satisfies { [F in keyof typeof FIELD_ERRORS]: readonly string[] };
 
 export type FieldErrorForm = keyof typeof FIELD_ERRORS;

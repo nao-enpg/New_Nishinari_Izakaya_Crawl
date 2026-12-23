@@ -5,6 +5,7 @@
     "playwright.config.ts",
     "scripts/seed/synthetic.ts",
     "scripts/migrate/lib/dataset-types.ts",
+    "app/lib/izakaya-links.ts",
     "app/lib/izakaya-rules.ts",
     "app/lib/nearby.ts",
     "app/lib/seeded-shuffle.ts",

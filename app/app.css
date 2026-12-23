@@ -200,6 +200,16 @@
   .login-intro-controls {
     display: flex;
   }
+  /*
+   * JavaScript があるときだけ隠す（F23。居酒屋の詳細のクチコミの節の 6 件目より後と「新しい50件を表示しています」。specs/023-izakaya-reviews の
+   * contracts/screens.md の 4、research.md R-03・S-02 の A。U4）。JavaScript が無いときは 50 件まで全部が見える。動き出した後は、部品が状態の件数だけを描く
+   * （この class の要素は描き替えで無くなる）。display はここで持つ（要素の class に Tailwind の display を書くと、utilities の層が勝って効かない。X1）
+   */
+  @media (scripting: enabled) {
+    .scripting-hidden {
+      display: none;
+    }
+  }
   @media (scripting: none) {
     .login-intro-track {
       flex-direction: column;

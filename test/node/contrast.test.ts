@@ -196,6 +196,8 @@ const PAIRS: Pair[] = [
   // 文字（4.5:1）。地／カードの列と、テーブルの下の「入力欄の地（#11162e）の上」の行
   ...onEach("文字", "foreground", ["地", "カード", "入力欄の地"], 4.5),
   ...onEach("弱い文字", "muted-foreground", ["地", "カード", "入力欄の地"], 4.5),
+  // 書くシート（--card の地）のラジオの丸（accent-color: var(--primary)。部品の見分けで 3:1）も、この「差し色（カード）」の組（4.5:1）で確かめる
+  // （F23。specs/023-izakaya-reviews の contracts/screens.md の 5、tasks.md T032）
   ...onEach("差し色（シアン）", "primary", ["地", "カード", "入力欄の地"], 4.5),
   ...onEach("差し色の明るい側", "primary-strong", ["地", "カード"], 4.5),
   { label: "主なボタンの文字（シアンの上）", text: "primary-foreground", ground: on("primary"), minimum: 4.5 },
@@ -204,12 +206,15 @@ const PAIRS: Pair[] = [
   { label: "カードの文字", text: "card-foreground", ground: on("card"), minimum: 4.5 },
   { label: "浮かぶ枠の文字", text: "popover-foreground", ground: on("popover"), minimum: 4.5 },
   { label: "弱い地の上の弱い文字", text: "muted-foreground", ground: on("muted"), minimum: 4.5 },
+  // クチコミの「自分」の印（F23。specs/023-izakaya-reviews の contracts/screens.md の 6、tasks.md T041）も、この組（--secondary の地の --secondary-foreground）で確かめる
   { label: "タグの文字（タグの地の上）", text: "secondary-foreground", ground: on("secondary"), minimum: 4.5 },
   { label: "押す前の文字（shadcn の --accent の上）", text: "accent-foreground", ground: on("accent"), minimum: 4.5 },
   // 副と削除のボタンの暗い塗り（F22。specs/022-header-buttons の FR-012、research.md R-03）。押したハートの桃も同じ地の上
   { label: "副のボタンの文字（ボタンの地の上）", text: "foreground", ground: on("button-surface"), minimum: 4.5 },
   { label: "削除のボタンの文字（ボタンの地の上）", text: "destructive", ground: on("button-surface"), minimum: 4.5 },
   { label: "押したハート（ボタンの地の上）", text: "accent-neon", ground: on("button-surface"), minimum: 4.5 },
+  // 詳細の丸いボタンの列の丸の中のアイコン（F23。specs/023-izakaya-reviews の contracts/screens.md の 2、tasks.md T012a。X2）。部品の見分けなので 3:1
+  { label: "丸いボタンのアイコン（ボタンの地の上）", text: "primary", ground: on("button-surface"), minimum: 3 },
   // 言語の切り替えの今の言語の側（F22。R-02）
   { label: "今の言語（タグの地の上）", text: "primary-strong", ground: on("secondary"), minimum: 4.5 },
   // 操作の部品の枠とフォーカスの輪（3:1）

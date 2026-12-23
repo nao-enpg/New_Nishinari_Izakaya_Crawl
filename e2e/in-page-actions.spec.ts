@@ -12,6 +12,7 @@ import { addShopByRequest, createPlan, induceFailure, loginAs, main, waitForActi
 import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations, answerDeleteConfirm, deleteConfirm } from "./helpers/delete-confirm";
+import { detailAddInlineNotice, detailAddSelect, detailAddSheet, openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { openPlanCardMenu } from "./helpers/plan-card";
 
 const TEXTS: Record<Locale, { del: string; position: (n: number) => string; removed: string; destroyed: string; itemGone: string; planGone: string; selectPlan: string; add: string; added: string; addFailed: string }> = {
@@ -238,6 +239,8 @@ test.describe("旅程表の削除（US3）", () => {
 });
 
 // ---- US4: 追加の失敗とログイン切れ（F15 で居酒屋の詳細へ移した。specs/015-detail-add-to-plan の US4） -----------------
+// F23（specs/023-izakaya-reviews の contracts/screens.md の 3、research.md R-14・S-04 の A、tasks.md T047）: 詳細の追加は「旅程表追加」から開くシートの中から送る。
+// 失敗はシートを開いたまま「追加」の上の知らせ（帯と同じ見た目・同じ文。inline-action-notice）、成功はシートを閉じて画面の下の帯。シートは <main> の外の dialog
 
 test.describe("追加の失敗とログイン切れ（US4）", () => {
   /** 新しい人で旅程表を1つ作り、店の詳細を開いて旅程表を選ぶ（1つなので選んである。S-03 の A）。店の番号を返す */
@@ -248,19 +251,22 @@ test.describe("追加の失敗とログイン切れ（US4）", () => {
     await open(page, `/izakayas/${shop}`, { locale });
     await waitForHydration(page);
     await waitForActionRoute(page, "routes/izakaya-plans");
-    await main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true }).selectOption({ label: "合成の失敗の旅程表" });
+    await openDetailAddSheet(page, locale);
+    await detailAddSelect(page, locale).selectOption({ label: "合成の失敗の旅程表" });
     return { planId, shop };
   }
-  const addOf = (page: Page, locale: Locale, _shop: number) => main(page).getByRole("button", { name: TEXTS[locale].add, exact: true });
+  const addOf = (page: Page, locale: Locale, _shop: number) => detailAddSheet(page, locale).getByRole("button", { name: TEXTS[locale].add, exact: true });
+  /** 失敗の知らせ（シートの中。帯と同じ見た目・同じ文） */
+  const failureNoticeOf = (page: Page, locale: Locale) => detailAddInlineNotice(page, locale);
 
   for (const failure of ["network", "server"] as const) {
-    test(`${failure}: 足すのに失敗すると、画面を移らず、帯に理由（赤）。何も足されない。戻して押し直すと足せる`, async ({ page }, testInfo) => {
+    test(`${failure}: 足すのに失敗すると、画面を移らず、シートの中に理由（赤。帯と同じ文）。何も足されない。戻して押し直すと足せる（成功は帯）`, async ({ page }, testInfo) => {
       const n = ACTION_NOTICE_TEXTS.ja;
       const { planId, shop } = await openListWithPlan(page, "ja", uniqueGoogleSub(testInfo));
       const url = page.url();
       const restore = await induceFailure(page, failure, (target) => target.pathname.startsWith("/izakaya_plans"));
       await addOf(page, "ja", shop).click();
-      await expect(actionNotice(page).getByRole("alert")).toContainText(failure === "network" ? n.network : n.server);
+      await expect(failureNoticeOf(page, "ja").getByRole("alert")).toContainText(failure === "network" ? n.network : n.server);
       expect(page.url()).toBe(url);
       await restore();
       await addOf(page, "ja", shop).click();
@@ -271,14 +277,14 @@ test.describe("追加の失敗とログイン切れ（US4）", () => {
   }
 
   for (const locale of ["ja", "en"] as const) {
-    test(`${locale}: ログインが切れていると、画面を移らず、帯に理由とログインのリンク（戻り先は今の詳細）`, async ({ page }, testInfo) => {
+    test(`${locale}: ログインが切れていると、画面を移らず、シートの中に理由とログインのリンク（戻り先は今の詳細）`, async ({ page }, testInfo) => {
       const n = ACTION_NOTICE_TEXTS[locale];
       const { shop } = await openListWithPlan(page, locale, uniqueGoogleSub(testInfo));
       const url = new URL(page.url());
       await page.context().clearCookies();
       await addOf(page, locale, shop).click();
-      await expect(actionNotice(page).getByRole("alert")).toContainText(n.sessionExpired);
-      await expect(actionNotice(page).getByRole("link", { name: n.login, exact: true })).toHaveAttribute(
+      await expect(failureNoticeOf(page, locale).getByRole("alert")).toContainText(n.sessionExpired);
+      await expect(failureNoticeOf(page, locale).getByRole("link", { name: n.login, exact: true })).toHaveAttribute(
         "href",
         `/login?locale=${locale}&return_to=${encodeURIComponent(url.pathname + url.search)}`,
       );
@@ -286,10 +292,10 @@ test.describe("追加の失敗とログイン切れ（US4）", () => {
     });
   }
 
-  test("ほかの画面で消えた旅程表に足すと、帯に「追加に失敗しました。」（赤）", async ({ page, baseURL }, testInfo) => {
+  test("ほかの画面で消えた旅程表に足すと、シートの中に「追加に失敗しました。」（赤）", async ({ page, baseURL }, testInfo) => {
     const { planId, shop } = await openListWithPlan(page, "ja", uniqueGoogleSub(testInfo));
     expect((await page.request.delete(`/plans/${planId}?locale=ja`, { headers: { Origin: baseURL! }, maxRedirects: 0 })).status()).toBe(303);
     await addOf(page, "ja", shop).click();
-    await expect(actionNotice(page).getByRole("alert")).toContainText(TEXTS.ja.addFailed);
+    await expect(failureNoticeOf(page, "ja").getByRole("alert")).toContainText(TEXTS.ja.addFailed);
   });
 });

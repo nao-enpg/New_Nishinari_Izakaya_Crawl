@@ -11,6 +11,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, open, type ColorScheme, type Locale } from "../fixtures";
 import { ACTION_NOTICE_TEXTS, actionNotice } from "./action-notice";
+import { openDetailAddSheet } from "./detail-add-sheet";
 import { ERROR_NOTICE_TEXTS, planFields, US2_TEXTS, waitForActionRoute } from "./error-notices";
 import { SYNTHETIC_NAME } from "./f3-screens";
 import { gotoAndHydrate, loginAtTop, settlePhotos, waitForAnimations } from "./f4-screens";
@@ -100,13 +101,15 @@ async function openF7StateInner(page: Page, state: F7State, options: Options): P
       }
       await gotoAndHydrate(page, "/izakayas/2", locale);
       await settlePhotos(page, false);
-      const last = main(page).getByRole("button", { name: t.add, exact: true });
+      // F23（specs/023-izakaya-reviews の tasks.md T047）: 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開くシート（<main> の外の dialog）の中
+      const sheet = await openDetailAddSheet(page, locale);
+      const last = sheet.getByRole("button", { name: t.add, exact: true });
       await last.scrollIntoViewIfNeeded();
       await last.click();
-      const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });
+      const select = sheet.getByRole("combobox", { name: t.selectPlan, exact: true });
       await expect(select).toHaveAttribute("aria-invalid", "true");
       await expect(select).toBeFocused();
-      await expect(main(page).getByText(t.planRequired, { exact: true })).toBeVisible();
+      await expect(sheet.getByText(t.planRequired, { exact: true })).toBeVisible();
       // 押したときの指の位置に別のカードが来るので、ポインターを画面の端へ外す（撮影に hover の色を残さない）
       await page.mouse.move(0, 0);
       break;

@@ -5,9 +5,18 @@
 // 手元の D1 に入れるのは F4 の分を足した SYNTHETIC_SEED_DATASET（F2 の移行のテストが使う SYNTHETIC_DATASET は変えない）。
 //
 // 何も読み込まない（Node の部品も外の部品も。workerd のテストからも読むため）。
+//
+// F23（specs/023-izakaya-reviews の tasks.md T011）: 合成のクチコミは移行データの形（Dataset）に無いので、番号をキーにした upsert の文を
+// 別の関数（syntheticReviewStatements）で作る（取り込みの import-sql.ts には触らない）。buildSeedStatements には入れない
+// （マイグレーションを途中の版までしか当てない DB〈test/db/migrations.test.ts〉にも buildSeedStatements を当てるため）。
+// pnpm db:seed・db:reset（scripts/seed/lib/run.ts）と workerd のテストの種入れは、buildSeedStatements の後ろに足して、同じまとまりで当てる。
+// 取り込みの文の検査（_import_guard。移行データの印の DB・印が無く行がある DB）で止まるときは、同じまとまりの中なので、この文も書かれない。
+// クチコミを書く人は、合成データにすでにいるユーザー（1〜3）。ユーザーの番号は AUTOINCREMENT なので、高い番号の人を足すと、
+// 後でログインで作られる人の番号が変わる（test/db/login.test.ts）。
 
-import { buildImportStatements, type SyntheticShop } from "../migrate/lib/import-sql.ts";
+import { buildImportStatements, sqlInt, sqlString, type SyntheticShop } from "../migrate/lib/import-sql.ts";
 import {
+  SYNTHETIC_REVIEWS,
   SYNTHETIC_SEED_DATASET,
   SYNTHETIC_SEED_EXTRAS,
   locationAgeRange,
@@ -33,7 +42,31 @@ export function syntheticShops(now: Date): SyntheticShop[] {
   }));
 }
 
-/** 合成データを入れる文（1つのまとまりで当てる） */
+/** 1つの文に入れる行の数（文の長さを抑える） */
+const ROWS_PER_STATEMENT = 20;
+
+/** 合成のクチコミの upsert の文（番号をキーにする。何度流しても同じ結果。合成データはいつも上書きする。buildSeedStatements の後ろに足す） */
+export function syntheticReviewStatements(): string[] {
+  const statements: string[] = [];
+  const reviewRows = SYNTHETIC_REVIEWS.map(
+    (r) =>
+      `(${sqlInt(r.id)}, ${sqlInt(r.izakayaId)}, ${sqlInt(r.userId)}, ${sqlString(r.requestId)}, ${sqlString(r.display)}, ` +
+      `${r.displayName === null ? "NULL" : sqlString(r.displayName)}, ${sqlString(r.body)}, ${sqlString(r.dayJst)}, ` +
+      `${sqlString(r.createdAt)}, ${sqlString(r.createdAt)})`,
+  );
+  for (let i = 0; i < reviewRows.length; i += ROWS_PER_STATEMENT) {
+    statements.push(
+      `INSERT INTO "izakaya_reviews" ("id", "izakaya_id", "user_id", "request_id", "display", "display_name", "body", "day_jst", "created_at", "updated_at") ` +
+        `VALUES ${reviewRows.slice(i, i + ROWS_PER_STATEMENT).join(", ")} ` +
+        `ON CONFLICT ("id") DO UPDATE SET "izakaya_id" = excluded."izakaya_id", "user_id" = excluded."user_id", ` +
+        `"request_id" = excluded."request_id", "display" = excluded."display", "display_name" = excluded."display_name", ` +
+        `"body" = excluded."body", "day_jst" = excluded."day_jst", "created_at" = excluded."created_at", "updated_at" = excluded."updated_at"`,
+    );
+  }
+  return statements;
+}
+
+/** 合成データを入れる文（1つのまとまりで当てる。合成のクチコミは入らない。syntheticReviewStatements） */
 export function buildSeedStatements(now: Date): string[] {
   return buildImportStatements({
     marker: "synthetic",

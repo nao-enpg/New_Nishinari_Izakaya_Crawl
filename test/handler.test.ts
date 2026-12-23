@@ -97,6 +97,28 @@ describe("CSRF の確かめ: 403 になるもの", () => {
   });
 });
 
+// クチコミの書く口・消す口（F23。specs/023-izakaya-reviews の contracts/http.md の 0、tasks.md T028）: 入口の確かめは経路を見ずに当たる
+describe("CSRF の確かめ: クチコミの口（F23）", () => {
+  it("よそのオリジンの POST /izakaya_reviews と DELETE /izakaya_reviews/1 は、入口で 403（口まで届かない）", async () => {
+    await expectForbidden(post(`${SITE}/izakaya_reviews?locale=ja`, { Origin: EVIL }));
+    await expectForbidden(post(`${SITE}/izakaya_reviews/1?locale=ja`, { Origin: EVIL }, "DELETE"));
+    // Origin も Sec-Fetch-Site も無いものも 403
+    await expectForbidden(post(`${SITE}/izakaya_reviews?locale=ja`));
+    await expectForbidden(post(`${SITE}/izakaya_reviews/1?locale=ja`, {}, "DELETE"));
+  });
+
+  it("Origin が無く Sec-Fetch-Site: same-origin なら通る（POST も DELETE も）", async () => {
+    for (const [url, method] of [
+      [`${SITE}/izakaya_reviews?locale=ja`, "POST"],
+      [`${SITE}/izakaya_reviews/1?locale=ja`, "DELETE"],
+    ] as const) {
+      const { response, appCalls } = await call(post(url, { "Sec-Fetch-Site": "same-origin" }, method));
+      expect(response.status).toBe(200);
+      expect(appCalls).toBe(1);
+    }
+  });
+});
+
 describe("CSRF の確かめ: React Router に渡るもの", () => {
   it("同じオリジンの POST（Origin がサイトのオリジン）", async () => {
     const { response, appCalls } = await call(post(`${SITE}/contact`, { Origin: SITE }));

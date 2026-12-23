@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -111,6 +111,14 @@
 // スマホ（390×844、DPR 2）の5枚: トップ、居酒屋一覧、旅程表一覧（持ち主。「…」を開いた）、旅程表の詳細（持ち主）、マイページ（ページ全体）。パソコン（1280×800）の1枚: 居酒屋一覧。
 // 画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f22
+// F23（居酒屋の詳細の操作の整理とクチコミ。specs/023-izakaya-reviews の research.md S-05 の A、contracts/screens.md の 9、tasks.md T054）の撮影は、
+// テストの名前に `@f23` を付けて分けてある。暗い配色だけ。合成データ（pnpm db:reset の後）と偽の Google だけ。7枚:
+// - スマホ（390×844、DPR 2）・日本語の5枚: 詳細（ログインしていない。丸いボタン3つ）、詳細（ログイン中。丸いボタン4つ）、旅程表追加のシート、
+//   クチコミの節（名前・匿名・「自分」の印と「…」を開いた）、書くシート（匿名を選んだ状態）
+// - スマホ・英語の1枚: 詳細（ログイン中）。パソコン（1280×800）・日本語の1枚: 詳細（ログイン中）
+// 店は合成のクチコミのある REVIEW_SHOP_MIXED（e2e/helpers/reviews.ts）。ログイン中は合成の旧ユーザー（LEGACY_GOOGLE_SUB。旅程表と、その店の名前と匿名の
+// クチコミを1件ずつ持つ）で、読むだけ（シートを開いても送らない。「…」を開いても消さない）。画像はリポジトリに入れない（撮影の CI の artifact）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f23
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -126,10 +134,12 @@ import { F10_STATES, openF10State, replaceWithLongOjiTexts } from "./helpers/f10
 import { F11_STATES, openF11State } from "./helpers/f11-screens";
 import { F13_STATES, openF13State } from "./helpers/f13-screens";
 import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9-screens";
-import { loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { detailAddSheet, detailAddSubmit, openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { openPlanCardMenu } from "./helpers/plan-card";
+import { REVIEW_SHOP_MIXED } from "./helpers/reviews";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -727,8 +737,8 @@ test.describe("phone f14 in-page actions", () => {
     test(`${name} @f14`, async ({ page }, testInfo) => {
       await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
       await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-      // F15 から追加は店の詳細の枠（izakayas-select の状態は詳細を開く）
-      const add = page.getByRole("main").getByRole("button", { name: locale === "ja" ? "追加" : "Add", exact: true });
+      // F15 から追加は店の詳細の枠（izakayas-select の状態は詳細を開く）。F23 から枠は「旅程表追加」で開くシート（状態はシートを開いて選んだところ）
+      const add = detailAddSubmit(page, locale);
       await add.scrollIntoViewIfNeeded();
       await add.click();
       await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED[locale]);
@@ -768,6 +778,7 @@ test.describe("phone f14 in-page actions", () => {
 // 合成データと偽の Google で撮る。画像はリポジトリに入れない（PR で見せるだけ）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f15
 // - detail-add-box-sp-<ja|en>.jpg: 店の詳細の「旅程表に追加」の枠（旅程表2つ。新しい方を選んだ状態。枠を画面に入れて撮る）
+//   F23（specs/023-izakaya-reviews の tasks.md T047）から、枠は丸いボタンの「旅程表追加」で開くシート（<main> の外の dialog）。撮影の名前は今のまま
 // - detail-add-done-sp-ja.jpg: 枠の「追加」を押した後（帯に知らせと「旅程表を見る」）
 // - detail-add-no-plans-sp-ja.jpg: 旅程表の無い人の枠（案内と「旅程表を作成」）
 // - list-no-add-sp-ja.jpg: 旅程表のある人の居酒屋一覧（欄とカードの「追加」が無い。画面の上の部分）
@@ -780,8 +791,8 @@ test.describe("phone f15 detail add to plan", () => {
     test(`${name} @f15`, async ({ page }, testInfo) => {
       await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
       await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-      const box = page.getByRole("main").getByRole("region", { name: locale === "ja" ? "旅程表に追加" : "Add to a plan", exact: true });
-      await box.scrollIntoViewIfNeeded();
+      const box = detailAddSheet(page, locale);
+      await expect(box).toBeVisible();
       await settleF9(page);
       await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
     });
@@ -790,7 +801,7 @@ test.describe("phone f15 detail add to plan", () => {
   test("detail-add-done-sp-ja.jpg @f15", async ({ page }, testInfo) => {
     await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
     await openF5State(page, "izakayas-select", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-    const add = page.getByRole("main").getByRole("button", { name: "追加", exact: true });
+    const add = detailAddSubmit(page, "ja");
     await add.scrollIntoViewIfNeeded();
     await add.click();
     await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED.ja);
@@ -806,9 +817,8 @@ test.describe("phone f15 detail add to plan", () => {
     await loginViaNav(page, "ja");
     await open(page, "/izakayas/2", { locale: "ja", colorScheme: "dark" });
     await waitForHydration(page);
-    const box = page.getByRole("main").getByRole("region", { name: "旅程表に追加", exact: true });
+    const box = await openDetailAddSheet(page, "ja");
     await expect(box.getByRole("link", { name: "旅程表を作成", exact: true })).toBeVisible();
-    await box.scrollIntoViewIfNeeded();
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "detail-add-no-plans-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
@@ -1007,5 +1017,88 @@ test.describe("desktop f22 header and buttons", () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "header-izakayas-pc-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+// ---- F23（@f23）----
+
+const F23_TEXTS = {
+  ja: { write: "書く", writeSheet: "クチコミを書く", mine: "自分" },
+  en: { write: "Write", writeSheet: "Write a review", mine: "You" },
+} as const;
+
+/** 居酒屋の詳細を開き、画面が動き出すのを待つ。login なら先に合成の旧ユーザーでログインする（読むだけ） */
+async function openF23Detail(page: Page, locale: Locale, login: boolean): Promise<void> {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+  if (login) {
+    await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await open(page, "/", { locale, colorScheme: "dark" });
+    await loginViaNav(page, locale);
+  }
+  await open(page, `/izakayas/${REVIEW_SHOP_MIXED}`, { locale, colorScheme: "dark" });
+  await waitForHydration(page);
+}
+
+/** クチコミの節（<main> の中） */
+const f23Section = (page: Page) => page.getByRole("main").locator('section[aria-labelledby="reviews"]');
+
+for (const [device, settings, locales] of [
+  ["sp", DEVICES.phone, ["ja", "en"]],
+  ["pc", DEVICES.desktop, ["ja"]],
+] as const) {
+  test.describe(`${device} f23 detail`, () => {
+    test.use({ viewport: settings.viewport, deviceScaleFactor: settings.deviceScaleFactor });
+
+    for (const locale of locales) {
+      test(`reviews-detail-login-${device}-${locale}.jpg @f23`, async ({ page }) => {
+        await openF23Detail(page, locale, true);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settleF9(page);
+        await page.screenshot({ path: join(OUT_DIR, `reviews-detail-login-${device}-${locale}.jpg`), type: "jpeg", quality: 70 });
+      });
+    }
+  });
+}
+
+test.describe("sp f23 detail screens", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  test("reviews-detail-guest-sp-ja.jpg @f23", async ({ page }) => {
+    await openF23Detail(page, "ja", false);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "reviews-detail-guest-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("reviews-add-sheet-sp-ja.jpg @f23", async ({ page }) => {
+    await openF23Detail(page, "ja", true);
+    await openDetailAddSheet(page, "ja");
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "reviews-add-sheet-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("reviews-section-sp-ja.jpg @f23", async ({ page }) => {
+    await openF23Detail(page, "ja", true);
+    // 合成の旧ユーザーのクチコミ（名前で出したもの）の「…」を開く（消さない）
+    const own = f23Section(page).getByRole("article").filter({ hasText: "合成の旧ユーザーのクチコミです（名前で出す）。" });
+    await expect(own.getByText(F23_TEXTS.ja.mine, { exact: true })).toBeVisible();
+    await own.locator("summary").click();
+    await expect(own.locator("details")).toHaveAttribute("open", "");
+    await f23Section(page).getByRole("heading", { level: 2 }).scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "reviews-section-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("reviews-write-sheet-sp-ja.jpg @f23", async ({ page }) => {
+    await openF23Detail(page, "ja", true);
+    await f23Section(page).getByRole("button", { name: F23_TEXTS.ja.write, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: F23_TEXTS.ja.writeSheet, exact: true });
+    await expect(sheet).toBeVisible();
+    // 匿名を選んだ状態（開いたときの既定）のまま、合成の本文を入れる（送らない）
+    await expect(sheet.getByRole("radio", { name: "匿名で出す", exact: true })).toBeChecked();
+    await sheet.getByRole("textbox", { name: "クチコミ", exact: true }).fill("合成の書きかけのクチコミです。\nどて焼きがうまい。");
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "reviews-write-sheet-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });

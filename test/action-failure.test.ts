@@ -7,6 +7,7 @@ import { classifyThrown, isFailedActionResult, replaceRedirectToSamePage, runSer
 import * as favoriteRoute from "../app/routes/favorite";
 import * as favoritesRoute from "../app/routes/favorites";
 import * as izakayaPlanRoute from "../app/routes/izakaya-plan";
+import * as izakayaReviewsRoute from "../app/routes/izakaya-reviews";
 import * as planRoute from "../app/routes/plan";
 import * as plansRoute from "../app/routes/plans";
 import * as profileRoute from "../app/routes/profile";
@@ -145,6 +146,10 @@ describe("isFailedActionResult（R-03。真なら読み直さない）", () => {
     ["旅程表の 422", { failure: "validation", values: { name: "", isPublic: false, description: "" }, reasons: ["blank"] }],
     ["並べ替えの 409", { ok: false, error: "conflict" }],
     ["並べ替えの 404", { ok: false, error: "not_found" }],
+    // クチコミを書く口（F23）の上限・食い違い・検証は、読み直しを止めない（4xx の既定のまま）
+    ["クチコミの 429", { ok: false, error: "limited" }],
+    ["クチコミの 409", { ok: false, error: "conflict" }],
+    ["クチコミの 422", { ok: false, error: "validation", reasons: ["blank"] }],
     ["文字列", "network"],
   ])("%s は偽", (_, value) => {
     expect(isFailedActionResult(value)).toBe(false);
@@ -163,6 +168,7 @@ describe("経路の clientAction（T036）", () => {
     ["plans（作成）", plansRoute],
     ["plan（更新・削除）", planRoute],
     ["izakaya-plan（店を外す）", izakayaPlanRoute],
+    ["izakaya-reviews（クチコミを書く。F23）", izakayaReviewsRoute],
   ] as const;
 
   describe.each(routes)("%s", (_name, route) => {

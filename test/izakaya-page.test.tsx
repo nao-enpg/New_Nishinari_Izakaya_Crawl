@@ -2,9 +2,10 @@
 // research.md R-08・R-11、tasks.md T034・T038）。workerd には DOM が無いので、確かめるのはサーバーの描画だけ。
 // 紹介文が、改行を保つ表示（white-space: pre-line）の文字として出て、HTML として解釈されないことは、合成データに改行や < を含む店が無いので、ここで確かめる。
 import { renderToStaticMarkup } from "react-dom/server";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { messages } from "../app/i18n";
 import Izakaya from "../app/routes/izakaya";
 
 type Props = Parameters<typeof Izakaya>[0];
@@ -33,6 +34,9 @@ function data(overrides: Partial<LoaderData["shop"]> = {}, maps: LoaderData["map
     maps,
     isLoggedIn: false,
     plans: [],
+    // F23 の Phase 2 で loader の値に足した（画面はまだ使わない。US1 から）
+    reviews: { total: 0, items: [], capped: false },
+    viewer: null,
   };
 }
 
@@ -79,22 +83,22 @@ describe("店名・タグ・紹介文の lang", () => {
   });
 });
 
-describe("ボタン", () => {
-  it("2つのリンク（行き方・YouTube）は新しいタブで開き、opener を渡さない。文言は言語で変わる", () => {
-    const ja = render("/izakayas/1?locale=ja", data());
-    for (const [url, label] of [
-      [LINKS.directions, "行き方を調べる"],
-      [LINKS.youtube, "YouTubeで検索"],
-    ] as const) {
-      const escaped = url.replace(/&/g, "&amp;");
-      expect(ja).toMatch(new RegExp(`<a [^>]*href="${escaped.replace(/[?.]/g, "\\$&")}"[^>]*>${label}</a>`));
+// F23（specs/023-izakaya-reviews の contracts/screens.md の 1・2・4・7、spec の FR-001、tasks.md T013）
+describe("丸いボタンの列（F23 の US1）", () => {
+  it("「行き方を調べる」「YouTubeで検索」の行は無い（丸いボタンの「経路検索」「YouTube検索」にした）", () => {
+    for (const locale of ["ja", "en"] as const) {
+      const html = render(`/izakayas/1?locale=${locale}`, data());
+      for (const old of ["行き方を調べる", "YouTubeで検索", "Search Directions", "Search on YouTube"]) expect(html).not.toContain(old);
     }
-    expect((ja.match(/target="_blank"/g) ?? []).length).toBe(2);
-    expect((ja.match(/rel="noopener noreferrer"/g) ?? []).length).toBe(2);
+  });
 
-    const en = render("/izakayas/1?locale=en", data());
-    expect(en).toContain("Search Directions");
-    expect(en).toContain("Search on YouTube");
+  it("2つのリンク（経路検索・YouTube検索）は新しいタブで開き、opener を渡さない", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    for (const url of [LINKS.directions, LINKS.youtube]) {
+      expect(html).toMatch(new RegExp(`<a [^>]*href="${url.replace(/&/g, "&amp;").replace(/[?.]/g, "\\$&")}"[^>]*target="_blank"[^>]*rel="noopener noreferrer"`));
+    }
+    expect((html.match(/target="_blank"/g) ?? []).length).toBe(2);
+    expect((html.match(/rel="noopener noreferrer"/g) ?? []).length).toBe(2);
   });
 
   it("「Googleマップで見る」は出さない（#64。写真の部品が地図で開く導線を出す）", () => {
@@ -105,25 +109,58 @@ describe("ボタン", () => {
       expect(html).not.toContain(LINKS.googleMap.replace(/&/g, "&amp;"));
     }
   });
+
+  it("「クチコミ X」の X は loader の件数", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), reviews: { total: 12, items: [], capped: false } });
+    expect(html).toMatch(/<a [^>]*href="#reviews"[^>]*>[\s\S]*?クチコミ 12<\/span><\/a>/);
+  });
 });
 
-describe("並び（#64）", () => {
-  it("写真の部品 → 紹介文 → 行き方を調べる → YouTube の順", () => {
-    const html = render("/izakayas/1?locale=ja", data());
-    const photo = html.indexOf('data-testid="place-photo"');
-    const description = html.indexOf('data-testid="shop-description"');
-    const directions = html.indexOf("行き方を調べる");
-    const youtube = html.indexOf("YouTubeで検索");
-    expect(photo).toBeGreaterThan(-1);
-    expect(description).toBeGreaterThan(photo);
-    expect(directions).toBeGreaterThan(description);
-    expect(youtube).toBeGreaterThan(directions);
+describe("並び（F23。contracts/screens.md の 1）", () => {
+  /** 並びの目印の位置 */
+  function positions(html: string) {
+    return {
+      h1: html.indexOf("<h1"),
+      tags: html.indexOf("合成タグA"),
+      group: html.indexOf('role="group"'),
+      photo: html.indexOf('data-testid="place-photo"'),
+      description: html.indexOf('data-testid="shop-description"'),
+      reviews: html.indexOf('<section aria-labelledby="reviews"'),
+    };
+  }
+
+  it("h1 → タグ → 丸いボタンの列 → 写真の部品 → 紹介文 → クチコミの節の順", () => {
+    const p = positions(render("/izakayas/1?locale=ja", data()));
+    expect(p.h1).toBeGreaterThan(-1);
+    expect(p.tags).toBeGreaterThan(p.h1);
+    expect(p.group).toBeGreaterThan(p.tags);
+    expect(p.photo).toBeGreaterThan(p.group);
+    expect(p.description).toBeGreaterThan(p.photo);
+    expect(p.reviews).toBeGreaterThan(p.description);
   });
 
-  it("紹介文が無い店では、写真の部品のすぐ後が行き方のリンク（空の要素を出さない）", () => {
-    const html = render("/izakayas/1?locale=ja", data({ description: null }));
-    expect(html).not.toContain("shop-description");
-    expect(html.indexOf("行き方を調べる")).toBeGreaterThan(html.indexOf('data-testid="place-photo"'));
+  it("紹介文が無い店でも、写真の部品のすぐ後がクチコミの節（空の要素を出さない）", () => {
+    const p = positions(render("/izakayas/1?locale=ja", data({ description: null })));
+    expect(p.description).toBe(-1);
+    expect(p.group).toBeGreaterThan(p.tags);
+    expect(p.photo).toBeGreaterThan(p.group);
+    expect(p.reviews).toBeGreaterThan(p.photo);
+  });
+});
+
+describe("クチコミの節の見出し（F23 の US1。一覧は US3）", () => {
+  it("h2#reviews（tabIndex=-1・貼り付くヘッダーに隠れない）に「クチコミ」と件数（--muted-foreground）", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), reviews: { total: 3, items: [], capped: false } });
+    const h2 = /<h2 ([^>]*)>([\s\S]*?)<\/h2>/.exec(html.slice(html.indexOf('<section aria-labelledby="reviews"')))!;
+    expect(h2[1]).toContain('id="reviews"');
+    expect(h2[1]).toContain('tabindex="-1"');
+    expect(h2[1]).toMatch(/scroll-mt-/);
+    expect(h2[2]).toMatch(/^クチコミ <span class="[^"]*text-muted-foreground[^"]*">3件<\/span>$/);
+  });
+
+  it("英語の画面は Reviews と件数（数だけ）", () => {
+    const html = render("/izakayas/1?locale=en", { ...data(), reviews: { total: 3, items: [], capped: false } });
+    expect(html).toMatch(/<h2 [^>]*id="reviews"[^>]*>Reviews <span class="[^"]*">3<\/span><\/h2>/);
   });
 });
 
@@ -153,40 +190,53 @@ describe("お気に入りは無い（未ログインの画面）", () => {
   });
 });
 
-// F15（specs/015-detail-add-to-plan の FR-001・FR-005・FR-006、S-01 の A・S-02 の B）
-describe("旅程表に追加（F15）", () => {
+// F15 の「旅程表に追加」の枠は詳細に無い（F23。S-01 の B。contracts/screens.md の 1・7、tasks.md T019）。旅程表への追加は丸いボタンの「旅程表追加」のシートから
+describe("旅程表に追加の枠が無い（F23 の US2。S-01 の B）", () => {
   const PLANS = [
     { id: 9, name: "合成の旅程表B" },
     { id: 4, name: "合成の旅程表A" },
   ];
 
-  it("ログイン中で旅程表あり: 紹介文の後、「行き方を調べる」の前に「旅程表に追加」の枠（欄と「追加」）", () => {
-    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans: PLANS });
-    const description = html.indexOf('data-testid="shop-description"');
-    const box = html.indexOf("旅程表に追加</h2>");
-    const directions = html.indexOf("行き方を調べる");
-    expect(description).toBeGreaterThan(-1);
-    expect(box).toBeGreaterThan(description);
-    expect(directions).toBeGreaterThan(box);
-    expect(html).toContain('name="izakaya_plan[plan_id]"');
-    expect(html).toContain('value="1"');
+  it("ログイン中でも、枠（見出し・旅程表を選ぶ欄・「追加」）と #detail-add-to-plan へのリンクが無い。「旅程表追加」は disabled の button", () => {
+    for (const plans of [PLANS, []]) {
+      const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans });
+      expect(html).not.toContain("detail-add-to-plan");
+      expect(html).not.toContain("旅程表に追加</h2>");
+      expect(html).not.toContain("<form");
+      expect(html).not.toContain("<select");
+      expect(html).not.toContain('name="izakaya_plan[plan_id]"');
+      expect(html).not.toMatch(/>追加<\/button>/);
+      expect(html).not.toContain("/plans/new");
+      expect(html).toMatch(/<button [^>]*type="button"[^>]*disabled=""[^>]*>[\s\S]*?旅程表追加<\/span><\/button>/);
+    }
   });
 
-  it("紹介文が無い店でも、写真の部品の後・行き方の前", () => {
-    const html = render("/izakayas/1?locale=ja", { ...data({ description: null }), isLoggedIn: true, plans: PLANS });
-    expect(html.indexOf("旅程表に追加</h2>")).toBeGreaterThan(html.indexOf('data-testid="place-photo"'));
-    expect(html.indexOf("行き方を調べる")).toBeGreaterThan(html.indexOf("旅程表に追加</h2>"));
+  it("「旅程表を選んでいない」の Cookie の知らせ（izakaya_plans_plan_required）を受けても、詳細に欄の下の理由を出さない（欄が無い）", () => {
+    const props = { loaderData: { ...data(), isLoggedIn: true, plans: PLANS } } as unknown as Props;
+    const router = createMemoryRouter(
+      [
+        {
+          id: "root",
+          path: "/",
+          loader: () => ({ flash: { key: "izakaya_plans_plan_required", id: "flash-1", type: "danger" } }),
+          Component: () => <Outlet />,
+          children: [{ path: "*", Component: () => <Izakaya {...props} /> }],
+        },
+      ],
+      {
+        initialEntries: ["/izakayas/1?locale=ja"],
+        hydrationData: { loaderData: { root: { flash: { key: "izakaya_plans_plan_required", id: "flash-1", type: "danger" } } } },
+      },
+    );
+    const html = renderToStaticMarkup(<RouterProvider router={router} />);
+    expect(html).toContain("<main");
+    expect(html).not.toContain(messages.ja.flash.messages.izakaya_plans_plan_required);
+    expect(html).not.toContain('aria-invalid="true"');
   });
 
-  it("ログイン中で旅程表が無い: 案内と「旅程表を作成」。欄は無い", () => {
-    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans: [] });
-    expect(html).toContain("旅程表に追加</h2>");
-    expect(html).toContain('href="/plans/new?locale=ja"');
-    expect(html).not.toContain("<select");
-  });
-
-  it("ログインしていない: 枠も案内も出さない（S-02 の B）", () => {
+  it("ログインしていない: 「旅程表追加」も枠も出さない", () => {
     const html = render("/izakayas/1?locale=ja", data());
+    expect(html).not.toContain("旅程表追加");
     expect(html).not.toContain("旅程表に追加");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("<select");

@@ -23,7 +23,7 @@ import {
 } from "../../app/lib/oji/consultations.server";
 import { OJI_SITE_DAILY_LIMIT, OJI_USER_DAILY_LIMIT } from "../../app/lib/oji/limits";
 import { ownPlanOptionsStatement } from "../../app/lib/plans.server";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
 /** 日本時間 2026-12-16 の昼 */
@@ -33,7 +33,7 @@ const PREVIOUS_DAY = "2026-12-15";
 const USAGE = { inputTokens: 3000, outputTokens: 190 };
 
 const OJI_TABLES = ["oji_recommendations", "oji_consultation_turns", "oji_consultations"];
-const TABLES = [...OJI_TABLES, "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"];
+const TABLES = [...OJI_TABLES, "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"];
 
 let uuidCounter = 0;
 /** 合成の requestId（UUID の形） */
@@ -44,7 +44,7 @@ function newRequestId(): string {
 
 beforeEach(async () => {
   await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 afterAll(async () => {
@@ -146,7 +146,7 @@ describe("載せている店があるか（3.1 の前の確かめ）", () => {
   });
 
   it("店が0件なら無い", async () => {
-    await env.DB.batch(["plan_items", "favorites", "izakaya_tags", "izakayas"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
+    await env.DB.batch(["izakaya_reviews", "plan_items", "favorites", "izakaya_tags", "izakayas"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
     expect(await hasListedIzakayas(env.DB)).toBe(false);
   });
 

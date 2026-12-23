@@ -7,7 +7,8 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test } from "./fixtures";
-import { addShopByRequest, createPlan, heartOf, loginAs, main } from "./helpers/error-notices";
+import { openDetailAddSheet } from "./helpers/detail-add-sheet";
+import { addShopByRequest, createPlan, heartOf, loginAs, main, waitForActionRoute } from "./helpers/error-notices";
 import { LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { mainNav, NAV_TEXTS, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
@@ -186,6 +187,9 @@ test.describe("変えた後に戻ると古い状態が出ない（US2）と、�
     await main(page).getByRole("link", { name: nameOf(inPlan), exact: true }).first().click();
     await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${inPlan}`);
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(nameOf(inPlan));
+    // 店の詳細の描画の後の処理（送り先の先読み・移動の後の印の片付け）が済んでから戻る。済む前に戻ると、片付けが戻った先の印まで消して読みに行くことがある
+    // （人の操作では起きない速さ。F23 で詳細の部品が増えて、CI で時々当たるようになった）
+    await waitForActionRoute(page, "routes/izakaya-plans", "routes/izakaya-reviews");
     expect(
       await goBackCounting(page, async () => {
         await expect(page).toHaveURL((url) => url.pathname === `/plans/${planId}`);
@@ -200,9 +204,11 @@ test.describe("変えた後に戻ると古い状態が出ない（US2）と、�
     await waitForSeedWritten(page);
     await openShopFromList(page, added);
     await waitForHydration(page);
-    await main(page).getByRole("combobox", { name: TEXTS.selectPlan, exact: true }).selectOption(String(planId));
+    // 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開くシート（<main> の外）の中（F23。specs/023-izakaya-reviews の tasks.md T047）
+    const sheet = await openDetailAddSheet(page, "ja");
+    await sheet.getByRole("combobox", { name: TEXTS.selectPlan, exact: true }).selectOption(String(planId));
     const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
-    await main(page).getByRole("button", { name: TEXTS.add, exact: true }).click();
+    await sheet.getByRole("button", { name: TEXTS.add, exact: true }).click();
     await posted;
     await expect(page.getByTestId("action-notice")).toContainText(TEXTS.added);
     await page.goBack();

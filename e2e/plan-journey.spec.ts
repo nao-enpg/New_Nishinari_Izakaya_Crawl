@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
+import { openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { LISTED_IDS_SEEDED, searchWithoutRandom, waitForSeedWritten } from "./helpers/list-seed";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { openPlanCardMenu } from "./helpers/plan-card";
@@ -138,6 +139,7 @@ for (const locale of LOCALES) {
 
     // 詳細の「居酒屋を追加」→ 居酒屋一覧 → 店のカードの店名から店の詳細へ。詳細の「旅程表に追加」で「追加」を押す（旅程表が1つなので選んである）。
     // F15（specs/015-detail-add-to-plan の US1）: 画面は移らず、帯に知らせと「旅程表を見る」が出る。一覧へ戻って次の店も足す。最後に帯の「旅程表を見る」で詳細へ戻る
+    // F23（specs/023-izakaya-reviews の contracts/screens.md の 3、tasks.md T047）: 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開くシート（<main> の外）の中
     const planUrl = page.url();
     await waitForHydration(page);
     await main(page).getByRole("link", { name: t.addIzakaya, exact: true }).click();
@@ -152,9 +154,10 @@ for (const locale of LOCALES) {
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(shop);
       await waitForHydration(page);
       const detailUrl = page.url();
-      await expect(main(page).getByRole("combobox", { name: t.selectPlan, exact: true })).toHaveValue(new RegExp(`^${new URL(planUrl).pathname.split("/").at(-1)}$`));
+      const sheet = await openDetailAddSheet(page, locale);
+      await expect(sheet.getByRole("combobox", { name: t.selectPlan, exact: true })).toHaveValue(new RegExp(`^${new URL(planUrl).pathname.split("/").at(-1)}$`));
       const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
-      await main(page).getByRole("button", { name: t.add, exact: true }).click();
+      await sheet.getByRole("button", { name: t.add, exact: true }).click();
       await posted;
       await expect(page.getByTestId("action-notice")).toContainText(t.added);
       expect(page.url()).toBe(detailUrl);

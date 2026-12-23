@@ -186,15 +186,15 @@ const DOCUMENTS = [
     name: "利用規約",
     path: "/terms",
     heading: "利用規約",
-    // 現行の本文の最初と最後の条と、C-010 の追記（Google マップ・Firebase・Cloudflare）
-    sections: ["第1条（適用）", "第10条（一般条項）", "第11条（外部サービス）"],
+    // 現行の本文の最初と最後の条と、C-010 の追記（Google マップ・Firebase・Cloudflare）と、A-008 の追記（F23 のクチコミ）
+    sections: ["第1条（適用）", "第10条（一般条項）", "第11条（外部サービス）", "第13条（クチコミ）"],
     mentions: ["Google マップ", "Firebase Authentication", "Cloudflare"],
   },
   {
     name: "プライバシーポリシー",
     path: "/privacy_policy",
     heading: "プライバシーポリシー",
-    sections: ["お客様から取得する情報", "アクセス解析ツール", "外部サービスの利用", "お問い合わせ"],
+    sections: ["お客様から取得する情報", "アクセス解析ツール", "外部サービスの利用", "クチコミ", "お問い合わせ"],
     mentions: ["Google マップ", "Firebase Authentication", "Cloudflare"],
   },
 ] as const;

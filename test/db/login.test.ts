@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createLoginSession } from "../../app/lib/auth/login.server";
 import { generateSessionId, hashSessionId } from "../../app/lib/auth/session-rules";
 import { toDbDateTime } from "../../app/lib/db-datetime";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 const THIRTY_DAYS_LATER = toDbDateTime(new Date("2027-01-05T03:00:00.000Z"));
@@ -46,11 +46,11 @@ function login(googleSub: string, name: string | null, previousSessionId?: strin
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 describe("旧ユーザーのログイン（SC-001）", () => {

@@ -8,6 +8,10 @@
 //   JavaScript があるときは画面を移らない操作。ログインが切れたら帯にログインのボタン。相手が無いときは赤の知らせ（追加は izakaya_plans_create_failure、
 //   外す・削除は「すでに無い」の知らせ）。追加はサーバーの検証で止まったときも帯（ふつうはブラウザで止めて、欄の下に出す）。
 //   成功の帯は noticeForActionSuccess（種類とキーは今までの Cookie の知らせと同じ。追加は足した旅程表へのリンク「旅程表を見る」付き。S-01 の A）
+// - F23（specs/023-izakaya-reviews の data-model.md の 5 のテーブル。C1）: クチコミを書く（review_create）・消す（review_destroy）は画面を移らない操作。
+//   書くの validation・invalid・not_found・conflict は「投稿できませんでした。」、上限（limited）は「今日はもう書けません…」。ただし validation の reasons に
+//   blank・too_long があれば知らせを出さない（欄の下に出す。noticeForActionResult が reasons を見る）。消すの not_found・invalid は「すでにありません」。
+//   limited を知らせにするのは書くだけ（ほかの操作は null）
 import type { ActionFailure } from "~/lib/action-failure";
 import type { FlashKey, FlashType } from "~/lib/flash";
 
@@ -22,7 +26,9 @@ export type ActionOperation =
   | "plan_item_destroy" // 店を外す（同）
   | "plan_item_add" // 旅程表に追加（同）
   | "map_load" // 地図の読み込み
-  | "login"; // Google ログイン
+  | "login" // Google ログイン
+  | "review_create" // クチコミを書く（F23。画面を移らない操作）
+  | "review_destroy"; // クチコミを消す（同）
 
 /** 帯の行き先のリンク（F14）。to は言語を付ける前のサイトの中のパス、label は辞書の action_notice のキー */
 export type NoticeLink = { to: string; label: "view_plan" };
@@ -46,6 +52,8 @@ const IN_PAGE: ReadonlySet<ActionOperation> = new Set([
   "plan_destroy",
   "plan_item_destroy",
   "plan_item_add",
+  "review_create",
+  "review_destroy",
 ]);
 
 /** 相手が無い（not_found・invalid）ときの知らせ（F14。無い・他人の・形が合わないを区別しない） */
@@ -55,12 +63,20 @@ const NOT_FOUND_KEYS: Partial<Record<ActionOperation, FlashKey>> = {
   plan_destroy: "plans_destroy_not_found",
   plan_item_destroy: "izakaya_plans_destroy_not_found",
   plan_item_add: "izakaya_plans_create_failure",
+  review_create: "izakaya_reviews_create_failure",
+  review_destroy: "izakaya_reviews_destroy_not_found",
 };
 
 /** 操作 × 失敗の種類 → 帯の知らせ（research.md R-02 のテーブル） */
 export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure): NoticeSpec | null {
   // 追加の検証の失敗（旅程表を選んでいないのにサーバーへ届いた）は、帯で「追加に失敗しました。」。ほかの validation は欄の下に出す
-  if (failure === "validation") return operation === "plan_item_add" ? { type: "danger", key: "izakaya_plans_create_failure" } : null;
+  if (failure === "validation") {
+    if (operation === "plan_item_add") return { type: "danger", key: "izakaya_plans_create_failure" };
+    // クチコミを書くの validation（名前の出し方の値が違う。本文の理由は noticeForActionResult が止める）は「投稿できませんでした。」
+    return operation === "review_create" ? { type: "danger", key: "izakaya_reviews_create_failure" } : null;
+  }
+  // 上限（F23）: クチコミを書くだけ
+  if (failure === "limited") return operation === "review_create" ? { type: "danger", key: "izakaya_reviews_limited" } : null;
   if (operation === "map_load") {
     return failure === "network" || failure === "server" ? { type: "danger", key: "map_load_failure" } : null;
   }
@@ -72,10 +88,23 @@ export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure)
     return key === undefined ? null : { type: "danger", key };
   }
   // conflict
+  if (operation === "review_create") return { type: "danger", key: "izakaya_reviews_create_failure" };
   return operation === "reorder" ? { type: "notice", key: "plans_reorder_conflict" } : null;
 }
 
-const ACTION_FAILURES: ReadonlySet<unknown> = new Set<ActionFailure>(["validation", "unauthenticated", "not_found", "conflict", "invalid", "network", "server"]);
+const ACTION_FAILURES: ReadonlySet<unknown> = new Set<ActionFailure>([
+  "validation",
+  "unauthenticated",
+  "not_found",
+  "conflict",
+  "invalid",
+  "limited",
+  "network",
+  "server",
+]);
+
+/** クチコミの本文の理由（欄の下に出すもの）。書くの validation の reasons にこれがあれば、知らせを出さない（F23） */
+const REVIEW_FIELD_REASONS: ReadonlySet<unknown> = new Set(["blank", "too_long"]);
 
 /**
  * 送った結果（fetcher.data・clientAction の値）から帯の知らせを決める。結果の error が失敗の種類（ActionFailure）で、ok が true でないときだけ
@@ -83,8 +112,10 @@ const ACTION_FAILURES: ReadonlySet<unknown> = new Set<ActionFailure>(["validatio
  */
 export function noticeForActionResult(operation: ActionOperation, result: unknown): NoticeSpec | null {
   if (result === null || typeof result !== "object") return null;
-  const { ok, error } = result as { ok?: unknown; error?: unknown };
+  const { ok, error, reasons } = result as { ok?: unknown; error?: unknown; reasons?: unknown };
   if (ok === true || !ACTION_FAILURES.has(error)) return null;
+  // クチコミを書くの 422 で本文の理由（blank・too_long）があれば、欄の下に出す（知らせは出さない。data-model.md の 5）
+  if (operation === "review_create" && error === "validation" && Array.isArray(reasons) && reasons.some((reason) => REVIEW_FIELD_REASONS.has(reason))) return null;
   return noticeKeyFor(operation, error as ActionFailure);
 }
 
@@ -101,6 +132,9 @@ export function noticeForActionSuccess(operation: ActionOperation, result: unkno
   if (result === null || typeof result !== "object" || (result as { ok?: unknown }).ok !== true) return null;
   if (operation === "plan_item_destroy") return { type: "notice", key: "izakaya_plans_destroy_success" };
   if (operation === "plan_destroy") return { type: "success", key: "plans_destroy_success" };
+  // クチコミ（F23。data-model.md の 5）
+  if (operation === "review_create") return { type: "notice", key: "izakaya_reviews_create_success" };
+  if (operation === "review_destroy") return { type: "success", key: "izakaya_reviews_destroy_success" };
   if (operation === "plan_item_add") {
     const { planId } = result as { planId?: unknown };
     if (!isPositiveInteger(planId)) return null;

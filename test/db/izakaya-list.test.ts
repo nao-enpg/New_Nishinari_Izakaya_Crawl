@@ -9,7 +9,7 @@ import { parseIzakayaSearch, type IzakayaSearch } from "../../app/lib/izakaya-se
 import { listIzakayas } from "../../app/lib/izakaya-list.server";
 import { seededShuffle } from "../../app/lib/seeded-shuffle";
 import { isLocationValid, locationExpiryCutoff } from "../../app/lib/izakaya-rules";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 
@@ -18,11 +18,11 @@ const LISTED_IDS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 /** 検索のクエリ文字列から、routes の loader と同じ手順で検索の条件を作る */

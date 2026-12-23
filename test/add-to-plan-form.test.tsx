@@ -4,7 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { AddToPlanButton, AddToPlanForm, DetailAddToPlan, initialPlanId, nextPlanRequired } from "../app/components/add-to-plan-form";
+import {
+  AddToPlanButton,
+  AddToPlanForm,
+  DetailAddToPlanForm,
+  initialPlanId,
+  nextPlanRequired,
+  sheetNoticePlacement,
+  type DetailAddToPlanSubmitState,
+} from "../app/components/add-to-plan-form";
 import { IzakayaCard } from "../app/components/izakaya-card";
 import { messages } from "../app/i18n";
 
@@ -169,11 +177,30 @@ describe("旅程表を選んでいないとき（欄の下の理由）", () => {
   });
 });
 
-// 居酒屋の詳細の「旅程表に追加」（F15。specs/015-detail-add-to-plan の FR-001・FR-004・FR-005・FR-009・FR-011、research.md R-01・R-05、S-01・S-03 の A）
-describe("DetailAddToPlan（居酒屋の詳細の「旅程表に追加」）", () => {
-  it("見出し「旅程表に追加」の枠。POST /izakaya_plans?locale=<言語> のフォームに、旅程表を選ぶ欄・店の番号の隠し欄・「追加」が1つずつ", () => {
-    const html = render("/izakayas/7?locale=ja", <DetailAddToPlan izakayaId={7} plans={PLANS} />);
-    expect(html).toContain("旅程表に追加</h2>");
+// 居酒屋の詳細の旅程表追加のシートの中身（F23。specs/023-izakaya-reviews の contracts/screens.md の 3、research.md R-02・S-04 の A、tasks.md T018）。
+// F15 の「旅程表に追加」の枠（DetailAddToPlan の section）はやめ、フォームをシートの中身にした（S-01 の B）。Radix のシートはサーバーの描画で中身を出さないので、
+// 中身の部品（DetailAddToPlanForm）を直に描いて確かめる。送信の状態は中身の部品の外（DetailActions）が持ち、引数で渡す（U2）
+describe("DetailAddToPlanForm（旅程表追加のシートの中身）", () => {
+  /** 外から渡す送信の状態（中身の部品は状態を持たない） */
+  function state(overrides: Partial<DetailAddToPlanSubmitState> = {}): DetailAddToPlanSubmitState {
+    return {
+      selectRef: { current: null },
+      planId: "",
+      planRequired: false,
+      busy: false,
+      action: "/izakaya_plans?locale=ja",
+      inlineNotice: { notice: null, id: 0 },
+      onSubmit: () => {},
+      onSelectChange: () => {},
+      ...overrides,
+    };
+  }
+
+  it("POST /izakaya_plans?locale=<言語> のフォームに、旅程表を選ぶ欄・店の番号の隠し欄・「追加」が1つずつ。見出しは持たない（シートの題に任せる）", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state()} />);
+    expect(html).not.toContain("<h2");
+    expect(html).not.toContain("<section");
+    expect(html).toContain('id=":d:"');
     expect(html).toContain('method="post"');
     expect(html).toContain('action="/izakaya_plans?locale=ja"');
     expect(html.match(/<select/g)).toHaveLength(1);
@@ -181,41 +208,61 @@ describe("DetailAddToPlan（居酒屋の詳細の「旅程表に追加」）", (
     expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="izakaya_plan\[izakaya_id\]"[^>]*value="7"|<input[^>]*name="izakaya_plan\[izakaya_id\]"[^>]*type="hidden"[^>]*value="7"/);
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*>追加<\/button>/);
-    // 枠は見出しで名前を付ける
-    const labelledBy = /<section[^>]*aria-labelledby="([^"]*)"/.exec(html)![1]!;
-    expect(html).toContain(`<h2 id="${labelledBy}"`);
   });
 
-  it("旅程表が2つ以上: 最初の項目は値が空の「旅程表を選択」で、それが選ばれている（S-03 の A）", () => {
-    const html = render("/izakayas/7?locale=ja", <DetailAddToPlan izakayaId={7} plans={PLANS} />);
-    expect(html).toMatch(/<option[^>]*selected[^>]*value=""|<option[^>]*value=""[^>]*selected/);
+  it("欄の読み上げの名前は、見た目は隠した label「旅程表を選択」。最初の項目は値が空の「旅程表を選択」、続けて渡された順", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state()} />);
+    const selectId = /<select[^>]*id="([^"]*)"/.exec(html)![1]!;
+    expect(html).toContain(`<label for="${selectId}" class="sr-only">旅程表を選択</label>`);
     const options = [...html.matchAll(/<option([^>]*)>([^<]*)<\/option>/g)].map((m) => m[2]);
     expect(options).toEqual(["旅程表を選択", "合成の旅程表B", "名前なし", "名前なし", "&lt;b&gt;合成&lt;/b&gt;"]);
   });
 
-  it("旅程表が1つだけ: その旅程表を選んだ状態で出す（S-03 の A）", () => {
-    const html = render("/izakayas/7?locale=ja", <DetailAddToPlan izakayaId={7} plans={[{ id: 5, name: "合成のひとつ" }]} />);
-    expect(html).toMatch(/<option[^>]*selected[^>]*value="5"|<option[^>]*value="5"[^>]*selected/);
+  it("選んだ旅程表は外から渡した値（閉じて開き直しても戻る。U2）", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state({ planId: "4" })} />);
+    expect(html).toMatch(/<option[^>]*selected[^>]*value="4"|<option[^>]*value="4"[^>]*selected/);
     expect(html).not.toMatch(/<option[^>]*selected[^>]*value=""|<option[^>]*value=""[^>]*selected/);
   });
 
-  it("initialPlanId: 1つなら その番号、0・2つ以上なら空", () => {
+  it("initialPlanId: 1つなら その番号、0・2つ以上なら空（外の状態の最初の値。F15 の S-03 の A）", () => {
     expect(initialPlanId([{ id: 5, name: null }])).toBe("5");
     expect(initialPlanId(PLANS)).toBe("");
     expect(initialPlanId([])).toBe("");
   });
 
-  it("サーバーから izakaya_plans_plan_required が来たとき: 欄の下に理由と autofocus（JavaScript が無いときの戻り。FR-011）", () => {
-    const html = render("/izakayas/7?locale=ja", <DetailAddToPlan izakayaId={7} plans={PLANS} planRequiredFlashId="flash-1" />);
+  it("旅程表を選んでいない: 欄の下に理由、欄に aria-invalid と理由を指す aria-describedby（autofocus は付けない）", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state({ planRequired: true })} />);
     const select = /<select[^>]*>/.exec(html)![0];
     expect(select).toContain('aria-invalid="true"');
-    expect(select).toContain('autofocus=""');
+    expect(select).not.toContain("autofocus");
+    const describedBy = /aria-describedby="([^"]*)"/.exec(select)![1]!;
+    expect(html).toContain(`id="${describedBy}"`);
     expect(html).toContain(messages.ja.flash.messages.izakaya_plans_plan_required);
   });
 
-  it("旅程表が無い: 欄とボタンの代わりに、案内と「旅程表を作成」（/plans/new?locale=<言語>）（FR-005）", () => {
-    const html = render("/izakayas/7?locale=ja", <DetailAddToPlan izakayaId={7} plans={[]} />);
-    expect(html).toContain("旅程表に追加</h2>");
+  it("失敗の知らせ（外から渡した値）は「追加」の上に、帯と同じ見た目で出す（S-04 の A）", () => {
+    const html = render(
+      "/izakayas/7?locale=ja",
+      <DetailAddToPlanForm
+        formId=":d:"
+        izakayaId={7}
+        plans={PLANS}
+        state={state({ inlineNotice: { notice: { type: "danger", key: "action_network_failure" }, id: 1 } })}
+      />,
+    );
+    const notice = html.indexOf('data-testid="inline-action-notice"');
+    expect(notice).toBeGreaterThan(-1);
+    expect(html.indexOf(">追加</button>")).toBeGreaterThan(notice);
+    expect(html).toContain(messages.ja.flash.messages.action_network_failure);
+  });
+
+  it("送っている間は「追加」が aria-disabled（2回目を送らない）", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state({ busy: true })} />);
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>追加<\/button>/);
+  });
+
+  it("旅程表が無い: 欄とボタンの代わりに、案内と「旅程表を作成」（/plans/new?locale=<言語>）", () => {
+    const html = render("/izakayas/7?locale=ja", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={[]} state={state()} />);
     expect(html).toContain(messages.ja.izakayas.show.no_plans);
     expect(html).toMatch(/<a[^>]*href="\/plans\/new\?locale=ja"[^>]*>旅程表を作成<\/a>/);
     expect(html).not.toContain("<select");
@@ -223,12 +270,25 @@ describe("DetailAddToPlan（居酒屋の詳細の「旅程表に追加」）", (
   });
 
   it("英語の画面は英語の文言と locale=en", () => {
-    const html = render("/izakayas/7?locale=en", <DetailAddToPlan izakayaId={7} plans={PLANS} />);
-    expect(html).toContain(`${messages.en.izakayas.show.add_to_plan}</h2>`);
+    const html = render("/izakayas/7?locale=en", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={PLANS} state={state({ action: "/izakaya_plans?locale=en" })} />);
     expect(html).toContain('action="/izakaya_plans?locale=en"');
     expect(html).toMatch(/>Add<\/button>/);
-    const empty = render("/izakayas/7?locale=en", <DetailAddToPlan izakayaId={7} plans={[]} />);
+    const empty = render("/izakayas/7?locale=en", <DetailAddToPlanForm formId=":d:" izakayaId={7} plans={[]} state={state()} />);
     expect(empty).toContain(messages.en.izakayas.show.no_plans);
     expect(empty).toContain('href="/plans/new?locale=en"');
+  });
+});
+
+// 結果の出し方の新しい型（S-04 の A。research.md R-02、tasks.md T018）。シートが開いているときは、成功は閉じてから帯（A1）・失敗はシートの中。
+// 閉じているとき（送っている途中で閉じた）は、どちらも帯（U2）
+describe("sheetNoticePlacement（シートの中から送った結果の出し方）", () => {
+  it("開いている: 成功はシートを閉じてから帯、失敗はシートの中", () => {
+    expect(sheetNoticePlacement({ sheetOpen: true, success: true })).toBe("close_then_bar");
+    expect(sheetNoticePlacement({ sheetOpen: true, success: false })).toBe("inline");
+  });
+
+  it("閉じている: 成功も失敗も帯", () => {
+    expect(sheetNoticePlacement({ sheetOpen: false, success: true })).toBe("bar");
+    expect(sheetNoticePlacement({ sheetOpen: false, success: false })).toBe("bar");
   });
 });

@@ -334,3 +334,103 @@ export function syntheticDatasetReport(dataset: Dataset = SYNTHETIC_DATASET): Da
     warnings: [],
   };
 }
+
+// ---- 合成のクチコミ（F23。specs/023-izakaya-reviews の research.md R-06 の確かめ方・R-14 の「合成データ」、data-model.md の 1、tasks.md T011） ----
+// Dataset（移行データの形）には入れず、scripts/seed/seed-sql.ts の syntheticReviewStatements が番号をキーにした upsert の文を作る
+// （取り込みの import-sql.ts には触らない）。
+// - 書く人は、合成データにすでにいるユーザー（合成ユーザー1〜3）。高い番号のユーザーを足さない（ユーザーの番号は AUTOINCREMENT なので、
+//   足すと後でログインで作られる人の番号が変わる。test/db/login.test.ts）
+//   - 合成ユーザー1（旧ユーザー。E2E の LEGACY_GOOGLE_SUB）: REVIEW_SHOP_MIXED に名前と匿名を1件ずつ（「自分」の印を読むだけで確かめる）
+//   - 合成ユーザー2: 名前で出すだけ ／ 合成ユーザー3: 匿名だけ（名前で出すクチコミを書かない。E2E で「合成ユーザー3」が画面と応答に無いことを探す）
+// - 探す値（FR-009 の確かめ。R-06）: 合成のクチコミの番号は 700001 から（ほかの合成データの番号と重ならない）。ユーザーの番号は小さいので
+//   E2E では探さず、応答の欄の一覧を toStrictEqual で固定するテスト（テストの中で 990001〜 の人を作る）が担う
+// - 日付（day_jst）と日時は決まった過去の値（今日の上限に数えられない）。消したクチコミは行ごと無いので入れない（S-03 の D）
+// - 店（E2E の決まりのテーブル。e2e/helpers/reviews.ts がここの番号を使う）:
+//   - REVIEW_SHOP_MIXED（4）: 名前・匿名・旧ユーザーの名前と匿名・改行と HTML のような文字のあるクチコミ
+//   - REVIEW_SHOP_MANY（5）: 合成のクチコミが 51 件以上（S-02 の A の 50 件で止まる確かめ）。合成ユーザー2・3 が書く
+//   - REVIEW_SHOP_EMPTY（19）と REVIEW_SHOP_W1〜W9（20〜28）: クチコミの無い店（F8 で足した、座標とタグの無い載せている店）
+
+/** クチコミの確かめに使う店の番号（e2e/helpers/reviews.ts がこの値を使う） */
+export const SYNTHETIC_REVIEW_SHOPS = {
+  mixed: 4,
+  many: 5,
+  empty: 19,
+  writable: [20, 21, 22, 23, 24, 25, 26, 27, 28],
+} as const;
+
+export type SyntheticReview = {
+  id: number;
+  izakayaId: number;
+  userId: number;
+  requestId: string;
+  display: "named" | "anonymous";
+  /** named のときだけ、書いたときのユーザーの名前 */
+  displayName: string | null;
+  body: string;
+  dayJst: string;
+  createdAt: string;
+};
+
+/** 合成のクチコミの番号の振り始め（R-06） */
+export const SYNTHETIC_REVIEW_ID_START = 700_001;
+
+/** クチコミを書く合成のユーザー（SYNTHETIC_DATASET の users と同じ番号・名前） */
+const reviewAuthor = (id: number) => {
+  const u = SYNTHETIC_DATASET.users.find((x) => x.id === id);
+  if (u === undefined) throw new Error(`合成のユーザー ${id} が無い`);
+  return { id: u.id, name: u.name };
+};
+
+/** 合成のクチコミを書く人。legacy は旧ユーザー（名前と匿名）、named は名前で出すだけ、anonymous は匿名だけ */
+export const SYNTHETIC_REVIEW_AUTHORS = {
+  legacy: reviewAuthor(1),
+  named: reviewAuthor(2),
+  anonymous: reviewAuthor(3),
+} as const;
+
+type ReviewSpec = { izakayaId: number; author: { id: number; name: string }; display: "named" | "anonymous"; body: string; dayJst: string };
+
+const A = SYNTHETIC_REVIEW_AUTHORS;
+
+const MIXED_REVIEWS: ReviewSpec[] = [
+  { izakayaId: 4, author: A.named, display: "named", body: "合成のクチコミです。\n朝からやっていて、どて焼きがうまい。", dayJst: "2026-11-02" },
+  { izakayaId: 4, author: A.anonymous, display: "anonymous", body: "合成の匿名のクチコミです。", dayJst: "2026-11-03" },
+  { izakayaId: 4, author: A.legacy, display: "named", body: "合成の旧ユーザーのクチコミです（名前で出す）。", dayJst: "2026-11-04" },
+  { izakayaId: 4, author: A.legacy, display: "anonymous", body: "合成の旧ユーザーのクチコミです（匿名）。", dayJst: "2026-11-05" },
+  {
+    izakayaId: 4,
+    author: A.named,
+    display: "named",
+    body: "<b>太字にしない</b> & \"引用\" <script>alert(1)</script>\n\n2 段落目です。",
+    dayJst: "2026-11-06",
+  },
+  { izakayaId: 4, author: A.anonymous, display: "anonymous", body: "合成の匿名のクチコミです。\n2 行目です。", dayJst: "2026-11-07" },
+];
+
+/** 51 件以上の店（55 件。名前で出す人と匿名の人が交互に書く） */
+const MANY_REVIEWS: ReviewSpec[] = Array.from({ length: 55 }, (_, i) => {
+  const anonymous = i % 2 === 1;
+  return {
+    izakayaId: 5,
+    author: anonymous ? A.anonymous : A.named,
+    display: anonymous ? "anonymous" : "named",
+    body: `合成のクチコミ ${String(i + 1).padStart(2, "0")} 件目です。`,
+    dayJst: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
+  } satisfies ReviewSpec;
+});
+
+/** 合成のクチコミ（番号は 700001 から。書いた順に番号が大きい） */
+export const SYNTHETIC_REVIEWS: readonly SyntheticReview[] = [...MANY_REVIEWS, ...MIXED_REVIEWS].map((spec, i) => {
+  const id = SYNTHETIC_REVIEW_ID_START + i;
+  return {
+    id,
+    izakayaId: spec.izakayaId,
+    userId: spec.author.id,
+    requestId: `00000000-0000-4000-8000-${id.toString(16).padStart(12, "0")}`,
+    display: spec.display,
+    displayName: spec.display === "named" ? spec.author.name : null,
+    body: spec.body,
+    dayJst: spec.dayJst,
+    createdAt: `${spec.dayJst}T03:00:00.000+00:00`,
+  };
+});

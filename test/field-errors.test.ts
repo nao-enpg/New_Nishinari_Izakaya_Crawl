@@ -14,6 +14,9 @@ describe("fieldErrorKey（data-model.md の 3 のすべての組）", () => {
     ["plan", "description_too_long", "plan_description_too_long"],
     ["contact", "email_blank", "contact_email_blank"],
     ["contact", "message_blank", "contact_message_blank"],
+    // クチコミの本文（F23。specs/023-izakaya-reviews の research.md の「文言の案」。理由は validateReviewForm の blank・too_long）
+    ["review", "blank", "review_body_blank"],
+    ["review", "too_long", "review_body_too_long"],
   ] as const)("%s × %s → field_errors.%s", (form, reason, key) => {
     expect(fieldErrorKey(form, reason as never)).toBe(key);
   });
@@ -27,13 +30,15 @@ describe("fieldErrorKey（data-model.md の 3 のすべての組）", () => {
       fieldErrorKey("plan", "description_too_long"),
       fieldErrorKey("contact", "email_blank"),
       fieldErrorKey("contact", "message_blank"),
+      fieldErrorKey("review", "blank"),
+      fieldErrorKey("review", "too_long"),
     ]) {
       expect(messages.ja.field_errors[key], key).toBeTypeOf("string");
       expect(messages.en.field_errors[key], key).toBeTypeOf("string");
     }
   });
 
-  it("field_errors のキーは、上の7つだけ（店の追加の理由は field_errors に置かない）", () => {
+  it("field_errors のキーは、上の9つだけ（店の追加の理由は field_errors に置かない）", () => {
     expect(Object.keys(messages.ja.field_errors).sort()).toEqual(
       [
         "contact_email_blank",
@@ -43,6 +48,8 @@ describe("fieldErrorKey（data-model.md の 3 のすべての組）", () => {
         "plan_description_too_long",
         "plan_name_blank",
         "plan_name_too_long",
+        "review_body_blank",
+        "review_body_too_long",
       ].sort(),
     );
   });
@@ -69,9 +76,22 @@ describe("firstInvalidField（欄の順は画面の上から）", () => {
     expect(firstInvalidField("contact", ["message_blank", "email_blank"])).toBe("email");
   });
 
+  it("クチコミ: 誤りがあれば body（F23）", () => {
+    expect(firstInvalidField("review", ["blank"])).toBe("body");
+    expect(firstInvalidField("review", ["too_long"])).toBe("body");
+  });
+
+  it("クチコミの文言: 空と長すぎ（{max} は上限の数）", () => {
+    expect(messages.ja.field_errors.review_body_blank).toBe("クチコミを入力してください。");
+    expect(messages.ja.field_errors.review_body_too_long).toBe("{max}文字以内で入力してください。");
+    expect(messages.en.field_errors.review_body_blank).toBe("Please enter a review.");
+    expect(messages.en.field_errors.review_body_too_long).toBe("Please keep it within {max} characters.");
+  });
+
   it("誤りが無ければ null", () => {
     expect(firstInvalidField("profile", [])).toBeNull();
     expect(firstInvalidField("plan", [])).toBeNull();
     expect(firstInvalidField("contact", [])).toBeNull();
+    expect(firstInvalidField("review", [])).toBeNull();
   });
 });

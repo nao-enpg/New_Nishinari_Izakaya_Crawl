@@ -61,3 +61,25 @@ describe("loader を呼ばないのは押下の navigate の指定による（�
     expect(listShouldRevalidate(args("/izakayas?locale=ja&shown=20", "/izakayas?locale=ja&shown=20", true))).toBe(false);
   });
 });
+
+// クチコミの送信（F23。specs/023-izakaya-reviews の contracts/http.md の 3、research.md R-04、tasks.md T030）: root は読み直さない（詳細だけを読み直す）
+describe("root の shouldRevalidate（F23。クチコミの送信の後）", () => {
+  function submission(formMethod: string, formAction: string, actionResult: unknown): ShouldRevalidateFunctionArgs {
+    return { ...args("/izakayas/4?locale=ja", "/izakayas/4?locale=ja", true), formMethod, formAction, actionResult } as ShouldRevalidateFunctionArgs;
+  }
+
+  it("書く（POST /izakaya_reviews）・消す（DELETE /izakaya_reviews/<番号>）の後は、成功でも読み直さない", () => {
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_reviews?locale=ja", { ok: true }))).toBe(false);
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_reviews", { ok: true }))).toBe(false);
+    expect(rootShouldRevalidate(submission("DELETE", "/izakaya_reviews/12?locale=en", { ok: true }))).toBe(false);
+  });
+
+  it("消す口の 404 の値でも読み直さない（詳細だけを読み直す）", () => {
+    expect(rootShouldRevalidate(submission("DELETE", "/izakaya_reviews/12?locale=ja", { ok: false, error: "not_found" }))).toBe(false);
+  });
+
+  it("ほかの送り先（形の違う経路）は今のまま", () => {
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_reviews_x", { ok: true }))).toBe(true);
+    expect(rootShouldRevalidate(submission("DELETE", "/izakaya_reviews", { ok: true }))).toBe(true);
+  });
+});

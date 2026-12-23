@@ -11,7 +11,7 @@
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
 //   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
 // - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）と、
-//   店の追加（POST /izakaya_plans。F14）の後は呼び直さない。戻る・進むで、来た先の画面の前の結果をタブのメモリから出すとき（F19。app/lib/back-cache.ts）も
+//   店の追加（POST /izakaya_plans。F14）と、クチコミを書く・消す（POST /izakaya_reviews・DELETE /izakaya_reviews/<番号>。F23）の後は呼び直さない。戻る・進むで、来た先の画面の前の結果をタブのメモリから出すとき（F19。app/lib/back-cache.ts）も
 //   呼び直さない（root の分の .data の要求も出さない）。ほかは既定のまま
 // - BackCacheBridge（F19。specs/019-back-cache の research.md R-03・R-04）: 送信（GET でない画面の移動・fetcher）の始まりと終わりに、持っている前の結果を全部捨て、
 //   移動が済んだら戻る・進むの印を忘れる。Layout の中に置く（エラーページでも動く）
@@ -57,6 +57,7 @@ import { buildMeta } from "~/lib/meta";
 import { isFailedActionResult } from "~/lib/action-failure";
 import { noticeKeyFor } from "~/lib/action-notice";
 import { isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
+import { isReviewSubmission } from "~/lib/reviews/rules";
 import { backCache, isBackHit, isMutationMethod } from "~/lib/back-cache";
 // ホーム画面に追加の確認のイベント（beforeinstallprompt）を、画面が動き出す前から持っておく（ブラウザだけ。specs/021-pwa-install の research.md R-04）
 import "~/lib/pwa/install-prompt";
@@ -91,6 +92,8 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, nextUrl
   if (isReorderSubmission(formMethod, formAction)) return false;
   // 店の追加（F14。画面を移らない送信）の後は読み直さない
   if (isAddItemSubmission(formMethod, formAction)) return false;
+  // クチコミを書く・消す（F23。画面を移らない送信）の後は読み直さない（詳細だけを読み直す。specs/023-izakaya-reviews の research.md R-04）
+  if (isReviewSubmission(formMethod, formAction)) return false;
   // 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03）
   if (isFailedActionResult(actionResult)) return false;
   return defaultShouldRevalidate;

@@ -10,8 +10,8 @@ import { dirname } from "node:path";
 
 import { failureReason, wranglerCommand } from "../../migrate/lib/wrangler.ts";
 import { toSqlFile } from "../../migrate/lib/import-sql.ts";
-import { buildSeedStatements } from "../seed-sql.ts";
-import { SYNTHETIC_SEED_DATASET } from "../synthetic.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../seed-sql.ts";
+import { SYNTHETIC_REVIEWS, SYNTHETIC_SEED_DATASET } from "../synthetic.ts";
 import {
   LocalOnlyError,
   SEED_SQL_PATH,
@@ -54,22 +54,27 @@ export function seedFailureMessage(output: string): string {
   return "合成データを入れられませんでした（何も書いていません）。wrangler の出力の最後:\n" + output.trim().split(/\r?\n/).slice(-15).join("\n");
 }
 
-/** 合成データの SQL を書き、手元の D1 に当てる。成功なら 0 */
+/** 合成データの SQL を書き、手元の D1 に当てる。成功なら 0。合成のクチコミ（F23）も同じファイル（同じまとまり）に入れる */
 export async function seedLocal(now: Date = new Date()): Promise<number> {
   mkdirSync(dirname(SEED_SQL_PATH), { recursive: true });
-  writeFileSync(SEED_SQL_PATH, toSqlFile(buildSeedStatements(now)));
+  writeFileSync(SEED_SQL_PATH, toSqlFile([...buildSeedStatements(now), ...syntheticReviewStatements()]));
   console.log(`== 合成データを手元の D1 に入れる（${SEED_SQL_PATH}）`);
   const result = await runLocalWrangler(seedExecuteArgs(SEED_SQL_PATH));
   if (result.code !== 0) {
     console.error(seedFailureMessage(result.output));
     return 1;
   }
-  const d = SYNTHETIC_SEED_DATASET;
-  console.log(
-    `合成データを入れた: 店 ${d.izakayas.length}・タグ ${d.tags.length}・店とタグの組 ${d.izakayaTags.length}・ユーザー ${d.users.length}` +
-      `・旅程表 ${d.plans.length}・旅程表の店 ${d.planItems.length}・お気に入り ${d.favorites.length}（2回目も同じ結果）`,
-  );
+  console.log(seedSummary());
   return 0;
+}
+
+/** 入れた合成データの件数の1行（成功のときに出す） */
+export function seedSummary(): string {
+  const d = SYNTHETIC_SEED_DATASET;
+  return (
+    `合成データを入れた: 店 ${d.izakayas.length}・タグ ${d.tags.length}・店とタグの組 ${d.izakayaTags.length}・ユーザー ${d.users.length}` +
+    `・旅程表 ${d.plans.length}・旅程表の店 ${d.planItems.length}・お気に入り ${d.favorites.length}・クチコミ ${SYNTHETIC_REVIEWS.length}（2回目も同じ結果）`
+  );
 }
 
 /** 手元の D1 にマイグレーションを当てる。成功なら 0 */
