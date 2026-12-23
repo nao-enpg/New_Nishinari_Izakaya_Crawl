@@ -13,7 +13,7 @@
 //   開いたときのフォーカスは旅程表を選ぶ欄（旅程表が無い人は「旅程表を作成」）。成功はシートを閉じ、閉じ終えてから（onCloseAutoFocus の後）帯に出す（A1）。
 //   失敗はシートの中（「追加」の上）。送っている途中で閉じたら、結果は帯に出す（S-04 の A）
 import { ListPlus, MessageSquareText, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
-import { useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { DetailAddToPlanForm, useDetailAddToPlanSubmit } from "~/components/add-to-plan-form";
@@ -90,8 +90,6 @@ function AddToPlanAction({ izakayaId, plans }: { izakayaId: number; plans: PlanO
   const formId = useId();
   const [open, setOpen] = useState(false);
   const submit = useDetailAddToPlanSubmit(formId, plans, { open, close: () => setOpen(false) });
-  /** 旅程表が無い人の「旅程表を作成」（開いたときのフォーカスの先） */
-  const createRef = useRef<HTMLDivElement>(null);
   const face = <ActionFace icon={ListPlus}>{t.izakayas.show.action_add_to_plan}</ActionFace>;
 
   if (!hydrated) {
@@ -111,14 +109,15 @@ function AddToPlanAction({ izakayaId, plans }: { izakayaId: number; plans: PlanO
         </button>
       </SheetTrigger>
       <SheetContent
-        className="h-auto max-h-[75svh]"
+        // シートそのものにフォーカスを置くので、シート全体にフォーカスの輪を描かない（押せる部品ではない。中の欄やボタンには輪が出る）
+        className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none"
         closeLabel={t.izakayas.show.sheet_close}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
-          // 開いたときは旅程表を選ぶ欄へ（旅程表が無い人は「旅程表を作成」へ）。Radix の既定（最初の押せる要素）は使わない
+          // 開いたときはシートそのもの（題を読み上げる）へ。旅程表を選ぶ欄にはフォーカスしない: iPhone では選ぶ部品が勝手に開くので、
+          // 選ぶのは本人が欄を押してから（2026-12-23 Nao。クチコミを書くシートと同じ）。Radix の既定（最初の押せる要素）も使わない
           event.preventDefault();
-          if (submit.selectRef.current !== null) submit.selectRef.current.focus();
-          else createRef.current?.querySelector("a")?.focus();
+          (event.currentTarget as HTMLElement | null)?.focus();
         }}
         onCloseAutoFocus={() => {
           // 既定のまま（開いたボタンへ戻す）。閉じ終えたので、成功の知らせがあれば帯に出す（A1）
@@ -128,7 +127,7 @@ function AddToPlanAction({ izakayaId, plans }: { izakayaId: number; plans: PlanO
         <SheetHeader className="pr-16">
           <SheetTitle>{t.izakayas.show.add_to_plan}</SheetTitle>
         </SheetHeader>
-        <div ref={createRef} className="overflow-y-auto px-4 pb-4">
+        <div className="overflow-y-auto px-4 pb-4">
           <DetailAddToPlanForm formId={formId} izakayaId={izakayaId} plans={plans} state={submit} />
         </div>
       </SheetContent>

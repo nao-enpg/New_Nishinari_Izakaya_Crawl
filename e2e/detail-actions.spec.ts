@@ -256,7 +256,9 @@ test.describe("旅程表追加のシート（US2）", () => {
       const photoParts = await page.locator("gmp-place-details").count();
       const url = page.url();
       const sheet = await openSheet(page, locale);
-      await expect(selectOf(page, locale)).toBeFocused();
+      // 開いたときはシートそのものにフォーカスし、選ぶ欄にはフォーカスしない（iPhone で選ぶ部品が勝手に開かないように。2026-12-23 Nao）
+      await expect(sheet).toBeFocused();
+      await expect(selectOf(page, locale)).not.toBeFocused();
       const options = await selectOf(page, locale).locator("option").allTextContents();
       expect(options).toEqual([t.selectPlan, "合成の旅程表（新しい）", "合成の旅程表（古い）"]);
       await selectOf(page, locale).selectOption({ label: "合成の旅程表（古い）" });
@@ -275,14 +277,14 @@ test.describe("旅程表追加のシート（US2）", () => {
       expect(await itemCount(page, locale, newer!)).toBe(0);
     });
 
-    test(`${locale}: 旅程表の無い人には、案内と「旅程表を作成」。開いたときのフォーカスは「旅程表を作成」（場面 3）`, async ({ page }, testInfo) => {
+    test(`${locale}: 旅程表の無い人には、案内と「旅程表を作成」。開いたときのフォーカスはシートそのもの（場面 3）`, async ({ page }, testInfo) => {
       await loginWithPlans(page, locale, uniqueGoogleSub(testInfo), []);
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       const sheet = await openSheet(page, locale);
       await expect(sheet.getByText(t.noPlans, { exact: true })).toBeVisible();
       const create = sheet.getByRole("link", { name: t.createPlan, exact: true });
       await expect(create).toHaveAttribute("href", `/plans/new?locale=${locale}`);
-      await expect(create).toBeFocused();
+      await expect(sheet).toBeFocused();
       await expect(sheet.getByRole("combobox")).toHaveCount(0);
     });
   }
