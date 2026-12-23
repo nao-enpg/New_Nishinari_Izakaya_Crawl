@@ -33,6 +33,9 @@ function data(overrides: Partial<LoaderData["shop"]> = {}, maps: LoaderData["map
     maps,
     isLoggedIn: false,
     plans: [],
+    // F23 の Phase 2 で loader の値に足した（画面はまだ使わない。US1 から）
+    reviews: { total: 0, items: [], capped: false },
+    viewer: null,
   };
 }
 

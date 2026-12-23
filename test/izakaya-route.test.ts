@@ -1,11 +1,13 @@
 // 詳細の経路のテスト（app/routes/izakaya.tsx の loader。specs/004-izakaya の contracts/http.md の R06・R07、research.md R-08・S-09、
 // data-model.md の 4 `IzakayaDetailData`、tasks.md T034）。ローカルの D1（合成データ）で確かめる。
 // loader を直接呼ぶ。Maps の設定は env を上書きして確かめる（手元の .dev.vars に MAPS_BROWSER_KEY があっても結果が変わらないように）。
+// F23（specs/023-izakaya-reviews の data-model.md の 4、research.md R-06、contracts/http.md の 3、tasks.md T005）: reviews と viewer を足す。
 import { env } from "cloudflare:workers";
 import { RouterContextProvider, type ShouldRevalidateFunctionArgs } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userContext, type SessionUser } from "../app/lib/auth/user-context";
+import { toDbDateTime } from "../app/lib/db-datetime";
 import { izakayaLinks } from "../app/lib/izakaya-links";
 import { loader, shouldRevalidate } from "../app/routes/izakaya";
 import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
@@ -33,15 +35,21 @@ function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string })
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
-      env.DB.prepare(`DELETE FROM "${t}"`),
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
+      (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
   await env.DB.batch(buildSeedStatements(new Date()).map((s) => env.DB.prepare(s)));
   setMapsEnv({});
 });
 
+afterAll(async () => {
+  // ほかのファイルのテストが users・izakayas を消せるように、クチコミの行を残さない
+  await env.DB.prepare(`DELETE FROM izakaya_reviews`).run();
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const key of MAPS_KEYS) {
     const value = originalMaps[key];
     if (value === undefined) delete mutableEnv[key];
@@ -104,9 +112,9 @@ describe("誤った番号・載せていない店は 404 を投げる（R06・R0
 });
 
 describe("loader の値（IzakayaDetailData）", () => {
-  it("shop・links・maps・isLoggedIn・plans だけを返す", async () => {
+  it("shop・links・maps・isLoggedIn・plans・reviews・viewer だけを返す（reviews・viewer は F23）", async () => {
     const result = await run(String(WITH_DESCRIPTION.id));
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "links", "maps", "plans", "shop"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "links", "maps", "plans", "reviews", "shop", "viewer"]);
     expect(Object.keys(result.shop).sort()).toEqual(["description", "id", "name", "placeId", "tags"]);
   });
 
@@ -244,5 +252,128 @@ describe("shouldRevalidate（F15 の FR-003）", () => {
     expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/favorites?locale=ja" }))).toBe(true);
     expect(shouldRevalidate(base({}))).toBe(true);
     expect(shouldRevalidate(base({ defaultShouldRevalidate: false }))).toBe(false);
+  });
+});
+
+// ---- クチコミ（F23。data-model.md の 4、research.md R-06 の確かめ方〈T1〉、contracts/http.md の 3） ----
+
+/** クチコミを書く合成のユーザー（番号・Google の ID・名前に一意の印。合成データの 900001〜 と重ならない番号） */
+const NAMED_AUTHOR = { id: 990_001, googleSub: "zz-review-author-sub-9001", name: "合成の名前で書く人" };
+const ANON_AUTHOR = { id: 990_002, googleSub: "zz-review-author-sub-9002", name: "zz-review-author-anon-9002" };
+/** クチコミの番号（一意の値で探せるように、決めた番号で入れる） */
+const NAMED_REVIEW_ID = 790_001;
+const ANON_REVIEW_ID = 790_002;
+const VIEWER_REVIEW_ID = 790_003;
+const AUTHOR_REQUEST_ID = "00000000-0000-4000-8000-0000000a0001";
+
+/** 数の前後に数字が続かない形で探す */
+const numberPattern = (n: number) => new RegExp(`(?<![0-9])${n}(?![0-9])`);
+
+async function insertAuthorsAndReviews(shopId: number): Promise<void> {
+  const time = toDbDateTime(new Date("2026-12-16T03:00:00.000Z"));
+  await env.DB.batch([
+    ...[NAMED_AUTHOR, ANON_AUTHOR].map((u) =>
+      env.DB.prepare(`INSERT INTO users (id, name, google_sub, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)`).bind(u.id, u.name, u.googleSub, time),
+    ),
+    env.DB.prepare(
+      `INSERT INTO izakaya_reviews (id, izakaya_id, user_id, request_id, display, display_name, body, day_jst, created_at, updated_at) VALUES ` +
+        `(?1, ?2, ?3, ?4, 'named', ?5, '合成の名前のクチコミ', '2026-12-14', ?7, ?7), ` +
+        `(?6, ?2, ?8, '00000000-0000-4000-8000-0000000a0002', 'anonymous', NULL, '合成の匿名のクチコミ', '2026-12-15', ?7, ?7), ` +
+        `(?9, ?2, 1, '00000000-0000-4000-8000-0000000a0003', 'anonymous', NULL, '合成の本人のクチコミ', '2026-12-16', ?7, ?7)`,
+    ).bind(NAMED_REVIEW_ID, shopId, NAMED_AUTHOR.id, AUTHOR_REQUEST_ID, NAMED_AUTHOR.name, ANON_REVIEW_ID, time, ANON_AUTHOR.id, VIEWER_REVIEW_ID),
+  ]);
+}
+
+describe("クチコミの値（reviews・viewer。F23）", () => {
+  const SHOP_ID = WITH_DESCRIPTION.id;
+
+  beforeEach(async () => {
+    await insertAuthorsAndReviews(SHOP_ID);
+  });
+
+  it("ログイン中は viewer: { name }（本人の今の名前だけ。requestId は持たない）、ログインしていないときは viewer: null", async () => {
+    const loggedIn = await run(String(SHOP_ID), USER_1);
+    expect(loggedIn.viewer).toStrictEqual({ name: USER_1.name });
+    expect((await run(String(SHOP_ID))).viewer).toBeNull();
+  });
+
+  it("viewer の名前は userContext の名前（要求の値の name は読まない）", async () => {
+    const result = await run(String(SHOP_ID), { id: 1, name: "合成の今の名前" }, "?locale=ja&name=zz-forged-name");
+    expect(result.viewer).toStrictEqual({ name: "合成の今の名前" });
+    expect(JSON.stringify(result)).not.toContain("zz-forged-name");
+  });
+
+  it("他人として見たとき: 欄の名前の一覧を固定する（どの1件にも mine が無い）", async () => {
+    const result = await run(String(SHOP_ID), { id: 2, name: "合成ユーザー2" });
+    expect(Object.keys(result.reviews).sort()).toStrictEqual(["capped", "items", "total"]);
+    expect(result.reviews.total).toBe(3);
+    const [own, anon, named] = result.reviews.items;
+    for (const item of [own, anon, named]) expect(Object.keys(item!).sort()).toStrictEqual(["author", "body", "date"]);
+    expect(Object.keys(anon!.author)).toStrictEqual(["anonymous"]);
+    expect(Object.keys(named!.author).sort()).toStrictEqual(["anonymous", "name"]);
+    expect(named!.author).toStrictEqual({ anonymous: false, name: NAMED_AUTHOR.name });
+    expect(Object.keys(result.viewer!)).toStrictEqual(["name"]);
+  });
+
+  it("本人として見たとき: 本人の1件だけ mine（中は id だけ）", async () => {
+    const result = await run(String(SHOP_ID), USER_1);
+    const [own, anon, named] = result.reviews.items;
+    expect(Object.keys(own!).sort()).toStrictEqual(["author", "body", "date", "mine"]);
+    expect(own!.mine).toStrictEqual({ id: VIEWER_REVIEW_ID });
+    expect(Object.keys(own!.author)).toStrictEqual(["anonymous"]);
+    expect(Object.keys(anon!).sort()).toStrictEqual(["author", "body", "date"]);
+    expect(Object.keys(named!).sort()).toStrictEqual(["author", "body", "date"]);
+  });
+
+  it("ログインしていないとき: viewer が null で、どの1件にも mine が無い", async () => {
+    const result = await run(String(SHOP_ID));
+    expect(result.viewer).toBeNull();
+    for (const item of result.reviews.items) expect(Object.keys(item).sort()).toStrictEqual(["author", "body", "date"]);
+  });
+
+  it.each([
+    ["他人として見たとき", { id: 2, name: "合成ユーザー2" } as SessionUser | null],
+    ["ログインしていないとき", null],
+    ["本人として見たとき", USER_1 as SessionUser | null],
+  ])("%s: 値の文字に、書いた人の番号・Google の ID・匿名で書いた人の名前・他人のクチコミの番号・request_id が無い（FR-009）", async (_label, user) => {
+    const json = JSON.stringify(await run(String(SHOP_ID), user));
+    expect(json).not.toMatch(numberPattern(NAMED_AUTHOR.id));
+    expect(json).not.toMatch(numberPattern(ANON_AUTHOR.id));
+    expect(json).not.toContain("zz-review-author-sub-");
+    expect(json).not.toContain("zz-review-author-anon-");
+    expect(json).not.toMatch(numberPattern(NAMED_REVIEW_ID));
+    expect(json).not.toMatch(numberPattern(ANON_REVIEW_ID));
+    expect(json).not.toContain(AUTHOR_REQUEST_ID);
+    expect(json).not.toContain("user_id");
+    expect(json).not.toContain("created_at");
+    // 本人のクチコミの番号は、本人として見たときだけ出る
+    if (user?.id === 1) expect(json).toMatch(numberPattern(VIEWER_REVIEW_ID));
+    else expect(json).not.toMatch(numberPattern(VIEWER_REVIEW_ID));
+  });
+
+  it("他人として見たときは \"mine\" の文字も無い", async () => {
+    expect(JSON.stringify(await run(String(SHOP_ID), { id: 2, name: "合成ユーザー2" }))).not.toContain('"mine"');
+    expect(JSON.stringify(await run(String(SHOP_ID)))).not.toContain('"mine"');
+  });
+
+  it("要求の値で見ている人を変えられない（user_id のクエリは無視する）", async () => {
+    const result = await run(String(SHOP_ID), { id: 2, name: "合成ユーザー2" }, "?locale=ja&user_id=1&userId=1");
+    expect(JSON.stringify(result)).not.toContain('"mine"');
+  });
+
+  it("D1 の往復は今のまま: 店の batch() の1回（4文）と、ログイン中だけ旅程表の1文", async () => {
+    const batch = vi.spyOn(env.DB, "batch");
+    const prepare = vi.spyOn(env.DB, "prepare");
+    await run(String(SHOP_ID));
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(4);
+    expect(prepare).toHaveBeenCalledTimes(4);
+
+    batch.mockClear();
+    prepare.mockClear();
+    await run(String(SHOP_ID), USER_1);
+    expect(batch).toHaveBeenCalledTimes(1);
+    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(4);
+    expect(prepare).toHaveBeenCalledTimes(5);
   });
 });

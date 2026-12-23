@@ -19,6 +19,9 @@
 //   isLoggedIn・plans を返す。ログイン中は、紹介文の後・「行き方を調べる」の前に「旅程表に追加」の枠（DetailAddToPlan）を置く。ログインしていないときは何も出さない。
 //   足した後（POST /izakaya_plans）は loader を呼び直さない（shouldRevalidate）。JavaScript が無いときに旅程表を選ばずに送って戻ったら、
 //   root の loader のフラッシュ（izakaya_plans_plan_required）の id を枠に渡し、欄の下に理由を出す
+// - F23 の Phase 2（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、contracts/http.md の 3、tasks.md T010）:
+//   loader は見ている人の番号（userContext。要求の値から取らない。ログインしていなければ 0）を getIzakayaDetail に渡し、reviews（件数・新しい 50 件・
+//   capped）と viewer（ログイン中だけ { name }。本人の今の名前。request_id は持たない〈S-01 の B〉）を足す。画面の並びはまだ変えない（US1）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
@@ -51,8 +54,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   if (id === null) throw new Response(null, { status: 404 });
   const user = context.get(userContext);
   // ログイン中だけ、自分の旅程表を店と並べて読む（待ちを足さない。F15 の R-02）
-  const [shop, plans] = await Promise.all([getIzakayaDetail(env.DB, id), user === null ? Promise.resolve([]) : ownPlans(user.id)]);
-  if (shop === null) throw new Response(null, { status: 404 });
+  const [detail, plans] = await Promise.all([
+    getIzakayaDetail(env.DB, id, user?.id ?? 0),
+    user === null ? Promise.resolve([]) : ownPlans(user.id),
+  ]);
+  if (detail === null) throw new Response(null, { status: 404 });
+  const { reviews, ...shop } = detail;
 
   const maps = getMapsConfig();
   return {
@@ -62,6 +69,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     maps: maps === null ? null : { browserKey: maps.browserKey },
     isLoggedIn: user !== null,
     plans,
+    // クチコミ（F23）。書いた人の番号・Google の ID・作った時刻・他人のクチコミの番号は持たない（FR-009）
+    reviews,
+    // 書くシートに出す本人の今の名前（ログイン中だけ。FR-009 の例外の範囲）
+    viewer: user === null ? null : { name: user.name },
   };
 }
 

@@ -10,8 +10,12 @@
 // - お気に入りの番号は、渡した userId の分だけ（userId は loader が userContext から取る。要求の値から取らない）
 // - 並び（F13。specs/013-izakaya-list-random の research.md R-01・S-02）: 店の文は番号の順。種を渡されたら seededShuffle で混ぜる（種は loader が決める）
 // - 詳細（getIzakayaDetail）: 載せている店だけを `batch()` の1回（店・タグの2文）で読む。紹介文は NULL のまま返す（空白の扱いは loader）
+//   F23（specs/023-izakaya-reviews の data-model.md の 3.1、research.md R-03）: 同じ batch() にクチコミの件数と一覧の2文を足し（4文）、reviews を返す。
+//   見ている人の番号は loader が userContext から取って渡す（要求の値から取らない。ログインしていなければ 0）
 import { isLocationValid } from "./izakaya-rules";
 import { likePattern, type IzakayaQuery, type IzakayaSearch } from "./izakaya-search";
+import { reviewListStatements, toReviewListData } from "./reviews.server";
+import type { ReviewListData } from "./reviews/rules";
 import { seededShuffle } from "./seeded-shuffle";
 
 /** 一覧の loader の値（ブラウザに渡るもの。秘密の値・ユーザーの番号・Google アカウントの ID・セッション ID は入れない） */
@@ -153,18 +157,27 @@ type DetailRow = { id: number; name: string; description: string | null; place_i
 
 /**
  * 店の詳細を読む（data-model.md の 3「詳細」）。載せている店（hidden = 0 かつ place_id あり）だけ。
- * 非表示・place_id の無い店・無い番号は null（呼ぶ側は同じ 404 にする）。タグは表示順（sort_order、同じなら番号）。
- * `batch()` の1回（店・タグの2文）。値は bind で渡す。
+ * 非表示・place_id の無い店・無い番号は null（呼ぶ側は同じ 404 にする。クチコミの文の結果は使わない）。タグは表示順（sort_order、同じなら番号）。
+ * `batch()` の1回（店・タグ・クチコミの件数・クチコミの一覧の4文。F23）。値は bind で渡す。
+ * viewerId は見ている人の番号（ログインしていなければ 0）。その人のクチコミにだけ mine（消すのに使う番号）を付ける
  */
-export async function getIzakayaDetail(db: Pick<D1Database, "prepare" | "batch">, id: number): Promise<IzakayaDetailData["shop"] | null> {
-  const [shopResult, tagResult] = await db.batch([
+export async function getIzakayaDetail(
+  db: Pick<D1Database, "prepare" | "batch">,
+  id: number,
+  viewerId = 0,
+): Promise<(IzakayaDetailData["shop"] & { reviews: ReviewListData }) | null> {
+  const [reviewCount, reviewList] = reviewListStatements(db, id, viewerId);
+  const [shopResult, tagResult, countResult, listResult] = await db.batch([
     db.prepare(`SELECT id, name, description, place_id FROM izakayas WHERE id = ? AND hidden = 0 AND place_id IS NOT NULL`).bind(id),
     db
       .prepare(`SELECT t.id, t.name FROM izakaya_tags it JOIN tags t ON t.id = it.tag_id WHERE it.izakaya_id = ? ORDER BY t.sort_order, t.id`)
       .bind(id),
+    reviewCount,
+    reviewList,
   ]);
   const row = (shopResult!.results as DetailRow[])[0];
   if (row === undefined) return null;
   const tags = (tagResult!.results as TagRow[]).map((tag) => ({ id: tag.id, name: tag.name }));
-  return { id: row.id, name: row.name, description: row.description, placeId: row.place_id, tags };
+  const reviews = toReviewListData(countResult!, listResult!);
+  return { id: row.id, name: row.name, description: row.description, placeId: row.place_id, tags, reviews };
 }

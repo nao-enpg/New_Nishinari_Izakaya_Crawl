@@ -1,10 +1,14 @@
 // 詳細の問い合わせの結合テスト（app/lib/izakaya-list.server.ts の getIzakayaDetail。specs/004-izakaya の research.md R-08、
 // data-model.md の 3「詳細」・4 `IzakayaDetailData`、tasks.md T033）。ローカルの D1（合成データ。モックにしない）で確かめる。
 // 合成データは scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET（pnpm db:seed と同じ文）。
+// F23（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、tasks.md T004）: 同じ batch() にクチコミの件数と一覧の2文を足し、
+// reviews（total・items・capped）を返す。クチコミの行は、このファイルの中で直接入れる（合成データのクチコミには頼らない）。
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { toDbDateTime } from "../../app/lib/db-datetime";
 import { getIzakayaDetail } from "../../app/lib/izakaya-list.server";
+import { REVIEW_LIST_MAX } from "../../app/lib/reviews/rules";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 
@@ -27,11 +31,16 @@ const MULTI_TAG = DATASET.izakayas.find(
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
-      env.DB.prepare(`DELETE FROM "${t}"`),
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
+      (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
   await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+});
+
+afterAll(async () => {
+  // ほかのファイルのテストが users・izakayas を消せるように、クチコミの行を残さない
+  await env.DB.prepare(`DELETE FROM izakaya_reviews`).run();
 });
 
 /** batch() の呼ばれた回数と、1回ごとの文の数、prepare() に渡った文を記録する D1 の包み（中身は本物のローカルの D1） */
@@ -52,10 +61,10 @@ function recordingDb() {
 }
 
 describe("載せている店の詳細", () => {
-  it("店の値は id・name・description・placeId・tags だけ（秘密・座標・表示順・取得日時を返さない）", async () => {
+  it("店の値は id・name・description・placeId・tags と reviews だけ（秘密・座標・表示順・取得日時を返さない）", async () => {
     const shop = await getIzakayaDetail(env.DB, WITH_DESCRIPTION.id);
     expect(shop).not.toBeNull();
-    expect(Object.keys(shop!).sort()).toEqual(["description", "id", "name", "placeId", "tags"]);
+    expect(Object.keys(shop!).sort()).toEqual(["description", "id", "name", "placeId", "reviews", "tags"]);
     const json = JSON.stringify(shop);
     expect(json).not.toContain("lat");
     expect(json).not.toContain("lng");
@@ -170,25 +179,154 @@ describe("載せていない店・無い番号は null", () => {
 });
 
 describe("問い合わせの形（S-05）", () => {
-  it("batch() は1回で、文は2つ（店とタグ）", async () => {
+  it("batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23）", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id);
-    expect(batchSizes).toEqual([2]);
+    expect(batchSizes).toEqual([4]);
   });
 
   it("載せていない店でも batch() は1回", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, UNLISTED_IDS[0]!);
-    expect(batchSizes).toEqual([2]);
+    expect(batchSizes).toEqual([4]);
   });
 
-  it("値は文に埋め込まない（prepare に渡る文に番号が入らない）", async () => {
+  it("見ている人がいても batch() は1回で4文", async () => {
+    const { db, batchSizes } = recordingDb();
+    await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1);
+    expect(batchSizes).toEqual([4]);
+  });
+
+  it("値は文に埋め込まない（prepare に渡る文に店と見ている人の番号が入らない）", async () => {
     const { db, queries } = recordingDb();
-    await getIzakayaDetail(db, 123456);
-    expect(queries.length).toBe(2);
+    await getIzakayaDetail(db, 123456, 654321);
+    expect(queries.length).toBe(4);
     for (const query of queries) {
       expect(query).not.toContain("123456");
+      expect(query).not.toContain("654321");
       expect(query).toContain("?");
     }
+  });
+});
+
+// ---- クチコミ（F23。data-model.md の 3.1・4、research.md R-03・R-06、tasks.md T004） ----
+
+const REVIEW_TIME = toDbDateTime(new Date("2026-12-16T03:00:00.000Z"));
+let reviewRequestCounter = 0;
+
+/** クチコミの行を直接入れる。作った行の番号を返す */
+async function insertReview(row: {
+  izakayaId: number;
+  userId: number;
+  display: "named" | "anonymous";
+  displayName?: string | null;
+  body?: string;
+  day?: string;
+}): Promise<number> {
+  reviewRequestCounter += 1;
+  const inserted = await env.DB.prepare(
+    `INSERT INTO izakaya_reviews (izakaya_id, user_id, request_id, display, display_name, body, day_jst, created_at, updated_at) ` +
+      `VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8) RETURNING id`,
+  )
+    .bind(
+      row.izakayaId,
+      row.userId,
+      `00000000-0000-4000-8000-${reviewRequestCounter.toString(16).padStart(12, "0")}`,
+      row.display,
+      row.displayName ?? null,
+      row.body ?? "合成のクチコミです。",
+      row.day ?? "2026-12-16",
+      REVIEW_TIME,
+    )
+    .first<{ id: number }>();
+  return inserted!.id;
+}
+
+describe("クチコミ（reviews）", () => {
+  const SHOP_ID = WITH_DESCRIPTION.id;
+
+  it("クチコミの無い店は { total: 0, items: [], capped: false }", async () => {
+    const shop = await getIzakayaDetail(env.DB, SHOP_ID);
+    expect(shop!.reviews).toStrictEqual({ total: 0, items: [], capped: false });
+  });
+
+  it("名前で出したものは { anonymous: false, name }、匿名は { anonymous: true }（name の欄が無い）。date は day_jst、本文はそのまま", async () => {
+    await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "named", displayName: "合成の呑み助", body: "一行目\n<b>二行目</b>", day: "2026-12-01" });
+    await insertReview({ izakayaId: SHOP_ID, userId: 3, display: "anonymous", day: "2026-12-02" });
+    const shop = await getIzakayaDetail(env.DB, SHOP_ID);
+    // 新しい順
+    expect(shop!.reviews).toStrictEqual({
+      total: 2,
+      capped: false,
+      items: [
+        { author: { anonymous: true }, date: "2026-12-02", body: "合成のクチコミです。" },
+        { author: { anonymous: false, name: "合成の呑み助" }, date: "2026-12-01", body: "一行目\n<b>二行目</b>" },
+      ],
+    });
+    expect(Object.keys(shop!.reviews.items[0]!.author)).toStrictEqual(["anonymous"]);
+  });
+
+  it("名前で出したが表示名が無い（名前の無いユーザー）ものは匿名として写す", async () => {
+    await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "named", displayName: null });
+    const shop = await getIzakayaDetail(env.DB, SHOP_ID);
+    expect(shop!.reviews.items[0]!.author).toStrictEqual({ anonymous: true });
+  });
+
+  it("見ている人の行だけ mine: { id }。ほかの値には mine の欄自体が無い（欄の名前の一覧を固定する。T1）", async () => {
+    const others = await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "named", displayName: "合成の呑み助" });
+    const mine = await insertReview({ izakayaId: SHOP_ID, userId: 1, display: "anonymous" });
+    const shop = await getIzakayaDetail(env.DB, SHOP_ID, 1);
+    const { reviews } = shop!;
+    expect(Object.keys(reviews).sort()).toStrictEqual(["capped", "items", "total"]);
+    const [own, other] = reviews.items;
+    expect(Object.keys(own!).sort()).toStrictEqual(["author", "body", "date", "mine"]);
+    expect(own!.mine).toStrictEqual({ id: mine });
+    expect(Object.keys(own!.author)).toStrictEqual(["anonymous"]);
+    expect(Object.keys(other!).sort()).toStrictEqual(["author", "body", "date"]);
+    expect(Object.keys(other!.author).sort()).toStrictEqual(["anonymous", "name"]);
+    // 他人の行の番号は、どこにも出ない
+    expect(JSON.stringify(reviews)).not.toMatch(new RegExp(`(?<![0-9])${others}(?![0-9])`));
+  });
+
+  it("ログインしていない（既定の 0）ときは、どの行にも mine が無い", async () => {
+    await insertReview({ izakayaId: SHOP_ID, userId: 1, display: "anonymous" });
+    await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "anonymous" });
+    for (const shop of [await getIzakayaDetail(env.DB, SHOP_ID), await getIzakayaDetail(env.DB, SHOP_ID, 0)]) {
+      for (const item of shop!.reviews.items) expect(Object.keys(item).sort()).toStrictEqual(["author", "body", "date"]);
+      expect(JSON.stringify(shop)).not.toContain("mine");
+    }
+  });
+
+  it("51 件を超える店は、新しい 50 件と実際の件数、capped が真", async () => {
+    for (let i = 0; i < REVIEW_LIST_MAX + 1; i += 1) {
+      await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "anonymous", body: `合成のクチコミ${i + 1}` });
+    }
+    const { reviews } = (await getIzakayaDetail(env.DB, SHOP_ID))!;
+    expect(reviews.total).toBe(REVIEW_LIST_MAX + 1);
+    expect(reviews.items).toHaveLength(REVIEW_LIST_MAX);
+    expect(reviews.capped).toBe(true);
+    expect(reviews.items[0]!.body).toBe(`合成のクチコミ${REVIEW_LIST_MAX + 1}`);
+    expect(reviews.items.at(-1)!.body).toBe("合成のクチコミ2");
+  });
+
+  it("ちょうど 50 件なら capped は偽", async () => {
+    for (let i = 0; i < REVIEW_LIST_MAX; i += 1) await insertReview({ izakayaId: SHOP_ID, userId: 2, display: "anonymous" });
+    const { reviews } = (await getIzakayaDetail(env.DB, SHOP_ID))!;
+    expect(reviews.total).toBe(REVIEW_LIST_MAX);
+    expect(reviews.capped).toBe(false);
+  });
+
+  it("ほかの店のクチコミは混ざらない", async () => {
+    await insertReview({ izakayaId: MULTI_TAG.id === SHOP_ID ? WITHOUT_DESCRIPTION.id : MULTI_TAG.id, userId: 2, display: "anonymous" });
+    expect((await getIzakayaDetail(env.DB, SHOP_ID))!.reviews.total).toBe(0);
+  });
+
+  it("載せていない店は、クチコミがあっても今どおり null", async () => {
+    const hidden = SYNTHETIC_SEED_EXTRAS.find((e) => e.hidden)!.izakayaId;
+    const noPlace = SYNTHETIC_SEED_EXTRAS.find((e) => e.placeId === null)!.izakayaId;
+    await insertReview({ izakayaId: hidden, userId: 1, display: "anonymous" });
+    await insertReview({ izakayaId: noPlace, userId: 1, display: "anonymous" });
+    expect(await getIzakayaDetail(env.DB, hidden, 1)).toBeNull();
+    expect(await getIzakayaDetail(env.DB, noPlace, 1)).toBeNull();
   });
 });

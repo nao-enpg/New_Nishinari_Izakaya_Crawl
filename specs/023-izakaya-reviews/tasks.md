@@ -89,7 +89,7 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 **Purpose**: 始める前の検査が今のブランチのまま通ることを確かめる。
 
-- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/023-izakaya-reviews"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が通ることを確かめる（通らなければ止めて報告する）。
+- [X] T001 `.specify/feature.json` が `{"feature_directory":"specs/023-izakaya-reviews"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が通ることを確かめる（通らなければ止めて報告する）。
 
 ---
 
@@ -101,23 +101,23 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T002 [P] ドメインロジックの単体テスト `test/reviews-rules.test.ts`（新しい）。読む: research.md の R-07・R-08・R-10・R-14、data-model.md の 6、S-02。触る: `test/reviews-rules.test.ts`。
+- [X] T002 [P] ドメインロジックの単体テスト `test/reviews-rules.test.ts`（新しい）。読む: research.md の R-07・R-08・R-10・R-14、data-model.md の 6、S-02。触る: `test/reviews-rules.test.ts`。
   - `normalizeReviewBody`（research.md R-07。S1）: `\r\n`・`\r`・U+2028・U+2029 → `\n`、`/[\p{Cc}\p{Cf}]/u` に当たる文字を除く（C0〈`\n` を除く。タブも除く〉・U+007F・C1・U+200B・U+2060・U+FEFF・U+00AD・向きの制御〈U+200E・U+200F・U+202A〜U+202E・U+2066〜U+2069・U+061C〉・U+FFF9〜U+FFFB・U+180E など、一覧に無い Cf の文字も1つ）、U+200C・U+200D・異体字セレクタ（U+FE0F・U+E0100）は残す（家族の絵文字・国旗・異体字の付いた文字が壊れない）、タグ文字は黒旗 U+1F3F4 に続く旗の並び（イングランドの旗）の中だけ残し、旗の並びの外（文の途中・黒旗の無い所・U+E007F で終わらない並び）では除く、行末の空白と空白だけの行、`\n` が4つ以上続くと3つに、前後の空白と全角の空白を除く。NFC にしない。
   - `validateReviewForm`: 空・空白だけ・残した見えない文字だけ・見た目が空白の文字（U+3164・U+115F・U+1160・U+FFA0・U+2800）だけ（空白と混ぜたものも）は `blank`、見た目が空白の文字にほかの文字が付いていれば通り、その文字は除かずに残る、整えた後の書記素 200 は通り 201 は `too_long`、書記素を数える前に UTF-16 の長さ 2,000 を超えると `too_long`、`display` が `named`・`anonymous` 以外か無いと `display`、理由は重ねて返す。通ったときの値は整えた後の本文（`data-model.md` の `IzakayaReview.body`・`IzakayaReview.display`）。
   - `reviewAuthorLabel`（匿名は渡した「匿名」の文言、名前は表示名のまま）、`formatReviewDate`（ja「2026年12月22日」・en "Dec 22, 2026"、月末・年の境、時刻を使わない）、`visibleReviewCount`（最初 5・10 ずつ・50 まで。S-02 の A）、`isReviewSubmission`（`POST` で `^/izakaya_reviews(\?|$)`、`DELETE` で `^/izakaya_reviews/[1-9][0-9]{0,8}(\?|$)`、`?locale=` つき、ほかの方法と経路は偽）。
   - 定数（`REVIEW_BODY_MAX_GRAPHEMES` など data-model.md の 6 のテーブルの8つ）の値。`request_id` の形の判定（小文字の UUID だけ。大文字・波かっこ・長さ違いは偽。`data-model.md` の `IzakayaReview.requestId`）。
   - `newReviewRequestId`（M1。research.md R-05）: `randomUUID` がある偽の `crypto` ではその値を返す。`randomUUID` が無く `getRandomValues` だけの偽の `crypto` でも、`request_id` の形の判定に合う小文字の UUID（版 4・変種のビット）を返し、2回呼ぶと違う値になる。
-- [ ] T003 [P] D1 の文の結合テスト `test/db/izakaya-reviews.test.ts`（新しい。テストの D1 にマイグレーション 0005 まで当てる。今の `test/db/oji-consultations.test.ts` の作りに倣う）。読む: data-model.md の 1・3・7、research.md の R-03・R-05・R-06・R-14、S-03。触る: `test/db/izakaya-reviews.test.ts`。
+- [X] T003 [P] D1 の文の結合テスト `test/db/izakaya-reviews.test.ts`（新しい。テストの D1 にマイグレーション 0005 まで当てる。今の `test/db/oji-consultations.test.ts` の作りに倣う）。読む: data-model.md の 1・3・7、research.md の R-03・R-05・R-06・R-14、S-03。触る: `test/db/izakaya-reviews.test.ts`。
   - 消すテーブルの並びに `izakaya_reviews` を `users`・`izakayas` より前に置き、`sqlite_sequence` も消す（番号の記録の確かめのため）。
   - 一覧と件数（3.1）: 新しい順（番号の大きい順）、50 件まで（`LIMIT ?3`）、件数は 50 件を超えても実際の数、見ている人の行だけ `mine_id` が数でほかは NULL、ログインしていない（`0`）ときはどれも NULL、選んだ列に `user_id`・`created_at`・`request_id` が無い。`EXPLAIN QUERY PLAN` が `izakaya_reviews_izakaya_id_id_idx` を使う。
   - 書く（3.2）: 行の値（`display_name` は `named` のとき投稿したときの `users.name`、`anonymous` のとき NULL。要求の名前は使わない）、後で `users.name` を変えても行の名前は変わらない（FR-015）、非表示の店・place_id の無い店・無い店は0行で `not_found`、同じ人の同じ `request_id` の2回目は行を作らず `duplicate` で、その後に別の `request_id` で作った行の番号が1つだけ進む、同じ `request_id` で違う店は `conflict`、1回目の行を消した後に同じ `request_id` で送ると新しい行として作れる、ほかの人の同じ `request_id` は別の行として作れる、その日に残っている行が9件なら10件目を作れ、10件あれば `limited`、そのうち1件を消すと（残っている行で数えるので）また作れる、店を問わず数える、前の日（`day_jst` が違う）の行とほかの人の行は数えない（S-03 の D）。
   - 消す（3.3）: 本人の行は行ごと無くなる（`RETURNING` の1行。S-03 の D）。他人の行・無い番号・もう消した番号は0行（どれも同じ `not_found`）で、ほかの行は変わらない。載せていない店の自分の行は消せる。消した後は一覧と件数に出ず、1日の数にも入らない。消した番号は使い直されない（次に作った行の番号が進む）。
   - 列（FR-009・FR-019。SC-004）: `PRAGMA table_info('izakaya_reviews')` に、メール・Google の ID・IP・セッション・Cookie・緯度経度に当たる列が無い。
-- [ ] T004 [P] 詳細の読み取りの結合テスト `test/db/izakaya-detail.test.ts` に足す。読む: data-model.md の 3.1・4、research.md の R-03、contracts/http.md の 3。触る: `test/db/izakaya-detail.test.ts`。
+- [X] T004 [P] 詳細の読み取りの結合テスト `test/db/izakaya-detail.test.ts` に足す。読む: data-model.md の 3.1・4、research.md の R-03、contracts/http.md の 3。触る: `test/db/izakaya-detail.test.ts`。
   - 詳細の読み取り（今の `getIzakayaDetail` を広げたもの）が、`batch()` の1回（店・タグ・件数・一覧の4文）で、店とタグに加えて `reviews`（`total`・`items`・`capped`）を返す。引数に見ている人の番号（無ければ `0`）。
   - `items` の写し方: `named` で表示名があれば `{ anonymous: false, name }`、ほかは `{ anonymous: true }` で `name` の欄が無い、`mine` は見ている人の行だけ（ほかの値には `mine` の欄自体が無い）、`date` は `day_jst` の文字。欄の名前の一覧を `toStrictEqual` で固定する（`reviews` は `capped`・`items`・`total`、他人の1件は `author`・`body`・`date`、本人の1件はそれに `mine`〈中は `id` だけ〉、`author` は `anonymous` か `anonymous`・`name`。T1）。
   - 載せていない店は今どおり `null`（クチコミの文の結果を使わない）。消すテーブルの並びに `izakaya_reviews` を足す。
-- [ ] T005 [P] 詳細の loader の値のテスト `test/izakaya-route.test.ts` に足す。読む: data-model.md の 4、research.md の R-06、contracts/http.md の 3。触る: `test/izakaya-route.test.ts`。
+- [X] T005 [P] 詳細の loader の値のテスト `test/izakaya-route.test.ts` に足す。読む: data-model.md の 4、research.md の R-06、contracts/http.md の 3。触る: `test/izakaya-route.test.ts`。
   - ログイン中は `viewer: { name }`（本人の今の名前。`requestId` は持たない。S-01 の B）、ログインしていないときは `viewer: null`。
   - 欄の一覧の固定（T1。research.md R-06 の確かめ方）: loader の値の `reviews`・`items` の各1件・`author`・`viewer` の欄の名前の一覧を `toStrictEqual` で確かめ、余分な欄が無い。他人として見たとき（どの1件にも `mine` が無い）・匿名のクチコミ（`author` は `anonymous` だけ）・本人として見たとき（本人の1件だけ `mine`）・ログインしていないとき（`viewer` が null で、どの1件にも `mine` が無い）のそれぞれ。
   - loader の値を `JSON.stringify` した文字に、テストで作ったクチコミを書く人の番号・Google の ID・匿名で書いた人の名前・他人のクチコミの番号が無い（FR-009。他人として見たとき・ログインしていないとき・本人として見たとき）。番号は前後に数字が続かない形で探し、Google の ID と名前は合成データと同じ一意の印（`zz-review-author-sub-`・`zz-review-author-anon-`）を付けた値で作る。他人として見たときは `"mine"` の文字も無い。
@@ -129,15 +129,15 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### 実装
 
-- [ ] T007 テーブルとマイグレーション。読む: data-model.md の 1・2、CLAUDE.md の「D1 のマイグレーション」。触る: `prisma/schema.prisma`・`migrations/0005_izakaya_reviews.sql`。
+- [X] T007 テーブルとマイグレーション。読む: data-model.md の 1・2、CLAUDE.md の「D1 のマイグレーション」。触る: `prisma/schema.prisma`・`migrations/0005_izakaya_reviews.sql`。
   - `prisma/schema.prisma` に `IzakayaReview` を足し、`User` と `Izakaya` に `izakayaReviews IzakayaReview[]` を足す（`data-model.md` の `IzakayaReview.id`・`IzakayaReview.izakayaId`・`IzakayaReview.userId`・`IzakayaReview.requestId`・`IzakayaReview.display`・`IzakayaReview.displayName`・`IzakayaReview.body`・`IzakayaReview.dayJst`・`IzakayaReview.createdAt`・`IzakayaReview.updatedAt`、索引2つ〈`(izakaya_id, id)`・`(user_id, day_jst)`〉と一意の索引1つ。消した印の列は無い〈S-03 の D〉。参照は `onDelete: NoAction`）。
   - 今の `prisma/schema.prisma` を一時のファイルに写してから直し、`pnpm exec prisma migrate diff --from-schema <写し> --to-schema prisma/schema.prisma --script > migrations/0005_izakaya_reviews.sql`。出力が空でない（`CREATE TABLE "izakaya_reviews"` と `CREATE INDEX` 2つ・`CREATE UNIQUE INDEX` 1つがある）こと、`DROP` が無いこと、参照が `ON DELETE NO ACTION` だけであることを確かめる。`PRISMA_SCHEMA_ENGINE_BINARY` を付けない。
   - `pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm db:reset` が通る。作り直しは無いので `test/helpers/migrate-to.ts` のテストは足さない。
-- [ ] T008 [P] クチコミの決まり `app/lib/reviews/rules.ts`（新しい。純粋な関数。何もサーバーの部品を import しない）。読む: data-model.md の 6、research.md の R-07・R-08・R-10、S-02。触る: `app/lib/reviews/rules.ts`。
+- [X] T008 [P] クチコミの決まり `app/lib/reviews/rules.ts`（新しい。純粋な関数。何もサーバーの部品を import しない）。読む: data-model.md の 6、research.md の R-07・R-08・R-10、S-02。触る: `app/lib/reviews/rules.ts`。
   - 定数8つ（`REVIEW_LIST_INITIAL`・`REVIEW_LIST_STEP`・`REVIEW_LIST_MAX` は S-02 の A）、`normalizeReviewBody`・`validateReviewForm`（書記素は今の `app/lib/auth/name-rules.ts` の `countGraphemes`。I4）・`reviewAuthorLabel`・`formatReviewDate`・`visibleReviewCount`・`isReviewSubmission`・`request_id` の形の判定・`newReviewRequestId`（M1）。本文の整え方は research.md R-07 の文字の種類で決める形（`/[\p{Cc}\p{Cf}]/u` と残す文字。S1）。型 `ReviewItem`・`ReviewListData`（data-model.md の 4）もここに置く（部品と loader の両方が使う）。T002 が通る。
-- [ ] T009 D1 の文 `app/lib/reviews.server.ts`（新しい）。読む: data-model.md の 3.1〜3.3・3.5、research.md の R-05・R-06。触る: `app/lib/reviews.server.ts`。
+- [X] T009 D1 の文 `app/lib/reviews.server.ts`（新しい）。読む: data-model.md の 3.1〜3.3・3.5、research.md の R-05・R-06。触る: `app/lib/reviews.server.ts`。
   - 一覧と件数の2文を返す関数（詳細の `batch()` に入れるため `D1PreparedStatement` を返す）、行から `ReviewItem` への写し（`data-model.md` の `IzakayaReview.displayName`・`IzakayaReview.dayJst`。他人の行に番号を付けない）、`createReview`（`batch()` の1回に3文。`?8` は `REVIEW_DAILY_LIMIT`。結果は `created`・`duplicate`・`conflict`・`not_found`・`limited`。1日の数はその日に残っている行で数える〈S-03 の D〉）、`removeOwnReview`（持ち主の条件を持つ1つの `DELETE`。行ごと消す。S-03 の D）。日付は `app/lib/oji/day-jst.ts` の `dayJst`、日時は今の `toDbDateTime`（経路が `new Date()` を1回だけ取って渡す）。D1 の失敗は捕まえずに投げる。T003 が通る（T007 の後）。
-- [ ] T010 詳細の読み取りと loader。読む: data-model.md の 3.1・4、research.md の R-03・R-06、contracts/http.md の 3。触る: `app/lib/izakaya-list.server.ts`・`app/routes/izakaya.tsx`。
+- [X] T010 詳細の読み取りと loader。読む: data-model.md の 3.1・4、research.md の R-03・R-06、contracts/http.md の 3。触る: `app/lib/izakaya-list.server.ts`・`app/routes/izakaya.tsx`。
   - `getIzakayaDetail` の `batch()` に T009 の2文を足し、見ている人の番号を引数で受ける（loader は `userContext` から取る。要求の値から取らない）。loader の値に `reviews` と `viewer`（ログイン中だけ。`{ name }`。S-01 の B）を足す。画面の並びはまだ変えない（US1）。
   - T004・T005 が通る。今の `test/db/izakaya-detail.test.ts`・`test/izakaya-route.test.ts` の F15 の確かめも変えずに通る。
 - [ ] T011 [P] 合成のクチコミ。読む: research.md の R-14 の「合成データ」、data-model.md の 1。触る: `scripts/seed/synthetic.ts`・`scripts/seed/seed-sql.ts`（取り込みの `scripts/migrate/lib/import-sql.ts` には触らず、`seed-sql.ts` の中で番号をキーにした upsert の文を足す）。`day_jst` と日時は決まった過去の値（今日の上限に数えられない）。消したクチコミは行ごと無いので、合成データには入れない（S-03 の D）。クチコミを書く合成のユーザー（900001〜）・合成のクチコミ（700001〜）・Google の ID と名前の印は T006 のとおり。「E2E の決まり」のテーブルの店（`REVIEW_SHOP_*`）の番号を今の合成の店から決め、`e2e/helpers/reviews.ts`（新しい。番号の定数だけ）に写す（足りなければ止めて報告する）。ユーザーの番号を 900001 からにすると、後でログインして作られるユーザーの番号もその後になる（`AUTOINCREMENT`）。今の単体テストと E2E がユーザーの番号の値に頼っていないことを確かめ、頼っていれば止めて報告する。T006 が通る（T007 の後）。触る: 上に加えて `e2e/helpers/reviews.ts`。
