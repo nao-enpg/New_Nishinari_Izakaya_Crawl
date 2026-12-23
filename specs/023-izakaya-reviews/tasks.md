@@ -226,19 +226,19 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T024 [P] [US3] クチコミの節のサーバーの描画のテスト `test/review-section.test.tsx`（新しい）。読む: contracts/screens.md の 4・8、research.md の R-06・R-07・R-10、S-02。触る: `test/review-section.test.tsx`。
+- [X] T024 [P] [US3] クチコミの節のサーバーの描画のテスト `test/review-section.test.tsx`（新しい）。読む: contracts/screens.md の 4・8、research.md の R-06・R-07・R-10、S-02。触る: `test/review-section.test.tsx`。
   - 見出し「クチコミ」と件数「3件」（en "Reviews" と "3"）、`<ol>` の中の `<article>` に名前（匿名は「匿名」/"Anonymous"）・`<time dateTime="2026-12-22">`（ja・en の形）・本文。
   - 本文の改行が `white-space: pre-line` で保たれ、`<b>` や URL のような文字が文字のまま（要素やリンクにならない）。本文と名前に `lang` が付かない。
   - 0 件は「まだクチコミはありません」。サーバーの描画は 50 件までを全部描き、6 件目より後の `<li>` に JavaScript があるときだけ隠す class が付き、最初の 5 件には付かない（U4）。サーバーの描画には「もっと見る」が無い（動き出してから出す。S-02 の A）。`capped` のとき「新しい50件を表示しています」がサーバーの描画にあり、隠す class が付いている（JavaScript が無いときは見える）。動き出した後の件数の絞り方（状態の件数だけを描く・全部を出し終えたときだけ capped の文）は、部品の状態を渡して確かめる。
   - ログインしていないときは「ログインするとクチコミを書けます」と、`/login?locale=<言語>&return_to=/izakayas/<番号>?locale=<言語>` の「ログイン」（`return_to` は符号化した形）。ほかの人のクチコミには「自分」の印も「…」も無い。
-- [ ] T025 [US3] E2E `e2e/izakaya-reviews.spec.ts`（新しい）の US3 の場面 1〜5。読む: spec の US3、contracts/screens.md の 4・9、research.md の R-06・R-14、S-02。触る: `e2e/izakaya-reviews.spec.ts`。
+- [X] T025 [US3] E2E `e2e/izakaya-reviews.spec.ts`（新しい）の US3 の場面 1〜5。読む: spec の US3、contracts/screens.md の 4・9、research.md の R-06・R-14、S-02。触る: `e2e/izakaya-reviews.spec.ts`。
   - 使う店は「E2E の決まり」のテーブル（`REVIEW_SHOP_MIXED`・`REVIEW_SHOP_EMPTY`・`REVIEW_SHOP_MANY`。どれも書かない）。合成のクチコミのある店で、節に件数と新しい順の5件（場面 1）。匿名のクチコミは「匿名」（場面 2）。クチコミの無い店は「まだクチコミはありません」と「クチコミ 0」（場面 3）。51 件以上ある店で「もっと見る」が10件ずつ足し、足した最初のクチコミにフォーカス、50 件で止まって「新しい50件を表示しています」（場面 4。S-02 の A）。改行と HTML のような文字（場面 5）。
   - 応答のデータ（SC-004。T1）: ログインしていない・他人としてログインしたときの詳細の HTML と `/izakayas/<番号>.data` の応答の文字に、合成データの値（合成のクチコミの番号 700001〜〈前後に数字が続かない形で探す〉・Google の ID の印 `synthetic-user-`・匿名だけを書く合成ユーザー3 の名前「合成ユーザー3」。`e2e/helpers/reviews.ts` の定数）と、`"mine"` の文字が無い。旧ユーザー（`LEGACY_GOOGLE_SUB`）として見たときは、その人の合成のクチコミの番号だけがあり、ほかの合成のクチコミの番号は無い。日本語と英語（日付の形）。
   - JavaScript を切った文脈で、`REVIEW_SHOP_MANY` の節に 50 件が全部見え、「もっと見る」が無く、「新しい50件を表示しています」が見える（U4。S-02 の A。読むのは JavaScript 無しでもできる。S-01 の B）。
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] クチコミの1件と節。読む: contracts/screens.md の 4・8、research.md の R-03・R-07・R-09・R-10、S-02。触る: `app/components/review-item.tsx`（新しい）・`app/components/review-section.tsx`・`app/routes/izakaya.tsx`・`app/app.css`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T026 [US3] クチコミの1件と節。読む: contracts/screens.md の 4・8、research.md の R-03・R-07・R-09・R-10、S-02。触る: `app/components/review-item.tsx`（新しい）・`app/components/review-section.tsx`・`app/routes/izakaya.tsx`・`app/app.css`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
   - `app/app.css` に「JavaScript があるときだけ隠す」class（`@media (scripting: enabled)` で `display: none`。6 件目より後のクチコミと capped の文。U4）を足す（display は `app/app.css` に書き、要素の class に Tailwind の display を書かない。utilities の層が勝って `display: none` が効かなくなるため。今の `app/app.css` の写真の束の前後のボタンと同じ書き方。X1）。`@media (scripting: none)` の class は作らない（S-01 の B）。
   - `ReviewItem`（`--card` の地・`--border` の線・角 20px・余白 16px、1行目に名前と日付、2行目から本文。`overflow-wrap: anywhere`。`dangerouslySetInnerHTML` を使わない）。`key` は本人の行は `m-<番号>`、ほかは `p-<並びの位置>`（R-06。U3）。
   - `ReviewSection` に一覧・「もっと見る」（動き出してから。10 件ずつ、足した最初の `<article tabIndex={-1}>` へフォーカス、店が替われば戻す。S-02 の A）・`capped` の文・無いときの文・ログインの案内。サーバーの描画と動き出した最初の描画は 50 件まで全部（6 件目より後と capped の文に、上で足した「JavaScript があるときだけ隠す」class）、`useHydrated` の後は状態の件数だけを描く（U4）。
@@ -256,27 +256,27 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Tests for User Story 4（先に書き、失敗することを確かめる）
 
-- [ ] T027 [P] [US4] 書く口の経路のテスト `test/izakaya-reviews-route.test.ts`（新しい。今の `test/izakaya-plans-route.test.ts` の作りに倣う）。読む: contracts/http.md の 0・1、data-model.md の 3.2・5・6、research.md の R-04・R-05・R-14、S-01 の B。触る: `test/izakaya-reviews-route.test.ts`。
+- [X] T027 [P] [US4] 書く口の経路のテスト `test/izakaya-reviews-route.test.ts`（新しい。今の `test/izakaya-plans-route.test.ts` の作りに倣う）。読む: contracts/http.md の 0・1、data-model.md の 3.2・5・6、research.md の R-04・R-05・R-14、S-01 の B。触る: `test/izakaya-reviews-route.test.ts`。
   - 確かめる順: `GET`・`PUT` は 404（未ログインでも。ログインの確かめより前）、loader は 404。本文が `REVIEW_FORM_MAX_BYTES` を超える・申告の長さが数でないときは値が無いのと同じ扱い（`inline` も無いので 400）。`inline` の無い要求は、ログインの確かめより前に 400 を投げ（未ログインでも 400。`/login` へ移さない）、行を作らない（S-01 の B）。未ログインの `inline=1` は 401 `unauthenticated` で行を作らない（302 で移さない）。
   - `inline=1` の状態（contracts/http.md の 1 のテーブルの全部）: 200 `{ ok: true }`（作った・同じ `request_id` の二重送信。二重送信では行が増えない）、400 `invalid`（`request_id` の形）、404 `not_found`（店の番号の形・無い店・非表示・place_id なし）、409 `conflict`、422 `validation` と `reasons`（`blank`・`too_long`・`display`）、429 `limited`（その日に残っている行が10件あるとき。1件消した後はまた 200）。
   - `inline` なし（S-01 の B）: 正しい本文でもログイン中でも 400（投げる。値の `invalid` の 400 とは形が違う）、行を作らず、`Set-Cookie` の知らせも付けない。
   - 読む名前は決めた5つだけ（`izakaya_review[user_id]`・`user_id`・`izakaya_review[display_name]` などを送っても、書いた人・表示名は変わらない）。書いた人はセッションのユーザー。`named` の表示名は DB の今の名前（要求の値ではない）。
   - 応答の欄の一覧を `toStrictEqual` で固定する（成功は `ok` だけ、失敗は `ok`・`error`、`validation` は加えて `reasons`。T1）。応答の文字に、テストで作ったクチコミを書く人の番号・Google の ID（`zz-review-author-sub-` の印）・匿名の名前（`zz-review-author-anon-` の印）・クチコミの番号（前後に数字が続かない形で探す）が無い（FR-009）。`console.log`・`console.error` を捕まえ、本文・表示名・`request_id` が出ない（FR-019）。
-- [ ] T028 [P] [US4] 入口の CSRF のテスト `test/handler.test.ts` に足す。読む: contracts/http.md の 0、`docs/architecture.md` の 7 の CSRF。触る: `test/handler.test.ts`。
+- [X] T028 [P] [US4] 入口の CSRF のテスト `test/handler.test.ts` に足す。読む: contracts/http.md の 0、`docs/architecture.md` の 7 の CSRF。触る: `test/handler.test.ts`。
   - よそのオリジンの `POST /izakaya_reviews` と `DELETE /izakaya_reviews/1` が、入口で 403 `Forbidden`（口まで届かない）。`Origin` が無く `Sec-Fetch-Site: same-origin` なら通る（US5 の口も先にここで確かめる）。
-- [ ] T029 [P] [US4] 失敗の種類・帯の文・欄の下の知らせのテスト。読む: data-model.md の 5、research.md の「文言の案」（flash と field_errors の行）。触る: `test/action-failure.test.ts`・`test/action-notice.test.ts`・`test/field-errors.test.ts`。
+- [X] T029 [P] [US4] 失敗の種類・帯の文・欄の下の知らせのテスト。読む: data-model.md の 5、research.md の「文言の案」（flash と field_errors の行）。触る: `test/action-failure.test.ts`・`test/action-notice.test.ts`・`test/field-errors.test.ts`。
   - data-model.md の 5 の「操作 × 結果 → 知らせ」のテーブルの行をすべて確かめる（C1）: `review_create` の `validation`（`reasons` が `display` だけ → `izakaya_reviews_create_failure`、`blank`・`too_long` がある → 出さない）・`invalid`・`not_found`・`conflict`（→ `izakaya_reviews_create_failure`）・`limited`（→ `izakaya_reviews_limited`）・`unauthenticated`（→ 今の `session_expired` のログインのボタン付き）、`review_destroy` の `not_found`（→ `izakaya_reviews_destroy_not_found`）・`unauthenticated`、両方の `network`・`server`、成功（`noticeForActionSuccess`: 書くは `notice:izakaya_reviews_create_success`、消すは `success:izakaya_reviews_destroy_success`）。`noticeForActionResult` が `limited` を失敗の種類として受ける（`ACTION_FAILURES` に `limited`）こと、2つの操作が画面を移らない操作（`IN_PAGE`）として 401 でログインのボタンを出すこと、ほかの操作の `limited` は null。今の操作の結果は変わらない。
   - `ActionFailure` に `limited`。`FIELD_FLASH_KEYS` は変えない（JavaScript 無しの書くフォームは作らない。S-01 の B）。欄の下の理由 `review_body_blank`・`review_body_too_long`（`{max}`）。
-- [ ] T030 [P] [US4] 読み直しの決まりのテスト。読む: contracts/http.md の 3、research.md の R-04。触る: `test/izakaya-route.test.ts`・`test/izakayas-revalidate.test.ts`（root の `shouldRevalidate` を確かめている今のファイル）。
+- [X] T030 [P] [US4] 読み直しの決まりのテスト。読む: contracts/http.md の 3、research.md の R-04。触る: `test/izakaya-route.test.ts`・`test/izakayas-revalidate.test.ts`（root の `shouldRevalidate` を確かめている今のファイル）。
   - 詳細の `shouldRevalidate`: クチコミの送信（`isReviewSubmission`）の後は真（既定）、ただし送った結果が失敗の値（`isFailedActionResult`）なら偽。消す口（方法が `DELETE`）の 404 の値（`{ ok: false, error: "not_found" }`。`isGoneActionResult`）なら真（既定の読み直しが無い 4xx でも読み直す。C2）。書く口（`POST`）の 404・409・422・429 の値では既定のまま（偽）。店の追加の後は今どおり偽。root の `shouldRevalidate`: クチコミの送信の後は偽（消す口の 404 でも偽）。
-- [ ] T031 [US4] 書くフォームのサーバーの描画のテスト `test/review-section.test.tsx` に足す（T024 の後）。読む: contracts/screens.md の 4・5・7、research.md の R-05・R-08、S-01 の B・S-04。触る: `test/review-section.test.tsx`。
+- [X] T031 [US4] 書くフォームのサーバーの描画のテスト `test/review-section.test.tsx` に足す（T024 の後）。読む: contracts/screens.md の 4・5・7、research.md の R-05・R-08、S-01 の B・S-04。触る: `test/review-section.test.tsx`。
   - ログイン中は見出しの行に「書く」（サーバーの描画では `<button type="button" disabled>`。`#review-write` へのリンクは無い。S-01 の B）。
   - 書くフォームの部品（シートの中身。Radix はサーバーの描画で中身を出さないので、export した部品で確かめる）: `<label>`「クチコミ」と `<textarea name="izakaya_review[body]" rows="5">`（`maxLength` 無し）、残りの文字数（200）と動き出す前の「必須・200文字まで」、`<fieldset>`・`<legend>`「名前の出し方」と2つのラジオ（`named` の名前は「ユーザー名で出す（{今の名前}）」で今の名前に `lang` が無い、書きかけを渡さないときは `anonymous` が選ばれている）、匿名の説明と、そのすぐ下の「名前は投稿したときのまま残ります。」（どちらも fieldset の `aria-describedby`。D2）、隠し欄 `izakaya_review[izakaya_id]`・`izakaya_review[request_id]`、「投稿する」。
   - 欄の下の理由（`blank`・`too_long`）を渡すと、欄の下に理由・`aria-invalid`・`aria-describedby`（理由 → 残りの文字数）。失敗の値を渡すと「投稿する」の上に `InlineActionNotice`（S-04 の A。ログイン切れはログインのボタン付き）。
   - ログイン中でも、節の後ろに書くフォームの枠（`id="review-write"`）が無い（S-01 の B）。
   - 書くフォームの部品が、書きかけ（本文・名前の出し方・`request_id`）を引数で受けて出す（部品の中に持たない。U2）。名前の出し方を `named` で渡すと、そちらが選ばれている。
-- [ ] T032 [P] [US4] ラジオの丸の見分けのコントラストのテスト `test/node/contrast.test.ts` に足す。読む: contracts/screens.md の 5、`docs/design.md` の 1・10。触る: `test/node/contrast.test.ts`。`accent-color: var(--primary)` のラジオの枠が `--card` の上で 3:1 以上（今の組で確かめてあれば、その組を指すだけにして足さない）。
-- [ ] T033 [US4] E2E `e2e/izakaya-reviews.spec.ts` に US4 の場面 1〜6 を足す（T025 の後）。読む: spec の US4、contracts/screens.md の 5・7・9、contracts/http.md の 1、research.md の R-05・R-14、S-01・S-04。触る: `e2e/izakaya-reviews.spec.ts`。
+- [X] T032 [P] [US4] ラジオの丸の見分けのコントラストのテスト `test/node/contrast.test.ts` に足す。読む: contracts/screens.md の 5、`docs/design.md` の 1・10。触る: `test/node/contrast.test.ts`。`accent-color: var(--primary)` のラジオの枠が `--card` の上で 3:1 以上（今の組で確かめてあれば、その組を指すだけにして足さない）。
+- [X] T033 [US4] E2E `e2e/izakaya-reviews.spec.ts` に US4 の場面 1〜6 を足す（T025 の後）。読む: spec の US4、contracts/screens.md の 5・7・9、contracts/http.md の 1、research.md の R-05・R-14、S-01・S-04。触る: `e2e/izakaya-reviews.spec.ts`。
   - 使う店は「E2E の決まり」のテーブルのとおり（場面 1・2 は `REVIEW_SHOP_W1`、場面 3 は `W2`、場面 4 は `REVIEW_SHOP_EMPTY`、場面 5 は `W3`、場面 6 は `W4`、二重押しは `W5`、JavaScript を切った確かめは `REVIEW_SHOP_MIXED`〈書かない〉、書きかけの確かめ〈U2〉は `W9`）。件数は書く前との差で、自分の行は本文に入れた一意の印で確かめる。
   - 新しい人で「書く」→ `dialog`（題「クチコミを書く」）、本文の欄にフォーカス、「匿名で出す」が選ばれている（場面 1）。匿名で投稿 → シートが閉じ、帯「クチコミを投稿しました。」（帯が `aria-hidden="true"` の祖先の中に無く、`getByRole("status")` で見つかる。A1）、節の一番上に「匿名」と「自分」の印で出て、件数と「クチコミ X」が1つ増える、URL が変わらない、閉じた後のフォーカスは「書く」。もう一度「書く」→ 匿名に戻っている → 「ユーザー名で出す」で投稿 → 自分の名前で出る（場面 2）。
   - 空・空白だけ・201 文字で「投稿する」→ 送らずに（要求が出ない）欄の下に理由・欄にフォーカス、入れた文字が残る（場面 3）。同じテストで、画面の高さを 390×400 に縮めて（キーボードが出たときの代わり）シートの中を送ると、「投稿する」が画面の中に入って押せる（M1）。ログインしていない人は「ログインするとクチコミを書けます」→「ログイン」→ 戻り先が同じ店の詳細（場面 4）。
@@ -288,15 +288,15 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Implementation for User Story 4
 
-- [ ] T034 [US4] 書く本文の読み方 `app/lib/reviews-request.server.ts`（新しい）。読む: contracts/http.md の 0・1、data-model.md の 6。触る: `app/lib/reviews-request.server.ts`。
+- [X] T034 [US4] 書く本文の読み方 `app/lib/reviews-request.server.ts`（新しい）。読む: contracts/http.md の 0・1、data-model.md の 6。触る: `app/lib/reviews-request.server.ts`。
   - 決めた名前だけを読む（`izakaya_review[izakaya_id]`・`[body]`・`[display]`・`[request_id]`・`inline`）。今の `readLimitedBody` で `REVIEW_FORM_MAX_BYTES` まで、消す口の `inline` は `REVIEW_DESTROY_MAX_BYTES` まで（US5 が使う）。番号は今の `parseId`、`request_id` は T008 の判定（`data-model.md` の `IzakayaReview.requestId`）。
-- [ ] T035 [US4] 失敗の種類・帯の文・欄の下の知らせ。読む: data-model.md の 5、research.md の「文言の案」。触る: `app/lib/action-failure.ts`・`app/lib/action-notice.ts`・`app/lib/field-errors.ts`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T035 [US4] 失敗の種類・帯の文・欄の下の知らせ。読む: data-model.md の 5、research.md の「文言の案」。触る: `app/lib/action-failure.ts`・`app/lib/action-notice.ts`・`app/lib/field-errors.ts`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
   - `limited`（`ActionFailure` と、`app/lib/action-notice.ts` の `ACTION_FAILURES`）、操作 `review_create`・`review_destroy`（`ActionOperation`・`IN_PAGE`・`NOT_FOUND_KEYS`、`noticeKeyFor` の `validation`・`conflict`・`limited`、`noticeForActionResult` の `reasons` の見方、`noticeForActionSuccess`。data-model.md の 5 のテーブルのとおり。C1）。`FIELD_FLASH_KEYS`（`app/lib/flash.ts`）は変えない（S-01 の B）。辞書に `flash.messages.izakaya_reviews_create_success`・`izakaya_reviews_limited`・`izakaya_reviews_create_failure`・`izakaya_reviews_destroy_success`・`izakaya_reviews_destroy_not_found`、`field_errors.review_body_blank`・`review_body_too_long`。T029 が通る。
-- [ ] T036 [US4] 書く口。読む: contracts/http.md の 0・1、research.md の R-04・R-05、data-model.md の 3.2。触る: `app/routes.ts`・`app/routes/izakaya-reviews.tsx`（新しい）。
+- [X] T036 [US4] 書く口。読む: contracts/http.md の 0・1、research.md の R-04・R-05、data-model.md の 3.2。触る: `app/routes.ts`・`app/routes/izakaya-reviews.tsx`（新しい）。
   - `izakaya_reviews` の経路（loader は 404、部品は null、action、`clientAction` は `runServerAction`）。確かめる順は contracts/http.md の 1 のとおり。`new Date()` を1回だけ取り `dayJst` と `toDbDateTime` を作って `createReview` に渡す。`inline` が無ければ、本文を読んだすぐ後・ログインの確かめより前に 400 を投げる（`throw new Response(null, { status: 400 })`。S-01 の B。contracts/http.md の 0）。未ログインは 401 の値（`requireUser` で `/login` へ移さない）。結果を値の応答に写す（303 と Cookie の知らせは使わない）。ログの項目を足さない。T027 が通る（T028 も通る）。
-- [ ] T037 [US4] 読み直しの決まり。読む: contracts/http.md の 3、research.md の R-04。触る: `app/root.tsx`・`app/routes/izakaya.tsx`。
+- [X] T037 [US4] 読み直しの決まり。読む: contracts/http.md の 3、research.md の R-04。触る: `app/root.tsx`・`app/routes/izakaya.tsx`。
   - root の `shouldRevalidate` に `isReviewSubmission` を足して偽。詳細の `shouldRevalidate` は、クチコミの送信の後は既定（失敗の値なら偽。今の `isFailedActionResult`）、消す口（`formMethod` が `DELETE`）の 404 の値なら `isGoneActionResult` で真（C2。今の `app/routes/plans.tsx`・`plan.tsx` と同じ前例）、店の追加の後は今どおり偽。T030 が通る。
-- [ ] T038 [US4] 書くフォームとシート。読む: contracts/screens.md の 4・5・7、research.md の R-05・R-07・R-08・R-09、S-01 の B・S-04。触る: `app/components/review-form.tsx`（新しい）・`app/components/review-section.tsx`・`app/routes/izakaya.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T038 [US4] 書くフォームとシート。読む: contracts/screens.md の 4・5・7、research.md の R-05・R-07・R-08・R-09、S-01 の B・S-04。触る: `app/components/review-form.tsx`（新しい）・`app/components/review-section.tsx`・`app/routes/izakaya.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
   - `ReviewForm`（`<form method="post" action="/izakaya_reviews?locale=<言語>">`、欄・今の `CharCounter`〈整えた後の値で数える〉・`FieldError`・ラジオ〈`accent-color: var(--primary)`、ラベル全体で高さ 44px 以上〉・匿名の説明・隠し欄・「投稿する」）。動き出した後は `onSubmit` で `validateReviewForm` を流し、通らなければ送らずに欄の下に理由と欄へフォーカス、通れば `inline=1` を足して `useFetcher` で送り、送っている間は `aria-disabled` で2回目を止める。`ActionRoutePreload`（`routes/izakaya-reviews`）。
   - 書きかけの持ち方（U2）: 送信の `useFetcher` と、書きかけ（本文・名前の出し方・`request_id`）は `ReviewSection` が持ち、`ReviewForm` には引数で渡す（Radix は閉じると中身を外すため）。`request_id` は T008 の `newReviewRequestId()` で作り、成功したとき（書きかけを空にし、名前の出し方を匿名に戻す）と、送った後に本文か名前の出し方を変えたとき（U6）に作り直す。同じまま送り直すときは同じ値。本文が空のまま閉じたら名前の出し方を匿名に戻す。
   - シート（`Sheet`、`className` で `h-auto max-h-[75svh]`）: 題の下から「投稿する」までを1つの縦に送れる領域（`overflow-y: auto`・`overscroll-behavior: contain`・`min-height: 0`）にし、「投稿する」はその最後に置く（下に貼り付けない。M1）。成功でシートを閉じ、閉じ終えてから（`SheetContent` の `onCloseAutoFocus` の後）帯を出す（A1。詳細の loader が読み直して節の一番上に出る）。失敗はシートの中に `InlineActionNotice`（S-04 の A）で入れた文字と選択を残す。送っている途中で閉じたら、結果は帯に出す（U2。知らせのキーは data-model.md の 5）。開いたときのフォーカスは本文の欄、閉じたら「書く」へ。

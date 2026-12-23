@@ -243,6 +243,12 @@ export const en = {
       session_expired: "Your login has expired. Please log in again.",
       plans_reorder_conflict: "The order was changed on another screen, so the current order is shown.",
       map_load_failure: "Could not load the map.",
+      // Reviews (F23)
+      izakaya_reviews_create_success: "Review posted.",
+      izakaya_reviews_limited: "You've reached today's limit (10 reviews a day). Please try again tomorrow.",
+      izakaya_reviews_create_failure: "Couldn't post the review.",
+      izakaya_reviews_destroy_success: "Review deleted.",
+      izakaya_reviews_destroy_not_found: "This review no longer exists.",
     },
   },
   field_errors: {
@@ -253,6 +259,8 @@ export const en = {
     plan_description_too_long: "Plan description can be up to {max} characters",
     contact_email_blank: "Please enter your email address",
     contact_message_blank: "Please enter your inquiry",
+    review_body_blank: "Please enter a review.",
+    review_body_too_long: "Please keep it within {max} characters.",
   },
   char_count: {
     remaining: "{n} characters left",
@@ -315,6 +323,24 @@ export const en = {
   izakaya_reviews: {
     heading: "Reviews",
     count: "{n}",
+    empty: "No reviews yet",
+    more: "Show more",
+    capped: "Showing the newest {n}",
+    login_prompt: "Log in to write a review",
+    anonymous: "Anonymous",
+    mine: "You",
+    write: "Write",
+    form: {
+      title: "Write a review",
+      body: "Review",
+      body_hint: "Required, up to 200 characters",
+      display: "Show as",
+      display_named: "Show my name ({name})",
+      display_anonymous: "Post anonymously",
+      anonymous_note: "If you post anonymously, other people can't see your name or account. The site operator can still tell who posted it.",
+      name_kept_note: "Your name stays as it was when you posted.",
+      submit: "Post",
+    },
   },
   pwa_install: {
     label: "Add to Home Screen",

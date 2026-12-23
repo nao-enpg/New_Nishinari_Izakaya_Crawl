@@ -272,6 +272,12 @@ export const ja = {
       session_expired: "ログインが切れました。もう一度ログインしてください。",
       plans_reorder_conflict: "ほかの画面で並び順が変わっていたため、今の並び順を表示しました。",
       map_load_failure: "地図を読み込めませんでした。",
+      // クチコミ（F23。specs/023-izakaya-reviews の research.md の「文言の案」。関門1で Nao が承認）。書く・消すの結果（data-model.md の 5）
+      izakaya_reviews_create_success: "クチコミを投稿しました。",
+      izakaya_reviews_limited: "今日はもう書けません（1日10件まで）。明日またどうぞ。",
+      izakaya_reviews_create_failure: "投稿できませんでした。",
+      izakaya_reviews_destroy_success: "クチコミを削除しました。",
+      izakaya_reviews_destroy_not_found: "このクチコミはすでにありません。",
     },
   },
   // 欄の下の理由（F7。specs/007-error-notices の data-model.md の 3・5。案。関門2で Nao が承認する）。
@@ -284,6 +290,9 @@ export const ja = {
     plan_description_too_long: "旅程の説明は {max} 文字までです",
     contact_email_blank: "メールアドレスを入力してください",
     contact_message_blank: "お問い合わせ内容を入力してください",
+    // クチコミの本文（F23。research.md の「文言の案」。関門1で Nao が承認）
+    review_body_blank: "クチコミを入力してください。",
+    review_body_too_long: "{max}文字以内で入力してください。",
   },
   // 残りの文字数（F7。research.md R-09。案）。`{n}`・`{max}` は fillMessage で埋める
   char_count: {
@@ -363,6 +372,27 @@ export const ja = {
   izakaya_reviews: {
     heading: "クチコミ",
     count: "{n}件",
+    empty: "まだクチコミはありません",
+    more: "もっと見る",
+    // 50 件を超えるとき（S-02 の A）。`{n}` は出している件数の上限（50）
+    capped: "新しい{n}件を表示しています",
+    login_prompt: "ログインするとクチコミを書けます",
+    anonymous: "匿名",
+    // 本人のクチコミの印
+    mine: "自分",
+    write: "書く",
+    // 書くシート（US4）。`{name}` は今の名前
+    form: {
+      title: "クチコミを書く",
+      body: "クチコミ",
+      body_hint: "必須・200文字まで",
+      display: "名前の出し方",
+      display_named: "ユーザー名で出す（{name}）",
+      display_anonymous: "匿名で出す",
+      anonymous_note: "匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。",
+      name_kept_note: "名前は投稿したときのまま残ります。",
+      submit: "投稿する",
+    },
   },
   pwa_install: {
     // カード（トップの入口のカードの下と、マイページの一番下）。region の名前とボタンの名前は同じ

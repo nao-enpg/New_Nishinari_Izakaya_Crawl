@@ -253,6 +253,51 @@ describe("shouldRevalidate（F15 の FR-003）", () => {
     expect(shouldRevalidate(base({}))).toBe(true);
     expect(shouldRevalidate(base({ defaultShouldRevalidate: false }))).toBe(false);
   });
+  // F23（specs/023-izakaya-reviews の contracts/http.md の 3、research.md R-04、tasks.md T030）
+  it("クチコミの送信（書く・消す）の後は既定のまま（成功の後は読み直して節の一番上に出す）", () => {
+    for (const [formMethod, formAction] of [
+      ["POST", "/izakaya_reviews?locale=ja"],
+      ["POST", "/izakaya_reviews"],
+      ["DELETE", "/izakaya_reviews/12?locale=en"],
+    ] as const) {
+      expect(shouldRevalidate(base({ formMethod, formAction, actionResult: { ok: true } })), `${formMethod} ${formAction}`).toBe(true);
+      expect(shouldRevalidate(base({ formMethod, formAction, actionResult: { ok: true }, defaultShouldRevalidate: false }))).toBe(false);
+    }
+  });
+
+  it("クチコミの送信の結果が失敗の値（通信・サーバー・ログイン）なら読み直さない", () => {
+    for (const error of ["network", "server", "unauthenticated"]) {
+      for (const [formMethod, formAction] of [
+        ["POST", "/izakaya_reviews?locale=ja"],
+        ["DELETE", "/izakaya_reviews/12?locale=ja"],
+      ] as const) {
+        expect(shouldRevalidate(base({ formMethod, formAction, actionResult: { ok: false, error } })), `${formMethod} ${error}`).toBe(false);
+      }
+    }
+  });
+
+  it("消す口（DELETE）の 404 の値（すでに無い）は、既定が偽でも読み直す（C2）", () => {
+    expect(
+      shouldRevalidate(
+        base({ formMethod: "DELETE", formAction: "/izakaya_reviews/12?locale=ja", actionResult: { ok: false, error: "not_found" }, defaultShouldRevalidate: false }),
+      ),
+    ).toBe(true);
+  });
+
+  it("書く口（POST）の 404・409・422・429 の値は既定のまま（4xx の既定は偽。読み直すと詳細そのものが 404 になりうるため）", () => {
+    for (const result of [
+      { ok: false, error: "not_found" },
+      { ok: false, error: "conflict" },
+      { ok: false, error: "validation", reasons: ["blank"] },
+      { ok: false, error: "limited" },
+    ]) {
+      expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_reviews?locale=ja", actionResult: result, defaultShouldRevalidate: false }))).toBe(false);
+    }
+  });
+
+  it("店の追加の後は、クチコミを足した後も今どおり偽", () => {
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_plans?locale=ja", actionResult: { ok: true, planId: 3 } }))).toBe(false);
+  });
 });
 
 // ---- クチコミ（F23。data-model.md の 4、research.md R-06 の確かめ方〈T1〉、contracts/http.md の 3） ----

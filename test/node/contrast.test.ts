@@ -196,6 +196,8 @@ const PAIRS: Pair[] = [
   // 文字（4.5:1）。地／カードの列と、テーブルの下の「入力欄の地（#11162e）の上」の行
   ...onEach("文字", "foreground", ["地", "カード", "入力欄の地"], 4.5),
   ...onEach("弱い文字", "muted-foreground", ["地", "カード", "入力欄の地"], 4.5),
+  // 書くシート（--card の地）のラジオの丸（accent-color: var(--primary)。部品の見分けで 3:1）も、この「差し色（カード）」の組（4.5:1）で確かめる
+  // （F23。specs/023-izakaya-reviews の contracts/screens.md の 5、tasks.md T032）
   ...onEach("差し色（シアン）", "primary", ["地", "カード", "入力欄の地"], 4.5),
   ...onEach("差し色の明るい側", "primary-strong", ["地", "カード"], 4.5),
   { label: "主なボタンの文字（シアンの上）", text: "primary-foreground", ground: on("primary"), minimum: 4.5 },

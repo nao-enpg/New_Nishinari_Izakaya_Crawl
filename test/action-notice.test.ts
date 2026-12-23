@@ -17,8 +17,10 @@ const OPERATIONS: ActionOperation[] = [
   "plan_item_add",
   "map_load",
   "login",
+  "review_create",
+  "review_destroy",
 ];
-const FAILURES: ActionFailure[] = ["validation", "unauthenticated", "not_found", "conflict", "invalid", "network", "server"];
+const FAILURES: ActionFailure[] = ["validation", "unauthenticated", "not_found", "conflict", "invalid", "limited", "network", "server"];
 
 const NETWORK: NoticeSpec = { type: "danger", key: "action_network_failure" };
 const SERVER: NoticeSpec = { type: "danger", key: "action_server_failure" };
@@ -33,6 +35,7 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: null,
     invalid: null,
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
@@ -42,6 +45,7 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: { type: "danger", key: "favorites_not_found" },
     invalid: { type: "danger", key: "favorites_not_found" },
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
@@ -51,6 +55,7 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: null,
     invalid: null,
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
@@ -60,11 +65,12 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: { type: "danger", key: "plans_reorder_danger" },
     invalid: { type: "danger", key: "plans_reorder_danger" },
     conflict: { type: "notice", key: "plans_reorder_conflict" },
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
-  plan_create: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
-  plan_update: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
+  plan_create: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: NETWORK, server: SERVER },
+  plan_update: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: NETWORK, server: SERVER },
   // F14（specs/014-in-page-actions の research.md R-03）: 削除・店を外す・追加は、画面を移らない操作（ログインが切れたら帯にログインのボタン）
   plan_destroy: {
     validation: null,
@@ -72,6 +78,7 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: { type: "danger", key: "plans_destroy_not_found" },
     invalid: { type: "danger", key: "plans_destroy_not_found" },
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
@@ -81,6 +88,7 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: { type: "danger", key: "izakaya_plans_destroy_not_found" },
     invalid: { type: "danger", key: "izakaya_plans_destroy_not_found" },
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
@@ -91,18 +99,41 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     not_found: { type: "danger", key: "izakaya_plans_create_failure" },
     invalid: { type: "danger", key: "izakaya_plans_create_failure" },
     conflict: null,
+    limited: null,
     network: NETWORK,
     server: SERVER,
   },
-  map_load: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: MAP, server: MAP },
-  login: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, network: NETWORK, server: SERVER },
+  map_load: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: MAP, server: MAP },
+  login: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: NETWORK, server: SERVER },
+  // F23（specs/023-izakaya-reviews の data-model.md の 5 のテーブル。C1）: 書く・消すは画面を移らない操作（ログインが切れたら帯にログインのボタン）。
+  // 書くの validation は、reasons が display だけのとき帯（シートの中）に「投稿できませんでした。」（blank・too_long のときは noticeForActionResult が出さない）
+  review_create: {
+    validation: { type: "danger", key: "izakaya_reviews_create_failure" },
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "izakaya_reviews_create_failure" },
+    invalid: { type: "danger", key: "izakaya_reviews_create_failure" },
+    conflict: { type: "danger", key: "izakaya_reviews_create_failure" },
+    limited: { type: "danger", key: "izakaya_reviews_limited" },
+    network: NETWORK,
+    server: SERVER,
+  },
+  review_destroy: {
+    validation: null,
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "izakaya_reviews_destroy_not_found" },
+    invalid: { type: "danger", key: "izakaya_reviews_destroy_not_found" },
+    conflict: null,
+    limited: null,
+    network: NETWORK,
+    server: SERVER,
+  },
 };
 
 describe("noticeKeyFor（R-02 のテーブルのすべての組）", () => {
   const cases = OPERATIONS.flatMap((operation) => FAILURES.map((failure) => [operation, failure] as const));
 
-  it("組の数は 11 × 7", () => {
-    expect(cases).toHaveLength(77);
+  it("組の数は 13 × 8", () => {
+    expect(cases).toHaveLength(104);
   });
 
   it.each(cases)("%s × %s", (operation, failure) => {
@@ -115,7 +146,7 @@ describe("決まり（FR-004・S-03）", () => {
     expect(noticeKeyFor(operation, "invalid")).toEqual(noticeKeyFor(operation, "not_found"));
   });
 
-  it.each(OPERATIONS.filter((operation) => operation !== "plan_item_add"))("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
+  it.each(OPERATIONS.filter((operation) => operation !== "plan_item_add" && operation !== "review_create"))("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
     expect(noticeKeyFor(operation, "validation")).toBeNull();
   });
 
@@ -140,6 +171,13 @@ describe("決まり（FR-004・S-03）", () => {
         if (failure === "unauthenticated") continue;
         expect(noticeKeyFor(operation, failure)?.login, `${operation} × ${failure}`).toBeUndefined();
       }
+    }
+  });
+
+  it("limited を帯に出すのは、クチコミを書く（review_create）ときだけ（F23）", () => {
+    for (const operation of OPERATIONS) {
+      if (operation === "review_create") expect(noticeKeyFor(operation, "limited")).toEqual({ type: "danger", key: "izakaya_reviews_limited" });
+      else expect(noticeKeyFor(operation, "limited"), operation).toBeNull();
     }
   });
 
@@ -177,6 +215,32 @@ describe("noticeForActionResult", () => {
     }
   });
 
+  it("クチコミを書く（F23。data-model.md の 5）: limited・conflict・not_found・invalid・401 は noticeKeyFor の値", () => {
+    for (const error of ["limited", "conflict", "not_found", "invalid", "unauthenticated"] as const) {
+      expect(noticeForActionResult("review_create", { ok: false, error }), error).toEqual(EXPECTED.review_create[error]);
+    }
+  });
+
+  it("クチコミを書くの validation: reasons が display だけなら「投稿できませんでした。」、blank・too_long があれば出さない（欄の下に出す）", () => {
+    const failure = { type: "danger", key: "izakaya_reviews_create_failure" };
+    expect(noticeForActionResult("review_create", { ok: false, error: "validation", reasons: ["display"] })).toEqual(failure);
+    expect(noticeForActionResult("review_create", { ok: false, error: "validation", reasons: ["blank"] })).toBeNull();
+    expect(noticeForActionResult("review_create", { ok: false, error: "validation", reasons: ["too_long"] })).toBeNull();
+    expect(noticeForActionResult("review_create", { ok: false, error: "validation", reasons: ["blank", "display"] })).toBeNull();
+    expect(noticeForActionResult("review_create", { ok: false, error: "validation", reasons: ["too_long", "display"] })).toBeNull();
+  });
+
+  it("クチコミを消す（F23）: not_found・invalid は「このクチコミはすでにありません。」、401 はログインのボタン付き", () => {
+    expect(noticeForActionResult("review_destroy", { ok: false, error: "not_found" })).toEqual({ type: "danger", key: "izakaya_reviews_destroy_not_found" });
+    expect(noticeForActionResult("review_destroy", { ok: false, error: "invalid" })).toEqual({ type: "danger", key: "izakaya_reviews_destroy_not_found" });
+    expect(noticeForActionResult("review_destroy", { ok: false, error: "unauthenticated" })).toEqual(SESSION_EXPIRED);
+  });
+
+  it("ほかの操作の limited は null（今の操作の結果は変わらない）", () => {
+    expect(noticeForActionResult("plan_item_add", { ok: false, error: "limited" })).toBeNull();
+    expect(noticeForActionResult("review_destroy", { ok: false, error: "limited" })).toBeNull();
+  });
+
   it("成功・422・見つからない解除の値・値が無いときは null", () => {
     expect(noticeForActionResult("reorder", { ok: true })).toBeNull();
     expect(noticeForActionResult("profile_inline", { ok: true })).toBeNull();
@@ -211,5 +275,12 @@ describe("noticeForActionSuccess", () => {
     expect(noticeForActionSuccess("plan_item_add", { ok: true, planId: 0 })).toBeNull();
     expect(noticeForActionSuccess("reorder", { ok: true })).toBeNull();
     expect(noticeForActionSuccess("favorite_add", { ok: true })).toBeNull();
+  });
+
+  it("クチコミ（F23。data-model.md の 5）: 書くは notice・izakaya_reviews_create_success、消すは success・izakaya_reviews_destroy_success", () => {
+    expect(noticeForActionSuccess("review_create", { ok: true })).toEqual({ type: "notice", key: "izakaya_reviews_create_success" });
+    expect(noticeForActionSuccess("review_destroy", { ok: true })).toEqual({ type: "success", key: "izakaya_reviews_destroy_success" });
+    expect(noticeForActionSuccess("review_create", { ok: false, error: "limited" })).toBeNull();
+    expect(noticeForActionSuccess("review_destroy", { ok: false, error: "not_found" })).toBeNull();
   });
 });

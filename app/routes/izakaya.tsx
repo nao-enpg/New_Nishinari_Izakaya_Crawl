@@ -27,6 +27,8 @@
 //   「行き方を調べる」「YouTubeで検索」の行（ExternalRow）と、F15 の「旅程表に追加」の枠（DetailAddToPlan）はやめた。旅程表への追加は「旅程表追加」のシートから
 //   （JavaScript が無いときは押せない。S-01 の B。差分台帳 C-043）。詳細が root の loader のフラッシュ（izakaya_plans_plan_required）を読んで欄の下に出す道もやめた
 //   （旅程表に足す口〈/izakaya_plans〉は変えない）
+// - F23 の US3・US4（contracts/screens.md の 4・5、contracts/http.md の 3、tasks.md T026・T037・T038）: クチコミの節に一覧・「もっと見る」・ログインの案内・「書く」のシート。
+//   クチコミを書いた後は loader を読み直す（shouldRevalidate。root は読み直さない）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
@@ -36,6 +38,7 @@ import { DetailActions } from "~/components/detail-actions";
 import { PlacePhoto } from "~/components/place-photo";
 import { ReviewSection } from "~/components/review-section";
 import { useLocale } from "~/i18n";
+import { isFailedActionResult, isGoneActionResult } from "~/lib/action-failure";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { izakayaLinks } from "~/lib/izakaya-links";
@@ -43,6 +46,7 @@ import { getIzakayaDetail } from "~/lib/izakaya-list.server";
 import { parseId } from "~/lib/izakaya-search";
 import { ownPlanOptionsStatement } from "~/lib/plans.server";
 import { isAddItemSubmission } from "~/lib/plans/rules";
+import { isReviewSubmission } from "~/lib/reviews/rules";
 
 type PlanOption = { id: number; name: string | null };
 
@@ -79,15 +83,25 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** 店の追加（POST /izakaya_plans）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。ほかは既定のまま */
-export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+/**
+ * 店の追加（POST /izakaya_plans）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。
+ * クチコミを書く・消す（F23。specs/023-izakaya-reviews の contracts/http.md の 3、research.md R-04）の後は既定のまま（成功の後は読み直して、
+ * 節の一番上・件数・自分の印をサーバーの値でそろえる）。ただし送った結果が失敗の値（通信・サーバー・ログイン）なら呼び直さない（root と同じ）。
+ * 消す口（DELETE）の 404（すでに無い）の値は、既定が偽（4xx）でも呼び直す（ほかのタブなどで消したクチコミを画面から外す。C2）。
+ * 書く口（POST）の 404・409・422・429 は既定のまま（読み直すと、店を非表示にしたときに詳細そのものが 404 になり、シートの中の知らせが消えるため）。ほかは既定のまま
+ */
+export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   if (isAddItemSubmission(formMethod, formAction)) return false;
+  if (isReviewSubmission(formMethod, formAction)) {
+    if (isFailedActionResult(actionResult)) return false;
+    if (formMethod?.toUpperCase() === "DELETE" && isGoneActionResult(actionResult)) return true;
+  }
   return defaultShouldRevalidate;
 }
 
 export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   const locale = useLocale();
-  const { shop, links, maps, isLoggedIn, plans, reviews } = loaderData;
+  const { shop, links, maps, isLoggedIn, plans, reviews, viewer } = loaderData;
   // 店名・タグ名・紹介文は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
 
@@ -126,7 +140,8 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           MapPin のアイコンで次の行を足す（t は useT()）
         <ExternalAction href={links.googleMap} icon={MapPin} label={t.izakayas.show.google_map} />
         */}
-      <ReviewSection reviews={reviews} />
+      {/* 店が替われば、書きかけ・送信の状態・「もっと見る」の件数を作り直す（key） */}
+      <ReviewSection key={shop.id} izakayaId={shop.id} reviews={reviews} viewer={viewer} />
     </main>
   );
 }

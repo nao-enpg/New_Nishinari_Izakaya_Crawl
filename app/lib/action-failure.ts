@@ -11,6 +11,7 @@ export type ActionFailure =
   | "not_found" // 無い・他人の・載せていない（区別しない。FR-004）
   | "conflict" // ほかの画面で変わっていた（並べ替えの 409）
   | "invalid" // 本文の形が合わない（並べ替えの 400。ふつうは起きない）
+  | "limited" // 1日の上限に達した（クチコミを書くの 429。F23 の specs/023-izakaya-reviews の data-model.md の 5）
   | "network" // 通信の失敗（clientAction が受け止めた TypeError）
   | "server"; // サーバーの失敗（500 以上のエラーの応答と、中身を消した Error）
 

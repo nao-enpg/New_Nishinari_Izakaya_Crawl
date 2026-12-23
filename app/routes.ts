@@ -23,6 +23,8 @@ export default [
   route("izakaya_plans", "routes/izakaya-plans.tsx", { caseSensitive: true }),
   route("izakaya_plans/:id", "routes/izakaya-plan.tsx", { caseSensitive: true }),
   route("izakaya_plans/:id/reorder", "routes/izakaya-plan-reorder.tsx", { caseSensitive: true }),
+  // クチコミを書く口（F23。specs/023-izakaya-reviews の contracts/http.md の 1。画面の経路で action を持つ。POST だけ）
+  route("izakaya_reviews", "routes/izakaya-reviews.tsx", { caseSensitive: true }),
   route("plans", "routes/plans.tsx", { caseSensitive: true }),
   // plans/new を plans/:id より先に置く（/plans/new が詳細に当たらないように）
   route("plans/new", "routes/plan-new.tsx", { caseSensitive: true }),
