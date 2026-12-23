@@ -42,7 +42,8 @@ jobs:
   # 外部（Google Fonts・GA・Google フォーム）への通信はテストの中で止めるか差し替える。失敗したら報告を artifact に残す。
   e2e:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # 20 分では、ランナーが遅い日に F23 までのテスト（約1,300件）が終わらずに打ち切られた（2026-12-23）ので 30 分にする
+    timeout-minutes: 30
     concurrency:
       group: e2e-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: false
