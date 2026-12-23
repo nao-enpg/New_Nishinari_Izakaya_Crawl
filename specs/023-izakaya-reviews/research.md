@@ -127,7 +127,7 @@ spec は「今の帯（C-028）で知らせる」だが、シートを開いた�
 | ユーザー名で出す（`izakaya_reviews.form.display_named`。`{name}` は今の名前） | ユーザー名で出す（{name}） | Show my name ({name}) |
 | 匿名で出す（`izakaya_reviews.form.display_anonymous`） | 匿名で出す | Post anonymously |
 | 匿名の説明（`izakaya_reviews.form.anonymous_note`） | 匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。 | If you post anonymously, other people can't see your name or account. The site operator can still tell who posted it. |
-| 名前を残す説明（`izakaya_reviews.form.name_kept_note`。匿名の説明のすぐ下） | 名前は投稿したときのまま残ります。 | Your name stays as it was when you posted. |
+| 名前の案内（`izakaya_reviews.form.name_kept_note`。匿名の説明のすぐ下。関門2の前のセキュリティレビューの低2で、マイページで変えられることを足した） | 名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。 | You can change your name on My Page. Reviews you've posted keep the name you had when you posted. |
 | 投稿する（`izakaya_reviews.form.submit`） | 投稿する | Post |
 | 投稿した（`flash.messages.izakaya_reviews_create_success`） | クチコミを投稿しました。 | Review posted. |
 | 上限（`flash.messages.izakaya_reviews_limited`） | 今日はもう書けません（1日10件まで）。明日またどうぞ。 | You've reached today's limit (10 reviews a day). Please try again tomorrow. |

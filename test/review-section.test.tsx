@@ -258,13 +258,13 @@ describe("書くフォーム（シートの中身。T031）", () => {
     expect(html).toMatch(/<input [^>]*name="izakaya_review\[request_id\]"[^>]*value="00000000-0000-4000-8000-000000000abd"/);
   });
 
-  it("匿名の説明と、そのすぐ下の「名前は投稿したときのまま残ります。」（どちらも fieldset の aria-describedby。D2）", () => {
+  it("匿名の説明と、そのすぐ下の名前の案内「名前はマイページで変えられます。…」（どちらも fieldset の aria-describedby。D2・セキュリティレビューの低2）", () => {
     const html = render("/izakayas/7?locale=ja", <ReviewForm {...props()} />);
     const fieldsetOpen = /<fieldset([^>]*)>/.exec(html)![1]!;
     const ids = /aria-describedby="([^"]+)"/.exec(fieldsetOpen)![1]!.split(" ");
     expect(ids).toHaveLength(2);
     const note = new RegExp(`<p id="${ids[0]!.replace(/[:]/g, "\\:")}"[^>]*>匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。</p>`);
-    const kept = new RegExp(`<p id="${ids[1]!.replace(/[:]/g, "\\:")}"[^>]*>名前は投稿したときのまま残ります。</p>`);
+    const kept = new RegExp(`<p id="${ids[1]!.replace(/[:]/g, "\\:")}"[^>]*>名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。</p>`);
     expect(html).toMatch(note);
     expect(html).toMatch(kept);
     expect(html.search(note)).toBeLessThan(html.search(kept));
@@ -328,6 +328,13 @@ describe("自分のクチコミの「自分」と「…」（US5。T042）", () 
     expect(found, body).toBeDefined();
     return found!;
   }
+
+  it("クチコミのカードは外を切る（重ねた飾りの文字が隣のクチコミに重ならない。セキュリティレビューの低1）", () => {
+    const html = render("/izakayas/7?locale=ja", <ReviewSection {...section()} />);
+    for (const body of [MINE.body, NAMED.body, ANON.body]) {
+      expect(/<article[^>]*>/.exec(articleOf(html, body))![0]).toMatch(/class="[^"]*\boverflow-clip\b[^"]*"/);
+    }
+  });
 
   it("mine のあるクチコミだけ、名前の後ろに「自分」（en は You）の印", () => {
     const ja = render("/izakayas/7?locale=ja", <ReviewSection {...section()} />);

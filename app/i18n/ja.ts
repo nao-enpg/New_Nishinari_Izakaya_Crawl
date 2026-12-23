@@ -393,7 +393,7 @@ export const ja = {
       display_named: "ユーザー名で出す（{name}）",
       display_anonymous: "匿名で出す",
       anonymous_note: "匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。",
-      name_kept_note: "名前は投稿したときのまま残ります。",
+      name_kept_note: "名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。",
       submit: "投稿する",
     },
   },

@@ -340,7 +340,7 @@ export const en = {
       display_named: "Show my name ({name})",
       display_anonymous: "Post anonymously",
       anonymous_note: "If you post anonymously, other people can't see your name or account. The site operator can still tell who posted it.",
-      name_kept_note: "Your name stays as it was when you posted.",
+      name_kept_note: "You can change your name on My Page. Reviews you've posted keep the name you had when you posted.",
       submit: "Post",
     },
   },

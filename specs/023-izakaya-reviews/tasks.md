@@ -510,3 +510,9 @@ T007 の後に並べてよい実装:
 ## Phase 12: Convergence
 
 - [x] T065 `e2e/izakaya-reviews.spec.ts` の書く（US4 の場面 2）と消す（US5 の場面 1）の1本ずつで、送る前と、詳細の loader を読み直した後に、写真の部品（`gmp-place-details`）が作り直されていないこと（同じ要素のまま・数が増えない）を確かめる per plan: Constraints「書いた・消した後の読み直しで写真の部品は作り直されない（E2E で確かめる）」 (partial)
+
+## Phase 13: 関門2の前のセキュリティレビュー（Nao の判断で低1・低2だけ）
+
+- [x] T066 クチコミのカード（`app/components/review-item.tsx` の `<article>`）に `overflow-clip` を付け、重ねた飾りの文字（結合文字）がカードの外に出ないようにする（低1）。単体テストで確かめる。
+- [x] T067 書くフォームの名前の案内 `izakaya_reviews.form.name_kept_note` に「名前はマイページで変えられます。」（en "You can change your name on My Page."）を足す（低2。名前の初期値が Google の表示名＝本名のことが多いため）。単体テストを直す。
+- 直さないもの（Nao の判断）: 中1（名前の整え方と「匿名」を名前に使えなくする）、中2（1人1店1日の上限）、低3（書く・消すの繰り返し）。

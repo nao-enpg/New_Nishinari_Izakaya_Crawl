@@ -46,7 +46,8 @@ export function ReviewItem({ item, ref }: { item: ReviewItemData; ref?: Ref<HTML
     <article
       ref={ref}
       tabIndex={-1}
-      className={cn("space-y-2 rounded-[20px] border border-border bg-card p-4 text-card-foreground", mine !== undefined && "relative")}
+      /* 飾りの文字（結合文字）を重ねても隣のクチコミに重ならないよう、カードの外を切る（セキュリティレビューの低1。overflow: clip はスクロールの箱を作らない） */
+      className={cn("space-y-2 overflow-clip rounded-[20px] border border-border bg-card p-4 text-card-foreground", mine !== undefined && "relative")}
     >
       <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", mine !== undefined && "pr-12")}>
         <span className="text-foreground [overflow-wrap:anywhere]">{reviewAuthorLabel(item.author, t.izakaya_reviews.anonymous)}</span>
