@@ -47,10 +47,10 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 >     | `REVIEW_SHOP_MIXED` | 合成のクチコミ（名前・匿名・旧ユーザーの名前と匿名・改行と HTML のような文字）のある店 | US3 の場面 1・2・5、SC-004 の確かめ、JavaScript を切った文脈で「書く」が押せない確かめ（S-01 の B）、`e2e/detail-actions.spec.ts`（「クチコミ X」）、`e2e/contrast.spec.ts`（節と書くシートを開くだけ）、`e2e/screenshots.spec.ts`（`@f23`） | 読むだけ（シートを開いても送らない） |
 >     | `REVIEW_SHOP_EMPTY` | クチコミの無い店（誰も書かない） | US3 の場面 3（「クチコミ 0」）、US4 の場面 4（ログインの案内） | 読むだけ |
 >     | `REVIEW_SHOP_MANY` | 合成のクチコミが 51 件以上ある店 | US3 の場面 4（「もっと見る」・50 件で止まる）、JavaScript を切って 50 件まで読める確かめ | 読むだけ |
->     | `REVIEW_SHOP_W1` | クチコミの無い店 | US4 の場面 1・2（匿名と名前で書く。成功の帯が `aria-hidden` の中に無い〈A1〉） | 書く |
+>     | `REVIEW_SHOP_W1` | クチコミの無い店 | US4 の場面 1・2（匿名と名前で書く。成功の帯が `aria-hidden` の中に無い〈A1〉。ja と en は1本の中で順に確かめる〈US5 の場面 1 と同じ〉） | 書く |
 >     | `REVIEW_SHOP_W2` | 同上 | US4 の場面 3（空・長すぎ。送らない）と、画面の高さを縮めて「投稿する」に届く確かめ（M1） | 送らない（誤って送っても、ほかを揺らさない） |
 >     | `REVIEW_SHOP_W3` | 同上 | US4 の場面 5（上限） | 書く（11件） |
->     | `REVIEW_SHOP_W4` | 同上 | US4 の場面 6（通信の失敗とログイン切れ・同じ `request_id` で送り直して1件・本文を直すと新しい `request_id`〈U6〉） | 書く |
+>     | `REVIEW_SHOP_W4` | 同上 | US4 の場面 6（通信の失敗とログイン切れ・同じ `request_id` で送り直して1件・本文を直すと新しい `request_id`〈U6〉）。この4本は `test.describe.configure({ mode: "serial" })` のまとまりで順に流す（店は増やさない） | 書く |
 >     | `REVIEW_SHOP_W5` | 同上 | 二重押しで1件 | 書く |
 >     | `REVIEW_SHOP_W6` | 同上 | US5 の場面 1（消す・「…」を Esc で閉じる） | 書いて消す |
 >     | `REVIEW_SHOP_W7` | 同上 | US5 の場面 2（別の人とログインしていない人には出ず、`DELETE` は 404） | 書く |
@@ -362,16 +362,17 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 **Purpose**: 決まりの写し・運営の手順書・規約とプライバシーポリシーの文案・撮影。
 
-- [ ] T049 [P] `docs/architecture.md` を直す（plan の「architecture.md と design.md の変える所」のテーブルの architecture.md の8行）。読む: plan.md のそのテーブル、data-model.md、contracts/。触る: `docs/architecture.md`。2 節（新しいファイル）・3 節（詳細の loader の値と読み直し）・4 節（URL の互換表に `POST /izakaya_reviews`・`DELETE /izakaya_reviews/:id`。A-008）・5 節（詳細の並び・丸いボタン・2つのシート・節・JavaScript が無いときは「旅程表追加」と「書く」を押せないこと〈S-01 の B。C-037 の JavaScript 無しの追加をやめる〉）・6 節・7 節（書く・消すの口は `inline=1` が無ければ 400、未ログインは 401）・8 節・14 節（`izakaya_reviews`・文・1日の上限〈残っている行で数える〉・消したクチコミは行ごと消すこと〈S-03 の D〉・`0005`・`docs/operations/review-removal.md` へのリンク。ユーザーを消す機能は今は無く、作るときは先にその人のクチコミの行を消すか書いた人の結び付けを外す要ること〈参照は NO ACTION。plan の「見送ったこと」の D1〉の一言）と変更の履歴。定期の処理は足さない（S-03 の D）。
-- [ ] T050 [P] `docs/design.md` を直す（同じテーブルの design.md の2行）。読む: plan.md のそのテーブル、contracts/screens.md の 2〜6。触る: `docs/design.md`。4 節（丸いボタンのアイコンの丸・クチコミの1件の角 20px）・5 節（丸いボタンの列、シートの高さを中身に合わせる、クチコミの1件、「自分」の印、ラジオ）と変更の履歴。
-- [ ] T051 [P] 差分台帳 `docs/deviations.md` の C-043・A-008 に、実装で決まった細部を書き足す。読む: research.md の S-01〜S-04（関門1の決定）、data-model.md。触る: `docs/deviations.md`。
+- [X] T049 [P] `docs/architecture.md` を直す（plan の「architecture.md と design.md の変える所」のテーブルの architecture.md の8行）。読む: plan.md のそのテーブル、data-model.md、contracts/。触る: `docs/architecture.md`。2 節（新しいファイル）・3 節（詳細の loader の値と読み直し）・4 節（URL の互換表に `POST /izakaya_reviews`・`DELETE /izakaya_reviews/:id`。A-008）・5 節（詳細の並び・丸いボタン・2つのシート・節・JavaScript が無いときは「旅程表追加」と「書く」を押せないこと〈S-01 の B。C-037 の JavaScript 無しの追加をやめる〉）・6 節・7 節（書く・消すの口は `inline=1` が無ければ 400、未ログインは 401）・8 節・14 節（`izakaya_reviews`・文・1日の上限〈残っている行で数える〉・消したクチコミは行ごと消すこと〈S-03 の D〉・`0005`・`docs/operations/review-removal.md` へのリンク。ユーザーを消す機能は今は無く、作るときは先にその人のクチコミの行を消すか書いた人の結び付けを外す要ること〈参照は NO ACTION。plan の「見送ったこと」の D1〉の一言）と変更の履歴。定期の処理は足さない（S-03 の D）。
+- [X] T050 [P] `docs/design.md` を直す（同じテーブルの design.md の2行）。読む: plan.md のそのテーブル、contracts/screens.md の 2〜6。触る: `docs/design.md`。4 節（丸いボタンのアイコンの丸・クチコミの1件の角 20px）・5 節（丸いボタンの列、シートの高さを中身に合わせる、クチコミの1件、「自分」の印、ラジオ）と変更の履歴。
+- [X] T051 [P] 差分台帳 `docs/deviations.md` の C-043・A-008 に、実装で決まった細部を書き足す。読む: research.md の S-01〜S-04（関門1の決定）、data-model.md。触る: `docs/deviations.md`。
   - 関門1の決定のうち S-01（JavaScript が無いと「旅程表追加」と「書く」は押せない。C-037 の JavaScript 無しの追加をやめる）と S-03（本人も運営も行ごと消す・1日10件は残っている行で数える）は、2026-12-23 の設計の直しで C-043・A-008 と v0.52 の行に書き足した（C-037 はマージ済みの記録なので直さない）。ここでは残り（C-043 に S-04〈シートの中の失敗の知らせ〉、A-008 に S-02〈最初 5 件・10 件ずつ・新しい 50 件まで〉・S-04・口の URL・匿名の説明と名前を残す説明の一文）を書き足し、冒頭の版の行（v0.53）を足す。
-- [ ] T052 [P] 運営がクチコミを消す手順書 `docs/operations/review-removal.md`（新しい。新しいディレクトリ）。読む: research.md の R-12、data-model.md の 3.4、S-03。触る: `docs/operations/review-removal.md`。いつ使うかと判断する人、見つけ方（書いた人の列を選ばない `SELECT`）、乱用の調べに要るときだけ消す前に記録する件数と日付（書いた人の番号そのものは選ばない。本文・名前は写さない。data-model.md の 3.4）、消す文（`DELETE FROM izakaya_reviews WHERE id = <番号>`。行ごと消し、何も残らない。S-03 の D）、確かめ、守ること（見た本文を記録に写さない、記録は Nao の手元にだけ置く、staging で試すときは `--env staging`）。実データの値を書かない。
-- [ ] T053 [P] 規約とプライバシーポリシーの追記の文案。読む: research.md の R-11、spec の FR-018、S-03。触る: `app/content/terms.tsx`・`app/content/privacy-policy.tsx`・`e2e/static-pages.spec.ts`。
+  - 実装の記録（2026-12-23）: 版は上げず（v0.53 の行は足さない。メインの指示）、v0.52 の改訂履歴の行に書き足した。A-008 の「二度押しを見分ける本人の送信の値」を出す、は S-01 の B（`request_id` は書くシートが画面の中で作り、サーバーは出さない）と食い違うので外した。
+- [X] T052 [P] 運営がクチコミを消す手順書 `docs/operations/review-removal.md`（新しい。新しいディレクトリ）。読む: research.md の R-12、data-model.md の 3.4、S-03。触る: `docs/operations/review-removal.md`。いつ使うかと判断する人、見つけ方（書いた人の列を選ばない `SELECT`）、乱用の調べに要るときだけ消す前に記録する件数と日付（書いた人の番号そのものは選ばない。本文・名前は写さない。data-model.md の 3.4）、消す文（`DELETE FROM izakaya_reviews WHERE id = <番号>`。行ごと消し、何も残らない。S-03 の D）、確かめ、守ること（見た本文を記録に写さない、記録は Nao の手元にだけ置く、staging で試すときは `--env staging`）。実データの値を書かない。
+- [X] T053 [P] 規約とプライバシーポリシーの追記の文案。読む: research.md の R-11、spec の FR-018、S-03。触る: `app/content/terms.tsx`・`app/content/privacy-policy.tsx`・`e2e/static-pages.spec.ts`。
   - 利用規約の「第13条（クチコミ）」を第12条の後に（R-11 の (1)〜(5)）、プライバシーポリシーの節「クチコミ」を「西成おぢに相談」の後に（R-11 の (1)〜(5)。(4) は S-03 の D の書き方で、本人が削除しても当社が削除しても、そのクチコミを行ごと消すこと〈当社が削除の前に件数と日付を記録することがあること〉を書く）。日本語だけ（Q-006）。ファイルの頭のコメントに「文案で、F23 の関門2で Nao が承認する（承認の前）」。第6条・第7条と「お客様から取得する情報」は直さない（文案のときに Nao と確かめる点として PR の本文に書く）。
   - `e2e/static-pages.spec.ts` の `DOCUMENTS` の見出しに「第13条（クチコミ）」と「クチコミ」を足す。
-- [ ] T054 [P] 撮影 `@f23` を `e2e/screenshots.spec.ts` に足す（S-05 の A の7枚）。読む: research.md の S-05、contracts/screens.md の 9。触る: `e2e/screenshots.spec.ts`（場面の手順が長ければ `e2e/helpers/f23-screens.ts` を新しく作る）。スマホ・日本語の5枚（詳細〈ログインしていない〉、詳細〈ログイン中〉、旅程表追加のシート、クチコミの節〈名前・匿名・自分の印と「…」を開いた〉、書くシート〈匿名を選んだ状態〉）、スマホ・英語の1枚（詳細〈ログイン中〉）、パソコン・日本語の1枚（詳細〈ログイン中〉）。合成データだけ。T047 の `e2e/screenshots.spec.ts` の直しの後。
-- [ ] T055 `ROADMAP.md`（F23 の行と節。状態はマージの PR で完了）と `docs/STATUS.md`（T 番号の行に今の段階と次の一手）を写す。読む: このファイルの進み具合。触る: `ROADMAP.md`・`docs/STATUS.md`。
+- [X] T054 [P] 撮影 `@f23` を `e2e/screenshots.spec.ts` に足す（S-05 の A の7枚）。読む: research.md の S-05、contracts/screens.md の 9。触る: `e2e/screenshots.spec.ts`（場面の手順が長ければ `e2e/helpers/f23-screens.ts` を新しく作る）。スマホ・日本語の5枚（詳細〈ログインしていない〉、詳細〈ログイン中〉、旅程表追加のシート、クチコミの節〈名前・匿名・自分の印と「…」を開いた〉、書くシート〈匿名を選んだ状態〉）、スマホ・英語の1枚（詳細〈ログイン中〉）、パソコン・日本語の1枚（詳細〈ログイン中〉）。合成データだけ。T047 の `e2e/screenshots.spec.ts` の直しの後。
+- [X] T055 `ROADMAP.md`（F23 の行と節。状態はマージの PR で完了）と `docs/STATUS.md`（T 番号の行に今の段階と次の一手）を写す。読む: このファイルの進み具合。触る: `ROADMAP.md`・`docs/STATUS.md`。
 
 ---
 

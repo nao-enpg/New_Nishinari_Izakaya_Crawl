@@ -1,6 +1,7 @@
 // クチコミの E2E が使う合成の店の番号（specs/023-izakaya-reviews の tasks.md の「E2E の決まり」のテーブル、T011）。
 // 値は scripts/seed/synthetic.ts の SYNTHETIC_REVIEW_SHOPS から取る（合成データと食い違わないように、番号を二重に書かない）。
 // 書くシートを開くテストは、1本ごとに、クチコミの無い店を1つ使う（ほかのテストの書き込みで「一番上」「件数」が揺れないように）。
+// 例外: W1 は ja・en を1本の中で順に確かめ、W4 を使う4本は test.describe.configure({ mode: "serial" }) で順に流す（店は増やさない）。
 import { SYNTHETIC_REVIEWS, SYNTHETIC_REVIEW_AUTHORS, SYNTHETIC_REVIEW_SHOPS } from "../../scripts/seed/synthetic.ts";
 
 const [w1, w2, w3, w4, w5, w6, w7, w8, w9] = SYNTHETIC_REVIEW_SHOPS.writable;
@@ -11,13 +12,13 @@ export const REVIEW_SHOP_MIXED: number = SYNTHETIC_REVIEW_SHOPS.mixed;
 export const REVIEW_SHOP_EMPTY: number = SYNTHETIC_REVIEW_SHOPS.empty;
 /** 合成のクチコミが 51 件以上ある店。読むだけ */
 export const REVIEW_SHOP_MANY: number = SYNTHETIC_REVIEW_SHOPS.many;
-/** US4 の場面 1・2（匿名と名前で書く） */
+/** US4 の場面 1・2（匿名と名前で書く。ja・en を1本の中で順に） */
 export const REVIEW_SHOP_W1: number = w1;
 /** US4 の場面 3（空・長すぎ。送らない）と、画面の高さを縮めて「投稿する」に届く確かめ */
 export const REVIEW_SHOP_W2: number = w2;
 /** US4 の場面 5（上限） */
 export const REVIEW_SHOP_W3: number = w3;
-/** US4 の場面 6（通信の失敗とログイン切れ・同じ request_id で送り直して1件・本文を直すと新しい request_id） */
+/** US4 の場面 6（通信の失敗とログイン切れ・同じ request_id で送り直して1件・本文を直すと新しい request_id）。この4本は順に流す */
 export const REVIEW_SHOP_W4: number = w4;
 /** 二重押しで1件 */
 export const REVIEW_SHOP_W5: number = w5;

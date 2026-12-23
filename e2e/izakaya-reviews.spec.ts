@@ -1,7 +1,7 @@
 // 居酒屋のクチコミを読む・書く（specs/023-izakaya-reviews の spec の US3・US4、contracts/screens.md の 4・5・7・9、contracts/http.md の 1、
 // research.md R-05・R-06・R-09・R-14・R-15・S-01 の B・S-02 の A・S-03 の D・S-04 の A、tasks.md T025・T033・T043）。
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts）だけを使う。店は e2e/helpers/reviews.ts の「E2E の決まり」のテーブルのとおり
-//   （REVIEW_SHOP_MIXED・EMPTY・MANY は読むだけ。書くテストは1本ごとにクチコミの無い店 W1〜W9 を1つ使う。US5 の消すは W6〜W8）
+//   （REVIEW_SHOP_MIXED・EMPTY・MANY は読むだけ。書くテストは1本ごとにクチコミの無い店 W1〜W9 を1つ使う。W4 を使う4本は順に流す。US5 の消すは W6〜W8）
 // - 書く・上限のテストは、どれも uniqueGoogleSub の新しい人でログインする。合成の旧ユーザー（LEGACY_GOOGLE_SUB）は読むだけ（「自分」の印を見る）
 // - 件数は書く前の数との差で確かめ、自分の行は本文に入れたテストごとに一意の合成の印で見分ける（CI のやり直しで同じ店に2回書いても崩れない）
 // - Radix のシートは <main> の外に描かれる（portal）。シートの中は page.getByRole("dialog", …) から探す
@@ -369,14 +369,14 @@ test.describe("クチコミを読む（US3）", () => {
 // ---- US4: クチコミを書く ----------------------------------------------------------------------
 
 test.describe("クチコミを書く（US4）", () => {
-  for (const locale of LOCALES) {
-    const t = TEXTS[locale];
-
-    test(`${locale}: 匿名で投稿 → 閉じて帯、一番上に「匿名」と「自分」、件数が1つ増える。もう一度書くと匿名に戻っていて、名前でも書ける（場面 1・2）`, async ({
-      page,
-    }, testInfo) => {
-      const name = `合成の書く人-${locale}`;
-      await loginAs(page, locale, uniqueGoogleSub(testInfo), name);
+  // 1本の中で ja・en を順に確かめる（同じ店 REVIEW_SHOP_W1 を並べて使うと、件数の差が揺れるため。US5 の場面 1 と同じ。E1）
+  test("ja・en: 匿名で投稿 → 閉じて帯、一番上に「匿名」と「自分」、件数が1つ増える。もう一度書くと匿名に戻っていて、名前でも書ける（場面 1・2）", async ({
+    page,
+  }, testInfo) => {
+    const name = "合成の書く人";
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo), name);
+    for (const locale of LOCALES) {
+      const t = TEXTS[locale];
       await openDetail(page, locale, REVIEW_SHOP_W1);
       await waitForActionRoute(page, "routes/izakaya-reviews");
       const url = page.url();
@@ -385,7 +385,7 @@ test.describe("クチコミを書く（US4）", () => {
       const sheet = await openWriteSheet(page, locale);
       await expect(bodyOf(page, locale)).toBeFocused();
       await expect(anonymousRadioOf(page, locale)).toBeChecked();
-      const first = marker(testInfo, "匿名");
+      const first = marker(testInfo, `匿名-${locale}`);
       await bodyOf(page, locale).fill(first);
       await submitOf(page, locale).click();
       await expect(sheet).toHaveCount(0);
@@ -406,7 +406,7 @@ test.describe("クチコミを書く（US4）", () => {
       await openWriteSheet(page, locale);
       await expect(bodyOf(page, locale)).toHaveValue("");
       await expect(anonymousRadioOf(page, locale)).toBeChecked();
-      const second = marker(testInfo, "名前");
+      const second = marker(testInfo, `名前-${locale}`);
       await bodyOf(page, locale).fill(second);
       await namedRadioOf(page, locale, name).check();
       await submitOf(page, locale).click();
@@ -416,8 +416,8 @@ test.describe("クチコミを書く（US4）", () => {
       await expect(newest).toContainText(second);
       await expect(newest).toContainText(name);
       await expect(newest.getByText(t.mine, { exact: true })).toBeVisible();
-    });
-  }
+    }
+  });
 
   test("ja: 空・空白だけ・201 文字は送らずに欄の下に理由、欄にフォーカス、入れた文字が残る。画面の高さを縮めても「投稿する」に届く（場面 3・M1）", async ({
     page,
@@ -493,75 +493,81 @@ test.describe("クチコミを書く（US4）", () => {
     await expect(headingOf(page)).toHaveText(TEXTS.ja.heading(before));
   });
 
-  for (const failure of ["network", "server"] as const) {
-    test(`ja: ${failure}: 失敗するとシートは開いたまま知らせ、入れた文字が残る。もう一度押すと同じ request_id で1件だけ（場面 6）`, async ({ page }, testInfo) => {
-      const n = ACTION_NOTICE_TEXTS.ja;
-      await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成の失敗の人");
+  // 同じ店 REVIEW_SHOP_W4 を使う4本（network・server・U6・ログイン切れ）は、並べて流さずに順に流す（件数の差が揺れるため。店は増やさない。
+  // 居酒屋一覧の件数のテストを変えないため。E1）。件数は前との差、自分の行は本文の一意の印で確かめる
+  test.describe("同じ店に書く失敗の場面（順に流す）", () => {
+    test.describe.configure({ mode: "serial" });
+
+    for (const failure of ["network", "server"] as const) {
+      test(`ja: ${failure}: 失敗するとシートは開いたまま知らせ、入れた文字が残る。もう一度押すと同じ request_id で1件だけ（場面 6）`, async ({ page }, testInfo) => {
+        const n = ACTION_NOTICE_TEXTS.ja;
+        await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成の失敗の人");
+        await openDetail(page, "ja", REVIEW_SHOP_W4);
+        await waitForActionRoute(page, "routes/izakaya-reviews");
+        const before = await headingCount(page);
+        const posts = countReviewPosts(page);
+        const sheet = await openWriteSheet(page, "ja");
+        const text = marker(testInfo, failure);
+        await bodyOf(page, "ja").fill(text);
+        const restore = await induceFailure(page, failure, (target) => target.pathname.startsWith("/izakaya_reviews"));
+        await submitOf(page, "ja").click();
+        const inline = sheet.getByTestId("inline-action-notice");
+        await expect(inline.getByRole("alert")).toContainText(failure === "network" ? n.network : n.server);
+        await expect(sheet).toBeVisible();
+        await expect(bodyOf(page, "ja")).toHaveValue(text);
+        await restore();
+        await submitOf(page, "ja").click();
+        await expect(sheet).toHaveCount(0);
+        await expect(actionNotice(page).getByRole("status")).toContainText(TEXTS.ja.posted);
+        await expect(headingOf(page)).toHaveText(TEXTS.ja.heading(before + 1));
+        await expect(articlesOf(page).filter({ hasText: text })).toHaveCount(1);
+        // 送り直しは同じ request_id（サーバーの失敗では1回目も届いている）
+        const ids = posts.bodies().map(requestIdOf).filter((id): id is string => id !== null);
+        expect(new Set(ids).size).toBe(1);
+      });
+    }
+
+    test("ja: 通信の失敗の後に本文を直してから押すと、新しい request_id で送られる（U6）", async ({ page }, testInfo) => {
+      await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成の直す人");
       await openDetail(page, "ja", REVIEW_SHOP_W4);
       await waitForActionRoute(page, "routes/izakaya-reviews");
-      const before = await headingCount(page);
       const posts = countReviewPosts(page);
       const sheet = await openWriteSheet(page, "ja");
-      const text = marker(testInfo, failure);
-      await bodyOf(page, "ja").fill(text);
-      const restore = await induceFailure(page, failure, (target) => target.pathname.startsWith("/izakaya_reviews"));
+      await bodyOf(page, "ja").fill(marker(testInfo, "直す前"));
+      const restore = await induceFailure(page, "server", (target) => target.pathname.startsWith("/izakaya_reviews"));
       await submitOf(page, "ja").click();
-      const inline = sheet.getByTestId("inline-action-notice");
-      await expect(inline.getByRole("alert")).toContainText(failure === "network" ? n.network : n.server);
-      await expect(sheet).toBeVisible();
-      await expect(bodyOf(page, "ja")).toHaveValue(text);
+      await expect(sheet.getByTestId("inline-action-notice").getByRole("alert")).toBeVisible();
       await restore();
+      const fixed = marker(testInfo, "直した後");
+      await bodyOf(page, "ja").fill(fixed);
       await submitOf(page, "ja").click();
       await expect(sheet).toHaveCount(0);
-      await expect(actionNotice(page).getByRole("status")).toContainText(TEXTS.ja.posted);
-      await expect(headingOf(page)).toHaveText(TEXTS.ja.heading(before + 1));
-      await expect(articlesOf(page).filter({ hasText: text })).toHaveCount(1);
-      // 送り直しは同じ request_id（サーバーの失敗では1回目も届いている）
-      const ids = posts.bodies().map(requestIdOf).filter((id): id is string => id !== null);
-      expect(new Set(ids).size).toBe(1);
+      const ids = posts.bodies().map(requestIdOf);
+      expect(ids).toHaveLength(2);
+      expect(ids[0]).not.toBe(ids[1]);
+      await expect(articlesOf(page).first()).toContainText(fixed);
     });
-  }
 
-  test("ja: 通信の失敗の後に本文を直してから押すと、新しい request_id で送られる（U6）", async ({ page }, testInfo) => {
-    await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成の直す人");
-    await openDetail(page, "ja", REVIEW_SHOP_W4);
-    await waitForActionRoute(page, "routes/izakaya-reviews");
-    const posts = countReviewPosts(page);
-    const sheet = await openWriteSheet(page, "ja");
-    await bodyOf(page, "ja").fill(marker(testInfo, "直す前"));
-    const restore = await induceFailure(page, "server", (target) => target.pathname.startsWith("/izakaya_reviews"));
-    await submitOf(page, "ja").click();
-    await expect(sheet.getByTestId("inline-action-notice").getByRole("alert")).toBeVisible();
-    await restore();
-    const fixed = marker(testInfo, "直した後");
-    await bodyOf(page, "ja").fill(fixed);
-    await submitOf(page, "ja").click();
-    await expect(sheet).toHaveCount(0);
-    const ids = posts.bodies().map(requestIdOf);
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).not.toBe(ids[1]);
-    await expect(articlesOf(page).first()).toContainText(fixed);
-  });
-
-  test("ja: ログインが切れていると、シートは開いたまま知らせとログインのボタン、入れた文字が残る（場面 6）", async ({ page }, testInfo) => {
-    const n = ACTION_NOTICE_TEXTS.ja;
-    await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成のログイン切れの人");
-    await openDetail(page, "ja", REVIEW_SHOP_W4);
-    await waitForActionRoute(page, "routes/izakaya-reviews");
-    const url = new URL(page.url());
-    const sheet = await openWriteSheet(page, "ja");
-    const text = marker(testInfo, "ログイン切れ");
-    await bodyOf(page, "ja").fill(text);
-    await page.context().clearCookies();
-    await submitOf(page, "ja").click();
-    const inline = sheet.getByTestId("inline-action-notice");
-    await expect(inline.getByRole("alert")).toContainText(n.sessionExpired);
-    await expect(inline.getByRole("link", { name: n.login, exact: true })).toHaveAttribute(
-      "href",
-      `/login?locale=ja&return_to=${encodeURIComponent(url.pathname + url.search)}`,
-    );
-    await expect(bodyOf(page, "ja")).toHaveValue(text);
-    expect(page.url()).toBe(url.href);
+    test("ja: ログインが切れていると、シートは開いたまま知らせとログインのボタン、入れた文字が残る（場面 6）", async ({ page }, testInfo) => {
+      const n = ACTION_NOTICE_TEXTS.ja;
+      await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成のログイン切れの人");
+      await openDetail(page, "ja", REVIEW_SHOP_W4);
+      await waitForActionRoute(page, "routes/izakaya-reviews");
+      const url = new URL(page.url());
+      const sheet = await openWriteSheet(page, "ja");
+      const text = marker(testInfo, "ログイン切れ");
+      await bodyOf(page, "ja").fill(text);
+      await page.context().clearCookies();
+      await submitOf(page, "ja").click();
+      const inline = sheet.getByTestId("inline-action-notice");
+      await expect(inline.getByRole("alert")).toContainText(n.sessionExpired);
+      await expect(inline.getByRole("link", { name: n.login, exact: true })).toHaveAttribute(
+        "href",
+        `/login?locale=ja&return_to=${encodeURIComponent(url.pathname + url.search)}`,
+      );
+      await expect(bodyOf(page, "ja")).toHaveValue(text);
+      expect(page.url()).toBe(url.href);
+    });
   });
 
   test("ja: 失敗の後に閉じて開き直すと書きかけ（本文と名前の出し方）が戻る。送っている途中で閉じても結果は帯に出て、節の一番上に出る（U2）", async ({
