@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test } from "./fixtures";
+import { openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { addShopByRequest, createPlan, heartOf, loginAs, main } from "./helpers/error-notices";
 import { LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { mainNav, NAV_TEXTS, uniqueGoogleSub, waitForHydration } from "./helpers/login";
@@ -200,9 +201,11 @@ test.describe("変えた後に戻ると古い状態が出ない（US2）と、�
     await waitForSeedWritten(page);
     await openShopFromList(page, added);
     await waitForHydration(page);
-    await main(page).getByRole("combobox", { name: TEXTS.selectPlan, exact: true }).selectOption(String(planId));
+    // 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開くシート（<main> の外）の中（F23。specs/023-izakaya-reviews の tasks.md T047）
+    const sheet = await openDetailAddSheet(page, "ja");
+    await sheet.getByRole("combobox", { name: TEXTS.selectPlan, exact: true }).selectOption(String(planId));
     const posted = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/izakaya_plans"));
-    await main(page).getByRole("button", { name: TEXTS.add, exact: true }).click();
+    await sheet.getByRole("button", { name: TEXTS.add, exact: true }).click();
     await posted;
     await expect(page.getByTestId("action-notice")).toContainText(TEXTS.added);
     await page.goBack();

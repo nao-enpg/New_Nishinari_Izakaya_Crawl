@@ -9,6 +9,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 import { expect, open, type ColorScheme, type Locale } from "../fixtures";
+import { openDetailAddSheet } from "./detail-add-sheet";
 import { gotoAndHydrate, loginAtTop, settlePhotos, waitForAnimations } from "./f4-screens";
 import { SYNTHETIC_NAME } from "./f3-screens";
 import { LEGACY_GOOGLE_SUB, waitForHydration } from "./login";
@@ -265,11 +266,14 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       await createPlan(page, locale, { name: SECOND_NAME });
       await createPlan(page, locale, { name: SHOWCASE_NAME });
       await gotoAndHydrate(page, `/izakayas/${SHOPS[1]!}`, locale);
-      const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });
+      // F23（specs/023-izakaya-reviews の tasks.md T047）: 詳細の欄は、丸いボタンの「旅程表追加」から開くシート（<main> の外の dialog）の中。
+      // 写真の部品を先に落ち着かせてから（画面を送るので、シートを開く前に）シートを開く
+      await settlePhotos(page, false);
+      const sheet = await openDetailAddSheet(page, locale);
+      const select = sheet.getByRole("combobox", { name: t.selectPlan, exact: true });
       await expect(select).toBeVisible();
       await select.selectOption({ label: SHOWCASE_NAME });
       await expect(select).not.toHaveValue("");
-      await settlePhotos(page, false);
       break;
     }
   }

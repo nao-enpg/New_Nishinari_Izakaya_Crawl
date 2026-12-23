@@ -32,6 +32,7 @@ import {
 import { E2E_LIST_SEED, LISTED_IDS_SEEDED, waitForSeedWritten } from "./helpers/list-seed";
 import { loginPageButton, navMypageLink, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { detailAddButton, detailAddSelect, detailAddSheet, detailAddSubmit, openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { openPlanCardMenu } from "./helpers/plan-card";
 
 const LOCALES: Locale[] = ["ja", "en"];
@@ -290,9 +291,11 @@ test.describe("旅程表の誤り（US1）", () => {
 
 // ---- 店の追加（旅程表を選んでいない） --------------------------------------------------------------
 
-const selectOf = (page: Page, locale: Locale) => main(page).getByRole("combobox", { name: TEXTS[locale].selectPlan, exact: true });
-/** 居酒屋の詳細の「追加」（F15。specs/015-detail-add-to-plan で一覧から詳細へ移した。欄とボタンは1つずつ） */
-const addOf = (page: Page, locale: Locale) => main(page).getByRole("button", { name: TEXTS[locale].add, exact: true });
+// F23（specs/023-izakaya-reviews の contracts/screens.md の 3・7、research.md R-14、S-01 の B、tasks.md T047）: 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開く
+// シート（<main> の外の dialog）の中に移った。シートの中から探す。JavaScript が無いと「旅程表追加」は押せない（C-037 の JavaScript 無しの追加をやめた。C-043）
+const selectOf = (page: Page, locale: Locale) => detailAddSelect(page, locale);
+/** 居酒屋の詳細の「追加」（F15。specs/015-detail-add-to-plan で一覧から詳細へ移した。欄とボタンは1つずつ。F23 でシートの中） */
+const addOf = (page: Page, locale: Locale) => detailAddSubmit(page, locale);
 
 test.describe("店の追加の誤り（US1）", () => {
   for (const locale of LOCALES) {
@@ -310,6 +313,7 @@ test.describe("店の追加の誤り（US1）", () => {
         if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/izakaya_plans")) posted += 1;
       });
 
+      await openDetailAddSheet(page, locale);
       const add = addOf(page, locale);
       await add.scrollIntoViewIfNeeded();
       await add.click();
@@ -322,10 +326,10 @@ test.describe("店の追加の誤り（US1）", () => {
       // 選ぶと理由が消え、押し直すと足せる（SC-003）
       await select.selectOption({ label: "合成の追加の誤り" });
       // 選んだ後は、読み上げの名前で探さず、欄の name で探す（選んだ後も名前が「旅程表を選択」のままかは、別に確かめる）
-      const selectByName = main(page).locator('select[name="izakaya_plan[plan_id]"]');
+      const selectByName = detailAddSheet(page, locale).locator('select[name="izakaya_plan[plan_id]"]');
       await expect(selectByName).not.toHaveAttribute("aria-invalid", "true");
       await expect(selectByName).toHaveAccessibleName(t.selectPlan);
-      await expect(main(page).getByText(t.planRequired)).toHaveCount(0);
+      await expect(detailAddSheet(page, locale).getByText(t.planRequired)).toHaveCount(0);
       // F14（specs/014-in-page-actions）: 足しても画面を移らず、帯に知らせ
       const url = page.url();
       await addOf(page, locale).click();
@@ -336,25 +340,19 @@ test.describe("店の追加の誤り（US1）", () => {
     });
   }
 
-  test("JavaScript が無いとき: 選ばずに押すと、同じ店の詳細に戻って、旅程表を選ぶ欄の下に理由と autofocus（ヘッダーの下には出ない。F15）。選んで押し直すと足せる", async ({ page, browser, baseURL }, testInfo) => {
-    const t = TEXTS.ja;
+  test("JavaScript が無いとき: 詳細の「旅程表追加」は押せず、旅程表を選ぶ欄も「追加」も無い（欄の下の理由を出す場所が無い。F23 の S-01 の B。C-043）", async ({ page, browser, baseURL }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
-    const planId = await createPlan(page, "ja", "合成の JavaScript なしの追加");
+    await createPlan(page, "ja", "合成の JavaScript なしの追加");
     await createPlan(page, "ja", "合成の JavaScript なしの追加2");
     const context = await noScriptContext(page, browser, baseURL!);
     try {
       const plain = await context.newPage();
       await plain.goto(`/izakayas/${SHOP}?locale=ja`);
-      await addOf(plain, "ja").click();
-      await expect(plain).toHaveURL(new RegExp(`/izakayas/${SHOP}\\?locale=ja$`));
-      const select = selectOf(plain, "ja");
-      await expectFieldError(plain, select, t.planRequired, null);
-      await expect(select).toHaveAttribute("autofocus", "");
-      await expect(select).toBeFocused();
-
-      await select.selectOption({ label: "合成の JavaScript なしの追加" });
-      await addOf(plain, "ja").click();
-      await expect(plain).toHaveURL(new RegExp(`/plans/${planId}\\?locale=ja$`));
+      await expect(detailAddButton(plain, "ja")).toBeDisabled();
+      await expect(plain.getByRole("combobox")).toHaveCount(0);
+      await expect(plain.getByRole("button", { name: TEXTS.ja.add, exact: true })).toHaveCount(0);
+      await expect(plain.locator("form[action^='/izakaya_plans']")).toHaveCount(0);
+      await expect(plain.getByRole("alert")).toHaveCount(0);
     } finally {
       await context.close();
     }

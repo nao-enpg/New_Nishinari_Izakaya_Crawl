@@ -13,6 +13,8 @@
 //   （確認を閉じた後は、Radix がフォーカスをボタンに戻す。戻る前なら body）次のカードの見出しへ移し（focusTargetAfterRemoval）、帯に成功の知らせを出す（noticeForActionSuccess）。
 //   読み直しで、カードは画面から消える（成功の値が届くのは fetcher.state が "loading" のときで、読み直しが終わるとこの部品ごと外れるので、idle を待たない）。
 //   失敗の値（通信・サーバー・ログイン切れ・すでに無い）は帯（noticeForActionResult）。送っている間は押しても開かない（aria-disabled。フォーカスを失わない）
+// - F23（specs/023-izakaya-reviews の research.md R-09・R-15、contracts/screens.md の 6、tasks.md T045）: 操作 review_destroy（自分のクチコミを消す）を足した。
+//   消えた後のフォーカスの先は、呼ぶ側が focusAfterRemoval で渡せる（クチコミは節の見出しへ）。渡さなければ今の focusTargetAfterRemoval（次のカードの見出し）
 // - 確認はカードの外（body の直下）に描かれるが、React のイベントは部品の木をたどってカードまで届く。確認の中の押し・長押しで、
 //   カード全体のリンク（F18 の useCardLink）や並べ替えのドラッグ（plan-item-list.tsx の SortableItem）が動かないように、確認から来たイベントはここで止める
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
@@ -37,22 +39,29 @@ import { focusTargetAfterRemoval } from "~/lib/focus-after-removal";
 export type DeleteButtonProps = {
   /** 送り先（`/izakaya_plans/<行の番号>?locale=<言語>` など） */
   action: string;
-  /** 操作（帯の知らせの選び方。旅程表の削除は plan_destroy、店を外すは plan_item_destroy） */
-  operation: "plan_destroy" | "plan_item_destroy";
+  /** 操作（帯の知らせの選び方。旅程表の削除は plan_destroy、店を外すは plan_item_destroy、自分のクチコミを消すは review_destroy） */
+  operation: "plan_destroy" | "plan_item_destroy" | "review_destroy";
   /** 確認の文言（表示中の言語の `confirm_delete`。画面の中の確認の題） */
   confirmMessage: string;
   /** ボタンの文字（`delete`。確認の「削除」のボタンも同じ文字） */
   label: string;
   /** 読み上げの名前に足す要素の id（ボタンの文字の後ろに、この順で続ける。見出し・位置の文字など） */
   labelledBy: readonly string[];
+  /** 消えた後のフォーカスの先（無ければ、または null を返せば、今の focusTargetAfterRemoval。クチコミは節の見出し。research.md R-09） */
+  focusAfterRemoval?: () => HTMLElement | null;
 };
+
+/** 消えた後のフォーカスの先: 呼ぶ側が渡した先があればそれ、無ければ今の決まり（次のカードの見出し） */
+export function removalFocusTarget(button: Element, focusAfterRemoval: (() => HTMLElement | null) | undefined): HTMLElement | null {
+  return focusAfterRemoval?.() ?? focusTargetAfterRemoval(button);
+}
 
 /** 確認（body の直下に描かれる）から来たイベントを、カードの受け口へ伝えない */
 function stopFromPortal(event: SyntheticEvent) {
   if (!event.currentTarget.contains(event.target as Node)) event.stopPropagation();
 }
 
-export function DeleteButton({ action, operation, confirmMessage, label, labelledBy }: DeleteButtonProps) {
+export function DeleteButton({ action, operation, confirmMessage, label, labelledBy, focusAfterRemoval }: DeleteButtonProps) {
   const t = useT();
   const hydrated = useHydrated();
   const labelId = useId();
@@ -77,13 +86,13 @@ export function DeleteButton({ action, operation, confirmMessage, label, labelle
       // 確認を閉じた後でまだボタンに戻っていない（body）ときも移す
       const button = buttonRef.current;
       const active = document.activeElement;
-      if (button !== null && (active === button || active === null || active === document.body)) focusTargetAfterRemoval(button)?.focus();
+      if (button !== null && (active === button || active === null || active === document.body)) removalFocusTarget(button, focusAfterRemoval)?.focus();
       show(success);
       return;
     }
     const notice = noticeForActionResult(operation, fetcher.data);
     if (notice !== null) show(notice);
-  }, [fetcher.state, fetcher.data, operation, show]);
+  }, [fetcher.state, fetcher.data, operation, show, focusAfterRemoval]);
 
   return (
     <fetcher.Form

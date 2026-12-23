@@ -35,6 +35,7 @@ import {
 import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { loginPageButton, navLoginLink, reloadedBy, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { openDetailAddSheet } from "./helpers/detail-add-sheet";
 
 const LOCALES: Locale[] = ["ja", "en"];
 const NAME_50 = "あ".repeat(50);
@@ -266,8 +267,10 @@ const A11Y_CASES: A11yCase[] = [
       await createPlan(page, locale, "合成の読み上げの追加2");
       await open(page, `/izakayas/${SHOP}`, { locale });
       await waitForHydration(page);
-      await main(page).getByRole("button", { name: t.add, exact: true }).click();
-      const select = main(page).getByRole("combobox", { name: t.selectPlan, exact: true });
+      // 詳細の欄と「追加」は、丸いボタンの「旅程表追加」から開くシート（<main> の外の dialog）の中（F23。specs/023-izakaya-reviews の tasks.md T047）
+      const sheet = await openDetailAddSheet(page, locale);
+      await sheet.getByRole("button", { name: t.add, exact: true }).click();
+      const select = sheet.getByRole("combobox", { name: t.selectPlan, exact: true });
       return { kind: "field", fields: [{ field: select, reason: t.planRequired, hint: null }], focus: select, counter: null };
     },
   },

@@ -123,7 +123,7 @@ describe("クチコミの節（US3。T024）", () => {
     );
   });
 
-  it("ほかの人のクチコミには「自分」の印も「…」も無い（「…」は Phase 7）", () => {
+  it("ほかの人のクチコミには「自分」の印も「…」も無い", () => {
     const html = render("/izakayas/7?locale=ja", <ReviewSection {...section({ reviews: { total: 2, items: [NAMED, ANON], capped: false } })} />);
     expect(html).not.toContain("自分");
     expect(html).not.toContain("<details");
@@ -163,8 +163,11 @@ describe("動き出した後の件数の絞り方（ReviewList に状態の件�
 });
 
 describe("ログインの案内と「書く」（US3・US4。T024・T031。S-01 の B）", () => {
+  // 他人のクチコミだけ（自分のクチコミの「削除」のフォームとボタン〈US5〉は、下の「自分のクチコミ」で確かめる）
+  const othersOnly: ReviewListData = { total: 2, items: [NAMED, ANON], capped: false };
+
   it.each(["ja", "en"] as const)("%s: ログインしていないときは案内と、同じ店の詳細へ戻るログインへのリンク（return_to は符号化した形）", (locale) => {
-    const html = render(`/izakayas/7?locale=${locale}`, <ReviewSection {...section()} />);
+    const html = render(`/izakayas/7?locale=${locale}`, <ReviewSection {...section({ reviews: othersOnly })} />);
     expect(html).toContain(locale === "ja" ? "ログインするとクチコミを書けます" : "Log in to write a review");
     const href = `/login?locale=${locale}&amp;return_to=${encodeURIComponent(`/izakayas/7?locale=${locale}`)}`;
     expect(html).toMatch(new RegExp(`<a [^>]*href="${href.replace(/[?]/g, "\\?")}"[^>]*>${locale === "ja" ? "ログイン" : "Log in"}</a>`));
@@ -181,7 +184,7 @@ describe("ログインの案内と「書く」（US3・US4。T024・T031。S-01 
   });
 
   it("ログイン中でも、節に書くフォームの枠（id=review-write・form・textarea）が無い（S-01 の B）", () => {
-    const html = render("/izakayas/7?locale=ja", <ReviewSection {...section({ viewer: { name: "合成の今の名前" } })} />);
+    const html = render("/izakayas/7?locale=ja", <ReviewSection {...section({ viewer: { name: "合成の今の名前" }, reviews: othersOnly })} />);
     expect(html).not.toContain("review-write");
     expect(html).not.toContain("<form");
     expect(html).not.toContain("<textarea");
@@ -311,5 +314,75 @@ describe("書くフォーム（シートの中身。T031）", () => {
     );
     expect(expired).toContain("ログインが切れました。もう一度ログインしてください。");
     expect(expired).toMatch(/<a [^>]*href="\/login\?locale=ja&amp;return_to=[^"]*"[^>]*>ログイン<\/a>/);
+  });
+});
+
+// 自分のクチコミの印と「…」（US5。contracts/screens.md の 6、research.md R-06・R-15、tasks.md T042）
+describe("自分のクチコミの「自分」と「…」（US5。T042）", () => {
+  const MINE_NAMED: ReviewItem = { author: { anonymous: false, name: "合成の自分の名前" }, date: "2026-12-20", body: "合成の自分の名前のクチコミ", mine: { id: 71 } };
+
+  /** その本文のクチコミの <article> の中身 */
+  function articleOf(html: string, body: string): string {
+    const articles = html.match(/<article[\s\S]*?<\/article>/g) ?? [];
+    const found = articles.find((a) => a.includes(body));
+    expect(found, body).toBeDefined();
+    return found!;
+  }
+
+  it("mine のあるクチコミだけ、名前の後ろに「自分」（en は You）の印", () => {
+    const ja = render("/izakayas/7?locale=ja", <ReviewSection {...section()} />);
+    const mine = articleOf(ja, MINE.body);
+    expect(mine).toMatch(/>匿名<\/span><span class="[^"]*bg-secondary[^"]*text-secondary-foreground[^"]*">自分<\/span>/);
+    expect(articleOf(ja, NAMED.body)).not.toContain("自分");
+    expect(articleOf(ja, ANON.body)).not.toContain("自分");
+    const en = render("/izakayas/7?locale=en", <ReviewSection {...section()} />);
+    expect(articleOf(en, MINE.body)).toMatch(/>Anonymous<\/span><span [^>]*>You<\/span>/);
+  });
+
+  it("mine のあるクチコミだけ <details> と 44×44 の <summary>（見えない文字「{日付}の自分のクチコミの操作」、iOS の三角を消す）", () => {
+    const ja = render("/izakayas/7?locale=ja", <ReviewSection {...section()} />);
+    const mine = articleOf(ja, MINE.body);
+    expect(mine).toContain("<details");
+    const summary = /<summary[^>]*>[\s\S]*?<\/summary>/.exec(mine)![0];
+    expect(summary).toMatch(/class="[^"]*size-11[^"]*"/);
+    expect(summary).toMatch(/class="[^"]*rounded-full[^"]*"/);
+    expect(summary).toContain("[&amp;::-webkit-details-marker]:hidden");
+    expect(summary).toMatch(/<span class="sr-only">2026年12月21日の自分のクチコミの操作<\/span>/);
+    expect(summary).toMatch(/<svg[^>]*aria-hidden="true"/);
+    const en = articleOf(render("/izakayas/7?locale=en", <ReviewSection {...section()} />), MINE.body);
+    expect(en).toMatch(/<span class="sr-only">Actions for your review on Dec 21, 2026<\/span>/);
+    expect(articleOf(ja, NAMED.body)).not.toContain("<details");
+    expect(articleOf(ja, ANON.body)).not.toContain("<summary");
+  });
+
+  it("「…」の中に「削除」（送り先 /izakaya_reviews/<番号>?locale=<言語>、inline=1、動き出すまで押せない）。本文の後ろに置く（浮かせない）", () => {
+    const ja = articleOf(render("/izakayas/7?locale=ja", <ReviewSection {...section()} />), MINE.body);
+    const details = /<details[\s\S]*<\/details>/.exec(ja)![0];
+    const form = /<form[^>]*>/.exec(details)![0];
+    expect(form).toContain('action="/izakaya_reviews/70?locale=ja"');
+    expect(details).toMatch(/<input[^>]*type="hidden"[^>]*name="inline"[^>]*value="1"/);
+    const deleteButton = /<button[^>]*>[\s\S]*?<\/button>/.exec(details)![0];
+    expect(deleteButton).toMatch(/\sdisabled=""/);
+    expect(deleteButton).toContain(">削除<");
+    // 「削除」の行は本文の後ろ
+    expect(ja.indexOf(MINE.body)).toBeLessThan(ja.indexOf("<form"));
+    const en = articleOf(render("/izakayas/7?locale=en", <ReviewSection {...section()} />), MINE.body);
+    expect(/<form[^>]*>/.exec(en)![0]).toContain('action="/izakaya_reviews/70?locale=en"');
+    expect(en).toContain(">Delete<");
+  });
+
+  it("名前で出した自分のクチコミも同じ（名前・「自分」・「…」・送り先）", () => {
+    const html = render("/izakayas/7?locale=ja", <ReviewSection {...section({ reviews: { total: 1, items: [MINE_NAMED], capped: false } })} />);
+    const mine = articleOf(html, MINE_NAMED.body);
+    expect(mine).toMatch(/>合成の自分の名前<\/span><span [^>]*>自分<\/span>/);
+    expect(mine).toContain("2026年12月20日の自分のクチコミの操作");
+    expect(/<form[^>]*>/.exec(mine)![0]).toContain('action="/izakaya_reviews/71?locale=ja"');
+  });
+
+  it("mine の無いクチコミ（他人のもの・ログインしていない人）には、印も「…」も削除のフォームも無い", () => {
+    const html = render("/izakayas/7?locale=ja", <ReviewSection {...section({ reviews: { total: 2, items: [NAMED, ANON], capped: false } })} />);
+    expect(html).not.toContain("自分");
+    expect(html).not.toContain("<details");
+    expect(html).not.toContain("/izakaya_reviews/");
   });
 });

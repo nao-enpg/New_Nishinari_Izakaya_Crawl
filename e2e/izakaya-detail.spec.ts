@@ -8,6 +8,9 @@
 //   写真の部品の枠の幅（250〜400px。390px と 1280px の幅）、部品を包むリンクや上に重なる要素が無いこと
 // - #64（#53 の1件目）: 自前の「Googleマップで見る」は出さない（写真の部品が地図で開く導線を出す）。順は、店名とタグ → 写真の部品 → 紹介文 →
 //   行き方を調べる → YouTube。ボタンは2つ（TEXTS の googleMap は、出ないことの確かめに使う）
+// - F23（specs/023-izakaya-reviews の contracts/screens.md の 1・2、research.md R-14、tasks.md T047）: 2つのボタンは、店名とタグのすぐ下の丸いボタンの列の
+//   「経路検索」「YouTube検索」（横に並ぶ。読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」）になった。順は、店名とタグ → 丸いボタンの列 → 写真の部品 →
+//   紹介文 → クチコミの節。確かめる中身は今のまま、名前と置き場所だけを直した。クチコミの節の <ol> と <article> は、タグの <ul> と一覧のカードと分けて探す
 import type { Locator, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
@@ -15,24 +18,26 @@ import { expect, open, test, type Locale } from "./fixtures";
 import { LISTED_IDS_SEEDED } from "./helpers/list-seed";
 import { waitForHydration } from "./helpers/login";
 
-const TEXTS: Record<Locale, Record<"googleMap" | "directions" | "youtube" | "photoAlt" | "notFoundTitle" | "backToTop" | "siteName", string>> = {
+const TEXTS: Record<Locale, Record<"googleMap" | "directions" | "youtube" | "photoAlt" | "notFoundTitle" | "backToTop" | "siteName" | "newTab", string>> = {
   ja: {
     googleMap: "Google Mapで見る",
-    directions: "行き方を調べる",
-    youtube: "YouTubeで検索",
+    directions: "経路検索",
+    youtube: "YouTube検索",
     photoAlt: "居酒屋の写真",
     notFoundTitle: "ページが見つかりません",
     backToTop: "トップへ戻る",
     siteName: "西成泥酔旅行",
+    newTab: "（新しいタブで開きます）",
   },
   en: {
     googleMap: "View on Google Map",
-    directions: "Search Directions",
-    youtube: "Search on YouTube",
+    directions: "Directions",
+    youtube: "YouTube",
     photoAlt: "Izakaya photo",
     notFoundTitle: "Page not found",
     backToTop: "Back to top",
     siteName: "Nishinari Izakaya Crawl",
+    newTab: "(opens in a new tab)",
   },
 };
 
@@ -68,10 +73,15 @@ const SPECIAL_NAME_ID = LISTED_IDS.find((id) => /[%\\]/.test(shopOf(id).name))!;
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const description = (page: Page) => page.getByTestId("shop-description");
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** 新しいタブで開くリンクの読み上げの名前（名前の後ろに見えない文字「（新しいタブで開きます）」。F23） */
+const newTabName = (locale: Locale, label: string) => new RegExp(`^${escapeRegExp(label)}\\s?${escapeRegExp(TEXTS[locale].newTab)}$`);
 const buttons = (page: Page, locale: Locale) => ({
-  directions: page.getByRole("link", { name: TEXTS[locale].directions, exact: true }),
-  youtube: page.getByRole("link", { name: TEXTS[locale].youtube, exact: true }),
+  directions: page.getByRole("link", { name: newTabName(locale, TEXTS[locale].directions) }),
+  youtube: page.getByRole("link", { name: newTabName(locale, TEXTS[locale].youtube) }),
 });
+/** タグの一覧（<ul>。クチコミの節の一覧は <ol> なので含めない。F23） */
+const tagList = (page: Page) => page.getByRole("main").locator("ul");
 
 function detailPath(id: number | string): string {
   return `/izakayas/${id}`;
@@ -137,14 +147,14 @@ test.describe("詳細の中身（日本語）", () => {
     await expect(page.getByTestId("place-photo")).toHaveCount(1);
     await expect(page.getByTestId("place-photo")).toHaveAttribute("data-place-id", placeIdOf(id));
     await expect(description(page)).toHaveText(shopOf(id).description!);
-    // 一覧のカード（article）は出さない
-    await expect(page.getByRole("article")).toHaveCount(0);
+    // 一覧のカード（article）は出さない（クチコミの節の <article> は除く。F23）
+    await expect(page.getByRole("article").filter({ hasNot: page.locator("time") })).toHaveCount(0);
   });
 
   test("タグは表示順の ul", async ({ page }) => {
     const id = WITH_DESCRIPTION_ID;
     await openDetail(page, id);
-    const list = page.getByRole("main").getByRole("list");
+    const list = tagList(page);
     await expect(list.getByRole("listitem")).toHaveText(tagNamesOf(id));
   });
 
@@ -152,7 +162,7 @@ test.describe("詳細の中身（日本語）", () => {
     const noTags = LISTED_IDS.find((id) => tagNamesOf(id).length === 0);
     test.skip(noTags === undefined, "合成データにタグの無い載せている店が無い");
     await openDetail(page, noTags!);
-    await expect(page.getByRole("main").getByRole("list")).toHaveCount(0);
+    await expect(tagList(page)).toHaveCount(0);
   });
 
   test("2つのボタンはリンクで、新しいタブで開き、opener を渡さない。URL の形は行き方・YouTube。「Googleマップで見る」は無い", async ({ page }) => {
@@ -307,12 +317,12 @@ test.describe("英語の画面（?locale=en）", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     for (const link of Object.values(buttons(page, "en"))) await expectNewTabLink(link);
     // 日本語の文言は出ない。英語の「View on Google Map」も出ない（#64）
-    await expect(page.getByRole("link", { name: TEXTS.ja.directions, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: newTabName("ja", TEXTS.ja.directions) })).toHaveCount(0);
     await expect(page.getByRole("link", { name: TEXTS.en.googleMap, exact: true })).toHaveCount(0);
 
     await expect(heading(page)).toHaveText(shopOf(id).name);
     await expect(heading(page)).toHaveAttribute("lang", "ja");
-    const tagItems = page.getByRole("main").getByRole("list").getByRole("listitem");
+    const tagItems = tagList(page).getByRole("listitem");
     await expect(tagItems).toHaveText(tagNamesOf(id));
     for (let i = 0; i < tagNamesOf(id).length; i += 1) await expect(tagItems.nth(i)).toHaveAttribute("lang", "ja");
     await expect(description(page)).toHaveAttribute("lang", "ja");
@@ -352,7 +362,7 @@ test.describe("写真の読み込みに失敗しても（e2e.google=fail）、�
     expect(await placeElements(page)).toEqual([]);
 
     await expect(heading(page)).toHaveText(shopOf(id).name);
-    await expect(page.getByRole("main").getByRole("list").getByRole("listitem")).toHaveText(tagNamesOf(id));
+    await expect(tagList(page).getByRole("listitem")).toHaveText(tagNamesOf(id));
     await expect(description(page)).toHaveText(shopOf(id).description!);
     for (const link of Object.values(buttons(page, "ja"))) await expectNewTabLink(link);
   });
@@ -376,7 +386,7 @@ for (const viewport of [
   test.describe(`F9 詳細の形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("順は、店名（h1）とタグ → 写真の部品 → 紹介文 → 2つのリンク（1行ずつ。行き方 → YouTube）", async ({ page }) => {
+    test("順は、店名（h1）とタグ → 2つのリンク（丸いボタンの列で横に並ぶ。経路検索 → YouTube検索）→ 写真の部品 → 紹介文（F23）", async ({ page }) => {
       const id = WITH_DESCRIPTION_ID;
       await openDetail(page, id);
       await expect.poll(async () => (await placeElements(page)).length).toBe(1);
@@ -390,24 +400,24 @@ for (const viewport of [
         const descriptionElement = main.querySelector('[data-testid="shop-description"]');
         return {
           h1BeforeTags: before(h1, tags),
-          tagsBeforePhoto: before(tags, photo),
+          tagsBeforeLinks: external.length === 2 && external.every((link) => before(tags, link)),
+          linksBeforePhoto: external.length === 2 && external.every((link) => before(link, photo)),
           photoBeforeDescription: before(photo, descriptionElement),
-          descriptionBeforeLinks: external.length === 2 && external.every((link) => before(descriptionElement, link)),
         };
       });
-      expect(order).toEqual({ h1BeforeTags: true, tagsBeforePhoto: true, photoBeforeDescription: true, descriptionBeforeLinks: true });
+      expect(order).toEqual({ h1BeforeTags: true, tagsBeforeLinks: true, linksBeforePhoto: true, photoBeforeDescription: true });
 
-      // 紹介文は、写真の部品の枠より下、行き方のリンクより上に見える
+      // 2つのリンクは写真の部品の枠より上に見え、紹介文は写真の部品の枠より下に見える
       const photoBox = (await page.getByTestId("place-photo").boundingBox())!;
       const descriptionBox = (await description(page).boundingBox())!;
       const directionsBox = (await links.directions.boundingBox())!;
+      const youtubeBox = (await links.youtube.boundingBox())!;
+      expect(directionsBox.y + directionsBox.height).toBeLessThanOrEqual(photoBox.y + 1);
       expect(descriptionBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height - 1);
-      expect(directionsBox.y).toBeGreaterThanOrEqual(descriptionBox.y + descriptionBox.height - 1);
 
-      // 2つのリンクは1行ずつ（行き方 → YouTube の順に、上から下へ）
-      const boxes = [];
-      for (const link of [links.directions, links.youtube]) boxes.push((await link.boundingBox())!);
-      for (let i = 1; i < boxes.length; i += 1) expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
+      // 2つのリンクは1列に横に並ぶ（経路検索 → YouTube検索 の順に、左から右へ）
+      expect(Math.abs(youtubeBox.y - directionsBox.y)).toBeLessThanOrEqual(1);
+      expect(youtubeBox.x).toBeGreaterThanOrEqual(directionsBox.x + directionsBox.width - 1);
     });
 
     test("写真の部品の枠の幅が 250〜400px。部品はリンクに包まれず、上に重なる要素が無い", async ({ page }) => {

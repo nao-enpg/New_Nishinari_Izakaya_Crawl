@@ -129,6 +129,7 @@ import { openF9State, replaceShopNameWithLong, type F9State } from "./helpers/f9
 import { loginPageButton, loginViaNav, navLoginLink, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 import { OJI_STUB, OJI_TEXTS, ojiSheet } from "./helpers/oji";
 import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
+import { detailAddSheet, detailAddSubmit, openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { openPlanCardMenu } from "./helpers/plan-card";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
@@ -727,8 +728,8 @@ test.describe("phone f14 in-page actions", () => {
     test(`${name} @f14`, async ({ page }, testInfo) => {
       await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
       await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-      // F15 から追加は店の詳細の枠（izakayas-select の状態は詳細を開く）
-      const add = page.getByRole("main").getByRole("button", { name: locale === "ja" ? "追加" : "Add", exact: true });
+      // F15 から追加は店の詳細の枠（izakayas-select の状態は詳細を開く）。F23 から枠は「旅程表追加」で開くシート（状態はシートを開いて選んだところ）
+      const add = detailAddSubmit(page, locale);
       await add.scrollIntoViewIfNeeded();
       await add.click();
       await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED[locale]);
@@ -768,6 +769,7 @@ test.describe("phone f14 in-page actions", () => {
 // 合成データと偽の Google で撮る。画像はリポジトリに入れない（PR で見せるだけ）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f15
 // - detail-add-box-sp-<ja|en>.jpg: 店の詳細の「旅程表に追加」の枠（旅程表2つ。新しい方を選んだ状態。枠を画面に入れて撮る）
+//   F23（specs/023-izakaya-reviews の tasks.md T047）から、枠は丸いボタンの「旅程表追加」で開くシート（<main> の外の dialog）。撮影の名前は今のまま
 // - detail-add-done-sp-ja.jpg: 枠の「追加」を押した後（帯に知らせと「旅程表を見る」）
 // - detail-add-no-plans-sp-ja.jpg: 旅程表の無い人の枠（案内と「旅程表を作成」）
 // - list-no-add-sp-ja.jpg: 旅程表のある人の居酒屋一覧（欄とカードの「追加」が無い。画面の上の部分）
@@ -780,8 +782,8 @@ test.describe("phone f15 detail add to plan", () => {
     test(`${name} @f15`, async ({ page }, testInfo) => {
       await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
       await openF5State(page, "izakayas-select", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-      const box = page.getByRole("main").getByRole("region", { name: locale === "ja" ? "旅程表に追加" : "Add to a plan", exact: true });
-      await box.scrollIntoViewIfNeeded();
+      const box = detailAddSheet(page, locale);
+      await expect(box).toBeVisible();
       await settleF9(page);
       await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 70 });
     });
@@ -790,7 +792,7 @@ test.describe("phone f15 detail add to plan", () => {
   test("detail-add-done-sp-ja.jpg @f15", async ({ page }, testInfo) => {
     await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
     await openF5State(page, "izakayas-select", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
-    const add = page.getByRole("main").getByRole("button", { name: "追加", exact: true });
+    const add = detailAddSubmit(page, "ja");
     await add.scrollIntoViewIfNeeded();
     await add.click();
     await expect(page.getByTestId("action-notice")).toContainText(F14_ADDED.ja);
@@ -806,9 +808,8 @@ test.describe("phone f15 detail add to plan", () => {
     await loginViaNav(page, "ja");
     await open(page, "/izakayas/2", { locale: "ja", colorScheme: "dark" });
     await waitForHydration(page);
-    const box = page.getByRole("main").getByRole("region", { name: "旅程表に追加", exact: true });
+    const box = await openDetailAddSheet(page, "ja");
     await expect(box.getByRole("link", { name: "旅程表を作成", exact: true })).toBeVisible();
-    await box.scrollIntoViewIfNeeded();
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "detail-add-no-plans-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });

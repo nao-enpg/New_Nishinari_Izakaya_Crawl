@@ -329,6 +329,8 @@ export const en = {
     login_prompt: "Log in to write a review",
     anonymous: "Anonymous",
     mine: "You",
+    actions: "Actions for your review on {date}",
+    confirm_delete: "Delete this review?",
     write: "Write",
     form: {
       title: "Write a review",

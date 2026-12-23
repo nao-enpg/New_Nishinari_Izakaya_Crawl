@@ -25,7 +25,8 @@ import { openF4State, type F4State } from "./helpers/f4-screens";
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { openPlanCardMenu } from "./helpers/plan-card";
 import { openF8State, type F8State } from "./helpers/f8-screens";
-import { loginPageButton, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { LEGACY_GOOGLE_SUB, loginPageButton, loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
+import { REVIEW_SHOP_MIXED } from "./helpers/reviews";
 
 /** 画面の幅（FR-017・SC-001。スマホ 390×844、パソコン 1280×800） */
 const DEVICES = [
@@ -111,7 +112,8 @@ const F5_SCREENS: readonly { name: string; state: F5State; openMenus?: boolean }
   { name: "詳細（他人の公開中の旅程表）", state: "plan-show-other" },
   { name: "詳細（載せていない店の印）", state: "plan-show-unlisted" },
   { name: "詳細（並べ替えの保存の失敗の知らせ）", state: "plan-reorder-failed" },
-  { name: "居酒屋の詳細の「旅程表に追加」（F15）", state: "izakayas-select" },
+  // F23 から「旅程表に追加」は、丸いボタンの「旅程表追加」で開くシート（状態はシートを開いて選んだところ。specs/023-izakaya-reviews の tasks.md T047）
+  { name: "居酒屋の詳細の「旅程表に追加」（F15。F23 からシート）", state: "izakayas-select" },
 ];
 
 function defineF5Tests(colorScheme: ColorScheme, locale: Locale): void {
@@ -398,6 +400,48 @@ function defineFocusRingTests(colorScheme: ColorScheme, locale: Locale): void {
   });
 }
 
+// ---- F23 のクチコミの節と書くシート（specs/023-izakaya-reviews の contracts/screens.md の 4〜6・9、tasks.md T047） -----------------
+// 旅程表追加のシートは、上の F5 の「izakayas-select」（シートを開いて選んだところ）で確かめる。
+// クチコミの節（名前・匿名・自分の印と「…」を開いた）は、合成の旧ユーザー（LEGACY_GOOGLE_SUB。読むだけ）で REVIEW_SHOP_MIXED を開いて確かめる。
+// 書くシート（匿名を選んだ状態）は、新しい人で同じ店を開いて「書く」でシートを開くだけ（送らない）
+
+const F23_TEXTS = {
+  ja: { write: "書く", sheetTitle: "クチコミを書く", mine: "自分" },
+  en: { write: "Write", sheetTitle: "Write a review", mine: "You" },
+} as const;
+
+function defineF23Tests(colorScheme: ColorScheme, locale: Locale): void {
+  const t = F23_TEXTS[locale];
+  const section = (page: Page) => page.getByRole("main").locator('section[aria-labelledby="reviews"]');
+
+  test(`F23 クチコミの節（名前・匿名・自分の印と「…」を開いた）: ${colorScheme}・${locale}`, async ({ page }) => {
+    await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await open(page, "/", { locale, colorScheme });
+    await loginViaNav(page, locale);
+    await open(page, `/izakayas/${REVIEW_SHOP_MIXED}`, { locale, colorScheme });
+    await waitForHydration(page);
+    const own = section(page).getByRole("article").filter({ has: page.locator("summary") });
+    expect(await own.count()).toBeGreaterThan(0);
+    await expect(own.first().getByText(t.mine, { exact: true })).toBeVisible();
+    for (const article of await own.all()) {
+      await article.locator("summary").click();
+      await expect(article.locator("details")).toHaveAttribute("open", "");
+    }
+    await expectNoContrastViolations(page);
+  });
+
+  test(`F23 書くシート（匿名を選んだ状態）: ${colorScheme}・${locale}`, async ({ page }, testInfo) => {
+    await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のコントラストの書く人" });
+    await open(page, "/", { locale, colorScheme });
+    await loginViaNav(page, locale);
+    await open(page, `/izakayas/${REVIEW_SHOP_MIXED}`, { locale, colorScheme });
+    await waitForHydration(page);
+    await section(page).getByRole("button", { name: t.write, exact: true }).click();
+    await expect(page.getByRole("dialog", { name: t.sheetTitle, exact: true })).toBeVisible();
+    await expectNoContrastViolations(page);
+  });
+}
+
 // 幅 × OS の配色の設定 × 言語の組で、全部の検査を回す（FR-017、SC-001）
 for (const device of DEVICES) {
   test.describe(`${device.name}（${device.viewport.width}×${device.viewport.height}）`, () => {
@@ -410,6 +454,7 @@ for (const device of DEVICES) {
         defineF5Tests(colorScheme, locale);
         defineF8Tests(colorScheme, locale);
         defineF7Tests(colorScheme, locale);
+        defineF23Tests(colorScheme, locale);
         defineFocusRingTests(colorScheme, locale);
       }
     }

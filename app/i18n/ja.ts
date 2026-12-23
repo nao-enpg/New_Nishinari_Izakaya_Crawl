@@ -380,6 +380,10 @@ export const ja = {
     anonymous: "匿名",
     // 本人のクチコミの印
     mine: "自分",
+    // 自分のクチコミの「…」の読み上げの名前（US5。見えない文字）。`{date}` は日付
+    actions: "{date}の自分のクチコミの操作",
+    // 削除の確認の題（US5。「削除」「キャンセル」は今の plans.index.delete・plans.confirm_cancel）
+    confirm_delete: "このクチコミを削除しますか？",
     write: "書く",
     // 書くシート（US4）。`{name}` は今の名前
     form: {

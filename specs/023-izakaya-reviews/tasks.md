@@ -315,14 +315,15 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T039 [P] [US5] 消す口の経路のテスト `test/izakaya-review-route.test.ts`（新しい。今の `test/izakaya-plan-route.test.ts` の作りに倣う）。読む: contracts/http.md の 0・2、data-model.md の 3.3・5、research.md の R-14、S-01 の B・S-03 の D。触る: `test/izakaya-review-route.test.ts`。
+- [X] T039 [P] [US5] 消す口の経路のテスト `test/izakaya-review-route.test.ts`（新しい。今の `test/izakaya-plan-route.test.ts` の作りに倣う）。読む: contracts/http.md の 0・2、data-model.md の 3.3・5、research.md の R-14、S-01 の B・S-03 の D。触る: `test/izakaya-review-route.test.ts`。
   - `GET`・`POST`・`PUT` は 404（ログインの確かめより前）。`inline` の無い `DELETE` は 400（投げる。ログインの確かめより前・未ログインでも 400・行が変わらない。S-01 の B）。未ログインの `inline=1` は 401（`/login` へ移さない）。
   - 番号の形が違う・他人の番号・無い番号・もう消した番号は、どれも 404 `{ ok: false, error: "not_found" }`（本文が同じ）で行が変わらない。本人の番号は 200 `{ ok: true }` で、行が行ごと無くなる（物理削除。S-03 の D）。
   - 応答の欄の一覧を `toStrictEqual` で固定する（`ok` と `error` だけ。T1）。応答の文字とログに、本文・表示名・番号が出ない。
-- [ ] T040 [P] [US5] 削除のボタンのテスト `test/delete-button.test.tsx` に足す。読む: research.md の R-15・R-09、contracts/screens.md の 6。触る: `test/delete-button.test.tsx`。操作 `review_destroy` の確認の題「このクチコミを削除しますか？」・「キャンセル」と「削除」、消えた後のフォーカスの先を呼ぶ側が渡せる（渡さなければ今の `focusTargetAfterRemoval`。今の旅程表の削除の確かめは変えずに通る）。
-- [ ] T041 [P] [US5] 「自分」の印のコントラストのテスト `test/node/contrast.test.ts` に足す（T032 の後）。読む: contracts/screens.md の 6。触る: `test/node/contrast.test.ts`。`--secondary-foreground` の文字が `--secondary` の地の上で 4.5:1 以上（今の組で確かめてあれば、足さない）。
-- [ ] T042 [US5] 自分のクチコミの描画のテスト `test/review-section.test.tsx` に足す（T031 の後）。読む: contracts/screens.md の 6、research.md の R-06・R-15。触る: `test/review-section.test.tsx`。`mine` のあるクチコミだけ、名前の後ろに「自分」/"You" の印と、`<details>` の `<summary>`（44×44、見えない文字「{日付}の自分のクチコミの操作」）、中に「削除」（送り先 `/izakaya_reviews/<番号>?locale=…`）。匿名の自分のクチコミも同じ。`mine` の無いクチコミには、どちらも無い。
-- [ ] T043 [US5] E2E `e2e/izakaya-reviews.spec.ts` に US5 の場面 1〜3 を足す（T033 の後）。読む: spec の US5、contracts/screens.md の 6、research.md の R-09・R-14・R-15。触る: `e2e/izakaya-reviews.spec.ts`。
+- [X] T040 [P] [US5] 削除のボタンのテスト `test/delete-button.test.tsx` に足す。読む: research.md の R-15・R-09、contracts/screens.md の 6。触る: `test/delete-button.test.tsx`。操作 `review_destroy` の確認の題「このクチコミを削除しますか？」・「キャンセル」と「削除」、消えた後のフォーカスの先を呼ぶ側が渡せる（渡さなければ今の `focusTargetAfterRemoval`。今の旅程表の削除の確かめは変えずに通る）。
+- [X] T041 [P] [US5] 「自分」の印のコントラストのテスト `test/node/contrast.test.ts` に足す（T032 の後）。読む: contracts/screens.md の 6。触る: `test/node/contrast.test.ts`。`--secondary-foreground` の文字が `--secondary` の地の上で 4.5:1 以上（今の組で確かめてあれば、足さない）。
+  - 2026-12-23: 今の組「タグの文字（タグの地の上）」が同じ組なので、行は足さず、その組がこの印も確かめることを注記した。
+- [X] T042 [US5] 自分のクチコミの描画のテスト `test/review-section.test.tsx` に足す（T031 の後）。読む: contracts/screens.md の 6、research.md の R-06・R-15。触る: `test/review-section.test.tsx`。`mine` のあるクチコミだけ、名前の後ろに「自分」/"You" の印と、`<details>` の `<summary>`（44×44、見えない文字「{日付}の自分のクチコミの操作」）、中に「削除」（送り先 `/izakaya_reviews/<番号>?locale=…`）。匿名の自分のクチコミも同じ。`mine` の無いクチコミには、どちらも無い。
+- [X] T043 [US5] E2E `e2e/izakaya-reviews.spec.ts` に US5 の場面 1〜3 を足す（T033 の後）。読む: spec の US5、contracts/screens.md の 6、research.md の R-09・R-14・R-15。触る: `e2e/izakaya-reviews.spec.ts`。
   - 使う店は「E2E の決まり」のテーブルのとおり（場面 1 は `REVIEW_SHOP_W6`、場面 2 は `W7`、場面 3 は `W8`）。
   - 新しい人が書いたクチコミの「…」→「削除」→ 確認（開いたときのフォーカスは「キャンセル」）→「削除」→ 帯「クチコミを削除しました。」、消えて件数と「クチコミ X」が1つ減り、節の見出しにフォーカス、URL が変わらない（場面 1）。「…」を開いて Esc で閉じると「…」にフォーカスが戻る。
   - 別の新しい人とログインしていない人には、そのクチコミに「自分」も「…」も無く、`page.request` で `DELETE` を送っても 404（場面 2）。
@@ -330,9 +331,9 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Implementation for User Story 5
 
-- [ ] T044 [US5] 消す口。読む: contracts/http.md の 0・2、data-model.md の 3.3。触る: `app/routes.ts`・`app/routes/izakaya-review.tsx`（新しい）。`izakaya_reviews/:id` の経路（loader は 404、部品は null、`DELETE` だけ、`clientAction` は `runServerAction`）。`inline` は T034 の読み方。`inline` が無ければ、ログインの確かめより前に 400 を投げる（S-01 の B。contracts/http.md の 0・2）。未ログインは 401 の値（`requireUser` で移さない）。`removeOwnReview`（行ごと消す。S-03 の D）の結果を値の応答に写す（303 と Cookie の知らせは使わない）。T039 が通る（T028 の `DELETE` も通る）。
-- [ ] T045 [US5] 削除のボタン。読む: research.md の R-15。触る: `app/components/delete-button.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。操作 `review_destroy` を足し、消えた後のフォーカスの先を渡せる引数を足す。辞書に `izakaya_reviews.confirm_delete` を足す（「削除」「キャンセル」は今の `plans.index.delete`・`plans.confirm_cancel`）。T040 が通る。
-- [ ] T046 [US5] 自分の印と「…」。読む: contracts/screens.md の 6、research.md の R-15、`docs/design.md` の 5（F22 の旅程表のカードの「…」）。触る: `app/components/review-item.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T044 [US5] 消す口。読む: contracts/http.md の 0・2、data-model.md の 3.3。触る: `app/routes.ts`・`app/routes/izakaya-review.tsx`（新しい）。`izakaya_reviews/:id` の経路（loader は 404、部品は null、`DELETE` だけ、`clientAction` は `runServerAction`）。`inline` は T034 の読み方。`inline` が無ければ、ログインの確かめより前に 400 を投げる（S-01 の B。contracts/http.md の 0・2）。未ログインは 401 の値（`requireUser` で移さない）。`removeOwnReview`（行ごと消す。S-03 の D）の結果を値の応答に写す（303 と Cookie の知らせは使わない）。T039 が通る（T028 の `DELETE` も通る）。
+- [X] T045 [US5] 削除のボタン。読む: research.md の R-15。触る: `app/components/delete-button.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。操作 `review_destroy` を足し、消えた後のフォーカスの先を渡せる引数を足す。辞書に `izakaya_reviews.confirm_delete` を足す（「削除」「キャンセル」は今の `plans.index.delete`・`plans.confirm_cancel`）。T040 が通る。
+- [X] T046 [US5] 自分の印と「…」。読む: contracts/screens.md の 6、research.md の R-15、`docs/design.md` の 5（F22 の旅程表のカードの「…」）。触る: `app/components/review-item.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
   - `mine` のあるクチコミだけ、「自分」の印（`--secondary` の地・`--secondary-foreground`・13px・丸い札）と、F22 と同じ `<details>`（`summary` は 44×44 の丸・透明の地・開くとシアンの枠・iOS の三角を消す、開くと本文の下に `DeleteButton` の行、Esc で閉じて `summary` へ）。消えた後のフォーカスは節の見出し（R-09）。
   - 辞書に `izakaya_reviews.mine`・`izakaya_reviews.actions` を足す。T041・T042 が通り、T043 を手元で流す。
 
@@ -344,7 +345,7 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 **Purpose**: 詳細の追加を枠からシートに移し、2つの行をやめたことで落ちる今の E2E と単体テストを、確かめる中身を変えずに直す（SC-005）。例外は、関門1の S-01 の B で中身が変わる `e2e/plan-add.spec.ts` の JavaScript を切った1本（「押せない」の確かめに直す）。
 
-- [ ] T047 今の E2E を直す（確かめる中身は変えない。S-01 の B の1本を除く）。読む: research.md の R-14 の「今の E2E の直し」、contracts/screens.md の 3・7。触る:
+- [X] T047 今の E2E を直す（確かめる中身は変えない。S-01 の B の1本を除く）。読む: research.md の R-14 の「今の E2E の直し」、contracts/screens.md の 3・7。触る:
   - `e2e/plan-add.spec.ts`（詳細の枠から足す → 「旅程表追加」のシートから足す。JavaScript を切った1本「JavaScript を切った文脈でも、詳細から足せる…」は、「JavaScript が無いと『旅程表追加』は押せない」に直す〈ログインした新しい人の Cookie を写した JavaScript の無い文脈で、詳細の「旅程表追加」が `disabled` で、F15 の枠〈欄と「追加」〉が無い〉。S-01 の B。C-037 の JavaScript 無しの追加をやめる。口〈`/izakaya_plans`〉へ直に送る確かめ〈他人の旅程表・失敗の 303・未ログインの 302 など〉は、口を変えないので直さない）
   - `e2e/izakaya-detail.spec.ts`（2つのボタンの名前と置き場所）、`e2e/opening-hours.spec.ts`（ボタンの名前の定数）
   - `e2e/in-page-actions.spec.ts`・`e2e/plan-journey.spec.ts`・`e2e/back-cache.spec.ts`・`e2e/error-notices.spec.ts`・`e2e/helpers/error-notices.ts`・`e2e/helpers/f5-screens.ts`（詳細から足す所をシートから。シートの中は `dialog` から探す）
@@ -352,7 +353,8 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
   - `e2e/contrast.spec.ts`（詳細の2つのシート〈旅程表追加・書く〉とクチコミの節〈名前・匿名・自分の印と「…」を開いた〉の場面を足す。axe の違反 0）
   - `e2e/screenshots.spec.ts`（F15 の枠を撮る所をシートに。撮影の名前は今のまま）
   - おぢのシートから足す E2E（`e2e/oji-*.spec.ts`・`e2e/helpers/oji.ts`）は変えない。ほかに詳細の「追加」・2つの行を使う所が見つかったら、同じ直しをしてこの一覧に書き足す。
-- [ ] T048 今の単体テストのうち、ここまでの Phase で直していないもので落ちるもの（`pnpm test` の全体）を直す（確かめる中身は変えない。直したファイルと理由を報告に書く）。読む: このファイルの Phase 3〜7。触る: 落ちたテストのファイルだけ。
+  - 2026-12-23 に書き足したもの: シートを開いて探す部品を `e2e/helpers/detail-add-sheet.ts`（新しい）にまとめた。`e2e/error-notices.spec.ts` の JavaScript を切った1本（「選ばずに押すと同じ店の詳細に戻って欄の下に理由」）も、S-01 の B で道が無くなったので「『旅程表追加』は押せず、欄も『追加』も無い」に直した。`e2e/izakaya-detail.spec.ts` と `e2e/opening-hours.spec.ts` は、タグの一覧を `<ul>` で探す（合成のクチコミのある店〈5〉はタグが無く、クチコミの節の `<ol>` を数えてしまうため）。`e2e/helpers/f5-screens.ts` の `izakayas-select` は、シートを開いて選んだところで終わる（`e2e/contrast.spec.ts`・`e2e/screenshots.spec.ts` がそのまま使う）。`e2e/helpers/error-notices.ts` は文言だけで、直す所は無かった。
+- [X] T048 今の単体テストのうち、ここまでの Phase で直していないもので落ちるもの（`pnpm test` の全体）を直す（確かめる中身は変えない。直したファイルと理由を報告に書く）。読む: このファイルの Phase 3〜7。触る: 落ちたテストのファイルだけ。
 
 ---
 

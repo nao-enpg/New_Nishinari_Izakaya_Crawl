@@ -206,6 +206,7 @@ const PAIRS: Pair[] = [
   { label: "カードの文字", text: "card-foreground", ground: on("card"), minimum: 4.5 },
   { label: "浮かぶ枠の文字", text: "popover-foreground", ground: on("popover"), minimum: 4.5 },
   { label: "弱い地の上の弱い文字", text: "muted-foreground", ground: on("muted"), minimum: 4.5 },
+  // クチコミの「自分」の印（F23。specs/023-izakaya-reviews の contracts/screens.md の 6、tasks.md T041）も、この組（--secondary の地の --secondary-foreground）で確かめる
   { label: "タグの文字（タグの地の上）", text: "secondary-foreground", ground: on("secondary"), minimum: 4.5 },
   { label: "押す前の文字（shadcn の --accent の上）", text: "accent-foreground", ground: on("accent"), minimum: 4.5 },
   // 副と削除のボタンの暗い塗り（F22。specs/022-header-buttons の FR-012、research.md R-03）。押したハートの桃も同じ地の上

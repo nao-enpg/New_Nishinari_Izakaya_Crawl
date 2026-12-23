@@ -12,10 +12,15 @@ import { openF4State, WITH_DESCRIPTION_ID, type F4State } from "./helpers/f4-scr
 import { openF5State, type F5State } from "./helpers/f5-screens";
 import { reloadedBy, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
-const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string }> = {
-  ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "行き方を調べる", youtube: "YouTubeで検索" },
-  en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Search Directions", youtube: "Search on YouTube" },
+// 2つのボタンは、F23（specs/023-izakaya-reviews の contracts/screens.md の 2、tasks.md T047）で丸いボタンの列の「経路検索」「YouTube検索」になった。
+// 読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」が続く（newTab）
+const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string; newTab: string }> = {
+  ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "経路検索", youtube: "YouTube検索", newTab: "（新しいタブで開きます）" },
+  en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Directions", youtube: "YouTube", newTab: "(opens in a new tab)" },
 };
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** 新しいタブで開くリンクの読み上げの名前 */
+const newTabName = (locale: Locale, label: string) => new RegExp(`^${escapeRegExp(label)}\\s?${escapeRegExp(TEXTS[locale].newTab)}$`);
 
 const shop = SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === WITH_DESCRIPTION_ID)!;
 /** 店のタグの名前（表示順。e2e/izakaya-detail.spec.ts の tagNamesOf と同じ並べ方） */
@@ -137,10 +142,11 @@ for (const locale of ["ja", "en"] as const) {
         // 店名・タグ・2つのボタン・紹介文は、そのまま出る（「Googleマップで見る」は #64 で外した）
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(shop.name);
         expect(TAG_NAMES.length).toBeGreaterThan(0);
-        await expect(page.getByRole("main").getByRole("list").getByRole("listitem")).toHaveText(TAG_NAMES);
+        // タグの一覧は <ul>（クチコミの節の一覧〈<ol>〉と分ける。F23）
+        await expect(page.getByRole("main").locator("ul").getByRole("listitem")).toHaveText(TAG_NAMES);
         await expect(page.getByTestId("shop-description")).toHaveText(shop.description!);
         for (const name of [TEXTS[locale].directions, TEXTS[locale].youtube]) {
-          await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+          await expect(page.getByRole("link", { name: newTabName(locale, name) })).toBeVisible();
         }
         await expect(page.getByRole("link", { name: TEXTS[locale].googleMap, exact: true })).toHaveCount(0);
         // 本文（main）に、失敗の知らせ（status・alert）が無い（ヘッダーの下の案内の場所は main の外）
