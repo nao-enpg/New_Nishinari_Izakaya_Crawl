@@ -140,7 +140,7 @@ export const ja = {
       actions: "この店の操作",
       action_add_to_plan: "旅程表追加",
       action_directions: "経路検索",
-      action_youtube: "YouTube検索",
+      action_youtube: "動画検索",
       action_reviews: "クチコミ {n}",
       opens_new_tab: "（新しいタブで開きます）",
       sheet_close: "閉じる",
