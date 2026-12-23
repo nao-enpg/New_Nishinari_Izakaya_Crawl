@@ -44,7 +44,8 @@ export default function Home() {
         >
           {t.static_pages.top.welcome}
         </h1>
-        <p className="max-w-2xl text-base leading-relaxed text-foreground md:text-lg">{t.static_pages.top.description}</p>
+        {/* 説明の \n は改行にする（white-space: pre-line。日本語は「最高の居酒屋情報を提供します」の前で2行。C-044） */}
+        <p className="max-w-2xl text-base leading-relaxed whitespace-pre-line text-foreground md:text-lg">{t.static_pages.top.description}</p>
       </div>
       <div className="mx-auto grid w-full max-w-3xl gap-3 px-4 pt-6 pb-10 md:grid-cols-2 md:pt-8">
         <TopCard
