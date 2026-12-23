@@ -21,8 +21,13 @@
 // - F9（specs/009-design-refresh の contracts/screens.md の 8・9、docs/design.md の 3〜5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま、class だけ替える。
 //   写真の上の枠（bg-photo-scrim）は、ログインの画面（login.tsx。T030）と同じく角 20px と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
 //   見出し（h1・h2）の書体と太さは base の層（font-bold は付けない）
+// - お気に入りの段階表示（差分台帳 C-045。2026-12-24 Nao「マイページのお気に入り居酒屋も、居酒屋一覧と同様に10件ずつのページネーションを導入」）:
+//   居酒屋一覧の段階表示（F8。specs/008-izakaya-list-more）と同じ形にする。カードは入れた日時の新しい順の先頭から、URL の shown（parseShown。loader では読まない）までに切り、
+//   カードの並びの直後に件数の文とボタン（IzakayaListMore。10件以下・0件のときは何も描かない）。押したときの扱いも一覧と同じ useListMoreClick
+//   （JavaScript があれば loader を呼ばずに shown だけを置き換える。無ければふつうのリンクで # 付きの URL に移る）。カードには一覧と同じ id（izakaya-<番号>）を付ける。
+//   loader の値（お気に入りの全部）は今のまま（Places UI Kit の部品は、描いたカードの分しか作られない）
 import { env } from "cloudflare:workers";
-import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { data, Form, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { Route } from "./+types/profile";
@@ -42,8 +47,11 @@ import { updateProfileName } from "~/lib/auth/profile.server";
 import { loginRedirect, requireUser } from "~/lib/auth/require-user.server";
 import { userContext } from "~/lib/auth/user-context";
 import { IzakayaCard } from "~/components/izakaya-card";
+import { IzakayaListMore, useListMoreClick } from "~/components/izakaya-list-more";
 import { getMapsConfig } from "~/lib/env.server";
 import { listProfileFavorites } from "~/lib/favorites.server";
+import { listMoreState } from "~/lib/izakaya-list-more";
+import { izakayasMoreHref, parseShown, withoutShown } from "~/lib/izakaya-search";
 import { INITIAL_INLINE_NAME_STATE, inlineNameReducer } from "~/lib/profile-inline";
 import { readLimitedBody } from "~/lib/read-limited-body";
 import { serializeFlash } from "~/lib/flash.server";
@@ -126,6 +134,9 @@ export function shouldRevalidate({ actionResult, defaultShouldRevalidate }: Shou
   return defaultShouldRevalidate;
 }
 
+/** お気に入りのカードの id（`<article id>`。「次の10件を表示」の # と、押した後のフォーカスの先。一覧と同じ形） */
+const cardAnchorId = (id: number): string => `izakaya-${id}`;
+
 /** 修飾キーつき・主ボタンでないクリックは、ふつうのリンクとして動かす（新しいタブで開くなど） */
 function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -149,8 +160,24 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const fetcher = useFetcher<typeof action>();
   const [editing, setEditing] = useState(false);
   // 画面を移ったら（location.key が変わったら）、編集中の状態を戻す
-  const { key: locationKey } = useLocation();
+  const location = useLocation();
+  const locationKey = location.key;
   useEffect(() => setEditing(false), [locationKey]);
+
+  // お気に入りの段階表示（C-045）。出す件数は URL の shown。key は店の番号なので、足しても前のカードは作り直さない
+  const { favorites } = loaderData;
+  const shown = parseShown(new URLSearchParams(location.search));
+  const listMore = listMoreState(favorites.length, shown);
+  const visibleFavorites = useMemo(() => favorites.slice(0, listMore.visible), [favorites, listMore.visible]);
+  const showMore = useListMoreClick({
+    items: favorites,
+    visibleItems: visibleFavorites,
+    state: listMore,
+    conditionKey: location.pathname + withoutShown(location.search),
+    search: location.search,
+    shown,
+    anchorId: cardAnchorId,
+  });
 
   // その場の編集の誤りの理由（422 の reason）と、欄へフォーカスを移す合図。欄の下に出す（フォームの上・帯には出さない。F7 の research.md R-06）。
   // 送り始めたら前の理由を消し、422 でない結果でも消す。欄へ移るのは 422 の結果のときだけ（帯の知らせはフォーカスを動かさない。FR-009。
@@ -238,14 +265,29 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
         <h2 id={favoriteHeadingId} className="text-center text-xl">
           {t.profiles.show.favorite_izakaya}
         </h2>
-        {loaderData.favorites.length > 0 && (
+        {visibleFavorites.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* ハートは出さない（現行どおり）。key は店の番号（一覧と同じ） */}
-            {loaderData.favorites.map((shop) => (
-              <IzakayaCard key={shop.id} id={shop.id} name={shop.name} placeId={shop.placeId} tags={[]} maps={loaderData.maps} />
+            {visibleFavorites.map((shop) => (
+              <IzakayaCard
+                key={shop.id}
+                id={shop.id}
+                anchorId={cardAnchorId(shop.id)}
+                name={shop.name}
+                placeId={shop.placeId}
+                tags={[]}
+                maps={loaderData.maps}
+              />
             ))}
           </div>
         )}
+        {/* 件数の文と「次の10件を表示」（C-045。一覧の F8 と同じ部品）。10件以下・0件のときは部品が何も描かない */}
+        <IzakayaListMore
+          total={favorites.length}
+          state={listMore}
+          href={listMore.showButton ? izakayasMoreHref(location.pathname, location.search, listMore.next, cardAnchorId(favorites[listMore.visible]!.id)) : ""}
+          onClick={showMore}
+        />
       </section>
       {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。サイトの情報へのリンクのすぐ上。出さないときは何も描かない */}
       <InstallGuideCard className="max-w-md" />

@@ -6,7 +6,7 @@
 //   一覧に固有の値（loader の形・条件）には依存しない
 // 一覧の中の移動で写真の要素を作り直さないよう、呼ぶ側でカードの key を店の番号にする。
 // - 任意の anchorId（F8。specs/008-izakaya-list-more の data-model.md の 4）: 一覧のカードだけが渡す。`<article id>` にし、「次の10件を表示」の # と
-//   押した後のフォーカスの先に使う。貼り付くヘッダー（site-header.tsx の sticky）に隠れないよう scroll-margin-top を付ける。マイページのカードは渡さない
+//   押した後のフォーカスの先に使う。貼り付くヘッダー（site-header.tsx の sticky）に隠れないよう scroll-margin-top を付ける。マイページのお気に入りのカードも、段階表示（C-045）のために同じ形で渡す
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 3〜5・7、FR-011・FR-013、tasks.md T024）: 上から店名（見出しの書体。h2 は base の層）、
 //   写真の部品、タグ、差し込み口（ハートと追加）。カードは --card の地・--border の線・角 20px・中の余白 16px で、枠の光と影は付けない。
 //   写真の部品の枠は幅 180〜300px（Compact の推奨の幅）で、カードがそれより広いときは真ん中に置く（入れ物の div で決める。部品の上には何も重ねない）
@@ -38,7 +38,7 @@ export type IzakayaCardProps = {
   maps: { browserKey: string } | null;
   /** 差し込み口（ハート・旅程表のプルダウン）。無ければ何も出さない。関数なら、カードの見出しの id を渡して呼ぶ */
   action?: ReactNode | ((headingId: string) => ReactNode);
-  /** `<article>` の id（一覧のカードだけ。`izakaya-<番号>`）。付けたときは scroll-margin-top も付ける */
+  /** `<article>` の id（一覧とマイページのお気に入りのカード。`izakaya-<番号>`）。付けたときは scroll-margin-top も付ける */
   anchorId?: string;
 };
 
