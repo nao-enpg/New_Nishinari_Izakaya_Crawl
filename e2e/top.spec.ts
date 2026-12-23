@@ -26,7 +26,8 @@ const TEXTS: Record<Locale, TopTexts> = {
   ja: {
     siteName: "西成泥酔旅行",
     login: "Googleログイン",
-    description: "大阪西成で飲み歩きするあなたに最高の居酒屋情報を提供します",
+    // 「最高の居酒屋情報を提供します」の前で改行（C-044）。getByText は改行も空白1つにそろえて比べる
+    description: "大阪西成で飲み歩きするあなたに\n最高の居酒屋情報を提供します",
     izakaya: "呑みに行く",
     izakayaDescription: "行きたい居酒屋を検索できます",
     plan: "呑み計画を立てる",
@@ -240,6 +241,35 @@ test.describe("トップの写真（スマホの幅 390×844）", () => {
       expect(ratio, "ネオンの写真の要素が無い").not.toBeNull();
       expect(ratio!).toBeGreaterThanOrEqual(0.55);
       expect(ratio!).toBeLessThanOrEqual(0.75);
+    });
+  }
+});
+
+// トップの説明は、日本語は「最高の居酒屋情報を提供します」の前で改行して、ちょうど2行（C-044。2026-12-23 Nao）。
+// iPhone の幅（SE の 320 から Pro Max の 430）で、どちらの行もさらに折り返さないことを確かめる。英語は改行を入れない（上の expectTop で1文のまま出ることを確かめる）
+test.describe("トップの説明の行（スマホの幅）", () => {
+  for (const width of [320, 375, 390, 430]) {
+    test(`ja: 幅 ${width} で2行、2行目は「最高の居酒屋情報を提供します」`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, "/", { colorScheme: "dark" });
+      const description = page.getByRole("main").getByText(TEXTS.ja.description, { exact: true });
+      await expect(description).toBeVisible();
+      const lines = await description.evaluate((element) => {
+        // 文字ごとの位置から、行ごとの文字を集める（改行の文字は飛ばす）
+        const text = element.firstChild!;
+        const rows = new Map<number, string>();
+        for (let i = 0; i < (text.textContent ?? "").length; i++) {
+          const char = text.textContent![i]!;
+          if (char === "\n") continue;
+          const range = document.createRange();
+          range.setStart(text, i);
+          range.setEnd(text, i + 1);
+          const top = Math.round(range.getBoundingClientRect().top);
+          rows.set(top, (rows.get(top) ?? "") + char);
+        }
+        return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+      });
+      expect(lines).toEqual(["大阪西成で飲み歩きするあなたに", "最高の居酒屋情報を提供します"]);
     });
   }
 });

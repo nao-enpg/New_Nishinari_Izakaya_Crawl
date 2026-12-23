@@ -14,7 +14,8 @@ export const ja = {
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）
-      description: "大阪西成で飲み歩きするあなたに最高の居酒屋情報を提供します",
+      // 「最高の居酒屋情報を提供します」の前で行を分ける（\n。トップの <p> が white-space: pre-line で改行にする。C-044。2026-12-23 Nao）
+      description: "大阪西成で飲み歩きするあなたに\n最高の居酒屋情報を提供します",
       izakaya: "呑みに行く", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
       izakaya_description: "行きたい居酒屋を検索できます",
       plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
