@@ -384,7 +384,9 @@ test.describe("クチコミを書く（US4）", () => {
       await markPhotoWidget(page);
 
       const sheet = await openWriteSheet(page, locale);
-      await expect(bodyOf(page, locale)).toBeFocused();
+      // 開いたときはシートそのものにフォーカスし、本文の欄にはフォーカスしない（iPhone でキーボードが勝手に開かないように。2026-12-23 Nao）
+      await expect(sheet).toBeFocused();
+      await expect(bodyOf(page, locale)).not.toBeFocused();
       await expect(anonymousRadioOf(page, locale)).toBeChecked();
       const first = marker(testInfo, `匿名-${locale}`);
       await bodyOf(page, locale).fill(first);

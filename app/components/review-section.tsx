@@ -137,13 +137,15 @@ function WriteAction({ izakayaId, viewerName, writer }: { izakayaId: number; vie
         </Button>
       </SheetTrigger>
       <SheetContent
-        className="h-auto max-h-[75svh]"
+        // シートそのものにフォーカスを置くので、シート全体にフォーカスの輪を描かない（押せる部品ではない。中の欄やボタンには輪が出る）
+        className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none"
         closeLabel={t.izakayas.show.sheet_close}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
-          // 開いたときは本文の欄へ（Radix の既定〈最初の押せる要素〉は使わない）
+          // 開いたときはシートそのもの（題を読み上げる）へ。本文の欄にはフォーカスしない: iPhone ではキーボードが開いて表示が崩れるので、
+          // 入力は本人が欄を押してから（2026-12-23 Nao。staging の iPhone で確かめた件）。Radix の既定（最初の押せる要素＝閉じるボタン）も使わない
           event.preventDefault();
-          writer.bodyRef.current?.focus();
+          (event.currentTarget as HTMLElement | null)?.focus();
         }}
         onCloseAutoFocus={() => {
           // 既定のまま（「書く」へ戻す）。閉じ終えたので、成功の知らせがあれば帯に出す（A1）
