@@ -21,18 +21,21 @@
 //   root の loader のフラッシュ（izakaya_plans_plan_required）の id を枠に渡し、欄の下に理由を出す
 // - F23 の Phase 2（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、contracts/http.md の 3、tasks.md T010）:
 //   loader は見ている人の番号（userContext。要求の値から取らない。ログインしていなければ 0）を getIzakayaDetail に渡し、reviews（件数・新しい 50 件・
-//   capped）と viewer（ログイン中だけ { name }。本人の今の名前。request_id は持たない〈S-01 の B〉）を足す。画面の並びはまだ変えない（US1）
+//   capped）と viewer（ログイン中だけ { name }。本人の今の名前。request_id は持たない〈S-01 の B〉）を足す
+// - F23 の US1・US2（contracts/screens.md の 1・2・3・7、research.md R-01・R-02・R-09、tasks.md T017・T023）: 並びは、店名（h1）とタグ → 丸いボタンの列（DetailActions。
+//   ログイン中は「旅程表追加」「経路検索」「YouTube検索」「クチコミ X」、ログインしていないときは後ろの3つ） → 写真の部品 → 紹介文（あれば） → クチコミの節（ReviewSection）。
+//   「行き方を調べる」「YouTubeで検索」の行（ExternalRow）と、F15 の「旅程表に追加」の枠（DetailAddToPlan）はやめた。旅程表への追加は「旅程表追加」のシートから
+//   （JavaScript が無いときは押せない。S-01 の B。差分台帳 C-043）。詳細が root の loader のフラッシュ（izakaya_plans_plan_required）を読んで欄の下に出す道もやめた
+//   （旅程表に足す口〈/izakaya_plans〉は変えない）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
-import type { loader as rootLoader } from "~/root";
-// MapPin は「Googleマップで見る」の行（#64 でコメントにした）で使っていた。戻すときに import も戻す
-import { ExternalLink, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
-import { useRouteLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import type { ShouldRevalidateFunctionArgs } from "react-router";
 
-import { DetailAddToPlan } from "~/components/add-to-plan-form";
+import { DetailActions } from "~/components/detail-actions";
 import { PlacePhoto } from "~/components/place-photo";
-import { useLocale, useT } from "~/i18n";
+import { ReviewSection } from "~/components/review-section";
+import { useLocale } from "~/i18n";
 import { userContext } from "~/lib/auth/user-context";
 import { getMapsConfig } from "~/lib/env.server";
 import { izakayaLinks } from "~/lib/izakaya-links";
@@ -83,12 +86,8 @@ export function shouldRevalidate({ formMethod, formAction, defaultShouldRevalida
 }
 
 export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
-  const t = useT();
   const locale = useLocale();
-  const { shop, links, maps, isLoggedIn, plans } = loaderData;
-  // JavaScript が無いときに旅程表を選ばずに送って戻った: 理由は旅程表を選ぶ欄の下に出す（F7 の S-02 の A。ヘッダーの下には出さない）
-  const rootFlash = useRouteLoaderData<typeof rootLoader>("root")?.flash ?? null;
-  const planRequiredFlashId = rootFlash?.key === "izakaya_plans_plan_required" ? rootFlash.id : null;
+  const { shop, links, maps, isLoggedIn, plans, reviews } = loaderData;
   // 店名・タグ名・紹介文は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
 
@@ -108,6 +107,8 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           </ul>
         )}
       </div>
+      {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
+      <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />
       {/* --card の地の枠。部品の枠（PlacePhoto の中の div）の幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
       <div className="rounded-[20px] border bg-card p-3">
         <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
@@ -120,54 +121,12 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           {shop.description}
         </p>
       )}
-      {/* 旅程表に追加（F15。ログイン中だけ。ログインしていないときは何も出さない〈S-02 の B〉） */}
-      {isLoggedIn && <DetailAddToPlan izakayaId={shop.id} plans={plans} planRequiredFlashId={planRequiredFlashId} />}
-      <div className="flex flex-col gap-2">
-        {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（戻すときは MapPin の import も戻す）
-        <ExternalRow href={links.googleMap} icon={MapPin}>
-          {t.izakayas.show.google_map}
-        </ExternalRow>
+      {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（loader の links.googleMap と辞書の google_map は残す）。
+          F23 で「行き方を調べる」「YouTubeで検索」の行（ExternalRow）は丸いボタンの列にした。戻すときは、丸いボタンの列（DetailActions）に、
+          MapPin のアイコンで次の行を足す（t は useT()）
+        <ExternalAction href={links.googleMap} icon={MapPin} label={t.izakayas.show.google_map} />
         */}
-        <ExternalRow href={links.directions} icon={Navigation}>
-          {t.izakayas.show.direction_search}
-        </ExternalRow>
-        <ExternalRow href={links.youtube} icon={SquarePlay}>
-          {t.izakayas.show.youtube_search}
-        </ExternalRow>
-      </div>
+      <ReviewSection reviews={reviews} />
     </main>
-  );
-}
-
-/** アイコンの線の太さ（docs/design.md の 5） */
-const ICON_STROKE_WIDTH = 1.75;
-
-/**
- * 新しいタブで開くリンクの行（opener を渡さない）。左にアイコン、右に外へ出る印。どちらも飾りで読み上げない（名前は文字だけ）。
- * リンクの中身は文字だけにし（読み上げの名前と、サーバーの描画の形は今のまま）、アイコンはリンクの上に重ねて置く（押してもリンクに届く）。
- * 行は --card の地と --border の線、角 12px、押せる高さ 48px（44px 以上）。フォーカスの輪は base の層の2色の輪で、行の全体を囲む
- */
-function ExternalRow({ href, icon: Icon, children }: { href: string; icon: LucideIcon; children: string }) {
-  return (
-    <div className="relative">
-      <Icon
-        aria-hidden="true"
-        strokeWidth={ICON_STROKE_WIDTH}
-        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-primary"
-      />
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-h-12 items-center rounded-lg border bg-card py-2 pr-11 pl-12 break-words text-card-foreground hover:bg-accent"
-      >
-        {children}
-      </a>
-      <ExternalLink
-        aria-hidden="true"
-        strokeWidth={ICON_STROKE_WIDTH}
-        className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-    </div>
   );
 }

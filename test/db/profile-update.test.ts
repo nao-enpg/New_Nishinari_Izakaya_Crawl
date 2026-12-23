@@ -11,7 +11,7 @@ import { toDbDateTime } from "../../app/lib/db-datetime";
 import { flashContext } from "../../app/lib/flash-context";
 import { serializeFlash } from "../../app/lib/flash.server";
 import { action, loader } from "../../app/routes/profile";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
 
 const ORIGIN = "https://example.com";
@@ -30,11 +30,11 @@ async function users(): Promise<UserRow[]> {
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 function contextWith(user: SessionUser | null): RouterContextProvider {

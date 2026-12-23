@@ -133,11 +133,17 @@ export const ja = {
     },
     show: {
       google_map: "Google Mapで見る",
-      direction_search: "行き方を調べる",
-      youtube_search: "YouTubeで検索",
-      // 旅程表に追加の枠（F15。specs/015-detail-add-to-plan の research.md R-06。関門2で Nao が承認する案）
+      // 旅程表に追加の枠（F15。specs/015-detail-add-to-plan の research.md R-06。関門2で Nao が承認する案）。F23 から旅程表追加のシートの見出しと案内
       add_to_plan: "旅程表に追加",
       no_plans: "旅程表を作ると、この店を旅程表に追加できます。",
+      // 丸いボタンの列（F23。specs/023-izakaya-reviews の research.md の「文言の案」。関門1で Nao が承認）。`{n}` は fillMessage で埋める
+      actions: "この店の操作",
+      action_add_to_plan: "旅程表追加",
+      action_directions: "経路検索",
+      action_youtube: "YouTube検索",
+      action_reviews: "クチコミ {n}",
+      opens_new_tab: "（新しいタブで開きます）",
+      sheet_close: "閉じる",
     },
     photo_alt: "居酒屋の写真",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
@@ -353,6 +359,11 @@ export const ja = {
     },
   },
   // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
+  // クチコミ（F23。specs/023-izakaya-reviews の research.md の「文言の案」。関門1で Nao が承認）。`{n}` は fillMessage で埋める。キーは使う Phase で足す
+  izakaya_reviews: {
+    heading: "クチコミ",
+    count: "{n}件",
+  },
   pwa_install: {
     // カード（トップの入口のカードの下と、マイページの一番下）。region の名前とボタンの名前は同じ
     label: "ホーム画面に追加",

@@ -13,7 +13,7 @@ import { expect, vi } from "vitest";
 import { userContext, type SessionUser } from "../../app/lib/auth/user-context";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import type { Random } from "../../app/lib/oji/random";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 export const ORIGIN = "https://nishinari.example";
 export const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
@@ -40,7 +40,7 @@ export const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
 export const USER_2: SessionUser = { id: 2, name: "合成ユーザー2" };
 
 export const OJI_TABLES = ["oji_recommendations", "oji_consultation_turns", "oji_consultations"];
-const TABLES = [...OJI_TABLES, "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"];
+const TABLES = [...OJI_TABLES, "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"];
 
 const mutableEnv = env as unknown as Record<string, string | undefined>;
 const originalKey = mutableEnv.GEMINI_API_KEY;
@@ -55,7 +55,7 @@ export function newRequestId(): string {
 /** 毎回のテストの前: D1 を合成データで作り直し、目印のユーザーを足し、キーを偽の値にし、時計を固定する */
 export async function resetOjiRouteTest(): Promise<void> {
   await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
   await env.DB.prepare(`INSERT INTO users (id, name, google_sub, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)`)
     .bind(MARKED_USER_ID, MARKED_USER_NAME, MARKED_GOOGLE_SUB, toDbDateTime(SEED_TIME))
     .run();

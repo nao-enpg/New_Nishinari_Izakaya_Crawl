@@ -210,6 +210,8 @@ const PAIRS: Pair[] = [
   { label: "副のボタンの文字（ボタンの地の上）", text: "foreground", ground: on("button-surface"), minimum: 4.5 },
   { label: "削除のボタンの文字（ボタンの地の上）", text: "destructive", ground: on("button-surface"), minimum: 4.5 },
   { label: "押したハート（ボタンの地の上）", text: "accent-neon", ground: on("button-surface"), minimum: 4.5 },
+  // 詳細の丸いボタンの列の丸の中のアイコン（F23。specs/023-izakaya-reviews の contracts/screens.md の 2、tasks.md T012a。X2）。部品の見分けなので 3:1
+  { label: "丸いボタンのアイコン（ボタンの地の上）", text: "primary", ground: on("button-surface"), minimum: 3 },
   // 言語の切り替えの今の言語の側（F22。R-02）
   { label: "今の言語（タグの地の上）", text: "primary-strong", ground: on("secondary"), minimum: 4.5 },
   // 操作の部品の枠とフォーカスの輪（3:1）

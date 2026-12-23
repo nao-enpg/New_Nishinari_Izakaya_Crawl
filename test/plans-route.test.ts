@@ -15,7 +15,7 @@ import * as planEditRoute from "../app/routes/plan-edit";
 import * as planNewRoute from "../app/routes/plan-new";
 import * as planRoute from "../app/routes/plan";
 import * as plansRoute from "../app/routes/plans";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 
 const ORIGIN = "https://example.com";
@@ -42,11 +42,11 @@ function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string })
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 afterEach(() => {

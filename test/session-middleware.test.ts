@@ -20,7 +20,7 @@ import { toDbDateTime } from "../app/lib/db-datetime";
 import { flashContext } from "../app/lib/flash-context";
 import { createFlashMiddleware } from "../app/lib/flash-middleware.server";
 import { clearFlashCookie, serializeFlash } from "../app/lib/flash.server";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 const DAY = 86_400_000;
@@ -61,11 +61,11 @@ function nextWith(init: { setCookies?: string[]; headers?: Record<string, string
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 describe("セッションの middleware", () => {

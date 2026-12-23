@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { loader, shouldRevalidate } from "../app/routes/izakayas";
 import { seededShuffle } from "../app/lib/seeded-shuffle";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 
 const ORIGIN = "https://example.com";
 const USER_1: SessionUser = { id: 1, name: "合成ユーザー1" };
@@ -31,12 +31,12 @@ function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string })
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
   // loader は今の時刻で座標の有効を決める。座標の取得日時は、入れた時刻から決まるので、今の時刻で入れる
-  await env.DB.batch(buildSeedStatements(new Date()).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(new Date()), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 afterEach(() => {

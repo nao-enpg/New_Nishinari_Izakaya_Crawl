@@ -27,7 +27,7 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 > - マイグレーションは `migrations/0005_izakaya_reviews.sql` の1つだけ（足すだけ）。生成した SQL に `DROP` があったら止めて報告する（CLAUDE.md の「作業の分担」）。
 > - D1 に書く処理は1つの文か `env.DB.batch`。要求の中で Prisma の client を使わない（`env.DB` の文）。持ち主の確かめは書く文の条件の中。連鎖削除を使わない（憲法 II）。書く文は1つ（`batch()` の2・3つ目は読むだけ）、消す文も1つの `DELETE`（S-03 の D）なので、「`batch()` の途中の失敗で巻き戻る」テストの対象は無い（data-model.md の 3.2・3.3）。2つ目の書く文を足すことになったら、止めて報告する。
 > - 画面と応答のデータに、書いた人のユーザーの番号・Google の ID・セッションの値・作った時刻・他人のクチコミの番号・匿名の人の名前を入れない（FR-009。research.md R-06）。ログ（`console` の行）にクチコミの本文・表示名・番号・`request_id` を出さない（FR-019）。
-> - FR-009 の確かめ方（research.md R-06 の「確かめ方」。T1）: 経路と loader のテストでは、値の欄の名前の一覧を `toStrictEqual` で固定する（他人として見たとき・匿名・本人・ログインしていないとき）。結合テストと E2E では、合成データの一意の値（クチコミを書く合成のユーザーの番号 900001〜、合成のクチコミの番号 700001〜、Google の ID の印 `zz-review-author-sub-`、匿名だけを書く人の名前の印 `zz-review-author-anon-`）が、HTML・`.data`・口の応答に無いことを探す（番号は前後に数字が続かない形で探す）。他人として見た `.data` には、`"mine"` の文字と、書いた人が送った `request_id` も無いことを確かめる。
+> - FR-009 の確かめ方（research.md R-06 の「確かめ方」。T1）: 経路と loader のテストでは、値の欄の名前の一覧を `toStrictEqual` で固定する（他人として見たとき・匿名・本人・ログインしていないとき）。経路と loader と D1 の結合テストでは、テストの中で一意の値の人（番号 990001〜、Google の ID の印 `zz-review-author-sub-`、匿名だけを書く人の名前の印 `zz-review-author-anon-`）を作り、それが値と応答に無いことを探す（番号は前後に数字が続かない形で探す）。E2E では、合成データの値（合成のクチコミの番号 700001〜、Google の ID の印 `synthetic-user-`、匿名だけを書く合成ユーザー3 の名前「合成ユーザー3」）が、HTML・`.data`・口の応答に無いことを探す。合成のクチコミを書く人は合成データにすでにいるユーザー（1〜3）で、高い番号のユーザーを足さない（ユーザーの番号は `AUTOINCREMENT` なので、足すと後でログインで作られる人の番号が変わる。`test/db/login.test.ts`）。ユーザーの番号は小さく、ほかの値に紛れるので E2E では探さず、欄の一覧の `toStrictEqual` が担う（2026-12-23 に T006・T011 で決めた）。他人として見た `.data` には、`"mine"` の文字と、書いた人が送った `request_id` も無いことを確かめる。
 > - push の前に、次を流す（CLAUDE.md）。
 >   - `pnpm exec prisma generate`
 >   - `node scripts/check-migrations.ts`
@@ -120,11 +120,11 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 - [X] T005 [P] 詳細の loader の値のテスト `test/izakaya-route.test.ts` に足す。読む: data-model.md の 4、research.md の R-06、contracts/http.md の 3。触る: `test/izakaya-route.test.ts`。
   - ログイン中は `viewer: { name }`（本人の今の名前。`requestId` は持たない。S-01 の B）、ログインしていないときは `viewer: null`。
   - 欄の一覧の固定（T1。research.md R-06 の確かめ方）: loader の値の `reviews`・`items` の各1件・`author`・`viewer` の欄の名前の一覧を `toStrictEqual` で確かめ、余分な欄が無い。他人として見たとき（どの1件にも `mine` が無い）・匿名のクチコミ（`author` は `anonymous` だけ）・本人として見たとき（本人の1件だけ `mine`）・ログインしていないとき（`viewer` が null で、どの1件にも `mine` が無い）のそれぞれ。
-  - loader の値を `JSON.stringify` した文字に、テストで作ったクチコミを書く人の番号・Google の ID・匿名で書いた人の名前・他人のクチコミの番号が無い（FR-009。他人として見たとき・ログインしていないとき・本人として見たとき）。番号は前後に数字が続かない形で探し、Google の ID と名前は合成データと同じ一意の印（`zz-review-author-sub-`・`zz-review-author-anon-`）を付けた値で作る。他人として見たときは `"mine"` の文字も無い。
+  - loader の値を `JSON.stringify` した文字に、テストで作ったクチコミを書く人の番号・Google の ID・匿名で書いた人の名前・他人のクチコミの番号が無い（FR-009。他人として見たとき・ログインしていないとき・本人として見たとき）。番号は前後に数字が続かない形で探し、Google の ID と名前は一意の印（`zz-review-author-sub-`・`zz-review-author-anon-`）を付けた値で、テストの中で番号 990001〜 の人として作る。他人として見たときは `"mine"` の文字も無い。
   - D1 の往復は今のまま（店の `batch()` の1回と、ログイン中だけ旅程表の1文）。
-- [ ] T006 [P] 合成データのテスト `scripts/seed/test/synthetic.test.ts` と `test/db/seed.test.ts` に足す。読む: research.md の R-14 の「合成データ」、data-model.md の 1。触る: `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`。
+- [X] T006 [P] 合成データのテスト `scripts/seed/test/synthetic.test.ts` と `test/db/seed.test.ts` に足す。読む: research.md の R-14 の「合成データ」、data-model.md の 1。触る: `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`。
   - 合成のクチコミに、名前で出したもの・匿名のもの・旧ユーザー（`synthetic-user-0001`）のもの（名前と匿名。E2E の「自分」の印を読むだけで確かめる用）・本文に改行と HTML のような文字がある。51 件以上ある店（S-02 の A の確かめ。`REVIEW_SHOP_MANY`）と、クチコミの無い店（「E2E の決まり」のテーブルの `REVIEW_SHOP_EMPTY` と `REVIEW_SHOP_W1`〜`REVIEW_SHOP_W9` の 10 店。どれも載せている店）がある。名前と本文は合成の値で、`example.invalid` 以外のメールや実在の店名の形が無い。
-  - 一意の値（T1。research.md R-06 の確かめ方）: クチコミを書く合成のユーザー（旧ユーザーを除く）の番号は 900001 から、合成のクチコミの番号は 700001 から（ほかの合成データの番号と重ならない）。その人たちの Google の ID は `zz-review-author-sub-` で始まり、匿名だけを書く人の名前は `zz-review-author-anon-` で始まる（匿名を書く人は名前で出すクチコミを書かない）。名前で出すクチコミを書く人の名前は、その印を持たない。
+  - 一意の値（T1。research.md R-06 の確かめ方）: 合成のクチコミの番号は 700001 から（ほかの合成データの番号と重ならない）。書く人は合成データにすでにいるユーザーだけ（合成ユーザー1〈旧ユーザー〉は名前と匿名、合成ユーザー2 は名前で出すだけ、合成ユーザー3 は匿名だけ。高い番号のユーザーを足さない）。匿名だけを書く人の名前は、どのクチコミの値にも無い。合成データを入れてもユーザーの行と番号の記録は変わらない。
   - 合成データを2回入れても同じ結果（クチコミの行の数・番号が変わらない。upsert）。`test/db/seed.test.ts` の `DATA_TABLES` に `izakaya_reviews` を足す。
 
 ### 実装
@@ -140,7 +140,7 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 - [X] T010 詳細の読み取りと loader。読む: data-model.md の 3.1・4、research.md の R-03・R-06、contracts/http.md の 3。触る: `app/lib/izakaya-list.server.ts`・`app/routes/izakaya.tsx`。
   - `getIzakayaDetail` の `batch()` に T009 の2文を足し、見ている人の番号を引数で受ける（loader は `userContext` から取る。要求の値から取らない）。loader の値に `reviews` と `viewer`（ログイン中だけ。`{ name }`。S-01 の B）を足す。画面の並びはまだ変えない（US1）。
   - T004・T005 が通る。今の `test/db/izakaya-detail.test.ts`・`test/izakaya-route.test.ts` の F15 の確かめも変えずに通る。
-- [ ] T011 [P] 合成のクチコミ。読む: research.md の R-14 の「合成データ」、data-model.md の 1。触る: `scripts/seed/synthetic.ts`・`scripts/seed/seed-sql.ts`（取り込みの `scripts/migrate/lib/import-sql.ts` には触らず、`seed-sql.ts` の中で番号をキーにした upsert の文を足す）。`day_jst` と日時は決まった過去の値（今日の上限に数えられない）。消したクチコミは行ごと無いので、合成データには入れない（S-03 の D）。クチコミを書く合成のユーザー（900001〜）・合成のクチコミ（700001〜）・Google の ID と名前の印は T006 のとおり。「E2E の決まり」のテーブルの店（`REVIEW_SHOP_*`）の番号を今の合成の店から決め、`e2e/helpers/reviews.ts`（新しい。番号の定数だけ）に写す（足りなければ止めて報告する）。ユーザーの番号を 900001 からにすると、後でログインして作られるユーザーの番号もその後になる（`AUTOINCREMENT`）。今の単体テストと E2E がユーザーの番号の値に頼っていないことを確かめ、頼っていれば止めて報告する。T006 が通る（T007 の後）。触る: 上に加えて `e2e/helpers/reviews.ts`。
+- [X] T011 [P] 合成のクチコミ。読む: research.md の R-14 の「合成データ」、data-model.md の 1。触る: `scripts/seed/synthetic.ts`・`scripts/seed/seed-sql.ts`（取り込みの `scripts/migrate/lib/import-sql.ts` には触らず、`seed-sql.ts` の中で番号をキーにした upsert の文を足す）。`day_jst` と日時は決まった過去の値（今日の上限に数えられない）。消したクチコミは行ごと無いので、合成データには入れない（S-03 の D）。合成のクチコミ（700001〜）と書く人（合成データにすでにいるユーザー）は T006 のとおり。「E2E の決まり」のテーブルの店（`REVIEW_SHOP_*`）の番号を今の合成の店から決め、`e2e/helpers/reviews.ts`（新しい。番号の定数だけ）に写す（足りなければ止めて報告する）。高い番号のユーザーは足さない（後でログインして作られるユーザーの番号が変わり、`test/db/login.test.ts` が落ちるため）。合成のクチコミの upsert の文は `buildSeedStatements` に入れず、`syntheticReviewStatements()`（`scripts/seed/seed-sql.ts`）にして、`pnpm db:seed`・`db:reset`（`scripts/seed/lib/run.ts`）と workerd のテストの種入れ（0001・0002 だけを当てる `test/db/migrations.test.ts` を除く）で後ろに足す。`pnpm db:seed` の件数の1行にクチコミの件数を出す。T006 が通る（T007 の後）。触る: 上に加えて `e2e/helpers/reviews.ts`。
 
 **Checkpoint**: 決まり・文・詳細の loader の値が、単体と D1 の結合テストで通る（画面はまだ今のまま）。
 
@@ -154,15 +154,15 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T012 [P] [US1] 丸いボタンの列のサーバーの描画のテスト `test/detail-actions.test.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・「文言の案」。触る: `test/detail-actions.test.tsx`。
+- [X] T012 [P] [US1] 丸いボタンの列のサーバーの描画のテスト `test/detail-actions.test.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・「文言の案」。触る: `test/detail-actions.test.tsx`。
   - `role="group"` と名前「この店の操作」／"Actions for this izakaya"。ログイン中は「旅程表追加」「経路検索」「YouTube検索」「クチコミ X」の順、ログインしていないときは後ろの3つ（ja と en）。
   - 「経路検索」「YouTube検索」は `izakayaLinks()` の `directions`・`youtube` への `<a target="_blank" rel="noopener noreferrer">` で、名前の後ろに見えない文字「（新しいタブで開きます）」。「クチコミ X」は `href="#reviews"` で X は `reviews.total`（0 も出す）。
   - 「旅程表追加」は、サーバーの描画では `<button type="button" disabled>`（JavaScript が無いと押せない。S-01 の B）。`#detail-add-to-plan` へのリンクは無い。アイコンは `aria-hidden`。
-- [ ] T013 [P] [US1] 詳細の画面のサーバーの描画のテスト `test/izakaya-page.test.tsx` を直す。読む: contracts/screens.md の 1・4・7、spec の FR-001。触る: `test/izakaya-page.test.tsx`。
+- [X] T013 [P] [US1] 詳細の画面のサーバーの描画のテスト `test/izakaya-page.test.tsx` を直す。読む: contracts/screens.md の 1・4・7、spec の FR-001。触る: `test/izakaya-page.test.tsx`。
   - 並び: h1 → タグ → 丸いボタンの列 → 写真の部品 → 紹介文 → クチコミの節（見出し `h2#reviews`・`tabIndex=-1`・件数）。紹介文が無い店でも並びが崩れない。
   - 「行き方を調べる」「YouTubeで検索」の行が無い。F15 の「旅程表に追加」の枠（ログイン中）はクチコミの節より後ろにある（この Phase の間だけ。US2 の T019・T023 で詳細から外す。S-01 の B）。
-- [ ] T012a [P] [US1] 丸の中のアイコンの色のコントラストのテスト `test/node/contrast.test.ts` に足す（X2）。読む: contracts/screens.md の 2、`docs/design.md` の 1・10。触る: `test/node/contrast.test.ts`。アイコンの色 `--primary` が丸の地 `--button-surface` の上で 3:1 以上（部品の見分け。今の組で確かめてあれば、その組を指すだけにして足さない）。
-- [ ] T014 [US1] E2E `e2e/detail-actions.spec.ts`（新しい）の US1 の場面 1〜5。読む: spec の US1、contracts/screens.md の 2・9、research.md の R-09・R-14。触る: `e2e/detail-actions.spec.ts`。
+- [X] T012a [P] [US1] 丸の中のアイコンの色のコントラストのテスト `test/node/contrast.test.ts` に足す（X2）。読む: contracts/screens.md の 2、`docs/design.md` の 1・10。触る: `test/node/contrast.test.ts`。アイコンの色 `--primary` が丸の地 `--button-surface` の上で 3:1 以上（部品の見分け。今の組で確かめてあれば、その組を指すだけにして足さない）。
+- [X] T014 [US1] E2E `e2e/detail-actions.spec.ts`（新しい）の US1 の場面 1〜5。読む: spec の US1、contracts/screens.md の 2・9、research.md の R-09・R-14。触る: `e2e/detail-actions.spec.ts`。
   - ログインしていない・している（`uniqueGoogleSub`）で、ボタンの数・名前・順、2つの行が見えない（場面 1・2）。「旅程表に追加」の枠が無いことは、ログインしていないときはここで、ログイン中は枠を外す US2 の T020 で確かめる（US1 の間は節の後ろに残る。T017）。2つのリンクの `href`・`target`・`rel`（新しいタブは開かずに属性で確かめる。場面 3）。
   - 「クチコミ X」を押すと節の見出しにフォーカスが移り、URL に `#` が付かず、「戻る」1回で前の画面へ（場面 4。R-09）。
   - 390px で4つが1列（各ボタンの上端が同じ）、名前が折り返さない（1行の高さ）、押せる大きさ 44px 以上（場面 5）。拡大 200%（CSS の幅 195px）ではみ出さない。日本語と英語。390×844 で、店名と丸いボタンの列がスクロールせずに見える（SC-001）。丸いボタンの列が写真の部品の箱と重ならない。
@@ -170,13 +170,13 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] 辞書に US1 の文言を足し、使わなくなる文言を外す。読む: research.md の「文言の案」（丸いボタンの列の行・新しいタブ・節の見出しと件数）と「やめる文言」。触る: `app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T015 [US1] 辞書に US1 の文言を足し、使わなくなる文言を外す。読む: research.md の「文言の案」（丸いボタンの列の行・新しいタブ・節の見出しと件数）と「やめる文言」。触る: `app/i18n/ja.ts`・`app/i18n/en.ts`。
   - 足す: `izakayas.show.actions`・`action_add_to_plan`・`action_directions`・`action_youtube`・`action_reviews`・`opens_new_tab`、`izakaya_reviews.heading`・`izakaya_reviews.count`。外す: `izakayas.show.direction_search`・`youtube_search`（`izakayas.show.add_to_plan`・`no_plans`・`google_map` は残す）。`test/i18n.test.ts` が通る。
-- [ ] T016 [US1] 丸いボタンの列 `app/components/detail-actions.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・R-09。触る: `app/components/detail-actions.tsx`。
+- [X] T016 [US1] 丸いボタンの列 `app/components/detail-actions.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・R-09。触る: `app/components/detail-actions.tsx`。
   - 等しい幅の格子（ログイン中4列・ほか3列、間 8px）。1つのボタンは丸いアイコン（直径 52px・`--button-surface`・lucide の `ListPlus`／`Navigation`／`SquarePlay`／`MessageSquareText` 24px 線 1.75・`--primary`）と下の名前（13px・1行・中央）。押せる所は縦長の全体（高さ 76px 以上）、フォーカスの輪は角 16px、指したときは副のボタンと同じ色の足し方、光なし、`overflow-wrap: anywhere`。
   - 「旅程表追加」はログイン中だけ。サーバーの描画と動き出す前は `<button type="button" disabled>`（`disabled:opacity-50`）、動き出したら（`useHydrated`）押せる `<button type="button" aria-haspopup="dialog">`（押したときのシートは US2。ここでは押しても何もしない形でよい。US2 の T022 で `SheetTrigger asChild` で包む。S-01 の B）。アイコンの色の組は T012a で確かめたもの。
   - 「クチコミ X」は動き出した後、既定の動きを止め、`#reviews` の見出しを `scrollIntoView`（動きを減らす設定ではすぐ）してから `focus({ preventScroll: true })`（R-09）。T012 が通る。
-- [ ] T017 [US1] 詳細の並びを変える。読む: contracts/screens.md の 1・4、research.md の R-01、plan の Project Structure。触る: `app/routes/izakaya.tsx`・`app/components/review-section.tsx`（新しい。この Phase では見出しと件数だけ。一覧は US3）。
+- [X] T017 [US1] 詳細の並びを変える。読む: contracts/screens.md の 1・4、research.md の R-01、plan の Project Structure。触る: `app/routes/izakaya.tsx`・`app/components/review-section.tsx`（新しい。この Phase では見出しと件数だけ。一覧は US3）。
   - `ExternalRow` と2つの行を消す（「Googleマップで見る」の行のコメント〈#64〉は詳細の画面のコメントとして残す）。h1・タグの下に `DetailActions`、写真の部品と紹介文は今のまま、その下にクチコミの節（`<section aria-labelledby="reviews">`、`h2#reviews`・`tabIndex={-1}`・`scroll-margin-top`、件数 `--muted-foreground`）。節の上は 32px。
   - F15 の `DetailAddToPlan` の枠は、クチコミの節の後ろへ移す（この Phase では今のまま見えて、旅程表に足せる。US2 の T023 で詳細から外す。S-01 の B）。T013 が通り、T014 を手元で流す。
 
@@ -192,12 +192,12 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T018 [P] [US2] 旅程表追加のシートの中身のテスト `test/add-to-plan-form.test.tsx` に足す。読む: contracts/screens.md の 3、research.md の R-02・S-04。触る: `test/add-to-plan-form.test.tsx`。
+- [X] T018 [P] [US2] 旅程表追加のシートの中身のテスト `test/add-to-plan-form.test.tsx` に足す。読む: contracts/screens.md の 3、research.md の R-02・S-04。触る: `test/add-to-plan-form.test.tsx`。
   - シートの中身の部品（Radix はサーバーの描画で中身を出さないので、中身を export した部品で確かめる）: 旅程表を選ぶ欄（隠した名前「旅程表を選択」、1つなら選んだ状態）、「追加」、旅程表が無い人の案内と `/plans/new` へのリンク。
   - 結果の出し方の新しい型（S-04 の A）: シートが開いているときは、成功の値は帯（シートを閉じる合図を返し、帯は閉じ終えた合図の後に出す。A1）、失敗の値（通信・サーバー・ログイン切れ・追加に失敗）は `InlineActionNotice` に出す。シートが閉じているとき（送っている途中で閉じた）は、成功も失敗も帯（U2）。送信の状態（`useFetcher`・選んだ旅程表）を中身の部品の外から渡せる（中身の部品は状態を持たない。U2）。今の `bar`・`inline`（おぢのシート）の動きは変えずに通る。
-- [ ] T019 [P] [US2] F15 の枠が無いことのテスト `test/izakaya-page.test.tsx` を直す（S-01 の B。T013 の「枠はクチコミの節より後ろ」を置き換える）。読む: contracts/screens.md の 1・7。触る: `test/izakaya-page.test.tsx`。
+- [X] T019 [P] [US2] F15 の枠が無いことのテスト `test/izakaya-page.test.tsx` を直す（S-01 の B。T013 の「枠はクチコミの節より後ろ」を置き換える）。読む: contracts/screens.md の 1・7。触る: `test/izakaya-page.test.tsx`。
   - サーバーの描画で、ログイン中でも、F15 の「旅程表に追加」の枠（`id="detail-add-to-plan"`・見出し「旅程表に追加」・旅程表を選ぶ欄・「追加」）と `#detail-add-to-plan` へのリンクが無く、丸いボタンの「旅程表追加」は `disabled` の `<button>`。詳細の画面が「旅程表を選んでいない」の Cookie の知らせ（`izakaya_plans_plan_required`）を受けても、詳細に欄の下の理由を出さない（欄が無い）。
-- [ ] T020 [US2] E2E `e2e/detail-actions.spec.ts` に US2 の場面 1〜4 を足す。読む: spec の US2、contracts/screens.md の 3・9、research.md の R-02・R-09・S-04。触る: `e2e/detail-actions.spec.ts`。
+- [X] T020 [US2] E2E `e2e/detail-actions.spec.ts` に US2 の場面 1〜4 を足す。読む: spec の US2、contracts/screens.md の 3・9、research.md の R-02・R-09・S-04。触る: `e2e/detail-actions.spec.ts`。
   - 旅程表を2つ作った新しい人で「旅程表追加」→ `dialog`（題「旅程表に追加」）に新しい順の旅程表、開いたときのフォーカスは欄（場面 1）。選んで「追加」→ シートが閉じ、帯「旅程表に追加しました。」と「旅程表を見る」、URL が変わらない、その旅程表に店が入る（場面 2）。旅程表の無い人は案内と「旅程表を作成」（場面 3）。閉じるボタン・背景・Esc のそれぞれで閉じると「旅程表追加」にフォーカスが戻り、開いている間は Tab でシートの外に出ない（場面 4）。
   - ログイン中の詳細に、F15 の「旅程表に追加」の枠（欄と「追加」）が無い（spec の US1 の場面 2。S-01 の B。T023 の後）。
   - 足した後に、写真の部品の要素（`gmp-place-details` などの今の E2E が数える要素）の数が増えない（plan の Constraints）。
@@ -207,11 +207,11 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
 
 ### Implementation for User Story 2
 
-- [ ] T021 [US2] F15 のフォームをシートの中身にする（`DetailAddToPlan` の section はやめる。S-01 の B）。読む: research.md の R-02、contracts/screens.md の 3・7、S-04。触る: `app/components/add-to-plan-form.tsx`。
+- [X] T021 [US2] F15 のフォームをシートの中身にする（`DetailAddToPlan` の section はやめる。S-01 の B）。読む: research.md の R-02、contracts/screens.md の 3・7、S-04。触る: `app/components/add-to-plan-form.tsx`。
   - シートの中身の部品（見出しはシートの `SheetTitle` に任せ、欄・「追加」・案内だけ。送信の状態は引数で受け、自分では持たない。U2）を export する。`useAddToPlanSubmit` の結果の出し方に「シートが開いていれば、成功は帯とシートを閉じる合図〈帯は閉じ終えてから。A1〉・失敗は欄の下。閉じていれば、どちらも帯」の型を足す（S-04 の A）。おぢのシート（`AddToPlanForm`・`noticeIn="inline"`）の動きは変えない。`DetailAddToPlan` の section（JavaScript が無いときのふつうのフォームの枠と、`planRequiredFlashId` で欄の下に理由を出す道）は、ほかで使っていなければ消す（使っていれば止めて報告する）。T018 が通る。
-- [ ] T022 [US2] 丸いボタンの列にシートを持たせる。読む: research.md の R-02・R-09、contracts/screens.md の 3。触る: `app/components/detail-actions.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
+- [X] T022 [US2] 丸いボタンの列にシートを持たせる。読む: research.md の R-02・R-09、contracts/screens.md の 3。触る: `app/components/detail-actions.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`。
   - `DetailActions` が `open` と送信の状態（`useAddToPlanSubmit` の `useFetcher`・選んだ旅程表）を持ち（U2。シートの中身は閉じると外れるため）、`Sheet`（`side="bottom"`、`className` で `h-auto max-h-[75svh]`）に T021 の中身を入れる。「旅程表追加」は動き出した後、`SheetTrigger asChild` で包んだ `<button type="button">`（閉じたら Radix がこのボタンへフォーカスを戻す。U1）。閉じるボタン（44×44、読み上げ「閉じる」）。開いたときのフォーカスは欄（旅程表が無い人は「旅程表を作成」。`onOpenAutoFocus`）。成功の合図でシートを閉じ、閉じ終えてから（`SheetContent` の `onCloseAutoFocus` の後）帯を出す（A1）。送っている途中で閉じたら、結果は帯に出す（U2）。辞書に `izakayas.show.sheet_close` を足す（今の文言で足りれば使い回し、足さない）。
-- [ ] T023 [US2] 詳細から F15 の枠を外す（S-01 の B）。読む: contracts/screens.md の 1・7、contracts/http.md の 3・4、research.md の S-01・R-02。触る: `app/routes/izakaya.tsx`。
+- [X] T023 [US2] 詳細から F15 の枠を外す（S-01 の B）。読む: contracts/screens.md の 1・7、contracts/http.md の 3・4、research.md の S-01・R-02。触る: `app/routes/izakaya.tsx`。
   - T017 で節の後ろへ移した F15 の枠（`DetailAddToPlan`）を描かない。詳細が root の loader のフラッシュ（`izakaya_plans_plan_required`）を読んで枠に渡す道（`planRequiredFlashId`）を消す。旅程表に足す口（`app/routes/izakaya-plans.tsx`。R17）は触らない（`inline` の無い要求の 303 も残る。contracts/http.md の 4）。`app/app.css` は触らない（`@media (scripting: none)` の出し分けは作らない。6 件目から隠す class は US3 の T026）。T019 が通り、T020 を手元で流す。
 
 **Checkpoint**: 詳細の縦に並ぶ操作が丸いボタンの1列になった（SC-002）。旅程表への追加はシートから（JavaScript が無いときは押せない。S-01 の B）。
@@ -233,7 +233,7 @@ description: "Task list for F23 居酒屋のクチコミと詳細の操作の整
   - ログインしていないときは「ログインするとクチコミを書けます」と、`/login?locale=<言語>&return_to=/izakayas/<番号>?locale=<言語>` の「ログイン」（`return_to` は符号化した形）。ほかの人のクチコミには「自分」の印も「…」も無い。
 - [ ] T025 [US3] E2E `e2e/izakaya-reviews.spec.ts`（新しい）の US3 の場面 1〜5。読む: spec の US3、contracts/screens.md の 4・9、research.md の R-06・R-14、S-02。触る: `e2e/izakaya-reviews.spec.ts`。
   - 使う店は「E2E の決まり」のテーブル（`REVIEW_SHOP_MIXED`・`REVIEW_SHOP_EMPTY`・`REVIEW_SHOP_MANY`。どれも書かない）。合成のクチコミのある店で、節に件数と新しい順の5件（場面 1）。匿名のクチコミは「匿名」（場面 2）。クチコミの無い店は「まだクチコミはありません」と「クチコミ 0」（場面 3）。51 件以上ある店で「もっと見る」が10件ずつ足し、足した最初のクチコミにフォーカス、50 件で止まって「新しい50件を表示しています」（場面 4。S-02 の A）。改行と HTML のような文字（場面 5）。
-  - 応答のデータ（SC-004。T1）: ログインしていない・他人としてログインしたときの詳細の HTML と `/izakayas/<番号>.data` の応答の文字に、合成データの一意の値（クチコミを書く合成のユーザーの番号 900001〜・合成のクチコミの番号 700001〜〈前後に数字が続かない形で探す〉・Google の ID の印 `zz-review-author-sub-` と `synthetic-user-`・匿名だけを書く人の名前の印 `zz-review-author-anon-`）と、`"mine"` の文字が無い。旧ユーザー（`LEGACY_GOOGLE_SUB`）として見たときは、その人の合成のクチコミの番号だけがあり、ほかの合成のクチコミの番号は無い。日本語と英語（日付の形）。
+  - 応答のデータ（SC-004。T1）: ログインしていない・他人としてログインしたときの詳細の HTML と `/izakayas/<番号>.data` の応答の文字に、合成データの値（合成のクチコミの番号 700001〜〈前後に数字が続かない形で探す〉・Google の ID の印 `synthetic-user-`・匿名だけを書く合成ユーザー3 の名前「合成ユーザー3」。`e2e/helpers/reviews.ts` の定数）と、`"mine"` の文字が無い。旧ユーザー（`LEGACY_GOOGLE_SUB`）として見たときは、その人の合成のクチコミの番号だけがあり、ほかの合成のクチコミの番号は無い。日本語と英語（日付の形）。
   - JavaScript を切った文脈で、`REVIEW_SHOP_MANY` の節に 50 件が全部見え、「もっと見る」が無く、「新しい50件を表示しています」が見える（U4。S-02 の A。読むのは JavaScript 無しでもできる。S-01 の B）。
 
 ### Implementation for User Story 3

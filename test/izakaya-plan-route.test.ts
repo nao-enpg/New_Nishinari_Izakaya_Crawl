@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { serializeFlash } from "../app/lib/flash.server";
 import * as izakayaPlanRoute from "../app/routes/izakaya-plan";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 
 const ORIGIN = "https://example.com";
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
@@ -22,11 +22,11 @@ const OTHER_ITEM = 5;
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 type ItemRow = { id: number; plan_id: number; izakaya_id: number; position: number; created_at: string; updated_at: string };

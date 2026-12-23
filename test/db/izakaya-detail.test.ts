@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { getIzakayaDetail } from "../../app/lib/izakaya-list.server";
 import { REVIEW_LIST_MAX } from "../../app/lib/reviews/rules";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
@@ -35,7 +35,7 @@ beforeEach(async () => {
       (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 afterAll(async () => {

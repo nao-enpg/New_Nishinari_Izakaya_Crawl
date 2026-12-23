@@ -28,6 +28,12 @@
 //   居酒屋の詳細の「旅程表に追加」の枠（DetailAddToPlan）を足した。枠は見出しで名前を付けた section。中は1つのフォームに、旅程表を選ぶ欄・店の番号の隠し欄・「追加」。
 //   旅程表が1つだけのときは、それを選んだ状態で出す（initialPlanId）。旅程表が無いときは、案内と「旅程表を作成」（/plans/new）。
 //   送り方・帯・二重送信の止め方・欄の下の理由は、共有のフォームと同じ決まりを useAddToPlanSubmit にまとめて両方が使う
+// - F23（specs/023-izakaya-reviews の contracts/screens.md の 3・7、research.md R-02・S-01 の B・S-04 の A、tasks.md T021）: 詳細の「旅程表に追加」の枠（DetailAddToPlan の section）を
+//   やめ、フォームを詳細の丸いボタン「旅程表追加」のシートの中身（DetailAddToPlanForm。見出しはシートの題に任せる）にした。JavaScript が無いときのふつうのフォームの枠と、
+//   Cookie の知らせ（izakaya_plans_plan_required）で詳細の欄の下に理由を出す道もやめた（シートは動き出した後にしか開かない）。
+//   送信の状態（fetcher・選んだ旅程表・欄の下の理由・シートの中の知らせ）は、シートを閉じると中身が外れるので、中身の外（DetailActions）が
+//   useDetailAddToPlanSubmit で持ち、引数で渡す（U2）。結果の出し方は noticeIn="sheet"（sheetNoticePlacement）: シートが開いていれば、成功はシートを閉じ、
+//   閉じ終えてから帯（A1。閉じる動きの間はシートの外に aria-hidden が付いている）・失敗はシートの中（InlineActionNotice。「追加」の上）。閉じていれば、どちらも帯
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useFetcher } from "react-router";
 
@@ -57,6 +63,21 @@ export type AddToPlanFormProps = {
   noticeIn?: "bar" | "inline";
 };
 
+/** 送った結果の出し方。sheet は詳細の旅程表追加のシート（F23。sheetNoticePlacement） */
+type NoticeIn = "bar" | "inline" | "sheet";
+
+/** シートの中から送った結果の出し方（F23 の S-04 の A）。close_then_bar: シートを閉じ、閉じ終えてから帯。inline: シートの中。bar: 帯 */
+export type SheetNoticePlacement = "close_then_bar" | "inline" | "bar";
+
+/** シートが開いているか・成功か から、結果の出し方を決める（純粋） */
+export function sheetNoticePlacement({ sheetOpen, success }: { sheetOpen: boolean; success: boolean }): SheetNoticePlacement {
+  if (!sheetOpen) return "bar";
+  return success ? "close_then_bar" : "inline";
+}
+
+/** シート（noticeIn="sheet"）の今の開け閉めと、閉じる関数 */
+type SheetBinding = { open: boolean; close: () => void };
+
 /** 旅程表を選んでいない理由を出すかの決まり（「追加」で送るとき・欄で選んだとき） */
 export type PlanRequiredEvent = { type: "submit"; planId: string } | { type: "change"; planId: string };
 
@@ -75,10 +96,10 @@ export function initialPlanId(plans: readonly PlanOption[]): string {
 }
 
 /**
- * 「追加」の送り方（F14。共有のフォームと詳細の枠で同じ）。fetcher の key はフォームの id。
- * 送り始めたら前の知らせを消し、結果が届いたら（送信ごとに1回）成功か失敗を帯（か欄の下）に出す。旅程表を選んでいなければ送らずに理由を出す
+ * 「追加」の送り方（F14。共有のフォームと詳細のシートで同じ）。fetcher の key はフォームの id。
+ * 送り始めたら前の知らせを消し、結果が届いたら（送信ごとに1回）成功か失敗を帯（か欄の下・シートの中）に出す。旅程表を選んでいなければ送らずに理由を出す
  */
-function useAddToPlanSubmit(formId: string, planRequiredFlashId: string | null, noticeIn: "bar" | "inline") {
+function useAddToPlanSubmit(formId: string, planRequiredFlashId: string | null, noticeIn: NoticeIn, sheet?: SheetBinding) {
   const locale = useLocale();
   const selectRef = useRef<HTMLSelectElement>(null);
   const [planRequired, setPlanRequired] = useState(planRequiredFlashId !== null);
@@ -86,22 +107,37 @@ function useAddToPlanSubmit(formId: string, planRequiredFlashId: string | null, 
   const busy = fetcher.state !== "idle";
   const { show, clear } = useActionNotice();
   const action = withLocale("/izakaya_plans", locale);
-  /** 欄の下に出す知らせ（noticeIn="inline" のとき）と、出し直しの番号 */
-  const [inlineNotice, setInlineNotice] = useState<{ notice: NoticeSpec | null; id: number }>({ notice: null, id: 0 });
+  /** 欄の下に出す知らせ（noticeIn="inline"・"sheet" のとき）と、出し直しの番号 */
+  const [inlineNotice, setInlineNotice] = useState<InlineNoticeState>({ notice: null, id: 0 });
+  /** シートの今の開け閉め（結果が届いたときに読む） */
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
+  /** シートを閉じ終えてから帯に出す知らせ（noticeIn="sheet" の成功。A1） */
+  const pendingBar = useRef<NoticeSpec | null>(null);
 
   const handled = useRef<unknown>(null);
   useEffect(() => {
     if (fetcher.state !== "submitting") return;
-    if (noticeIn === "inline") setInlineNotice((current) => ({ notice: null, id: current.id }));
-    else clear();
+    if (noticeIn !== "bar") setInlineNotice((current) => ({ notice: null, id: current.id }));
+    if (noticeIn !== "inline") clear();
   }, [fetcher.state, clear, noticeIn]);
   useEffect(() => {
     if (fetcher.state !== "idle" || fetcher.data === undefined || handled.current === fetcher.data) return;
     handled.current = fetcher.data;
-    const notice = noticeForActionSuccess("plan_item_add", fetcher.data) ?? noticeForActionResult("plan_item_add", fetcher.data);
+    const success = noticeForActionSuccess("plan_item_add", fetcher.data);
+    const notice = success ?? noticeForActionResult("plan_item_add", fetcher.data);
     if (notice === null) return;
     if (noticeIn === "inline") setInlineNotice((current) => ({ notice, id: current.id + 1 }));
-    else show(notice);
+    else if (noticeIn === "bar") show(notice);
+    else {
+      const placement = sheetNoticePlacement({ sheetOpen: sheetRef.current?.open ?? false, success: success !== null });
+      if (placement === "inline") setInlineNotice((current) => ({ notice, id: current.id + 1 }));
+      else if (placement === "bar") show(notice);
+      else {
+        pendingBar.current = notice;
+        sheetRef.current?.close();
+      }
+    }
   }, [fetcher.state, fetcher.data, show, noticeIn]);
   // サーバーからの知らせが新しく来たら、理由を出す
   useEffect(() => {
@@ -132,20 +168,37 @@ function useAddToPlanSubmit(formId: string, planRequiredFlashId: string | null, 
     setPlanRequired((current) => nextPlanRequired(current, { type: "change", planId }));
   }
 
-  return { selectRef, planRequired, busy, action, inlineNotice, onSubmit, onSelectChange };
+  /**
+   * シートを閉じ終えたとき（Radix の onCloseAutoFocus。noticeIn="sheet"）: シートの中の知らせを消し、成功の知らせがあれば帯に出す。
+   * Radix が開いたボタンへフォーカスを戻し、シートの外の aria-hidden を外した後に出すため、次の番に回す（A1）
+   */
+  function onSheetClosed() {
+    setInlineNotice((current) => (current.notice === null ? current : { notice: null, id: current.id }));
+    const notice = pendingBar.current;
+    pendingBar.current = null;
+    if (notice !== null) window.setTimeout(() => show(notice), 0);
+  }
+
+  return { selectRef, planRequired, busy, action, inlineNotice, onSubmit, onSelectChange, onSheetClosed };
 }
+
+/** 欄の下（シートの中）の知らせと、出し直しの番号 */
+type InlineNoticeState = { notice: NoticeSpec | null; id: number };
 
 type PlanSelectProps = {
   selectRef: RefObject<HTMLSelectElement | null>;
   plans: PlanOption[];
-  defaultValue: string;
+  /** 最初の値（共有のフォーム。欄が値を持つ） */
+  defaultValue?: string;
+  /** 今の値（詳細のシート。値は外が持つ。閉じて開き直しても戻る。F23 の U2） */
+  value?: string;
   planRequired: boolean;
   autoFocus: boolean;
   onSelectChange: (planId: string) => void;
 };
 
 /** 旅程表を選ぶ欄（見た目は隠した label「旅程表を選択」）と、選んでいないときの欄の下の理由 */
-function PlanSelect({ selectRef, plans, defaultValue, planRequired, autoFocus, onSelectChange }: PlanSelectProps) {
+function PlanSelect({ selectRef, plans, defaultValue, value, planRequired, autoFocus, onSelectChange }: PlanSelectProps) {
   const t = useT();
   const selectId = useId();
   const errorId = useId();
@@ -158,7 +211,8 @@ function PlanSelect({ selectRef, plans, defaultValue, planRequired, autoFocus, o
         ref={selectRef}
         id={selectId}
         name="izakaya_plan[plan_id]"
-        defaultValue={defaultValue}
+        defaultValue={value === undefined ? defaultValue : undefined}
+        value={value}
         onChange={(event) => {
           // 値は、ここで読んでおく（更新の関数は後で呼ばれ、そのときには event.currentTarget が null になっている）
           onSelectChange(event.currentTarget.value);
@@ -232,57 +286,86 @@ export function AddToPlanButton({ formId, izakayaId, headingId }: AddToPlanButto
   );
 }
 
-export type DetailAddToPlanProps = {
+/** 詳細の旅程表追加のシートの中身に渡す、送信の状態（中身の部品は状態を持たない。F23 の U2） */
+export type DetailAddToPlanSubmitState = {
+  selectRef: RefObject<HTMLSelectElement | null>;
+  /** 選んだ旅程表（欄の値） */
+  planId: string;
+  /** 旅程表を選んでいない理由を出すか */
+  planRequired: boolean;
+  /** 送っている間か */
+  busy: boolean;
+  /** 送り先（/izakaya_plans?locale=<言語>） */
+  action: string;
+  /** シートの中の知らせ（失敗） */
+  inlineNotice: InlineNoticeState;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSelectChange: (planId: string) => void;
+};
+
+/**
+ * 詳細の旅程表追加の送信の状態（F23。DetailActions が持つ。シートを閉じると中身が外れるので、中身の外に置く。U2）。
+ * 選んだ旅程表の最初の値は initialPlanId（1つならそれ）。onSheetClosed は、シートを閉じ終えたとき（Radix の onCloseAutoFocus）に呼ぶ
+ */
+export function useDetailAddToPlanSubmit(formId: string, plans: readonly PlanOption[], sheet: SheetBinding): DetailAddToPlanSubmitState & { onSheetClosed: () => void } {
+  const [planId, setPlanId] = useState(() => initialPlanId(plans));
+  const submit = useAddToPlanSubmit(formId, null, "sheet", sheet);
+  return {
+    selectRef: submit.selectRef,
+    planId,
+    planRequired: submit.planRequired,
+    busy: submit.busy,
+    action: submit.action,
+    inlineNotice: submit.inlineNotice,
+    onSubmit: submit.onSubmit,
+    onSelectChange: (next) => {
+      setPlanId(next);
+      submit.onSelectChange(next);
+    },
+    onSheetClosed: submit.onSheetClosed,
+  };
+}
+
+export type DetailAddToPlanFormProps = {
+  /** フォームの id（fetcher の key。useDetailAddToPlanSubmit と同じ値） */
+  formId: string;
   /** 足す店の番号（詳細の店） */
   izakayaId: number;
   /** 自分の旅程表（作った日時の新しい順。詳細の loader の plans）。空なら案内を出す */
   plans: PlanOption[];
-  /** 共有のフォームと同じ（JavaScript が無いときに、旅程表を選ばずに送って詳細へ戻ったときの知らせの id） */
-  planRequiredFlashId?: string | null;
+  /** 送信の状態（useDetailAddToPlanSubmit） */
+  state: DetailAddToPlanSubmitState;
 };
 
-/** 居酒屋の詳細の「旅程表に追加」の枠（F15。ログイン中だけ、詳細の画面が置く） */
-export function DetailAddToPlan({ izakayaId, plans, planRequiredFlashId = null }: DetailAddToPlanProps) {
+/** 詳細の旅程表追加のシートの中身（F23。見出しはシートの題「旅程表に追加」に任せる）。欄・シートの中の知らせ・「追加」、旅程表が無い人には案内と「旅程表を作成」 */
+export function DetailAddToPlanForm({ formId, izakayaId, plans, state }: DetailAddToPlanFormProps) {
   const t = useT();
-  const headingId = useId();
-  const formId = useId();
+  if (plans.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-sm text-muted-foreground">{t.izakayas.show.no_plans}</p>
+        <Button asChild variant="outline" size="lg" className="h-11 px-4">
+          <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>
+        </Button>
+      </div>
+    );
+  }
   return (
-    <section aria-labelledby={headingId} className="space-y-3 rounded-[20px] border bg-card p-4">
-      <h2 id={headingId} className="text-lg leading-tight">
-        {t.izakayas.show.add_to_plan}
-      </h2>
-      {plans.length > 0 ? (
-        <DetailAddToPlanForm formId={formId} izakayaId={izakayaId} plans={plans} planRequiredFlashId={planRequiredFlashId} />
-      ) : (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-muted-foreground">{t.izakayas.show.no_plans}</p>
-          <Button asChild variant="outline" size="lg" className="h-11 px-4">
-            <LocaleLink to="/plans/new">{t.plans.index.create_plan}</LocaleLink>
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function DetailAddToPlanForm({ formId, izakayaId, plans, planRequiredFlashId }: { formId: string; izakayaId: number; plans: PlanOption[]; planRequiredFlashId: string | null }) {
-  const t = useT();
-  const { selectRef, planRequired, busy, action, onSubmit, onSelectChange } = useAddToPlanSubmit(formId, planRequiredFlashId, "bar");
-  return (
-    <form id={formId} method="post" action={action} className="space-y-2" onSubmit={onSubmit}>
-      <ActionRoutePreload action={action} method="post" routeId="routes/izakaya-plans" />
+    <form id={formId} method="post" action={state.action} className="space-y-3" onSubmit={state.onSubmit}>
+      {/* 送り先の経路の先読み（ActionRoutePreload）は、シートを開く前から効くよう、DetailActions が置く */}
       <input type="hidden" name="izakaya_plan[izakaya_id]" value={String(izakayaId)} />
       <div className="space-y-1.5">
         <PlanSelect
-          selectRef={selectRef}
+          selectRef={state.selectRef}
           plans={plans}
-          defaultValue={initialPlanId(plans)}
-          planRequired={planRequired}
-          autoFocus={planRequiredFlashId !== null}
-          onSelectChange={onSelectChange}
+          value={state.planId}
+          planRequired={state.planRequired}
+          autoFocus={false}
+          onSelectChange={state.onSelectChange}
         />
       </div>
-      <Button type="submit" size="lg" className="h-11 w-full px-4 aria-disabled:opacity-50 sm:w-auto" aria-disabled={busy ? "true" : undefined}>
+      <InlineActionNotice notice={state.inlineNotice.notice} id={state.inlineNotice.id} />
+      <Button type="submit" size="lg" className="h-11 w-full px-4 aria-disabled:opacity-50" aria-disabled={state.busy ? "true" : undefined}>
         {t.izakayas.index.add_izakaya}
       </Button>
     </form>

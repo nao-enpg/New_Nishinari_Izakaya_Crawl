@@ -143,3 +143,16 @@ describe("db:reset が消すのは、最上位（nishinari-next-local）の手�
     expect(LOCAL_D1_DIR).toBe(".wrangler/state/v3/d1/miniflare-D1DatabaseObject");
   });
 });
+
+// F23（specs/023-izakaya-reviews の tasks.md T011）: 成功のときの件数の1行に、合成のクチコミの件数を足す
+describe("入れた合成データの件数の1行（seedSummary）", () => {
+  it("ユーザーは合成データの人の数（クチコミのために足さない）で、クチコミの件数が出る", async () => {
+    const { seedSummary } = await import("../lib/run.ts");
+    const { SYNTHETIC_REVIEWS, SYNTHETIC_SEED_DATASET } = await import("../synthetic.ts");
+    const line = seedSummary();
+    expect(line).toContain(`ユーザー ${SYNTHETIC_SEED_DATASET.users.length}・`);
+    expect(SYNTHETIC_SEED_DATASET.users.length).toBe(3);
+    expect(line).toContain(`・クチコミ ${SYNTHETIC_REVIEWS.length}（2回目も同じ結果）`);
+    expect(SYNTHETIC_REVIEWS.length).toBe(61);
+  });
+});

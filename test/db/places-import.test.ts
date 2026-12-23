@@ -84,7 +84,7 @@ async function shop(id: number): Promise<Record<string, unknown>> {
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
@@ -431,7 +431,7 @@ describe("F12 US1: 旧番号の店のタグをテーブルで直す（spec の U
     await importPlaces({ shops: shops(), newShops: [newShop()] }, T1);
     const legacy = await dump();
     await env.DB.batch(
-      ["favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)),
+      ["izakaya_reviews", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) => env.DB.prepare(`DELETE FROM "${t}"`)),
     );
     await importData();
     const keep = shops().map((s) => ({ ...s, tags: { kind: "keep" as const }, description: { kind: "keep" as const } }));

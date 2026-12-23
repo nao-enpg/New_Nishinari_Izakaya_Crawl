@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { addFavorite, removeFavorite } from "../../app/lib/favorites.server";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
 const NOW = new Date("2026-12-07T04:05:06.789Z");
@@ -23,11 +23,11 @@ type FavoriteRow = { id: number; user_id: number; izakaya_id: number; created_at
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 async function favorites(): Promise<FavoriteRow[]> {

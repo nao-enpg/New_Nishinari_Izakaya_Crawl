@@ -10,7 +10,7 @@ import { userContext, type SessionUser } from "../app/lib/auth/user-context";
 import { toDbDateTime } from "../app/lib/db-datetime";
 import { izakayaLinks } from "../app/lib/izakaya-links";
 import { loader, shouldRevalidate } from "../app/routes/izakaya";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 
 const ORIGIN = "https://example.com";
@@ -39,7 +39,7 @@ beforeEach(async () => {
       (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(new Date()).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(new Date()), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
   setMapsEnv({});
 });
 
@@ -257,7 +257,7 @@ describe("shouldRevalidate（F15 の FR-003）", () => {
 
 // ---- クチコミ（F23。data-model.md の 4、research.md R-06 の確かめ方〈T1〉、contracts/http.md の 3） ----
 
-/** クチコミを書く合成のユーザー（番号・Google の ID・名前に一意の印。合成データの 900001〜 と重ならない番号） */
+/** クチコミを書く人（番号・Google の ID・名前に一意の印。テストの中だけで作る。合成データのユーザーは 1〜3） */
 const NAMED_AUTHOR = { id: 990_001, googleSub: "zz-review-author-sub-9001", name: "合成の名前で書く人" };
 const ANON_AUTHOR = { id: 990_002, googleSub: "zz-review-author-sub-9002", name: "zz-review-author-anon-9002" };
 /** クチコミの番号（一意の値で探せるように、決めた番号で入れる） */

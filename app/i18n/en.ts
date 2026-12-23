@@ -121,10 +121,16 @@ export const en = {
     },
     show: {
       google_map: "View on Google Map",
-      direction_search: "Search Directions",
-      youtube_search: "Search on YouTube",
       add_to_plan: "Add to a plan",
       no_plans: "Create a plan to add this izakaya to it.",
+      // 丸いボタンの列（F23）
+      actions: "Actions for this izakaya",
+      action_add_to_plan: "Add to plan",
+      action_directions: "Directions",
+      action_youtube: "YouTube",
+      action_reviews: "Reviews {n}",
+      opens_new_tab: "(opens in a new tab)",
+      sheet_close: "Close",
     },
     photo_alt: "Izakaya photo",
     // ハートのボタンの名前（S-06。入っていてもいなくても同じ。入っているかは aria-pressed で伝える）
@@ -304,6 +310,11 @@ export const en = {
       retry_at: "You can ask again from {time} (Japan time).",
       retry_time: "{mon} {d}, {h}:{mm}",
     },
+  },
+  // クチコミ（F23）
+  izakaya_reviews: {
+    heading: "Reviews",
+    count: "{n}",
   },
   pwa_install: {
     label: "Add to Home Screen",

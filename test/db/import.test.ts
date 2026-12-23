@@ -51,7 +51,7 @@ const now = () => toDbDateTime(new Date());
 beforeEach(async () => {
   // 子から親の順に消し、番号の記録も消す（テストのファイルの中で D1 を共有するため）
   await env.DB.batch(
-    ["favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );

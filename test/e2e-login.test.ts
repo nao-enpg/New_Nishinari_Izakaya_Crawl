@@ -7,7 +7,7 @@ import { action, loader } from "../app/routes/e2e-login";
 import { handleE2eLogin } from "../app/lib/auth/test-login.server";
 import { hashSessionId, generateSessionId } from "../app/lib/auth/session-rules";
 import { toDbDateTime } from "../app/lib/db-datetime";
-import { buildSeedStatements } from "../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 
 const SITE = "https://nishinari.example";
 const NOW = new Date("2026-12-06T03:00:00.000Z");
@@ -51,11 +51,11 @@ async function userCount(): Promise<number> {
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
-  await env.DB.batch(buildSeedStatements(NOW).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
 });
 
 async function expectError(response: Response, status: number, error: string): Promise<void> {

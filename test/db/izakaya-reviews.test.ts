@@ -8,7 +8,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { createReview, removeOwnReview, reviewListStatements } from "../../app/lib/reviews.server";
 import { REVIEW_DAILY_LIMIT, REVIEW_LIST_MAX } from "../../app/lib/reviews/rules";
-import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
+import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_EXTRAS } from "../../scripts/seed/synthetic.ts";
 
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
@@ -52,7 +52,7 @@ function newRequestId(): string {
 
 beforeEach(async () => {
   await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM "${t}"`)));
-  await env.DB.batch(buildSeedStatements(SEED_TIME).map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(SEED_TIME), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
   // 合成データのクチコミ（あれば）は消し、このファイルの行だけで確かめる
   await env.DB.prepare(`DELETE FROM izakaya_reviews`).run();
 });
