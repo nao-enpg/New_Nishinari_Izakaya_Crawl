@@ -140,7 +140,8 @@ test.describe("お気に入りから追加（持ち主）", () => {
     await expect(sheet).toContainText(t.empty);
     await expect(sheet.getByRole("checkbox")).toHaveCount(0);
     await sheet.getByRole("link", { name: t.emptyLink, exact: true }).click();
-    await expect(page).toHaveURL(/\/izakayas\?locale=ja$/);
+    // 一覧は並びの種（random）を URL に足すことがある（F13）
+    await expect(page).toHaveURL(/\/izakayas\?locale=ja(&|$)/);
   });
 
   test("ja: 足せなかった（ログインが切れた）ときは、シートを開いたまま中に知らせ、選んだ印を残す", async ({ page }, testInfo) => {
