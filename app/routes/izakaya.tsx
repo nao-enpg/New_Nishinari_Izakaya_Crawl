@@ -38,6 +38,7 @@ import { env } from "cloudflare:workers";
 import type { Route } from "./+types/izakaya";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { DetailActions } from "~/components/detail-actions";
 import { FavoriteButton } from "~/components/favorite-button";
 import { PlacePhoto } from "~/components/place-photo";
@@ -123,6 +124,9 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           {isLoggedIn && (
             <div className="shrink-0">
               <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} />
+              {/* 登録・解除の送り先の経路を先に読む（通信が切れた後の最初の押しでもエラーページにしない。一覧と同じ。F7 の R-03） */}
+              <ActionRoutePreload action={`/favorites?izakaya_id=${shop.id}&locale=${locale}`} method="post" routeId="routes/favorites" />
+              <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
             </div>
           )}
         </div>
