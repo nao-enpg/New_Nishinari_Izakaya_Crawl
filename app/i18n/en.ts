@@ -20,7 +20,7 @@ export const en = {
       izakaya: "Go Drinking",
       izakaya_description: "Search by name, tag or nearby",
       plan: "Make a Drinking Plan",
-      plan_description: "Pick izakaya and put them in the order you'll visit",
+      plan_description: "Pick izakaya and set the order",
     },
     contact: {
       contact_form: "Contact form",

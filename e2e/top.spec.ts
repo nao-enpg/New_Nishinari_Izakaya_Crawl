@@ -40,7 +40,7 @@ const TEXTS: Record<Locale, TopTexts> = {
     izakaya: "Go Drinking",
     izakayaDescription: "Search by name, tag or nearby",
     plan: "Make a Drinking Plan",
-    planDescription: "Pick izakaya and put them in the order you'll visit",
+    planDescription: "Pick izakaya and set the order",
   },
 };
 
@@ -116,7 +116,8 @@ async function expectTop(page: Page, locale: Locale) {
         .join("\n"),
     );
     expect(cardBackgrounds).toMatch(card.photo);
-    // 写真の上の名前と説明は、半透明の暗い地（--photo-scrim）の上に載せる（写真が白でも黒でも読める。比は test/node/contrast.test.ts）。
+    // 写真の上の名前と説明は、半透明の暗い地（--photo-scrim）の上に載せる（パソコンの幅。この describe は Desktop Chrome の幅で動く。スマホの幅は箱を置かない〈C-046。下の「トップの写真と入口」〉）。
+    // 写真が白でも黒でも読める。比は test/node/contrast.test.ts。
     // 名前から上へたどって最初に地の色を持つ要素（カードの中）が --photo-scrim の地で、説明もその中にある
     const scrim = await link.evaluate((el) => {
       const heading = el.querySelector("h2");
@@ -244,9 +245,11 @@ async function entryBoxes(page: Page, locale: Locale) {
 
 // 写真の高さと入口の並び（F9 の FR-010 はスマホで画面の高さの 65% 程度、入口は縦に2枚。C-046〈2026-12-24 Nao が UI 改善案の3を
 // 「スマホ表示のみで、パソコンは今のまま」で採用〉から、スマホは 40% 程度〈35〜45% を許す〉にし、入口の2枚を横に並べて、2枚とも最初の画面に入れる）
+// 375×550 は iPhone SE の Safari の見える高さ、390×664 は iPhone 14 の Safari の見える高さ（ツールバーの分を引いた高さ。PR #109 のレビュー）
 for (const viewport of [
   { width: 390, height: 844 },
-  { width: 375, height: 667 },
+  { width: 390, height: 664 },
+  { width: 375, height: 550 },
 ]) {
   test.describe(`トップの写真と入口（スマホの幅 ${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport });
@@ -271,6 +274,33 @@ for (const viewport of [
         // 下のナビの上の端より上で終わる（スクロールしないで2枚とも見える）
         const navTop = (await mainNav(page, locale).boundingBox())!.y;
         for (const box of [izakaya!, plan!]) expect(box.y + box.height, "入口が最初の画面に入らない").toBeLessThanOrEqual(navTop + 0.5);
+      });
+
+      test(`${locale}: 入口のカードの中に角丸の箱（--photo-scrim の地）は無く、写真の下側をぼかした地の上に名前と説明がある`, async ({ page }) => {
+        await open(page, "/", { locale, colorScheme: "dark" });
+        for (const name of [TEXTS[locale].izakaya, TEXTS[locale].plan]) {
+          const link = page.getByRole("main").getByRole("link", { name, exact: true });
+          const result = await link.evaluate((el) => {
+            const heading = el.querySelector("h2")!;
+            const probe = document.createElement("span");
+            document.body.append(probe);
+            probe.style.backgroundColor = "var(--photo-scrim)";
+            const scrimColor = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            // 名前からカードまでの間に、地の色を持つ要素が無い
+            let panelColored = false;
+            for (let node: Element | null = heading; node && node !== el; node = node.parentElement) {
+              const color = getComputedStyle(node).backgroundColor;
+              if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") panelColored = true;
+            }
+            // カードの中に、ぼかし（グラデーションの背景）の飾りがあり、見えている
+            const overlay = [...el.querySelectorAll<HTMLElement>("[aria-hidden='true']")].find((child) => getComputedStyle(child).backgroundImage.includes("linear-gradient"));
+            return { panelColored, overlayVisible: overlay !== undefined && getComputedStyle(overlay).display !== "none" };
+          });
+          expect(result, name).toEqual({ panelColored: false, overlayVisible: true });
+          // 日本語の名前は1行（375px 以上の幅。左右のカードの名前の高さがそろう）
+          if (locale === "ja") expect(await link.getByRole("heading", { level: 2 }).evaluate((h) => Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)))).toBe(1);
+        }
       });
     }
   });
