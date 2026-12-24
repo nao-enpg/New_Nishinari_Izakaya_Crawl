@@ -223,7 +223,7 @@ test.describe("旅程表の削除（US3）", () => {
     await expect(card).toHaveCount(0);
     expect(page.url()).toBe(url);
     // 新しい順に並ぶので、次のカードは古い旅程表
-    await expect(main(page).getByRole("article", { name: "合成の古い旅程表", exact: true }).getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(main(page).getByRole("article", { name: "合成の古い旅程表", exact: true }).getByRole("heading", { level: 3 })).toBeFocused();
 
     // ほかの画面で消えていた旅程表を消す（帯に「すでに無い」）
     const older = main(page).getByRole("article", { name: "合成の古い旅程表", exact: true });

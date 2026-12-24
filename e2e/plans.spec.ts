@@ -34,6 +34,7 @@ type Texts = {
   submit: string;
   back: string;
   untitled: string;
+  share: string;
   goHere: string;
   mineHeading: string;
   othersHeading: string;
@@ -70,6 +71,7 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "作成",
     back: "戻る",
     untitled: "名前なし",
+    share: "共有",
     goHere: "ここへ行く",
     mineHeading: "自分の旅程表",
     othersHeading: "みんなの旅程表",
@@ -102,6 +104,7 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "Create",
     back: "Back",
     untitled: "Untitled",
+    share: "Share",
     goHere: "Go here",
     mineHeading: "My itineraries",
     othersHeading: "Everyone's itineraries",
@@ -616,8 +619,9 @@ test.describe("旅程表の詳細", () => {
         await expect(link).toHaveAccessibleDescription(t.position(index + 1));
         await expect(card.getByText(t.unavailable)).toHaveCount(0);
       }
-      // 持ち主の操作は出さない（未ログイン）
-      await expect(main(page).getByRole("button")).toHaveCount(0);
+      // 持ち主の操作は出さない（未ログイン）。ボタンは公開中の旅程表の共有だけ（C-047）
+      await expect(main(page).getByRole("button")).toHaveCount(1);
+      await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(1);
     });
   }
 
@@ -817,7 +821,10 @@ test.describe("旅程表の詳細", () => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await open(page, `/plans/${OTHER_PUBLIC_PLAN}`, { locale: "ja" });
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planOf(OTHER_PUBLIC_PLAN).name!);
-    await expect(main(page).getByRole("button")).toHaveCount(0);
+    // ボタンは共有だけ（C-047）。持ち主の操作と公開の状態は出ない
+    await expect(main(page).getByRole("button")).toHaveCount(1);
+    await expect(main(page).getByRole("button", { name: TEXTS.ja.share, exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("plan-public")).toHaveCount(0);
   });
 
   test("持ち主は、自分の非公開の旅程表を開ける（作った直後）", async ({ page }, testInfo) => {

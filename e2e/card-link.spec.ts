@@ -21,9 +21,9 @@ const PHONE = { width: 390, height: 844 };
 const main = (page: Page) => page.getByRole("main");
 const cards = (page: Page) => main(page).getByRole("article");
 
-/** カードの見出しのリンクの行き先（パス + ?locale=） */
-async function headingHref(card: Locator): Promise<string> {
-  const href = await card.getByRole("heading", { level: 2 }).getByRole("link").getAttribute("href");
+/** カードの見出しのリンクの行き先（パス + ?locale=）。旅程表一覧のカードの見出しは h3（C-046）、ほかのカードは h2 */
+async function headingHref(card: Locator, level: 2 | 3 = 2): Promise<string> {
+  const href = await card.getByRole("heading", { level }).getByRole("link").getAttribute("href");
   expect(href).not.toBeNull();
   return href!;
 }
@@ -152,8 +152,8 @@ test.describe("旅程表一覧（US2）", () => {
     // 自分のカード（「…」がある。並べて動くほかのテストの公開の旅程表も並ぶので、それで選ぶ）
     const ownCard = () => cards(page).filter({ has: page.locator("summary") }).first();
     const card = ownCard();
-    const name = (await card.getByRole("heading", { level: 2 }).textContent())!.trim();
-    const href = await headingHref(card);
+    const name = (await card.getByRole("heading", { level: 3 }).textContent())!.trim();
+    const href = await headingHref(card, 3);
     // 名前のリンク・「編集」・「削除」（閉じた「…」の中の2つも DOM にはある）
     expect(await focusableCount(card)).toBe(3);
     await expectPlainArticle(card);
@@ -168,7 +168,7 @@ test.describe("旅程表一覧（US2）", () => {
     await expectStays(page, listUrl);
 
     // 名前（見出しのリンク）
-    await card.getByRole("heading", { level: 2 }).getByRole("link").click();
+    await card.getByRole("heading", { level: 3 }).getByRole("link").click();
     await expectAt(page, href);
     await page.goBack();
     await expect.poll(() => page.url()).toBe(listUrl);
@@ -189,7 +189,7 @@ test.describe("旅程表一覧（US2）", () => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plans-list", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).filter({ has: page.getByTestId("e2e-place-photo") }).first();
-    const href = await headingHref(card);
+    const href = await headingHref(card, 3);
     await card.getByTestId("e2e-place-photo").click({ force: true });
     await expectAt(page, href);
   });
