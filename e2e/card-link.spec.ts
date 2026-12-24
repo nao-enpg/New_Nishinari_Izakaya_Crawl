@@ -203,8 +203,8 @@ test.describe("旅程表の詳細（US3）", () => {
     const planUrl = page.url();
     const names = async () => (await cards(page).getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
     const start = await names();
-    // 持ち主のカード: 店名・「削除」・「上へ」・「下へ」（F22 で「詳細」を外した）
-    expect(await focusableCount(cards(page).first())).toBe(4);
+    // 持ち主のカード: 店名・「ここへ行く」（C-048）・「削除」・「上へ」・「下へ」（F22 で「詳細」を外した）
+    expect(await focusableCount(cards(page).first())).toBe(5);
     await expectPlainArticle(cards(page).first());
 
     // 「下へ」（先頭の店）: 並びが変わり、移らない
@@ -236,8 +236,8 @@ test.describe("旅程表の詳細（US3）", () => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plan-show-other", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).first();
-    // 店名のリンクだけ（F22 で「詳細」を外した）
-    expect(await focusableCount(card)).toBe(1);
+    // 店名のリンクと「ここへ行く」（C-048。F22 で「詳細」を外した）
+    expect(await focusableCount(card)).toBe(2);
     const href = await headingHref(card);
     await clickCardPadding(card);
     await expectAt(page, href);

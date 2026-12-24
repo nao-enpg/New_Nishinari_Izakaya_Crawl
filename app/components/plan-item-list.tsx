@@ -46,7 +46,7 @@ import { moveItem, moveItemTo } from "~/lib/plans/rules";
 import type { ReorderActionResult } from "~/routes/izakaya-plan-reorder";
 
 /** 旅程表の店（loader の items の1件。data-model.md の 4） */
-export type PlanItemListItem = { id: number; izakayaId: number; name: string; listed: boolean };
+export type PlanItemListItem = { id: number; izakayaId: number; name: string; listed: boolean; placeId: string | null };
 
 export type PlanItemListProps = {
   items: PlanItemListItem[];

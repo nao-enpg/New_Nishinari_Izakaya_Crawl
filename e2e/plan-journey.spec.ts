@@ -1,10 +1,10 @@
 // 旅程表の通しの流れ（specs/005-plans の spec.md の SC-009、quickstart.md の 3、tasks.md T057）。
-// 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 「Xに投稿」のリンクの href。
+// 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 共有のボタン（差分台帳 C-047）。
 // - 画面の案内（ボタンとリンク）だけで進める。URL を直接開くのは、最初のページ（トップ）とログインだけ（e2e/plan-share.spec.ts と同じやり方）
 // - 店は、居酒屋一覧の上のプルダウンで旅程表を選び、カードの「追加」で足す（一覧の上に1つのプルダウン。差分台帳 C-024）
 // - 合成データ（pnpm db:reset の後）と偽の Google だけを使う。店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む。
 //   合成のユーザー1の旅程表は変えない（uniqueGoogleSub の新しい人でログインして、その人の旅程表だけを変える）
-// - Google の地図・写真の部品の通信先と X への通信は、e2e/fixtures.ts が止める（リンクの href を確かめるだけ）
+// - Google の地図・写真の部品の通信先は、e2e/fixtures.ts が止める
 import type { Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
@@ -34,11 +34,9 @@ type Texts = {
   isPublic: string;
   update: string;
   updated: string;
-  publicLabel: string;
   publicTrue: string;
   publicFalse: string;
-  xShare: string;
-  xMessage: string;
+  share: string;
 };
 
 const TEXTS: Record<Locale, Texts> = {
@@ -61,11 +59,9 @@ const TEXTS: Record<Locale, Texts> = {
     isPublic: "他の人に公開する",
     update: "更新",
     updated: "更新しました",
-    publicLabel: "他の人に公開する",
-    publicTrue: "公開",
+    publicTrue: "公開中",
     publicFalse: "非公開",
-    xShare: "Xに投稿",
-    xMessage: "を企画しました！ #西成泥酔旅行",
+    share: "共有",
   },
   en: {
     login: "Google Login",
@@ -86,11 +82,9 @@ const TEXTS: Record<Locale, Texts> = {
     isPublic: "Public Status",
     update: "Update",
     updated: "Updated successfully",
-    publicLabel: "Public Status",
     publicTrue: "Public",
     publicFalse: "Private",
-    xShare: "Post on X",
-    xMessage: "Planned! #Nishinari_Izakaya_Crawl",
+    share: "Share",
   },
 };
 
@@ -112,7 +106,7 @@ async function itemNames(page: Page): Promise<string[]> {
 }
 
 for (const locale of LOCALES) {
-  test(`${locale}: ログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 並べ替える → 編集で公開にする → 「${TEXTS[locale].xShare}」のリンク（画面の案内だけで進む）`, async ({ page, baseURL }, testInfo) => {
+  test(`${locale}: ログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 並べ替える → 編集で公開にする → 「${TEXTS[locale].share}」のボタン（画面の案内だけで進む）`, async ({ page }, testInfo) => {
     const t = TEXTS[locale];
     const planName = `合成の通しの旅程表 ${uniqueGoogleSub(testInfo).slice(-10)}`;
 
@@ -134,8 +128,8 @@ for (const locale of LOCALES) {
     await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planName);
     // 店が無いので、公開設定は「非公開」で、「Xに投稿」は無い
-    await expect(page.getByTestId("plan-public")).toHaveText(`${t.publicLabel}: ${t.publicFalse}`);
-    await expect(main(page).getByRole("link", { name: t.xShare, exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("plan-public-state")).toHaveText(t.publicFalse);
+    await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(0);
 
     // 詳細の「居酒屋を追加」→ 居酒屋一覧 → 店のカードの店名から店の詳細へ。詳細の「旅程表に追加」で「追加」を押す（旅程表が1つなので選んである）。
     // F15（specs/015-detail-add-to-plan の US1）: 画面は移らず、帯に知らせと「旅程表を見る」が出る。一覧へ戻って次の店も足す。最後に帯の「旅程表を見る」で詳細へ戻る
@@ -198,15 +192,10 @@ for (const locale of LOCALES) {
     await page.getByRole("button", { name: t.update, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/plans/[1-9][0-9]*\\?locale=${locale}$`));
     await expect(page.getByRole("status").filter({ hasText: t.updated })).toBeVisible();
-    await expect(page.getByTestId("plan-public")).toHaveText(`${t.publicLabel}: ${t.publicTrue}`);
+    await expect(page.getByTestId("plan-public-state")).toHaveText(t.publicTrue);
     expect(await itemNames(page)).toEqual([B, A, C]);
 
-    // 「Xに投稿」のリンク（X には通信しない。href の本文は「<旅程表名> <メッセージ> <詳細の URL>」）
-    const share = main(page).getByRole("link", { name: t.xShare, exact: true });
-    await expect(share).toHaveCount(1);
-    const href = new URL((await share.getAttribute("href"))!);
-    expect(`${href.origin}${href.pathname}`).toBe("https://x.com/intent/tweet");
-    const detail = new URL(page.url());
-    expect(href.searchParams.get("text")).toBe(`${planName} ${t.xMessage} ${new URL(baseURL!).origin}${detail.pathname}?locale=${locale}`);
+    // 共有のボタン（C-047。押したときの共有のシートとコピーは e2e/plan-share.spec.ts）
+    await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(1);
   });
 }

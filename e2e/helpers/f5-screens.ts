@@ -16,7 +16,7 @@ import { LEGACY_GOOGLE_SUB, waitForHydration } from "./login";
 
 const TEXTS: Record<
   Locale,
-  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; nameBlank: string; reorderFailed: string; xShare: string; selectPlan: string }
+  { name: string; isPublic: string; description: string; submit: string; update: string; down: string; nameBlank: string; reorderFailed: string; share: string; selectPlan: string }
 > = {
   ja: {
     name: "旅程タイトル",
@@ -29,7 +29,7 @@ const TEXTS: Record<
     nameBlank: "旅程タイトルを入力してください",
     // 並べ替えの保存の 500 の帯の文（F7 の T037 から、サーバーの失敗の共通の文 action_server_failure）
     reorderFailed: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
-    xShare: "Xに投稿",
+    share: "共有",
     selectPlan: "旅程表を選択",
   },
   en: {
@@ -41,7 +41,7 @@ const TEXTS: Record<
     down: "Move down",
     nameBlank: "Please enter a plan title",
     reorderFailed: "A problem occurred on the server. Please wait a moment and try again.",
-    xShare: "Post on X",
+    share: "Share",
     selectPlan: "Select Itinerary",
   },
 };
@@ -221,11 +221,11 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "plan-show-owner": {
-      // 持ち主・公開中で「Xに投稿」あり。店が 4 件
+      // 持ち主・公開中で共有のボタンあり（C-047）。店が 4 件
       await loginAsNewcomer(page, options);
       const planId = await createShowcasePlan(page, options, { name: SHOWCASE_NAME, isPublic: true, description: SHOWCASE_DESCRIPTION });
       await openDetail(page, locale, planId, SHOPS.length);
-      await expect(main(page).getByRole("link", { name: t.xShare, exact: true })).toBeVisible();
+      await expect(main(page).getByRole("button", { name: t.share, exact: true })).toBeVisible();
       await settlePhotos(page, false);
       break;
     }

@@ -79,7 +79,7 @@ const INTRO_TEXTS: Record<
 };
 
 const SLIDE_COUNT = 4;
-/** 旅程表の「Xに投稿」のボタンの文字（plans.show.x_share）。紹介には出さない（Issue #74） */
+/** 旅程表の「Xに投稿」のボタンの文字（もとの plans.show.x_share。差分台帳 C-047 で共有のボタンに替えた）。紹介には出さない（Issue #74） */
 const X_SHARE: Record<Locale, string> = { ja: "Xに投稿", en: "Post on X" };
 /** マイページのお気に入りの見出し（profiles.show.favorite_izakaya）。4枚目の絵に出る */
 const MYPAGE_FAVORITES: Record<Locale, string> = { ja: "お気に入り居酒屋", en: "Favorite Izakayas" };

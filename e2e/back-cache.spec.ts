@@ -170,18 +170,18 @@ test.describe("変えた後に戻ると古い状態が出ない（US2）と、�
     // 旅程表一覧 → 詳細 → 戻る
     await open(page, "/plans", { locale: "ja" });
     await waitForHydration(page);
-    await main(page).getByRole("heading", { level: 2, name: planName, exact: true }).getByRole("link").click();
+    await main(page).getByRole("heading", { level: 3, name: planName, exact: true }).getByRole("link").click();
     await expect(page).toHaveURL((url) => url.pathname === `/plans/${planId}`);
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planName);
     expect(
       await goBackCounting(page, async () => {
         await expect(page).toHaveURL((url) => url.pathname === "/plans");
-        await expect(main(page).getByRole("heading", { level: 2, name: planName, exact: true }).getByRole("link")).toBeVisible();
+        await expect(main(page).getByRole("heading", { level: 3, name: planName, exact: true }).getByRole("link")).toBeVisible();
       }),
     ).toBe(0);
 
     // 旅程表の詳細 → 店の詳細 → 戻る
-    await main(page).getByRole("heading", { level: 2, name: planName, exact: true }).getByRole("link").click();
+    await main(page).getByRole("heading", { level: 3, name: planName, exact: true }).getByRole("link").click();
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planName);
     await waitForHydration(page);
     await main(page).getByRole("link", { name: nameOf(inPlan), exact: true }).first().click();

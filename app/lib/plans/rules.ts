@@ -1,5 +1,5 @@
 // 旅程表の決まり（specs/005-plans の data-model.md の 2、research.md R-05・R-08・R-09・R-10、D-032）。
-// 純粋な関数だけ。サーバー（loader・action）とブラウザ（並べ替え・X の投稿）の両方で使うので、外の部品は型以外を読み込まない。
+// 純粋な関数だけ。サーバー（loader・action）とブラウザ（並べ替え・共有）の両方で使うので、外の部品は型以外を読み込まない。
 // 画面の文言（「名前なし」など）は、呼ぶ側が訳語を渡す。
 
 import type { Locale } from "~/i18n";
@@ -165,19 +165,35 @@ export function moveItemTo(order: readonly number[], activeId: number, overId: n
   return next;
 }
 
-// ---- X の投稿（R-10） ----
+// ---- 共有（R-10 の X の投稿を、改善点の洗い出しの 7 の (1) で共有ボタンに替えた） ----
 
 /**
- * X の投稿画面の URL。本文は「<名前> <x_message> <詳細の絶対 URL>」。詳細の URL は `<origin>/plans/<番号>?locale=<言語>`。
- * displayName は planDisplayName の text（名前が無いときの「名前なし」の訳語を含む）。サーバーは X に通信しない
+ * 共有ボタンが渡す値。url は詳細の絶対 URL（`<origin>/plans/<番号>?locale=<言語>`）、text は「<名前> <message>」、title は名前。
+ * 共有のシート（Web Share API）には3つとも渡し、シートが無い端末では url だけをコピーする。
+ * displayName は planDisplayName の text（名前が無いときの「名前なし」の訳語を含む）。サーバーはどこにも通信しない
  */
-export function buildXShareUrl(input: {
+export function buildPlanShare(input: {
   origin: string;
   planId: number;
   locale: Locale;
   displayName: string;
   message: string;
-}): string {
-  const text = `${input.displayName} ${input.message} ${input.origin}/plans/${input.planId}?locale=${input.locale}`;
-  return `https://x.com/intent/tweet?${new URLSearchParams({ text })}`;
+}): { url: string; text: string; title: string } {
+  return {
+    url: `${input.origin}/plans/${input.planId}?locale=${input.locale}`,
+    text: `${input.displayName} ${input.message}`,
+    title: input.displayName,
+  };
+}
+
+// ---- 旅程表の店の「ここへ行く」（改善点の洗い出しの 5 の (1)） ----
+
+const MAPS_DIRECTIONS = "https://www.google.com/maps/dir/?api=1";
+
+/**
+ * Google マップで、その店までの徒歩の経路を開く URL。行き先だけを渡し、出発は利用者の現在地（座標を使わない。C-005 と同じ）。
+ * 値は encodeURIComponent でエンコードする（app/lib/izakaya-links.ts と同じ形。あちらは店の詳細のボタンが使う）
+ */
+export function planItemWalkingUrl(shop: { name: string; placeId: string }): string {
+  return `${MAPS_DIRECTIONS}&destination=${encodeURIComponent(shop.name)}&destination_place_id=${encodeURIComponent(shop.placeId)}&travelmode=walking`;
 }

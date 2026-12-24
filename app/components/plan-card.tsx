@@ -1,5 +1,5 @@
 // 旅程表のカード（旅程表一覧とマイページ。specs/005-plans の contracts/screens.md の「共通」「旅程表一覧」、research.md S-02・S-09・C-003、tasks.md T019）。
-// - `<article aria-labelledby>`。見出し（h2）は旅程表名（リンクにしない。名前が無ければ「名前なし」の斜体）
+// - `<article aria-labelledby>`。見出し（h2。C-046 から h3）は旅程表名（リンクにしない。名前が無ければ「名前なし」の斜体）
 // - 写真の場所（PlacePhoto）。カードの写真の店（並べた順で載せている店の1件目）の place_id。無ければ代替の画像。部品はリンクにせず、上に何も重ねない（C-003）
 // - 操作の列: 「見る」（詳細へのリンク。読み上げの名前は「ボタンの文字 + 見出し」。同じ名前のボタンが並ぶため）。
 //   持ち主（ownerActions。旅程表一覧の持ち主のカードだけ）には、「編集」（編集の画面へのリンク）と「削除」（US3 の DeleteButton。確認つき。画面が動き出すまで disabled。
@@ -16,6 +16,8 @@
 //   <summary> だけをカードの右上に absolute で置き、<details> は見出しのすぐ後にふつうに並べる（閉じていると高さ 0、開くと見出しと写真の部品の間に行が入り、写真は下へずれる。
 //   中身を浮かせないので写真の部品に重ならない。憲法 IV）。React の open は付けない（JavaScript が無くても開閉でき、状態を持ち越さない）。
 //   カードを押したときの移動は、card-link.ts が <details>・<summary> の中の押しを除くので移らない。JavaScript があるときは Esc で閉じて「…」にフォーカスを戻す
+// - 改善点の洗い出しの 9（2026-12-24 Nao「対応する」。差分台帳 C-046）: 旅程表一覧を「自分の旅程表」「みんなの旅程表」の節（h2）に分けたので、カードの見出しは h3。
+//   見出しの下に店の数（「n店」。itemCount）を出す（「…」の <details> の後。開くと「編集」「削除」の行の下に来る）
 import { Ellipsis } from "lucide-react";
 import { useId, type KeyboardEvent } from "react";
 
@@ -36,6 +38,8 @@ export type PlanCardProps = {
   name: string | null;
   /** カードの写真の店の place_id。null なら代替の画像 */
   coverPlaceId: string | null;
+  /** 旅程表の店の数（見出しの下に「n店」で出す） */
+  itemCount: number;
   /** Maps の設定。null なら代替の画像 */
   maps: { browserKey: string } | null;
   /** 持ち主の操作（「編集」「削除」）を出すか（旅程表一覧の持ち主のカードだけ。マイページは渡さない） */
@@ -51,7 +55,7 @@ function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
   details.querySelector("summary")?.focus();
 }
 
-export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }: PlanCardProps) {
+export function PlanCard({ id, name, coverPlaceId, itemCount, maps, ownerActions = false }: PlanCardProps) {
   const t = useT();
   const locale = useLocale();
   const headingId = useId();
@@ -64,11 +68,11 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
       {...cardProps}
       className="relative flex cursor-pointer flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground hover:border-primary"
     >
-      <h2 id={headingId} className={ownerActions ? "pr-12 text-lg leading-snug text-balance break-words" : "text-lg leading-snug text-balance break-words"}>
+      <h3 id={headingId} className={ownerActions ? "pr-12 text-lg leading-snug text-balance break-words" : "text-lg leading-snug text-balance break-words"}>
         <LocaleLink ref={linkRef} to={`/plans/${id}`} className="rounded-sm underline-offset-4 hover:underline">
           <PlanName name={name} />
         </LocaleLink>
-      </h2>
+      </h3>
       {ownerActions && (
         <details className="group -mt-3 open:mt-0" onKeyDown={closeOnEscape}>
           <summary className="absolute top-2 right-2 inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-transparent text-muted-foreground select-none group-open:border-primary group-open:text-primary-strong hover:text-foreground [&::-webkit-details-marker]:hidden">
@@ -91,6 +95,9 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
           </div>
         </details>
       )}
+      <p data-testid="plan-item-count" className="-mt-1 text-sm text-muted-foreground">
+        {fillMessage(t.plans.index.item_count, { n: itemCount })}
+      </p>
       {/* href を渡さない（部品が表示できないときの代替の画像も、リンクにしない。移る先は名前のリンクとカードを押したとき） */}
       <CardPhoto>
         <PlacePhoto placeId={coverPlaceId} maps={maps} />

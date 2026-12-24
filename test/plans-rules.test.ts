@@ -4,7 +4,8 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { describe, expect, it } from "vitest";
 
 import {
-  buildXShareUrl,
+  buildPlanShare,
+  planItemWalkingUrl,
   moveItem,
   moveItemTo,
   parseAddItem,
@@ -234,36 +235,49 @@ describe("moveItemTo（ドラッグの結果。dnd-kit の arrayMove と同じ�
   });
 });
 
-describe("buildXShareUrl（research.md R-10）", () => {
+describe("buildPlanShare（旅程表の共有。改善点の洗い出しの 7 の (1)）", () => {
   const base = { origin: "https://example.com", planId: 12, locale: "ja" as const, displayName: "合成の旅程表", message: "を企画しました！ #合成タグ" };
 
-  it("https://x.com/intent/tweet?text= に「名前 message 詳細の URL」をエンコードして付ける", () => {
-    const url = buildXShareUrl(base);
-    expect(url.startsWith("https://x.com/intent/tweet?text=")).toBe(true);
-    const text = new URL(url).searchParams.get("text");
-    expect(text).toBe("合成の旅程表 を企画しました！ #合成タグ https://example.com/plans/12?locale=ja");
-    // text 以外のパラメータは付けない
-    expect([...new URL(url).searchParams.keys()]).toEqual(["text"]);
+  it("url は詳細の絶対 URL（`<origin>/plans/<番号>?locale=<言語>`）、text は「名前 message」、title は名前", () => {
+    expect(buildPlanShare(base)).toEqual({
+      url: "https://example.com/plans/12?locale=ja",
+      text: "合成の旅程表 を企画しました！ #合成タグ",
+      title: "合成の旅程表",
+    });
   });
 
-  it("英語の言語は locale=en（本文の文字は入力どおりに戻る）", () => {
-    const url = buildXShareUrl({ ...base, locale: "en", displayName: "Synthetic plan", message: "Planned! #Tag" });
-    expect(new URL(url).searchParams.get("text")).toBe("Synthetic plan Planned! #Tag https://example.com/plans/12?locale=en");
+  it("英語の言語は locale=en", () => {
+    const share = buildPlanShare({ ...base, locale: "en", displayName: "Synthetic plan", message: "Planned! #Tag" });
+    expect(share.url).toBe("https://example.com/plans/12?locale=en");
+    expect(share.text).toBe("Synthetic plan Planned! #Tag");
   });
 
-  it("空白・&・#・改行・日本語は、URL の中ではエンコードされ、読み戻すと元の文字になる", () => {
-    const url = buildXShareUrl({ ...base, displayName: "a b&c#d\ne" });
-    const query = url.slice("https://x.com/intent/tweet?".length);
-    // 生の & # 改行は text の値の中に残らない（& は別のパラメータに、# はフラグメントになってしまうため）
-    expect(query).not.toMatch(/[&#\n]/);
-    expect(query).toContain("%26");
-    expect(query).toContain("%23");
-    expect(query).toContain("%0A");
-    expect(new URL(url).searchParams.get("text")).toBe(`a b&c#d\ne ${base.message} https://example.com/plans/12?locale=ja`);
+  it("名前が無いときは、呼ぶ側が渡す「名前なし」の訳語がそのまま入る。名前の記号は text にそのまま入り、url には入らない", () => {
+    const untitled = buildPlanShare({ ...base, displayName: planDisplayName(null, "名前なし").text });
+    expect(untitled.text.startsWith("名前なし ")).toBe(true);
+    const symbols = buildPlanShare({ ...base, displayName: "a b&c#d" });
+    expect(symbols.text).toBe(`a b&c#d ${base.message}`);
+    expect(symbols.url).toBe("https://example.com/plans/12?locale=ja");
+  });
+});
+
+describe("planItemWalkingUrl（旅程表の店の「ここへ行く」。改善点の洗い出しの 5 の (1)）", () => {
+  it("Google マップの経路の URL に、行き先の店名と place_id と travelmode=walking を付ける（出発は渡さない＝利用者の現在地）", () => {
+    const url = new URL(planItemWalkingUrl({ name: "合成の店", placeId: "synthetic-place-1" }));
+    expect(`${url.origin}${url.pathname}`).toBe("https://www.google.com/maps/dir/");
+    expect(url.searchParams.get("api")).toBe("1");
+    expect(url.searchParams.get("destination")).toBe("合成の店");
+    expect(url.searchParams.get("destination_place_id")).toBe("synthetic-place-1");
+    expect(url.searchParams.get("travelmode")).toBe("walking");
+    expect(url.searchParams.has("origin")).toBe(false);
   });
 
-  it("名前が無いときは、呼ぶ側が渡す「名前なし」の訳語がそのまま入る", () => {
-    const url = buildXShareUrl({ ...base, displayName: planDisplayName(null, "名前なし").text });
-    expect(new URL(url).searchParams.get("text")?.startsWith("名前なし ")).toBe(true);
+  it("店名の空白・&・# は値の中に閉じ込める（別のパラメータやフラグメントにならない）", () => {
+    const raw = planItemWalkingUrl({ name: "a b&c#d", placeId: "p&q" });
+    expect(raw).not.toContain("#");
+    const url = new URL(raw);
+    expect(url.searchParams.get("destination")).toBe("a b&c#d");
+    expect(url.searchParams.get("destination_place_id")).toBe("p&q");
+    expect(url.searchParams.get("travelmode")).toBe("walking");
   });
 });

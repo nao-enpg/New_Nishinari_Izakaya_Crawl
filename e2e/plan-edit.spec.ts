@@ -358,7 +358,7 @@ test.describe("旅程表一覧の持ち主の操作", () => {
 
       // 自分のカード: 名前のリンクと「…」の中の「編集」「削除」（F22）。読み上げの名前は「ボタンの文字 + 見出し」
       const mine = cardOf(page, own);
-      await expect(mine.getByRole("heading", { level: 2 }).getByRole("link")).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
+      await expect(mine.getByRole("heading", { level: 3 }).getByRole("link")).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
       await expect(planCardMenu(mine)).toBeVisible();
       await openPlanCardMenu(mine);
       await expect(mine.getByRole("link", { name: `${t.edit} ${own}`, exact: true })).toHaveAttribute("href", `/plans/${id}/edit?locale=${locale}`);
