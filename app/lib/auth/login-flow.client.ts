@@ -2,6 +2,9 @@
 // - start: ヘッダーのボタンを押したとき。アプリ内ブラウザなら、案内を出して終わる（R-13）。そうでなければ login.pending を書いてから、Google のアカウントの選択へ移る
 // - resume: Google から戻ったとき（root の Layout の中の部品 LoginFlowBridge の副作用）。結果を /auth/session へ POST し、200 なら戻り先へ移る
 // - onPageShow: bfcache で戻ったとき。ボタンを押せる状態に戻し、login.pending があれば resume を動かす
+// - warmUp: 画面が動き出す前（root の読み込み時）。login.pending があるときだけ、SDK の読み込みを先に始める（client.preload）
+// 結果を待つ間に利用者が別の画面へ移っていたら（currentPlace が resume の始めと違えば）、時間差で元の画面へ飛ばさず、
+// その画面に留まって onSignedInHere を呼ぶ（画面の読み直しと成功の知らせは呼ぶ側。2026-12-24 Nao の選択）。
 // 二重押しはメモリの中の印で防ぐ（login.pending は「Google から戻ったか」の判定にだけ使う。data-model.md の 3）。
 // 失敗は、通信の失敗（network）とサーバーの失敗（server）に分けて onFailure に渡す（specs/007-error-notices の research.md R-10、tasks.md T044）。
 //   network: /auth/session に届かない（fetch が投げた）、SDK の読み込み・開始が投げた、Google から戻った結果が auth/network-request-failed
@@ -48,6 +51,13 @@ export interface LoginFlowOptions {
   locale: Locale;
   /** 失敗の知らせを出す（引数は失敗の種類。帯に noticeKeyFor("login", failure) を出す） */
   onFailure: (failure: LoginFailure) => void;
+  /**
+   * 今の画面（パスとクエリ。画面を移っている途中なら、それとわかる別の値）。resume の始めと終わりで比べ、違えば移らない。
+   * 無ければ、いつも redirectTo へ移る
+   */
+  currentPlace?: () => string;
+  /** 待ちの間に別の画面へ移っていて、移らずにログインを終えたとき（画面を読み直し、成功の知らせを出す） */
+  onSignedInHere?: () => void;
 }
 
 export interface LoginFlow {
@@ -59,6 +69,8 @@ export interface LoginFlow {
   hasPending(): boolean;
   resume(options: LoginFlowOptions): Promise<void>;
   onPageShow(persisted: boolean): Promise<void>;
+  /** login.pending があれば、SDK の読み込みを先に始める。投げない */
+  warmUp(): void;
 }
 
 interface Pending {
@@ -192,7 +204,7 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
   }
 
   async function resume(options: LoginFlowOptions): Promise<void> {
-    last = { config: options.config, locale: options.locale, onFailure: options.onFailure };
+    last = options;
     if (resuming) return;
     const raw = readRaw();
     if (raw === null) return;
@@ -206,6 +218,8 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
 
     resuming = true;
     setStatus("busy");
+    // 結果を待つ間に別の画面へ移ったかを、終わったときに比べる
+    const placeAtStart = options.currentPlace?.() ?? null;
     let destination: string | null = null;
     let failure: LoginFailure | null = null;
     try {
@@ -228,9 +242,15 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
         // 消せなくても、ログインの結果には関わらない
       }
       removePending();
-      if (destination !== null) {
+      const moved = placeAtStart !== null && options.currentPlace?.() !== placeAtStart;
+      if (destination !== null && !moved) {
         // 移るまで busy のまま（移り直す間に押し直させない）。resuming も立てたままにする
         deps.replace(destination);
+      } else if (destination !== null) {
+        // 待ちの間に利用者が別の画面へ移っていた。時間差で飛ばさず、その画面のままログインを終える
+        resuming = false;
+        setStatus("idle");
+        options.onSignedInHere?.();
       } else {
         resuming = false;
         setStatus("idle");
@@ -247,6 +267,15 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
     if (last !== null && readRaw() !== null) await resume(last);
   }
 
+  function warmUp(): void {
+    if (readRaw() === null) return;
+    try {
+      deps.client.preload();
+    } catch {
+      // 先読みに失敗しても、resume がふつうに読み込む
+    }
+  }
+
   return {
     getSnapshot: () => status,
     subscribe(listener) {
@@ -259,6 +288,7 @@ export function createLoginFlow(deps: LoginFlowDeps): LoginFlow {
     hasPending: () => readRaw() !== null,
     resume,
     onPageShow,
+    warmUp,
   };
 }
 

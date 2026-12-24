@@ -9,7 +9,9 @@
 // - フラッシュ: Cookie の知らせ（loader）はヘッダーの下に出す（FlashArea。知らせごとに key を替えて出し直す。R-16。欄の下に出すキーは除く。F7 の S-02 の A）。ブラウザ側の知らせ（client-flash.tsx）は、
 //   画面の下の帯（ActionNoticeBar）に出す（specs/007-error-notices の research.md R-01・S-01 の A、tasks.md T013）
 // - LoginFlowBridge: Layout の中に置く。画面が動き出したら <html> に data-hydrated を付け、Google から戻ったときの処理と bfcache の pageshow をつなぐ（R-09）。
-//   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため
+//   App ではなく Layout に置くのは、エラーページ（404・500）では App の代わりに ErrorBoundary が描かれ、App の副作用が動かないため。
+//   結果を待つ間に利用者が別の画面へ移っていたら、時間差で移らず、その画面を読み直す（ナビがログイン中になり、成功の知らせが出る。2026-12-24 Nao の選択）。
+//   login.pending があるときは、このモジュールを読み込んだ時点（画面が動き出す前。ブラウザだけ）で SDK の読み込みを先に始める（warmUp）
 // - shouldRevalidate: お気に入りの送信（formAction が /favorites で始まる）と、旅程表の店の並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder。F5 の US3）と、
 //   店の追加（POST /izakaya_plans。F14）と、クチコミを書く・消す（POST /izakaya_reviews・DELETE /izakaya_reviews/<番号>。F23）の後は呼び直さない。戻る・進むで、来た先の画面の前の結果をタブのメモリから出すとき（F19。app/lib/back-cache.ts）も
 //   呼び直さない（root の分の .data の要求も出さない）。ほかは既定のまま
@@ -32,6 +34,7 @@ import {
   useLocation,
   useNavigation,
   useRouteError,
+  useRevalidator,
   useRouteLoaderData,
 } from "react-router";
 
@@ -61,6 +64,10 @@ import { isReviewSubmission } from "~/lib/reviews/rules";
 import { backCache, isBackHit, isMutationMethod } from "~/lib/back-cache";
 // ホーム画面に追加の確認のイベント（beforeinstallprompt）を、画面が動き出す前から持っておく（ブラウザだけ。specs/021-pwa-install の research.md R-04）
 import "~/lib/pwa/install-prompt";
+
+// Google から戻ったかもしれない（login.pending がある）ときだけ、画面が動き出す前に SDK の読み込みを始める（ブラウザだけ。
+// サーバーでは `.client` のモジュールの中身が無いので呼ばない）
+if (typeof window !== "undefined") getLoginFlow().warmUp();
 
 // セッションをフラッシュの前に置く（どちらも next() の後に Set-Cookie を足す。同じ名前は重ねない）
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware, flashMiddleware];
@@ -186,11 +193,24 @@ function LoginFlowBridge(): null {
   const firebase = data?.firebase ?? null;
   const locale = useLocale();
   const { show } = useActionNotice();
-  // 動き出した後の呼び出し（pageshow）が、最新の値を読めるようにする
-  const latest = useRef({ firebase, locale, show });
+  const location = useLocation();
+  const navigation = useNavigation();
+  const revalidator = useRevalidator();
+  // 今の画面。移っている途中（ナビの読み込み中・送信中）なら、それとわかる別の値にする（待ちの間に移ったかを比べる）
+  const place =
+    navigation.state === "idle" ? `${location.pathname}${location.search}` : `moving:${navigation.location.pathname}${navigation.location.search}`;
+  // 動き出した後の呼び出し（pageshow・resume の終わり）が、最新の値を読めるようにする
+  const latest = useRef({ firebase, locale, show, place, revalidate: revalidator.revalidate, idle: navigation.state === "idle" });
   useEffect(() => {
-    latest.current = { firebase, locale, show };
+    latest.current = { firebase, locale, show, place, revalidate: revalidator.revalidate, idle: navigation.state === "idle" };
   });
+  // 移らずにログインを終えたとき、移っている途中なら、移り終わってから読み直す（途中の読み込みは、ログインの前の Cookie で送られているため）
+  const revalidateWhenIdle = useRef(false);
+  useEffect(() => {
+    if (navigation.state !== "idle" || !revalidateWhenIdle.current) return;
+    revalidateWhenIdle.current = false;
+    void revalidator.revalidate();
+  }, [navigation.state, revalidator]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-hydrated", "");
@@ -202,6 +222,14 @@ function LoginFlowBridge(): null {
       onFailure: (failure) => {
         const notice = noticeKeyFor("login", failure);
         if (notice !== null) latest.current.show(notice);
+      },
+      currentPlace: () => latest.current.place,
+      // 待ちの間に別の画面へ移っていた: その画面を読み直す（root の loader がログイン中の値と成功の知らせの Cookie を読む）。
+      // 戻る・進むで出す前の結果（F19）は、ログインの前の値なので捨てる
+      onSignedInHere: () => {
+        backCache.forgetAll();
+        if (latest.current.idle) void latest.current.revalidate();
+        else revalidateWhenIdle.current = true;
       },
     });
     if (flow.hasPending()) void flow.resume(options());

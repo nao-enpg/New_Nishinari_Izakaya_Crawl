@@ -12,7 +12,7 @@ export const LEGACY_GOOGLE_SUB = "synthetic-user-0001";
 
 /** 差し替えの部品への指示（contracts/test-login.md の指示のテーブル） */
 export type LoginInstruction =
-  | { result: "success"; googleSub: string; name?: string }
+  | { result: "success"; googleSub: string; name?: string; delayMs?: number }
   | { result: "cancel" }
   | { result: "sdk_error" }
   | { result: "network_error" }
