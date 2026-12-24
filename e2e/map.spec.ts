@@ -265,10 +265,13 @@ test.describe("結果が変わったとき", () => {
 });
 
 // ---- ピンから詳細へ -----------------------------------------------------------------------------
+// 改善2（差分台帳 C-047。2026-12-24 Nao）から、ピンを押すとすぐには移らず、地図の下の札の「詳細」で移る（札のほかの確かめは e2e/nearby-distance.spec.ts）
+
+const DETAILS_TEXT: Record<Locale, string> = { ja: "詳細", en: "Details" };
 
 for (const locale of ["ja", "en"] as const) {
   test.describe(`ピンを押す（${locale}）`, () => {
-    test("その店の詳細へ、言語を保ってサイト内の移動で移る", async ({ page }) => {
+    test("札が出て移らない。札の「詳細」で、その店の詳細へ、言語を保ってサイト内の移動で移る", async ({ page }) => {
       await openList(page, [], locale);
       await openMap(page, locale);
       await expectMarkers(page, LISTED_IDS);
@@ -278,6 +281,10 @@ for (const locale of ["ja", "en"] as const) {
         (window as unknown as { __stay?: number }).__stay = 1;
       });
       await mapFrame(page).getByRole("button", { name: nameOf(id), exact: true }).click();
+      const card = page.getByTestId("map-card");
+      await expect(card.getByRole("heading", { name: nameOf(id), exact: true })).toBeVisible();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+      await card.getByRole("link", { name: `${DETAILS_TEXT[locale]} ${nameOf(id)}` }).click();
       await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${id}` && url.searchParams.get("locale") === locale);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(nameOf(id));
       expect(await page.evaluate(() => (window as unknown as { __stay?: number }).__stay)).toBe(1);

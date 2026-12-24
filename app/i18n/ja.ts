@@ -416,4 +416,13 @@ export const ja = {
     android_step3: "出てきた確認で「追加」か「インストール」を押します。",
     close: "閉じる",
   },
+  // 店までの歩く距離と、地図のピンの札（改善1・2・8 の(1)。差分台帳 A-009・C-047。2026-12-24 Nao）。`{m}`・`{km}`・`{min}` は fillMessage で埋める
+  distance: {
+    walk_m: "約{m}m・徒歩{min}分",
+    walk_km: "約{km}km・徒歩{min}分",
+    map_here: "現在地",
+    map_details: "詳細",
+    map_route: "経路（徒歩）",
+    map_close: "閉じる",
+  },
 } as const;
