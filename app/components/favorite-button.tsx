@@ -11,10 +11,13 @@
 //   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・5）: ハートは入っているときだけ桃色（--accent-neon）の塗り。
 //   入っていないときは白抜きのまま（形の違いで伝える）。フォーカスの輪は base の層の2色の輪
+// - 居酒屋の詳細の店名の右（差分台帳 A-009）は disabledUntilHydrated を付ける: 動き出す前（サーバーの描画・JavaScript が無いとき）は、form を出さずに
+//   押せない button（disabled・type=button）にする（JavaScript が無いときの送信の戻り先が一覧で、詳細から一覧へ飛ぶため。詳細の「旅程表追加」と同じ扱い。C-043）
 import { Heart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { useHydrated } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, withLocale } from "~/i18n";
 import { noticeForActionResult, noticeKeyFor } from "~/lib/action-notice";
@@ -36,10 +39,13 @@ export type FavoriteButtonProps = {
   favoriteId: number | null;
   /** 応答でハートの状態が決まったときに呼ぶ（サーバーの今の状態。notFound のときは null） */
   onResult?: (favoriteId: number | null) => void;
+  /** 動き出すまで押せなくする（居酒屋の詳細。A-009）。一覧は付けない（JavaScript が無くても送れる） */
+  disabledUntilHydrated?: boolean;
 };
 
-export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButtonProps) {
+export function FavoriteButton({ izakayaId, favoriteId, onResult, disabledUntilHydrated = false }: FavoriteButtonProps) {
   const t = useT();
+  const hydrated = useHydrated();
   const locale = useLocale();
   const fetcher = useFetcher<unknown>();
   const { show, clear } = useActionNotice();
@@ -75,6 +81,16 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
     ? withLocale(`/favorites/${shownId}`, locale)
     : withLocale(`/favorites?izakaya_id=${izakayaId}`, locale);
 
+  const heart = <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-accent-neon text-accent-neon")} />;
+  if (disabledUntilHydrated && !hydrated) {
+    return (
+      <Button type="button" variant="outline" size="icon-lg" disabled aria-pressed={pressed}>
+        {heart}
+        <span className="sr-only">{t.izakayas.favorite}</span>
+      </Button>
+    );
+  }
+
   return (
     <form
       method="post"
@@ -99,7 +115,7 @@ export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButt
         aria-disabled={sending ? "true" : undefined}
         className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
-        <Heart aria-hidden="true" className={cn("size-5", pressed && "fill-accent-neon text-accent-neon")} />
+        {heart}
         <span className="sr-only">{t.izakayas.favorite}</span>
       </Button>
     </form>

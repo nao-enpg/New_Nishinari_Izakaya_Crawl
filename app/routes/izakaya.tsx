@@ -31,6 +31,7 @@
 //   クチコミを書いた後は loader を読み直す（shouldRevalidate。root は読み直さない）
 // - 詳細の改善（2026-12-24 Nao 承認、spec なし。差分台帳 A-009・C-048）: loader は見ている人のお気に入りの番号（shop.favoriteId）も返し、ログイン中だけ
 //   店名（h1）の右に一覧と同じハート（FavoriteButton。44px の丸い副のボタン）を置く（丸いボタンの列は4つのまま。5つにすると狭い幅で名前が折れるため。2026-12-24 Nao）。
+//   動き出す前は押せない（disabledUntilHydrated。JavaScript が無いときの送信は一覧へ戻るため。「旅程表追加」と同じ扱い）。
 //   お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
 //   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
 import { env } from "cloudflare:workers";
@@ -123,7 +124,7 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
           </h1>
           {isLoggedIn && (
             <div className="shrink-0">
-              <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} />
+              <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} disabledUntilHydrated />
               {/* 登録・解除の送り先の経路を先に読む（通信が切れた後の最初の押しでもエラーページにしない。一覧と同じ。F7 の R-03） */}
               <ActionRoutePreload action={`/favorites?izakaya_id=${shop.id}&locale=${locale}`} method="post" routeId="routes/favorites" />
               <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
