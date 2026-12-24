@@ -165,7 +165,7 @@ describe("クチコミの節の見出し（F23 の US1。一覧は US3）", () =
   });
 });
 
-describe("お気に入り（A-009）", () => {
+describe("お気に入り（A-010）", () => {
   it("ログイン中は、店名（h1）の右にハート。動き出す前（サーバーの描画）は form を出さず、押せない button（disabled・type=button）。名前は「お気に入り」", () => {
     const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true });
     expect(html).toMatch(/<\/h1><div class="shrink-0"><button[^>]*type="button"[^>]*disabled=""[^>]*aria-pressed="false"/);
@@ -191,7 +191,7 @@ describe("お気に入り（A-009）", () => {
 });
 
 describe("写真の場所", () => {
-  it("部品の枠を --card の地の枠（線と余白）で囲まない（C-048。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
+  it("部品の枠を --card の地の枠（線と余白）で囲まない（C-053。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
     const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
     expect(html).not.toContain("rounded-[20px] border bg-card p-3");
     expect(html).toMatch(/<div class="mx-auto w-full max-w-\[400px\] min-w-\[250px\]">\s*<div[^>]*data-testid="place-photo"/);

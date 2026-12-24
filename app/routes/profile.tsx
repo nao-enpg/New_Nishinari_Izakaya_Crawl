@@ -12,15 +12,14 @@
 //   - 成功: inline=1 は 200 の { ok: true }、ふつうの POST は 303 で /profile へ。どちらも成功のフラッシュの Cookie を付ける
 // - 画面: 「名前を編集」は、JavaScript が動いていれば、その場で入力欄を開く（useFetcher）。動いていなければ /profile/edit へのリンクとして動く。
 //   ふつうの POST の 422 は、入力した値の入った /profile/edit と同じ形のフォームを出す
-// - 写真の上の枠には半透明の地を敷く（research.md R-06）
-// - 画面（上から。Issue #69〈#53 の1件〉で並べ替えた。差分台帳 C-034）: 見出しと名前の枠 →「ログアウト」（F9 でヘッダーから移した）
+// - 画面（差分台帳 C-046。2026-12-24 Nao が UI 改善案の2を採用。それまでは写真の背景の上に半透明の枠が5つ〈C-034 の並び〉）:
+//   写真の背景をやめ、暗い地の上に、上から 見出し「マイページ」（ナビの名前と同じ header.mypage）と名前・「名前を編集」（右に寄せた文字のボタン）
 //   → 見出し「お気に入り居酒屋」とカード（一覧と同じ IzakayaCard。ハート無し。1〜3列。無ければ見出しだけ）
-//   → お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks。本文の一番下。F9 の FR-021、C-031。フッターの代わり）。
-//   「作成した旅程表」の節（F5 US6）と「トップページに戻る」は Issue #69 で外した（旅程表は旅程表の画面で見る。トップへは下のナビで移れる）。
+//   →「ホーム画面に追加」（F21。出さない端末では行ごと消す）と「ログアウト」（F9 でヘッダーから移した）を1行ずつ（app/components/list-row.ts）
+//   → お問い合わせ・利用規約・プライバシーポリシーへのリンク（LegalLinks の枠の無い形。本文の一番下。F9 の FR-021、C-031。フッターの代わり）。
+//   枠は店のカードだけ。「作成した旅程表」の節（F5 US6）と「トップページに戻る」は Issue #69 で外した（C-034）。
 //   お気に入りの節は、見出しを指す `section aria-labelledby`（E2E が節のカードを数えられるように）
-// - F9（specs/009-design-refresh の contracts/screens.md の 8・9、docs/design.md の 3〜5、FR-015、tasks.md T033）: 構成・文言・操作は今のまま、class だけ替える。
-//   写真の上の枠（bg-photo-scrim）は、ログインの画面（login.tsx。T030）と同じく角 20px と飾りの線にし、影を付けない（docs/design.md の 4。tasks.md の T011 の補い）。
-//   見出し（h1・h2）の書体と太さは base の層（font-bold は付けない）
+// - 見出し（h1・h2）の書体と太さは base の層（font-bold は付けない）
 // - お気に入りの段階表示（差分台帳 C-045。2026-12-24 Nao「マイページのお気に入り居酒屋も、居酒屋一覧と同様に10件ずつのページネーションを導入」）:
 //   居酒屋一覧の段階表示（F8。specs/008-izakaya-list-more）と同じ形にする。カードは入れた日時の新しい順の先頭から、URL の shown（parseShown。loader では読まない）までに切り、
 //   カードの並びの直後に件数の文とボタン（IzakayaListMore。10件以下・0件のときは何も描かない）。押したときの扱いも一覧と同じ useListMoreClick
@@ -30,11 +29,13 @@ import { env } from "cloudflare:workers";
 import { useEffect, useId, useMemo, useReducer, useRef, useState } from "react";
 import { data, Form, redirect, useFetcher, useLocation, type ShouldRevalidateFunctionArgs } from "react-router";
 
+import { ChevronRight, LogOut, PencilLine } from "lucide-react";
+
 import type { Route } from "./+types/profile";
 import { InstallGuideCard } from "~/components/install-guide-card";
 import { LegalLinks } from "~/components/legal-links";
+import { LIST_ROW_CHEVRON_CLASS, LIST_ROW_CLASS, LIST_ROW_ICON_CLASS } from "~/components/list-row";
 import { LocaleLink } from "~/components/locale-link";
-import { PhotoBackground } from "~/components/photo-background";
 import { ProfileNameForm } from "~/components/profile-name-form";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
@@ -222,20 +223,21 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   const plainFailure = actionData && "reason" in actionData ? actionData : null;
 
   return (
-    <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset)-var(--oji-button-space,0px))] flex-col items-center justify-center gap-6 px-4 py-8">
-      <PhotoBackground />
-      <div className="w-full max-w-md space-y-6 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
-        <h1 className="text-center text-2xl">{t.profiles.profile}</h1>
+    // 写真の背景をやめ、暗い地の上に1つの流れで並べる（差分台帳 C-046。2026-12-24 Nao が UI 改善案の2を採用）。
+    // 上から: 見出し「マイページ」と名前・名前の編集 → お気に入りの見出しとカード → 「ホーム画面に追加」「ログアウト」の行 → サイトの情報へのリンク
+    <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-6 md:py-8">
+      <div className="space-y-2">
+        <h1 className="text-[1.75rem]">{t.header.mypage}</h1>
         {plainFailure ? (
-          <ProfileNameForm defaultName={plainFailure.name} reason={plainFailure.reason} />
+          <div className="max-w-md">
+            <ProfileNameForm defaultName={plainFailure.name} reason={plainFailure.reason} />
+          </div>
         ) : (
           <>
-            <p className="text-center text-xl font-bold break-words">{loaderData.name}</p>
-            {editing ? (
-              <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus reason={inline.reason} focusToken={inline.focusToken} />
-            ) : (
-              <div className="flex justify-center">
-                <Button asChild variant="outline" size="lg">
+            <div className="flex max-w-md items-center justify-between gap-2">
+              <p className="min-w-0 text-lg break-words">{loaderData.name}</p>
+              {!editing && (
+                <Button asChild variant="ghost" className="shrink-0 text-primary">
                   <LocaleLink
                     to="/profile/edit"
                     onClick={(event) => {
@@ -244,25 +246,22 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
                       setEditing(true);
                     }}
                   >
+                    <PencilLine aria-hidden="true" strokeWidth={1.75} />
                     {t.profiles.edit_name}
                   </LocaleLink>
                 </Button>
+              )}
+            </div>
+            {editing && (
+              <div className="max-w-md">
+                <ProfileNameForm defaultName={loaderData.name} fetcher={fetcher} autoFocus reason={inline.reason} focusToken={inline.focusToken} />
               </div>
             )}
           </>
         )}
       </div>
-      {/* ログアウト（プロフィールの枠のすぐ後。Issue #69。F9〈specs/009-design-refresh の contracts/screens.md の 8、FR-009〉では最後だった）。今までヘッダーにあったものと同じフォーム:
-          JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}
-      <div className="flex w-full max-w-md justify-center rounded-[20px] border bg-photo-scrim p-3">
-        <Form method="post" action={`/logout?locale=${locale}`} reloadDocument>
-          <Button type="submit" variant="outline" size="lg">
-            {t.header.logout}
-          </Button>
-        </Form>
-      </div>
-      <section aria-labelledby={favoriteHeadingId} className="w-full max-w-6xl space-y-4 rounded-[20px] border bg-photo-scrim p-4 text-photo-foreground md:p-8">
-        <h2 id={favoriteHeadingId} className="text-center text-xl">
+      <section aria-labelledby={favoriteHeadingId} className="space-y-4">
+        <h2 id={favoriteHeadingId} className="text-[1.375rem]">
           {t.profiles.show.favorite_izakaya}
         </h2>
         {visibleFavorites.length > 0 && (
@@ -289,10 +288,28 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
           onClick={showMore}
         />
       </section>
-      {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。サイトの情報へのリンクのすぐ上。出さないときは何も描かない */}
-      <InstallGuideCard className="max-w-md" />
-      {/* 本文の一番下（お気に入りの節の下）に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた） */}
-      <LegalLinks />
+      <div className="max-w-md space-y-4">
+        {/* 1行ずつの操作（C-046）。線は行の間と上下 */}
+        <ul className="border-t">
+          {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。出さないときは中身が空になり、行ごと消す */}
+          <li className="border-b empty:hidden">
+            <InstallGuideCard variant="row" />
+          </li>
+          {/* ログアウト（F9〈contracts/screens.md の 8、FR-009〉からマイページの中）。今までと同じフォーム:
+              JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}
+          <li className="border-b">
+            <Form method="post" action={`/logout?locale=${locale}`} reloadDocument>
+              <button type="submit" className={LIST_ROW_CLASS}>
+                <LogOut aria-hidden="true" strokeWidth={1.75} className={LIST_ROW_ICON_CLASS} />
+                <span>{t.header.logout}</span>
+                <ChevronRight aria-hidden="true" strokeWidth={1.75} className={LIST_ROW_CHEVRON_CLASS} />
+              </button>
+            </Form>
+          </li>
+        </ul>
+        {/* 本文の一番下に、サイトの情報へのリンク（F9 の FR-021、C-031。フッターはやめた）。写真が無いので枠を付けない */}
+        <LegalLinks variant="plain" className="max-w-none" />
+      </div>
     </main>
   );
 }

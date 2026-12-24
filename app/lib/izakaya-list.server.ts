@@ -158,9 +158,9 @@ type DetailRow = { id: number; name: string; description: string | null; place_i
 /**
  * 店の詳細を読む（data-model.md の 3「詳細」）。載せている店（hidden = 0 かつ place_id あり）だけ。
  * 非表示・place_id の無い店・無い番号は null（呼ぶ側は同じ 404 にする。クチコミの文の結果は使わない）。タグは表示順（sort_order、同じなら番号）。
- * `batch()` の1回（店・タグ・クチコミの件数・クチコミの一覧の4文。F23。ログイン中はお気に入りの1文を足して5文。A-009）。値は bind で渡す。
+ * `batch()` の1回（店・タグ・クチコミの件数・クチコミの一覧の4文。F23。ログイン中はお気に入りの1文を足して5文。A-010）。値は bind で渡す。
  * viewerId は見ている人の番号（ログインしていなければ 0）。その人のクチコミにだけ mine（消すのに使う番号）を付ける。
- * favoriteId は、見ている人がこの店をお気に入りに入れていれば、そのお気に入りの番号（入れていない・ログインしていなければ null。A-009）
+ * favoriteId は、見ている人がこの店をお気に入りに入れていれば、そのお気に入りの番号（入れていない・ログインしていなければ null。A-010）
  */
 export async function getIzakayaDetail(
   db: Pick<D1Database, "prepare" | "batch">,
@@ -176,7 +176,7 @@ export async function getIzakayaDetail(
     reviewCount,
     reviewList,
   ];
-  // 見ている人のお気に入り（A-009）。ログインしていない（0）ときは文を足さない（読み込みを省く）
+  // 見ている人のお気に入り（A-010）。ログインしていない（0）ときは文を足さない（読み込みを省く）
   if (viewerId > 0) statements.push(db.prepare(`SELECT id FROM favorites WHERE user_id = ? AND izakaya_id = ? LIMIT 1`).bind(viewerId, id));
   const [shopResult, tagResult, countResult, listResult, favoriteResult] = await db.batch(statements);
   const row = (shopResult!.results as DetailRow[])[0];

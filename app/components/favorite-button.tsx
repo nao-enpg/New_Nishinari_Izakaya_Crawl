@@ -11,7 +11,7 @@
 //   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・5）: ハートは入っているときだけ桃色（--accent-neon）の塗り。
 //   入っていないときは白抜きのまま（形の違いで伝える）。フォーカスの輪は base の層の2色の輪
-// - 居酒屋の詳細の店名の右（差分台帳 A-009）は disabledUntilHydrated を付ける: 動き出す前（サーバーの描画・JavaScript が無いとき）は、form を出さずに
+// - 居酒屋の詳細の店名の右（差分台帳 A-010）は disabledUntilHydrated を付ける: 動き出す前（サーバーの描画・JavaScript が無いとき）は、form を出さずに
 //   押せない button（disabled・type=button）にする（JavaScript が無いときの送信の戻り先が一覧で、詳細から一覧へ飛ぶため。詳細の「旅程表追加」と同じ扱い。C-043）
 import { Heart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -39,7 +39,7 @@ export type FavoriteButtonProps = {
   favoriteId: number | null;
   /** 応答でハートの状態が決まったときに呼ぶ（サーバーの今の状態。notFound のときは null） */
   onResult?: (favoriteId: number | null) => void;
-  /** 動き出すまで押せなくする（居酒屋の詳細。A-009）。一覧は付けない（JavaScript が無くても送れる） */
+  /** 動き出すまで押せなくする（居酒屋の詳細。A-010）。一覧は付けない（JavaScript が無くても送れる） */
   disabledUntilHydrated?: boolean;
 };
 

@@ -29,8 +29,23 @@ export interface MapOptions {
 /** `google.maps.ColorScheme` の値（DARK・LIGHT・FOLLOW_SYSTEM） */
 export type MapColorScheme = "DARK" | "LIGHT" | "FOLLOW_SYSTEM";
 
-/** 地図。使うメソッドは無いので、中身の無い型にする（`AdvancedMarkerElement` の `map` に渡すだけ） */
-export type GoogleMap = object;
+/** 表示範囲（Maps の LatLngBoundsLiteral。core の LatLngBounds を読まずに渡せる） */
+export interface LatLngBoundsLiteral {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
+
+/**
+ * 地図。使うメソッドだけ（改善2。差分台帳 C-047）。近い10件のときに、現在地とピンが全部入るよう寄せ（fitBounds。余白は px）、
+ * 近い10件でなくなったら決まりの中心とズームに戻す。どれも地図を作り直さない（地図の読み込みの件数は増えない）
+ */
+export interface GoogleMap {
+  fitBounds(bounds: LatLngBoundsLiteral, padding?: number): void;
+  setCenter(center: LatLngLiteral): void;
+  setZoom(zoom: number): void;
+}
 
 export interface GoogleMapConstructor {
   new (element: HTMLElement, options: MapOptions): GoogleMap;
@@ -43,6 +58,10 @@ export interface AdvancedMarkerElementOptions {
   title?: string;
   /** 押せる（`gmp-click` が出る。キーボードでも選べる）。ピンを押せるようにするには true を渡す */
   gmpClickable?: boolean;
+  /** ピンの見た目の要素（改善2: 近い10件の番号の丸と、現在地の点）。渡さなければ Google の標準のピン */
+  content?: HTMLElement | null;
+  /** 重なりの順（現在地の点をピンの上に出す） */
+  zIndex?: number | null;
 }
 
 /** ピン。`map` を `null` にすると地図から外れる。押すと `gmp-click` が出る */

@@ -3,7 +3,7 @@
 // 合成データは scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET（pnpm db:seed と同じ文）。
 // F23（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、tasks.md T004）: 同じ batch() にクチコミの件数と一覧の2文を足し、
 // reviews（total・items・capped）を返す。クチコミの行は、このファイルの中で直接入れる（合成データのクチコミには頼らない）。
-// 詳細のお気に入り（差分台帳 A-009）: 同じ batch() に見ている人のお気に入りの1文を足し、favoriteId（入っていなければ null）を返す。
+// 詳細のお気に入り（差分台帳 A-010）: 同じ batch() に見ている人のお気に入りの1文を足し、favoriteId（入っていなければ null）を返す。
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -180,7 +180,7 @@ describe("載せていない店・無い番号は null", () => {
 });
 
 describe("問い合わせの形（S-05）", () => {
-  it("ログインしていないときは batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23。お気に入りの文は足さない。A-009）", async () => {
+  it("ログインしていないときは batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23。お気に入りの文は足さない。A-010）", async () => {
     const { db, batchSizes, queries } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id);
     expect(batchSizes).toEqual([4]);
@@ -193,7 +193,7 @@ describe("問い合わせの形（S-05）", () => {
     expect(batchSizes).toEqual([4]);
   });
 
-  it("見ている人がいれば batch() は1回で5文（お気に入りの1文を足す。A-009）", async () => {
+  it("見ている人がいれば batch() は1回で5文（お気に入りの1文を足す。A-010）", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1);
     expect(batchSizes).toEqual([5]);
@@ -211,7 +211,7 @@ describe("問い合わせの形（S-05）", () => {
   });
 });
 
-// ---- お気に入り（A-009） ----
+// ---- お気に入り（A-010） ----
 
 describe("お気に入り（favoriteId）", () => {
   const SHOP_ID = WITH_DESCRIPTION.id;

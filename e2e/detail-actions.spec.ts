@@ -5,7 +5,7 @@
 //   ログインして、その人の旅程表に足す（クチコミは書かないので、どの店に足しても「一番上」「件数」は揺れない）。合成の旧ユーザーの旅程表は変えない
 // - Radix のシートは <main> の外に描かれる（portal）。シートの中は page.getByRole("dialog", …) から探す
 // - リンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。新しいタブは開かずに、属性で確かめる
-// - 店名の右のお気に入り（差分台帳 A-009）: uniqueGoogleSub の新しい人で入れて外す（合成の旧ユーザーのお気に入りは変えない）
+// - 店名の右のお気に入り（差分台帳 A-010）: uniqueGoogleSub の新しい人で入れて外す（合成の旧ユーザーのお気に入りは変えない）
 import type { Locator, Page } from "@playwright/test";
 
 import { izakayaLinks } from "../app/lib/izakaya-links.ts";
@@ -241,12 +241,12 @@ test.describe("丸いボタンの列（US1）", () => {
   }
 });
 
-// ---- 店名の右のお気に入り（差分台帳 A-009） -------------------------------------------------------
+// ---- 店名の右のお気に入り（差分台帳 A-010） -------------------------------------------------------
 
 const FAVORITE: Record<Locale, string> = { ja: "お気に入り", en: "Favorite" };
 const favoriteOf = (page: Page, locale: Locale) => main(page).getByRole("button", { name: FAVORITE[locale], exact: true });
 
-test.describe("店名の右のお気に入り（A-009）", () => {
+test.describe("店名の右のお気に入り（A-010）", () => {
   for (const locale of LOCALES) {
     test(`${locale}: 押すと画面を移らずに入り（aria-pressed=true）、読み直しても入ったまま。もう一度押すと外れる`, async ({ page }, testInfo) => {
       await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");

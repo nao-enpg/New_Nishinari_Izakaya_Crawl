@@ -3,13 +3,18 @@
 // - loader: `:id` を `parseId` で読み（`^[1-9][0-9]{0,8}$` だけ）→ null なら 404 → `getPlanDetail` → 無ければ 404。
 //   非公開で持ち主でない人（未ログインを含む）は、中身を返さずに 302 `/plans?locale=<言語>` と Cookie の知らせ（alert・plans_public_false。S-07）。
 //   持ち主かは、旅程表の user_id とログイン中のユーザー（root の middleware の userContext）で決める（要求の値から読まない）。
-//   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items（id・izakayaId・name・listed）だけ。持ち主の番号（user_id）は渡さない。
-//   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-035）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さず、
-//   店の place_id も（載せている店も）渡さない。getPlanDetail は変えず、ここで外す
+//   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items（id・izakayaId・name・listed・placeId）だけ。持ち主の番号（user_id）は渡さない。
+//   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-035）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さない。
+//   店の place_id は、F17 では渡さなかったが、「ここへ行く」（改善点の洗い出しの 5 の (1)。差分台帳 C-050）の経路の URL に使うので、載せている店の分だけ渡す
+//   （getPlanDetail が載せていない店を null にしている）
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
-//   持ち主には公開設定（US5。「他の人に公開する: 公開か非公開」）と、公開中なら「Xに投稿」（US5。buildXShareUrl。オリジンは root の loader の値。target="_blank"・rel="noopener noreferrer"）、
-//   「居酒屋を追加」（US2。居酒屋一覧へのリンク）と、並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。持ち主は並べ替え・外す、
-//   ほかの人は読むだけ）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
+//   持ち主には公開の状態（US5）・「居酒屋を追加」（US2。居酒屋一覧へのリンク）・並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。
+//   持ち主は並べ替え・外す、ほかの人は読むだけ）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
+// - UI 改善案の5（2026-12-24 Nao 採用。差分台帳 C-051）: 公開の状態は「他の人に公開する: 公開」をやめ、目のアイコンと「公開中」＋「旅程表の一覧で、ほかの人も見られます」
+//   （非公開は「非公開」＋「自分だけが見られます」）の2行。「居酒屋を追加」は主なボタン（シアン。スマホでは幅いっぱい）にして状態の行から分け、
+//   並べ替えの説明はつかむアイコンを付けてカードのすぐ上に置く
+// - 共有（改善点の洗い出しの 7 の (1)。2026-12-24 Nao「1だけ対応」。差分台帳 C-049）: 「Xに投稿」を PlanShareButton（共有のシート、無ければリンクのコピー）に替え、
+//   公開中の旅程表なら持ち主にも見ている人にも出す（持ち主は状態の行の右、ほかの人は説明の下）。値は buildPlanShare。オリジンは root の loader の値
 // - action（R15・R16。US4）: 方法の確かめ（PATCH・PUT・POST は更新、DELETE は削除、ほかは 404。ログインの確かめより先）→ requireUser（未ログインは何も変えずに /login へ。
 //   更新の戻り先は編集の画面、削除の戻り先は一覧）→ `:id`（`^[1-9][0-9]{0,8}$` だけ。ほかは 404）→
 //   更新: getOwnPlan（持ち主の条件は文の中。他人・無い番号は 404 で、検証に通らない値でも 404 が先）→ 本文から plan[name]・plan[public]・plan[description] だけを読み、検証
@@ -24,6 +29,7 @@
 //   409 の読み直し（revalidate()）は、既定のまま
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、FR-015、tasks.md T032）: 構成・文言・操作は今のまま。見出し（h1）の書体と太さは base の層（font-bold は付けない）
 import { env } from "cloudflare:workers";
+import { Eye, EyeOff, GripVertical, Plus } from "lucide-react";
 import { data, redirect, type ShouldRevalidateFunctionArgs, useRouteLoaderData } from "react-router";
 
 import type { Route } from "./+types/plan";
@@ -32,6 +38,7 @@ import { LocaleLink } from "~/components/locale-link";
 import { PlanForm } from "~/components/plan-form";
 import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
+import { PlanShareButton } from "~/components/plan-share-button";
 import { Button } from "~/components/ui/button";
 import { getLocale, useLocale, useT, withLocale } from "~/i18n";
 import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
@@ -44,7 +51,7 @@ import { parseId } from "~/lib/izakaya-search";
 import { deletePlan } from "~/lib/plan-deletion.server";
 import { getOwnPlan, getPlanDetail, updatePlan } from "~/lib/plans.server";
 import { readPlanForm } from "~/lib/plans-request.server";
-import { buildXShareUrl, isReorderSubmission, planDisplayName, validatePlanForm } from "~/lib/plans/rules";
+import { buildPlanShare, isReorderSubmission, planDisplayName, validatePlanForm } from "~/lib/plans/rules";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const id = parseId(params.id);
@@ -65,8 +72,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { plan } = detail;
   return {
     plan: { id: plan.id, name: plan.name, description: plan.description, isPublic: plan.isPublic, mine },
-    // place_id は渡さない（F17。写真の部品を作らないので使わない）
-    items: detail.items.map(({ id, izakayaId, name, listed }) => ({ id, izakayaId, name, listed })),
+    // place_id は「ここへ行く」の経路の URL にだけ使う（載せている店だけ。載せていない店は getPlanDetail が null にする。写真の部品は作らない。C-050）
+    items: detail.items.map(({ id, izakayaId, name, listed, placeId }) => ({ id, izakayaId, name, listed, placeId })),
   };
 }
 
@@ -162,8 +169,19 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
   const t = useT();
   const locale = useLocale();
   const { plan, items } = loaderData;
-  // 「Xに投稿」の URL のオリジンは、要求の値ではなく root の loader の値を使う（R-10。staging と本番で違う）
+  // 共有の URL のオリジンは、要求の値ではなく root の loader の値を使う（R-10。staging と本番で違う）
   const origin = useRouteLoaderData<typeof rootLoader>("root")?.origin;
+  // 共有のボタンは公開中の旅程表だけ（非公開は持ち主しか開けない）。持ち主にもほかの人にも出す
+  const share =
+    plan.isPublic && origin
+      ? buildPlanShare({
+          origin,
+          planId: plan.id,
+          locale,
+          displayName: planDisplayName(plan.name, t.plans.untitled).text,
+          message: t.plans.show.share_message,
+        })
+      : null;
 
   // 更新の検証に通らなかったとき（422）は、入れた値の入った編集のフォームを描く（読み直すと、詳細に戻る）。持ち主の確かめは済んでいる（action が先に 404）
   if (actionData && "failure" in actionData) {
@@ -192,34 +210,41 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           {plan.description}
         </p>
       )}
-      {/* 持ち主の欄。公開設定と、公開中なら「Xに投稿」（US5。FR-021。非公開の旅程表と持ち主でない人には出さない）。
-          「居酒屋を追加」は居酒屋一覧へのリンク（旅程表に店を足す導線。US2）。並べ替えの説明（US3。ここだけで足す） */}
+      {/* 持ち主の欄（UI 改善案の5。C-051）。公開の状態の2行と、公開中なら共有のボタン（右）→ 主なボタンの「居酒屋を追加」→ 並べ替えの説明（カードのすぐ上） */}
       {plan.mine && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p data-testid="plan-public" className="text-sm">
-            {t.plans.show.public}: {plan.isPublic ? t.plans.show.public_true : t.plans.show.public_false}
-          </p>
-          {plan.isPublic && origin && (
-            <Button asChild variant="outline" size="lg" className="h-11 px-4">
-              <a
-                href={buildXShareUrl({
-                  origin,
-                  planId: plan.id,
-                  locale,
-                  displayName: planDisplayName(plan.name, t.plans.untitled).text,
-                  message: t.plans.show.x_message,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t.plans.show.x_share}
-              </a>
-            </Button>
-          )}
-          <Button asChild variant="outline" size="lg" className="h-11 px-4">
-            <LocaleLink to="/izakayas">{t.plans.show.add_izakaya}</LocaleLink>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p data-testid="plan-public" className="flex items-start gap-2 text-sm leading-normal">
+              {plan.isPublic ? (
+                <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+              ) : (
+                <EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              )}
+              <span className="flex flex-col">
+                <span data-testid="plan-public-state">{plan.isPublic ? t.plans.show.public_true : t.plans.show.public_false}</span>
+                <span className="text-muted-foreground">{plan.isPublic ? t.plans.show.public_true_note : t.plans.show.public_false_note}</span>
+              </span>
+            </p>
+            {share !== null && <PlanShareButton share={share} />}
+          </div>
+          <Button asChild size="lg" className="h-11 w-full px-4 sm:w-auto">
+            <LocaleLink to="/izakayas">
+              <Plus aria-hidden="true" className="size-5" />
+              {t.plans.show.add_izakaya}
+            </LocaleLink>
           </Button>
-          {items.length > 0 && <p className="text-sm text-muted-foreground">{t.plans.show.description}</p>}
+          {items.length > 0 && (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <GripVertical aria-hidden="true" className="size-4 shrink-0" />
+              <span>{t.plans.show.description}</span>
+            </p>
+          )}
+        </>
+      )}
+      {/* 持ち主でない人には、公開中の旅程表の共有のボタンだけ（C-049） */}
+      {!plan.mine && share !== null && (
+        <div>
+          <PlanShareButton share={share} />
         </div>
       )}
       {items.length > 0 && <PlanItemList key={plan.id} items={items} mine={plan.mine} />}

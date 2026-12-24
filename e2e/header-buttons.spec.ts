@@ -113,7 +113,7 @@ test.describe("旅程表の「…」（US3）", () => {
       await expect(edit).toBeVisible();
       await expect(del).toBeVisible();
       // 名前の下、写真の部品の上の端より上（重ならない）
-      const heading = (await card.getByRole("heading", { level: 2 }).boundingBox())!;
+      const heading = (await card.getByRole("heading", { level: 3 }).boundingBox())!;
       const photo = (await card.getByTestId("place-photo").boundingBox())!;
       for (const box of [(await edit.boundingBox())!, (await del.boundingBox())!]) {
         expect(box.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);

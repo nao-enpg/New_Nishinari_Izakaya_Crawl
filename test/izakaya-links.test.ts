@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { izakayaLinks } from "../app/lib/izakaya-links";
+import { planItemWalkingUrl } from "../app/lib/plans/rules";
 
 const SHOP = { name: "架空酒場 いろは", placeId: "synthetic-place-0001" };
 
@@ -14,12 +15,18 @@ describe("izakayaLinks: URL の形（R-08）", () => {
     );
   });
 
-  it("行き方は dir の形で、行き先に店名と place_id を渡し、移動の手段は徒歩。出発は指定しない（C-005・C-046）", () => {
+  it("行き方は dir の形で、行き先に店名と place_id を渡し、移動の手段は徒歩。出発は指定しない（C-005・C-052）", () => {
     const { directions } = izakayaLinks(SHOP);
     expect(directions).toBe(
       `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(SHOP.name)}&destination_place_id=synthetic-place-0001&travelmode=walking`,
     );
     expect(directions).not.toContain("origin");
+  });
+
+  it("行き方の URL は、旅程表の店の「ここへ行く」と同じ作り方（1つにまとめた。C-052）", () => {
+    for (const shop of [SHOP, { name: "a b&c#d", placeId: "p&q" }]) {
+      expect(izakayaLinks(shop).directions).toBe(planItemWalkingUrl(shop));
+    }
   });
 
   it("YouTube の語は「西成 」+ 店名（現行と同じ形）", () => {

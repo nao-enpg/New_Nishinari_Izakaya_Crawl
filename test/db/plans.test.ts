@@ -88,6 +88,18 @@ describe("listPlans（一覧。R10）", () => {
     expect((await listPlans(env.DB, 1)).find((p) => p.id === 6)!.coverPlaceId).toBe(placeIdOf(1));
   });
 
+  it("itemCount は旅程表の店の数（載せていない店・同じ店の2件目も数える。改善点の洗い出しの 9）", async () => {
+    const plans = await listPlans(env.DB, 1);
+    const countOf = (id: number) => plans.find((p) => p.id === id)!.itemCount;
+    // 旅程表 1: 店 1・2・1（同じ店の2件目も数える）、3: 店なし、6: 載せていない店2件を含む4件、7: 店 7 件
+    expect(countOf(1)).toBe(3);
+    expect(countOf(3)).toBe(0);
+    expect(countOf(6)).toBe(4);
+    expect(countOf(7)).toBe(7);
+    // 他人の公開の旅程表（5: 店 1・9）も数える
+    expect(countOf(5)).toBe(2);
+  });
+
   it("店が無い・載せている店が無いときは null", async () => {
     // 旅程表 3 は店が無い
     expect((await listPlans(env.DB, 1)).find((p) => p.id === 3)!.coverPlaceId).toBeNull();
@@ -104,9 +116,9 @@ describe("listPlans（一覧。R10）", () => {
     expect((await listPlans(env.DB, 1)).find((p) => p.id === 1)!.coverPlaceId).toBe(placeIdOf(2));
   });
 
-  it("返す列は id・name・mine・coverPlaceId だけ（持ち主の番号などを返さない）", async () => {
+  it("返す列は id・name・mine・coverPlaceId・itemCount だけ（持ち主の番号などを返さない）", async () => {
     const [first] = await listPlans(env.DB, 1);
-    expect(Object.keys(first!).sort()).toEqual(["coverPlaceId", "id", "mine", "name"]);
+    expect(Object.keys(first!).sort()).toEqual(["coverPlaceId", "id", "itemCount", "mine", "name"]);
   });
 });
 

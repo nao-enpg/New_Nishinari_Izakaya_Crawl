@@ -23,8 +23,8 @@ const attr = (tag: string, name: string): string | null => new RegExp(`\\s${name
 describe("カードの <article> に役割・Tab の止まる所を足さない（FR-006）", () => {
   const cases: [string, string, React.ReactNode][] = [
     ["居酒屋のカード", "/izakayas?locale=ja", <IzakayaCard key="i" id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={null} />],
-    ["旅程表のカード", "/plans?locale=ja", <PlanCard key="p" id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />],
-    ["旅程表の店のカード", "/plans/2?locale=ja", <PlanItemCard key="s" position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true }} />],
+    ["旅程表のカード", "/plans?locale=ja", <PlanCard key="p" id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} />],
+    ["旅程表の店のカード", "/plans/2?locale=ja", <PlanItemCard key="s" position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true , placeId: null }} />],
   ];
   for (const [name, url, node] of cases) {
     it(name, () => {
@@ -40,8 +40,8 @@ describe("押せる見た目（R-04。指したときに指の形のカーソル
   it("居酒屋のカード・旅程表のカード・載せている店のカードは cursor-pointer と hover:border-primary", () => {
     for (const html of [
       render("/izakayas?locale=ja", <IzakayaCard id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={null} />),
-      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />),
-      render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true }} />),
+      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} />),
+      render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true , placeId: null }} />),
     ]) {
       const cls = attr(articleTag(html), "class")!.split(/\s+/);
       expect(cls).toContain("cursor-pointer");
@@ -50,7 +50,7 @@ describe("押せる見た目（R-04。指したときに指の形のカーソル
   });
 
   it("ドラッグできるカードは cursor-grab のまま（cursor-pointer を付けない）。線の色は変える", () => {
-    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true }} draggable />);
+    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true , placeId: null }} draggable />);
     const cls = attr(articleTag(html), "class")!.split(/\s+/);
     expect(cls).toContain("cursor-grab");
     expect(cls).not.toContain("cursor-pointer");
@@ -58,7 +58,7 @@ describe("押せる見た目（R-04。指したときに指の形のカーソル
   });
 
   it("載せていない店のカードは押せない見た目のまま", () => {
-    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: false }} draggable />);
+    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: false , placeId: null }} draggable />);
     const cls = attr(articleTag(html), "class")!.split(/\s+/);
     expect(cls).not.toContain("cursor-pointer");
     expect(cls).not.toContain("hover:border-primary");
@@ -90,24 +90,24 @@ describe("旅程表のカード（F22 の FR-007・FR-009・FR-010。「見る�
   const summaryTag = (html: string): string | null => /<summary\b[^>]*>/.exec(html)?.[0] ?? null;
 
   it("名前が旅程表の詳細へのリンクで、「見る」は無い", () => {
-    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />);
-    expect(html).toMatch(/<h2\b[^>]*>\s*<a\b[^>]*href="\/plans\/2\?locale=ja"[^>]*>合成の旅程表<\/a>/);
+    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} />);
+    expect(html).toMatch(/<h3\b[^>]*>\s*<a\b[^>]*href="\/plans\/2\?locale=ja"[^>]*>合成の旅程表<\/a>/);
     expect(html).not.toMatch(/>(見る|View)</);
   });
 
   it("名前の無い旅程表は「名前なし」のリンク", () => {
-    const html = render("/plans?locale=ja", <PlanCard id={2} name={null} coverPlaceId={null} maps={null} />);
+    const html = render("/plans?locale=ja", <PlanCard id={2} name={null} coverPlaceId={null} itemCount={0} maps={null} />);
     expect(html).toMatch(/<a\b[^>]*href="\/plans\/2\?locale=ja"[^>]*><em class="italic">名前なし<\/em><\/a>/);
   });
 
   it("持ち主でないときは「…」も「編集」「削除」も無い", () => {
-    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />);
+    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} />);
     expect(summaryTag(html)).toBeNull();
     expect(html).not.toMatch(/>(編集|削除)</);
   });
 
   it("持ち主には「…」（details の summary）。読み上げの名前は「{name}の操作」、中に「編集」のリンクと「削除」", () => {
-    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} ownerActions />);
+    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} ownerActions />);
     const summary = summaryTag(html);
     expect(summary).not.toBeNull();
     // 見えない文字で名前（summary の中）
@@ -120,15 +120,15 @@ describe("旅程表のカード（F22 の FR-007・FR-009・FR-010。「見る�
   });
 
   it("名前の無い旅程表の「…」の名前は「名前なしの操作」、英語は Actions for …", () => {
-    expect(render("/plans?locale=ja", <PlanCard id={2} name="" coverPlaceId={null} maps={null} ownerActions />)).toContain('<span class="sr-only">名前なしの操作</span>');
-    expect(render("/plans?locale=en", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} ownerActions />)).toContain('<span class="sr-only">Actions for 合成の旅程表</span>');
+    expect(render("/plans?locale=ja", <PlanCard id={2} name="" coverPlaceId={null} itemCount={0} maps={null} ownerActions />)).toContain('<span class="sr-only">名前なしの操作</span>');
+    expect(render("/plans?locale=en", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} ownerActions />)).toContain('<span class="sr-only">Actions for 合成の旅程表</span>');
   });
 
   it("「…」の中身は写真の部品より前（見出しと写真の間）で、浮かせない（写真に重ねない。憲法 IV）", () => {
-    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId="synthetic-place-0002" maps={{ browserKey: "synthetic-browser-key" }} ownerActions />);
+    const html = render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId="synthetic-place-0002" itemCount={0} maps={{ browserKey: "synthetic-browser-key" }} ownerActions />);
     const details = /<details\b[^>]*>/.exec(html)!;
     expect(details.index).toBeLessThan(html.indexOf('data-testid="place-photo"'));
-    expect(details.index).toBeGreaterThan(html.indexOf("<h2"));
+    expect(details.index).toBeGreaterThan(html.indexOf("<h3"));
     const detailsClass = attr(details[0], "class") ?? "";
     expect(detailsClass.split(/\s+/)).not.toContain("absolute");
     // 開いた中身の入れ物も浮かせない
@@ -139,7 +139,7 @@ describe("旅程表のカード（F22 の FR-007・FR-009・FR-010。「見る�
 
 describe("旅程表の店のカード（F22 の FR-008・S-06 の A。「詳細」を外す）", () => {
   it("「詳細」のボタンは無く、店名のリンクに「n 番目」を添える（aria-describedby）", () => {
-    const html = render("/plans/2?locale=ja", <PlanItemCard position={3} item={{ izakayaId: 9, name: "架空酒場", listed: true }} />);
+    const html = render("/plans/2?locale=ja", <PlanItemCard position={3} item={{ izakayaId: 9, name: "架空酒場", listed: true , placeId: null }} />);
     expect(html).not.toMatch(/>(詳細|Details)</);
     const links = anchors(html).filter((a) => attr(a, "href") === "/izakayas/9?locale=ja");
     expect(links).toHaveLength(1);
@@ -158,8 +158,8 @@ describe("写真の上の覆い（Issue #92。写真の部品の上を押して�
     for (const html of [
       render("/izakayas?locale=ja", <IzakayaCard id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={maps} />),
       render("/izakayas?locale=ja", <IzakayaCard id={1} name="架空酒場" placeId="synthetic-place-0001" tags={[]} maps={null} />),
-      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId="synthetic-place-0002" maps={maps} />),
-      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} maps={null} />),
+      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId="synthetic-place-0002" itemCount={0} maps={maps} />),
+      render("/plans?locale=ja", <PlanCard id={2} name="合成の旅程表" coverPlaceId={null} itemCount={0} maps={null} />),
     ]) {
       const found = covers(html);
       expect(found).toHaveLength(1);
@@ -177,7 +177,7 @@ describe("写真の上の覆い（Issue #92。写真の部品の上を押して�
   });
 
   it("旅程表の詳細の店のカード（写真なし）には覆いが無い", () => {
-    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true }} />);
+    const html = render("/plans/2?locale=ja", <PlanItemCard position={1} item={{ izakayaId: 3, name: "架空酒場", listed: true , placeId: null }} />);
     expect(covers(html)).toHaveLength(0);
   });
 

@@ -34,6 +34,11 @@ type Texts = {
   submit: string;
   back: string;
   untitled: string;
+  share: string;
+  goHere: string;
+  mineHeading: string;
+  othersHeading: string;
+  itemCount: (n: number) => string;
   unavailable: string;
   created: string;
   /** 動き出した後の残りの文字数（F7 の char_count.remaining。空の欄） */
@@ -66,6 +71,11 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "作成",
     back: "戻る",
     untitled: "名前なし",
+    share: "共有",
+    goHere: "ここへ行く",
+    mineHeading: "自分の旅程表",
+    othersHeading: "みんなの旅程表",
+    itemCount: (n) => `${n}店`,
     unavailable: "今は見られない店",
     created: "旅程表を作成しました",
     nameRemaining: "残り 50 文字",
@@ -94,6 +104,11 @@ const TEXTS: Record<Locale, Texts> = {
     submit: "Create",
     back: "Back",
     untitled: "Untitled",
+    share: "Share",
+    goHere: "Go here",
+    mineHeading: "My itineraries",
+    othersHeading: "Everyone's itineraries",
+    itemCount: (n) => `Izakayas: ${n}`,
     unavailable: "Currently unavailable",
     created: "Plan created successfully",
     nameRemaining: "50 characters left",
@@ -132,7 +147,13 @@ const MANY_PLAN = 7;
 const main = (page: Page) => page.getByRole("main");
 const cards = (page: Page) => main(page).getByRole("article");
 const cardOf = (page: Page, name: string) => main(page).getByRole("article", { name, exact: true });
-const cardHeadings = (page: Page) => cards(page).getByRole("heading", { level: 2 });
+/** 旅程表一覧のカードの見出し（C-048 で「自分の旅程表」「みんなの旅程表」の節〈h2〉に分けたので h3） */
+const cardHeadings = (page: Page) => cards(page).getByRole("heading", { level: 3 });
+/** 旅程表の詳細の店のカードの見出し（h2） */
+const itemHeadings = (page: Page) => cards(page).getByRole("heading", { level: 2 });
+/** 旅程表一覧の節（C-048） */
+const mineSection = (page: Page) => main(page).getByTestId("plans-mine");
+const othersSection = (page: Page) => main(page).getByTestId("plans-others");
 
 function listPath(locale: Locale): string {
   return `/plans?locale=${locale}`;
@@ -237,12 +258,16 @@ test.describe("旅程表一覧（未ログイン）", () => {
       // 非公開の旅程表は出ない
       expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
       expect(names).not.toContain(planOf(UNLISTED_PLAN).name);
+      // 未ログインは「みんなの旅程表」の節だけ（C-048）
+      await expect(mineSection(page)).toHaveCount(0);
+      await expect(othersSection(page).getByRole("heading", { level: 2 })).toHaveText(t.othersHeading);
+      for (const id of PUBLIC_PLAN_IDS) await expect(othersSection(page).getByRole("article", { name: planOf(id).name!, exact: true })).toHaveCount(1);
 
       for (const id of PUBLIC_PLAN_IDS) {
         const card = cardOf(page, planOf(id).name!);
         // 見出しは旅程表名で、詳細へのリンク（F22。「見る」は外した）
-        await expect(card.getByRole("heading", { level: 2 })).toHaveText(planOf(id).name!);
-        const view = card.getByRole("heading", { level: 2 }).getByRole("link", { name: planOf(id).name!, exact: true });
+        await expect(card.getByRole("heading", { level: 3 })).toHaveText(planOf(id).name!);
+        const view = card.getByRole("heading", { level: 3 }).getByRole("link", { name: planOf(id).name!, exact: true });
         await expect(view).toHaveAttribute("href", `/plans/${id}?locale=${locale}`);
         await expect(card.getByRole("link", { name: new RegExp(`^${t.show} `) })).toHaveCount(0);
         await expect(card.getByRole("link")).toHaveCount(1);
@@ -405,7 +430,7 @@ test.describe("旅程表を作る", () => {
     expect(names.filter((name) => [first, second, ...publicNames].includes(name))).toEqual([second, first, ...publicNames]);
     // 非公開でも自分の旅程表は出る。他人の非公開は出ない
     expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
-    await expect(cardOf(page, first).getByRole("heading", { level: 2 }).getByRole("link", { name: first, exact: true })).toBeVisible();
+    await expect(cardOf(page, first).getByRole("heading", { level: 3 }).getByRole("link", { name: first, exact: true })).toBeVisible();
     // 自分のカードには「…」の中に「編集」「削除」がある（F22。操作は e2e/plan-edit.spec.ts〈US4〉で確かめる）
     await openPlanCardMenu(cardOf(page, first));
     await expect(cardOf(page, first).getByRole("link", { name: TEXTS.ja.edit })).toHaveCount(1);
@@ -509,7 +534,7 @@ test.describe("旅程表を作る", () => {
 
     // 一覧のカードでも文字のまま
     await openList(page, "ja");
-    await expect(cardOf(page, name).getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(cardOf(page, name).getByRole("heading", { level: 3 })).toHaveText(name);
     await expect(cardOf(page, name).locator("b, script")).toHaveCount(0);
   });
 
@@ -573,7 +598,7 @@ test.describe("旅程表の詳細", () => {
       await expect(page.getByTestId("plan-description")).toHaveText(plan.description!);
 
       const items = itemsOf(1);
-      await expect(cardHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
+      await expect(itemHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
       // 並びは <ol>。同じ店を2回入れた旅程表は、2件のカード
       await expect(main(page).locator("ol > li")).toHaveCount(items.length);
       const lang = locale === "en" ? "ja" : null;
@@ -588,12 +613,15 @@ test.describe("旅程表の詳細", () => {
         await expect(card.getByTestId("place-photo")).toHaveCount(0);
         // F22: 「詳細」のボタンは無い。店名のリンクに位置の文字（「n 番目」）を添える（aria-describedby）
         await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toHaveCount(0);
-        await expect(card.getByRole("link")).toHaveCount(1);
+        // リンクは店名と「ここへ行く」（C-050。徒歩の経路を新しいタブで開く）の2つ
+        await expect(card.getByRole("link")).toHaveCount(2);
+        await expect(card.getByRole("link", { name: new RegExp(`^${t.goHere} `) })).toHaveAttribute("href", /travelmode=walking/);
         await expect(link).toHaveAccessibleDescription(t.position(index + 1));
         await expect(card.getByText(t.unavailable)).toHaveCount(0);
       }
-      // 持ち主の操作は出さない（未ログイン）
-      await expect(main(page).getByRole("button")).toHaveCount(0);
+      // 持ち主の操作は出さない（未ログイン）。ボタンは公開中の旅程表の共有だけ（C-049）
+      await expect(main(page).getByRole("button")).toHaveCount(1);
+      await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(1);
     });
   }
 
@@ -614,12 +642,38 @@ test.describe("旅程表の詳細", () => {
   });
 
   for (const locale of LOCALES) {
+    test(`${locale}: ログイン中は「${TEXTS[locale].mineHeading}」（非公開を含む自分の旅程表）と「${TEXTS[locale].othersHeading}」（ほかの人の公開中）に分かれ、カードに店の数が出る（C-048）`, async ({ page }) => {
+      const t = TEXTS[locale];
+      await loginAsLegacy(page, locale);
+      await openList(page, locale);
+      await expect(mineSection(page).getByRole("heading", { level: 2 })).toHaveText(t.mineHeading);
+      await expect(othersSection(page).getByRole("heading", { level: 2 })).toHaveText(t.othersHeading);
+      // 自分の節が先
+      const order = await main(page).locator("section[data-testid]").evaluateAll((sections) => sections.map((s) => s.getAttribute("data-testid")));
+      expect(order).toEqual(["plans-mine", "plans-others"]);
+      // 合成のユーザー1の旅程表（1・3・6・7。6 と 3 は非公開）は自分の節に、ユーザー2の公開中（5）はみんなの節に
+      for (const id of [MANY_PLAN, UNLISTED_PLAN, 1]) {
+        await expect(mineSection(page).getByRole("article", { name: planOf(id).name!, exact: true })).toHaveCount(1);
+        await expect(othersSection(page).getByRole("article", { name: planOf(id).name!, exact: true })).toHaveCount(0);
+      }
+      await expect(mineSection(page).getByRole("article", { name: t.untitled, exact: true })).toHaveCount(1);
+      await expect(othersSection(page).getByRole("article", { name: planOf(OTHER_PUBLIC_PLAN).name!, exact: true })).toHaveCount(1);
+      await expect(mineSection(page).getByRole("article", { name: planOf(OTHER_PUBLIC_PLAN).name!, exact: true })).toHaveCount(0);
+      // 店の数（載せていない店も数える）
+      for (const id of [MANY_PLAN, UNLISTED_PLAN, OTHER_PUBLIC_PLAN]) {
+        await expect(cardOf(page, planOf(id).name!).getByTestId("plan-item-count")).toHaveText(t.itemCount(itemsOf(id).length));
+      }
+      await expect(cardOf(page, t.untitled).getByTestId("plan-item-count")).toHaveText(t.itemCount(0));
+    });
+  }
+
+  for (const locale of LOCALES) {
     test(`${locale}: 名前の無い旅程表は、一覧のカードで「${TEXTS[locale].untitled}」を斜体で出す（持ち主）`, async ({ page }) => {
       await loginAsLegacy(page, locale);
       await openList(page, locale);
       const card = cardOf(page, TEXTS[locale].untitled);
       await expect(card).toBeVisible();
-      const heading = card.getByRole("heading", { level: 2 });
+      const heading = card.getByRole("heading", { level: 3 });
       await expect(heading.locator("em, i")).toHaveCSS("font-style", "italic");
       await expect(heading.getByRole("link", { name: TEXTS[locale].untitled, exact: true })).toHaveAttribute(
         "href",
@@ -636,7 +690,7 @@ test.describe("旅程表の詳細", () => {
       await waitForHydration(page);
 
       const items = itemsOf(UNLISTED_PLAN);
-      await expect(cardHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
+      await expect(itemHeadings(page)).toHaveText(items.map((item) => nameOf(item.izakayaId)));
       const unlisted = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden || e.placeId === null).map((e) => e.izakayaId);
       expect(unlisted.length).toBeGreaterThan(0);
 
@@ -664,12 +718,13 @@ test.describe("旅程表の詳細", () => {
       }
       expect(unavailableCount).toBe(items.filter((item) => unlisted.includes(item.izakayaId)).length);
       await expect(main(page).getByText(t.unavailable)).toHaveCount(unavailableCount);
-      // 店の place_id は、載せていない店も載せている店も、画面のどこにも出ない（HTML にも。F17 から載せている店も）
+      // 載せていない店の place_id は、画面のどこにも出ない（HTML にも）。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る（C-050 で F17 を改めた）
       const html = await page.content();
-      for (const id of items.map((item) => item.izakayaId)) {
+      for (const id of items.map((item) => item.izakayaId).filter((id) => unlisted.includes(id))) {
         const placeId = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId;
         if (placeId !== null) expect(html).not.toContain(placeId);
       }
+      await expect(main(page).locator("a[href*='google.com/maps/dir/']")).toHaveCount(items.filter((item) => !unlisted.includes(item.izakayaId)).length);
     });
   }
 
@@ -698,14 +753,17 @@ test.describe("旅程表の詳細", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 旅程表の詳細を直接開いて最後までスクロールしても、写真の部品と Maps の読み込みは0件。店の place_id は HTML に無い（ほかの人・持ち主。F17）`, async ({ page }) => {
+    test(`${locale}: 旅程表の詳細を直接開いて最後までスクロールしても、写真の部品と Maps の読み込みは0件。載せていない店の place_id は HTML に無い（ほかの人・持ち主。F17。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る〈C-050〉）`, async ({ page }) => {
       // ほかの人（未ログイン）が公開中の旅程表を開く。ページ全体を読み込む（サイト内の移動では前の画面の記録が残るため）
       await open(page, `/plans/${PUBLIC_PLAN_IDS[2]}`, { locale });
       await waitForHydration(page);
       await expect(cards(page)).toHaveCount(itemsOf(PUBLIC_PLAN_IDS[2]!).length);
       await expectNoGoogle(page);
-      const html = await page.content();
-      for (const item of itemsOf(PUBLIC_PLAN_IDS[2]!)) expect(html).not.toContain(placeIdOf(item.izakayaId));
+      // 載せている店の place_id は、「ここへ行く」のリンクの href の中だけ（C-050）
+      const placeIdsInHrefs = await main(page)
+        .locator("a[href*='google.com/maps/dir/']")
+        .evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("destination_place_id")));
+      expect(placeIdsInHrefs).toEqual(itemsOf(PUBLIC_PLAN_IDS[2]!).map((item) => placeIdOf(item.izakayaId)));
 
       // 持ち主（合成のユーザー1）が、載せていない店の入った旅程表を開く
       await loginAsLegacy(page, locale);
@@ -713,9 +771,15 @@ test.describe("旅程表の詳細", () => {
       await waitForHydration(page);
       await expect(cards(page)).toHaveCount(itemsOf(UNLISTED_PLAN).length);
       await expectNoGoogle(page);
+      // 載せていない店（非表示の店）の place_id は、どこにも入らない
+      const hiddenWithPlaceId = SYNTHETIC_SEED_EXTRAS.filter((e) => e.hidden && e.placeId !== null).map((e) => e.izakayaId);
+      const hiddenItems = itemsOf(UNLISTED_PLAN).filter((item) => hiddenWithPlaceId.includes(item.izakayaId));
+      expect(hiddenItems.length).toBeGreaterThan(0);
+      const html = await page.content();
+      for (const item of hiddenItems) expect(html).not.toContain(placeIdOf(item.izakayaId));
     });
 
-    test(`${locale}: スマホの幅（390×844）で、店 4 件の旅程表（持ち主・公開・説明あり）の最初の1画面に、店のカードが${locale === "ja" ? "3" : "2"}枚以上丸ごと入る（F17 の SC-002）`, async ({ page }, testInfo) => {
+    test(`${locale}: スマホの幅（390×844）で、店 4 件の旅程表（持ち主・公開・説明あり）の最初の1画面に、店のカードが2枚以上丸ごと入る（F17 の SC-002 は ja 3枚だったが、UI 改善案の5〈主なボタンを幅いっぱい〉と「ここへ行く」〈C-050〉で 2枚に改めた。2026-12-25 Nao 承認、C-051）`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -729,7 +793,7 @@ test.describe("旅程表の詳細", () => {
         if (box !== null && box.y >= 0 && box.y + box.height <= bottomLimit) fullyVisible += 1;
       }
       testInfo.annotations.push({ type: "f17-cards-in-first-screen", description: `${locale}: ${fullyVisible} 枚（下のナビの上の端 ${Math.round(bottomLimit)}px）` });
-      expect(fullyVisible).toBeGreaterThanOrEqual(locale === "ja" ? 3 : 2);
+      expect(fullyVisible).toBeGreaterThanOrEqual(2);
     });
   }
 
@@ -757,7 +821,10 @@ test.describe("旅程表の詳細", () => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await open(page, `/plans/${OTHER_PUBLIC_PLAN}`, { locale: "ja" });
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planOf(OTHER_PUBLIC_PLAN).name!);
-    await expect(main(page).getByRole("button")).toHaveCount(0);
+    // ボタンは共有だけ（C-049）。持ち主の操作と公開の状態は出ない
+    await expect(main(page).getByRole("button")).toHaveCount(1);
+    await expect(main(page).getByRole("button", { name: TEXTS.ja.share, exact: true })).toHaveCount(1);
+    await expect(page.getByTestId("plan-public")).toHaveCount(0);
   });
 
   test("持ち主は、自分の非公開の旅程表を開ける（作った直後）", async ({ page }, testInfo) => {
