@@ -67,9 +67,9 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, r
       )}
     >
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="flex items-start gap-2 text-lg leading-snug break-words">
+        <div className="flex items-start gap-2">
           {rank !== undefined && (
-            // 番号は目で地図のピンと合わせるためのもの。並びはカードの順で伝わるので読み上げない
+            // 番号は目で地図のピンと合わせるためのもの。並びはカードの順で伝わるので読み上げない。見出しの文字に混ぜない
             <span
               aria-hidden="true"
               data-testid="izakaya-rank"
@@ -78,10 +78,12 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, r
               {rank}
             </span>
           )}
-          <LocaleLink ref={linkRef} to={detailPath} lang={lang} className="min-w-0 rounded-sm underline-offset-4 hover:underline">
-            {name}
-          </LocaleLink>
-        </h2>
+          <h2 id={headingId} className="min-w-0 text-lg leading-snug break-words">
+            <LocaleLink ref={linkRef} to={detailPath} lang={lang} className="rounded-sm underline-offset-4 hover:underline">
+              {name}
+            </LocaleLink>
+          </h2>
+        </div>
         {distance !== null && (
           <p data-testid="izakaya-distance" className="text-sm text-primary">
             {distance}

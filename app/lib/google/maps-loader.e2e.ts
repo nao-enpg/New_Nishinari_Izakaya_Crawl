@@ -10,7 +10,7 @@
 //   scripts/check-build-artifacts.ts の同じ値と、文字のまま合わせる（共有のモジュールにしない。scripts/test/check-build-artifacts.test.ts が一致を確かめる）。
 // - 写真の要素の place_id は、本物と同じく、子の gmp-place-details-place-request の place 属性から読む。
 // - 改善2（差分台帳 C-046）: 偽の Map は fitBounds・setCenter・setZoom を views に記録する。ピンに渡された content（番号の丸・現在地の点）は
-//   ボタンの後ろに置き、番号の丸（data-rank）は markerRanks に記録する。押せない（gmpClickable: false）ピン（現在地の点）は markers ではなく
+//   描かずに、番号の丸の番号（data-rank）を markerRanks に記録する。押せない（gmpClickable: false）ピン（現在地の点）は markers ではなく
 //   staticMarkers に記録する（今までの markers の比べ方を変えないため）
 import type { loadGoogleLibraries as RealLoadGoogleLibraries, MapsLoaderOptions } from "./maps-loader";
 import type {
@@ -178,9 +178,8 @@ function createFakeMarkerClass() {
         // 押せるピンを数える E2E（e2e-marker）に入らないよう、印を分ける
         this.#button.dataset.testid = "e2e-static-marker";
       }
-      // 見た目の要素（番号の丸・現在地の点）は、ボタンの後ろに置く（ボタンの名前は title のまま）
+      // 見た目の要素（番号の丸・現在地の点）は描かず、番号（data-rank）だけを記録する（ピンのボタンの並びの高さを変えないため）
       if (options?.content) {
-        this.appendChild(options.content);
         const rank = options.content.dataset.rank;
         if (rank !== undefined) this.rank = Number(rank);
       }

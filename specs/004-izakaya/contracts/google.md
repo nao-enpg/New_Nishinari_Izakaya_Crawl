@@ -41,10 +41,12 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 
 - 初めて開いたときに `maps` と `marker` を読み込み、`new Map(要素, { center: { lat: 34.6492213, lng: 135.5033723 }, zoom: 16, mapId })` を1回だけ作る。閉じても消さない。Map ID が無い・読み込みの失敗は、地図の場所を出さない。
 - ピン: 表示中の結果のうち `location` のある店ごとに `new AdvancedMarkerElement({ map, position, title: 自前の店名, gmpClickable: true })`（`gmpClickable: true` が無いと、押せない・キーボードで選べないおそれがある。2026-12-07 T061 のレビュー）。`gmp-click` で詳細へ（`navigate`、言語を保つ）。結果が変わったら、古いピンの `map` を `null` にして立て直す。
+- 改善2（差分台帳 C-046。2026-12-24）: `gmp-click` は地図の下に札（店名・近い10件なら歩く距離・「詳細」「経路（徒歩）」・閉じる）を出すだけにし、移動は札の「詳細」で行う。近い10件のときは、ピンに `content`（近い順の番号の丸）を渡し、現在地の点を `new AdvancedMarkerElement({ map, position: 現在地, title: "現在地", gmpClickable: false, content, zIndex: 1000 })` で1つ立て、欄を開いているときに `map.fitBounds({ north, south, east, west }, 48)`（現在地とピンが全部入る範囲。core を読まずに LatLngBoundsLiteral で渡す）で寄せる。近い10件でなくなったら `map.setCenter(上の中心)`・`map.setZoom(16)` で戻す。地図は作り直さない（Dynamic Maps の件数は変わらない）。
 
 ## 位置情報
 
 - `navigator.geolocation.getCurrentPosition(成功, 失敗, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })`。座標は部品のメモリだけに置く（data-model.md の 7）。
+- 改善1・8 の(1)（差分台帳 A-009。2026-12-24）: 呼び出しは `requestCurrentPosition`（`app/lib/current-position.ts`。投げずに成功・`failed`・`unsupported` を返す）にした。取れた座標は、タブのメモリの置き場（同じモジュールの変数。保存・送信しない。読み直すと消える）にも入れ、15分の間だけ、おぢのおすすめの距離に使う。
 
 ## E2E の差し替え（`app/lib/google/maps-loader.e2e.ts`）
 
@@ -60,12 +62,15 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
   libraries: string[];    // importLibrary に渡したライブラリの名前（呼んだ順。"maps"・"marker"・"places"）
   maps: number;           // 地図を作った回数
   mapOptions: { center: { lat: number; lng: number }; zoom: number; mapId: string | null }[]; // 地図を作ったときの引数
-  markers: { title: string; lat: number; lng: number }[]; // 今立っているピン
+  markers: { title: string; lat: number; lng: number }[]; // 今立っている押せるピン
+  staticMarkers: { title: string; lat: number; lng: number }[]; // 今立っている押せないピン（現在地の点。C-046）
+  markerRanks: { title: string; rank: number }[]; // 今立っている番号の丸のピン（content の data-rank。C-046）
+  views: ({ kind: "fit"; bounds: { north: number; south: number; east: number; west: number }; padding: number | null } | { kind: "center"; center: { lat: number; lng: number } } | { kind: "zoom"; zoom: number })[]; // 表示の変え方（呼んだ順。C-046）
   placeElements: string[]; // 作った写真の要素の place_id（作った順）
 }
 ```
 
-- 偽の `Map` は、渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は、箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。渡された `gmpClickable` は、ピンの要素の属性 `data-gmp-clickable` に出す（E2E が確かめる）。
+- 偽の `Map` は、渡された要素に「E2E 地図」の箱を描く。偽の `AdvancedMarkerElement` は、箱の中に `title` を名前にしたボタンを出し、押すと `gmp-click` を出す。渡された `gmpClickable` は、ピンの要素の属性 `data-gmp-clickable` に出す（E2E が確かめる）。`gmpClickable: false` のピンのボタンは押せず、印は `e2e-static-marker`（`e2e-marker` の数に入らない）。渡された `content` は描かず、番号の丸の `data-rank` だけを記録する。偽の `Map` は `fitBounds`・`setCenter`・`setZoom` を `views` に記録する（C-046）。
 - 偽の写真の要素（`gmp-place-details-compact` などの名前のカスタム要素）は、中に place_id を書いた箱を出し、`gmp-load` を出す。
 - `localStorage` の `e2e.google` が `fail` なら、`loadGoogleLibraries` は `reject`（失敗の表示の確かめ）。`photo-error` なら、読み込みは通り、偽の写真の要素が `gmp-load` の代わりに `gmp-error` を出す（部品のエラーの確かめ）。
 - E2E は、`maps.googleapis.com`・`maps.gstatic.com`・`places.googleapis.com` への要求を止め、起きたら失敗にする（`e2e/fixtures.ts` の自動のフィクスチャで要求を記録し、テストの終わりに0件であることを確かめる）。

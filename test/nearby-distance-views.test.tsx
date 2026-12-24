@@ -29,8 +29,8 @@ describe("居酒屋のカードの番号と距離（改善1）", () => {
     );
     expect(html).toMatch(/<span aria-hidden="true" data-testid="izakaya-rank"[^>]*>3<\/span>/);
     expect(html).toMatch(/<p data-testid="izakaya-distance"[^>]*>約250m・徒歩4分<\/p>/);
-    // 番号は見出しの中で店名のリンクより前、距離は見出しの後
-    expect(html.indexOf("izakaya-rank")).toBeLessThan(html.indexOf("架空酒場"));
+    // 番号は見出しの前（見出しの文字に混ぜない）、距離は見出しの後
+    expect(html.indexOf("izakaya-rank")).toBeLessThan(html.indexOf("<h2"));
     expect(html.indexOf("</h2>")).toBeLessThan(html.indexOf("izakaya-distance"));
   });
 
