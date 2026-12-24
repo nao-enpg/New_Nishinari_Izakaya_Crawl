@@ -19,7 +19,7 @@
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
 //   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
-//   改善1・2・8 の(1)（差分台帳 A-009・C-046。2026-12-24 Nao）: 取り方は requestCurrentPosition（app/lib/current-position.ts）にした。取れた現在地は
+//   改善1・2・8 の(1)（差分台帳 A-009・C-047。2026-12-24 Nao）: 取り方は requestCurrentPosition（app/lib/current-position.ts）にした。取れた現在地は
 //   タブのメモリの置き場にも入る（おぢのシートの距離に使う。保存・送信はしない）。近い10件のカードに近い順の番号と歩く距離を出し、地図には
 //   現在地（近い10件のときだけ）・番号（ranks）・札の経路に使う place_id を渡す。位置情報を断られたときは今までどおり帯の警告だけで、距離は出さない
 // - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:

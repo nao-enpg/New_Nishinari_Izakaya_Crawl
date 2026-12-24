@@ -8,7 +8,7 @@
 // - 欄の誤り: aria-invalid、aria-describedby が「理由」「決まりの説明・残りの文字数」の順（読み上げの説明もこの順）、理由の要素に役割は無い、
 //   役割の付いた知らせ（alert）も帯も出ない、最初の誤りの欄にフォーカス。残りの文字数のある欄は、超えた瞬間だけ、見えない role="status" に
 //   「◯文字までです」が出る（上限以下に戻ると空になり、また超えるとまた出る）
-// - エラーページ: 見出し（h1）が1つで、状態コードの数字は読み上げない（aria-hidden）。役割の付いた知らせも帯も無い
+// - エラーページ: 見出し（h1）が1つ。状態コードの数字は出さない（C-046。2026-12-24 から）。役割の付いた知らせも帯も無い
 // 操作ごとの失敗は、spec が許す範囲で代表の1つにした（ほかの種類は e2e/error-notices.spec.ts・auth・map・nearby・plan-reorder の各 spec が確かめる）。
 // 失敗の起こし方と待ち方は e2e/helpers/error-notices.ts（サーバーの失敗は route.fulfill の 500。経路の先読みは waitForActionRoute で、実際の状態を待つ）。
 // - 旅程表の作成・編集の画面は、本文に見出しが無い（expectNoErrorPage）
@@ -429,8 +429,9 @@ async function expectErrorPage(page: Page, locale: Locale, check: ErrorPageCheck
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(check.title);
-  // 状態コードの数字は見た目だけ（読み上げない）
-  await expect(main(page).locator("p[aria-hidden='true']")).toHaveText(String(check.status));
+  // 状態コードの数字は出さない（C-046。見た目にも読み上げにも）
+  await expect(main(page).locator("p[aria-hidden='true']")).toHaveCount(0);
+  await expect(main(page)).not.toContainText(String(check.status));
   await expect(main(page)).toContainText(check.body);
   // エラーページは知らせではない（役割の付いた知らせも帯も無い。中身の空の role="status" の場所は数えない）
   await expect(page.locator("[role='alert'], [role='status']:not(:empty)")).toHaveCount(0);

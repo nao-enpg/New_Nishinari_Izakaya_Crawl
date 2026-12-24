@@ -1,4 +1,4 @@
-// 近い10件の番号と距離・地図の札の部品の純粋な所・おぢのおすすめの距離（改善1・2・8 の(1)。差分台帳 A-009・C-046）。
+// 近い10件の番号と距離・地図の札の部品の純粋な所・おぢのおすすめの距離（改善1・2・8 の(1)。差分台帳 A-009・C-047）。
 // workerd には DOM が無いので、カードはサーバーの描画（HTML）で、おすすめは test/helpers/fake-dom で確かめる。地図の動きは E2E（e2e/nearby.spec.ts・map.spec.ts）
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";

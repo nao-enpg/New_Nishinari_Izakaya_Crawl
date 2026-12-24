@@ -948,12 +948,12 @@ async function backToTopAfterReconnect(page: Page, locale: Locale): Promise<void
 
 test.describe("エラーページ（US5）", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 500 のエラーページは、状態コードの数字と見出し、本文は帯のサーバーの失敗の文、トップへのリンク`, async ({ page }) => {
+    test(`${locale}: 500 のエラーページは、見出しと、本文は帯のサーバーの失敗の文、トップへのリンク。状態コードの数字は出さない（C-046）`, async ({ page }) => {
       const t = US5_TEXTS[locale];
       const response = await open(page, "/__e2e/server-error", { locale });
       expect(response?.status()).toBe(500);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.serverTitle);
-      await expect(main(page).getByText("500", { exact: true })).toBeVisible();
+      await expect(main(page)).not.toContainText("500");
       await expect(main(page)).toContainText(ACTION_NOTICE_TEXTS[locale].server);
       await expect(page.getByRole("heading", { name: t.networkTitle, exact: true })).toHaveCount(0);
       await expect(main(page).getByRole("link", { name: t.back, exact: true })).toHaveAttribute("href", `/?locale=${locale}`);

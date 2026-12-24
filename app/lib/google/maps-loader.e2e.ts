@@ -9,7 +9,7 @@
 // - 目印の値は、実行時に使う（window.__e2eGoogle.marker に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
 //   scripts/check-build-artifacts.ts の同じ値と、文字のまま合わせる（共有のモジュールにしない。scripts/test/check-build-artifacts.test.ts が一致を確かめる）。
 // - 写真の要素の place_id は、本物と同じく、子の gmp-place-details-place-request の place 属性から読む。
-// - 改善2（差分台帳 C-046）: 偽の Map は fitBounds・setCenter・setZoom を views に記録する。ピンに渡された content（番号の丸・現在地の点）は
+// - 改善2（差分台帳 C-047）: 偽の Map は fitBounds・setCenter・setZoom を views に記録する。ピンに渡された content（番号の丸・現在地の点）は
 //   描かずに、番号の丸の番号（data-rank）を markerRanks に記録する。押せない（gmpClickable: false）ピン（現在地の点）は markers ではなく
 //   staticMarkers に記録する（今までの markers の比べ方を変えないため）
 import type { loadGoogleLibraries as RealLoadGoogleLibraries, MapsLoaderOptions } from "./maps-loader";
