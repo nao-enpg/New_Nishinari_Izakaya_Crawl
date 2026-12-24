@@ -15,11 +15,12 @@ export const en = {
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA",
-      description: "Providing the best izakaya information for you to izakaya crawl in Osaka Nishinari",
+      // 何ができるかを言う文（C-046）。英語は改行を入れない（C-044）
+      description: "Find izakaya in Nishinari and decide the order of your crawl.",
       izakaya: "Go Drinking",
-      izakaya_description: "You can search for the izakaya you want to go to",
+      izakaya_description: "Search by name, tag or nearby",
       plan: "Make a Drinking Plan",
-      plan_description: "You can create the best izakaya crawl plan",
+      plan_description: "Pick izakaya and set the order",
     },
     contact: {
       contact_form: "Contact form",
@@ -365,5 +366,14 @@ export const en = {
     android_step2: "Choose “Add to Home screen” or “Install app”.",
     android_step3: "Tap “Add” or “Install” to confirm.",
     close: "Close",
+  },
+  // 店までの歩く距離と、地図のピンの札（改善1・2・8 の(1)。差分台帳 A-009・C-047）
+  distance: {
+    walk_m: "About {m} m · {min} min walk",
+    walk_km: "About {km} km · {min} min walk",
+    map_here: "You are here",
+    map_details: "Details",
+    map_route: "Walking route",
+    map_close: "Close",
   },
 } satisfies Messages;

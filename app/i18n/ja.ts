@@ -14,12 +14,13 @@ export const ja = {
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）
-      // 「最高の居酒屋情報を提供します」の前で行を分ける（\n。トップの <p> が white-space: pre-line で改行にする。C-044。2026-12-23 Nao）
-      description: "大阪西成で飲み歩きするあなたに\n最高の居酒屋情報を提供します",
+      // 説明と入口のカードの説明は、何ができるかを言う文（C-046。2026-12-24 Nao が UI 改善案の3を文言ごと採用）。
+      // 「はしご酒の順番を決められます。」の前で行を分ける（\n。トップの <p> が white-space: pre-line で改行にする。C-044 の形のまま）
+      description: "西成の居酒屋を探して、\nはしご酒の順番を決められます。",
       izakaya: "呑みに行く", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
-      izakaya_description: "行きたい居酒屋を検索できます",
+      izakaya_description: "店名・タグ・近くの店からさがす",
       plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
-      plan_description: "最高の飲み歩き計画を作れます",
+      plan_description: "行く店を選んで、回る順に並べる",
     },
     contact: {
       contact_form: "お問い合わせ",
@@ -426,5 +427,14 @@ export const ja = {
     android_step2: "「ホーム画面に追加」か「アプリをインストール」を選びます。",
     android_step3: "出てきた確認で「追加」か「インストール」を押します。",
     close: "閉じる",
+  },
+  // 店までの歩く距離と、地図のピンの札（改善1・2・8 の(1)。差分台帳 A-009・C-047。2026-12-24 Nao）。`{m}`・`{km}`・`{min}` は fillMessage で埋める
+  distance: {
+    walk_m: "約{m}m・徒歩{min}分",
+    walk_km: "約{km}km・徒歩{min}分",
+    map_here: "現在地",
+    map_details: "詳細",
+    map_route: "経路（徒歩）",
+    map_close: "閉じる",
   },
 } as const;

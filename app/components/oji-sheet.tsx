@@ -49,8 +49,17 @@
 //   戻り先は今の location の key と pathname + search。「詳細を見る」では押した店の番号も持つ）。新しい相談を始めたら捨てる
 // - 開け閉めを持つ oji-button.tsx が、同じ一覧の履歴の位置に戻ったときに、持った結果（restore）を渡して開く。そのときは口を呼ばず、
 //   渡された状態をそのまま出す（FR-002）。フォーカスは押した「詳細を見る」のリンク（同じ店が2つの回にあれば最後の回）、無ければ見出しへ（S-03 の A）
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+// 改善8 の(1)（差分台帳 A-009。2026-12-24 Nao「1だけ対応するが、ユーザーが位置情報共有を許可しなかった場合に落ちないようハンドリングすること」）:
+// - おすすめの店のカードの店名の下に、店までの歩く距離（「約250m・徒歩4分」）を出す。現在地は、近い10件で取ってタブのメモリに置いたもの
+//   （app/lib/current-position.ts。15分を過ぎたものは使わない）。おぢのシートからは位置情報を聞かない。店の座標は一覧の loader の値から引く
+// - 現在地が無い（近い10件を押していない・位置情報を断られた・使えないブラウザ）ときと、座標の無い店では、距離を出さないだけ（ほかは今のまま）
+// - 現在地はサーバーに送らない（相談の口に渡す値は変えない）
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
+
+import { freshPosition, useStoredPosition } from "~/lib/current-position";
+import type { LatLng } from "~/lib/nearby";
+import { distanceTextsOf, walkingDistanceLabel } from "~/lib/walking-distance";
 
 import { AddToPlanButton, AddToPlanForm } from "~/components/add-to-plan-form";
 import { FLASH_STYLES } from "~/components/flash-message";
@@ -461,6 +470,22 @@ function useOjiConsultation(open: boolean, random: () => number, restore: Recomm
   return { state, answer, pick, others, retry, moveFocus, othersPhrase, rememberDetail };
 }
 
+/** 一覧の loader の値のうち、距離に使う所（店の番号と座標）。一覧の画面でないときは無い */
+type ListShopsData = { shops?: { id: number; location: LatLng | null }[] } | undefined;
+
+/**
+ * おすすめの店までの歩く距離の文字を返す関数（改善8 の(1)）。置き場の現在地（15分以内）と、一覧の loader の店の座標から作る。
+ * どちらかが無ければ null（距離を出さない。位置情報を断られたときも落ちない）
+ */
+function useOjiDistance(t: Messages): (shopId: number) => string | null {
+  const stored = useStoredPosition();
+  const listData = useRouteLoaderData("routes/izakayas") as ListShopsData;
+  const shops = listData?.shops;
+  const locations = useMemo(() => new Map((shops ?? []).map((shop) => [shop.id, shop.location])), [shops]);
+  const texts = distanceTextsOf(t);
+  return (shopId) => walkingDistanceLabel(freshPosition(stored), locations.get(shopId) ?? null, texts);
+}
+
 /**
  * シートの中身（Sheet の根と開くボタンは oji-button.tsx。onClose はシートを閉じる。「詳細を見る」で使う。
  * onCloseAutoFocus は閉じた後のフォーカスの戻し方〈Radix〉。画面を移って閉じたときに、ボタンへ戻さないために oji-button.tsx が渡す）
@@ -485,6 +510,7 @@ export function OjiSheet({
 }) {
   const t = useT();
   const { state, answer, pick, others, retry, moveFocus, othersPhrase, rememberDetail } = useOjiConsultation(open, random, restore, restoreFocusShopId);
+  const distanceOf = useOjiDistance(t);
   const loading = state.kind === "loading";
   // 戻って開いたときは、Radix に閉じるボタンへ移させず、押した「詳細を見る」へ移す（OjiRecommendedView。R-04）
   const restoring = restore !== null && state === restore;
@@ -536,6 +562,7 @@ export function OjiSheet({
             retryDisabled={loading || state.othersLoading}
             onOthers={() => void others(state)}
             othersPhrase={othersPhrase}
+            distanceOf={distanceOf}
           />
         )}
         {state.kind === "error" && <OjiErrorView state={state} t={t} onRetry={retry} retryDisabled={loading} />}
@@ -689,6 +716,7 @@ export function OjiRecommendedView({
   onOthers,
   othersPhrase = 0,
   returnFocusShopId = null,
+  distanceOf,
 }: {
   state: RecommendedState;
   t: Messages;
@@ -703,6 +731,8 @@ export function OjiRecommendedView({
   onOthers?: () => void;
   /** 「ほかの店も」を送っている間の、待つ間の一言の番号（辞書 oji.sheet.thinkingPhrases。F11 US6） */
   othersPhrase?: number;
+  /** 店までの歩く距離の文字（改善8 の(1)）。出せないときは null。渡さなければ出さない */
+  distanceOf?: (shopId: number) => string | null;
 }) {
   const idPrefix = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -757,7 +787,7 @@ export function OjiRecommendedView({
         </div>
       )}
       {first?.kind === "recommended" && (
-        <OjiShopCards shops={first.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} />
+        <OjiShopCards shops={first.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} distanceOf={distanceOf} />
       )}
       {/* 「ほかの店も」の回（出た順。最後の回だけにフォーカスの移り先の ref を付ける） */}
       {otherRounds.map((round, index) => {
@@ -771,7 +801,7 @@ export function OjiRecommendedView({
                   {fillMessage(t.oji.others.round_heading, { n })}
                 </h3>
                 <p>{round.intro}</p>
-                <OjiShopCards shops={round.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} />
+                <OjiShopCards shops={round.izakayas} idPrefix={idPrefix} formId={formId} hasPlans={hasPlans} t={t} onShowDetail={onShowDetail} distanceOf={distanceOf} />
               </div>
             );
           case "none":
@@ -828,6 +858,7 @@ function OjiShopCards({
   hasPlans,
   t,
   onShowDetail,
+  distanceOf,
 }: {
   shops: { id: number; name: string; reason: string }[];
   idPrefix: string;
@@ -835,18 +866,25 @@ function OjiShopCards({
   hasPlans: boolean;
   t: Messages;
   onShowDetail?: (shopId: number) => void;
+  distanceOf?: (shopId: number) => string | null;
 }) {
   return (
     <ul className="flex flex-col gap-3">
       {shops.map((shop) => {
         const headingId = `${idPrefix}-shop-${shop.id}`;
         const detailId = `${headingId}-detail`;
+        const distance = distanceOf?.(shop.id) ?? null;
         return (
           <li key={shop.id}>
             <article aria-labelledby={headingId} className="flex flex-col gap-2 rounded-[20px] border bg-background p-4">
               <h4 id={headingId} className="font-heading text-base break-words">
                 {shop.name}
               </h4>
+              {distance !== null && (
+                <p data-oji-distance="" className="text-sm text-primary">
+                  {distance}
+                </p>
+              )}
               <p data-oji-reason="" className="text-sm text-muted-foreground">
                 {shop.reason}
               </p>
