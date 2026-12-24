@@ -264,7 +264,8 @@ test.describe("位置情報を断ったとき（2026-12-24 Nao「落ちないよ
     await mapFrame(page).getByRole("button", { name: nameOf(id), exact: true }).click();
     const card = mapCard(page);
     await expect(card.getByRole("heading", { name: nameOf(id), exact: true })).toBeVisible();
-    await expect(card.getByText(/徒歩/)).toHaveCount(0);
+    // 距離の文字（「約○m・徒歩○分」）は出ない（「経路（徒歩）」のボタンは出る）
+    await expect(card.getByText(/^約.+徒歩\d+分$/)).toHaveCount(0);
     await expect(card.getByRole("link", { name: `${TEXTS.ja.details} ${nameOf(id)}` })).toBeVisible();
   });
 });
