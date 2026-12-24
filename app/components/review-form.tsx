@@ -108,7 +108,7 @@ export function ReviewForm({
           onChange={(event) => onBodyChange(event.currentTarget.value)}
           aria-invalid={fieldReason !== null ? "true" : undefined}
           aria-describedby={fieldReason !== null ? `${errorId} ${counterId}` : counterId}
-          className="field-sizing-fixed scroll-mt-24"
+          className="field-sizing-fixed scroll-mt-24 [@media(max-height:699px)]:h-28 [@media(max-height:600px)]:h-20!"
         />
         {fieldReason !== null && (
           <FieldError id={errorId} message={fillMessage(t.field_errors[fieldErrorKey("review", fieldReason)], { max: REVIEW_BODY_MAX_GRAPHEMES })} />

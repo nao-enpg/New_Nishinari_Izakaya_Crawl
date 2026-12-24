@@ -11,7 +11,7 @@
 //   - 無いときは「まだクチコミはありません」
 // - ログインしていない人: 「ログインするとクチコミを書けます」と、ログインへのリンク（副のボタンの見た目。戻り先は同じ店の詳細 /izakayas/<番号>?locale=<言語>）
 // - ログイン中の「書く」: サーバーの描画と動き出す前は disabled の button（JavaScript が無いと押せない。S-01 の B）。動き出したら SheetTrigger asChild で包んだ button
-//   （閉じたら Radix がこのボタンへフォーカスを戻す。U1）。押すと下から出る書くシート（h-auto max-h-[75svh]。題の下から「投稿する」までを1つの縦に送れる領域にし、
+//   （閉じたら Radix がこのボタンへフォーカスを戻す。U1）。押すと下から出る書くシート（h-auto max-h-[75svh]。高さ 700px 未満の画面は 85svh にし、本文の欄を 112px〈高さ 600px 以下は 80px〉に縮めて「投稿する」を開いた画面に入れる〈2026-12-24〉。題の下から「投稿する」までを1つの縦に送れる領域にし、
 //   「投稿する」は領域の最後に置く。キーボードが出ても送れば届く。M1）。開いたときのフォーカスは本文の欄
 // - 書きかけと送信の状態（useReviewWriter）は、この部品が持つ（シートは閉じると中身を外すため。U2）。店が替われば、詳細の画面が key で作り直す
 // - JavaScript が無いときだけの書くフォームの枠は作らない（S-01 の B）
@@ -138,7 +138,7 @@ function WriteAction({ izakayaId, viewerName, writer }: { izakayaId: number; vie
       </SheetTrigger>
       <SheetContent
         // シートそのものにフォーカスを置くので、シート全体にフォーカスの輪を描かない（押せる部品ではない。中の欄やボタンには輪が出る）
-        className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none"
+        className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none [@media(max-height:699px)]:max-h-[85svh]"
         closeLabel={t.izakayas.show.sheet_close}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {

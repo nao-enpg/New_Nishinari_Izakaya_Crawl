@@ -41,7 +41,8 @@ export type IzakayaListToolbarProps = {
 };
 
 /** 丸いボタンの形（モックの案A）。選んだ・開いているときはシアンの枠と弱い光。地は副のボタンと同じ暗い塗り（F22 の S-04 の A） */
-const chip = "rounded-full";
+// 375px 未満は左右の余白を 12px に詰め、360px の幅で3つのボタンを1行に収める（2026-12-24。320px は2段のまま。F20 の案A は変えない）
+const chip = "rounded-full max-[374px]:px-3";
 const chipActive = "border-primary text-primary-strong shadow-(--glow-soft)";
 
 export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating, mapOpen, hydrated, onNearby, onToggleMap }: IzakayaListToolbarProps) {
@@ -86,7 +87,7 @@ export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating,
         </Button>
       </Form>
 
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2 max-[374px]:gap-1.5">
         <details data-testid="tag-search" className="group open:basis-full">
           <summary
             className={cn(

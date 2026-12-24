@@ -16,7 +16,7 @@ import { reloadedBy, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 // 読み上げの名前の後ろに見えない文字「（新しいタブで開きます）」が続く（newTab）
 const TEXTS: Record<Locale, { photoAlt: string; googleMap: string; directions: string; youtube: string; newTab: string }> = {
   ja: { photoAlt: "居酒屋の写真", googleMap: "Google Mapで見る", directions: "経路検索", youtube: "動画検索", newTab: "（新しいタブで開きます）" },
-  en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Directions", youtube: "YouTube", newTab: "(opens in a new tab)" },
+  en: { photoAlt: "Izakaya photo", googleMap: "View on Google Map", directions: "Route", youtube: "YouTube", newTab: "(opens in a new tab)" },
 };
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** 新しいタブで開くリンクの読み上げの名前 */

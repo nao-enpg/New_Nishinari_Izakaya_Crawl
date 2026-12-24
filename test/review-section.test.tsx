@@ -258,12 +258,12 @@ describe("書くフォーム（シートの中身。T031）", () => {
     expect(html).toMatch(/<input [^>]*name="izakaya_review\[request_id\]"[^>]*value="00000000-0000-4000-8000-000000000abd"/);
   });
 
-  it("匿名の説明と、そのすぐ下の名前の案内「名前はマイページで変えられます。…」（どちらも fieldset の aria-describedby。D2・セキュリティレビューの低2）", () => {
+  it("匿名の説明（運営に分かる一文は 2026-12-24 Nao の判断で外した）と、そのすぐ下の名前の案内「名前はマイページで変えられます。…」（どちらも fieldset の aria-describedby。D2・セキュリティレビューの低2）", () => {
     const html = render("/izakayas/7?locale=ja", <ReviewForm {...props()} />);
     const fieldsetOpen = /<fieldset([^>]*)>/.exec(html)![1]!;
     const ids = /aria-describedby="([^"]+)"/.exec(fieldsetOpen)![1]!.split(" ");
     expect(ids).toHaveLength(2);
-    const note = new RegExp(`<p id="${ids[0]!.replace(/[:]/g, "\\:")}"[^>]*>匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。</p>`);
+    const note = new RegExp(`<p id="${ids[0]!.replace(/[:]/g, "\\:")}"[^>]*>匿名で出すと、ほかの人には名前もアカウントも分かりません。</p>`);
     const kept = new RegExp(`<p id="${ids[1]!.replace(/[:]/g, "\\:")}"[^>]*>名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。</p>`);
     expect(html).toMatch(note);
     expect(html).toMatch(kept);

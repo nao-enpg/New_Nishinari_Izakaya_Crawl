@@ -283,6 +283,8 @@ function SortablePlanItems({ items }: Omit<PlanItemListProps, "mine">) {
                           label={t.plans.show.delete}
                           labelledBy={[headingId, positionId]}
                         />
+                        {/* 「上へ」「下へ」は1組で折り返す（狭い幅の英語で「Move down」だけが次の行に落ちないように。2026-12-24）。組が1行に入らない幅（320px の英語）では組の中でも折り返し、横にはみ出さない */}
+                        <div className="flex flex-wrap gap-2">
                         {(["up", "down"] as const).map((direction) => (
                           <MoveButton
                             key={direction}
@@ -299,6 +301,7 @@ function SortablePlanItems({ items }: Omit<PlanItemListProps, "mine">) {
                             }}
                           />
                         ))}
+                        </div>
                       </>
                     )}
                   />

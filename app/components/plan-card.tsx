@@ -64,7 +64,7 @@ export function PlanCard({ id, name, coverPlaceId, maps, ownerActions = false }:
       {...cardProps}
       className="relative flex cursor-pointer flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground hover:border-primary"
     >
-      <h2 id={headingId} className={ownerActions ? "pr-12 text-lg leading-snug break-words" : "text-lg leading-snug break-words"}>
+      <h2 id={headingId} className={ownerActions ? "pr-12 text-lg leading-snug text-balance break-words" : "text-lg leading-snug text-balance break-words"}>
         <LocaleLink ref={linkRef} to={`/plans/${id}`} className="rounded-sm underline-offset-4 hover:underline">
           <PlanName name={name} />
         </LocaleLink>
