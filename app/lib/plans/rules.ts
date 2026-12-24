@@ -87,6 +87,44 @@ export function parseAddItem(input: { planId: string | null; izakayaId: string |
   return { ok: true, planId, izakayaId };
 }
 
+// ---- お気に入りから追加（改善点の洗い出しの 10。差分台帳 A-011） ----
+
+/** 1回に足せる店の数の上限（本文の上限〈app/lib/plans-request.server.ts の ADD_FAVORITES_FORM_MAX_BYTES〉に入る数） */
+export const MAX_ADD_FAVORITES = 100;
+
+/** お気に入りから追加の本文の形の誤り。empty: 1つも選んでいない、invalid: 番号の形でない値がある、too_many: 上限を超える */
+export type AddFavoritesReason = "empty" | "invalid" | "too_many";
+
+export type AddFavoritesResult = { ok: true; izakayaIds: number[] } | { ok: false; reason: AddFavoritesReason };
+
+/**
+ * お気に入りから追加の本文の店の番号（izakaya_ids の値の並び）を読む。どれも番号の形（parseId）に通るときだけ ok。
+ * 並びは送った順のまま（シートの上からの順。旅程表にもこの順で入る）。同じ番号の2つ目からは除く。
+ * 形の合わない値が1つでもあれば、ほかの値も足さない（invalid）
+ */
+export function parseAddFavorites(values: readonly string[]): AddFavoritesResult {
+  if (values.length === 0) return { ok: false, reason: "empty" };
+  if (values.length > MAX_ADD_FAVORITES) return { ok: false, reason: "too_many" };
+  const seen = new Set<number>();
+  const izakayaIds: number[] = [];
+  for (const value of values) {
+    const id = parseId(value);
+    if (id === null) return { ok: false, reason: "invalid" };
+    if (seen.has(id)) continue;
+    seen.add(id);
+    izakayaIds.push(id);
+  }
+  return { ok: true, izakayaIds };
+}
+
+/** お気に入りから追加の送り先（`/plans/<番号>/favorites`、クエリは問わない） */
+const ADD_FAVORITES_ACTION_PATTERN = /^\/plans\/[1-9][0-9]*\/favorites(?:\?|$)/;
+
+/** お気に入りから追加の送信（POST /plans/<番号>/favorites）か。真なら root は読み直さない（足した結果で変わる値が無い。旅程表の詳細は読み直す） */
+export function isAddFavoritesSubmission(formMethod: string | undefined, formAction: string | undefined): boolean {
+  return formMethod?.toUpperCase() === "POST" && formAction !== undefined && ADD_FAVORITES_ACTION_PATTERN.test(formAction);
+}
+
 // ---- 並べ替え（R19、R-05） ----
 
 export type ReorderBodyResult = { ok: true; order: number[] } | { ok: false };

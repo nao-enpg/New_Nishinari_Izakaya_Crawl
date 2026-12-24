@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
-import { addPlanItem, removePlanItem, reorderPlanItems } from "../../app/lib/plans.server";
+import { addPlanItem, addPlanItems, removePlanItem, reorderPlanItems } from "../../app/lib/plans.server";
 import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
 
 const SEED_TIME = new Date("2026-12-06T03:00:00.000Z");
@@ -302,5 +302,56 @@ describe("reorderPlanItems（並べ替え。R19）", () => {
     }
     // トリガーを消した後は、同じ並べ替えが通る
     expect(await reorderPlanItems(env.DB, 1, 19, [19, 18, 17, 16, 15, 14, 13], NOW)).toBe("ok");
+  });
+});
+
+describe("addPlanItems（お気に入りから追加。改善点の洗い出しの 10）", () => {
+  it("自分の旅程表の最後に、渡した順で続けて足し、足した数を返す。日時は今。既にあった行は変わらない", async () => {
+    const before = await itemRows(OWN_PLAN);
+    expect(await addPlanItems(env.DB, 1, OWN_PLAN, [4, LISTED_SHOP, 5], NOW)).toBe(3);
+
+    const after = await itemRows(OWN_PLAN);
+    expect(after.slice(0, before.length)).toEqual(before);
+    const added = after.slice(before.length);
+    expect(added.map((r) => r.izakaya_id)).toEqual([4, LISTED_SHOP, 5]);
+    expect(added.map((r) => r.position)).toEqual([3, 4, 5]);
+    for (const row of added) {
+      expect(row.created_at).toBe(toDbDateTime(NOW));
+      expect(row.updated_at).toBe(toDbDateTime(NOW));
+    }
+  });
+
+  it("店の無い旅程表では位置 0 から", async () => {
+    expect(await addPlanItems(env.DB, 1, OWN_EMPTY_PLAN, [5, 4], NOW)).toBe(2);
+    expect((await itemRows(OWN_EMPTY_PLAN)).map((r) => [r.izakaya_id, r.position])).toEqual([
+      [5, 0],
+      [4, 1],
+    ]);
+  });
+
+  it("載せていない店・無い店は飛ばし、残りだけを渡した順で足す", async () => {
+    expect(await addPlanItems(env.DB, 1, OWN_EMPTY_PLAN, [HIDDEN_SHOP, 4, NO_PLACE_SHOP, MISSING_SHOP, 5], NOW)).toBe(2);
+    const rows = await itemRows(OWN_EMPTY_PLAN);
+    expect(rows.map((r) => r.izakaya_id)).toEqual([4, 5]);
+    // 位置は並びが保たれていればよい（飛ばした分の間は空いてもよい。R-04）
+    expect(rows[0]!.position).toBeLessThan(rows[1]!.position);
+  });
+
+  it("旅程表に既にある店も、もう1件として入る（1件ずつの追加と同じ）", async () => {
+    expect(await addPlanItems(env.DB, 1, OWN_PLAN, [1], NOW)).toBe(1);
+    expect((await itemRows(OWN_PLAN)).filter((r) => r.izakaya_id === 1)).toHaveLength(3);
+  });
+
+  it("他人の旅程表・無い旅程表には何も足さず 0", async () => {
+    const before = await itemRows();
+    expect(await addPlanItems(env.DB, 1, OTHER_PLAN, [4, 5], NOW)).toBe(0);
+    expect(await addPlanItems(env.DB, 1, MISSING_PLAN, [4, 5], NOW)).toBe(0);
+    expect(await itemRows()).toEqual(before);
+  });
+
+  it("足せる店が1つも無ければ 0（行は作らない）", async () => {
+    const before = await itemRows();
+    expect(await addPlanItems(env.DB, 1, OWN_PLAN, [HIDDEN_SHOP, NO_PLACE_SHOP], NOW)).toBe(0);
+    expect(await itemRows()).toEqual(before);
   });
 });

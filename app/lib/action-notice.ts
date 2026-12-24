@@ -25,6 +25,7 @@ export type ActionOperation =
   | "plan_destroy" // 旅程表の削除（F14 から画面を移らない操作）
   | "plan_item_destroy" // 店を外す（同）
   | "plan_item_add" // 旅程表に追加（同）
+  | "plan_favorites_add" // お気に入りから旅程表に追加（同。改善点の洗い出しの 10）
   | "map_load" // 地図の読み込み
   | "login" // Google ログイン
   | "review_create" // クチコミを書く（F23。画面を移らない操作）
@@ -52,6 +53,7 @@ const IN_PAGE: ReadonlySet<ActionOperation> = new Set([
   "plan_destroy",
   "plan_item_destroy",
   "plan_item_add",
+  "plan_favorites_add",
   "review_create",
   "review_destroy",
 ]);
@@ -63,6 +65,7 @@ const NOT_FOUND_KEYS: Partial<Record<ActionOperation, FlashKey>> = {
   plan_destroy: "plans_destroy_not_found",
   plan_item_destroy: "izakaya_plans_destroy_not_found",
   plan_item_add: "izakaya_plans_create_failure",
+  plan_favorites_add: "izakaya_plans_create_failure",
   review_create: "izakaya_reviews_create_failure",
   review_destroy: "izakaya_reviews_destroy_not_found",
 };
@@ -71,7 +74,7 @@ const NOT_FOUND_KEYS: Partial<Record<ActionOperation, FlashKey>> = {
 export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure): NoticeSpec | null {
   // 追加の検証の失敗（旅程表を選んでいないのにサーバーへ届いた）は、帯で「追加に失敗しました。」。ほかの validation は欄の下に出す
   if (failure === "validation") {
-    if (operation === "plan_item_add") return { type: "danger", key: "izakaya_plans_create_failure" };
+    if (operation === "plan_item_add" || operation === "plan_favorites_add") return { type: "danger", key: "izakaya_plans_create_failure" };
     // クチコミを書くの validation（名前の出し方の値が違う。本文の理由は noticeForActionResult が止める）は「投稿できませんでした。」
     return operation === "review_create" ? { type: "danger", key: "izakaya_reviews_create_failure" } : null;
   }
@@ -135,6 +138,11 @@ export function noticeForActionSuccess(operation: ActionOperation, result: unkno
   // クチコミ（F23。data-model.md の 5）
   if (operation === "review_create") return { type: "notice", key: "izakaya_reviews_create_success" };
   if (operation === "review_destroy") return { type: "success", key: "izakaya_reviews_destroy_success" };
+  // お気に入りから追加（改善点の洗い出しの 10）: 足した数が 1 以上のときだけ。旅程表の詳細の上で送るので、旅程表へのリンクは付けない
+  if (operation === "plan_favorites_add") {
+    const { added } = result as { added?: unknown };
+    return isPositiveInteger(added) ? { type: "notice", key: "plans_add_favorites_success" } : null;
+  }
   if (operation === "plan_item_add") {
     const { planId } = result as { planId?: unknown };
     if (!isPositiveInteger(planId)) return null;
