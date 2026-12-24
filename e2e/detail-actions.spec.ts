@@ -60,7 +60,7 @@ const TEXTS: Record<Locale, Texts> = {
   en: {
     group: "Actions for this izakaya",
     addToPlan: "Add to plan",
-    directions: "Directions",
+    directions: "Route",
     youtube: "YouTube",
     newTab: "(opens in a new tab)",
     reviews: (n) => `Reviews ${n}`,

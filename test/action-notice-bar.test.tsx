@@ -248,7 +248,7 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
   });
 
   // F9: 下のナビの上に出す（specs/009-design-refresh の contracts/screens.md の 1、research.md R-03、tasks.md T017）。
-  // ナビの分の高さは --nav-offset（スマホはナビの高さと iPhone の下の端の余白、768px 以上は 0）。帯の位置は bottom: var(--nav-offset)（style か Tailwind の class）
+  // ナビの分の高さは --nav-offset（スマホはナビの高さと iPhone の下の端の余白、1024px 以上は 0）。帯の位置は bottom: var(--nav-offset)（style か Tailwind の class）
   it("画面の下（スマホではナビの上）に貼り付く: bottom: var(--nav-offset)。bottom-0 ではない", () => {
     const html = render({ notice: NETWORK, id: 1, returnFocusTo: null });
     expect(html).toMatch(/\bfixed\b/);

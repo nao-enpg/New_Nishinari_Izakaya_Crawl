@@ -699,6 +699,8 @@ type Rect = { x: number; y: number; width: number; height: number };
 
 const SC007_DEVICES = [
   { name: "phone", viewport: { width: 390, height: 844 } },
+  // タブレットの縦（下のナビの境目を 1024px に上げたので、768〜1023px も下のナビの上にボタンが来る。2026-12-24）
+  { name: "tablet", viewport: { width: 820, height: 1180 } },
   { name: "desktop", viewport: { width: 1280, height: 800 } },
 ] as const;
 

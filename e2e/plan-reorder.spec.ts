@@ -46,7 +46,7 @@ const TEXTS: Record<Locale, Texts> = {
     reorderFailed: "並び順を保存できませんでした。元の順に戻しました。",
     position: (n) => `${n} 番目`,
     moved: (name, n) => `${name}を ${n} 番目に動かしました`,
-    description: "カードを長押しして、行きたい順に動かせます",
+    description: "カードをつかんで、行きたい順に動かせます（スマホは長押し）",
   },
   en: {
     login: "Google Login",
@@ -61,7 +61,7 @@ const TEXTS: Record<Locale, Texts> = {
     reorderFailed: "Could not save the order. The previous order has been restored.",
     position: (n) => `No. ${n}`,
     moved: (name, n) => `Moved ${name} to position ${n}`,
-    description: "Press and hold a card, then drag it into the order you want to visit.",
+    description: "Grab a card and drag it into the order you want to visit (on a phone, press and hold first).",
   },
 };
 

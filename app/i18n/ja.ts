@@ -191,7 +191,7 @@ export const ja = {
       move_up: "上へ",
       move_down: "下へ",
       // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
-      description: "カードを長押しして、行きたい順に動かせます",
+      description: "カードをつかんで、行きたい順に動かせます（スマホは長押し）",
       // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
       moved: "{name}を {n} 番目に動かしました",
       // 旅程表の店の位置（読み上げの名前だけに使う。`{n}` は fillMessage で埋める）
@@ -393,7 +393,7 @@ export const ja = {
       display: "名前の出し方",
       display_named: "ユーザー名で出す（{name}）",
       display_anonymous: "匿名で出す",
-      anonymous_note: "匿名で出すと、ほかの人には名前もアカウントも分かりません。匿名でも、運営には誰の投稿か分かります。",
+      anonymous_note: "匿名で出すと、ほかの人には名前もアカウントも分かりません。",
       name_kept_note: "名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。",
       submit: "投稿する",
     },

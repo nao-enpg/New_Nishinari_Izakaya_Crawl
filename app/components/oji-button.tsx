@@ -6,7 +6,7 @@
 //   パソコンの幅（--nav-offset が 0）では env(safe-area-inset-bottom) を足す
 // - 画面の下の帯（action-notice-bar.tsx）が出ている間は、帯が書く --action-notice-height の分だけ上へ動く（帯とフォーカスがボタンに、ボタンが帯に隠れない。
 //   帯の高さは下の余白〈パソコンの幅では iPhone の下の端の余白を含む〉込みなので、パソコンの幅では env(safe-area-inset-bottom) と大きいほうを使う）
-// - 直径 72px の白い丸、縁の線なし。中に /images/oji.png を高さ約 86% で全身が見えるように置き、alt は空（ボタンの名前で伝える）
+// - 直径 72px の白い丸（360px 未満の幅では 64px。カードの文字やハートに重なる面を減らす。2026-12-24。下の空き --oji-button-space は 72px のまま）、縁の線なし。中に /images/oji.png を高さ約 86% で全身が見えるように置き、alt は空（ボタンの名前で伝える）
 // - 画面を移ったら（パスかクエリが変わったら。言語の切り替えを含む。ojiLocationKey）シートを閉じる（FR-012、tasks.md T031）。
 //   画面の移動で閉じたとき（「詳細を見る」で閉じたときも）は、閉じた後にフォーカスをボタンへ戻さない（Radix の onCloseAutoFocus を止める。
 //   移った先の画面の頭からにするため）。閉じるボタン・Esc・背景で閉じたときは、今までどおりボタンへ戻す（FR-002）
@@ -118,7 +118,7 @@ export function OjiButton() {
       <SheetTrigger asChild>
         <button
           type="button"
-          className="fixed right-[calc(env(safe-area-inset-right)+1rem)] bottom-[calc(var(--nav-offset)+var(--action-notice-height,0px)+1rem)] z-30 flex size-[72px] items-end justify-center overflow-hidden rounded-full bg-white md:bottom-[calc(max(env(safe-area-inset-bottom),var(--action-notice-height,0px))+1rem)]"
+          className="fixed right-[calc(env(safe-area-inset-right)+1rem)] bottom-[calc(var(--nav-offset)+var(--action-notice-height,0px)+1rem)] z-30 flex size-[72px] max-[359px]:size-16 items-end justify-center overflow-hidden rounded-full bg-white lg:bottom-[calc(max(env(safe-area-inset-bottom),var(--action-notice-height,0px))+1rem)]"
         >
           <img src="/images/oji.png" alt="" width={58} height={124} className="h-[86%] w-auto" />
           <span className="sr-only">{t.oji.button.label}</span>

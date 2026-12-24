@@ -126,7 +126,7 @@ export const en = {
       // 丸いボタンの列（F23）
       actions: "Actions for this izakaya",
       action_add_to_plan: "Add to plan",
-      action_directions: "Directions",
+      action_directions: "Route",
       action_youtube: "YouTube",
       action_reviews: "Reviews {n}",
       opens_new_tab: "(opens in a new tab)",
@@ -173,7 +173,7 @@ export const en = {
       move_up: "Move up",
       move_down: "Move down",
       // 並べ替えの説明（持ち主だけに出す。dnd-kit の screenReaderInstructions.draggable にも使う。Q-010）
-      description: "Press and hold a card, then drag it into the order you want to visit.",
+      description: "Grab a card and drag it into the order you want to visit (on a phone, press and hold first).",
       // 動かした後の読み上げの知らせ（`{name}`・`{n}` は fillMessage で埋める）
       moved: "Moved {name} to position {n}",
       position: "No. {n}",
@@ -339,7 +339,7 @@ export const en = {
       display: "Show as",
       display_named: "Show my name ({name})",
       display_anonymous: "Post anonymously",
-      anonymous_note: "If you post anonymously, other people can't see your name or account. The site operator can still tell who posted it.",
+      anonymous_note: "If you post anonymously, other people can't see your name or account.",
       name_kept_note: "You can change your name on My Page. Reviews you've posted keep the name you had when you posted.",
       submit: "Post",
     },

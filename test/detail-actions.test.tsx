@@ -52,7 +52,7 @@ describe("列（role=group）", () => {
     const ja = controls(render("ja", props({ isLoggedIn: true, plans: PLANS })));
     expect(ja.map((c) => c.text)).toEqual(["旅程表追加", "経路検索 （新しいタブで開きます）", "動画検索 （新しいタブで開きます）", "クチコミ 3"]);
     const en = controls(render("en", props({ isLoggedIn: true, plans: PLANS })));
-    expect(en.map((c) => c.text)).toEqual(["Add to plan", "Directions (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
+    expect(en.map((c) => c.text)).toEqual(["Add to plan", "Route (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
   });
 
   it("ログインしていないときは3つ（経路検索・動画検索・クチコミ X）。旅程表追加は無い", () => {
@@ -60,7 +60,7 @@ describe("列（role=group）", () => {
     expect(ja.map((c) => c.text)).toEqual(["経路検索 （新しいタブで開きます）", "動画検索 （新しいタブで開きます）", "クチコミ 3"]);
     expect(render("ja", props())).not.toContain("旅程表追加");
     const en = controls(render("en", props()));
-    expect(en.map((c) => c.text)).toEqual(["Directions (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
+    expect(en.map((c) => c.text)).toEqual(["Route (opens in a new tab)", "YouTube (opens in a new tab)", "Reviews 3"]);
   });
 
   it("列の数は、ログイン中 4・していないとき 3（等しい幅の格子）", () => {

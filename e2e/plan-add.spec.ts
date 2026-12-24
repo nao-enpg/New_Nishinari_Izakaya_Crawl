@@ -65,7 +65,7 @@ const TEXTS: Record<Locale, Texts> = {
     addToPlan: "Add to a plan",
     noPlans: "Create a plan to add this izakaya to it.",
     createPlan: "Create Itinerary",
-    directions: "Directions",
+    directions: "Route",
     addIzakaya: "Add Izakaya",
     added: "Added to the itinerary.",
     viewPlan: "View itinerary",

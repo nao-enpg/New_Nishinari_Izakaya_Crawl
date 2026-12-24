@@ -16,7 +16,7 @@
 //   店名と旅程表の名前は架空のもの（login_intro.illustration.*）。色は docs/design.md の 1 の変数（class で付ける。インラインの style は使わない）
 //   おぢの枚だけ、おぢのボタンとシートと同じ /images/oji.png を SVG の <image> で置く（画像のファイルは足さない。CSP の img-src 'self' の中）
 import { ChevronLeft, ChevronRight, GripVertical, Heart, Route, UserRound } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { useT, type Messages } from "~/i18n";
@@ -38,7 +38,7 @@ const ICON_STROKE = 1.75;
 /** 絵の外枠（飾り。読み上げない） */
 function Illustration({ children }: { children: ReactNode }) {
   return (
-    <svg viewBox="0 0 280 150" aria-hidden="true" focusable="false" className="block h-auto w-full" fontSize={12}>
+    <svg viewBox="0 0 280 150" aria-hidden="true" focusable="false" className="block h-auto w-full [@media(max-height:600px)]:mx-auto [@media(max-height:600px)]:h-20 [@media(max-height:600px)]:w-auto [@media(max-height:600px)]:max-w-full" fontSize={12}>
       <rect x="0.5" y="0.5" width="279" height="149" rx="16" className="fill-background stroke-border" />
       {children}
     </svg>
@@ -168,6 +168,35 @@ function MypageIllustration({ t }: { t: Messages }) {
 }
 
 /** 4枚。この順（data-model.md の 4） */
+/**
+ * 日本語の題を文節で折るための区切り（2026-12-24。320px の幅で「お気に入り / に」と1文字だけ次の行に落ちたため）。
+ * 題は [word-break:keep-all] で文字の途中では折らず、区切りの <wbr> でだけ折る。読み上げの名前は変わらない（<wbr> は文字を足さない）。
+ * 辞書の題（login_intro.*.title）と区切りをつないだ文字が一致しないとき（辞書を変えたとき）は、区切りを使わず今までどおり描く
+ * （text-wrap: balance は日本語では語の途中で切れることがあるので使わない。Safari は word-break: auto-phrase に未対応）
+ */
+const JA_TITLE_PHRASES: Record<IntroSlide["id"], readonly string[]> = {
+  favorites: ["気になる店を", "お気に入りに"],
+  plans: ["呑み歩きの", "旅程表を", "作って並べる"],
+  oji: ["西成おぢに", "相談"],
+  mypage: ["マイページで", "まとめて見る"],
+};
+
+/** 題を描く。日本語で区切りが辞書の題と一致するときだけ、文節の <wbr> と keep-all で折る */
+function SlideTitle({ id, title }: { id: IntroSlide["id"]; title: string }) {
+  const phrases = JA_TITLE_PHRASES[id];
+  if (phrases.join("") !== title) return <h2 className="text-xl leading-tight">{title}</h2>;
+  return (
+    <h2 className="text-xl leading-tight [word-break:keep-all]">
+      {phrases.map((phrase, index) => (
+        <Fragment key={phrase}>
+          {index > 0 && <wbr />}
+          {phrase}
+        </Fragment>
+      ))}
+    </h2>
+  );
+}
+
 const SLIDES: readonly IntroSlide[] = [
   {
     id: "favorites",
@@ -280,7 +309,7 @@ export function LoginIntro() {
             className="flex flex-col gap-3 rounded-[20px] border bg-card p-4 text-card-foreground"
           >
             {slide.illustration(t)}
-            <h2 className="text-xl leading-tight">{slide.title(t)}</h2>
+            <SlideTitle id={slide.id} title={slide.title(t)} />
             <p className="text-sm leading-relaxed text-muted-foreground">{slide.body(t)}</p>
           </div>
         ))}

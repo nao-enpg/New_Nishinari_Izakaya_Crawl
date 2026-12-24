@@ -104,7 +104,7 @@
   /* 光（ネオン）は2種類だけ（docs/design.md の 2、research.md R-06）。弱い: シアン 35%、中: シアン 55% */
   --glow-soft: 0 0 8px #4cc9e859;
   --glow: 0 0 14px #4cc9e88c;
-  /* 下のナビの高さ（contracts/screens.md の 1）と、ナビの分の高さ（スマホはナビの高さと iPhone の下の端の余白、768px 以上は 0。R-03） */
+  /* 下のナビの高さ（contracts/screens.md の 1）と、ナビの分の高さ（スマホとタブレットはナビの高さと iPhone の下の端の余白、1024px 以上は 0。R-03。境目は 2026-12-24 に 768px から上げた） */
   --nav-height: 64px;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-bottom));
   /* 写真の上の文字（問い合わせ・ログイン・マイページ・名前の編集の枠）。写真が白でも黒でも読めるよう、文字の下に半透明の地を敷く */
@@ -124,8 +124,8 @@
   --flash-alert-foreground: oklch(0.92 0.08 90);
 }
 
-/* パソコンの幅（768px 以上）は下のナビを出さないので、ナビの分の高さは 0。境目は Tailwind の md（48rem）とそろえる（ナビの md:hidden・md:flex。T039 のレビュー） */
-@media (width >= 48rem) {
+/* パソコンの幅（1024px 以上）は下のナビを出さないので、ナビの分の高さは 0。境目は Tailwind の lg（64rem）とそろえる（ナビの lg:hidden・lg:flex。2026-12-24 に md〈48rem〉から上げた。英語のヘッダーが 768px で2行になるため） */
+@media (width >= 64rem) {
   :root {
     --nav-offset: 0px;
   }

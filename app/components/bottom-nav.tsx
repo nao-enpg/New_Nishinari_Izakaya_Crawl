@@ -1,8 +1,8 @@
 // ナビ（specs/009-design-refresh の FR-006〜FR-008、contracts/screens.md の 1・2、research.md R-03・R-06・R-08、data-model.md の 2・3、docs/design.md の 6、tasks.md T015）。
 // - 項目は navItems（app/lib/nav-items.ts）の1か所で決める（ホーム・さがす・旅程表・4つ目）。4つ目は未ログインなら「ログイン」、ログイン中なら「マイページ」
 // - 2つの描き方。どちらも名前 nav.label の <nav>。画面の幅ごとに片方だけが見え、もう片方は display: none で読み上げにも出ない
-//   - variant="header": ヘッダーの中。パソコンの幅（768px 以上）だけ（hidden md:flex）。4項目をアイコンと文字で並べる
-//   - variant="bottom": root で <header> の外に置き、画面の下に貼り付く。スマホの幅だけ（md:hidden）。
+//   - variant="header": ヘッダーの中。パソコンの幅（1024px 以上）だけ（hidden lg:flex）。4項目をアイコンと文字で並べる
+//   - variant="bottom": root で <header> の外に置き、画面の下に貼り付く。スマホとタブレットの幅（1024px 未満）だけ（lg:hidden）。
 //     今いる項目はアイコンと文字、ほかはアイコンと見えない文字（sr-only。名前は読み上げで伝わる）。押せる大きさは 48×44px 以上。
 //     iPhone の下の端の余白（env(safe-area-inset-bottom)）と、横向きの左右の安全域（env(safe-area-inset-left・right)）を足す。
 //     <header> の中に置かないのは、ヘッダーの backdrop-blur が fixed の基準になるため
@@ -151,7 +151,7 @@ function HeaderNav() {
   const t = useT();
   const items = useNavItems();
   return (
-    <nav aria-label={t.nav.label} className="hidden md:flex">
+    <nav aria-label={t.nav.label} className="hidden lg:flex">
       <ul className="flex items-center gap-1">
         {items.map((item) => {
           const Icon = ICONS[item.icon];
@@ -160,7 +160,7 @@ function HeaderNav() {
               <NavLink
                 item={item}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm whitespace-nowrap",
                   item.current ? CURRENT_TEXT : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -187,7 +187,7 @@ function BottomBar() {
       className={cn(
         // 高さはちょうど --nav-offset（上の線と下の端の余白を含む）。帯（F7）の bottom・本文の下の余白と同じ値にそろえ、1px もはみ出さない。
         // fixed なので <body> の左右の安全域の余白（app/app.css）を受けない。地は画面の端まで、項目は左右の安全域の内側に置く（T039 のレビュー）
-        "fixed inset-x-0 bottom-0 z-40 h-(--nav-offset) border-t bg-header pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-sm md:hidden",
+        "fixed inset-x-0 bottom-0 z-40 h-(--nav-offset) border-t bg-header pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-sm lg:hidden",
         hidden && "invisible",
       )}
     >

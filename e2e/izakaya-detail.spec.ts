@@ -31,7 +31,7 @@ const TEXTS: Record<Locale, Record<"googleMap" | "directions" | "youtube" | "pho
   },
   en: {
     googleMap: "View on Google Map",
-    directions: "Directions",
+    directions: "Route",
     youtube: "YouTube",
     photoAlt: "Izakaya photo",
     notFoundTitle: "Page not found",

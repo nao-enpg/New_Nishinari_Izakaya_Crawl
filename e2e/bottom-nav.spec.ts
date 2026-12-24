@@ -489,3 +489,65 @@ test.describe("パソコンの幅（1280×800）", () => {
     await expectHeader(page, "ja", 4);
   });
 });
+
+// ---- 幅の境目（1024px。2026-12-24 に 768px から上げた） -------------------------------------------
+// 768〜1023px（iPad の縦など）は下のナビ、1024px 以上はヘッダーのナビ。英語のヘッダーで、768px の幅にサイト名とナビの文字が2行に折れたため。
+// ヘッダーのサイト名と、ヘッダーに並ぶナビの文字が1行に収まることもあわせて確かめる（英語のほうが長い）
+
+/** 要素の中の文字の行数（文字の矩形の上端の数） */
+async function textLines(locator: Locator): Promise<number> {
+  // アイコン（svg）は数えず、見えている文字のノードだけを測る（読み上げだけの sr-only は除く）
+  return locator.evaluate((element) => {
+    const tops = new Set<number>();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!(node.textContent ?? "").trim() || node.parentElement?.closest(".sr-only")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) if (rect.width > 1) tops.add(Math.round(rect.top / 4));
+    }
+    return tops.size;
+  });
+}
+
+for (const viewport of [
+  { width: 820, height: 1180 },
+  { width: 1023, height: 800 },
+] as const) {
+  test.describe(`タブレットの幅（${viewport.width}×${viewport.height}）は下のナビ`, () => {
+    test.use({ viewport });
+
+    for (const locale of ["ja", "en"] as const) {
+      test(`${locale}: ナビは画面の下に貼り付き、ヘッダーにはサイト名と言語の切り替えだけ（サイト名は1行）`, async ({ page }) => {
+        await open(page, "/izakayas", { locale });
+        await waitForHydration(page);
+        const nav = mainNav(page, locale);
+        await expect(nav).toHaveCount(1);
+        await expect(nav).toBeVisible();
+        expect(Math.abs((await bottomOf(nav)) - viewport.height)).toBeLessThanOrEqual(1);
+        await expect(page.getByRole("banner").getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true })).toHaveCount(0);
+        await expectHeader(page, locale, 0);
+        expect(await textLines(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].siteName, exact: true }))).toBe(1);
+      });
+    }
+  });
+}
+
+test.describe("パソコンの幅の下限（1024×768）はヘッダーのナビ", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: ヘッダーに4項目が並び、サイト名とナビの文字はどれも1行`, async ({ page }) => {
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+      const inHeader = page.getByRole("banner").getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true });
+      await expect(inHeader).toBeVisible();
+      await expect(mainNav(page, locale)).toHaveCount(1);
+      await expectHeader(page, locale, 4);
+      expect(await textLines(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].siteName, exact: true }))).toBe(1);
+      for (const key of ["home", "search", "plans", "login"] as const) {
+        expect(await textLines(navLink(page, locale, key)), `${key} の文字が1行`).toBe(1);
+      }
+    });
+  }
+});
