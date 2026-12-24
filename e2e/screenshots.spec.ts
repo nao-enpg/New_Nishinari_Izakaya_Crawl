@@ -1102,3 +1102,19 @@ test.describe("sp f23 detail screens", () => {
     await page.screenshot({ path: join(OUT_DIR, "reviews-write-sheet-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });
+
+// ---- 一時: PR #110 の見え方の比べ（@p110。PR には入れない） ----
+test.describe("phone p110 plan owner first screen", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+  for (const locale of ["ja", "en"] as const satisfies readonly Locale[]) {
+    const name = `p110-owner-first-screen-${locale}.jpg`;
+    test(`${name} @p110`, async ({ page }, testInfo) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
+      await settleF9(page);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: join(OUT_DIR, name), type: "jpeg", quality: 80, fullPage: false });
+    });
+  }
+});
