@@ -11,9 +11,8 @@
 //   （近い10件から「戻る」など）の初期値にする（loader の古い値に戻さない。data-model.md の 7）
 // - F9（specs/009-design-refresh の contracts/screens.md の 4、docs/design.md の 1・5）: ハートは入っているときだけ桃色（--accent-neon）の塗り。
 //   入っていないときは白抜きのまま（形の違いで伝える）。フォーカスの輪は base の層の2色の輪
-// - 送信と応答の扱いは useFavoriteToggle にまとめ、詳細の丸いボタンの列の「お気に入り」（app/components/detail-actions.tsx。差分台帳 A-009）も使う
 import { Heart } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { Button } from "~/components/ui/button";
@@ -39,19 +38,8 @@ export type FavoriteButtonProps = {
   onResult?: (favoriteId: number | null) => void;
 };
 
-export type FavoriteToggle = {
-  /** 入っているか（今見せている状態） */
-  pressed: boolean;
-  /** 送っている途中か */
-  sending: boolean;
-  /** form の action（JavaScript が無いときの送り先） */
-  action: string;
-  /** form の onSubmit（JavaScript が動いているときは、ページを移らずに fetcher で送る） */
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-};
-
-/** お気に入りの登録・解除の送信と、応答に合わせた状態（一覧のハートと詳細の「お気に入り」で同じ動き） */
-export function useFavoriteToggle({ izakayaId, favoriteId, onResult }: FavoriteButtonProps): FavoriteToggle {
+export function FavoriteButton({ izakayaId, favoriteId, onResult }: FavoriteButtonProps) {
+  const t = useT();
   const locale = useLocale();
   const fetcher = useFetcher<unknown>();
   const { show, clear } = useActionNotice();
@@ -87,22 +75,6 @@ export function useFavoriteToggle({ izakayaId, favoriteId, onResult }: FavoriteB
     ? withLocale(`/favorites/${shownId}`, locale)
     : withLocale(`/favorites?izakaya_id=${izakayaId}`, locale);
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    // JavaScript が動いているときは、ページを移らずに送る。送っている間の押しは、送らない
-    event.preventDefault();
-    if (sending) return;
-    operation.current = pressed ? "favorite_remove" : "favorite_add";
-    clear();
-    void fetcher.submit({ inline: "1" }, { method: pressed ? "delete" : "post", action });
-  };
-
-  return { pressed, sending, action, onSubmit };
-}
-
-export function FavoriteButton(props: FavoriteButtonProps) {
-  const t = useT();
-  const { pressed, sending, action, onSubmit } = useFavoriteToggle(props);
-
   return (
     <form
       method="post"
@@ -110,7 +82,14 @@ export function FavoriteButton(props: FavoriteButtonProps) {
       // React Router の経路の情報の取り込み（fog of war）の印。解除の送り先（/favorites/<番号>）は番号の入った経路で、URL ごとに経路の情報を取りに行くため、
       // 入れた後（送り先が替わったとき）に先に取る（通信が切れた後の最初の解除がエラーページにならないように。F7 の tasks.md T039）
       data-discover="true"
-      onSubmit={onSubmit}
+      onSubmit={(event) => {
+        // JavaScript が動いているときは、ページを移らずに送る。送っている間の押しは、送らない
+        event.preventDefault();
+        if (sending) return;
+        operation.current = pressed ? "favorite_remove" : "favorite_add";
+        clear();
+        void fetcher.submit({ inline: "1" }, { method: pressed ? "delete" : "post", action });
+      }}
     >
       <Button
         type="submit"

@@ -29,8 +29,9 @@
 //   （旅程表に足す口〈/izakaya_plans〉は変えない）
 // - F23 の US3・US4（contracts/screens.md の 4・5、contracts/http.md の 3、tasks.md T026・T037・T038）: クチコミの節に一覧・「もっと見る」・ログインの案内・「書く」のシート。
 //   クチコミを書いた後は loader を読み直す（shouldRevalidate。root は読み直さない）
-// - 詳細の改善（2026-12-24 Nao 承認、spec なし。差分台帳 A-009・C-048）: loader は見ている人のお気に入りの番号（shop.favoriteId）も返し、丸いボタンの列の
-//   先頭に「お気に入り」（ログイン中だけ）を置く。お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
+// - 詳細の改善（2026-12-24 Nao 承認、spec なし。差分台帳 A-009・C-048）: loader は見ている人のお気に入りの番号（shop.favoriteId）も返し、ログイン中だけ
+//   店名（h1）の右に一覧と同じハート（FavoriteButton。44px の丸い副のボタン）を置く（丸いボタンの列は4つのまま。5つにすると狭い幅で名前が折れるため。2026-12-24 Nao）。
+//   お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
 //   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
 import { env } from "cloudflare:workers";
 
@@ -38,6 +39,7 @@ import type { Route } from "./+types/izakaya";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { DetailActions } from "~/components/detail-actions";
+import { FavoriteButton } from "~/components/favorite-button";
 import { PlacePhoto } from "~/components/place-photo";
 import { ReviewSection } from "~/components/review-section";
 import { useLocale } from "~/i18n";
@@ -113,9 +115,17 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
       <div className="space-y-3">
-        <h1 lang={lang} className="text-[1.75rem] leading-tight break-words">
-          {shop.name}
-        </h1>
+        {/* 店名の右に、ログイン中だけハート（A-009。一覧のカードのハートと同じ部品・送り先・動き） */}
+        <div className="flex items-start gap-3">
+          <h1 lang={lang} className="min-w-0 flex-1 text-[1.75rem] leading-tight break-words">
+            {shop.name}
+          </h1>
+          {isLoggedIn && (
+            <div className="shrink-0">
+              <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} />
+            </div>
+          )}
+        </div>
         {shop.tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {shop.tags.map((tag) => (
@@ -127,14 +137,7 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
         )}
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
-      <DetailActions
-        izakayaId={shop.id}
-        isLoggedIn={isLoggedIn}
-        plans={plans}
-        links={links}
-        reviewCount={reviews.total}
-        favoriteId={shop.favoriteId}
-      />
+      <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />
       {/* 部品の枠（PlacePhoto の中の div。角 16px の暗い面）をそのまま置く（外側の --card の地の枠はやめた。C-048）。
           幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
       <div className="mx-auto w-full max-w-[400px] min-w-[250px]">

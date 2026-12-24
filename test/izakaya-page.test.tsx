@@ -165,6 +165,30 @@ describe("クチコミの節の見出し（F23 の US1。一覧は US3）", () =
   });
 });
 
+describe("お気に入り（A-009）", () => {
+  it("ログイン中は、店名（h1）の右にハート（form の中の aria-pressed の button。名前は「お気に入り」）。入っていなければ aria-pressed=false で登録の送り先", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true });
+    expect(html).toMatch(/<\/h1><div class="shrink-0"><form [^>]*action="\/favorites\?izakaya_id=1&amp;locale=ja"[^>]*method="post"/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*aria-pressed="false"/);
+    expect(html).toContain('<span class="sr-only">お気に入り</span>');
+    expect(html).not.toContain("fill-accent-neon");
+  });
+
+  it("入っていれば aria-pressed=true・桃色の塗りで、解除の送り先（/favorites/<番号>）", () => {
+    const html = render("/izakayas/1?locale=en", { ...data({ favoriteId: 42 }), isLoggedIn: true });
+    expect(html).toContain('action="/favorites/42?locale=en"');
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"/);
+    expect(html).toContain("fill-accent-neon");
+    expect(html).toContain('<span class="sr-only">Favorite</span>');
+  });
+
+  it("ログインしていないときは、ハートを出さない", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    expect(html).not.toContain("aria-pressed");
+    expect(html).not.toContain("/favorites");
+  });
+});
+
 describe("写真の場所", () => {
   it("部品の枠を --card の地の枠（線と余白）で囲まない（C-048。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
     const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
@@ -209,7 +233,8 @@ describe("旅程表に追加の枠が無い（F23 の US2。S-01 の B）", () =
       const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true, plans });
       expect(html).not.toContain("detail-add-to-plan");
       expect(html).not.toContain("旅程表に追加</h2>");
-      expect(html).not.toContain("<form");
+      // form は店名の右のハート（A-009）だけ
+      expect(html).not.toMatch(/<form(?![^>]*action="\/favorites)/);
       expect(html).not.toContain("<select");
       expect(html).not.toContain('name="izakaya_plan[plan_id]"');
       expect(html).not.toMatch(/>追加<\/button>/);
