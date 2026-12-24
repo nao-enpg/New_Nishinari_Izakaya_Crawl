@@ -3,14 +3,17 @@
 // - フッターは無い（F9 から。2026-12-15 Nao が関門2で決めた。FR-021、C-031。スマホで見える範囲を広く取るため）。
 //   お問い合わせ・利用規約・プライバシーポリシーへのリンクは、ログインの画面とマイページの一番下（app/components/legal-links.tsx）
 // - F9（specs/009-design-refresh の contracts/screens.md の 3、research.md R-05、docs/design.md の 2・3・5・9、FR-010、tasks.md T023）:
-//   - 上に今のネオンの写真（public/images/top-*。CSS の背景 .bg-photo-top）を、スマホで画面の高さの 65%、パソコンで 70% に出し、下側を地の色へぼかす。
+//   - 上に今のネオンの写真（public/images/top-*。CSS の背景 .bg-photo-top）を、スマホで画面の高さの 65%（C-046 から 40%）、パソコンで 70% に出し、下側を地の色へぼかす。
 //     写真は飾りなので読み上げない。CSS の背景なので、写真が届く前に文字とカードが出る（F1 の SC-006・R-18）。写真が届く前と届かないときは暗い地
 //   - 写真の下側（ぼかした地の上）に、見出し（見出しの書体。弱い光の text-shadow）と説明。写真の上に absolute で乗せず、通常の流れで
 //     負のマージンで重ねる（文字が伸びたら写真の下へ伸びる。文字の後ろは、ぼかしの濃い所か地の色。T039 のレビュー）
 //   - その下に入口のカード2枚（写真・名前・説明）。写真は今までのビール（呑みに行く）と乾杯（呑み計画を立てる）
-//     （2026-12-15 Nao が関門2で「今まで使っていた画像をそのまま継続利用」と決めた。tasks.md T049）。スマホは縦に2枚、パソコンは横に2枚。
+//     （2026-12-15 Nao が関門2で「今まで使っていた画像をそのまま継続利用」と決めた。tasks.md T049）。F9 ではスマホは縦に2枚、パソコンは横に2枚（スマホも横は C-046）。
 //     リンクの名前（aria-label。カードの見出しと同じ文言。D-007）と説明の読み上げ（aria-describedby）は今のまま。
 //     フォーカスの輪は base の層の2色の輪（シアンの 2px の輪と、地の色に固めた 2px の隙間。research.md R-07、docs/design.md の 5）
+// - スマホの幅（768px 未満）は、写真を画面の高さの 40%（20rem より低くしない）にし、入口の2枚を横に並べて、2枚とも最初の画面に入れる
+//   （差分台帳 C-046。2026-12-24 Nao が UI 改善案の3を「スマホ表示のみで、パソコンは今のまま」で採用）。パソコンの幅（768px 以上）の高さ・並び・大きさは今のまま。
+//   説明と入口のカードの説明の文言は、全部の幅で「何ができるか」を言う文にした（辞書の static_pages.top.*）
 import { useId } from "react";
 
 import { InstallGuideCard } from "~/components/install-guide-card";
@@ -24,8 +27,8 @@ export default function Home() {
     // 画面の高さいっぱい（ヘッダーとスマホの下のナビとおぢのボタンの分を引く）。下のナビとボタンの分の空きは <body> の下の余白（root.tsx）が持つ
     <main className="flex min-h-[calc(100svh-3.5rem-var(--nav-offset)-var(--oji-button-space,0px))] flex-col">
       <div aria-hidden="true" className="relative">
-        {/* 今のネオンの写真（飾り）。高さはスマホで画面の 65%、パソコンで 70%。届く前と届かないときは暗い地 */}
-        <div className="bg-photo-top h-[65svh] min-h-80 bg-background bg-cover bg-center md:h-[70svh]" />
+        {/* 今のネオンの写真（飾り）。高さはスマホで画面の 40%（C-046）、パソコンで 70%。届く前と届かないときは暗い地 */}
+        <div className="bg-photo-top h-[40svh] min-h-80 bg-background bg-cover bg-center md:h-[70svh]" />
         {/*
           写真の下側を地の色へぼかす（光で読みやすさを足さない）。高さは写真の 2/3 で、20rem（写真の最小の高さ）より低くしない。
           下の 45%（55% から下。20rem の 45% = 9rem 以上）は地の色の 85% 以上の濃さ。見出しと説明は、この濃い所（-mt-36 = 9rem）に重ねる
@@ -47,7 +50,8 @@ export default function Home() {
         {/* 説明の \n は改行にする（white-space: pre-line。日本語は「最高の居酒屋情報を提供します」の前で2行。C-044） */}
         <p className="max-w-2xl text-base leading-relaxed whitespace-pre-line text-foreground md:text-lg">{t.static_pages.top.description}</p>
       </div>
-      <div className="mx-auto grid w-full max-w-3xl gap-3 px-4 pt-6 pb-10 md:grid-cols-2 md:pt-8">
+      {/* 入口の2枚は、どの幅でも横に2枚（スマホも横に並べる。C-046） */}
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-2 gap-3 px-4 pt-6 pb-10 md:pt-8">
         <TopCard
           to="/izakayas"
           photoClassName="bg-photo-beer"
@@ -87,11 +91,12 @@ function TopCard(props: { to: string; photoClassName: string; title: string; des
       aria-describedby={descriptionId}
       // 写真のクラス（bg-photo-*）は cn に通さず、そのままつなぐ。cn（tailwind-merge と同じ合わせ方）は bg-photo-* を地の色のクラスと
       // みなし、後ろの bg-card とぶつかるとして写真のほうを落とす（写真が出なくなる。e2e/top.spec.ts）。bg-card は写真が届く前と届かないときの地
-      className={`${props.photoClassName} flex min-h-44 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4`}
+      // スマホの幅（横に2枚。C-046）は、余白と文字を少し小さくする（文字は 13px より小さくしない。docs/design.md の 3）。パソコンの幅は今のまま
+      className={`${props.photoClassName} flex min-h-48 flex-col justify-end rounded-[20px] border bg-card bg-cover bg-center p-2 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4`}
     >
-      <div className="rounded-lg bg-photo-scrim p-3 md:p-4">
-        <h2 className="text-lg leading-snug md:text-xl">{props.title}</h2>
-        <p id={descriptionId} className="mt-1 text-sm md:text-base">
+      <div className="rounded-lg bg-photo-scrim p-2.5 md:p-4">
+        <h2 className="text-base leading-snug md:text-xl">{props.title}</h2>
+        <p id={descriptionId} className="mt-1 text-[13px] leading-normal md:text-base">
           {props.description}
         </p>
       </div>

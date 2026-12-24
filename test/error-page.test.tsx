@@ -130,22 +130,28 @@ describe("root の ErrorBoundary のサーバーの描画（今のまま）", ()
   for (const locale of ["ja", "en"] as const) {
     const t = messages[locale];
 
-    it(`${locale}: 404 のエラーの応答は、今の形（404 の数字と errors.not_found.*）`, () => {
+    // 状態コードの大きな数字は、どの形でも出さない（C-046。2026-12-24 Nao が UI 改善案の6を採用）
+    it(`${locale}: 404 のエラーの応答は、errors.not_found.* の見出しと本文で、404 の数字を出さない`, () => {
       const html = renderBoundary(locale, routeErrorResponse(404));
-      expect(statusNumber(html)).toBe("404");
+      expect(statusNumber(html)).toBeNull();
+      expect(textOf(html)).not.toContain("404");
       expect(html).toMatch(new RegExp(`<h1[^>]*>${t.errors.not_found.title}</h1>`));
       expect(textOf(html)).toContain(t.errors.not_found.body);
       expect(html).toContain(`href="/?locale=${locale}"`);
     });
 
-    it(`${locale}: 405 も 404 の形（入口で 404 に直す）`, () => {
-      expect(statusNumber(renderBoundary(locale, routeErrorResponse(405)))).toBe("404");
+    it(`${locale}: 405 も 404 の形（入口で 404 に直す）。数字は出さない`, () => {
+      const html = renderBoundary(locale, routeErrorResponse(405));
+      expect(statusNumber(html)).toBeNull();
+      expect(html).toMatch(new RegExp(`<h1[^>]*>${t.errors.not_found.title}</h1>`));
+      expect(textOf(html)).not.toMatch(/40[45]/);
     });
 
-    it(`${locale}: 500・503 のエラーの応答は、今の形（状態コードの数字と errors.server_error.*）`, () => {
+    it(`${locale}: 500・503 のエラーの応答は、errors.server_error.* の見出しと本文で、状態コードの数字を出さない`, () => {
       for (const status of [500, 503]) {
         const html = renderBoundary(locale, routeErrorResponse(status));
-        expect(statusNumber(html), String(status)).toBe(String(status));
+        expect(statusNumber(html), String(status)).toBeNull();
+        expect(textOf(html), String(status)).not.toContain(String(status));
         expect(html).toMatch(new RegExp(`<h1[^>]*>${t.errors.server_error.title}</h1>`));
         expect(textOf(html)).toContain(t.errors.server_error.body);
       }
@@ -154,7 +160,7 @@ describe("root の ErrorBoundary のサーバーの描画（今のまま）", ()
     it(`${locale}: サーバーの描画では、fetch の失敗の文の TypeError も 500 の形（通信の文を出さない）`, () => {
       for (const message of FETCH_FAILURE_MESSAGES) {
         const html = renderBoundary(locale, new TypeError(message));
-        expect(statusNumber(html), message).toBe("500");
+        expect(statusNumber(html), message).toBeNull();
         expect(textOf(html)).toContain(t.errors.server_error.title);
         expect(textOf(html)).not.toContain(t.errors.network_error.title);
         expect(textOf(html)).not.toContain(t.errors.network_error.body);
@@ -164,7 +170,8 @@ describe("root の ErrorBoundary のサーバーの描画（今のまま）", ()
     it(`${locale}: 捕まえない Error は 500 の形で、エラーの文・スタックを出さない`, () => {
       const error = new TypeError("合成の秘密の文 at someFunction (app/routes/x.tsx:1:1)");
       const html = renderBoundary(locale, error);
-      expect(statusNumber(html)).toBe("500");
+      expect(statusNumber(html)).toBeNull();
+      expect(textOf(html)).toContain(t.errors.server_error.title);
       expect(html).not.toContain("合成の秘密の文");
       expect(html).not.toContain(error.stack ?? "unreachable");
       expect(html).not.toMatch(/\bat [\w.<>]+ \(/);

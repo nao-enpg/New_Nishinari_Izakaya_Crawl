@@ -5,7 +5,8 @@
 // JavaScript を切った context は、JavaScript の動く context でログインした後、その Cookie を新しい context に入れて使う。
 // F9 から、ログインはナビの「ログイン」→ /login のボタン、マイページへはナビの「マイページ」、ログアウトはマイページの最後のボタン
 // （specs/009-design-refresh の contracts/screens.md の 2・8、FR-009、research.md R-10、tasks.md T013・T013a）。
-// Issue #69（#53 の1件）から、並びはプロフィールの枠 → ログアウト → お気に入り → サイトの情報へのリンク。「トップページに戻る」と「作成した旅程表」は出さない。
+// Issue #69（#53 の1件）から、「トップページに戻る」と「作成した旅程表」は出さない。C-046（2026-12-24）から、写真の背景と枠をやめ、並びは見出し「マイページ」と名前 → お気に入り →
+// 「ホーム画面に追加」「ログアウト」の行 → サイトの情報へのリンク。
 import type { Browser, BrowserContext, Cookie, Page } from "@playwright/test";
 
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
@@ -178,7 +179,7 @@ test.describe("マイページの表示", () => {
       await navMypageLink(page, locale).click();
 
       await expect(page).toHaveURL((url) => url.pathname === "/profile" && url.searchParams.get("locale") === locale);
-      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.mypage);
       await expect(main(page).getByText(INITIAL_NAME, { exact: true })).toBeVisible();
       await expect(editLink(page, locale)).toHaveAttribute("href", `/profile/edit?locale=${locale}`);
       // Issue #69: 「トップページに戻る」と「作成した旅程表」の節は出さない（旅程表は旅程表の画面で見る。トップへは下のナビで移れる）
@@ -195,7 +196,7 @@ test.describe("マイページの表示", () => {
 // マイページのプロフィールの枠のすぐ後（お気に入りの節の前）に置く（Issue #69。F9 では最後だった）。CSRF の確かめ（他のオリジンの POST は 403）は e2e/headers.spec.ts、ログアウトの後の画面と Cookie は e2e/auth.spec.ts
 test.describe("マイページのログアウト", () => {
   for (const locale of LOCALES) {
-    test(`${locale}: 「${TEXTS[locale].logout}」はプロフィールの枠のすぐ後で、ヘッダーには無い。押すと /logout?locale=${locale} への POST でトップに移り、「${TEXTS[locale].loggedOut}」が出る`, async ({ page, context }, testInfo) => {
+    test(`${locale}: 「${TEXTS[locale].logout}」はお気に入りの節の後の1行で、ヘッダーには無い。押すと /logout?locale=${locale} への POST でトップに移り、「${TEXTS[locale].loggedOut}」が出る`, async ({ page, context }, testInfo) => {
       const texts = TEXTS[locale];
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
 
@@ -210,13 +211,15 @@ test.describe("マイページのログアウト", () => {
       const navMypage = header.getByRole("navigation", { name: NAV_TEXTS[locale].label, exact: true }).getByRole("link", { name: texts.mypage, exact: true });
       await expect(navMypage).toHaveCount(1);
       await expect(headerMypage).toHaveCount(1);
-      // 並び（Issue #69）: プロフィールの枠（「名前を編集」）→ ログアウト → お気に入りの節 → サイトの情報へのリンクの並び（main の一番下）。
-      // 新しい人はお気に入りが無いので、ログアウトの後には、お問い合わせ・利用規約・プライバシーポリシーの3つのリンクだけが続く（FR-021、C-031）
+      // 並び（C-046。2026-12-24 から）: 名前（「名前を編集」）→ お気に入りの節 →（ホーム画面に追加の行。この UA では出ない）→ ログアウトの行 → サイトの情報へのリンクの並び（main の一番下）。
+      // 新しい人はお気に入りが無いので、「名前を編集」の次がログアウトで、その後にはお問い合わせ・利用規約・プライバシーポリシーの3つのリンクだけが続く（FR-021、C-031）
       const controls = main(page).locator("a[href], button");
       const legalNames = legalLinkTargets(locale).map((target) => target.name);
       const count = await controls.count();
       await expect(controls.nth(count - legalNames.length - 2)).toHaveAccessibleName(texts.editName);
       await expect(controls.nth(count - legalNames.length - 1)).toHaveAccessibleName(texts.logout);
+      // ログアウトはお気に入りの見出しより後
+      expect(await logout.evaluate((el, heading) => !!(heading!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING), await favoriteHeading(page, locale).elementHandle())).toBe(true);
       for (const [index, name] of legalNames.entries()) {
         await expect(controls.nth(count - legalNames.length + index)).toHaveAccessibleName(name);
       }
@@ -522,7 +525,7 @@ test.describe("未ログインの誘導", () => {
       await page.getByRole("main").getByRole("button", { name: TEXTS.en.login }).click();
       await expect(page).toHaveURL((url) => url.pathname + url.search === `${path}?locale=en`);
       await expect(navMypageLink(page, "en")).toBeVisible();
-      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(TEXTS.en.profile);
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(TEXTS.en.mypage);
     });
   }
 
@@ -572,7 +575,7 @@ test.describe("お気に入りの店（US4）", () => {
       await waitForHydration(page);
 
       // 見出しは、名前の枠の後にある（h1 → 名前 → h2）
-      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.profile);
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(texts.mypage);
       await expect(favoriteHeading(page, locale)).toBeVisible();
       await expect(favoriteCards(page, locale).getByRole("heading", { level: 2 })).toHaveText(FAVORITE_IDS_NEWEST_FIRST.map(nameOf));
       await expect(favoriteCards(page, locale)).toHaveCount(FAVORITE_IDS_NEWEST_FIRST.length);
@@ -613,14 +616,15 @@ test.describe("お気に入りの店（US4）", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/izakayas/15" && url.searchParams.get("locale") === locale);
     });
 
-    test(`${locale}: 並びは、プロフィールの枠 →「${TEXTS[locale].logout}」→ お気に入りの節 → サイトの情報へのリンクの並び（main の最後）。「${TEXTS[locale].back}」は無い`, async ({ page }) => {
+    test(`${locale}: 並びは、名前 → お気に入りの節 →「${TEXTS[locale].logout}」の行 → サイトの情報へのリンクの並び（main の最後）。「${TEXTS[locale].back}」は無い。写真の背景と半透明の枠は無い`, async ({ page }) => {
       await loginAs(page, locale, LEGACY_GOOGLE_SUB, "合成ユーザー1");
       await page.goto(withLocaleParam("/profile", locale));
       await waitForHydration(page);
 
       await expect(main(page).getByRole("link", { name: TEXTS[locale].back, exact: true })).toHaveCount(0);
-      // Issue #69: ログアウトはプロフィールの枠（「名前を編集」）のすぐ後、お気に入りの見出しとカードより前。
-      // サイトの情報へのリンクの並び（お問い合わせ・利用規約・プライバシーポリシー。FR-021、C-031）は main の最後の3つのフォーカスできる要素で、カードより後
+      // C-046（2026-12-24 Nao が UI 改善案の2を採用）: お気に入りの見出しとカードを先にし、ログアウトはカードより後の1行。
+      // サイトの情報へのリンクの並び（お問い合わせ・利用規約・プライバシーポリシー。FR-021、C-031）は main の最後の3つのフォーカスできる要素で、ログアウトより後。
+      // 写真の背景（bg-photo-*）と、写真の上の半透明の枠（--photo-scrim の地）は無い
       const order = await page.evaluate(
         ({ editText, favoriteText, label, legalNames }) => {
           const main = document.querySelector("main")!;
@@ -631,12 +635,19 @@ test.describe("お気に入りの店（US4）", () => {
           const legalNav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === label) ?? null;
           const focusable = [...main.querySelectorAll("a, button, input")];
           const logoutButton = main.querySelector('form[action^="/logout"] button');
-          const editIndex = focusable.indexOf(editEl);
+          const probe = document.createElement("span");
+          document.body.append(probe);
+          probe.style.backgroundColor = "var(--photo-scrim)";
+          const scrimColor = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          const all = [...document.body.querySelectorAll<HTMLElement>("*")];
           return {
-            logoutRightAfterEdit: logoutButton !== null && focusable[editIndex + 1] === logoutButton,
-            logoutBeforeFavorites: logoutButton !== null && follows(logoutButton, favoriteEl),
+            editBeforeFavorites: follows(editEl, favoriteEl),
+            logoutAfterEveryCard: logoutButton !== null && cards.every((card) => follows(card, logoutButton)),
+            noPhoto: all.every((el) => !/\/images\/(top|login|profile)-/.test(getComputedStyle(el).backgroundImage)),
+            noScrim: [...main.querySelectorAll<HTMLElement>("*")].every((el) => el.closest("article") !== null || getComputedStyle(el).backgroundColor !== scrimColor),
             hasCards: cards.length > 0,
-            legalAfterEveryCard: legalNav !== null && cards.every((card) => follows(card, legalNav)),
+            legalAfterLogout: legalNav !== null && logoutButton !== null && follows(logoutButton, legalNav),
             legalLinksAreLast:
               legalNav !== null &&
               focusable.slice(-legalNames.length).every((el, index) => legalNav.contains(el) && el.textContent === legalNames[index]),
@@ -649,7 +660,15 @@ test.describe("お気に入りの店（US4）", () => {
           legalNames: legalLinkTargets(locale).map((target) => target.name),
         },
       );
-      expect(order).toEqual({ logoutRightAfterEdit: true, logoutBeforeFavorites: true, hasCards: true, legalAfterEveryCard: true, legalLinksAreLast: true });
+      expect(order).toEqual({
+        editBeforeFavorites: true,
+        logoutAfterEveryCard: true,
+        noPhoto: true,
+        noScrim: true,
+        hasCards: true,
+        legalAfterLogout: true,
+        legalLinksAreLast: true,
+      });
     });
 
     test(`${locale}: お気に入りの無い新しい人は、見出しだけで、カードは出ない`, async ({ page }, testInfo) => {
