@@ -1,5 +1,7 @@
 // ホーム画面に追加のカードと手順のシート（specs/021-pwa-install の FR-006〜FR-010、research.md R-03〜R-05）。
 // - トップの入口のカードの下と、マイページの一番下（サイトの情報へのリンクの上）に置く
+// - variant="row" は、マイページの1行の形（アイコン・「ホーム画面に追加」・「>」。説明の一文は読み上げだけ。差分台帳 C-046、UI 改善案の2）。
+//   名前つきの領域（region）とシートの動きは、カードの形と同じ。トップは今のカードの形（variant="card"）
 // - サーバーの描画と、画面が動き出す前・JavaScript が無いときは何も描かない（空の要素も置かない）。動き出してから、端末を見て出すかを決める
 // - 「ホーム画面に追加」を押すと、ブラウザの追加の確認を出せるならそれを出す。出せない（または1回使った）ときは、端末ごとの手順を下から出るシートで見せる
 // - 追加が済んだら（appinstalled）、カードを消す
@@ -7,8 +9,10 @@
 // - シートは今の Sheet（radix の Dialog）。開くとシートの中へ移る。Trigger を使わず open で開け閉めするので、Radix は閉じた後に戻す先を持たない。
 //   onCloseAutoFocus で「ホーム画面に追加」のボタンへ自分で戻す（FR-009。レビューの高-1）
 // - ブラウザの確認（prompt）が失敗したときは、手順のシートへ進む（レビューの中-3）。パソコンは確認を1回使うとカードが消える（手順が無いため。spec の Edge Cases）
+import { ChevronRight, Smartphone } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
+import { LIST_ROW_CHEVRON_CLASS, LIST_ROW_CLASS, LIST_ROW_ICON_CLASS } from "~/components/list-row";
 import { Button } from "~/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet";
 import { useT } from "~/i18n";
@@ -27,7 +31,7 @@ function isStandalone(): boolean {
   return media || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
-export function InstallGuideCard({ className }: { className?: string }) {
+export function InstallGuideCard({ className, variant = "card" }: { className?: string; variant?: "card" | "row" }) {
   const t = useT();
   const labelId = useId();
   const textId = useId();
@@ -62,6 +66,52 @@ export function InstallGuideCard({ className }: { className?: string }) {
       ? [t.pwa_install.ios_step1, t.pwa_install.ios_step2, t.pwa_install.ios_step3]
       : [t.pwa_install.android_step1, t.pwa_install.android_step2, t.pwa_install.android_step3];
 
+  const sheet = (
+    <Sheet open={steps !== null} onOpenChange={(open) => !open && setSteps(null)}>
+      {/* 右上の ✕ は出さない（下の「閉じる」と同じ名前のボタンが2つにならないように）。Esc と外側を押しても閉じる */}
+      <SheetContent
+        aria-describedby={undefined}
+        className="h-auto max-h-[75svh] overflow-auto"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          buttonRef.current?.focus();
+        }}
+      >
+        <SheetHeader className="border-b">
+          <SheetTitle>{t.pwa_install.title}</SheetTitle>
+        </SheetHeader>
+        <div className="space-y-4 p-4">
+          <ol className="list-decimal space-y-2 pl-6 text-base leading-relaxed">
+            {items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ol>
+          {steps === "ios" && <p className="text-sm leading-relaxed text-muted-foreground">{t.pwa_install.ios_note}</p>}
+          <Button type="button" size="lg" className="w-full" onClick={() => setSteps(null)}>
+            {t.pwa_install.close}
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+
+  if (variant === "row") {
+    return (
+      <section aria-label={t.pwa_install.label} className={className}>
+        <button ref={buttonRef} type="button" aria-describedby={textId} onClick={onClick} className={LIST_ROW_CLASS}>
+          <Smartphone aria-hidden="true" strokeWidth={1.75} className={LIST_ROW_ICON_CLASS} />
+          <span>{t.pwa_install.button}</span>
+          <ChevronRight aria-hidden="true" strokeWidth={1.75} className={LIST_ROW_CHEVRON_CLASS} />
+        </button>
+        {/* 説明の一文は見た目に出さず、ボタンの説明として読み上げる */}
+        <span id={textId} className="sr-only">
+          {t.pwa_install.text}
+        </span>
+        {sheet}
+      </section>
+    );
+  }
+
   return (
     <section aria-labelledby={labelId} className={cn("w-full rounded-lg border bg-card p-4 text-card-foreground", className)}>
       {/* 名前はボタンと同じ文言（見た目には出さない。説明の一文とボタンで足りるため） */}
@@ -77,32 +127,7 @@ export function InstallGuideCard({ className }: { className?: string }) {
           {t.pwa_install.button}
         </Button>
       </div>
-      <Sheet open={steps !== null} onOpenChange={(open) => !open && setSteps(null)}>
-        {/* 右上の ✕ は出さない（下の「閉じる」と同じ名前のボタンが2つにならないように）。Esc と外側を押しても閉じる */}
-        <SheetContent
-          aria-describedby={undefined}
-          className="h-auto max-h-[75svh] overflow-auto"
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            buttonRef.current?.focus();
-          }}
-        >
-          <SheetHeader className="border-b">
-            <SheetTitle>{t.pwa_install.title}</SheetTitle>
-          </SheetHeader>
-          <div className="space-y-4 p-4">
-            <ol className="list-decimal space-y-2 pl-6 text-base leading-relaxed">
-              {items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ol>
-            {steps === "ios" && <p className="text-sm leading-relaxed text-muted-foreground">{t.pwa_install.ios_note}</p>}
-            <Button type="button" size="lg" className="w-full" onClick={() => setSteps(null)}>
-              {t.pwa_install.close}
-            </Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {sheet}
     </section>
   );
 }

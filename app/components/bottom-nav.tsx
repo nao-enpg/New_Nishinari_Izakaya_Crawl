@@ -3,7 +3,8 @@
 // - 2つの描き方。どちらも名前 nav.label の <nav>。画面の幅ごとに片方だけが見え、もう片方は display: none で読み上げにも出ない
 //   - variant="header": ヘッダーの中。パソコンの幅（1024px 以上）だけ（hidden lg:flex）。4項目をアイコンと文字で並べる
 //   - variant="bottom": root で <header> の外に置き、画面の下に貼り付く。スマホとタブレットの幅（1024px 未満）だけ（lg:hidden）。
-//     今いる項目はアイコンと文字、ほかはアイコンと見えない文字（sr-only。名前は読み上げで伝わる）。押せる大きさは 48×44px 以上。
+//     4項目ともアイコンと小さな文字（13px）。今いる項目は光で分ける（2026-12-24 Nao が改善点の16を採用。差分台帳 C-046。
+//     F9 では今いる項目だけ文字を出し、ほかは見えない文字〈sr-only〉だった）。押せる大きさは 48×44px 以上。
 //     iPhone の下の端の余白（env(safe-area-inset-bottom)）と、横向きの左右の安全域（env(safe-area-inset-left・right)）を足す。
 //     <header> の中に置かないのは、ヘッダーの backdrop-blur が fixed の基準になるため
 // - 1〜3 と「マイページ」は LocaleLink（言語の指定を保つ。D-008）。「ログイン」は navItems が組み立てた href のふつうのリンク（その場で Google のログインを始めない。FR-020）
@@ -205,7 +206,8 @@ function BottomBar() {
                 )}
               >
                 <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className={cn("size-6 shrink-0", item.current && CURRENT_ICON)} />
-                {item.current ? <span>{label}</span> : <span className="sr-only">{label}</span>}
+                {/* 4項目とも文字を出す（C-046）。狭い幅（320px）でも1行に収める */}
+                <span className="whitespace-nowrap">{label}</span>
               </NavLink>
             </li>
           );
