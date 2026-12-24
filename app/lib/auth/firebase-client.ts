@@ -1,10 +1,12 @@
 // Firebase の SDK を扱う部品（specs/003-auth-mypage の contracts/session.md の「firebase-client の形」、research.md R-09、tasks.md T038）。
-// 共有の流れ（login-flow.client.ts）が使うのは、始める（start）・結果を得る（getResult）・終える（signOut）の3つだけ。
+// 共有の流れ（login-flow.client.ts）が使うのは、始める（start）・結果を得る（getResult）・終える（signOut）と、先読み（preload）の4つだけ。
 // - SDK（firebase/app・firebase/auth）は、使うときに import() する（ふつうの画面の最初の JavaScript に入れない）。
 // - アプリと auth は、同じページの中で1回だけ作る（initializeAuth を2回呼ぶと投げるため）。
 // - 本物の credential は endpoint が "/auth/session"、body が { idToken }。POST は共有の流れが行い、ここは fetch しない。
 // - error に、SDK のエラーの中身（メールアドレスを含みうる）を入れない。console にも出さない。
-// E2E のビルドでは、このファイルが firebase-client.e2e.ts に替わる（T046）。同じ名前の3つの関数と型を持つこと。
+// - preload: Google から戻ったかもしれないとき（login.pending がある）に、画面が動き出す前に SDK の取得を始め、apis.google.com へ先に接続する
+//   （getRedirectResult が apis.google.com/js/api.js を読むため）。作る（initializeAuth）のは設定が要るので load のまま。
+// E2E のビルドでは、このファイルが firebase-client.e2e.ts に替わる（T046）。同じ名前の4つの関数と型を持つこと。
 import type { Auth } from "firebase/auth";
 
 import type { FirebaseBrowserConfig } from "~/lib/auth/firebase-config.server";
@@ -19,11 +21,12 @@ export type LoginResult =
   /** network: SDK のエラーのコードが auth/network-request-failed（通信の失敗。specs/007-error-notices の research.md R-10） */
   | { kind: "error"; network: boolean };
 
-/** 共有の流れが使う、この部品の3つの関数 */
+/** 共有の流れが使う、この部品の4つの関数 */
 export interface FirebaseClientApi {
   start(config: FirebaseBrowserConfig): Promise<void>;
   getResult(config: FirebaseBrowserConfig): Promise<LoginResult>;
   signOut(): Promise<void>;
+  preload(): void;
 }
 
 type AuthModule = typeof import("firebase/auth");
@@ -63,6 +66,27 @@ function load(config: FirebaseBrowserConfig): Promise<Loaded> {
 function errorCode(error: unknown): string | null {
   if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") return error.code;
   return null;
+}
+
+/** getRedirectResult が読むスクリプトの置き場（先に接続しておく） */
+const GAPI_ORIGIN = "https://apis.google.com";
+
+/** SDK の取得を先に始め、apis.google.com へ先に接続する。何度呼んでも1回だけ。投げない */
+let preloaded = false;
+export function preload(): void {
+  if (preloaded) return;
+  preloaded = true;
+  // 取得だけ（モジュールは import() の結果を共有するので、load がそのまま使う）。失敗は load がもう一度試す
+  void import("firebase/app").catch(() => {});
+  void import("firebase/auth").catch(() => {});
+  try {
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = GAPI_ORIGIN;
+    document.head.appendChild(link);
+  } catch {
+    // 先に接続できなくても、SDK がふつうに読む
+  }
 }
 
 /** Google のアカウントの選択へ移る（prompt: select_account）。移った後は戻らない */

@@ -29,6 +29,7 @@ interface Setup {
     start: Mock<(config: FirebaseBrowserConfig) => Promise<void>>;
     getResult: Mock<(config: FirebaseBrowserConfig) => Promise<LoginResult>>;
     signOut: Mock<() => Promise<void>>;
+    preload: Mock<() => void>;
   };
   fetch: Mock<(url: string, init: RequestInit) => Promise<Response>>;
   replace: Mock<(url: string) => void>;
@@ -68,6 +69,9 @@ function setup(
     }),
     signOut: vi.fn<() => Promise<void>>(async () => {
       events.push("client.signOut");
+    }),
+    preload: vi.fn<() => void>(() => {
+      events.push("client.preload");
     }),
   };
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => {
@@ -596,5 +600,163 @@ describe("失敗の種類（F7）", () => {
       await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure });
       expect(s.onFailure).not.toHaveBeenCalled();
     });
+  });
+});
+
+// 待ちの間に別の画面へ移ったとき（Google から戻って結果を待つ間に、利用者が別の画面を開いた）。
+// 移っていたら、時間差で元の画面へ飛ばさず、その画面に留まって onSignedInHere で知らせる（画面の読み直しと成功の知らせは呼ぶ側）
+describe("戻ったとき（resume）: 待ちの間に別の画面へ移ったとき", () => {
+  const pending = { returnTo: "/contact?locale=ja", startedAt: NOW };
+  const ok = () => new Response(JSON.stringify({ redirectTo: "/contact?locale=ja" }), { status: 200 });
+
+  /** 今の画面を返す関数（place を書き換えると、次の呼び出しから変わる） */
+  function placeOf(initial: string) {
+    const holder = { place: initial };
+    return { holder, currentPlace: () => holder.place };
+  }
+
+  it("結果を待つ間に画面が変わっていたら、replace せず、onSignedInHere を1回呼び、idle に戻る（失敗の知らせは出さない）", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: credential, pending, response: ok() });
+    s.client.getResult.mockImplementationOnce(async () => {
+      // SDK を待っている間に、利用者がナビで別の画面へ移った
+      holder.place = "/izakayas?locale=ja";
+      return credential;
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(s.fetch).toHaveBeenCalledTimes(1);
+    expect(s.replace).not.toHaveBeenCalled();
+    expect(onSignedInHere).toHaveBeenCalledTimes(1);
+    expect(s.onFailure).not.toHaveBeenCalled();
+    expect(s.client.signOut).toHaveBeenCalledTimes(1);
+    expect(s.store.has(PENDING_KEY)).toBe(false);
+    expect(s.flow.getSnapshot()).toBe("idle");
+  });
+
+  it("POST の応答を待つ間に画面が変わったときも、移らない", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: credential, pending });
+    s.fetch.mockImplementationOnce(async () => {
+      holder.place = "/?locale=ja";
+      return ok();
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(s.replace).not.toHaveBeenCalled();
+    expect(onSignedInHere).toHaveBeenCalledTimes(1);
+  });
+
+  it("onSignedInHere は、signOut と login.pending の消去の後に呼ぶ", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const s = setup({ result: credential, pending, response: ok() });
+    const onSignedInHere = vi.fn<() => void>(() => {
+      s.events.push("onSignedInHere");
+    });
+    s.client.getResult.mockImplementationOnce(async () => {
+      holder.place = "/izakayas?locale=ja";
+      return credential;
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    const index = (name: string) => s.events.indexOf(name);
+    expect(index("onSignedInHere")).toBeGreaterThan(index("client.signOut"));
+    expect(index("onSignedInHere")).toBeGreaterThan(index(`removeItem ${PENDING_KEY}`));
+  });
+
+  it("画面が変わっていなければ、今までどおり redirectTo へ replace し、onSignedInHere は呼ばない", async () => {
+    const { currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: credential, pending, response: ok() });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(s.replace).toHaveBeenCalledWith("/contact?locale=ja");
+    expect(onSignedInHere).not.toHaveBeenCalled();
+    expect(s.flow.getSnapshot()).toBe("busy");
+  });
+
+  it("画面が変わっていても、失敗なら今までどおり失敗の知らせを出す（onSignedInHere は呼ばない）", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: credential, pending, response: new Response("{}", { status: 500 }) });
+    s.client.getResult.mockImplementationOnce(async () => {
+      holder.place = "/izakayas?locale=ja";
+      return credential;
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(s.replace).not.toHaveBeenCalled();
+    expect(onSignedInHere).not.toHaveBeenCalled();
+    expect(s.onFailure).toHaveBeenCalledWith("server");
+  });
+
+  it("画面が変わっていても、結果が無い（none）なら何もしない", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: { kind: "none" }, pending });
+    s.client.getResult.mockImplementationOnce(async () => {
+      holder.place = "/izakayas?locale=ja";
+      return { kind: "none" };
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(onSignedInHere).not.toHaveBeenCalled();
+    expect(s.onFailure).not.toHaveBeenCalled();
+  });
+
+  it("移った後に、もう一度 resume を呼べる（login.pending が無いので何もしない）", async () => {
+    const { holder, currentPlace } = placeOf("/login?locale=ja");
+    const onSignedInHere = vi.fn<() => void>();
+    const s = setup({ result: credential, pending, response: ok() });
+    s.client.getResult.mockImplementationOnce(async () => {
+      holder.place = "/izakayas?locale=ja";
+      return credential;
+    });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    await s.flow.resume({ config: CONFIG, locale: "ja", onFailure: s.onFailure, currentPlace, onSignedInHere });
+    expect(s.client.getResult).toHaveBeenCalledTimes(1);
+    expect(onSignedInHere).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 先読み（warmUp）: Google から戻ったかもしれない（login.pending がある）ときだけ、画面が動き出す前に SDK の読み込みを始める
+describe("先読み（warmUp）", () => {
+  it("login.pending があれば、SDK の preload を1回呼ぶ", () => {
+    const s = setup({ pending: { returnTo: "/", startedAt: NOW } });
+    s.flow.warmUp();
+    expect(s.client.preload).toHaveBeenCalledTimes(1);
+  });
+
+  it("login.pending が無ければ、preload を呼ばない（ふつうの画面で SDK を読まない）", () => {
+    const s = setup();
+    s.flow.warmUp();
+    expect(s.client.preload).not.toHaveBeenCalled();
+  });
+
+  it("sessionStorage が使えない（読むと投げる）ときも、投げずに何もしない", () => {
+    const s = setup();
+    const flow = createLoginFlow({
+      client: s.client,
+      storage: {
+        getItem: () => {
+          throw new Error("SecurityError");
+        },
+        setItem: () => {},
+        removeItem: () => {},
+        key: () => null,
+        length: 0,
+      },
+      fetch: s.fetch,
+      replace: s.replace,
+      now: () => NOW,
+      origin: ORIGIN,
+      userAgent: NORMAL_UA,
+    });
+    expect(() => flow.warmUp()).not.toThrow();
+    expect(s.client.preload).not.toHaveBeenCalled();
+  });
+
+  it("preload が投げても、投げない", () => {
+    const s = setup({ pending: { returnTo: "/", startedAt: NOW } });
+    s.client.preload.mockImplementationOnce(() => {
+      throw new Error("synthetic");
+    });
+    expect(() => s.flow.warmUp()).not.toThrow();
   });
 });

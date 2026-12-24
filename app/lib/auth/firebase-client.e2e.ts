@@ -3,7 +3,8 @@
 // - Firebase の SDK を読み込まない。Google にも Firebase にも届かない。
 // - 本物と同じ名前の3つの関数（start・getResult・signOut）と型を持つ。ボタン・二重押し・login.pending・戻り先・移動・知らせは、共有の流れ（login-flow.client.ts）が本物と同じに行う。
 // - 動きは、localStorage の e2e.login の指示に従う（Playwright が page.addInitScript で入れる）。
-//     { result: "success", googleSub, name? } → 結果は credential（endpoint /__e2e/login、本文 { googleSub, name?, marker }）
+//     { result: "success", googleSub, name?, delayMs? } → 結果は credential（endpoint /__e2e/login、本文 { googleSub, name?, marker }）。
+//                                                delayMs があれば、その時間だけ待ってから返す（Google から戻った後の待ちの間に画面を移るテスト）
 //     { result: "bad_token" }                  → 結果は credential（endpoint /auth/session、本文 { idToken: JWT の形をしない値 }。malformed の 401）
 //     { result: "cancel" }                     → 結果は none（何もしない）
 //     { result: "sdk_error" }                  → 結果は error（network は偽。サーバーの失敗の知らせ）
@@ -31,11 +32,12 @@ export type LoginResult =
   | { kind: "cancelled" }
   | { kind: "error"; network: boolean };
 
-/** 共有の流れが使う、この部品の3つの関数 */
+/** 共有の流れが使う、この部品の4つの関数 */
 export interface FirebaseClientApi {
   start(config: FirebaseBrowserConfig): Promise<void>;
   getResult(config: FirebaseBrowserConfig): Promise<LoginResult>;
   signOut(): Promise<void>;
+  preload(): void;
 }
 
 /** Google へ移る代わりに、画面を読み直す（login.pending は共有の流れが書いてから呼ぶ） */
@@ -58,6 +60,10 @@ export async function getResult(_config: FirebaseBrowserConfig): Promise<LoginRe
   switch (result) {
     case "success": {
       if (typeof googleSub !== "string") return SERVER_ERROR;
+      const { delayMs } = value as Record<string, unknown>;
+      if (typeof delayMs === "number" && Number.isFinite(delayMs) && delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(delayMs, 30_000)));
+      }
       const body: Record<string, unknown> = { googleSub, marker: E2E_TEST_LOGIN_MARKER };
       if (typeof name === "string") body.name = name;
       return { kind: "credential", endpoint: "/__e2e/login", body };
@@ -77,3 +83,6 @@ export async function getResult(_config: FirebaseBrowserConfig): Promise<LoginRe
 
 /** SDK 側のログイン状態は無いので、何もしない */
 export async function signOut(): Promise<void> {}
+
+/** 読み込む SDK が無いので、何もしない */
+export function preload(): void {}

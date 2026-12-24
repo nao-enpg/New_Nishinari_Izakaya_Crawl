@@ -15,6 +15,7 @@ import {
   headerValues,
   LEGACY_GOOGLE_SUB,
   loginPageButton,
+  mainNav,
   logoutViaProfile,
   NAV_TEXTS,
   navLoginLink,
@@ -623,6 +624,25 @@ test.describe("/login の画面", () => {
       await pageButton(page, locale).click();
       await expectLoggedIn(page, locale);
       expect(placeOf(page)).toBe(returnTo);
+    });
+  }
+
+  // Google から戻って結果を待つ間に、ナビで別の画面へ移ったとき（2026-12-24 Nao の選択）。時間差で return_to へ飛ばず、移った画面のままログインする
+  for (const locale of LOCALES) {
+    test(`${locale}: 結果を待つ間にナビの「${NAV_TEXTS[locale].home}」へ移ると、return_to へ飛ばず、その画面でナビが「${TEXTS[locale].mypage}」になり知らせが出る`, async ({ page }) => {
+      await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB, delayMs: 3000 });
+      const returnTo = withLocaleParam("/contact", locale);
+      await page.goto(loginUrl(locale, returnTo));
+      await waitForHydration(page);
+      // 差し替えの部品の「始める」は画面を読み直す。読み直した /login で、結果を 3 秒待つ
+      await reloadedBy(page, () => pageButton(page, locale).click());
+      await mainNav(page, locale).getByRole("link", { name: NAV_TEXTS[locale].home, exact: true }).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/" && url.searchParams.get("locale") === locale);
+      await expectLoggedIn(page, locale);
+      expect(placeOf(page)).toBe(withLocaleParam("/", locale));
+      // 少し待っても、時間差で return_to へ移らない
+      await page.waitForTimeout(1000);
+      expect(placeOf(page)).toBe(withLocaleParam("/", locale));
     });
   }
 

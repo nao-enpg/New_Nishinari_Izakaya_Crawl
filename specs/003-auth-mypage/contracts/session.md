@@ -105,12 +105,17 @@
  ├─ Firebase の設定が無い（別のタブでログイン済みになったなど）→ SDK を読み込めないので、sessionStorage の `firebase:` で始まる値だけを消し、そのあと login.pending を消して、何もしない
  └─ SDK を import() → getRedirectResult
        ├─ 結果がある（credential）→ POST <endpoint>?locale=<表示中の言語> { ...body, returnTo }
-       │     ├─ 200 → location.replace(redirectTo)（成功の知らせは Cookie で次の画面に出る）
+       │     ├─ 200 で、待ちの間に画面を移っていない → location.replace(redirectTo)（成功の知らせは Cookie で次の画面に出る）
+       │     ├─ 200 で、待ちの間にナビなどで別の画面へ移った（resume の始めと終わりで、パスとクエリ、または移っている途中かが違う）
+       │     │     → 移らない。押せる状態に戻し、戻る・進むの前の結果（F19）を捨てて、その画面を読み直す（移っている途中なら、移り終わってから）。
+       │     │       ナビはログイン中になり、成功の知らせは Cookie で出る（2026-12-24 Nao の選択）
        │     └─ ほか・通信の失敗 → 失敗の知らせ（ブラウザ側）
        ├─ 結果が無い（none。取り消して戻った）→ 何もしない
        ├─ 取り消しのエラー（cancelled。auth/user-cancelled・auth/redirect-cancelled-by-user など）→ 何もしない
        └─ ほかのエラー（error）→ 失敗の知らせ（ブラウザ側）
       どの場合も最後に signOut し、login.pending を消す（成功のときも、location.replace の前に済ませる）
+[先読み]（root のモジュールを読み込んだ時点。画面が動き出す前。ブラウザだけ）
+ └─ login.pending があるときだけ、SDK（firebase/app・firebase/auth）の取得を始め、apis.google.com へ先に接続する（preconnect）。作る（initializeAuth）のは [戻る] のまま
 [bfcache で戻る]（Google の画面から「戻る」。pageshow の persisted が真）
  └─ ボタンを押せる状態に戻し、メモリの印を消す → login.pending があれば [戻る] の処理（結果が無いので、消して終わる）
 ```

@@ -27,7 +27,7 @@
 
 | 指示 | 動き |
 | --- | --- |
-| `{ "result": "success", "googleSub": "...", "name"?: "..." }` | 戻ったときの「結果を得る」は `{ kind: "credential", endpoint: "/__e2e/login", body: { googleSub, name?, marker } }` |
+| `{ "result": "success", "googleSub": "...", "name"?: "...", "delayMs"?: 数 }` | 戻ったときの「結果を得る」は `{ kind: "credential", endpoint: "/__e2e/login", body: { googleSub, name?, marker } }`。`delayMs` があれば、その時間（30 秒まで）待ってから返す（待ちの間に画面を移るテスト） |
 | `{ "result": "cancel" }` | 「結果を得る」は `{ kind: "none" }`（何もしない） |
 | `{ "result": "sdk_error" }` | 「結果を得る」は `{ kind: "error" }`（失敗の知らせ） |
 | `{ "result": "bad_token" }` | 「結果を得る」は `{ kind: "credential", endpoint: "/auth/session", body: { idToken: <JWT の形をしない値> } }`。公開鍵を取りに行く前に `malformed` の 401 になる（外へ通信しない）。E2E は 401 の状態コードと失敗の知らせを確かめる |
