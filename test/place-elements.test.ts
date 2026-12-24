@@ -16,11 +16,12 @@ describe("placeElementSpec(card)", () => {
 });
 
 describe("placeElementSpec(detail)", () => {
-  it("詳しい版で、向きは付けず、子は写真・営業中かどうか・曜日ごとの営業時間・帰属だけ（C-047。営業中かどうかは営業時間の上）", () => {
+  it("詳しい版で、向きは付けず、子は写真・曜日ごとの営業時間・帰属だけ（営業中かどうかの子は入れない）", () => {
     const spec = placeElementSpec("detail");
     expect(spec.tag).toBe("gmp-place-details");
     expect(spec.orientation).toBeUndefined();
-    expect(spec.children).toEqual(["gmp-place-media", "gmp-place-open-now-status", "gmp-place-opening-hours", "gmp-place-attribution"]);
+    expect(spec.children).toEqual(["gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"]);
+    expect(spec.children).not.toContain("gmp-place-open-now-status");
   });
 });
 

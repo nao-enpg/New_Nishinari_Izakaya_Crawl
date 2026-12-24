@@ -36,6 +36,11 @@ describe("設定が無いとき（maps が null）は、サーバーの描画か
     expect(html).not.toContain("gmp-");
   });
 
+  it("代替の画像の角は、部品の枠と同じ 16px（rounded-2xl。詳細で外側のカードの枠をやめたため。C-048）", () => {
+    const html = render("/izakayas/3", <PlacePhoto placeId={PLACE_ID} maps={null} variant="detail" />);
+    expect(html).toMatch(/<div[^>]*role="img"[^>]*class="[^"]*rounded-2xl|<div[^>]*class="[^"]*rounded-2xl[^"]*"[^>]*role="img"/);
+  });
+
   it("英語の画面では名前が英語になる", () => {
     const html = render("/izakayas?locale=en", <PlacePhoto placeId={PLACE_ID} maps={null} />);
     expect(html).toContain('aria-label="Izakaya photo"');

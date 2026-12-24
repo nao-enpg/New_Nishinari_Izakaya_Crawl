@@ -110,6 +110,7 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
   }, [browserKey, failed, locale, placeId, variant]);
 
   if (fallback) {
+    // 角は部品の枠（.place-photo-frame）と同じ 16px（rounded-2xl）。詳細では外側のカードの枠をやめたので、代替の画像も自分で角を丸める（C-048）。
     // key を枠（"frame"）と分ける。同じ div のままだと React が枠の要素を使い回し、gmp-error の後に、失敗した部品の要素が
     // 代替の画像の中に残る（部品は React の外で枠に入れるため。リンクにしない代替の画像〈居酒屋の詳細と、旅程表のカード〉で起きていた）。key が違えば、枠ごと捨てて代替の画像を作り直す（F6。FR-005）
     const image = (
@@ -117,7 +118,7 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
         key="fallback"
         role="img"
         aria-label={t.izakayas.photo_alt}
-        className="flex min-h-[180px] w-full items-center justify-center bg-muted text-muted-foreground"
+        className="flex min-h-[180px] w-full items-center justify-center rounded-2xl bg-muted text-muted-foreground"
       >
         <ImageOff aria-hidden="true" className="size-10" />
       </div>

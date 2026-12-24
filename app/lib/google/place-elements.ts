@@ -5,8 +5,7 @@
 // - gmp-place-name（店名）: F4 の S-03。店名は自前の画面が出す。
 // - gmp-place-rating・gmp-place-type・gmp-place-price（評価・種類・価格帯）: 差分台帳の C-003 の (5)（F6）。出さない。
 // - 住所・電話・ウェブサイト・口コミ・概要などのほかの子: 出さない。
-// - （詳細の gmp-place-open-now-status は F6 の S-02〈P2〉で入れなかったが、差分台帳 C-047〈2026-12-24 Nao〉で営業時間の上に入れた。
-//   Places UI Kit は表示する子の数によらず要求1回で数える〈Places UI Kit Query の SKU〉ので、費用は変わらない）
+// - 詳細（detail）の gmp-place-open-now-status: F6 の S-02（P2）。今が営業中かどうかは、営業時間の部品が出すものに任せる。
 // - gmp-place-media の lightbox-preferred: F4 の S-04。拡大しない（この属性は子の組ではなく部品の作りで付けない）。
 // 部品は Compact（gmp-place-details-compact）と詳しい版（gmp-place-details）だけを使う。Advanced 版は使わない（Pro の SKU になる）。
 
@@ -48,10 +47,10 @@ const CARD: PlaceElementSpec = Object.freeze({
 
 const DETAIL: PlaceElementSpec = Object.freeze({
   tag: "gmp-place-details",
-  children: Object.freeze(["gmp-place-media", "gmp-place-open-now-status", "gmp-place-opening-hours", "gmp-place-attribution"] as const),
+  children: Object.freeze(["gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"] as const),
 });
 
-/** 組の名前から、部品の作りを返す（card: 写真・営業中かどうか・帰属／detail: 写真・営業中かどうか・曜日ごとの営業時間・帰属） */
+/** 組の名前から、部品の作りを返す（card: 写真・営業中かどうか・帰属／detail: 写真・曜日ごとの営業時間・帰属） */
 export function placeElementSpec(variant: PlaceVariant): PlaceElementSpec {
   return variant === "detail" ? DETAIL : CARD;
 }

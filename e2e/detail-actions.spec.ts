@@ -286,6 +286,20 @@ test.describe("店名の右のお気に入り（A-009）", () => {
     await expect(groupOf(page, "ja").getByRole("button", { name: FAVORITE.ja, exact: true })).toHaveCount(0);
   });
 
+  test("ja: 320px でも、ハートは店名の右で画面からはみ出さず、店名と重ならない（店名は残りの幅で折り返す）", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");
+    await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+    const h1 = (await main(page).getByRole("heading", { level: 1 }).boundingBox())!;
+    const heart = (await favoriteOf(page, "ja").boundingBox())!;
+    expect(heart.x).toBeGreaterThanOrEqual(h1.x + h1.width);
+    expect(heart.x + heart.width).toBeLessThanOrEqual(320);
+    expect(heart.width).toBeGreaterThanOrEqual(44);
+    expect(heart.height).toBeGreaterThanOrEqual(44);
+    // 横にはみ出さない（ページ全体が横に送れない）
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
   test("ja: ログインしていないときは、ハートが無い", async ({ page }) => {
     await openDetail(page, "ja", REVIEW_SHOP_MIXED);
     await expect(favoriteOf(page, "ja")).toHaveCount(0);

@@ -411,13 +411,13 @@ describe("クチコミの値（reviews・viewer。F23）", () => {
     expect(JSON.stringify(result)).not.toContain('"mine"');
   });
 
-  it("D1 の往復は今のまま: 店の batch() の1回（5文。お気に入りの1文は A-009）と、ログイン中だけ旅程表の1文", async () => {
+  it("D1 の往復は今のまま: 店の batch() の1回（4文。ログイン中はお気に入りの1文を足して5文。A-009）と、ログイン中だけ旅程表の1文", async () => {
     const batch = vi.spyOn(env.DB, "batch");
     const prepare = vi.spyOn(env.DB, "prepare");
     await run(String(SHOP_ID));
     expect(batch).toHaveBeenCalledTimes(1);
-    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(5);
-    expect(prepare).toHaveBeenCalledTimes(5);
+    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(4);
+    expect(prepare).toHaveBeenCalledTimes(4);
 
     batch.mockClear();
     prepare.mockClear();

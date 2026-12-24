@@ -180,19 +180,20 @@ describe("載せていない店・無い番号は null", () => {
 });
 
 describe("問い合わせの形（S-05）", () => {
-  it("batch() は1回で、文は5つ（店・タグ・クチコミの件数・クチコミの一覧・お気に入り。F23・A-009）", async () => {
-    const { db, batchSizes } = recordingDb();
+  it("ログインしていないときは batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23。お気に入りの文は足さない。A-009）", async () => {
+    const { db, batchSizes, queries } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id);
-    expect(batchSizes).toEqual([5]);
+    expect(batchSizes).toEqual([4]);
+    expect(queries.some((q) => q.includes("favorites"))).toBe(false);
   });
 
   it("載せていない店でも batch() は1回", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, UNLISTED_IDS[0]!);
-    expect(batchSizes).toEqual([5]);
+    expect(batchSizes).toEqual([4]);
   });
 
-  it("見ている人がいても batch() は1回で5文", async () => {
+  it("見ている人がいれば batch() は1回で5文（お気に入りの1文を足す。A-009）", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1);
     expect(batchSizes).toEqual([5]);
