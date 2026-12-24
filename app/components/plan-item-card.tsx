@@ -113,10 +113,10 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
       {(walkingUrl !== null || actions !== undefined) && (
         <div className="mt-auto flex flex-wrap gap-2">
           {walkingUrl !== null && (
-            <Button asChild variant="outline" size="lg" className="h-11 px-4">
+            <Button asChild variant="outline" size="lg" className="size-11 px-0">
               <a href={walkingUrl} target="_blank" rel="noopener noreferrer" aria-labelledby={`${goHereId} ${headingId} ${positionId} ${newTabId}`}>
-                <Footprints aria-hidden="true" className="size-4" />
-                <span id={goHereId}>{t.plans.show.go_here}</span>
+                <Footprints aria-hidden="true" className="size-5" />
+                <span id={goHereId} className="sr-only">{t.plans.show.go_here}</span>
                 <span id={newTabId} className="sr-only">
                   {t.plans.show.opens_new_tab}
                 </span>
