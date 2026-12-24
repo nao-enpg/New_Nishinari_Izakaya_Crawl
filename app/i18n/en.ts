@@ -107,6 +107,16 @@ export const en = {
       name_label: "Search by name",
       tags: "Tags",
       tags_selected: "{n} selected",
+      // タグの欄の見出し（差分台帳 C-054）
+      tag_categories: {
+        area: "Area",
+        style: "How to drink",
+        time: "When to drink",
+        food: "Food",
+        mood: "Atmosphere",
+        after: "After drinks",
+        other: "Other",
+      },
       nearby: "10 nearby",
       map: "Map",
       result_count: "{n} places",

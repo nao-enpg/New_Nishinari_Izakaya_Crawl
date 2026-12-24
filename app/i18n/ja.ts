@@ -118,6 +118,16 @@ export const ja = {
       name_label: "店名でさがす",
       tags: "タグ",
       tags_selected: "{n}つ選択中",
+      // タグの欄の見出し（差分台帳 C-054。キーは app/lib/tag-categories.ts の TAG_CATEGORY_KEYS と「その他」）
+      tag_categories: {
+        area: "エリア",
+        style: "呑み方",
+        time: "呑む時間",
+        food: "料理",
+        mood: "店の雰囲気",
+        after: "呑んだ後のお楽しみ",
+        other: "その他",
+      },
       nearby: "近くの10件",
       map: "地図",
       result_count: "{n}件",

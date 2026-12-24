@@ -9,7 +9,8 @@
     "app/lib/izakaya-rules.ts",
     "app/lib/nearby.ts",
     "app/lib/seeded-shuffle.ts",
-    "app/lib/oji/random.ts"
+    "app/lib/oji/random.ts",
+    "app/lib/tag-categories.ts"
   ],
   "compilerOptions": {
     "composite": true,
