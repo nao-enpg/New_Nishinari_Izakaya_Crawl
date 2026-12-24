@@ -14,10 +14,10 @@ describe("izakayaLinks: URL の形（R-08）", () => {
     );
   });
 
-  it("行き方は dir の形で、行き先に店名と place_id を渡す。出発は指定しない（C-005）", () => {
+  it("行き方は dir の形で、行き先に店名と place_id を渡し、移動の手段は徒歩。出発は指定しない（C-005・C-046）", () => {
     const { directions } = izakayaLinks(SHOP);
     expect(directions).toBe(
-      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(SHOP.name)}&destination_place_id=synthetic-place-0001`,
+      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(SHOP.name)}&destination_place_id=synthetic-place-0001&travelmode=walking`,
     );
     expect(directions).not.toContain("origin");
   });
@@ -67,7 +67,8 @@ describe("izakayaLinks: 値のエンコード", () => {
 
     const dir = new URL(directions);
     expect(dir.origin + dir.pathname).toBe("https://www.google.com/maps/dir/");
-    expect([...dir.searchParams.keys()]).toEqual(["api", "destination", "destination_place_id"]);
+    expect([...dir.searchParams.keys()]).toEqual(["api", "destination", "destination_place_id", "travelmode"]);
+    expect(dir.searchParams.get("travelmode")).toBe("walking");
     expect(dir.searchParams.get("destination")).toBe(name);
     expect(dir.hash).toBe("");
 

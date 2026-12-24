@@ -32,7 +32,7 @@ const TAG_NAMES = SYNTHETIC_SEED_DATASET.izakayaTags
 const PLACE_ID = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === WITH_DESCRIPTION_ID)!.placeId!;
 
 /** 詳細の写真の場所の部品の、直下の子の名前（gmp- で始まるもの）。偽の箱は gmp- で始まらないので除かれる */
-const DETAIL_CHILDREN = ["gmp-place-details-place-request", "gmp-place-media", "gmp-place-opening-hours", "gmp-place-attribution"];
+const DETAIL_CHILDREN = ["gmp-place-details-place-request", "gmp-place-media", "gmp-place-open-now-status", "gmp-place-opening-hours", "gmp-place-attribution"];
 
 async function openDetail(page: Page, locale: Locale): Promise<void> {
   const response = await open(page, `/izakayas/${WITH_DESCRIPTION_ID}`, { locale });
@@ -66,16 +66,17 @@ for (const locale of ["ja", "en"] as const) {
       expect(await placeElementKinds(page)).toEqual([{ tag: "gmp-place-details", placeId: PLACE_ID }]);
     });
 
-    test("[実装の前に失敗] 部品の直下の子は、place-request・media・opening-hours・attribution だけ（営業中かどうか・評価・種類・価格帯・店名が無い）", async ({ page }) => {
+    test("[実装の前に失敗] 部品の直下の子は、place-request・media・open-now-status・opening-hours・attribution だけ（評価・種類・価格帯・店名が無い。営業中かどうかは C-047 で足した）", async ({ page }) => {
       await openDetail(page, locale);
       const element = photo(page).locator("gmp-place-details");
       await expect(element).toHaveCount(1);
       expect(await directChildNames(element)).toEqual(DETAIL_CHILDREN);
-      for (const tag of ["open-now-status", "rating", "type", "price", "name"]) {
+      await expect(page.locator("gmp-place-open-now-status")).toHaveCount(1);
+      for (const tag of ["rating", "type", "price", "name"]) {
         await expect(page.locator(`gmp-place-${tag}`)).toHaveCount(0);
       }
       // 部品は属性に place_id を持つ子から読む。偽の箱にも、子の名前が出る
-      await expect(photo(page).getByTestId("e2e-place-details")).toHaveText(`${PLACE_ID}・media・opening-hours・attribution`);
+      await expect(photo(page).getByTestId("e2e-place-details")).toHaveText(`${PLACE_ID}・media・open-now-status・opening-hours・attribution`);
     });
 
     test("[守りの確かめ] media に lightbox-preferred が無く、部品は <a> の中に無い", async ({ page }) => {

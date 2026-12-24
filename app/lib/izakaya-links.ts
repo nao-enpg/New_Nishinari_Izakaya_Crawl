@@ -1,5 +1,6 @@
 // 店の詳細の3つのボタンの URL（specs/004-izakaya の research.md R-08、data-model.md の 2）。純粋な関数。サーバーとブラウザの両方で使える。
-// - Google マップ: place_id があれば、その店を開く（C-004）。行き方: 行き先だけを渡し、出発は利用者の現在地（座標を使わない。C-005）
+// - Google マップ: place_id があれば、その店を開く（C-004）。行き方: 行き先だけを渡し、出発は利用者の現在地（座標を使わない。C-005）。
+//   移動の手段は徒歩（travelmode=walking。西成の飲み歩きはほぼ徒歩で、端末の既定〈車・電車〉で開くと毎回切り替える手間が要るため。差分台帳 C-046）
 // - YouTube: 現行と同じく、語は「西成 」+ 自前の店名
 // - 値はすべて encodeURIComponent でエンコードする（空白は %20。&・#・= などは値の中に閉じ込める）
 const MAPS_SEARCH = "https://www.google.com/maps/search/?api=1";
@@ -14,7 +15,7 @@ export function izakayaLinks(shop: { name: string; placeId: string }): { googleM
   const placeId = encodeURIComponent(shop.placeId);
   return {
     googleMap: `${MAPS_SEARCH}&query=${name}&query_place_id=${placeId}`,
-    directions: `${MAPS_DIRECTIONS}&destination=${name}&destination_place_id=${placeId}`,
+    directions: `${MAPS_DIRECTIONS}&destination=${name}&destination_place_id=${placeId}&travelmode=walking`,
     youtube: `${YOUTUBE_RESULTS}?search_query=${encodeURIComponent(`${YOUTUBE_PREFIX}${shop.name}`)}`,
   };
 }

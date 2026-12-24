@@ -17,6 +17,8 @@ import { REVIEW_SHOP_MIXED } from "./helpers/reviews";
 
 type Texts = {
   group: string;
+  /** お気に入り（A-009。ログイン中だけ、列の先頭） */
+  favorite: string;
   addToPlan: string;
   directions: string;
   youtube: string;
@@ -41,6 +43,7 @@ type Texts = {
 const TEXTS: Record<Locale, Texts> = {
   ja: {
     group: "この店の操作",
+    favorite: "お気に入り",
     addToPlan: "旅程表追加",
     directions: "経路検索",
     youtube: "動画検索",
@@ -59,6 +62,7 @@ const TEXTS: Record<Locale, Texts> = {
   },
   en: {
     group: "Actions for this izakaya",
+    favorite: "Favorite",
     addToPlan: "Add to plan",
     directions: "Route",
     youtube: "YouTube",
@@ -90,6 +94,7 @@ const main = (page: Page) => page.getByRole("main");
 const groupOf = (page: Page, locale: Locale) => main(page).getByRole("group", { name: TEXTS[locale].group, exact: true });
 /** 列の中の押せる要素（並びのまま） */
 const controlsOf = (page: Page, locale: Locale) => groupOf(page, locale).locator("a, button");
+const favoriteButtonOf = (page: Page, locale: Locale) => groupOf(page, locale).getByRole("button", { name: TEXTS[locale].favorite, exact: true });
 const addButtonOf = (page: Page, locale: Locale) => groupOf(page, locale).getByRole("button", { name: TEXTS[locale].addToPlan, exact: true });
 const reviewsLinkOf = (page: Page, locale: Locale, n: number) => groupOf(page, locale).getByRole("link", { name: TEXTS[locale].reviews(n), exact: true });
 const sheetOf = (page: Page, locale: Locale) => page.getByRole("dialog", { name: TEXTS[locale].sheetTitle, exact: true });
@@ -152,10 +157,16 @@ test.describe("丸いボタンの列（US1）", () => {
       await expect(main(page).getByRole("combobox")).toHaveCount(0);
     });
 
-    test(`${locale}: ログイン中は4つ（旅程表追加・経路検索・動画検索・クチコミ X の順）（場面 2）`, async ({ page }, testInfo) => {
+    test(`${locale}: ログイン中は5つ（お気に入り・旅程表追加・経路検索・動画検索・クチコミ X の順）（場面 2・A-009）`, async ({ page }, testInfo) => {
       await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成の丸いボタンの利用者");
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
-      await expectControls(page, locale, [t.addToPlan, newTabName(locale, t.directions), newTabName(locale, t.youtube), t.reviews(MIXED_COUNT)]);
+      await expectControls(page, locale, [
+        t.favorite,
+        t.addToPlan,
+        newTabName(locale, t.directions),
+        newTabName(locale, t.youtube),
+        t.reviews(MIXED_COUNT),
+      ]);
       for (const old of t.oldRows) await expect(page.getByRole("link", { name: old, exact: true })).toHaveCount(0);
     });
 
@@ -191,23 +202,23 @@ test.describe("丸いボタンの列（US1）", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: 390px で4つが1列、名前が折り返さず、押せる大きさ 44px 以上。店名と列がスクロールせずに見え、写真の部品と重ならない（場面 5・SC-001）`, async ({
+    test(`${locale}: 390px で5つが1列、名前が折り返さず、押せる大きさ 44px 以上。店名と列がスクロールせずに見え、写真の部品と重ならない（場面 5・SC-001）`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成の丸いボタンの利用者");
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       const controls = controlsOf(page, locale);
-      await expect(controls).toHaveCount(4);
+      await expect(controls).toHaveCount(5);
       const boxes = [];
-      for (let i = 0; i < 4; i++) boxes.push((await controls.nth(i).boundingBox())!);
+      for (let i = 0; i < 5; i++) boxes.push((await controls.nth(i).boundingBox())!);
       for (const box of boxes) {
         expect(Math.abs(box.y - boxes[0]!.y)).toBeLessThan(1);
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
       }
       // 名前は1行（名前の要素の高さが、1行の高さ〈13px × 行の高さ〉に収まる）
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         const label = controls.nth(i).locator(":scope > span").last();
         const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
         expect((await label.boundingBox())!.height).toBeLessThan(lineHeight * 1.5);
@@ -228,7 +239,8 @@ test.describe("丸いボタンの列（US1）", () => {
       await openDetail(page, locale, REVIEW_SHOP_MIXED);
       const group = (await groupOf(page, locale).boundingBox())!;
       const controls = controlsOf(page, locale);
-      for (let i = 0; i < 4; i++) {
+      await expect(controls).toHaveCount(5);
+      for (let i = 0; i < 5; i++) {
         const box = (await controls.nth(i).boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(group.x - 0.5);
         expect(box.x + box.width).toBeLessThanOrEqual(group.x + group.width + 0.5);
@@ -238,6 +250,38 @@ test.describe("丸いボタンの列（US1）", () => {
       }
     });
   }
+});
+
+// ---- お気に入り（A-009） ------------------------------------------------------------------------
+
+test.describe("お気に入り（A-009）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 押すと画面を移らずに入り（aria-pressed=true）、読み直しても入ったまま。もう一度押すと外れる`, async ({ page }, testInfo) => {
+      await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");
+      await openDetail(page, locale, REVIEW_SHOP_MIXED);
+      await waitForActionRoute(page, "routes/favorites");
+      const button = favoriteButtonOf(page, locale);
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      const url = page.url();
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(page.url()).toBe(url);
+      // サーバーに入っている（読み直しても入ったまま）
+      await page.reload();
+      await waitForHydration(page);
+      await expect(favoriteButtonOf(page, locale)).toHaveAttribute("aria-pressed", "true");
+      await favoriteButtonOf(page, locale).click();
+      await expect(favoriteButtonOf(page, locale)).toHaveAttribute("aria-pressed", "false");
+      await page.reload();
+      await waitForHydration(page);
+      await expect(favoriteButtonOf(page, locale)).toHaveAttribute("aria-pressed", "false");
+    });
+  }
+
+  test("ja: ログインしていないときは「お気に入り」が無い", async ({ page }) => {
+    await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+    await expect(favoriteButtonOf(page, "ja")).toHaveCount(0);
+  });
 });
 
 // ---- US2: 旅程表追加のシート ---------------------------------------------------------------------

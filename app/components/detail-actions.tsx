@@ -1,9 +1,12 @@
 // 居酒屋の詳細の丸いボタンの列（specs/023-izakaya-reviews の contracts/screens.md の 2・7、research.md R-01・R-09、spec の FR-002〜FR-004、tasks.md T016）。
-// - role="group"・名前「この店の操作」の中に、等しい幅の格子（ログイン中は4列、ログインしていないときは3列。間 8px）
+// - role="group"・名前「この店の操作」の中に、等しい幅の格子（ログイン中は5列、ログインしていないときは3列。間 8px）
 // - 1つのボタンは、丸いアイコン（直径 52px。列の幅がそれより狭い拡大 200% では列の幅に縮む・--button-surface の地・lucide 24px・線 1.75・--primary の色〈地の上で 3:1。test/node/contrast.test.ts〉・読み上げない）と、
 //   下の名前（13px・中央）。押せる所はアイコンと名前を含む縦長の全体（列いっぱい × 高さ 76px 以上）。フォーカスの輪は base の層の輪で、角 16px で囲む。
 //   指したときはアイコンの地に文字の色を 6% 足す（副のボタンと同じ）。光は付けない。名前は 390px の幅で折り返さない長さ。拡大 200% でははみ出さずに折り返す
-// - 順: 旅程表追加（ログイン中だけ）・経路検索・動画検索・クチコミ X
+// - 順: お気に入り（ログイン中だけ）・旅程表追加（ログイン中だけ）・経路検索・動画検索・クチコミ X
+//   - お気に入り（差分台帳 A-009。2026-12-24 Nao）: 一覧のハートと同じ送り先と動き（useFavoriteToggle。/favorites・/favorites/<番号>、画面を移らない送信、失敗は帯）。
+//     名前は入っていてもいなくても「お気に入り」で、入っているかは aria-pressed と、ハートの塗り（桃色）と白抜きの形の違いで伝える。
+//     サーバーの描画と動き出す前は disabled の button（旅程表追加と同じ。JavaScript が無いとログインできないため）。送っている間は aria-disabled
 //   - 旅程表追加: サーバーの描画と動き出す前は disabled の button（JavaScript が無いと押せない。S-01 の B）。動き出したら SheetTrigger asChild で包んだ button
 //     （Radix が aria-haspopup・aria-expanded を付け、閉じたらこのボタンへフォーカスを戻す。U1）。押すと下から出るシート（T022。contracts/screens.md の 3、R-02）
 //   - 経路検索・動画検索: 新しいタブのリンク（opener を渡さない）。名前の後ろに見えない文字「（新しいタブで開きます）」（FR-003）
@@ -12,11 +15,12 @@
 //   高さは中身に合わせる（h-auto max-h-[75svh]。ui/sheet.tsx の既定の高さは変えない）。閉じるボタン（44×44、読み上げ「閉じる」）・背景・Esc で閉じる。
 //   開いたときのフォーカスは旅程表を選ぶ欄（旅程表が無い人は「旅程表を作成」）。成功はシートを閉じ、閉じ終えてから（onCloseAutoFocus の後）帯に出す（A1）。
 //   失敗はシートの中（「追加」の上）。送っている途中で閉じたら、結果は帯に出す（S-04 の A）
-import { ListPlus, MessageSquareText, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
+import { Heart, ListPlus, MessageSquareText, Navigation, SquarePlay, type LucideIcon } from "lucide-react";
 import { useId, useState, type MouseEvent, type ReactNode } from "react";
 
 import { ActionRoutePreload } from "~/components/action-route-preload";
 import { DetailAddToPlanForm, useDetailAddToPlanSubmit } from "~/components/add-to-plan-form";
+import { useFavoriteToggle } from "~/components/favorite-button";
 import { useHydrated } from "~/components/locale-link";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
 import { useT } from "~/i18n";
@@ -36,6 +40,8 @@ export type DetailActionsProps = {
   links: { directions: string; youtube: string };
   /** その店のクチコミの数（50 件を超えても実際の数） */
   reviewCount: number;
+  /** 見ている人のお気に入りの番号。入っていなければ null（詳細の loader の shop.favoriteId。ログインしていないときは使わない） */
+  favoriteId: number | null;
 };
 
 /** アイコンの線の太さ（docs/design.md の 5） */
@@ -48,11 +54,11 @@ const ITEM_CLASS =
 /** 節の見出しの id（app/components/review-section.tsx の h2） */
 export const REVIEWS_HEADING_ID = "reviews";
 
-function ActionFace({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+function ActionFace({ icon: Icon, iconClassName, children }: { icon: LucideIcon; iconClassName?: string; children: ReactNode }) {
   return (
     <>
       <span className="flex aspect-square w-[52px] max-w-full shrink-0 items-center justify-center rounded-full bg-button-surface text-primary transition-colors group-hover:bg-[color-mix(in_oklch,var(--button-surface),var(--foreground)_6%)] group-disabled:group-hover:bg-button-surface">
-        <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className="size-6" />
+        <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className={cn("size-6", iconClassName)} />
       </span>
       <span className="max-w-full text-[13px] leading-tight [overflow-wrap:anywhere]">{children}</span>
     </>
@@ -81,6 +87,40 @@ function moveToReviews(event: MouseEvent<HTMLAnchorElement>) {
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   heading.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   heading.focus({ preventScroll: true });
+}
+
+/** お気に入りのボタン（ログイン中だけ。A-009）。動き出す前は押せない。押すと画面を移らずに入れる・外す */
+function FavoriteAction({ izakayaId, favoriteId }: { izakayaId: number; favoriteId: number | null }) {
+  const t = useT();
+  const hydrated = useHydrated();
+  const { pressed, sending, action, onSubmit } = useFavoriteToggle({ izakayaId, favoriteId });
+  // 入っているときだけ桃色（--accent-neon）の塗り。入っていないときは白抜き（一覧のハートと同じ）
+  const face = (
+    <ActionFace icon={Heart} iconClassName={pressed ? "fill-accent-neon text-accent-neon" : undefined}>
+      {t.izakayas.favorite}
+    </ActionFace>
+  );
+
+  if (!hydrated) {
+    return (
+      <button type="button" disabled aria-pressed={pressed} className={ITEM_CLASS}>
+        {face}
+      </button>
+    );
+  }
+  return (
+    // 格子の1列を占める（form は押せる所の入れ物だけ）。data-discover は一覧のハートと同じ（解除の送り先の経路の情報を先に取る）
+    <form method="post" action={action} data-discover="true" onSubmit={onSubmit} className="flex min-w-0">
+      <button
+        type="submit"
+        aria-pressed={pressed}
+        aria-disabled={sending ? "true" : undefined}
+        className={cn(ITEM_CLASS, "aria-disabled:pointer-events-none aria-disabled:opacity-50")}
+      >
+        {face}
+      </button>
+    </form>
+  );
 }
 
 /** 旅程表追加のボタンとシート（ログイン中だけ）。動き出す前は押せない（S-01 の B） */
@@ -136,10 +176,11 @@ function AddToPlanAction({ izakayaId, plans }: { izakayaId: number; plans: PlanO
 }
 
 /** 詳細の丸いボタンの列 */
-export function DetailActions({ izakayaId, isLoggedIn, plans, links, reviewCount }: DetailActionsProps) {
+export function DetailActions({ izakayaId, isLoggedIn, plans, links, reviewCount, favoriteId }: DetailActionsProps) {
   const t = useT();
   return (
-    <div role="group" aria-label={t.izakayas.show.actions} className={cn("grid gap-2", isLoggedIn ? "grid-cols-4" : "grid-cols-3")}>
+    <div role="group" aria-label={t.izakayas.show.actions} className={cn("grid gap-2", isLoggedIn ? "grid-cols-5" : "grid-cols-3")}>
+      {isLoggedIn && <FavoriteAction izakayaId={izakayaId} favoriteId={favoriteId} />}
       {isLoggedIn && <AddToPlanAction izakayaId={izakayaId} plans={plans} />}
       <ExternalAction href={links.directions} icon={Navigation} label={t.izakayas.show.action_directions} />
       <ExternalAction href={links.youtube} icon={SquarePlay} label={t.izakayas.show.action_youtube} />

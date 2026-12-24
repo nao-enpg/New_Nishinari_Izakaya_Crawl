@@ -28,6 +28,7 @@ function data(overrides: Partial<LoaderData["shop"]> = {}, maps: LoaderData["map
         { id: 1, name: "合成タグA" },
         { id: 2, name: "合成タグB" },
       ],
+      favoriteId: null,
       ...overrides,
     },
     links: LINKS,
@@ -165,6 +166,12 @@ describe("クチコミの節の見出し（F23 の US1。一覧は US3）", () =
 });
 
 describe("写真の場所", () => {
+  it("部品の枠を --card の地の枠（線と余白）で囲まない（C-048。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
+    const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
+    expect(html).not.toContain("rounded-[20px] border bg-card p-3");
+    expect(html).toMatch(/<div class="mx-auto w-full max-w-\[400px\] min-w-\[250px\]">\s*<div[^>]*data-testid="place-photo"/);
+  });
+
   it("設定が無ければ代替の画像で、リンクにしない（同じ画面）。place_id を data 属性に持つ", () => {
     const html = render("/izakayas/1?locale=ja", data({}, null));
     expect(html).toContain('data-testid="place-photo"');

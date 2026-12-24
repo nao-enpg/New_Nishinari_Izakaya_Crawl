@@ -29,6 +29,9 @@
 //   （旅程表に足す口〈/izakaya_plans〉は変えない）
 // - F23 の US3・US4（contracts/screens.md の 4・5、contracts/http.md の 3、tasks.md T026・T037・T038）: クチコミの節に一覧・「もっと見る」・ログインの案内・「書く」のシート。
 //   クチコミを書いた後は loader を読み直す（shouldRevalidate。root は読み直さない）
+// - 詳細の改善（2026-12-24 Nao 承認、spec なし。差分台帳 A-009・C-048）: loader は見ている人のお気に入りの番号（shop.favoriteId）も返し、丸いボタンの列の
+//   先頭に「お気に入り」（ログイン中だけ）を置く。お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
+//   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
@@ -84,13 +87,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * 店の追加（POST /izakaya_plans）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。
+ * 店の追加（POST /izakaya_plans）とお気に入りの送信（A-009）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。
  * クチコミを書く・消す（F23。specs/023-izakaya-reviews の contracts/http.md の 3、research.md R-04）の後は既定のまま（成功の後は読み直して、
  * 節の一番上・件数・自分の印をサーバーの値でそろえる）。ただし送った結果が失敗の値（通信・サーバー・ログイン）なら呼び直さない（root と同じ）。
  * 消す口（DELETE）の 404（すでに無い）の値は、既定が偽（4xx）でも呼び直す（ほかのタブなどで消したクチコミを画面から外す。C2）。
  * 書く口（POST）の 404・409・422・429 は既定のまま（読み直すと、店を非表示にしたときに詳細そのものが 404 になり、シートの中の知らせが消えるため）。ほかは既定のまま
  */
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  // お気に入りの登録・解除（A-009）の後も呼び直さない（「お気に入り」の状態は応答で決まる。一覧と同じ）
+  if (formAction?.startsWith("/favorites")) return false;
   if (isAddItemSubmission(formMethod, formAction)) return false;
   if (isReviewSubmission(formMethod, formAction)) {
     if (isFailedActionResult(actionResult)) return false;
@@ -122,13 +127,19 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
         )}
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
-      <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />
-      {/* --card の地の枠。部品の枠（PlacePhoto の中の div）の幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
-      <div className="rounded-[20px] border bg-card p-3">
-        <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
-          {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-          <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
-        </div>
+      <DetailActions
+        izakayaId={shop.id}
+        isLoggedIn={isLoggedIn}
+        plans={plans}
+        links={links}
+        reviewCount={reviews.total}
+        favoriteId={shop.favoriteId}
+      />
+      {/* 部品の枠（PlacePhoto の中の div。角 16px の暗い面）をそのまま置く（外側の --card の地の枠はやめた。C-048）。
+          幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
+      <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
+        {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
+        <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
       </div>
       {shop.description !== null && (
         <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
