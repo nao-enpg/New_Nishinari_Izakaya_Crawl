@@ -18,6 +18,8 @@ export type PlanListItem = {
   mine: boolean;
   /** カードの写真の店の place_id（並べた順で載せている店の1件目）。無ければ null */
   coverPlaceId: string | null;
+  /** 旅程表の店の数（載せていない店・同じ店の2件目も数える。カードに出す。改善点の洗い出しの 9） */
+  itemCount: number;
 };
 
 /** 旅程表の詳細（data-model.md の 3「詳細」）。plan.userId は loader の中だけで使い、ブラウザに渡さない */
@@ -30,7 +32,7 @@ export type PlanDetail = {
 export type OwnPlan = { id: number; name: string | null; isPublic: boolean; description: string | null };
 
 type OwnPlanRow = { id: number; name: string | null; is_public: number; description: string | null };
-type PlanListRow = { id: number; name: string | null; mine: number; cover_place_id: string | null };
+type PlanListRow = { id: number; name: string | null; mine: number; cover_place_id: string | null; item_count: number };
 type PlanRow = { id: number; user_id: number; name: string | null; is_public: number; description: string | null };
 type PlanItemRow = { id: number; izakaya_id: number; name: string; listed: number; place_id: string | null };
 type IdRow = { id: number };
@@ -46,18 +48,27 @@ const COVER_PLACE_ID_SUBQUERY =
 /**
  * 旅程表一覧（R10。FR-001・FR-002）。公開中と、ログイン中なら自分の旅程表を、作った日時の新しい順（同じなら番号の大きい順）に返す。
  * userId が null（未ログイン）なら公開中だけ（どのユーザーにも当たらない番号 0 で比べる。番号は 1 から）。
- * カードの写真の place_id は、同じ文の副問い合わせで決める（並べた順で載せている店の1件目。決まりを二重に持たない）
+ * カードの写真の place_id は、同じ文の副問い合わせで決める（並べた順で載せている店の1件目。決まりを二重に持たない）。
+ * 店の数（itemCount）も同じ文の副問い合わせで数える（往復は1回のまま。改善点の洗い出しの 9）。
+ * 「自分の旅程表」と「みんなの旅程表」に分けるのは画面（mine で分ける。並びはどちらもこの順のまま）
  */
 export async function listPlans(db: Pick<D1Database, "prepare">, userId: number | null): Promise<PlanListItem[]> {
   const result = await db
     .prepare(
       `SELECT p.id, p.name, p.user_id = ?1 AS mine, ` +
-        `${COVER_PLACE_ID_SUBQUERY} AS cover_place_id ` +
+        `${COVER_PLACE_ID_SUBQUERY} AS cover_place_id, ` +
+        `(SELECT COUNT(*) FROM plan_items c WHERE c.plan_id = p.id) AS item_count ` +
         `FROM plans p WHERE p.is_public = 1 OR p.user_id = ?1 ORDER BY p.created_at DESC, p.id DESC`,
     )
     .bind(userId ?? 0)
     .all<PlanListRow>();
-  return result.results.map((row) => ({ id: row.id, name: row.name, mine: row.mine === 1, coverPlaceId: row.cover_place_id }));
+  return result.results.map((row) => ({
+    id: row.id,
+    name: row.name,
+    mine: row.mine === 1,
+    coverPlaceId: row.cover_place_id,
+    itemCount: row.item_count,
+  }));
 }
 
 /**

@@ -165,6 +165,10 @@ export const ja = {
       edit: "編集",
       delete: "削除",
       confirm_delete: "削除しますか？",
+      // 旅程表一覧の分け方とカードの店の数（改善点の洗い出しの 9。2026-12-24 Nao「対応する」）。`{n}` は fillMessage で埋める
+      mine_heading: "自分の旅程表",
+      others_heading: "みんなの旅程表",
+      item_count: "{n}店",
     },
     new: {
       submit: "作成",
@@ -180,12 +184,19 @@ export const ja = {
     },
     show: {
       add_izakaya: "居酒屋を追加",
-      // 公開設定（持ち主だけに出す。「<public>: <public_true か public_false>」）と、公開中の旅程表を X で共有するリンクの文言（x_message は X の投稿の本文の中ほど）
-      public: "他の人に公開する",
-      public_true: "公開",
+      // 公開の状態（持ち主だけに出す。UI 改善案の5。2026-12-24 Nao 採用）。状態の語と、それで何が起きるかの1行
+      public_true: "公開中",
+      public_true_note: "旅程表の一覧で、ほかの人も見られます",
       public_false: "非公開",
-      x_share: "Xに投稿",
-      x_message: "を企画しました！ #西成泥酔旅行",
+      public_false_note: "自分だけが見られます",
+      // 共有のボタン（改善点の洗い出しの 7 の (1)。2026-12-24 Nao「1だけ対応」）。share_message は共有の本文の「<旅程表名> 」の後
+      share: "共有",
+      share_message: "を企画しました！ #西成泥酔旅行",
+      // コピーもできなかったときに出す、リンクの欄の名前（PR #110 のレビュー）
+      share_link_label: "旅程表のリンク",
+      // 店のカードの「ここへ行く」（改善点の洗い出しの 5 の (1)。2026-12-24 Nao「1だけ対応」。Google マップの徒歩の経路を新しいタブで開く）
+      go_here: "ここへ行く",
+      opens_new_tab: "（新しいタブで開きます）",
       unavailable: "今は見られない店",
       delete: "削除",
       confirm_delete: "削除しますか？",
@@ -273,6 +284,9 @@ export const ja = {
       action_server_failure: "サーバーで問題が起きました。時間を置いて、もう一度お試しください。",
       session_expired: "ログインが切れました。もう一度ログインしてください。",
       plans_reorder_conflict: "ほかの画面で並び順が変わっていたため、今の並び順を表示しました。",
+      // 旅程表の共有のボタンで、共有のシートが無い端末のリンクのコピー（改善点の洗い出しの 7 の (1)）
+      plans_link_copied: "リンクをコピーしました。",
+      plans_link_copy_failure: "リンクをコピーできませんでした。出したリンクを選んでコピーしてください。",
       map_load_failure: "地図を読み込めませんでした。",
       // クチコミ（F23。specs/023-izakaya-reviews の research.md の「文言の案」。関門1で Nao が承認）。書く・消すの結果（data-model.md の 5）
       izakaya_reviews_create_success: "クチコミを投稿しました。",

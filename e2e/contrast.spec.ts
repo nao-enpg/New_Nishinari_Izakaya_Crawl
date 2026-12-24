@@ -108,7 +108,7 @@ const F5_SCREENS: readonly { name: string; state: F5State; openMenus?: boolean }
   { name: "作成（初め）", state: "plan-new" },
   { name: "作成（失敗の知らせ）", state: "plan-new-invalid" },
   { name: "編集", state: "plan-edit" },
-  { name: "詳細（持ち主・公開中・Xに投稿）", state: "plan-show-owner" },
+  { name: "詳細（持ち主・公開中・共有）", state: "plan-show-owner" },
   { name: "詳細（他人の公開中の旅程表）", state: "plan-show-other" },
   { name: "詳細（載せていない店の印）", state: "plan-show-unlisted" },
   { name: "詳細（並べ替えの保存の失敗の知らせ）", state: "plan-reorder-failed" },

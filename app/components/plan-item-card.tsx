@@ -19,20 +19,26 @@
 //   保存の失敗で元に戻したとき・外した後の読み直しで、そのまま振り直る（plan-item-list.tsx）
 // - F22（specs/022-header-buttons の FR-008、research.md R-04・S-06 の A。差分台帳 C-042）: 「詳細」のボタンを外した（カードを押せば店の詳細へ移る。移動の元は店名のリンクのまま）。
 //   「詳細」の読み上げの名前にあった位置（「n 番目」）は、店名のリンクの aria-describedby で伝える。持ち主のボタンの行（actions）は残す
-import { EyeOff } from "lucide-react";
+// - 「ここへ行く」（改善点の洗い出しの 5 の (1)。2026-12-24 Nao「1だけ対応」。差分台帳 C-050）: 載せている店（place_id あり）のカードのボタンの行の先頭に、
+//   Google マップでその店までの徒歩の経路を開くリンク（planItemWalkingUrl。新しいタブ。target="_blank"・rel="noopener noreferrer"）を出す。持ち主にもほかの人にも出す。
+//   読み上げの名前は「ボタンの文字 + 店名 + 位置 + （新しいタブで開きます）」。リンクなので、押してもカードの移動（useCardLink）やドラッグは始まらない。
+//   これで C-035 の「店の place_id をブラウザに渡さない」を改め、載せている店の place_id は渡す（写真の部品は今も作らず、Maps も読み込まない）
+import { EyeOff, Footprints } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
 import { LocaleLink } from "~/components/locale-link";
+import { Button } from "~/components/ui/button";
 import { useLocale, useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
+import { planItemWalkingUrl } from "~/lib/plans/rules";
 import { cn } from "~/lib/utils";
 
 export type PlanItemCardProps = {
   /** 1 から数える、旅程表の中の位置（読み上げの名前と、番号の札に使う） */
   position: number;
-  /** 旅程表の店（data-model.md の 4 の items の1件） */
-  item: { izakayaId: number; name: string; listed: boolean };
+  /** 旅程表の店（data-model.md の 4 の items の1件）。placeId は載せている店だけ（載せていない店は null。「ここへ行く」を出さない） */
+  item: { izakayaId: number; name: string; listed: boolean; placeId: string | null };
   /** 持ち主の操作の差し込み口（US3。持ち主でなければ渡さない）。ボタンの読み上げの名前に使う、見出しと位置の文字の id を受け取る */
   actions?: (ids: { headingId: string; positionId: string }) => ReactNode;
   /** ドラッグ中か（シアンの破線の枠と中の光で見分ける。破線の形で、色だけに頼らない） */
@@ -46,10 +52,13 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
   const locale = useLocale();
   const headingId = useId();
   const positionId = useId();
+  const goHereId = useId();
+  const newTabId = useId();
   // 店名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
   const detailPath = `/izakayas/${item.izakayaId}`;
   const { linkRef, cardProps } = useCardLink({ enabled: item.listed, dragging });
+  const walkingUrl = item.listed && item.placeId !== null ? planItemWalkingUrl({ name: item.name, placeId: item.placeId }) : null;
   return (
     <article
       aria-labelledby={headingId}
@@ -100,8 +109,23 @@ export function PlanItemCard({ position, item, actions, dragging = false, dragga
       <span id={positionId} className="sr-only">
         {fillMessage(t.plans.show.position, { n: position })}
       </span>
-      {/* mt-auto: パソコンの幅（2〜3 列）で、店名の行の数が違っても、隣り合うカードのボタンの行の高さをそろえる（F17）。持ち主のボタンが無ければ出さない */}
-      {actions !== undefined && <div className="mt-auto flex flex-wrap gap-2">{actions({ headingId, positionId })}</div>}
+      {/* mt-auto: パソコンの幅（2〜3 列）で、店名の行の数が違っても、隣り合うカードのボタンの行の高さをそろえる（F17）。「ここへ行く」も持ち主のボタンも無ければ出さない */}
+      {(walkingUrl !== null || actions !== undefined) && (
+        <div className="mt-auto flex flex-wrap gap-2">
+          {walkingUrl !== null && (
+            <Button asChild variant="outline" size="lg" className="h-11 px-4">
+              <a href={walkingUrl} target="_blank" rel="noopener noreferrer" aria-labelledby={`${goHereId} ${headingId} ${positionId} ${newTabId}`}>
+                <Footprints aria-hidden="true" className="size-4" />
+                <span id={goHereId}>{t.plans.show.go_here}</span>
+                <span id={newTabId} className="sr-only">
+                  {t.plans.show.opens_new_tab}
+                </span>
+              </a>
+            </Button>
+          )}
+          {actions?.({ headingId, positionId })}
+        </div>
+      )}
     </article>
   );
 }
