@@ -15,7 +15,7 @@
 //   - 近い10件のときは、ピンを近い順の番号（ranks。カードの番号と同じ）の丸にする。ほかは Google の標準のピン
 //   - ピンを押しても、すぐには移らない。地図のすぐ下に小さな札（店名・近い10件なら歩く距離・「詳細」「経路（徒歩）」・閉じる）を出し、札の見出しへフォーカスを移す。
 //     「詳細」はサイトの中の移動（表示中の言語のまま）、「経路（徒歩）」は Google マップの行き方を新しいタブで開く（izakayaLinks の directions に、
-//     無ければ travelmode=walking を足す）。Esc・閉じるで札を閉じる。ピンが変わったら（結果が変わった）、無くなった店の札は出さない
+//     無ければ travelmode=walking を足す）。Esc・閉じるで札を閉じる。ピンが変わって（結果が変わって）選んだ店が無くなったら、選んだことも忘れる
 //   - 現在地の座標はブラウザの中だけで使う（サーバーに送らない。ログに出さない）
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -213,6 +213,9 @@ export function IzakayaMap({ open, maps, markers, userPosition = null, ranks = n
 
   // 札を開いたら、札の見出しへフォーカスを移す（キーボードでピンを選んだ人にも、札が出たことが伝わる）
   const selected = selectedId === null ? null : (markers.find((marker) => marker.id === selectedId) ?? null);
+  // 選んでいた店が結果から消えたら（絞り込み・近い10件の出し入れ）、選んだことも忘れる。条件を戻したときに札が勝手に開き、
+  // フォーカスが飛ぶのを防ぐ（レビューの指摘 2）。描画の途中で state を直す（React の「前の値に合わせて state を変える」の形）
+  if (selectedId !== null && selected === null) setSelectedId(null);
   useEffect(() => {
     if (selected !== null) cardHeadingRef.current?.focus();
   }, [selected?.id]);
@@ -254,7 +257,8 @@ export function IzakayaMap({ open, maps, markers, userPosition = null, ranks = n
               </h3>
               {distance !== null && <p className="text-sm text-primary">{distance}</p>}
             </div>
-            <Button type="button" variant="ghost" size="icon-sm" onClick={closeCard} aria-label={t.distance.map_close}>
+            {/* 押せる大きさはほかのボタンと同じ 44px（WCAG 2.5.8 より大きく。レビューの指摘 1） */}
+            <Button type="button" variant="ghost" size="icon" onClick={closeCard} aria-label={t.distance.map_close}>
               <X aria-hidden="true" />
             </Button>
           </div>

@@ -4,7 +4,9 @@
 // - 書き込むのは、ブラウザで getCurrentPosition が成功したときだけ（サーバーの描画では navigator が無く、ここの値は null のまま。
 //   要求をまたいで値が残ることは無い）
 // - 置き場の値は、近い10件の後に開いたおぢのシートで距離を出すのに使う（改善8 の(1)）。古くなった値（POSITION_MAX_AGE_MS を過ぎた）は使わない
-// - 取れない（位置情報を断られた・使えないブラウザ・時間切れ）ときは理由を返すだけで、投げない。呼ぶ側は距離を出さないだけにする
+// - 取れないときは理由を返すだけで、投げない。呼ぶ側は距離を出さないだけにする。理由は、断られた（denied）・時間切れ（timeout）・
+//   取れない（unavailable。位置が分からない・呼び出しが投げた・知らない失敗）・使えないブラウザ（unsupported）に分ける
+//   （後のチェックイン機能で、断られたときだけ許可の案内を出すため。レビューの指摘 3）
 // - 後のチェックイン機能も、このモジュールで現在地を取る（取り方の引数は呼ぶ側が決める）
 import { useSyncExternalStore } from "react";
 
@@ -15,7 +17,17 @@ export const POSITION_MAX_AGE_MS = 15 * 60 * 1000;
 
 export type StoredPosition = { position: LatLng; takenAt: number };
 
-export type PositionResult = { ok: true; position: LatLng } | { ok: false; reason: "unsupported" | "failed" };
+export type PositionFailure = "denied" | "timeout" | "unavailable" | "unsupported";
+
+export type PositionResult = { ok: true; position: LatLng } | { ok: false; reason: PositionFailure };
+
+/** GeolocationPositionError の code（1 断られた・2 取れない・3 時間切れ）を理由にする。知らない値は取れないとみなす */
+export function positionFailureOf(error: unknown): Exclude<PositionFailure, "unsupported"> {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 1) return "denied";
+  if (code === 3) return "timeout";
+  return "unavailable";
+}
 
 let stored: StoredPosition | null = null;
 const listeners = new Set<() => void>();
@@ -67,12 +79,12 @@ export function requestCurrentPosition(options: PositionOptions): Promise<Positi
           setStoredPosition(value);
           resolve({ ok: true, position: value });
         },
-        () => resolve({ ok: false, reason: "failed" }),
+        (error) => resolve({ ok: false, reason: positionFailureOf(error) }),
         options,
       );
     } catch {
       // 呼び出しそのものが投げるブラウザでも、落とさずに失敗として返す
-      resolve({ ok: false, reason: "failed" });
+      resolve({ ok: false, reason: "unavailable" });
     }
   });
 }

@@ -192,6 +192,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     void requestCurrentPosition(GEOLOCATION_OPTIONS).then((result) => {
       setLocating(false);
       if (!result.ok) {
+        // 断られた・時間切れ・取れないは、今までどおり同じ知らせ（理由を分けるのは後のチェックイン機能のため）
         if (latest.current.mounted) show({ type: "alert", key: result.reason === "unsupported" ? "geolocation_unsupported" : "geolocation_failed" });
         return;
       }

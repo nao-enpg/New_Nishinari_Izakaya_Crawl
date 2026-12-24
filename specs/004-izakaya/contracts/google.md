@@ -46,7 +46,7 @@ function loadGoogleLibraries(config: MapsConfig, libraries: ("maps" | "marker" |
 ## 位置情報
 
 - `navigator.geolocation.getCurrentPosition(成功, 失敗, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })`。座標は部品のメモリだけに置く（data-model.md の 7）。
-- 改善1・8 の(1)（差分台帳 A-009。2026-12-24）: 呼び出しは `requestCurrentPosition`（`app/lib/current-position.ts`。投げずに成功・`failed`・`unsupported` を返す）にした。取れた座標は、タブのメモリの置き場（同じモジュールの変数。保存・送信しない。読み直すと消える）にも入れ、15分の間だけ、おぢのおすすめの距離に使う。
+- 改善1・8 の(1)（差分台帳 A-009。2026-12-24）: 呼び出しは `requestCurrentPosition`（`app/lib/current-position.ts`。投げずに成功か失敗の理由を返す。理由は GeolocationPositionError の code で `denied`〈1〉・`unavailable`〈2・知らない値・呼び出しが投げた〉・`timeout`〈3〉と、geolocation の無い `unsupported`。一覧は今までどおり `unsupported` だけを geolocation_unsupported、ほかを geolocation_failed にする）にした。取れた座標は、タブのメモリの置き場（同じモジュールの変数。保存・送信しない。読み直すと消える）にも入れ、15分の間だけ、おぢのおすすめの距離に使う。
 
 ## E2E の差し替え（`app/lib/google/maps-loader.e2e.ts`）
 

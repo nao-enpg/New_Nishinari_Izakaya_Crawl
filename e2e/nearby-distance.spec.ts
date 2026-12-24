@@ -171,6 +171,11 @@ for (const locale of ["ja", "en"] as const) {
       // 出発地（現在地の座標）は URL に入れない
       expect(href.searchParams.has("origin")).toBe(false);
 
+      // 閉じるボタンは、ほかのボタンと同じ 44px の大きさ（レビューの指摘 1）
+      const closeBox = (await card.getByRole("button", { name: TEXTS[locale].close, exact: true }).boundingBox())!;
+      expect(closeBox.width).toBeGreaterThanOrEqual(44);
+      expect(closeBox.height).toBeGreaterThanOrEqual(44);
+
       // Esc で閉じる。閉じるボタンでも閉じる
       await page.keyboard.press("Escape");
       await expect(card).toHaveCount(0);
@@ -241,6 +246,29 @@ test.describe("地図の現在地と番号（改善2）", () => {
     await openMap(page, "ja");
     await expect.poll(async () => (await google(page)).views.at(-1)?.kind).toBe("fit");
     await expect.poll(async () => (await google(page)).staticMarkers).toEqual([{ title: TEXTS.ja.here, ...POSITION }]);
+  });
+});
+
+test.describe("札を開いたまま絞り込んだとき（レビューの指摘 2）", () => {
+  test("選んでいた店が結果から消えると札が消え、条件を戻しても札は勝手に開かない（フォーカスも動かない）", async ({ page }) => {
+    await openList(page, "ja");
+    await openMap(page, "ja");
+    const id = FIRST_PAGE_IDS.find(hasValidLocation)!;
+    await mapFrame(page).getByRole("button", { name: nameOf(id), exact: true }).click();
+    await expect(mapCard(page)).toBeVisible();
+
+    // どの店にも当たらない店名で絞る（ピンが全部消える）
+    await page.getByRole("textbox", { name: "店名でさがす" }).fill("存在しない店名zzz");
+    await page.getByRole("button", { name: "検索", exact: true }).click();
+    await expect(cardHeadings(page)).toHaveCount(0);
+    await expect(mapCard(page)).toHaveCount(0);
+
+    // 条件を戻す（「戻る」）。ピンは戻るが、札は開かない
+    await page.goBack();
+    await expect(cardHeadings(page)).toHaveText(FIRST_PAGE_IDS.map(nameOf));
+    await expect(mapFrame(page).getByRole("button", { name: nameOf(id), exact: true })).toHaveCount(1);
+    await expect(mapCard(page)).toHaveCount(0);
+    await expect(page.locator("[data-testid='map-card'] h3:focus")).toHaveCount(0);
   });
 });
 

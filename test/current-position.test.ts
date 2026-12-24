@@ -34,17 +34,27 @@ describe("requestCurrentPosition", () => {
     expect(getStoredPosition()?.position).toEqual(POINT);
   });
 
-  it("断られたら failed を返し、投げない。置き場は変えない", async () => {
-    stubGeolocation((_success, failure) => failure({ code: 1 }));
-    await expect(requestCurrentPosition(OPTIONS)).resolves.toEqual({ ok: false, reason: "failed" });
+  it.each([
+    [1, "denied"],
+    [2, "unavailable"],
+    [3, "timeout"],
+    [99, "unavailable"],
+  ] as const)("失敗の code %d は %s を返し、投げない。置き場は変えない", async (code, reason) => {
+    stubGeolocation((_success, failure) => failure({ code }));
+    await expect(requestCurrentPosition(OPTIONS)).resolves.toEqual({ ok: false, reason });
     expect(getStoredPosition()).toBeNull();
   });
 
-  it("呼び出しそのものが投げても failed（落とさない）", async () => {
+  it("code の無い失敗も unavailable", async () => {
+    stubGeolocation((_success, failure) => failure(null));
+    await expect(requestCurrentPosition(OPTIONS)).resolves.toEqual({ ok: false, reason: "unavailable" });
+  });
+
+  it("呼び出しそのものが投げても unavailable（落とさない）", async () => {
     stubGeolocation(() => {
       throw new Error("合成の失敗");
     });
-    await expect(requestCurrentPosition(OPTIONS)).resolves.toEqual({ ok: false, reason: "failed" });
+    await expect(requestCurrentPosition(OPTIONS)).resolves.toEqual({ ok: false, reason: "unavailable" });
   });
 
   it("geolocation が無いブラウザでは unsupported", async () => {
