@@ -115,7 +115,7 @@ describe("loader の値（IzakayaDetailData）", () => {
   it("shop・links・maps・isLoggedIn・plans・reviews・viewer だけを返す（reviews・viewer は F23）", async () => {
     const result = await run(String(WITH_DESCRIPTION.id));
     expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "links", "maps", "plans", "reviews", "shop", "viewer"]);
-    expect(Object.keys(result.shop).sort()).toEqual(["description", "id", "name", "placeId", "tags"]);
+    expect(Object.keys(result.shop).sort()).toEqual(["description", "favoriteId", "id", "name", "placeId", "tags"]);
   });
 
   it("shop は自前の店名・place_id・タグ・紹介文", async () => {
@@ -223,10 +223,11 @@ describe("旅程表に追加の値（F15。specs/015-detail-add-to-plan の FR-0
     expect((await run(String(WITH_DESCRIPTION.id), USER_1, "?user_id=2&userId=2")).plans.map((p) => p.id)).toEqual([7, 6, 3, 1]);
   });
 
-  it("店・リンク・maps は、ログインの有無で変わらない", async () => {
+  it("店（見ている人のお気に入り〈A-010〉を除く）・リンク・maps は、ログインの有無で変わらない", async () => {
     const anonymous = await run(String(WITH_DESCRIPTION.id));
     const loggedIn = await run(String(WITH_DESCRIPTION.id), USER_1);
-    expect(loggedIn.shop).toEqual(anonymous.shop);
+    expect(anonymous.shop.favoriteId).toBeNull();
+    expect({ ...loggedIn.shop, favoriteId: null }).toEqual(anonymous.shop);
     expect(loggedIn.links).toEqual(anonymous.links);
     expect(loggedIn.maps).toEqual(anonymous.maps);
   });
@@ -248,8 +249,12 @@ describe("shouldRevalidate（F15 の FR-003）", () => {
     expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_plans" }))).toBe(false);
   });
 
+  it("お気に入りの登録・解除（A-010）の後は呼び直さない（状態は応答で決まる）", () => {
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/favorites?izakaya_id=1&locale=ja" }))).toBe(false);
+    expect(shouldRevalidate(base({ formMethod: "DELETE", formAction: "/favorites/12?locale=ja" }))).toBe(false);
+  });
+
   it("ほかの送信と移動は既定のまま", () => {
-    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/favorites?locale=ja" }))).toBe(true);
     expect(shouldRevalidate(base({}))).toBe(true);
     expect(shouldRevalidate(base({ defaultShouldRevalidate: false }))).toBe(false);
   });
@@ -406,7 +411,7 @@ describe("クチコミの値（reviews・viewer。F23）", () => {
     expect(JSON.stringify(result)).not.toContain('"mine"');
   });
 
-  it("D1 の往復は今のまま: 店の batch() の1回（4文）と、ログイン中だけ旅程表の1文", async () => {
+  it("D1 の往復は今のまま: 店の batch() の1回（4文。ログイン中はお気に入りの1文を足して5文。A-010）と、ログイン中だけ旅程表の1文", async () => {
     const batch = vi.spyOn(env.DB, "batch");
     const prepare = vi.spyOn(env.DB, "prepare");
     await run(String(SHOP_ID));
@@ -418,7 +423,7 @@ describe("クチコミの値（reviews・viewer。F23）", () => {
     prepare.mockClear();
     await run(String(SHOP_ID), USER_1);
     expect(batch).toHaveBeenCalledTimes(1);
-    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(4);
-    expect(prepare).toHaveBeenCalledTimes(5);
+    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(5);
+    expect(prepare).toHaveBeenCalledTimes(6);
   });
 });

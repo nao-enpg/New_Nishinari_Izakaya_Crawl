@@ -3,6 +3,7 @@
 // 合成データは scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET（pnpm db:seed と同じ文）。
 // F23（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、tasks.md T004）: 同じ batch() にクチコミの件数と一覧の2文を足し、
 // reviews（total・items・capped）を返す。クチコミの行は、このファイルの中で直接入れる（合成データのクチコミには頼らない）。
+// 詳細のお気に入り（差分台帳 A-010）: 同じ batch() に見ている人のお気に入りの1文を足し、favoriteId（入っていなければ null）を返す。
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -61,10 +62,10 @@ function recordingDb() {
 }
 
 describe("載せている店の詳細", () => {
-  it("店の値は id・name・description・placeId・tags と reviews だけ（秘密・座標・表示順・取得日時を返さない）", async () => {
+  it("店の値は id・name・description・placeId・tags と reviews・favoriteId だけ（秘密・座標・表示順・取得日時を返さない）", async () => {
     const shop = await getIzakayaDetail(env.DB, WITH_DESCRIPTION.id);
     expect(shop).not.toBeNull();
-    expect(Object.keys(shop!).sort()).toEqual(["description", "id", "name", "placeId", "reviews", "tags"]);
+    expect(Object.keys(shop!).sort()).toEqual(["description", "favoriteId", "id", "name", "placeId", "reviews", "tags"]);
     const json = JSON.stringify(shop);
     expect(json).not.toContain("lat");
     expect(json).not.toContain("lng");
@@ -179,10 +180,11 @@ describe("載せていない店・無い番号は null", () => {
 });
 
 describe("問い合わせの形（S-05）", () => {
-  it("batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23）", async () => {
-    const { db, batchSizes } = recordingDb();
+  it("ログインしていないときは batch() は1回で、文は4つ（店・タグ・クチコミの件数・クチコミの一覧。F23。お気に入りの文は足さない。A-010）", async () => {
+    const { db, batchSizes, queries } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id);
     expect(batchSizes).toEqual([4]);
+    expect(queries.some((q) => q.includes("favorites"))).toBe(false);
   });
 
   it("載せていない店でも batch() は1回", async () => {
@@ -191,21 +193,55 @@ describe("問い合わせの形（S-05）", () => {
     expect(batchSizes).toEqual([4]);
   });
 
-  it("見ている人がいても batch() は1回で4文", async () => {
+  it("見ている人がいれば batch() は1回で5文（お気に入りの1文を足す。A-010）", async () => {
     const { db, batchSizes } = recordingDb();
     await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1);
-    expect(batchSizes).toEqual([4]);
+    expect(batchSizes).toEqual([5]);
   });
 
   it("値は文に埋め込まない（prepare に渡る文に店と見ている人の番号が入らない）", async () => {
     const { db, queries } = recordingDb();
     await getIzakayaDetail(db, 123456, 654321);
-    expect(queries.length).toBe(4);
+    expect(queries.length).toBe(5);
     for (const query of queries) {
       expect(query).not.toContain("123456");
       expect(query).not.toContain("654321");
       expect(query).toContain("?");
     }
+  });
+});
+
+// ---- お気に入り（A-010） ----
+
+describe("お気に入り（favoriteId）", () => {
+  const SHOP_ID = WITH_DESCRIPTION.id;
+  const OTHER_SHOP_ID = MULTI_TAG.id === SHOP_ID ? WITHOUT_DESCRIPTION.id : MULTI_TAG.id;
+
+  async function insertFavorite(userId: number, izakayaId: number): Promise<number> {
+    const row = await env.DB.prepare(`INSERT INTO favorites (user_id, izakaya_id, created_at) VALUES (?1, ?2, ?3) RETURNING id`)
+      .bind(userId, izakayaId, toDbDateTime(NOW))
+      .first<{ id: number }>();
+    return row!.id;
+  }
+
+  it("見ている人がその店をお気に入りに入れていれば、そのお気に入りの番号", async () => {
+    await env.DB.prepare(`DELETE FROM favorites`).run();
+    const id = await insertFavorite(1, SHOP_ID);
+    expect((await getIzakayaDetail(env.DB, SHOP_ID, 1))!.favoriteId).toBe(id);
+  });
+
+  it("入れていなければ null。ほかの人のお気に入り・ほかの店のお気に入りは数えない", async () => {
+    await env.DB.prepare(`DELETE FROM favorites`).run();
+    await insertFavorite(2, SHOP_ID);
+    await insertFavorite(1, OTHER_SHOP_ID);
+    expect((await getIzakayaDetail(env.DB, SHOP_ID, 1))!.favoriteId).toBeNull();
+  });
+
+  it("ログインしていない（既定の 0）ときは、いつも null", async () => {
+    await env.DB.prepare(`DELETE FROM favorites`).run();
+    await insertFavorite(1, SHOP_ID);
+    expect((await getIzakayaDetail(env.DB, SHOP_ID))!.favoriteId).toBeNull();
+    expect((await getIzakayaDetail(env.DB, SHOP_ID, 0))!.favoriteId).toBeNull();
   });
 });
 

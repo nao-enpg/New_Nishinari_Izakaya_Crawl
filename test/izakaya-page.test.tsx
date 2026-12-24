@@ -28,6 +28,7 @@ function data(overrides: Partial<LoaderData["shop"]> = {}, maps: LoaderData["map
         { id: 1, name: "合成タグA" },
         { id: 2, name: "合成タグB" },
       ],
+      favoriteId: null,
       ...overrides,
     },
     links: LINKS,
@@ -164,7 +165,38 @@ describe("クチコミの節の見出し（F23 の US1。一覧は US3）", () =
   });
 });
 
+describe("お気に入り（A-010）", () => {
+  it("ログイン中は、店名（h1）の右にハート。動き出す前（サーバーの描画）は form を出さず、押せない button（disabled・type=button）。名前は「お気に入り」", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true });
+    expect(html).toMatch(/<\/h1><div class="shrink-0"><button[^>]*type="button"[^>]*disabled=""[^>]*aria-pressed="false"/);
+    expect(html).toContain('<span class="sr-only">お気に入り</span>');
+    // JavaScript が無いときに一覧へ飛ぶ送り先（/favorites）を出さない
+    expect(html).not.toContain("/favorites");
+    expect(html).not.toContain("<form");
+    expect(html).not.toContain("fill-accent-neon");
+  });
+
+  it("入っていれば aria-pressed=true で、ハートは桃色の塗り（動き出す前でも形で分かる）", () => {
+    const html = render("/izakayas/1?locale=en", { ...data({ favoriteId: 42 }), isLoggedIn: true });
+    expect(html).toMatch(/<\/h1><div class="shrink-0"><button[^>]*disabled=""[^>]*aria-pressed="true"/);
+    expect(html).toContain("fill-accent-neon");
+    expect(html).toContain('<span class="sr-only">Favorite</span>');
+  });
+
+  it("ログインしていないときは、ハートを出さない", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    expect(html).not.toContain("aria-pressed");
+    expect(html).not.toContain("/favorites");
+  });
+});
+
 describe("写真の場所", () => {
+  it("部品の枠を --card の地の枠（線と余白）で囲まない（C-053。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
+    const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
+    expect(html).not.toContain("rounded-[20px] border bg-card p-3");
+    expect(html).toMatch(/<div class="mx-auto w-full max-w-\[400px\] min-w-\[250px\]">\s*<div[^>]*data-testid="place-photo"/);
+  });
+
   it("設定が無ければ代替の画像で、リンクにしない（同じ画面）。place_id を data 属性に持つ", () => {
     const html = render("/izakayas/1?locale=ja", data({}, null));
     expect(html).toContain('data-testid="place-photo"');

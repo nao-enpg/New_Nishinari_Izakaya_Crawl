@@ -5,6 +5,7 @@
 import type { Locale } from "~/i18n";
 import type { ActionFailure } from "~/lib/action-failure";
 import { countGraphemes } from "~/lib/auth/name-rules";
+import { walkingDirectionsUrl } from "~/lib/izakaya-links";
 import { parseId } from "~/lib/izakaya-search";
 
 /** 旅程タイトルの上限（書記素の数）。F3 の名前と同じ数え方（C-020） */
@@ -188,12 +189,9 @@ export function buildPlanShare(input: {
 
 // ---- 旅程表の店の「ここへ行く」（改善点の洗い出しの 5 の (1)） ----
 
-const MAPS_DIRECTIONS = "https://www.google.com/maps/dir/?api=1";
-
 /**
  * Google マップで、その店までの徒歩の経路を開く URL。行き先だけを渡し、出発は利用者の現在地（座標を使わない。C-005 と同じ）。
- * 値は encodeURIComponent でエンコードする（app/lib/izakaya-links.ts と同じ形。あちらは店の詳細のボタンが使う）
+ * 作り方は店の詳細の「経路検索」と1つにまとめてある（app/lib/izakaya-links.ts の walkingDirectionsUrl。C-052）。
+ * あちらは E2E からも読み込むので、何も読み込まない izakaya-links.ts の側に本体を置く
  */
-export function planItemWalkingUrl(shop: { name: string; placeId: string }): string {
-  return `${MAPS_DIRECTIONS}&destination=${encodeURIComponent(shop.name)}&destination_place_id=${encodeURIComponent(shop.placeId)}&travelmode=walking`;
-}
+export const planItemWalkingUrl: (shop: { name: string; placeId: string }) => string = walkingDirectionsUrl;

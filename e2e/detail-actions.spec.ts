@@ -5,6 +5,7 @@
 //   ログインして、その人の旅程表に足す（クチコミは書かないので、どの店に足しても「一番上」「件数」は揺れない）。合成の旧ユーザーの旅程表は変えない
 // - Radix のシートは <main> の外に描かれる（portal）。シートの中は page.getByRole("dialog", …) から探す
 // - リンクを押す前に、画面が動き出す（<html data-hydrated>）のを待つ。新しいタブは開かずに、属性で確かめる
+// - 店名の右のお気に入り（差分台帳 A-010）: uniqueGoogleSub の新しい人で入れて外す（合成の旧ユーザーのお気に入りは変えない）
 import type { Locator, Page } from "@playwright/test";
 
 import { izakayaLinks } from "../app/lib/izakaya-links.ts";
@@ -238,6 +239,71 @@ test.describe("丸いボタンの列（US1）", () => {
       }
     });
   }
+});
+
+// ---- 店名の右のお気に入り（差分台帳 A-010） -------------------------------------------------------
+
+const FAVORITE: Record<Locale, string> = { ja: "お気に入り", en: "Favorite" };
+const favoriteOf = (page: Page, locale: Locale) => main(page).getByRole("button", { name: FAVORITE[locale], exact: true });
+
+test.describe("店名の右のお気に入り（A-010）", () => {
+  for (const locale of LOCALES) {
+    test(`${locale}: 押すと画面を移らずに入り（aria-pressed=true）、読み直しても入ったまま。もう一度押すと外れる`, async ({ page }, testInfo) => {
+      await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");
+      await openDetail(page, locale, REVIEW_SHOP_MIXED);
+      await waitForActionRoute(page, "routes/favorites");
+      await expect(favoriteOf(page, locale)).toHaveAttribute("aria-pressed", "false");
+      const url = page.url();
+      await favoriteOf(page, locale).click();
+      await expect(favoriteOf(page, locale)).toHaveAttribute("aria-pressed", "true");
+      expect(page.url()).toBe(url);
+      // サーバーに入っている（読み直しても入ったまま）
+      await page.reload();
+      await waitForHydration(page);
+      await expect(favoriteOf(page, locale)).toHaveAttribute("aria-pressed", "true");
+      await waitForActionRoute(page, "routes/favorite");
+      await favoriteOf(page, locale).click();
+      await expect(favoriteOf(page, locale)).toHaveAttribute("aria-pressed", "false");
+      await page.reload();
+      await waitForHydration(page);
+      await expect(favoriteOf(page, locale)).toHaveAttribute("aria-pressed", "false");
+    });
+  }
+
+  test("ja: 390px で、ハートは店名の右（同じ行の上端から）にあり、44px 以上で、店名と重ならない。丸いボタンの列は4つのまま", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");
+    await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+    const h1 = (await main(page).getByRole("heading", { level: 1 }).boundingBox())!;
+    const heart = (await favoriteOf(page, "ja").boundingBox())!;
+    expect(heart.x).toBeGreaterThanOrEqual(h1.x + h1.width);
+    expect(Math.abs(heart.y - h1.y)).toBeLessThan(12);
+    expect(heart.width).toBeGreaterThanOrEqual(44);
+    expect(heart.height).toBeGreaterThanOrEqual(44);
+    expect(heart.x + heart.width).toBeLessThanOrEqual(390);
+    await expect(controlsOf(page, "ja")).toHaveCount(4);
+    // 丸いボタンの列の中には無い
+    await expect(groupOf(page, "ja").getByRole("button", { name: FAVORITE.ja, exact: true })).toHaveCount(0);
+  });
+
+  test("ja: 320px でも、ハートは店名の右で画面からはみ出さず、店名と重ならない（店名は残りの幅で折り返す）", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成のお気に入りの利用者");
+    await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+    const h1 = (await main(page).getByRole("heading", { level: 1 }).boundingBox())!;
+    const heart = (await favoriteOf(page, "ja").boundingBox())!;
+    expect(heart.x).toBeGreaterThanOrEqual(h1.x + h1.width);
+    expect(heart.x + heart.width).toBeLessThanOrEqual(320);
+    expect(heart.width).toBeGreaterThanOrEqual(44);
+    expect(heart.height).toBeGreaterThanOrEqual(44);
+    // 横にはみ出さない（ページ全体が横に送れない）
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test("ja: ログインしていないときは、ハートが無い", async ({ page }) => {
+    await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+    await expect(favoriteOf(page, "ja")).toHaveCount(0);
+  });
 });
 
 // ---- US2: 旅程表追加のシート ---------------------------------------------------------------------

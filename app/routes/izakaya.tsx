@@ -29,12 +29,19 @@
 //   （旅程表に足す口〈/izakaya_plans〉は変えない）
 // - F23 の US3・US4（contracts/screens.md の 4・5、contracts/http.md の 3、tasks.md T026・T037・T038）: クチコミの節に一覧・「もっと見る」・ログインの案内・「書く」のシート。
 //   クチコミを書いた後は loader を読み直す（shouldRevalidate。root は読み直さない）
+// - 詳細の改善（2026-12-24 Nao 承認、spec なし。差分台帳 A-010・C-053）: loader は見ている人のお気に入りの番号（shop.favoriteId）も返し、ログイン中だけ
+//   店名（h1）の右に一覧と同じハート（FavoriteButton。44px の丸い副のボタン）を置く（丸いボタンの列は4つのまま。5つにすると狭い幅で名前が折れるため。2026-12-24 Nao）。
+//   動き出す前は押せない（disabledUntilHydrated。JavaScript が無いときの送信は一覧へ戻るため。「旅程表追加」と同じ扱い）。
+//   お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
+//   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
+import { ActionRoutePreload } from "~/components/action-route-preload";
 import { DetailActions } from "~/components/detail-actions";
+import { FavoriteButton } from "~/components/favorite-button";
 import { PlacePhoto } from "~/components/place-photo";
 import { ReviewSection } from "~/components/review-section";
 import { useLocale } from "~/i18n";
@@ -84,13 +91,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * 店の追加（POST /izakaya_plans）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。
+ * 店の追加（POST /izakaya_plans）とお気に入りの送信（A-010）の後は呼び直さない（詳細の中身は変わらない。F15 の FR-003）。
  * クチコミを書く・消す（F23。specs/023-izakaya-reviews の contracts/http.md の 3、research.md R-04）の後は既定のまま（成功の後は読み直して、
  * 節の一番上・件数・自分の印をサーバーの値でそろえる）。ただし送った結果が失敗の値（通信・サーバー・ログイン）なら呼び直さない（root と同じ）。
  * 消す口（DELETE）の 404（すでに無い）の値は、既定が偽（4xx）でも呼び直す（ほかのタブなどで消したクチコミを画面から外す。C2）。
  * 書く口（POST）の 404・409・422・429 は既定のまま（読み直すと、店を非表示にしたときに詳細そのものが 404 になり、シートの中の知らせが消えるため）。ほかは既定のまま
  */
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
+  // お気に入りの登録・解除（A-010）の後も呼び直さない（「お気に入り」の状態は応答で決まる。一覧と同じ）
+  if (formAction?.startsWith("/favorites")) return false;
   if (isAddItemSubmission(formMethod, formAction)) return false;
   if (isReviewSubmission(formMethod, formAction)) {
     if (isFailedActionResult(actionResult)) return false;
@@ -108,9 +117,20 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
       <div className="space-y-3">
-        <h1 lang={lang} className="text-[1.75rem] leading-tight break-words">
-          {shop.name}
-        </h1>
+        {/* 店名の右に、ログイン中だけハート（A-010。一覧のカードのハートと同じ部品・送り先・動き） */}
+        <div className="flex items-start gap-3">
+          <h1 lang={lang} className="min-w-0 flex-1 text-[1.75rem] leading-tight break-words">
+            {shop.name}
+          </h1>
+          {isLoggedIn && (
+            <div className="shrink-0">
+              <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} disabledUntilHydrated />
+              {/* 登録・解除の送り先の経路を先に読む（通信が切れた後の最初の押しでもエラーページにしない。一覧と同じ。F7 の R-03） */}
+              <ActionRoutePreload action={`/favorites?izakaya_id=${shop.id}&locale=${locale}`} method="post" routeId="routes/favorites" />
+              <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
+            </div>
+          )}
+        </div>
         {shop.tags.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {shop.tags.map((tag) => (
@@ -123,12 +143,11 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
       <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />
-      {/* --card の地の枠。部品の枠（PlacePhoto の中の div）の幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
-      <div className="rounded-[20px] border bg-card p-3">
-        <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
-          {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-          <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
-        </div>
+      {/* 部品の枠（PlacePhoto の中の div。角 16px の暗い面）をそのまま置く（外側の --card の地の枠はやめた。C-053）。
+          幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
+      <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
+        {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
+        <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
       </div>
       {shop.description !== null && (
         <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
