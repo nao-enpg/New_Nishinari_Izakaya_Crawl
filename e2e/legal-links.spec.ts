@@ -114,18 +114,18 @@ test.describe("マイページの一番下のリンク（/profile。ログイン
     test(`${locale}: 3つのリンクがお気に入りの節の下（本文の一番下）にあり、言語を保ち、ナビに隠れない。X の共有と © は無い`, async ({ page }, testInfo) => {
       await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await expectLegalLinksAtBottomOfMain(page, locale);
-      // 並びは、ログアウトのボタン → お気に入りの節 → 3つのリンク（Issue #69。それまでは、ログアウトのボタンが3つのリンクのすぐ前）
+      // 並びは、お気に入りの節 → ログアウトの行 → 3つのリンク（C-046。Issue #69〜2026-12-24 は、ログアウトのボタン → お気に入りの節 → 3つのリンク）
       const order = await page.getByRole("main").evaluate((main, label) => {
         const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
         const nav = [...main.querySelectorAll("nav")].find((el) => el.getAttribute("aria-label") === label)!;
         const favorites = main.querySelector("section[aria-labelledby]");
         const logoutButton = main.querySelector('form[action^="/logout"] button');
         return {
-          logoutBeforeFavorites: logoutButton !== null && favorites !== null && follows(logoutButton, favorites),
-          favoritesBeforeLinks: favorites !== null && follows(favorites, nav),
+          favoritesBeforeLogout: logoutButton !== null && favorites !== null && follows(favorites, logoutButton),
+          logoutBeforeLinks: logoutButton !== null && follows(logoutButton, nav),
         };
       }, LEGAL_LINK_TEXTS[locale].label);
-      expect(order).toEqual({ logoutBeforeFavorites: true, favoritesBeforeLinks: true });
+      expect(order).toEqual({ favoritesBeforeLogout: true, logoutBeforeLinks: true });
       await expectNotHiddenByNav(page, locale);
       await expectNoShareOrCopyright(page);
     });

@@ -525,7 +525,8 @@ test.describe("未ログインの誘導", () => {
       await page.getByRole("main").getByRole("button", { name: TEXTS.en.login }).click();
       await expect(page).toHaveURL((url) => url.pathname + url.search === `${path}?locale=en`);
       await expect(navMypageLink(page, "en")).toBeVisible();
-      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(TEXTS.en.mypage);
+      // マイページの見出しは「My Page」（C-046）、名前の編集の画面は今のまま「Profile」
+      await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(path === "/profile" ? TEXTS.en.mypage : TEXTS.en.profile);
     });
   }
 
