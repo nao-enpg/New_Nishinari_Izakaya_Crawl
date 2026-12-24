@@ -358,4 +358,13 @@ export const en = {
     android_step3: "Tap “Add” or “Install” to confirm.",
     close: "Close",
   },
+  // 店までの歩く距離と、地図のピンの札（改善1・2・8 の(1)。差分台帳 A-009・C-046）
+  distance: {
+    walk_m: "About {m} m · {min} min walk",
+    walk_km: "About {km} km · {min} min walk",
+    map_here: "You are here",
+    map_details: "Details",
+    map_route: "Walking route",
+    map_close: "Close",
+  },
 } satisfies Messages;

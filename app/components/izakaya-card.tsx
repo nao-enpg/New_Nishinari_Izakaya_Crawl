@@ -17,6 +17,8 @@
 //   覆いは色を付けず帰属は見えたまま。部品の中の撮影者と「Google マップ」はカードの上では押せない）
 // - F22（specs/022-header-buttons の FR-006、research.md R-04。差分台帳 C-042）: 「詳細」のボタンを外した（カードを押せば詳細へ移る。移動の元は見出しの店名のリンクのまま）。
 //   タグと差し込み口（ハート。塗りの丸いボタン）を同じ行に並べ、ハートは右端（狭いときは折り返す）
+// - 改善1・2（差分台帳 A-009。2026-12-24 Nao）: 近い10件のときだけ、任意の rank（近い順の番号。地図のピンの番号と同じ。読み上げない）を店名の前に丸い札で、
+//   任意の distance（「約250m・徒歩4分」）を店名の下に出す。どちらも渡さなければ今のまま
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
@@ -40,9 +42,13 @@ export type IzakayaCardProps = {
   action?: ReactNode | ((headingId: string) => ReactNode);
   /** `<article>` の id（一覧とマイページのお気に入りのカード。`izakaya-<番号>`）。付けたときは scroll-margin-top も付ける */
   anchorId?: string;
+  /** 近い順の番号（近い10件のときだけ。1〜10。地図のピンの番号と同じ） */
+  rank?: number;
+  /** 店までの歩く距離の文字（近い10件のときだけ） */
+  distance?: string | null;
 };
 
-export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }: IzakayaCardProps) {
+export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, rank, distance = null }: IzakayaCardProps) {
   const headingId = useId();
   const locale = useLocale();
   const { linkRef, cardProps } = useCardLink();
@@ -60,11 +66,28 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId }:
         anchorId !== undefined && "scroll-mt-24",
       )}
     >
-      <h2 id={headingId} className="text-lg leading-snug break-words">
-        <LocaleLink ref={linkRef} to={detailPath} lang={lang} className="rounded-sm underline-offset-4 hover:underline">
-          {name}
-        </LocaleLink>
-      </h2>
+      <div className="flex flex-col gap-1">
+        <h2 id={headingId} className="flex items-start gap-2 text-lg leading-snug break-words">
+          {rank !== undefined && (
+            // 番号は目で地図のピンと合わせるためのもの。並びはカードの順で伝わるので読み上げない
+            <span
+              aria-hidden="true"
+              data-testid="izakaya-rank"
+              className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
+            >
+              {rank}
+            </span>
+          )}
+          <LocaleLink ref={linkRef} to={detailPath} lang={lang} className="min-w-0 rounded-sm underline-offset-4 hover:underline">
+            {name}
+          </LocaleLink>
+        </h2>
+        {distance !== null && (
+          <p data-testid="izakaya-distance" className="text-sm text-primary">
+            {distance}
+          </p>
+        )}
+      </div>
       <CardPhoto>
         <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
       </CardPhoto>

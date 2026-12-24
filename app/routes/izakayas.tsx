@@ -19,6 +19,9 @@
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
 //   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
+//   改善1・2・8 の(1)（差分台帳 A-009・C-046。2026-12-24 Nao）: 取り方は requestCurrentPosition（app/lib/current-position.ts）にした。取れた現在地は
+//   タブのメモリの置き場にも入る（おぢのシートの距離に使う。保存・送信はしない）。近い10件のカードに近い順の番号と歩く距離を出し、地図には
+//   現在地（近い10件のときだけ）・番号（ranks）・札の経路に使う place_id を渡す。位置情報を断られたときは今までどおり帯の警告だけで、距離は出さない
 // - 段階表示（F8。specs/008-izakaya-list-more の research.md S-01・R-02・R-03・R-05、contracts/screens.md、data-model.md の 3）:
 //   近い10件でないとき、カードは条件に合う店（loader の shops。全店）の表示順の先頭から、URL の shown（parseShown。loader では読まない）までに切る。
 //   カードの並びの直後に件数の文とボタン（IzakayaListMore。listMoreState に従う）。近い10件のときは出さない。
@@ -47,7 +50,7 @@ import { IzakayaListMore, useListMoreClick } from "~/components/izakaya-list-mor
 import { IzakayaListToolbar } from "~/components/izakaya-list-toolbar";
 import { IzakayaMap } from "~/components/izakaya-map";
 import { useHydrated } from "~/components/locale-link";
-import { useLocale } from "~/i18n";
+import { useLocale, useT } from "~/i18n";
 import { recallOrLoad, useRememberForBack } from "~/lib/back-cache";
 import { useActionNotice } from "~/lib/auth/client-flash";
 import { userContext } from "~/lib/auth/user-context";
@@ -62,9 +65,11 @@ import {
   searchToWriteSeed,
   withoutShown,
 } from "~/lib/izakaya-search";
+import { requestCurrentPosition } from "~/lib/current-position";
 import { resolveListSeed } from "~/lib/list-seed.server";
 import { selectNearest, toMapMarkers, type LatLng } from "~/lib/nearby";
 import { isAddItemSubmission } from "~/lib/plans/rules";
+import { distanceTextsOf, walkingDistanceLabel } from "~/lib/walking-distance";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams;
@@ -107,6 +112,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // 描いた後に、この履歴の位置の値として持つ（F19。R-02）
   useRememberForBack("izakayas", loaderData);
   const locale = useLocale();
+  const t = useT();
   const { shops, tags, query, maps, isLoggedIn, seed } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const hydrated = useHydrated();
@@ -182,28 +188,41 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     const startPath = conditionKey;
     const pathname = location.pathname;
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocating(false);
-        if (!latest.current.mounted || latest.current.path !== startPath) return;
-        positionRef.current = { lat: position.coords.latitude, lng: position.coords.longitude };
-        // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）
-        void navigate({ pathname, search: latest.current.search }, { state: { nearby: true }, defaultShouldRevalidate: false });
-      },
-      () => {
-        setLocating(false);
-        if (latest.current.mounted) show({ type: "alert", key: "geolocation_failed" });
-      },
-      GEOLOCATION_OPTIONS,
-    );
+    // 取り方は使い回せる requestCurrentPosition（app/lib/current-position.ts。取れた現在地はタブのメモリの置き場にも入る）
+    void requestCurrentPosition(GEOLOCATION_OPTIONS).then((result) => {
+      setLocating(false);
+      if (!result.ok) {
+        if (latest.current.mounted) show({ type: "alert", key: result.reason === "unsupported" ? "geolocation_unsupported" : "geolocation_failed" });
+        return;
+      }
+      if (!latest.current.mounted || latest.current.path !== startPath) return;
+      positionRef.current = result.position;
+      // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）
+      void navigate({ pathname, search: latest.current.search }, { state: { nearby: true }, defaultShouldRevalidate: false });
+    });
   }
-
 
   // 地図のピン。配列が替わるとピンを立て直すので、結果が変わったときだけ作り直す。
   // 近い10件でないときは、出す件数によらず全店（shops だけに頼る。押しても同じ配列）。近い10件のときは、その10件
   const allMarkers = useMemo(() => toMapMarkers(shops), [shops]);
   const nearbyMarkers = useMemo(() => (nearbyShops === null ? null : toMapMarkers(nearbyShops)), [nearbyShops]);
   const markers = nearbyMarkers ?? allMarkers;
+
+  // 近い10件のときの番号と距離（改善1・2。差分台帳 A-009）。番号は近い順（地図のピンの番号と同じ）、距離は選んだときの現在地から。
+  // 現在地は positionRef（近い10件を選んだ座標）だけを使い、ほかに残さない
+  const nearbyPosition = nearbyShops === null ? null : positionRef.current;
+  const nearbyRanks = useMemo(() => (nearbyShops === null ? null : new Map(nearbyShops.map((shop, index) => [shop.id, index + 1]))), [nearbyShops]);
+  const distanceTexts = distanceTextsOf(t);
+  const nearbyDistances = useMemo(
+    () =>
+      nearbyShops === null || nearbyPosition === null
+        ? null
+        : new Map(nearbyShops.map((shop) => [shop.id, walkingDistanceLabel(nearbyPosition, shop.location, distanceTexts)])),
+    // distanceTexts は言語で決まる（辞書の文字）。言語が替わると作り直す
+    [nearbyShops, nearbyPosition, distanceTexts.walk_m, distanceTexts.walk_km],
+  );
+  // ピンの札の経路の URL に使う place_id（店の番号 → place_id）
+  const placeIds = useMemo(() => new Map(shops.map((shop) => [shop.id, shop.placeId])), [shops]);
 
   // 「次の10件を表示」（F8。research.md R-03）。押したときの扱いは、マイページと共有する useListMoreClick（中身は前にここにあったもの）。
   // 種の書き込みの前に押しても種が落ちないよう、種を付けたクエリから作る（R-03）
@@ -244,7 +263,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
         }}
       />
 
-      <IzakayaMap open={mapOpen} maps={maps} markers={markers} />
+      <IzakayaMap open={mapOpen} maps={maps} markers={markers} userPosition={nearbyPosition} ranks={nearbyRanks} placeIds={placeIds} />
 
       {visibleShops.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -258,6 +277,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               placeId={shop.placeId}
               tags={shop.tagIds.flatMap((id) => tagsById.get(id) ?? [])}
               maps={maps}
+              rank={nearbyRanks?.get(shop.id)}
+              distance={nearbyDistances?.get(shop.id) ?? null}
               action={
                 isLoggedIn ? (
                   // カードの「詳細」と同じ行に並ぶ（F18。izakaya-card.tsx が行の入れ物を持つ）

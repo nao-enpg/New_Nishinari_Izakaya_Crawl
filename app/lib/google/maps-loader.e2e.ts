@@ -9,6 +9,9 @@
 // - 目印の値は、実行時に使う（window.__e2eGoogle.marker に入れる。使わない値は、ビルドで縮めるときに消えうるため）。
 //   scripts/check-build-artifacts.ts の同じ値と、文字のまま合わせる（共有のモジュールにしない。scripts/test/check-build-artifacts.test.ts が一致を確かめる）。
 // - 写真の要素の place_id は、本物と同じく、子の gmp-place-details-place-request の place 属性から読む。
+// - 改善2（差分台帳 C-046）: 偽の Map は fitBounds・setCenter・setZoom を views に記録する。ピンに渡された content（番号の丸・現在地の点）は
+//   ボタンの後ろに置き、番号の丸（data-rank）は markerRanks に記録する。押せない（gmpClickable: false）ピン（現在地の点）は markers ではなく
+//   staticMarkers に記録する（今までの markers の比べ方を変えないため）
 import type { loadGoogleLibraries as RealLoadGoogleLibraries, MapsLoaderOptions } from "./maps-loader";
 import type {
   AdvancedMarkerElement,
@@ -17,6 +20,7 @@ import type {
   GoogleLibraryName,
   GoogleMap,
   GoogleMapsNamespace,
+  LatLngBoundsLiteral,
   LatLngLiteral,
   MapOptions,
 } from "~/lib/google/maps-types";
@@ -39,6 +43,12 @@ interface E2eGoogleRecord {
   /** colorScheme は F9 から（地図を作るときに渡された値。渡されなければ持たない。specs/009-design-refresh の research.md S-03） */
   mapOptions: { center: LatLngLiteral; zoom: number; mapId: string | null; colorScheme?: string }[];
   markers: { title: string; lat: number; lng: number }[];
+  /** 押せないピン（現在地の点。改善2）。今立っているもの */
+  staticMarkers: { title: string; lat: number; lng: number }[];
+  /** 番号の丸のピンの店名と番号（改善2）。今立っているもの */
+  markerRanks: { title: string; rank: number }[];
+  /** 地図の表示の変え方（改善2）。呼んだ順 */
+  views: ({ kind: "fit"; bounds: LatLngBoundsLiteral; padding: number | null } | { kind: "center"; center: LatLngLiteral } | { kind: "zoom"; zoom: number })[];
   /** 作った UI Kit の部品すべて（Compact と詳しい版。課金の件数）の place_id。作った順 */
   placeElements: string[];
   /** 作った UI Kit の部品の種類と place_id。作った順（F6） */
@@ -48,7 +58,20 @@ interface E2eGoogleRecord {
 }
 
 function createRecord(): E2eGoogleRecord {
-  return { marker: FAKE_GOOGLE_MAPS_MARKER, loads: 0, libraries: [], maps: 0, mapOptions: [], markers: [], placeElements: [], placeElementKinds: [], loadLocales: [] };
+  return {
+    marker: FAKE_GOOGLE_MAPS_MARKER,
+    loads: 0,
+    libraries: [],
+    maps: 0,
+    mapOptions: [],
+    markers: [],
+    staticMarkers: [],
+    markerRanks: [],
+    views: [],
+    placeElements: [],
+    placeElementKinds: [],
+    loadLocales: [],
+  };
 }
 
 // ページごとに作り直す（ページを読み直せば 0 から数える）。サーバーの描画では window が無いので作らない
@@ -75,12 +98,18 @@ interface FakeMarkerLike {
   title: string;
   position: LatLngLiteral | null;
   map: GoogleMap | null;
+  /** 押せるか（gmpClickable: false で作ったものだけ false） */
+  clickable: boolean;
+  /** 番号の丸の番号（content の data-rank。無ければ null） */
+  rank: number | null;
 }
 
 function syncMarkerRecord(): void {
-  record.markers = [...liveMarkers]
-    .filter((marker) => marker.map !== null && marker.position !== null)
-    .map((marker) => ({ title: marker.title, lat: marker.position!.lat, lng: marker.position!.lng }));
+  const live = [...liveMarkers].filter((marker) => marker.map !== null && marker.position !== null);
+  const toRecord = (marker: FakeMarkerLike) => ({ title: marker.title, lat: marker.position!.lat, lng: marker.position!.lng });
+  record.markers = live.filter((marker) => marker.clickable).map(toRecord);
+  record.staticMarkers = live.filter((marker) => !marker.clickable).map(toRecord);
+  record.markerRanks = live.filter((marker) => marker.rank !== null).map((marker) => ({ title: marker.title, rank: marker.rank! }));
 }
 
 /** 偽の Map が持つ、ピンを入れる箱 */
@@ -105,6 +134,18 @@ function createFakeMapClass() {
       element.appendChild(box);
       mapBoxes.set(this, box);
     }
+
+    fitBounds(bounds: LatLngBoundsLiteral, padding?: number): void {
+      record.views.push({ kind: "fit", bounds, padding: padding ?? null });
+    }
+
+    setCenter(center: LatLngLiteral): void {
+      record.views.push({ kind: "center", center });
+    }
+
+    setZoom(zoom: number): void {
+      record.views.push({ kind: "zoom", zoom });
+    }
   };
 }
 
@@ -114,6 +155,8 @@ function createFakeMarkerClass() {
     #position: LatLngLiteral | null = null;
     #title = "";
     #button: HTMLButtonElement;
+    clickable = true;
+    rank: number | null = null;
 
     constructor(options?: AdvancedMarkerElementOptions) {
       super();
@@ -129,6 +172,18 @@ function createFakeMarkerClass() {
       if (options?.position !== undefined) this.#position = options.position;
       // 渡された gmpClickable を、E2E が確かめられるように属性に出す
       if (options?.gmpClickable !== undefined) this.dataset.gmpClickable = String(options.gmpClickable);
+      if (options?.gmpClickable === false) {
+        this.clickable = false;
+        this.#button.disabled = true;
+        // 押せるピンを数える E2E（e2e-marker）に入らないよう、印を分ける
+        this.#button.dataset.testid = "e2e-static-marker";
+      }
+      // 見た目の要素（番号の丸・現在地の点）は、ボタンの後ろに置く（ボタンの名前は title のまま）
+      if (options?.content) {
+        this.appendChild(options.content);
+        const rank = options.content.dataset.rank;
+        if (rank !== undefined) this.rank = Number(rank);
+      }
       if (options?.map !== undefined) this.map = options.map;
     }
 
