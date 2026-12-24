@@ -41,6 +41,8 @@ jobs:
       # 手元の D1 にマイグレーションと合成データを入れる（撮影のログインが合成のユーザー1を使うため）
       - run: pnpm db:reset
       - run: pnpm screenshots --grep "$GREP"
+      # 一時（poc）: 画像をログに base64 で出す（artifact を取れない環境から読むため）
+      - run: for f in screenshots-out/*.jpg; do echo "BEGIN-IMG $(basename $f)"; base64 -w 76 "$f"; echo "END-IMG"; done
       - if: always()
         uses: actions/upload-artifact@v7
         with:
