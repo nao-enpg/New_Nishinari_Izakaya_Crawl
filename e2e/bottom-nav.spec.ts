@@ -1,7 +1,8 @@
 // 画面の下のナビ（スマホ）とヘッダーのナビ（パソコン）（specs/009-design-refresh の FR-006〜FR-009、SC-003、contracts/screens.md の 1・2、
 // research.md R-03、data-model.md の 2・3、tasks.md T012）。
 // - スマホの幅（390×844）: 下に貼り付く4項目（ホーム・さがす・旅程表・ログイン／マイページ）。トップ・一覧・旅程表の一覧・マイページから、ほかの3つへ1回の押下で行ける。
-//   今いる項目に aria-current="page"（アイコンと文字）。ほかはアイコンと見えない文字で、名前は読み上げで伝わる（getByRole("link", { name })）。押せる大きさ 48×44px 以上
+//   4項目ともアイコンと見える文字（C-046。2026-12-24 から。F9 では今いる項目だけ文字だった）。今いる項目に aria-current="page"。押せる大きさ 48×44px 以上。
+//   いちばん狭い幅（320px）でも、4つの文字はどれも1行
 // - ?locale=en で開くとナビのリンクが locale=en を保つ。JavaScript を止めても、ふつうのリンクで動く（FR-007、D-008）
 // - 未ログインの4つ目は「ログイン」（nav.login）で `/login?locale=<言語>&return_to=<今の道とクエリ。言語の指定を含む>`（URL を分けて比べる）。
 //   英語の一覧 /izakayas?locale=en&shown=20 から押してログインすると、同じ URL に戻る。ログイン中は「マイページ」
@@ -206,7 +207,7 @@ test.describe("スマホの幅（390×844）", () => {
     }
   });
 
-  test("今いる項目はアイコンと文字、ほかはアイコンと見えない文字（名前は読み上げで伝わる）。押せる大きさは 48×44px 以上", async ({ page }) => {
+  test("4項目ともアイコンと見える文字（C-046）。今いる項目だけ aria-current。押せる大きさは 48×44px 以上", async ({ page }) => {
     await open(page, "/izakayas", { locale: "ja" });
     await waitForHydration(page);
     const items = [
@@ -219,7 +220,9 @@ test.describe("スマホの幅（390×844）", () => {
       const link = navLink(page, "ja", item.key);
       await expect(link).toBeVisible();
       await expect(link).toHaveAccessibleName(NAV_TEXTS.ja[item.key]);
-      expect(await hasVisibleText(link, NAV_TEXTS.ja[item.key]), `${item.key} の文字が見える`).toBe(item.current);
+      expect(await hasVisibleText(link, NAV_TEXTS.ja[item.key]), `${item.key} の文字が見える`).toBe(true);
+      if (item.current) await expect(link).toHaveAttribute("aria-current", "page");
+      else await expect(link).not.toHaveAttribute("aria-current", /.*/);
       const box = (await link.boundingBox())!;
       expect(box.width, `${item.key} の幅`).toBeGreaterThanOrEqual(48);
       expect(box.height, `${item.key} の高さ`).toBeGreaterThanOrEqual(44);
@@ -547,6 +550,23 @@ test.describe("パソコンの幅の下限（1024×768）はヘッダーのナ�
       expect(await textLines(page.getByRole("banner").getByRole("link", { name: TEXTS[locale].siteName, exact: true }))).toBe(1);
       for (const key of ["home", "search", "plans", "login"] as const) {
         expect(await textLines(navLink(page, locale, key)), `${key} の文字が1行`).toBe(1);
+      }
+    });
+  }
+});
+
+// 下のナビの文字は、いちばん狭いスマホの幅（iPhone SE の 320px）でも4つとも見えて、どれも1行（C-046。2026-12-24 Nao が改善点の16を採用）
+test.describe("下のナビの文字（幅 320×568）", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`${locale}: 4項目とも文字が見えて、どれも1行`, async ({ page }) => {
+      await open(page, "/izakayas", { locale });
+      await waitForHydration(page);
+      for (const key of ["home", "search", "plans", "login"] as const) {
+        const link = navLink(page, locale, key);
+        expect(await hasVisibleText(link, NAV_TEXTS[locale][key]), `${key} の文字が見える`).toBe(true);
+        expect(await textLines(link), `${key} の文字が1行`).toBe(1);
       }
     });
   }
