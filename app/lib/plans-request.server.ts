@@ -9,6 +9,8 @@ import { readLimitedBody } from "./read-limited-body";
 export const PLAN_FORM_MAX_BYTES = 131_072;
 /** 店の追加のフォームの本文の上限（バイト） */
 export const ADD_ITEM_FORM_MAX_BYTES = 1_024;
+/** お気に入りから追加のフォームの本文の上限（バイト）。9 桁の番号を上限の 100 件（MAX_ADD_FAVORITES）送っても入る大きさ */
+export const ADD_FAVORITES_FORM_MAX_BYTES = 4_096;
 /** 並べ替えの JSON の本文の上限（バイト）。番号が 9 桁でも 6,000 件を超える並びが入る大きさ（R-05） */
 export const REORDER_BODY_MAX_BYTES = 65_536;
 
@@ -74,6 +76,18 @@ export async function readAddItemRequest(request: Request): Promise<{ body: AddI
   const form = await readForm(request, ADD_ITEM_FORM_MAX_BYTES);
   return {
     body: { planId: text(form, "izakaya_plan[plan_id]"), izakayaId: text(form, "izakaya_plan[izakaya_id]") },
+    inline: text(form, "inline") === "1",
+  };
+}
+
+/**
+ * お気に入りから追加の本文を1回で読む（改善点の洗い出しの 10）。izakaya_ids のすべての値（送った順）と、画面を移らない送信の印 inline（`inline=1` のときだけ真）。
+ * ほかの欄は読まない。上限を超える・フォームでない本文は、店が1つも無いのと同じ扱い
+ */
+export async function readAddFavoritesRequest(request: Request): Promise<{ izakayaIds: string[]; inline: boolean }> {
+  const form = await readForm(request, ADD_FAVORITES_FORM_MAX_BYTES);
+  return {
+    izakayaIds: form?.getAll("izakaya_ids").filter((value): value is string => typeof value === "string") ?? [],
     inline: text(form, "inline") === "1",
   };
 }

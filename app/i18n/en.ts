@@ -166,6 +166,14 @@ export const en = {
     },
     show: {
       add_izakaya: "Add Izakaya",
+      // お気に入りから追加のボタンとシート（持ち主だけ。改善点の洗い出しの 10。差分台帳 A-011）。ボタンは「居酒屋を追加」と横に並べるので短い語（390px の幅で2つが1行に入る）。`{n}` は fillMessage で埋める
+      add_from_favorites: "From Favorites",
+      favorites_sheet_title: "Add from Favorites",
+      favorites_sheet_close: "Close",
+      favorites_empty: "You have no favorites yet. Tap the heart on an izakaya, and you can add it here.",
+      favorites_empty_link: "Go to Izakaya List",
+      favorites_submit: "Add {n}",
+      favorites_in_plan: "Already added",
       public_true: "Public",
       public_true_note: "Others can see it in the itinerary list",
       public_false: "Private",
@@ -239,6 +247,8 @@ export const en = {
       plans_public_false: "This plan is private",
       plans_reorder_danger: "Could not save the order. The previous order has been restored.",
       izakaya_plans_create_success: "Added to the itinerary.",
+      // お気に入りから旅程表に追加した（改善点の洗い出しの 10。差分台帳 A-011）
+      plans_add_favorites_success: "Added your favorites to the itinerary.",
       izakaya_plans_create_failure: "Failed to add.",
       // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
       izakaya_plans_plan_required: "Choose an itinerary to add to.",

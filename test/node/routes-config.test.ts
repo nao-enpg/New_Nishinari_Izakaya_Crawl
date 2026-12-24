@@ -251,3 +251,22 @@ describe("経路の一覧の plans/:id/edit（F5。specs/005-plans の contracts
     expect(matchRoutes(routes, "/plans/1")?.at(-1)?.route.id).toBe("routes/plan.tsx");
   });
 });
+
+describe("経路の一覧の plans/:id/favorites（お気に入りから追加。改善点の洗い出しの 10。差分台帳 A-011）", () => {
+  it.each(["e2e", "staging", "production", "local"])("CLOUDFLARE_ENV が %j のとき、plans/:id/favorites は routes/plan-favorites.tsx で caseSensitive", async (value) => {
+    const entry = (await loadRoutes(value)).find((r) => r.path === "plans/:id/favorites");
+    expect(entry).toBeDefined();
+    expect(entry?.file).toBe("routes/plan-favorites.tsx");
+    expect(entry?.caseSensitive).toBe(true);
+  });
+
+  it("404 の受け皿（*）より前にあり、/plans/1/favorites は plans/:id/favorites に当たる（/plans/1 は詳細のまま）", async () => {
+    const { matchRoutes } = await import("react-router");
+    const entries = await loadRoutes("production");
+    const paths = entries.map((r) => r.path);
+    expect(paths.indexOf("plans/:id/favorites")).toBeLessThan(paths.indexOf("*"));
+    const routes = entries.map((r) => ({ path: r.path, id: r.file, caseSensitive: r.caseSensitive }));
+    expect(matchRoutes(routes, "/plans/1/favorites")?.at(-1)?.route.id).toBe("routes/plan-favorites.tsx");
+    expect(matchRoutes(routes, "/plans/1")?.at(-1)?.route.id).toBe("routes/plan.tsx");
+  });
+});
