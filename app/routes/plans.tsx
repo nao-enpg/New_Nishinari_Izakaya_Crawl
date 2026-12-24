@@ -9,7 +9,7 @@
 // - 画面: 上に「旅程表を作成」（ログイン中。作成の画面へのリンク）か「旅程表を作成(Googleログイン)」（未ログイン。F9 から /login へのふつうのリンクで、/login でログインした後に作成の画面へ移る。S-04、
 //   specs/009-design-refresh の FR-020・tasks.md T031）。
 //   続けてカードの並び（1〜3列。0 件なら何も出さない）。旅程表一覧には見出し（h1）を足さない（現行に無い。R-16）
-// - 改善点の洗い出しの 9（2026-12-24 Nao「対応する」。差分台帳 C-046）: カードの並びを「自分の旅程表」（ログイン中の自分のもの。非公開を含む）と
+// - 改善点の洗い出しの 9（2026-12-24 Nao「対応する」。差分台帳 C-048）: カードの並びを「自分の旅程表」（ログイン中の自分のもの。非公開を含む）と
 //   「みんなの旅程表」（ほかの人の公開中のもの）の2つの節に分け、それぞれ見出し（h2）を付ける（カードの見出しは h3）。並びはどちらも作った日時の新しい順のまま。
 //   カードのない節は出さない（未ログインは「みんなの旅程表」だけ）。カードに店の数（itemCount）を出す
 import { env } from "cloudflare:workers";
@@ -109,7 +109,7 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
     );
   }
 
-  // 自分の旅程表と、ほかの人の公開中の旅程表に分ける（C-046。並びは loader の順のまま）
+  // 自分の旅程表と、ほかの人の公開中の旅程表に分ける（C-048。並びは loader の順のまま）
   const ownPlans = plans.filter((plan) => plan.mine);
   const otherPlans = plans.filter((plan) => !plan.mine);
   // 自分の旅程表があれば、削除の経路（clientAction がある）を先に読む（最初の送信で通信が切れても帯で知らせるため。F7 の tasks.md T039）
@@ -131,7 +131,7 @@ export default function Plans({ loaderData, actionData }: Route.ComponentProps) 
   );
 }
 
-/** 旅程表一覧の1つの節（見出しの h2 とカードの並び。C-046）。持ち主の操作（「…」）は自分の旅程表のカードだけ */
+/** 旅程表一覧の1つの節（見出しの h2 とカードの並び。C-048）。持ち主の操作（「…」）は自分の旅程表のカードだけ */
 function PlanSection({
   id,
   heading,

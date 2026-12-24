@@ -5,15 +5,15 @@
 //   持ち主かは、旅程表の user_id とログイン中のユーザー（root の middleware の userContext）で決める（要求の値から読まない）。
 //   ブラウザに渡す値は plan（id・name・description・isPublic・mine）・items（id・izakayaId・name・listed・placeId）だけ。持ち主の番号（user_id）は渡さない。
 //   F17（specs/017-plan-card-plain の FR-002、research.md の S-02・R-03。差分台帳 C-035）: 店のカードに写真を出さないので、Maps の設定（ブラウザ用キー）を返さない。
-//   店の place_id は、F17 では渡さなかったが、「ここへ行く」（改善点の洗い出しの 5 の (1)。差分台帳 C-048）の経路の URL に使うので、載せている店の分だけ渡す
+//   店の place_id は、F17 では渡さなかったが、「ここへ行く」（改善点の洗い出しの 5 の (1)。差分台帳 C-050）の経路の URL に使うので、載せている店の分だけ渡す
 //   （getPlanDetail が載せていない店を null にしている）
 // - 画面: 見出し（h1）は旅程表名（名前が無ければ「名前なし」の斜体）。説明（あれば。文字のまま。white-space: pre-line で改行を保つ。dangerouslySetInnerHTML を使わない）。
 //   持ち主には公開の状態（US5）・「居酒屋を追加」（US2。居酒屋一覧へのリンク）・並べ替えの説明（US3。plans.show.description）。店のカードの並び（PlanItemList。
 //   持ち主は並べ替え・外す、ほかの人は読むだけ）。<head> は F1 のまま（旅程表名と説明は入れない。R-16）
-// - UI 改善案の5（2026-12-24 Nao 採用。差分台帳 C-049）: 公開の状態は「他の人に公開する: 公開」をやめ、目のアイコンと「公開中」＋「旅程表の一覧で、ほかの人も見られます」
+// - UI 改善案の5（2026-12-24 Nao 採用。差分台帳 C-051）: 公開の状態は「他の人に公開する: 公開」をやめ、目のアイコンと「公開中」＋「旅程表の一覧で、ほかの人も見られます」
 //   （非公開は「非公開」＋「自分だけが見られます」）の2行。「居酒屋を追加」は主なボタン（シアン。スマホでは幅いっぱい）にして状態の行から分け、
 //   並べ替えの説明はつかむアイコンを付けてカードのすぐ上に置く
-// - 共有（改善点の洗い出しの 7 の (1)。2026-12-24 Nao「1だけ対応」。差分台帳 C-047）: 「Xに投稿」を PlanShareButton（共有のシート、無ければリンクのコピー）に替え、
+// - 共有（改善点の洗い出しの 7 の (1)。2026-12-24 Nao「1だけ対応」。差分台帳 C-049）: 「Xに投稿」を PlanShareButton（共有のシート、無ければリンクのコピー）に替え、
 //   公開中の旅程表なら持ち主にも見ている人にも出す（持ち主は状態の行の右、ほかの人は説明の下）。値は buildPlanShare。オリジンは root の loader の値
 // - action（R15・R16。US4）: 方法の確かめ（PATCH・PUT・POST は更新、DELETE は削除、ほかは 404。ログインの確かめより先）→ requireUser（未ログインは何も変えずに /login へ。
 //   更新の戻り先は編集の画面、削除の戻り先は一覧）→ `:id`（`^[1-9][0-9]{0,8}$` だけ。ほかは 404）→
@@ -72,7 +72,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { plan } = detail;
   return {
     plan: { id: plan.id, name: plan.name, description: plan.description, isPublic: plan.isPublic, mine },
-    // place_id は「ここへ行く」の経路の URL にだけ使う（載せている店だけ。載せていない店は getPlanDetail が null にする。写真の部品は作らない。C-048）
+    // place_id は「ここへ行く」の経路の URL にだけ使う（載せている店だけ。載せていない店は getPlanDetail が null にする。写真の部品は作らない。C-050）
     items: detail.items.map(({ id, izakayaId, name, listed, placeId }) => ({ id, izakayaId, name, listed, placeId })),
   };
 }
@@ -210,10 +210,10 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           {plan.description}
         </p>
       )}
-      {/* 持ち主の欄（UI 改善案の5。C-049）。公開の状態の2行と、公開中なら共有のボタン（右）→ 主なボタンの「居酒屋を追加」→ 並べ替えの説明（カードのすぐ上） */}
+      {/* 持ち主の欄（UI 改善案の5。C-051）。公開の状態の2行と、公開中なら共有のボタン（右）→ 主なボタンの「居酒屋を追加」→ 並べ替えの説明（カードのすぐ上） */}
       {plan.mine && (
         <>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p data-testid="plan-public" className="flex items-start gap-2 text-sm leading-normal">
               {plan.isPublic ? (
                 <Eye aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -241,7 +241,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
           )}
         </>
       )}
-      {/* 持ち主でない人には、公開中の旅程表の共有のボタンだけ（C-047） */}
+      {/* 持ち主でない人には、公開中の旅程表の共有のボタンだけ（C-049） */}
       {!plan.mine && share !== null && (
         <div>
           <PlanShareButton share={share} />

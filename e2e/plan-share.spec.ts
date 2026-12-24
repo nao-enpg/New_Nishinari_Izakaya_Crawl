@@ -1,7 +1,7 @@
 // 旅程表の公開と共有（specs/005-plans の spec.md の US5・FR-008〜FR-010・FR-021、quickstart.md の 3、
 // contracts/screens.md の「詳細」の 2、research.md R-10・R-16、tasks.md T048）。
-// 改善点の洗い出しの 7 の (1)（差分台帳 C-047）で「Xに投稿」を共有のボタン（共有のシート、無ければリンクのコピー）に替え、公開中なら見ている人にも出す。
-// UI 改善案の5（C-049）で、公開の状態は「公開中」「非公開」と、それで何が起きるかの1行にした。改善点の 5 の (1)（C-048）の「ここへ行く」もここで見る
+// 改善点の洗い出しの 7 の (1)（差分台帳 C-049）で「Xに投稿」を共有のボタン（共有のシート、無ければリンクのコピー）に替え、公開中なら見ている人にも出す。
+// UI 改善案の5（C-051）で、公開の状態は「公開中」「非公開」と、それで何が起きるかの1行にした。改善点の 5 の (1)（C-050）の「ここへ行く」もここで見る
 // - 合成データ（pnpm db:reset の後）と、偽の Google（app/lib/google/maps-loader.e2e.ts）だけを使う。旅程表を作る・変えるテストは、
 //   uniqueGoogleSub の新しい人でログインしてから行う（合成のユーザー1の旅程表は変えない）
 // - 共有のシートとクリップボードは、addInitScript で navigator.share・navigator.clipboard.writeText を置き換えて、渡した値を確かめる（外部への通信は e2e/fixtures.ts が止める）
@@ -26,6 +26,8 @@ type Texts = {
   share: string;
   shareMessage: string;
   copied: string;
+  copyFailed: string;
+  shareLink: string;
   goHere: string;
   addIzakaya: string;
   moveUp: string;
@@ -51,6 +53,8 @@ const TEXTS: Record<Locale, Texts> = {
     share: "共有",
     shareMessage: "を企画しました！ #西成泥酔旅行",
     copied: "リンクをコピーしました。",
+    copyFailed: "リンクをコピーできませんでした。出したリンクを選んでコピーしてください。",
+    shareLink: "旅程表のリンク",
     goHere: "ここへ行く",
     addIzakaya: "居酒屋を追加",
     moveUp: "上へ",
@@ -74,6 +78,8 @@ const TEXTS: Record<Locale, Texts> = {
     share: "Share",
     shareMessage: "Planned! #Nishinari_Izakaya_Crawl",
     copied: "Link copied.",
+    copyFailed: "Couldn't copy the link. Select the link shown and copy it.",
+    shareLink: "Itinerary link",
     goHere: "Go here",
     addIzakaya: "Add Izakaya",
     moveUp: "Move up",
@@ -134,7 +140,7 @@ function suffixOf(testInfo: Parameters<typeof uniqueGoogleSub>[0]): string {
   return uniqueGoogleSub(testInfo).slice(-10);
 }
 
-/** 持ち主の欄の公開の状態（「公開中」か「非公開」の語と、それで何が起きるかの1行。C-049） */
+/** 持ち主の欄の公開の状態（「公開中」か「非公開」の語と、それで何が起きるかの1行。C-051） */
 const publicSetting = (page: Page) => page.getByTestId("plan-public");
 const publicState = (page: Page) => page.getByTestId("plan-public-state");
 
@@ -144,32 +150,57 @@ async function expectPublic(page: Page, locale: Locale, isPublic: boolean): Prom
   await expect(publicSetting(page)).toContainText(isPublic ? t.publicTrueNote : t.publicFalseNote);
 }
 
-/** 共有のボタン（C-047） */
+/** 共有のボタン（C-049） */
 const shareButton = (page: Page, locale: Locale) => main(page).getByRole("button", { name: TEXTS[locale].share, exact: true });
 
-/** navigator.share・navigator.clipboard.writeText を置き換え、渡した値を window.__shared・window.__copied に残す（withShareSheet が false なら share を消す） */
-async function stubShare(page: Page, withShareSheet: boolean): Promise<void> {
-  await page.addInitScript((sheet) => {
-    const w = window as unknown as { __shared: unknown[]; __copied: string[] };
-    w.__shared = [];
-    w.__copied = [];
-    if (sheet) {
-      Object.defineProperty(navigator, "share", { configurable: true, value: async (data: unknown) => void w.__shared.push(data) });
-      Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
-    } else {
-      Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
-      Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
-    }
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void w.__copied.push(text) } });
-  }, withShareSheet);
+/**
+ * navigator.share・navigator.clipboard.writeText を置き換え、渡した値を window.__shared・window.__copied に残す。
+ * sheet: "ok" はシートが開けた、"abort" は利用者が閉じた（AbortError）、"fail" は開けなかった（NotAllowedError）、"none" はシートが無い端末。
+ * clipboard: "ok" はコピーできた、"fail" はコピーも失敗
+ */
+async function stubShare(page: Page, sheet: "ok" | "abort" | "fail" | "none", clipboard: "ok" | "fail" = "ok"): Promise<void> {
+  await page.addInitScript(
+    ({ sheet, clipboard }) => {
+      const w = window as unknown as { __shared: unknown[]; __copied: string[] };
+      w.__shared = [];
+      w.__copied = [];
+      if (sheet === "none") {
+        Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+        Object.defineProperty(navigator, "canShare", { configurable: true, value: undefined });
+      } else {
+        Object.defineProperty(navigator, "share", {
+          configurable: true,
+          value: async (data: unknown) => {
+            w.__shared.push(data);
+            if (sheet === "abort") throw new DOMException("closed", "AbortError");
+            if (sheet === "fail") throw new DOMException("not allowed", "NotAllowedError");
+          },
+        });
+        Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+      }
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            if (clipboard === "fail") throw new DOMException("denied", "NotAllowedError");
+            w.__copied.push(text);
+          },
+        },
+      });
+    },
+    { sheet, clipboard },
+  );
 }
+
+const sharedOf = (page: Page) => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared);
+const copiedOf = (page: Page) => page.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
 
 test.describe("公開の旅程表の詳細（持ち主）", () => {
   for (const locale of LOCALES) {
     test(`${locale}: 「${TEXTS[locale].publicTrue}」の状態と「${TEXTS[locale].share}」と、主なボタンの「${TEXTS[locale].addIzakaya}」が出る。共有のシートに「<旅程表名> <メッセージ>」と詳細の URL を渡す`, async ({ page, baseURL }, testInfo) => {
       const t = TEXTS[locale];
       const name = `合成の共有の旅程表 ${suffixOf(testInfo)}`;
-      await stubShare(page, true);
+      await stubShare(page, "ok");
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       const id = await createPlan(page, locale, { name, isPublic: true });
       await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(name);
@@ -198,7 +229,7 @@ test.describe("公開の旅程表の詳細（持ち主）", () => {
 
     test(`${locale}: 共有のシートが無い端末では、詳細の URL をコピーして「${TEXTS[locale].copied}」と知らせる`, async ({ page, baseURL }, testInfo) => {
       const t = TEXTS[locale];
-      await stubShare(page, false);
+      await stubShare(page, "none");
       await loginAs(page, locale, uniqueGoogleSub(testInfo));
       const id = await createPlan(page, locale, { name: `合成のコピーの旅程表 ${suffixOf(testInfo)}`, isPublic: true });
       await waitForHydration(page);
@@ -206,6 +237,56 @@ test.describe("公開の旅程表の詳細（持ち主）", () => {
       await expect(page.getByText(t.copied)).toBeVisible();
       const origin = new URL(baseURL!).origin;
       expect(await page.evaluate(() => (window as unknown as { __copied: string[] }).__copied)).toEqual([`${origin}/plans/${id}?locale=${locale}`]);
+    });
+  }
+
+  test("共有のシートを利用者が閉じたときは、コピーも知らせもしない", async ({ page }, testInfo) => {
+    await stubShare(page, "abort");
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    await createPlan(page, "ja", { name: `合成の閉じる旅程表 ${suffixOf(testInfo)}`, isPublic: true });
+    await waitForHydration(page);
+    await shareButton(page, "ja").click();
+    await expect.poll(() => sharedOf(page)).toHaveLength(1);
+    await page.waitForTimeout(300);
+    expect(await copiedOf(page)).toEqual([]);
+    await expect(page.getByText(TEXTS.ja.copied)).toHaveCount(0);
+    await expect(page.getByText(TEXTS.ja.copyFailed)).toHaveCount(0);
+    await expect(page.getByTestId("plan-share-url")).toHaveCount(0);
+    // もう一度押せる（押せない形が残らない）
+    await expect(shareButton(page, "ja")).not.toHaveAttribute("aria-disabled", /.*/);
+  });
+
+  test("共有のシートが開けなかったときは、詳細の URL のコピーに切り替えて知らせる", async ({ page, baseURL }, testInfo) => {
+    await stubShare(page, "fail");
+    await loginAs(page, "ja", uniqueGoogleSub(testInfo));
+    const id = await createPlan(page, "ja", { name: `合成の開けない旅程表 ${suffixOf(testInfo)}`, isPublic: true });
+    await waitForHydration(page);
+    await shareButton(page, "ja").click();
+    await expect(page.getByText(TEXTS.ja.copied)).toBeVisible();
+    expect(await sharedOf(page)).toHaveLength(1);
+    expect(await copiedOf(page)).toEqual([`${new URL(baseURL!).origin}/plans/${id}?locale=ja`]);
+  });
+
+  for (const locale of LOCALES) {
+    test(`${locale}: コピーもできなかったときは、赤の知らせと、URL を選んだ状態の読むだけの欄を出す`, async ({ page, baseURL }, testInfo) => {
+      const t = TEXTS[locale];
+      await stubShare(page, "none", "fail");
+      await loginAs(page, locale, uniqueGoogleSub(testInfo));
+      const id = await createPlan(page, locale, { name: `合成のコピーできない旅程表 ${suffixOf(testInfo)}`, isPublic: true });
+      await waitForHydration(page);
+      await shareButton(page, locale).click();
+      await expect(page.getByRole("alert").filter({ hasText: t.copyFailed })).toBeVisible();
+      const field = page.getByLabel(t.shareLink, { exact: true });
+      await expect(field).toHaveValue(`${new URL(baseURL!).origin}/plans/${id}?locale=${locale}`);
+      await expect(field).toHaveAttribute("readonly", "");
+      await expect(field).toBeFocused();
+      // 中身がすべて選ばれている（利用者がそのままコピーできる）
+      expect(await field.evaluate((el) => {
+        const input = el as HTMLInputElement;
+        return input.selectionStart === 0 && input.selectionEnd === input.value.length;
+      })).toBe(true);
+      // 欄が出ても横にはみ出さない（スマホの幅）
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   }
 });
@@ -234,9 +315,9 @@ test.describe("公開の旅程表の詳細（未ログイン）", () => {
         await expect(main(anonymous).getByRole("article")).toHaveCount(1);
         await expect(publicSetting(anonymous)).toHaveCount(0);
         await expect(main(anonymous).getByText(t.publicTrueNote)).toHaveCount(0);
-        // 公開中の旅程表なので、見ている人にも共有のボタンが出る（C-047）
+        // 公開中の旅程表なので、見ている人にも共有のボタンが出る（C-049）
         await expect(shareButton(anonymous, locale)).toHaveCount(1);
-        // 店のカードの「ここへ行く」（C-048）: 徒歩の経路を新しいタブで開く
+        // 店のカードの「ここへ行く」（C-050）: 徒歩の経路を新しいタブで開く
         const goHere = main(anonymous).getByRole("article").getByRole("link", { name: new RegExp(`^${t.goHere}`) });
         await expect(goHere).toHaveCount(1);
         await expect(goHere).toHaveAttribute("target", "_blank");

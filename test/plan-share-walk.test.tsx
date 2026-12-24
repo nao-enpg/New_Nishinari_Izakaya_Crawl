@@ -1,4 +1,4 @@
-// 旅程表の「ここへ行く」・店の数・共有のボタン（改善点の洗い出しの 5・7・9。差分台帳 C-046〜C-048）。
+// 旅程表の「ここへ行く」・店の数・共有のボタン（改善点の洗い出しの 5・7・9。差分台帳 C-048〜C-050）。
 // workerd には DOM が無いので、サーバーの描画（HTML）で確かめる。共有のシートとコピーの動き、節の分け方は E2E（e2e/plan-share.spec.ts・e2e/plans.spec.ts）
 import { renderToStaticMarkup } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -24,7 +24,7 @@ const textOf = (html: string, id: string): string =>
 
 const goHereLinks = (html: string) => anchors(html).filter((a) => a.tag.includes("google.com/maps/dir/"));
 
-describe("旅程表の店のカードの「ここへ行く」（C-048）", () => {
+describe("旅程表の店のカードの「ここへ行く」（C-050）", () => {
   for (const locale of ["ja", "en"] as const) {
     it(`${locale}: 載せている店（place_id あり）は、Google マップの徒歩の経路を新しいタブで開くリンクを出す`, () => {
       const html = render(`/plans/2?locale=${locale}`, <PlanItemCard position={2} item={{ izakayaId: 3, name: "架空酒場", listed: true, placeId: "synthetic-place-0003" }} />);
@@ -66,7 +66,7 @@ describe("旅程表の店のカードの「ここへ行く」（C-048）", () =>
   });
 });
 
-describe("旅程表のカードの店の数（C-046）", () => {
+describe("旅程表のカードの店の数（C-048）", () => {
   it.each([
     ["ja", 3, "3店"],
     ["ja", 0, "0店"],
@@ -79,7 +79,7 @@ describe("旅程表のカードの店の数（C-046）", () => {
   });
 });
 
-describe("共有のボタン（C-047）", () => {
+describe("共有のボタン（C-049）", () => {
   it("画面が動き出すまでは押せない（サーバーの描画では disabled）。文字は「共有」", () => {
     const html = render("/plans/2?locale=ja", <PlanShareButton share={{ url: "https://example.com/plans/2?locale=ja", text: "合成 を企画しました！", title: "合成" }} />);
     const button = /<button\b[^>]*>[\s\S]*?<\/button>/.exec(html)![0];

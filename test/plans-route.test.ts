@@ -163,7 +163,7 @@ describe("/plans の loader（R10）", () => {
     ]);
     expect(result.plans.find((p) => p.id === 6)!.coverPlaceId).toBe(placeIdOf(1));
     for (const plan of result.plans) expect(Object.keys(plan).sort()).toEqual(["coverPlaceId", "id", "itemCount", "mine", "name"]);
-    // 店の数（改善点の洗い出しの 9。C-046）: 旅程表 6 は載せていない店2件を含む4件、3 は店なし
+    // 店の数（改善点の洗い出しの 9。C-048）: 旅程表 6 は載せていない店2件を含む4件、3 は店なし
     expect(result.plans.find((p) => p.id === 6)!.itemCount).toBe(4);
     expect(result.plans.find((p) => p.id === 3)!.itemCount).toBe(0);
     const json = JSON.stringify(result);
@@ -398,7 +398,7 @@ describe("/plans/:id の loader（R13）", () => {
     expect(await response.text()).not.toContain("合成の旅程表");
   });
 
-  it("載せていない店は listed が偽。items の各行は番号・店の番号・店名・載せているか・place_id だけで、place_id は載せている店だけ（「ここへ行く」の経路に使う。C-048 で C-035 を改めた）", async () => {
+  it("載せていない店は listed が偽。items の各行は番号・店の番号・店名・載せているか・place_id だけで、place_id は載せている店だけ（「ここへ行く」の経路に使う。C-050 で C-035 を改めた）", async () => {
     const result = returned<DetailData>(await detail("6", USER_1));
     expect(result.items.map((i) => [i.izakayaId, i.listed])).toEqual([
       [8, false],

@@ -221,7 +221,7 @@ async function openF5StateInner(page: Page, state: F5State, options: Options): P
       break;
     }
     case "plan-show-owner": {
-      // 持ち主・公開中で共有のボタンあり（C-047）。店が 4 件
+      // 持ち主・公開中で共有のボタンあり（C-049）。店が 4 件
       await loginAsNewcomer(page, options);
       const planId = await createShowcasePlan(page, options, { name: SHOWCASE_NAME, isPublic: true, description: SHOWCASE_DESCRIPTION });
       await openDetail(page, locale, planId, SHOPS.length);

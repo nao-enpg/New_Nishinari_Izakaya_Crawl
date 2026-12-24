@@ -172,6 +172,7 @@ export const en = {
       public_false_note: "Only you can see it",
       share: "Share",
       share_message: "Planned! #Nishinari_Izakaya_Crawl",
+      share_link_label: "Itinerary link",
       go_here: "Go here",
       opens_new_tab: "(opens in a new tab)",
       unavailable: "Currently unavailable",
@@ -250,7 +251,7 @@ export const en = {
       session_expired: "Your login has expired. Please log in again.",
       plans_reorder_conflict: "The order was changed on another screen, so the current order is shown.",
       plans_link_copied: "Link copied.",
-      plans_link_copy_failure: "Couldn't copy the link.",
+      plans_link_copy_failure: "Couldn't copy the link. Select the link shown and copy it.",
       map_load_failure: "Could not load the map.",
       // Reviews (F23)
       izakaya_reviews_create_success: "Review posted.",

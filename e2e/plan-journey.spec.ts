@@ -1,5 +1,5 @@
 // 旅程表の通しの流れ（specs/005-plans の spec.md の SC-009、quickstart.md の 3、tasks.md T057）。
-// 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 共有のボタン（差分台帳 C-047）。
+// 新しい人でログイン → 旅程表を作る → 居酒屋一覧から店を3つ足す → 詳細で並べ替える → 編集で公開にする → 共有のボタン（差分台帳 C-049）。
 // - 画面の案内（ボタンとリンク）だけで進める。URL を直接開くのは、最初のページ（トップ）とログインだけ（e2e/plan-share.spec.ts と同じやり方）
 // - 店は、居酒屋一覧の上のプルダウンで旅程表を選び、カードの「追加」で足す（一覧の上に1つのプルダウン。差分台帳 C-024）
 // - 合成データ（pnpm db:reset の後）と偽の Google だけを使う。店名は scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET から読む。
@@ -195,7 +195,7 @@ for (const locale of LOCALES) {
     await expect(page.getByTestId("plan-public-state")).toHaveText(t.publicTrue);
     expect(await itemNames(page)).toEqual([B, A, C]);
 
-    // 共有のボタン（C-047。押したときの共有のシートとコピーは e2e/plan-share.spec.ts）
+    // 共有のボタン（C-049。押したときの共有のシートとコピーは e2e/plan-share.spec.ts）
     await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(1);
   });
 }

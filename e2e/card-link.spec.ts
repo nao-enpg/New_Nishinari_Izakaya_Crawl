@@ -21,7 +21,7 @@ const PHONE = { width: 390, height: 844 };
 const main = (page: Page) => page.getByRole("main");
 const cards = (page: Page) => main(page).getByRole("article");
 
-/** カードの見出しのリンクの行き先（パス + ?locale=）。旅程表一覧のカードの見出しは h3（C-046）、ほかのカードは h2 */
+/** カードの見出しのリンクの行き先（パス + ?locale=）。旅程表一覧のカードの見出しは h3（C-048）、ほかのカードは h2 */
 async function headingHref(card: Locator, level: 2 | 3 = 2): Promise<string> {
   const href = await card.getByRole("heading", { level }).getByRole("link").getAttribute("href");
   expect(href).not.toBeNull();
@@ -203,7 +203,7 @@ test.describe("旅程表の詳細（US3）", () => {
     const planUrl = page.url();
     const names = async () => (await cards(page).getByRole("heading", { level: 2 }).allTextContents()).map((text) => text.trim());
     const start = await names();
-    // 持ち主のカード: 店名・「ここへ行く」（C-048）・「削除」・「上へ」・「下へ」（F22 で「詳細」を外した）
+    // 持ち主のカード: 店名・「ここへ行く」（C-050）・「削除」・「上へ」・「下へ」（F22 で「詳細」を外した）
     expect(await focusableCount(cards(page).first())).toBe(5);
     await expectPlainArticle(cards(page).first());
 
@@ -236,7 +236,7 @@ test.describe("旅程表の詳細（US3）", () => {
     await page.setViewportSize(PHONE);
     await openF5State(page, "plan-show-other", { locale: "ja", colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
     const card = cards(page).first();
-    // 店名のリンクと「ここへ行く」（C-048。F22 で「詳細」を外した）
+    // 店名のリンクと「ここへ行く」（C-050。F22 で「詳細」を外した）
     expect(await focusableCount(card)).toBe(2);
     const href = await headingHref(card);
     await clickCardPadding(card);

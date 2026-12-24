@@ -147,11 +147,11 @@ const MANY_PLAN = 7;
 const main = (page: Page) => page.getByRole("main");
 const cards = (page: Page) => main(page).getByRole("article");
 const cardOf = (page: Page, name: string) => main(page).getByRole("article", { name, exact: true });
-/** 旅程表一覧のカードの見出し（C-046 で「自分の旅程表」「みんなの旅程表」の節〈h2〉に分けたので h3） */
+/** 旅程表一覧のカードの見出し（C-048 で「自分の旅程表」「みんなの旅程表」の節〈h2〉に分けたので h3） */
 const cardHeadings = (page: Page) => cards(page).getByRole("heading", { level: 3 });
 /** 旅程表の詳細の店のカードの見出し（h2） */
 const itemHeadings = (page: Page) => cards(page).getByRole("heading", { level: 2 });
-/** 旅程表一覧の節（C-046） */
+/** 旅程表一覧の節（C-048） */
 const mineSection = (page: Page) => main(page).getByTestId("plans-mine");
 const othersSection = (page: Page) => main(page).getByTestId("plans-others");
 
@@ -258,7 +258,7 @@ test.describe("旅程表一覧（未ログイン）", () => {
       // 非公開の旅程表は出ない
       expect(names).not.toContain(planOf(OTHER_PRIVATE_PLAN).name);
       expect(names).not.toContain(planOf(UNLISTED_PLAN).name);
-      // 未ログインは「みんなの旅程表」の節だけ（C-046）
+      // 未ログインは「みんなの旅程表」の節だけ（C-048）
       await expect(mineSection(page)).toHaveCount(0);
       await expect(othersSection(page).getByRole("heading", { level: 2 })).toHaveText(t.othersHeading);
       for (const id of PUBLIC_PLAN_IDS) await expect(othersSection(page).getByRole("article", { name: planOf(id).name!, exact: true })).toHaveCount(1);
@@ -613,13 +613,13 @@ test.describe("旅程表の詳細", () => {
         await expect(card.getByTestId("place-photo")).toHaveCount(0);
         // F22: 「詳細」のボタンは無い。店名のリンクに位置の文字（「n 番目」）を添える（aria-describedby）
         await expect(card.getByRole("link", { name: new RegExp(`^${t.details} `) })).toHaveCount(0);
-        // リンクは店名と「ここへ行く」（C-048。徒歩の経路を新しいタブで開く）の2つ
+        // リンクは店名と「ここへ行く」（C-050。徒歩の経路を新しいタブで開く）の2つ
         await expect(card.getByRole("link")).toHaveCount(2);
         await expect(card.getByRole("link", { name: new RegExp(`^${t.goHere} `) })).toHaveAttribute("href", /travelmode=walking/);
         await expect(link).toHaveAccessibleDescription(t.position(index + 1));
         await expect(card.getByText(t.unavailable)).toHaveCount(0);
       }
-      // 持ち主の操作は出さない（未ログイン）。ボタンは公開中の旅程表の共有だけ（C-047）
+      // 持ち主の操作は出さない（未ログイン）。ボタンは公開中の旅程表の共有だけ（C-049）
       await expect(main(page).getByRole("button")).toHaveCount(1);
       await expect(main(page).getByRole("button", { name: t.share, exact: true })).toHaveCount(1);
     });
@@ -642,7 +642,7 @@ test.describe("旅程表の詳細", () => {
   });
 
   for (const locale of LOCALES) {
-    test(`${locale}: ログイン中は「${TEXTS[locale].mineHeading}」（非公開を含む自分の旅程表）と「${TEXTS[locale].othersHeading}」（ほかの人の公開中）に分かれ、カードに店の数が出る（C-046）`, async ({ page }) => {
+    test(`${locale}: ログイン中は「${TEXTS[locale].mineHeading}」（非公開を含む自分の旅程表）と「${TEXTS[locale].othersHeading}」（ほかの人の公開中）に分かれ、カードに店の数が出る（C-048）`, async ({ page }) => {
       const t = TEXTS[locale];
       await loginAsLegacy(page, locale);
       await openList(page, locale);
@@ -718,7 +718,7 @@ test.describe("旅程表の詳細", () => {
       }
       expect(unavailableCount).toBe(items.filter((item) => unlisted.includes(item.izakayaId)).length);
       await expect(main(page).getByText(t.unavailable)).toHaveCount(unavailableCount);
-      // 載せていない店の place_id は、画面のどこにも出ない（HTML にも）。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る（C-048 で F17 を改めた）
+      // 載せていない店の place_id は、画面のどこにも出ない（HTML にも）。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る（C-050 で F17 を改めた）
       const html = await page.content();
       for (const id of items.map((item) => item.izakayaId).filter((id) => unlisted.includes(id))) {
         const placeId = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.placeId;
@@ -753,13 +753,13 @@ test.describe("旅程表の詳細", () => {
   }
 
   for (const locale of LOCALES) {
-    test(`${locale}: 旅程表の詳細を直接開いて最後までスクロールしても、写真の部品と Maps の読み込みは0件。載せていない店の place_id は HTML に無い（ほかの人・持ち主。F17。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る〈C-048〉）`, async ({ page }) => {
+    test(`${locale}: 旅程表の詳細を直接開いて最後までスクロールしても、写真の部品と Maps の読み込みは0件。載せていない店の place_id は HTML に無い（ほかの人・持ち主。F17。載せている店の place_id は「ここへ行く」の経路の URL にだけ入る〈C-050〉）`, async ({ page }) => {
       // ほかの人（未ログイン）が公開中の旅程表を開く。ページ全体を読み込む（サイト内の移動では前の画面の記録が残るため）
       await open(page, `/plans/${PUBLIC_PLAN_IDS[2]}`, { locale });
       await waitForHydration(page);
       await expect(cards(page)).toHaveCount(itemsOf(PUBLIC_PLAN_IDS[2]!).length);
       await expectNoGoogle(page);
-      // 載せている店の place_id は、「ここへ行く」のリンクの href の中だけ（C-048）
+      // 載せている店の place_id は、「ここへ行く」のリンクの href の中だけ（C-050）
       const placeIdsInHrefs = await main(page)
         .locator("a[href*='google.com/maps/dir/']")
         .evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("destination_place_id")));
@@ -779,7 +779,7 @@ test.describe("旅程表の詳細", () => {
       for (const item of hiddenItems) expect(html).not.toContain(placeIdOf(item.izakayaId));
     });
 
-    test(`${locale}: スマホの幅（390×844）で、店 4 件の旅程表（持ち主・公開・説明あり）の最初の1画面に、店のカードが2枚以上丸ごと入る（F17 の SC-002 は ja 3枚だったが、UI 改善案の5〈主なボタンを幅いっぱい〉と「ここへ行く」〈C-048〉で 2枚に改めた）`, async ({ page }, testInfo) => {
+    test(`${locale}: スマホの幅（390×844）で、店 4 件の旅程表（持ち主・公開・説明あり）の最初の1画面に、店のカードが2枚以上丸ごと入る（F17 の SC-002 は ja 3枚だったが、UI 改善案の5〈主なボタンを幅いっぱい〉と「ここへ行く」〈C-050〉で 2枚に改めた。2026-12-25 Nao 承認、C-051）`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await openF5State(page, "plan-show-owner", { locale, colorScheme: "dark", googleSub: uniqueGoogleSub(testInfo) });
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -821,7 +821,7 @@ test.describe("旅程表の詳細", () => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
     await open(page, `/plans/${OTHER_PUBLIC_PLAN}`, { locale: "ja" });
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(planOf(OTHER_PUBLIC_PLAN).name!);
-    // ボタンは共有だけ（C-047）。持ち主の操作と公開の状態は出ない
+    // ボタンは共有だけ（C-049）。持ち主の操作と公開の状態は出ない
     await expect(main(page).getByRole("button")).toHaveCount(1);
     await expect(main(page).getByRole("button", { name: TEXTS.ja.share, exact: true })).toHaveCount(1);
     await expect(page.getByTestId("plan-public")).toHaveCount(0);
