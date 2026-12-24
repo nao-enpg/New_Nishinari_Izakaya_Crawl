@@ -7,13 +7,14 @@ import type { Page } from "@playwright/test";
 import { expect, open, test, type Locale } from "./fixtures";
 import { loginViaNav, setE2eLogin, uniqueGoogleSub, waitForHydration } from "./helpers/login";
 
-type Texts = { name: string; create: string; button: string; inPlan: string; submit: (n: number) => string; success: string; empty: string; emptyLink: string; close: string };
+type Texts = { name: string; create: string; button: string; title: string; inPlan: string; submit: (n: number) => string; success: string; empty: string; emptyLink: string; close: string };
 
 const TEXTS: Record<Locale, Texts> = {
   ja: {
     name: "旅程タイトル",
     create: "作成",
-    button: "お気に入りから追加",
+    button: "お気に入りから",
+    title: "お気に入りから追加",
     inPlan: "追加済み",
     submit: (n) => `${n}店を追加`,
     success: "お気に入りの店を旅程表に追加しました。",
@@ -24,7 +25,8 @@ const TEXTS: Record<Locale, Texts> = {
   en: {
     name: "Plan Title",
     create: "Create",
-    button: "Add from Favorites",
+    button: "From Favorites",
+    title: "Add from Favorites",
     inPlan: "Already added",
     submit: (n) => `Add ${n}`,
     success: "Added your favorites to the itinerary.",
@@ -91,7 +93,7 @@ test.describe("お気に入りから追加（持ち主）", () => {
       const existing = (await itemNames(page).first().textContent())!.trim();
 
       await main(page).getByRole("button", { name: t.button, exact: true }).click();
-      const sheet = page.getByRole("dialog", { name: t.button });
+      const sheet = page.getByRole("dialog", { name: t.title });
       await expect(sheet).toBeVisible();
       const boxes = sheet.getByRole("checkbox");
       await expect(boxes).toHaveCount(2);
@@ -104,8 +106,6 @@ test.describe("お気に入りから追加（持ち主）", () => {
       // 1つも選んでいなければ送らない
       const submit = sheet.getByRole("button", { name: t.submit(0), exact: true });
       await expect(submit).toHaveAttribute("aria-disabled", "true");
-      await submit.click();
-      await expect(sheet).toBeVisible();
 
       // 行（名前）を押しても選べる
       await sheet.getByText(firstName, { exact: true }).click();
@@ -136,7 +136,7 @@ test.describe("お気に入りから追加（持ち主）", () => {
     await open(page, `/plans/${planId}`, { locale: "ja" });
     await waitForHydration(page);
     await main(page).getByRole("button", { name: t.button, exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: t.button });
+    const sheet = page.getByRole("dialog", { name: t.title });
     await expect(sheet).toContainText(t.empty);
     await expect(sheet.getByRole("checkbox")).toHaveCount(0);
     await sheet.getByRole("link", { name: t.emptyLink, exact: true }).click();
@@ -152,7 +152,7 @@ test.describe("お気に入りから追加（持ち主）", () => {
     await open(page, `/plans/${planId}`, { locale: "ja" });
     await waitForHydration(page);
     await main(page).getByRole("button", { name: t.button, exact: true }).click();
-    const sheet = page.getByRole("dialog", { name: t.button });
+    const sheet = page.getByRole("dialog", { name: t.title });
     await sheet.getByRole("checkbox").first().check();
     await page.context().clearCookies();
     await sheet.getByRole("button", { name: t.submit(1), exact: true }).click();

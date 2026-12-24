@@ -38,7 +38,7 @@ import { data, redirect, type ShouldRevalidateFunctionArgs, useRouteLoaderData }
 import type { Route } from "./+types/plan";
 import type { loader as rootLoader } from "~/root";
 import { LocaleLink } from "~/components/locale-link";
-import { PlanAddFavorites } from "~/components/plan-add-favorites";
+import { ADD_BUTTON_CLASS, PlanAddFavorites } from "~/components/plan-add-favorites";
 import { PlanForm } from "~/components/plan-form";
 import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
@@ -235,9 +235,9 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
             </p>
             {share !== null && <PlanShareButton share={share} />}
           </div>
-          {/* 足すボタンの組。スマホでは「居酒屋を追加」の下に「お気に入りから追加」（A-011）が幅いっぱいで並び、パソコンでは横に並ぶ */}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button asChild size="lg" className="h-11 w-full px-4 sm:w-auto">
+          {/* 足すボタンの組。「居酒屋を追加」と「お気に入りから」（A-011）を横に並べる（スマホでは半分ずつ。1行の高さのままにして、最初の1画面に店のカードを2枚入れる。C-051 の SC-002） */}
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button asChild size="lg" className={ADD_BUTTON_CLASS}>
               <LocaleLink to="/izakayas">
                 <Plus aria-hidden="true" className="size-5" />
                 {t.plans.show.add_izakaya}

@@ -184,8 +184,8 @@ export const ja = {
     },
     show: {
       add_izakaya: "居酒屋を追加",
-      // お気に入りから追加のボタンとシート（持ち主だけ。改善点の洗い出しの 10。差分台帳 A-011）。`{n}` は fillMessage で埋める
-      add_from_favorites: "お気に入りから追加",
+      // お気に入りから追加のボタンとシート（持ち主だけ。改善点の洗い出しの 10。差分台帳 A-011）。ボタンは「居酒屋を追加」と横に並べるので短い語（390px の幅で2つが1行に入る）。`{n}` は fillMessage で埋める
+      add_from_favorites: "お気に入りから",
       favorites_sheet_title: "お気に入りから追加",
       favorites_sheet_close: "閉じる",
       favorites_empty: "お気に入りの店がありません。居酒屋の一覧や詳細でハートを押すと、ここから旅程表に足せます。",

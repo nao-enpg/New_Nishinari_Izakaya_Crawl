@@ -1,5 +1,5 @@
 // 旅程表の詳細の「お気に入りから追加」のボタンとシート（持ち主だけ。改善点の洗い出しの 10。2026-12-24 Nao「対応」。差分台帳 A-011）。
-// - ボタン: 「居酒屋を追加」（主なボタン）の下の副のボタン（ハートのアイコン。スマホでは幅いっぱい、高さ 44px）。サーバーの描画と動き出す前は disabled
+// - ボタン: 「居酒屋を追加」（主なボタン）の右の副のボタン「お気に入りから」（ハートのアイコン。スマホでは半分の幅、高さ 44px 以上）。サーバーの描画と動き出す前は disabled
 //   （JavaScript が無いと押せない。詳細の「旅程表追加」と同じ S-01 の B）。動き出したら SheetTrigger（閉じたらこのボタンへフォーカスを戻す）
 // - シート（下から出る。高さは中身に合わせ、画面の 75% まで。店の並びはシートの中でスクロール）: 題「お気に入りから追加」・閉じるボタン（44×44）・背景・Esc で閉じる。
 //   開いたときのフォーカスはシートそのもの（題を読み上げる。詳細の旅程表追加のシートと同じ）。
@@ -25,6 +25,9 @@ import { useLocale, useT, withLocale } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { noticeForActionResult, noticeForActionSuccess, type NoticeSpec } from "~/lib/action-notice";
 import { useActionNotice } from "~/lib/auth/client-flash";
+
+/** 足すボタンの形（旅程表の詳細の「居酒屋を追加」も使う）。スマホでは半分の幅、狭い画面（320px）では文字を折り返して高さを伸ばす */
+export const ADD_BUTTON_CLASS = "h-auto min-h-11 w-full min-w-0 px-3 text-center leading-tight whitespace-normal sm:w-auto sm:px-4";
 
 /** お気に入りの店（旅程表の詳細の loader の favorites。入れた日時の新しい順） */
 export type FavoriteOption = { id: number; name: string };
@@ -117,7 +120,7 @@ export function PlanAddFavorites({ planId, favorites, itemShopIds }: PlanAddFavo
       {t.plans.show.add_from_favorites}
     </>
   );
-  const buttonClass = "h-11 w-full px-4 sm:w-auto";
+  const buttonClass = ADD_BUTTON_CLASS;
 
   if (!hydrated) {
     return (
