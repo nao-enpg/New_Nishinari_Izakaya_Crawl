@@ -14,13 +14,13 @@ export const ja = {
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA", // 現行の直書き。どちらの言語でも英語のまま（Q-007）
-      // 説明と入口のカードの説明は、何ができるかを言う文（C-046。2026-12-24 Nao が UI 改善案の3を文言ごと採用）。
-      // 「はしご酒の順番を決められます。」の前で行を分ける（\n。トップの <p> が white-space: pre-line で改行にする。C-044 の形のまま）
-      description: "西成の居酒屋を探して、\nはしご酒の順番を決められます。",
+      // 「最高の居酒屋情報を提供します」の前で行を分ける（\n。トップの <p> が white-space: pre-line で改行にする。C-044。2026-12-23 Nao）。
+      // C-046 で一度「何ができるか」を言う文に替えたが、2026-12-25 Nao の「文言も元に戻す」で、説明と入口のカードの説明をこの文言に戻した
+      description: "大阪西成で飲み歩きするあなたに\n最高の居酒屋情報を提供します",
       izakaya: "呑みに行く", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
-      izakaya_description: "店名・タグ・近くの店からさがす",
+      izakaya_description: "行きたい居酒屋を検索できます",
       plan: "呑み計画を立てる", // カードの見出しと、リンクの aria-label（現行の直書き。D-007）に使う
-      plan_description: "行く店を選んで、回る順に並べる",
+      plan_description: "最高の飲み歩き計画を作れます",
     },
     contact: {
       contact_form: "お問い合わせ",

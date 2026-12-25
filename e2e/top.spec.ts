@@ -4,7 +4,8 @@
 // ログインの画面とマイページの一番下へ移した（e2e/legal-links.spec.ts）。X の共有と © は、どの画面にも出さない。
 // F9（specs/009-design-refresh の FR-009・FR-010、contracts/screens.md の 1〜3、tasks.md T019）から、ヘッダーはサイト名と言語の切り替えだけで、
 // ログインはナビの「ログイン」（/login へのふつうのリンク）。Google のロゴ（飾り。D-028）は /login のボタンにだけ出る（e2e/auth.spec.ts で確かめる）。
-// トップは、上にネオンの写真（今の写真。スマホで画面の高さの 40% 程度〈C-046〉、パソコンで 70% 程度）、その下側に見出しと説明、その下に入口の2枚（どの幅でも横に2枚）。
+// トップは、上にネオンの写真（今の写真。スマホで画面の高さの 65% 程度、パソコンで 70% 程度）、その下側に見出しと説明、その下に入口の2枚（どの幅でも横に2枚。C-046）。
+// ホーム画面に追加の案内はトップに置かない（2026-12-25 Nao。マイページの1行だけ。e2e/pwa-install.spec.ts）。
 // 入口の2枚は、今までのビール（呑みに行く）と乾杯（呑み計画を立てる）の写真のカード（2026-12-15 Nao が関門2で決めた。tasks.md T049）。
 import type { Page } from "@playwright/test";
 
@@ -26,21 +27,22 @@ const TEXTS: Record<Locale, TopTexts> = {
   ja: {
     siteName: "西成泥酔旅行",
     login: "Googleログイン",
-    // 何ができるかを言う文（C-046）。「はしご酒の順番を決められます。」の前で改行（C-044 の形）。getByText は改行も空白1つにそろえて比べる
-    description: "西成の居酒屋を探して、\nはしご酒の順番を決められます。",
+    // 「最高の居酒屋情報を提供します」の前で改行（C-044）。getByText は改行も空白1つにそろえて比べる。
+    // C-046 で替えた文言は、2026-12-25 Nao の「文言も元に戻す」で元に戻した
+    description: "大阪西成で飲み歩きするあなたに\n最高の居酒屋情報を提供します",
     izakaya: "呑みに行く",
-    izakayaDescription: "店名・タグ・近くの店からさがす",
+    izakayaDescription: "行きたい居酒屋を検索できます",
     plan: "呑み計画を立てる",
-    planDescription: "行く店を選んで、回る順に並べる",
+    planDescription: "最高の飲み歩き計画を作れます",
   },
   en: {
     siteName: "Nishinari Izakaya Crawl",
     login: "Google Login",
-    description: "Find izakaya in Nishinari and decide the order of your crawl.",
+    description: "Providing the best izakaya information for you to izakaya crawl in Osaka Nishinari",
     izakaya: "Go Drinking",
-    izakayaDescription: "Search by name, tag or nearby",
+    izakayaDescription: "You can search for the izakaya you want to go to",
     plan: "Make a Drinking Plan",
-    planDescription: "Pick izakaya and set the order",
+    planDescription: "You can create the best izakaya crawl plan",
   },
 };
 
@@ -243,8 +245,10 @@ async function entryBoxes(page: Page, locale: Locale) {
   );
 }
 
-// 写真の高さと入口の並び（F9 の FR-010 はスマホで画面の高さの 65% 程度、入口は縦に2枚。C-046〈2026-12-24 Nao が UI 改善案の3を
-// 「スマホ表示のみで、パソコンは今のまま」で採用〉から、スマホは 40% 程度〈35〜45% を許す〉にし、入口の2枚を横に並べて、2枚とも最初の画面に入れる）
+// 写真の高さと入口の並び（F9 の FR-010 はスマホで画面の高さの 65% 程度。C-046〈2026-12-24 Nao が UI 改善案の3を
+// 「スマホ表示のみで、パソコンは今のまま」で採用〉から、入口の2枚を横に並べる）。
+// C-046 で一度 40% にして入口の2枚を最初の画面に入れたが、2026-12-25 Nao の「spは背景のメインイメージの存在感がなくなっちゃったので元に戻す」で
+// 写真は 65% 程度〈60〜70% を許す〉に戻した。写真が高い分、入口の2枚は最初の画面に入りきらないことがある（C-046 の前と同じ）ので、そこは確かめない。
 // 375×550 は iPhone SE の Safari の見える高さ、390×664 は iPhone 14 の Safari の見える高さ（ツールバーの分を引いた高さ。PR #109 のレビュー）
 for (const viewport of [
   { width: 390, height: 844 },
@@ -256,25 +260,28 @@ for (const viewport of [
 
     for (const locale of ["ja", "en"] as const) {
       if (viewport.height === 844) {
-        test(`${locale}: ネオンの写真（top-*）の高さが、画面の高さの 35〜45%`, async ({ page }) => {
+        test(`${locale}: ネオンの写真（top-*）の高さが、画面の高さの 60〜70%`, async ({ page }) => {
           await open(page, "/", { locale, colorScheme: "dark" });
           const ratio = await topPhotoRatio(page);
           expect(ratio, "ネオンの写真の要素が無い").not.toBeNull();
-          expect(ratio!).toBeGreaterThanOrEqual(0.35);
-          expect(ratio!).toBeLessThanOrEqual(0.45);
+          expect(ratio!).toBeGreaterThanOrEqual(0.6);
+          expect(ratio!).toBeLessThanOrEqual(0.7);
         });
       }
 
-      test(`${locale}: 入口の2枚が横に並び、2枚とも下のナビより上の最初の画面に入る`, async ({ page }) => {
+      test(`${locale}: 入口の2枚が横に並び、下へ動かすと2枚とも下のナビより上に出る`, async ({ page }) => {
         await open(page, "/", { locale, colorScheme: "dark" });
         const [izakaya, plan] = await entryBoxes(page, locale);
         // 横に並ぶ（上の端がそろい、呑みに行くが左）
         expect(Math.abs(izakaya!.y - plan!.y), "2枚の上の端がそろわない").toBeLessThanOrEqual(1);
         expect(izakaya!.x + izakaya!.width).toBeLessThanOrEqual(plan!.x);
-        // 下のナビの上の端より上で終わる（スクロールしないで2枚とも見える）
+        // 一番下まで動かすと、2枚とも下のナビの上の端より上で終わる（ナビに隠れたままにならない）
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const [izakayaScrolled, planScrolled] = await entryBoxes(page, locale);
         const navTop = (await mainNav(page, locale).boundingBox())!.y;
-        for (const box of [izakaya!, plan!]) expect(box.y + box.height, "入口が最初の画面に入らない").toBeLessThanOrEqual(navTop + 0.5);
+        for (const box of [izakayaScrolled!, planScrolled!]) expect(box.y + box.height, "入口が下のナビに隠れる").toBeLessThanOrEqual(navTop + 0.5);
       });
+
 
       test(`${locale}: 入口のカードの中に角丸の箱（--photo-scrim の地）は無く、写真の下側をぼかした地の上に名前と説明がある`, async ({ page }) => {
         await open(page, "/", { locale, colorScheme: "dark" });
@@ -323,11 +330,11 @@ test.describe("トップの写真と入口（パソコンの幅 1280×800）", (
   });
 });
 
-// トップの説明は、日本語は「はしご酒の順番を決められます。」の前で改行して、ちょうど2行（C-044 の形。文言は C-046 で替えた）。
+// トップの説明は、日本語は「最高の居酒屋情報を提供します」の前で改行して、ちょうど2行（C-044）。
 // iPhone の幅（SE の 320 から Pro Max の 430）で、どちらの行もさらに折り返さないことを確かめる。英語は改行を入れない（上の expectTop で1文のまま出ることを確かめる）
 test.describe("トップの説明の行（スマホの幅）", () => {
   for (const width of [320, 375, 390, 430]) {
-    test(`ja: 幅 ${width} で2行、2行目は「はしご酒の順番を決められます。」`, async ({ page }) => {
+    test(`ja: 幅 ${width} で2行、2行目は「最高の居酒屋情報を提供します」`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await open(page, "/", { colorScheme: "dark" });
       const description = page.getByRole("main").getByText(TEXTS.ja.description, { exact: true });
@@ -347,7 +354,7 @@ test.describe("トップの説明の行（スマホの幅）", () => {
         }
         return [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
       });
-      expect(lines).toEqual(["西成の居酒屋を探して、", "はしご酒の順番を決められます。"]);
+      expect(lines).toEqual(["大阪西成で飲み歩きするあなたに", "最高の居酒屋情報を提供します"]);
     });
   }
 });

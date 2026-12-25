@@ -15,12 +15,12 @@ export const en = {
   static_pages: {
     top: {
       welcome: "Welcome to DEEP OSAKA",
-      // 何ができるかを言う文（C-046）。英語は改行を入れない（C-044）
-      description: "Find izakaya in Nishinari and decide the order of your crawl.",
+      // 英語は改行を入れない（C-044）。C-046 で替えた説明と入口のカードの説明は、2026-12-25 Nao の「文言も元に戻す」で元の文言に戻した
+      description: "Providing the best izakaya information for you to izakaya crawl in Osaka Nishinari",
       izakaya: "Go Drinking",
-      izakaya_description: "Search by name, tag or nearby",
+      izakaya_description: "You can search for the izakaya you want to go to",
       plan: "Make a Drinking Plan",
-      plan_description: "Pick izakaya and set the order",
+      plan_description: "You can create the best izakaya crawl plan",
     },
     contact: {
       contact_form: "Contact form",
