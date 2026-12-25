@@ -1,6 +1,6 @@
 # ROADMAP（西成泥酔旅行 TS版）
 
-現行の Rails 版を作り直すために、P4（機能ごとの開発）で作る機能を F1〜F8 に分ける（F7 は 2026-12-07 の F4 の clarify で、F8 は 2026-12-12 に Issue #30 で、マージ済みの F4 の変更として足した）。1つの機能が、spec-kit の1つの機能（`specs/<番号>-<名前>/`）・1つのブランチ・1つの PR になる。分け方は spec-kit の「spec of specs」（大きな対象を、独立して spec を書ける小さな機能に分ける方法）に従う（[docs/research/2026-12-04-spec-kit.md](docs/research/2026-12-04-spec-kit.md)）。
+現行の Rails 版を作り直すために、P4（機能ごとの開発）で作る機能を F1〜F8 に分ける（F7 は 2026-12-07 の F4 の clarify で、F8 は 2026-12-12 に Issue #30 で、マージ済みの F4 の変更として足した）。1つの機能が、spec-kit の1つの機能（`specs/<番号>-<名前>/`）・1つのブランチ・1つの PR になる。分け方は spec-kit の「spec of specs」（大きな対象を、独立して spec を書ける小さな機能に分ける方法）に従う（docs/research/2026-12-04-spec-kit.md）。
 
 - **このファイルは浅く保つ**。機能に名前・範囲・順番を付けるだけで、設計はしない。設計は各機能の `/speckit-specify` 以降で行う。
 - **ID（F1〜F8）は変えない**。各機能の `spec.md` の `Input` に `Parent roadmap: ROADMAP.md → entry F3` のように書き、下の表の「spec」列にディレクトリを書く。

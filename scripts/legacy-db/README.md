@@ -10,7 +10,6 @@
 | `fixture.sql` | 確認用の合成データ（実データではない）。調べたい異常をわざと入れてある |
 | `survey.expected.txt` | 合成データに対する期待値（1節以降） |
 | `test-survey.sh` | 合成データで `survey.sql` を確かめる（手元の PostgreSQL が必要） |
-| `../../.github/workflows/legacy-db-survey.yml` | GitHub Actions で実行するワークフロー（手動実行のみ） |
 | `export.sql` / `export.ts` | 移行用に、必要な列だけを CSV に書き出す（**個人データを含む**。使い方は [../migrate/README.md](../migrate/README.md)）。`export.ts` は Node だけで動き（psql は要らない）、`export.sql` の `\o` だけを解釈する。読み取り専用の形の文（`BEGIN … READ ONLY`・`SET LOCAL`・`COPY … TO STDOUT`・`ROLLBACK`）以外があれば、接続する前に止まる |
 | `test-export.sh` | 合成データで `export.sql` と `export.ts` を確かめる（期待値は `../migrate/test/fixtures/legacy-export/`） |
 
@@ -29,18 +28,9 @@
 
 ## 実行のしかた
 
-### A. GitHub Actions（推奨）
+GitHub Actions のワークフロー（旧 A）は、旧 DB を使わなくなったので 2026-12-26 に消した（Issue #2）。環境 `legacy-db` と secret `LEGACY_DATABASE_URL` も GitHub の設定から消す。
 
-1. GitHub のリポジトリの Settings → Environments で、environment `legacy-db` を作る。
-   - Deployment branches and tags: `main` だけにする。
-   - Required reviewers: Nao を入れる（実行のたびに承認が要る）。
-2. その environment の Environment secrets に `LEGACY_DATABASE_URL` を登録する。値は Koyeb の画面にある接続文字列（`postgres://…`）。**チャットには貼らない。**
-3. このワークフローが `main` に入ったあと、Actions → 「Legacy DB survey (read-only)」→ Run workflow で実行し、承認する。
-4. 結果は実行結果の Summary に出る。そのまま Claude に渡してよい（集計値だけなので）。
-
-このリポジトリは public なので、Actions のログは誰でも読める。接続文字列の各部分はワークフローの中でログから伏せているが、`survey.sql` に行の値を出す変更を入れないこと。
-
-### B. Nao の PC
+### Nao の PC
 
 ```sh
 read -rs LEGACY_DATABASE_URL && export LEGACY_DATABASE_URL   # 接続文字列を貼り付けて Enter（画面と履歴に残らない）
@@ -48,7 +38,7 @@ scripts/legacy-db/survey.sh > survey.txt
 unset LEGACY_DATABASE_URL
 ```
 
-`psql`（PostgreSQL のクライアント）と bash が必要（Mac・Linux 向け。Windows の PowerShell では動かないので、A を使う）。
+`psql`（PostgreSQL のクライアント）と bash が必要（Mac・Linux 向け。Windows の PowerShell では動かない）。
 
 ### 調査 SQL を変えたとき
 

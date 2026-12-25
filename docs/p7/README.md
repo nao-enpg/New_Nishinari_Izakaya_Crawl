@@ -37,24 +37,13 @@ A-1-2・A-1-4・A-1-6 は、Nao の了承のもとで Claude Code が Nao の PC
 
 | 番号 | 結果 |
 | --- | --- |
-| A-4-1 レート制限のルール | 付けた（Requests は `20` のまま）。staging でわざと連打すると `429` で止まり、待つと戻った |
+| A-4-1 レート制限のルール | 付けた。staging でわざと連打すると止まり、待つと戻った |
 | A-4-2-1 staging の Preview URLs | 合格（オンだが、試した2つとも Access のログインに移った） |
 | A-4-2-2 WAF の管理ルール | 合格（オン） |
 | A-4-2-3 Browser Integrity Check | 合格（オン） |
-| A-4-2-4 Security Insights | 9件。下のテーブルのとおり |
+| A-4-2-4 Security Insights | 9件。見出しごとに対応を決めた（下） |
 
-Security Insights の見出しと対応:
-
-| 見出し | 対応 |
-| --- | --- |
-| Users without MFA | Cloudflare のアカウントに2段階認証を付けた |
-| Domains supporting older TLS version | 最低の TLS の版を 1.2 に上げた。`www` と `staging` で 1.0 と 1.1 が断られるのを外から確かめた |
-| Domain without email is not protected from spoofing | 後でよい。メールを使わないドメインなので、SPF（`v=spf1 -all`）・DMARC（`p=reject`）・空の DKIM の TXT を足すのがおすすめ |
-| Domains without HSTS（apex と `www`） | 何もしない。新しいサイトが `includeSubDomains` 付きで付ける（`workers/security-headers.ts`）。Cloudflare 側ではオンにしない（二重になる） |
-| Bot Fight Mode not enabled | 入れない。WAF のルールで除外を作れず、ふだんの利用を止めるおそれがある。公開の後に見直す |
-| Review unwanted AI crawlers with AI Labyrinth | 入れない（ページにリンクが足される） |
-| No Turnstile enabled | 入れない（書き込みにはログインが要る） |
-| Security.txt not configured | 任意。公開の後に考える |
+Security Insights の対応: Cloudflare のアカウントに2段階認証を付け、最低の TLS の版を 1.2 に上げた。ほかの見出しの対応は Nao が決めて Cloudflare の画面で管理する（守りの設定なので、公開のリポジトリには細かく書かない）。公開の後に見直すものは [launch.md](launch.md) の「E 公開の後」に入れた。
 
 ## 決めたこと
 
@@ -74,7 +63,7 @@ Security Insights の見出しと対応:
 | B-2 デプロイ | 成功（main の `e0cf54e`、run 51813182573）。CI は全部合格。マイグレーション `0001`〜`0008` が当たり、参照の壊れなし |
 | B-4 secret | 4つ入れた |
 | B-5 取り込み | 失敗の練習は期待どおり（件数は当てる前と同じ）。取り込みは「すべて一致」。店 226・非表示 26・place_id の未定 24・タグ 31・ユーザー 18・旅程表 6・お気に入り 26。参照の違反 0、問題のある店 0、DB の印 `migration` |
-| B-6 座標 | 取り込みの直後は、座標の無い店が 202。毎時の Cron では約 21 時間かかるので、画面で毎分の Cron（`* * * * *`）を一時的に足して早めた。数分後に 182 に減ったのを確かめた |
+| B-6 座標 | 取り込みの直後は、座標の無い店が 202。毎時の Cron では約 21 時間かかるので、画面で毎分の Cron（`* * * * *`）を一時的に足して早めた。公開の後の同じ日に 0 になった（問題のある店も 0） |
 
 ### C 公開（2026-12-26）
 
@@ -89,7 +78,7 @@ Security Insights の見出しと対応:
 
 ### 公開の後に残っていること
 
-- 座標の無い店が 0 になったら、毎分の Cron を消す（`23 * * * *` は残す）。
+- 一時の毎分の Cron を消す（座標はそろった。`23 * * * *` は残す）。
 - C-4（`www` のレコードを、旧サイトを指さない形に替える）。
 - A-3（キーが漏れたときの手順を Nao が読んで確かめる）。
 - D1 の取り込み用のトークンを消す（期限は 2027-01-02）。`.migration/` の片付けは [launch.md](launch.md) の E。
