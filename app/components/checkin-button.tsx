@@ -83,7 +83,7 @@ function LoggedOutCheckinButton({ hydrated }: { hydrated: boolean }) {
       <SheetContent
         // シートそのものにフォーカスを置くので、シート全体にフォーカスの輪を描かない（中のリンクとボタンには輪が出る）
         className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none"
-        closeLabel={t.izakaya_checkins.login_close}
+        closeLabel={t.izakayas.show.sheet_close}
         onOpenAutoFocus={(event) => {
           // 開いたときはシートそのもの（題と説明を読み上げる）へ。詳細の「旅程表追加」のシートと同じ
           event.preventDefault();
@@ -99,7 +99,7 @@ function LoggedOutCheckinButton({ hydrated }: { hydrated: boolean }) {
             <a href={loginHref}>{t.izakaya_checkins.login_button}</a>
           </Button>
           <Button type="button" variant="outline" size="lg" className="h-11 w-full" onClick={() => setOpen(false)}>
-            {t.izakaya_checkins.login_close}
+            {t.izakayas.show.sheet_close}
           </Button>
         </div>
       </SheetContent>

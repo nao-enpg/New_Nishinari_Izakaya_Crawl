@@ -71,7 +71,7 @@ const TEXTS: Record<
     far: (distance) => `You're ${distance} away (check-in works within 100 m)`,
     sessionExpired: "Your login has expired. Please log in again.",
     nearby: "10 nearby",
-    loginTitle: "Log in required",
+    loginTitle: "Login required",
     loginText: "Log in with your Google account to check in at the bar. You can keep a record of how many times you've visited.",
     loginButton: "Go to log in",
     loginClose: "Close",

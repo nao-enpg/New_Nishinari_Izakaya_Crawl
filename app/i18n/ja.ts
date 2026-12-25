@@ -463,11 +463,10 @@ export const ja = {
     // 遠いときの帯の距離（10m 単位で切り上げ。1,000m 以上は km）
     distance_m: "約{m}m",
     distance_km: "約{km}km",
-    // ログインしていないときに押したシート（2026-12-25 Nao。差分台帳 A-012。ボタンの文字はおぢの未ログインの案内と同じ）
+    // ログインしていないときに押したシート（2026-12-25 Nao。差分台帳 A-012。ボタンの文字はおぢの未ログインの案内と同じ。「閉じる」は詳細のシートの izakayas.show.sheet_close を使う）
     login_title: "ログインが必要です",
     login_text: "Googleアカウントでログインすると、お店でチェックインできます。来店した回数を記録できます。",
     login_button: "ログイン画面に進む",
-    login_close: "閉じる",
   },
   // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
   pwa_install: {

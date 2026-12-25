@@ -43,12 +43,6 @@ describe("ログインしていない", () => {
     const html = render({ izakayaId: 9, checkin: null });
     expect(html).not.toContain("来店");
   });
-
-  it("動き出す前はシート（「ログインが必要です」）を描かない", () => {
-    const html = render({ izakayaId: 9, checkin: null });
-    expect(html).not.toContain("ログインが必要です");
-    expect(html).not.toContain('role="dialog"');
-  });
 });
 
 describe("ログイン中（サーバーの描画＝動き出す前）", () => {

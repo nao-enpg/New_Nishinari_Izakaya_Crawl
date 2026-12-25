@@ -396,10 +396,9 @@ export const en = {
     visits_card: "Visits: {n}",
     distance_m: "about {m} m",
     distance_km: "about {km} km",
-    login_title: "Log in required",
+    login_title: "Login required",
     login_text: "Log in with your Google account to check in at the bar. You can keep a record of how many times you've visited.",
     login_button: "Go to log in",
-    login_close: "Close",
   },
   pwa_install: {
     label: "Add to Home Screen",
