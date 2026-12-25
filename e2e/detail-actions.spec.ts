@@ -263,10 +263,10 @@ test.describe("パソコンの幅の形（C-056）", () => {
       const tags = (await main(page).getByRole("list").first().boundingBox())!;
       const checkin = (await checkinOf(page).boundingBox())!;
       const heart = (await main(page).getByRole("button", { name: locale === "ja" ? "お気に入り" : "Favorite", exact: true }).boundingBox())!;
-      // 帯: チェックインは店名の右（同じ帯の上の方）で幅 300px、ハートはチェックインの左
+      // 帯: チェックインは店名の右（同じ帯の上の方）で幅 280px、ハートはチェックインの左
       expect(checkin.x).toBeGreaterThanOrEqual(h1.x + h1.width);
       expect(checkin.y).toBeLessThan(tags.y + tags.height);
-      expect(Math.abs(checkin.width - 300)).toBeLessThanOrEqual(1);
+      expect(Math.abs(checkin.width - 280)).toBeLessThanOrEqual(1);
       expect(heart.x + heart.width).toBeLessThanOrEqual(checkin.x);
       expect(checkin.x + checkin.width).toBeLessThanOrEqual(width);
       // ボタンの行: 帯の下で、4つが1行。高さ 44px 以上・60px 未満（文字つきの横長）、アイコンと名前が横に並ぶ

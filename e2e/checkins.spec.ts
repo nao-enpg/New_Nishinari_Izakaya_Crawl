@@ -166,6 +166,20 @@ for (const locale of ["ja", "en"] as const) {
   const t = TEXTS[locale];
 
   test.describe(`店の近くでチェックインする（US1・${locale}）`, () => {
+    test("スマホの幅（390px）では、チェックインはタグの下・丸いボタンの列の上で幅いっぱい（S-03 の A。パソコンの形〈C-056〉は 1024px 以上だけ）", async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await loginAsNew(page, testInfo, locale);
+      await openDetail(page, TARGET, locale);
+      const [tags, area, group] = await Promise.all([
+        main(page).getByRole("list").first().boundingBox(),
+        checkinArea(page).boundingBox(),
+        main(page).getByRole("group").boundingBox(),
+      ]);
+      expect(area!.y).toBeGreaterThanOrEqual(tags!.y + tags!.height);
+      expect(group!.y).toBeGreaterThanOrEqual(area!.y + area!.height);
+      expect(Math.abs(area!.width - group!.width)).toBeLessThanOrEqual(1);
+    });
+
     test("50m で押すと、帯「チェックインしました」と回数が出て、済みの形になる。要求は店の番号と inline だけ", async ({ page, context }, testInfo) => {
       await loginAsNew(page, testInfo, locale);
       await allowAt(context, northOf(locationOf(TARGET), 50));

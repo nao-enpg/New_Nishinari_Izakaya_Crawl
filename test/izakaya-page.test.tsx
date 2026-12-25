@@ -221,11 +221,11 @@ describe("パソコンの幅の形（差分台帳 C-056。案C）", () => {
     expect(html).toMatch(/<main class="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 lg:max-w-6xl lg:py-8">/);
   });
 
-  it("上の帯は、店名とタグ（左）とチェックイン（右 300px）の2列。帯の中の順は店名 → タグ → チェックイン", () => {
+  it("上の帯は、店名とタグ（左）とチェックイン（右 280px）の2列。帯の中の順は店名 → タグ → チェックイン", () => {
     const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true });
     const head = html.match(/<div data-testid="detail-head" class="([^"]*)">([\s\S]*?)<div role="group"/);
     expect(head).not.toBeNull();
-    expect(head![1]).toContain("lg:grid-cols-[minmax(0,1fr)_300px]");
+    expect(head![1]).toContain("lg:grid-cols-[minmax(0,1fr)_280px]");
     expect(head![1]).toContain("space-y-6");
     const body = head![2];
     expect(body.indexOf("<h1")).toBeLessThan(body.indexOf("<ul"));
