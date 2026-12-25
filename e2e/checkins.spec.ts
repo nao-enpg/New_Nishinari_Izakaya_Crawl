@@ -37,6 +37,11 @@ const TEXTS: Record<
     far: (distance: string) => string;
     sessionExpired: string;
     nearby: string;
+    /** ログインしていないときのシート（2026-12-25 Nao。差分台帳 A-012） */
+    loginTitle: string;
+    loginText: string;
+    loginButton: string;
+    loginClose: string;
   }
 > = {
   ja: {
@@ -50,6 +55,10 @@ const TEXTS: Record<
     far: (distance) => `お店から${distance}離れています（100m 以内でチェックインできます）`,
     sessionExpired: "ログインが切れました。もう一度ログインしてください。",
     nearby: "近くの10件",
+    loginTitle: "ログインが必要です",
+    loginText: "Googleアカウントでログインすると、お店でチェックインできます。来店した回数を記録できます。",
+    loginButton: "ログイン画面に進む",
+    loginClose: "閉じる",
   },
   en: {
     button: "Check in",
@@ -62,6 +71,10 @@ const TEXTS: Record<
     far: (distance) => `You're ${distance} away (check-in works within 100 m)`,
     sessionExpired: "Your login has expired. Please log in again.",
     nearby: "10 nearby",
+    loginTitle: "Log in required",
+    loginText: "Log in with your Google account to check in at the bar. You can keep a record of how many times you've visited.",
+    loginButton: "Go to log in",
+    loginClose: "Close",
   },
 };
 
@@ -123,6 +136,8 @@ function visitsText(count: number, day: string, locale: Locale): string {
 const main = (page: Page) => page.getByRole("main");
 const checkinArea = (page: Page) => page.getByTestId("checkin");
 const checkinButton = (page: Page) => checkinArea(page).getByRole("button");
+/** ログインしていないときの「ログインが必要です」のシート（Radix のシートは <main> の外に描かれる） */
+const loginSheet = (page: Page, locale: Locale) => page.getByRole("dialog", { name: TEXTS[locale].loginTitle, exact: true });
 
 async function allowAt(context: BrowserContext, point: { lat: number; lng: number }): Promise<void> {
   await context.grantPermissions(["geolocation"]);
@@ -395,16 +410,74 @@ test.describe("押せないときに理由が分かる（US3）", () => {
     await expect(button).toHaveAccessibleDescription(TEXTS.ja.noLocation);
   });
 
-  test("ログインしていないとログインの画面へ移り、ログインの後に同じ詳細へ戻る", async ({ page }, testInfo) => {
+  test("ログインしていないと押してもすぐには移らず、「ログインが必要です」のシートが出る。「ログイン画面に進む」でログインすると同じ詳細へ戻る", async ({ page }, testInfo) => {
     await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のチェックインの人" });
     await openDetail(page, TARGET, "ja");
-    await checkinArea(page).getByRole("link", { name: TEXTS.ja.button, exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("return_to") === `/izakayas/${TARGET}?locale=ja`);
+    const url = page.url();
+    const requests = recordCheckinRequests(page);
+    await checkinArea(page).getByRole("button", { name: TEXTS.ja.button, exact: true }).click();
+    const sheet = loginSheet(page, "ja");
+    await expect(sheet).toBeVisible();
+    // 開いたときはシートそのものにフォーカスする（詳細のほかのシートと同じ）
+    await expect(sheet).toBeFocused();
+    await expect(sheet).toHaveAccessibleDescription(TEXTS.ja.loginText);
+    expect(page.url()).toBe(url);
+    const login = sheet.getByRole("link", { name: TEXTS.ja.loginButton, exact: true });
+    await expect(login).toHaveAttribute("href", `/login?locale=ja&return_to=${encodeURIComponent(`/izakayas/${TARGET}?locale=ja`)}`);
+    await login.click();
+    await expect(page).toHaveURL((u) => u.pathname === "/login" && u.searchParams.get("return_to") === `/izakayas/${TARGET}?locale=ja`);
     await waitForHydration(page);
     await loginPageButton(page, "ja").click();
-    await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${TARGET}`);
+    await expect(page).toHaveURL((u) => u.pathname === `/izakayas/${TARGET}`);
     await waitForHydration(page);
     await expect(checkinButton(page)).toHaveText(TEXTS.ja.button);
+    expect(requests).toHaveLength(0);
+  });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`ログインしていないときのシートは「${TEXTS[locale].loginClose}」・×・Esc で閉じ、フォーカスはボタンに戻る。要求は出ず、URL も変わらない（${locale}）`, async ({ page }) => {
+      await openDetail(page, TARGET, locale);
+      const url = page.url();
+      const requests = recordCheckinRequests(page);
+      const opener = checkinArea(page).getByRole("button", { name: TEXTS[locale].button, exact: true });
+      const sheet = loginSheet(page, locale);
+
+      await opener.click();
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByText(TEXTS[locale].loginText, { exact: true })).toBeVisible();
+      // 下の「閉じる」（文字のボタン。読み上げの名前は右上の × と同じで、× はシートの中の最後に描かれる）
+      await sheet.getByRole("button", { name: TEXTS[locale].loginClose, exact: true }).first().click();
+      await expect(sheet).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      // 右上の ×
+      await opener.click();
+      await expect(sheet).toBeVisible();
+      await sheet.locator('[data-slot="sheet-close"]').click();
+      await expect(sheet).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      // Esc
+      await opener.click();
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await expect(opener).toBeFocused();
+
+      expect(page.url()).toBe(url);
+      expect(requests).toHaveLength(0);
+    });
+  }
+
+  test("JavaScript が動く前（サーバーの描画）は、ログインの画面へのふつうのリンク（戻り先は同じ詳細）", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await open(page, `/izakayas/${TARGET}`, { locale: "ja" });
+    await expect(checkinArea(page).getByRole("link", { name: TEXTS.ja.button, exact: true })).toHaveAttribute(
+      "href",
+      `/login?locale=ja&return_to=${encodeURIComponent(`/izakayas/${TARGET}?locale=ja`)}`,
+    );
+    await context.close();
   });
 
   test("ログインが切れていると、ログインのボタンつきの帯が出て、行は作らない", async ({ page, context }, testInfo) => {
