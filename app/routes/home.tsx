@@ -78,7 +78,7 @@ export default function Home() {
  * 説明は aria-describedby で読み上げる。
  * - 写真は CSS の背景（app/app.css の .bg-photo-beer・.bg-photo-cheers）。写真が届く前に文字が出て、届く前と届かないときは --card の暗い地
  * - 名前（見出しの書体）と説明は --photo-foreground で、写真が白でも黒でも読める地の上に載せる
- *   - スマホの幅（横に2枚。C-046、UI 改善案の3）: 角丸の箱を置かず、カードの写真の下側を地の色へぼかし（35% から下は地の色の 80% 以上）、その上に置く。
+ *   - スマホの幅（横に2枚。C-046、UI 改善案の3）: 角丸の箱を置かず、名前と説明の後ろから上へ 3rem まで写真を地の色へぼかし（文字の上の端から下は地の色の 80% 以上）、その上に置く。
  *     余白と文字を少し小さくする（文字は 13px より小さくしない。docs/design.md の 3）。最小の高さは 160px
  *   - パソコンの幅: 今のまま、写真の下側の半透明の暗い地（--photo-scrim。角 12px）の箱の上（比は test/node/contrast.test.ts の「写真の上の文字」）。最小の高さは 224px
  * - 角 20px と --border の線（docs/design.md の 4・5）。光と影は付けない（2）。指したときは線をシアンにし、動きを減らす設定でなければ少し上へ動かす
@@ -95,9 +95,16 @@ function TopCard(props: { to: string; photoClassName: string; title: string; des
       // みなし、後ろの bg-card とぶつかるとして写真のほうを落とす（写真が出なくなる。e2e/top.spec.ts）。bg-card は写真が届く前と届かないときの地
       className={`${props.photoClassName} relative flex min-h-40 flex-col justify-end overflow-hidden rounded-[20px] border bg-card bg-cover bg-center p-3 text-photo-foreground hover:border-primary motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 md:min-h-56 md:p-4`}
     >
-      {/* スマホの幅だけ: 写真の下側を地の色へぼかす（飾り。読み上げない）。パソコンの幅は下の箱の地 */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-background/80 via-35% to-background/95 md:hidden" />
-      <div className="relative md:rounded-lg md:bg-photo-scrim md:p-4">
+      <div className="relative isolate md:rounded-lg md:bg-photo-scrim md:p-4">
+        {/*
+          スマホの幅だけ: 名前と説明の後ろから上へ 3rem まで、写真を地の色へぼかす（飾り。読み上げない）。パソコンの幅は箱の地。
+          文字の上の端から下は地の色の 80% 以上で、上の 3rem で写真へ薄れていく。ぼかしが文字に付いて伸びるので、英語のように名前と説明が
+          何行にも折れて文字がカードの上のほうまで来ても、文字の後ろは濃いまま（PR #117 のレビュー）。カードの外へはみ出す分は overflow-hidden で切る
+        */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-x-3 -top-12 -bottom-3 -z-10 bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--background)_80%,transparent)_3rem,color-mix(in_oklab,var(--background)_95%,transparent))] md:hidden"
+        />
         <h2 className="text-base leading-snug md:text-xl">{props.title}</h2>
         <p id={descriptionId} className="mt-1 text-[13px] leading-normal md:text-base">
           {props.description}

@@ -935,6 +935,19 @@ test.describe("phone top revert", () => {
     });
   }
 
+  // 英語の入口のカード（長い文が狭いカードで何行にも折れる。PR #117 のレビュー）。幅 320 と 390 で、入口のカードのところまで動かして撮る
+  for (const width of [320, 390]) {
+    test(`top-revert-sp-en-cards-${width}.jpg @top-revert`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await open(page, "/", { locale: "en", colorScheme: "dark" });
+      await waitForHydration(page);
+      await page.getByRole("main").getByRole("link", { name: "Make a Drinking Plan", exact: true }).scrollIntoViewIfNeeded();
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, `top-revert-sp-en-cards-${width}.jpg`), type: "jpeg", quality: 70 });
+    });
+  }
+
   // iPhone 14 の Safari の見える高さ（ツールバーの分を引いた高さ）
   test("top-revert-sp-ja-664.jpg @top-revert", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });

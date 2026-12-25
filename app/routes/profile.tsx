@@ -296,7 +296,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
         <ul className="border-t">
           {/* ホーム画面に追加（F21。specs/021-pwa-install の FR-006）。出さないときは中身が空になり、行ごと消す */}
           <li className="border-b empty:hidden">
-            <InstallGuideCard variant="row" />
+            <InstallGuideCard />
           </li>
           {/* ログアウト（F9〈contracts/screens.md の 8、FR-009〉からマイページの中）。今までと同じフォーム:
               JavaScript が無くても動くふつうのフォームの POST（/logout?locale=<言語>）で、reloadDocument で画面全体を読み直す。CSRF の確かめは入口（workers/）のまま */}

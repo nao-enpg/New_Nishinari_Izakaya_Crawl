@@ -313,6 +313,34 @@ for (const viewport of [
   });
 }
 
+// 英語は名前と説明が長く、横に2枚の狭いカードでは何行にも折れて、文字がカードの上のほうまで来る（PR #117 のレビュー）。
+// ぼかしは名前と説明に付いて伸び、文字の上の端より 3rem 上から始まるので、文字の後ろは地の色の 80% 以上のまま（home.tsx の TopCard）
+test.describe("トップの入口の英語の文字とぼかし（スマホの幅）", () => {
+  for (const width of [320, 390]) {
+    test(`en: 幅 ${width} で、名前と説明の後ろが、ぼかしの濃い所（文字の上の端から 3rem 上より下）に入る`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, "/", { locale: "en", colorScheme: "dark" });
+      for (const name of [TEXTS.en.izakaya, TEXTS.en.plan]) {
+        const link = page.getByRole("main").getByRole("link", { name, exact: true });
+        const result = await link.evaluate((el) => {
+          const heading = el.querySelector("h2")!.getBoundingClientRect();
+          const description = el.querySelector("p")!.getBoundingClientRect();
+          const overlay = [...el.querySelectorAll<HTMLElement>("[aria-hidden='true']")].find((child) =>
+            getComputedStyle(child).backgroundImage.includes("linear-gradient"),
+          );
+          if (!overlay) return null;
+          const box = overlay.getBoundingClientRect();
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          return { darkFrom: box.top + 3 * rem, textTop: heading.top, overlayBottom: box.bottom, textBottom: description.bottom };
+        });
+        expect(result, `${name}: ぼかしが無い`).not.toBeNull();
+        expect(result!.textTop, `${name}: 文字がぼかしの薄い所にかかる`).toBeGreaterThanOrEqual(result!.darkFrom - 1);
+        expect(result!.overlayBottom, `${name}: ぼかしが説明の下まで届かない`).toBeGreaterThanOrEqual(result!.textBottom);
+      }
+    });
+  }
+});
+
 // パソコンの幅は今のまま（写真は画面の高さの 70% 程度、入口は横に2枚。C-046 はスマホだけ）
 test.describe("トップの写真と入口（パソコンの幅 1280×800）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });

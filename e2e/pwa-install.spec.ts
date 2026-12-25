@@ -4,7 +4,8 @@
 // - iPhone の UA では、押すと共有ボタンからの手順のシート。閉じるとボタンにフォーカスが戻る（ja・en）
 // - Android の UA で確認を出せないときは、メニューからの手順のシート
 // - 偽の beforeinstallprompt では、押すとその prompt が1回呼ばれ、appinstalled で行が消える。2回目は手順のシート
-// - ホーム画面から開いた形（display-mode: standalone）・アプリ内ブラウザ・JavaScript なしでは、出さない
+// - ホーム画面から開いた形（display-mode: standalone）では、出さない。アプリ内ブラウザ（ログインできないのでマイページを開けない）と
+//   JavaScript なしで出さないことは、判定の単体テスト（test/pwa-install-guide.test.ts）と、部品が画面が動き出してから描くことで確かめる
 // - service worker を登録しない（S-01 の A）
 // 本物のブラウザが出す beforeinstallprompt は、どのテストでも止める（Chromium が自分で出すと、UA によらず「確認を出せる」になるため）。
 // 偽のイベントには印（__e2eFake）を付けて通す。合成データだけを使う（マイページにログインする人は合成の新しい人）。
@@ -22,8 +23,6 @@ const UA = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
   androidChrome:
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-  iphoneX:
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.70",
 };
 
 const TEXTS = {
@@ -178,19 +177,6 @@ test.describe("iPhone の Safari（手順のシート）", () => {
   });
 });
 
-test.describe("アプリ内ブラウザ（X）", () => {
-  test.use({ viewport: MOBILE, userAgent: UA.iphoneX, hasTouch: true });
-  test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
-
-  // アプリ内ブラウザではログインできない（ログインの画面は外のブラウザで開く案内。A-002）ので、マイページは開けない。
-  // 出すかの判定（アプリ内ブラウザは出さない）は単体テスト（install-guide の判定）で確かめ、ここではトップに出ないことだけを見る
-  test("ja: トップに出さない（A-002 の判定と同じ）", async ({ page }) => {
-    await openTop(page, "ja");
-    await nextFrame(page);
-    await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
-  });
-});
-
 test.describe("Android の Chrome", () => {
   test.use({ viewport: MOBILE, userAgent: UA.androidChrome, hasTouch: true });
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
@@ -234,16 +220,6 @@ test.describe("パソコン（S-02 の A）", () => {
     await addButton(page, "ja").click();
     await expect.poll(() => promptCalls(page)).toBe(1);
     await expect(card(page, "ja")).toHaveCount(0);
-  });
-});
-
-test.describe("JavaScript なし", () => {
-  test.use({ viewport: MOBILE, userAgent: UA.iphoneSafari, javaScriptEnabled: false });
-
-  test("ja: トップに出さない（サーバーの描画には無い）", async ({ page }) => {
-    await open(page, "/", { locale: "ja", colorScheme: "dark" });
-    await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(TEXTS.ja.button, { exact: true })).toHaveCount(0);
   });
 });
 
