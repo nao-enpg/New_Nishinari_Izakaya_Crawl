@@ -47,8 +47,8 @@
 
    ```powershell
    cd ~
-   git clone https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl.git
-   cd New_Nishinari_Izakaya_Crawl
+   git clone https://github.com/nao-enpg/Nishinari_Izakaya_Crawl_Forever_With_You.git
+   cd Nishinari_Izakaya_Crawl_Forever_With_You
    pnpm install
    ```
 
@@ -60,7 +60,7 @@
 毎回、始める前にリポジトリのフォルダで次を流す。
 
 ```powershell
-cd ~\New_Nishinari_Izakaya_Crawl
+cd ~\New_Nishinari_Izakaya_Crawl   # 2026-12-26 より後に clone した PC では、Nishinari_Izakaya_Crawl_Forever_With_You
 git pull
 pnpm install
 ```

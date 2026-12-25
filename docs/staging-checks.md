@@ -79,7 +79,7 @@
 
 **2026-12-09**（Nao が確かめ、Claude が記録）。出したもの: main の `8078a88`（F3 と F4 をまとめて出した）。確かめた点は `specs/004-izakaya/quickstart.md` の 7。
 
-- 出す前（T066〜T068）: Maps のプロジェクトで、Maps JavaScript API と Places UI Kit が有効なことを確かめた。Map ID（JavaScript・ベクター）を作り、PR [#21](https://github.com/nao-enpg/New_Nishinari_Izakaya_Crawl/pull/21) で `wrangler.jsonc` の staging に入れた。ブラウザ用キーの制限（HTTP リファラーは staging のホストだけ、API は Maps JavaScript API と Places UI Kit だけ）と、staging の secret `MAPS_BROWSER_KEY` があることを確かめた。
+- 出す前（T066〜T068）: Maps のプロジェクトで、Maps JavaScript API と Places UI Kit が有効なことを確かめた。Map ID（JavaScript・ベクター）を作り、PR [#21](https://github.com/nao-enpg/Nishinari_Izakaya_Crawl_Forever_With_You/pull/21) で `wrangler.jsonc` の staging に入れた。ブラウザ用キーの制限（HTTP リファラーは staging のホストだけ、API は Maps JavaScript API と Places UI Kit だけ）と、staging の secret `MAPS_BROWSER_KEY` があることを確かめた。
 
 | 番号 | 確かめたこと | 結果 |
 | --- | --- | --- |

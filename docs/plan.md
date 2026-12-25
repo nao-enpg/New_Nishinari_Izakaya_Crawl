@@ -344,7 +344,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 
 | 項目 | 決める時期 |
 | --- | --- |
-| 新リポジトリの名前 | **決定（P0）**: nao-enpg/New_Nishinari_Izakaya_Crawl（もう一度の引っ越しはやめ、T20 で名前を `Nishinari_Izakaya_Crawl_Forever_With_You` に変える。Issue #2、2026-12-06） |
+| 新リポジトリの名前 | **`Nishinari_Izakaya_Crawl_Forever_With_You`（2026-12-26 に変えた）**。決定（P0）: nao-enpg/New_Nishinari_Izakaya_Crawl（もう一度の引っ越しはやめ、T20 で名前を `Nishinari_Izakaya_Crawl_Forever_With_You` に変える。Issue #2、2026-12-06） |
 | nishinari-izakaya.net の DNS の管理先 | **確認済み（2026-11-14）**: 旧サイトのときから Cloudflare で管理している |
 | 旧 DB からデータを取り出す場所（Nao の PC か GitHub Actions か） | **決定（2026-12-04）**: Nao の PC（個人データを手元から出さない）。手順は `scripts/migrate/README.md` |
 | ログインをリダイレクト方式にするか、ポップアップ方式にするか | F3 の plan。T12 は 2026-12-05 に済み（iPhone の Safari と Android の Chrome で、両方式とも成功）。使い勝手と作りの簡単さで比べる |
