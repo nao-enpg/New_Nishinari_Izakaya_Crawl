@@ -67,6 +67,22 @@ describe("列（role=group）", () => {
     expect(render("ja", props({ isLoggedIn: true }))).toContain("grid-cols-4");
     expect(render("ja", props())).toContain("grid-cols-3");
   });
+
+  it("パソコンの幅（lg）では、格子をやめて1行に並べ、下に線を引く（C-056）", () => {
+    const html = render("ja", props({ isLoggedIn: true, plans: PLANS }));
+    expect(html).toMatch(/<div role="group"[^>]*class="[^"]*lg:flex lg:flex-wrap lg:border-b lg:border-border lg:pb-6/);
+  });
+
+  it("パソコンの幅（lg）では、1つのボタンは文字つきの横長（高さ 44px・地・角 999px。アイコン 20px・名前 14px で折り返さない）（C-056）", () => {
+    const html = render("ja", props({ isLoggedIn: true, plans: PLANS }));
+    const all = controls(html);
+    expect(all).toHaveLength(4);
+    for (const control of all) {
+      for (const cls of ["lg:min-h-11", "lg:flex-row", "lg:rounded-full", "lg:bg-button-surface"]) expect(control.open).toContain(cls);
+    }
+    expect(html).toContain("size-6 lg:size-5");
+    expect(html).toContain("lg:text-sm lg:whitespace-nowrap");
+  });
 });
 
 describe("経路検索・動画検索（新しいタブ）", () => {

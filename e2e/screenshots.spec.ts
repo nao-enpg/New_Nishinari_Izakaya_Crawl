@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@f24|@i74|@top-revert"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@f24|@i74|@top-revert|@pc-detail"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -1305,3 +1305,60 @@ for (const device of ["phone", "desktop"] as const) {
     });
   });
 }
+
+// ---- 居酒屋の詳細のパソコンの形（@pc-detail。差分台帳 C-056。2026-12-25 Nao が案C を選んだ）----
+// 暗い配色だけ。合成データ（pnpm db:reset の後）と偽の Google だけ。店は合成のクチコミのある REVIEW_SHOP_MIXED。
+// ログイン中は合成の旧ユーザー（LEGACY_GOOGLE_SUB。読むだけ）。パソコンは全体（fullPage）、スマホ（390）は今のままであることを見る全体。8枚:
+// - pc-detail-<1280|1440|1024>-ja.jpg、pc-detail-1280-en.jpg: ログイン中
+// - pc-detail-1280-logged-out-ja.jpg: ログインしていない（ボタン3つ・ハート無し）
+// - pc-detail-1023-ja.jpg: 境目のすぐ下（タブレットの形のまま）
+// - pc-detail-sp-ja.jpg、pc-detail-sp-logged-out-ja.jpg: スマホ（390×844、DPR 2）
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @pc-detail
+
+async function openPcDetail(page: Page, locale: Locale, loggedIn: boolean): Promise<void> {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+  if (loggedIn) {
+    await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await open(page, "/", { locale, colorScheme: "dark" });
+    await loginViaNav(page, locale);
+  }
+  await open(page, `/izakayas/${REVIEW_SHOP_MIXED}`, { locale, colorScheme: "dark" });
+  await waitForHydration(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settleF9(page);
+}
+
+test.describe("pc detail layout", () => {
+  for (const [locale, width] of [
+    ["ja", 1280],
+    ["ja", 1440],
+    ["ja", 1024],
+    ["en", 1280],
+    ["ja", 1023],
+  ] as const) {
+    const file = `pc-detail-${width}-${locale}.jpg`;
+    test(`${file} @pc-detail`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openPcDetail(page, locale, true);
+      await page.screenshot({ path: join(OUT_DIR, file), type: "jpeg", quality: 70, fullPage: true });
+    });
+  }
+
+  test("pc-detail-1280-logged-out-ja.jpg @pc-detail", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openPcDetail(page, "ja", false);
+    await page.screenshot({ path: join(OUT_DIR, "pc-detail-1280-logged-out-ja.jpg"), type: "jpeg", quality: 70, fullPage: true });
+  });
+});
+
+test.describe("sp detail layout unchanged", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  for (const loggedIn of [true, false]) {
+    const file = loggedIn ? "pc-detail-sp-ja.jpg" : "pc-detail-sp-logged-out-ja.jpg";
+    test(`${file} @pc-detail`, async ({ page }) => {
+      await openPcDetail(page, "ja", loggedIn);
+      await page.screenshot({ path: join(OUT_DIR, file), type: "jpeg", quality: 70, fullPage: true });
+    });
+  }
+});

@@ -241,6 +241,90 @@ test.describe("丸いボタンの列（US1）", () => {
   }
 });
 
+// ---- パソコンの幅の形（差分台帳 C-056。2026-12-25 Nao が案C を選んだ） ----------------------------------------------
+// 1024px 以上だけ: 上の帯（店名・タグ ｜ ハートとチェックイン）→ 文字つきの横長のボタンの行（下に線）→ 下の2列（写真の部品 ｜ 紹介文とクチコミ）。
+// 1023px 以下（タブレット・スマホ）は今のまま（チェックインはタグの下で幅いっぱい、丸いボタンは丸の下に名前）
+
+const checkinOf = (page: Page) => main(page).getByTestId("checkin");
+const reviewsHeadingOf = (page: Page) => main(page).locator("#reviews");
+
+test.describe("パソコンの幅の形（C-056）", () => {
+  for (const [locale, width] of [
+    ["ja", 1280],
+    ["ja", 1440],
+    ["en", 1280],
+    ["ja", 1024],
+  ] as const) {
+    test(`${locale}・${width}px: 店名の右にハートとチェックイン、その下に横長のボタン4つが1行、下に写真の部品とクチコミが横に並ぶ`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await loginAs(page, locale, uniqueGoogleSub(testInfo), "合成の丸いボタンの利用者");
+      await openDetail(page, locale, REVIEW_SHOP_MIXED);
+      const h1 = (await main(page).getByRole("heading", { level: 1 }).boundingBox())!;
+      const tags = (await main(page).getByRole("list").first().boundingBox())!;
+      const checkin = (await checkinOf(page).boundingBox())!;
+      const heart = (await main(page).getByRole("button", { name: locale === "ja" ? "お気に入り" : "Favorite", exact: true }).boundingBox())!;
+      // 帯: チェックインは店名の右（同じ帯の上の方）で幅 280px、ハートはチェックインの左
+      expect(checkin.x).toBeGreaterThanOrEqual(h1.x + h1.width);
+      expect(checkin.y).toBeLessThan(tags.y + tags.height);
+      expect(Math.abs(checkin.width - 280)).toBeLessThanOrEqual(1);
+      expect(heart.x + heart.width).toBeLessThanOrEqual(checkin.x);
+      expect(checkin.x + checkin.width).toBeLessThanOrEqual(width);
+      // ボタンの行: 帯の下で、4つが1行。高さ 44px 以上・60px 未満（文字つきの横長）、アイコンと名前が横に並ぶ
+      const group = (await groupOf(page, locale).boundingBox())!;
+      expect(group.y).toBeGreaterThanOrEqual(Math.max(tags.y + tags.height, checkin.y + checkin.height));
+      const controls = controlsOf(page, locale);
+      await expect(controls).toHaveCount(4);
+      const boxes = [];
+      for (let i = 0; i < 4; i++) boxes.push((await controls.nth(i).boundingBox())!);
+      for (const [i, box] of boxes.entries()) {
+        expect(Math.abs(box.y - boxes[0]!.y)).toBeLessThan(1);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeLessThan(60);
+        if (i > 0) expect(box.x).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width);
+        const [icon, label] = [controls.nth(i).locator(":scope > span").first(), controls.nth(i).locator(":scope > span").last()];
+        const iconBox = (await icon.boundingBox())!;
+        const labelBox = (await label.boundingBox())!;
+        expect(labelBox.x).toBeGreaterThanOrEqual(iconBox.x + iconBox.width);
+        const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+        expect(labelBox.height).toBeLessThan(lineHeight * 1.5);
+      }
+      // 下の2列: 写真の部品はボタンの行の下の左、クチコミの節の見出しはその右（写真の部品の下端より上）
+      const photo = (await page.getByTestId("place-photo").boundingBox())!;
+      const reviews = (await reviewsHeadingOf(page).boundingBox())!;
+      expect(photo.y).toBeGreaterThanOrEqual(group.y + group.height);
+      expect(Math.abs(photo.width - 400)).toBeLessThanOrEqual(1);
+      expect(reviews.x).toBeGreaterThanOrEqual(photo.x + photo.width + 40);
+      expect(reviews.y).toBeLessThan(photo.y + photo.height);
+      // 横にはみ出さない
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+
+  for (const width of [1023, 390]) {
+    test(`ja・${width}px: 今の形のまま（チェックインはタグの下で幅いっぱい、丸いボタンは丸の下に名前、写真の部品はクチコミの上）`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await loginAs(page, "ja", uniqueGoogleSub(testInfo), "合成の丸いボタンの利用者");
+      await openDetail(page, "ja", REVIEW_SHOP_MIXED);
+      const tags = (await main(page).getByRole("list").first().boundingBox())!;
+      const checkin = (await checkinOf(page).boundingBox())!;
+      const group = (await groupOf(page, "ja").boundingBox())!;
+      expect(checkin.y).toBeGreaterThanOrEqual(tags.y + tags.height);
+      expect(Math.abs(checkin.width - group.width)).toBeLessThanOrEqual(1);
+      expect(group.y).toBeGreaterThanOrEqual(checkin.y + checkin.height);
+      const controls = controlsOf(page, "ja");
+      for (let i = 0; i < 4; i++) {
+        expect((await controls.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(76);
+        const iconBox = (await controls.nth(i).locator(":scope > span").first().boundingBox())!;
+        const labelBox = (await controls.nth(i).locator(":scope > span").last().boundingBox())!;
+        expect(labelBox.y).toBeGreaterThanOrEqual(iconBox.y + iconBox.height);
+      }
+      const photo = (await page.getByTestId("place-photo").boundingBox())!;
+      const reviews = (await reviewsHeadingOf(page).boundingBox())!;
+      expect(reviews.y).toBeGreaterThanOrEqual(photo.y + photo.height);
+    });
+  }
+});
+
 // ---- 店名の右のお気に入り（差分台帳 A-010） -------------------------------------------------------
 
 const FAVORITE: Record<Locale, string> = { ja: "お気に入り", en: "Favorite" };

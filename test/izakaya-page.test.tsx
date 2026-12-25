@@ -215,11 +215,39 @@ describe("お気に入り（A-010）", () => {
   });
 });
 
+describe("パソコンの幅の形（差分台帳 C-056。案C）", () => {
+  it("入れ物はパソコンの幅で max-w-6xl（スマホとタブレットは max-w-2xl のまま）", () => {
+    const html = render("/izakayas/1?locale=ja", data());
+    expect(html).toMatch(/<main class="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 lg:max-w-6xl lg:py-8">/);
+  });
+
+  it("上の帯は、店名とタグ（左）とチェックイン（右 280px）の2列。帯の中の順は店名 → タグ → チェックイン", () => {
+    const html = render("/izakayas/1?locale=ja", { ...data(), isLoggedIn: true });
+    const head = html.match(/<div data-testid="detail-head" class="([^"]*)">([\s\S]*?)<div role="group"/);
+    expect(head).not.toBeNull();
+    expect(head![1]).toContain("lg:grid-cols-[minmax(0,1fr)_280px]");
+    expect(head![1]).toContain("space-y-6");
+    const body = head![2];
+    expect(body.indexOf("<h1")).toBeLessThan(body.indexOf("<ul"));
+    expect(body.indexOf("<ul")).toBeLessThan(body.indexOf('data-testid="checkin"'));
+  });
+
+  it("下の2列は、写真の部品（左 400px）と、紹介文とクチコミ（右）。並び（DOM の順）は写真の部品 → 紹介文 → クチコミのまま", () => {
+    const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
+    const at = html.indexOf('data-testid="detail-body"');
+    expect(at).toBeGreaterThan(html.indexOf('role="group"'));
+    expect(html).toMatch(/<div data-testid="detail-body" class="[^"]*lg:grid-cols-\[400px_minmax\(0,1fr\)\][^"]*">/);
+    const rest = html.slice(at);
+    expect(rest.indexOf('data-testid="place-photo"')).toBeLessThan(rest.indexOf('data-testid="shop-description"'));
+    expect(rest.indexOf('data-testid="shop-description"')).toBeLessThan(rest.indexOf('id="reviews"'));
+  });
+});
+
 describe("写真の場所", () => {
   it("部品の枠を --card の地の枠（線と余白）で囲まない（C-053。UI 改善案の1）。幅は 250〜400px の入れ物", () => {
     const html = render("/izakayas/1?locale=ja", data({}, { browserKey: "dummy-key" }));
     expect(html).not.toContain("rounded-[20px] border bg-card p-3");
-    expect(html).toMatch(/<div class="mx-auto w-full max-w-\[400px\] min-w-\[250px\]">\s*<div[^>]*data-testid="place-photo"/);
+    expect(html).toMatch(/<div class="mx-auto w-full max-w-\[400px\] min-w-\[250px\] lg:mx-0">\s*<div[^>]*data-testid="place-photo"/);
   });
 
   it("設定が無ければ代替の画像で、リンクにしない（同じ画面）。place_id を data 属性に持つ", () => {

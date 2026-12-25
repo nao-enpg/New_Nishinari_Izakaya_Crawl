@@ -34,7 +34,7 @@
 //   動き出す前は押せない（disabledUntilHydrated。JavaScript が無いときの送信は一覧へ戻るため。「旅程表追加」と同じ扱い）。
 //   お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
 //   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
-// - F24（specs/024-izakaya-checkins の contracts/screens.md の 1・2、contracts/http.md の 2・5、research.md R-06・R-07、S-03 の A）: タグの下・丸いボタンの列の上に
+// - F24（specs/024-izakaya-checkins の contracts/screens.md の 1・2、contracts/http.md の 2・5、research.md R-06・R-07、S-03 の A）: タグの下・丸いボタンの列の上（パソコンの幅では店名とタグの右の帯。C-056）に
 //   チェックインのボタン（CheckinButton）。loader はログイン中だけ checkin（店の有効な座標と本人の回数）を返す。チェックインの送信の後は呼び直さない
 //   （回数は応答で替える。root も読み直さない）。ログイン中は口の経路を先に読む（ActionRoutePreload。通信が切れた後の最初の押しでもエラーページにしない）
 import { env } from "cloudflare:workers";
@@ -126,58 +126,68 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   const lang = locale === "en" ? "ja" : undefined;
 
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6">
-      <div className="space-y-3">
-        {/* 店名の右に、ログイン中だけハート（A-010。一覧のカードのハートと同じ部品・送り先・動き） */}
-        <div className="flex items-start gap-3">
-          <h1 lang={lang} className="min-w-0 flex-1 text-[1.75rem] leading-tight break-words">
-            {shop.name}
-          </h1>
-          {isLoggedIn && (
-            <div className="shrink-0">
-              <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} disabledUntilHydrated />
-              {/* 登録・解除の送り先の経路を先に読む（通信が切れた後の最初の押しでもエラーページにしない。一覧と同じ。F7 の R-03） */}
-              <ActionRoutePreload action={`/favorites?izakaya_id=${shop.id}&locale=${locale}`} method="post" routeId="routes/favorites" />
-              <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
-            </div>
+    // パソコンの幅（1024px 以上。lg）だけ、上の帯（店名・タグ ｜ チェックイン）→ 文字つきの横長のボタンの行 → 下の2列（写真の部品 ｜ 紹介文とクチコミ）にする
+    // （差分台帳 C-056。2026-12-25 Nao が案C を選んだ）。並び（DOM の順）はスマホと同じで、スマホとタブレットの見た目は変えない（入れ物の div を足しただけ。間は space-y-6 のまま）
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-6 lg:max-w-6xl lg:py-8">
+      <div data-testid="detail-head" className="space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-x-3 lg:space-y-0">
+        <div className="space-y-3">
+          {/* 店名の右に、ログイン中だけハート（A-010。一覧のカードのハートと同じ部品・送り先・動き） */}
+          <div className="flex items-start gap-3">
+            <h1 lang={lang} className="min-w-0 flex-1 text-[1.75rem] leading-tight break-words">
+              {shop.name}
+            </h1>
+            {isLoggedIn && (
+              <div className="shrink-0">
+                <FavoriteButton izakayaId={shop.id} favoriteId={shop.favoriteId} disabledUntilHydrated />
+                {/* 登録・解除の送り先の経路を先に読む（通信が切れた後の最初の押しでもエラーページにしない。一覧と同じ。F7 の R-03） */}
+                <ActionRoutePreload action={`/favorites?izakaya_id=${shop.id}&locale=${locale}`} method="post" routeId="routes/favorites" />
+                <ActionRoutePreload action={`/favorites/1?locale=${locale}`} method="delete" routeId="routes/favorite" />
+              </div>
+            )}
+          </div>
+          {shop.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {shop.tags.map((tag) => (
+                <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
+                  {tag.name}
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-        {shop.tags.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5">
-            {shop.tags.map((tag) => (
-              <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
-                {tag.name}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {/* チェックインのボタン（F24。タグの下・丸いボタンの列の上。S-03 の A）。ログインしていないときはログインの画面へのリンク */}
-      <div data-testid="checkin">
-        {/* key: 別の店の詳細へ移ったら作り直す（確かめている間・送っている間の状態と応答を、移った先に持ち込まない。レビューの指摘） */}
-        <CheckinButton key={shop.id} izakayaId={shop.id} checkin={checkin} />
-        {checkin !== null && <ActionRoutePreload action={`/izakaya_checkins?locale=${locale}`} method="post" routeId="routes/izakaya-checkins" />}
+        {/* チェックインのボタン（F24。タグの下・丸いボタンの列の上。S-03 の A。パソコンの幅では店名とタグの右の帯。C-056）。ログインしていないときはログインの画面へのリンク */}
+        <div data-testid="checkin">
+          {/* key: 別の店の詳細へ移ったら作り直す（確かめている間・送っている間の状態と応答を、移った先に持ち込まない。レビューの指摘） */}
+          <CheckinButton key={shop.id} izakayaId={shop.id} checkin={checkin} />
+          {checkin !== null && <ActionRoutePreload action={`/izakaya_checkins?locale=${locale}`} method="post" routeId="routes/izakaya-checkins" />}
+        </div>
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
       <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />
-      {/* 部品の枠（PlacePhoto の中の div。角 16px の暗い面）をそのまま置く（外側の --card の地の枠はやめた。C-053）。
-          幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
-      <div className="mx-auto w-full max-w-[400px] min-w-[250px]">
-        {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
-        <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
+      {/* パソコンの幅では、写真の部品（幅 400px）を左、紹介文とクチコミを右に並べる（C-056） */}
+      <div data-testid="detail-body" className="space-y-6 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-x-12 lg:space-y-0">
+        {/* 部品の枠（PlacePhoto の中の div。角 16px の暗い面）をそのまま置く（外側の --card の地の枠はやめた。C-053）。
+            幅は、入れ物で 250〜400px にする（詳しい版の推奨の幅）。上に何も重ねない */}
+        <div className="mx-auto w-full max-w-[400px] min-w-[250px] lg:mx-0">
+          {/* href を渡さない（同じ画面なので、部品が表示できないときの代替の画像もリンクにしない） */}
+          <PlacePhoto key={shop.placeId} placeId={shop.placeId} maps={maps} variant="detail" />
+        </div>
+        {/* 右の列の先頭の要素は上に余白を取らない（クチコミの節の mt-8。紹介文が無い店で写真の部品と上をそろえる） */}
+        <div className="space-y-6 lg:min-w-0 lg:[&>:first-child]:mt-0">
+          {shop.description !== null && (
+            <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
+              {shop.description}
+            </p>
+          )}
+          {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（loader の links.googleMap と辞書の google_map は残す）。
+              F23 で「行き方を調べる」「YouTubeで検索」の行（ExternalRow）は丸いボタンの列にした。戻すときは、丸いボタンの列（DetailActions）に、
+              MapPin のアイコンで次の行を足す（t は useT()）
+            <ExternalAction href={links.googleMap} icon={MapPin} label={t.izakayas.show.google_map} />
+            */}
+          {/* 店が替われば、書きかけ・送信の状態・「もっと見る」の件数を作り直す（key） */}
+          <ReviewSection key={shop.id} izakayaId={shop.id} reviews={reviews} viewer={viewer} />
+        </div>
       </div>
-      {shop.description !== null && (
-        <p data-testid="shop-description" lang={lang} className="break-words whitespace-pre-line">
-          {shop.description}
-        </p>
-      )}
-      {/* #64: 写真の部品が「マップで開く」の導線を出すので、自前の「Googleマップで見る」は出さない（loader の links.googleMap と辞書の google_map は残す）。
-          F23 で「行き方を調べる」「YouTubeで検索」の行（ExternalRow）は丸いボタンの列にした。戻すときは、丸いボタンの列（DetailActions）に、
-          MapPin のアイコンで次の行を足す（t は useT()）
-        <ExternalAction href={links.googleMap} icon={MapPin} label={t.izakayas.show.google_map} />
-        */}
-      {/* 店が替われば、書きかけ・送信の状態・「もっと見る」の件数を作り直す（key） */}
-      <ReviewSection key={shop.id} izakayaId={shop.id} reviews={reviews} viewer={viewer} />
     </main>
   );
 }
