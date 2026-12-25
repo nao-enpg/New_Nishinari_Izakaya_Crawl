@@ -1196,8 +1196,12 @@ test.describe("sp f24 checkin", () => {
     await open(page, "/login", { locale: "ja", colorScheme: "dark" });
     await waitForHydration(page);
     const next = page.getByRole("button", { name: F24_TEXTS.ja.next, exact: true });
-    for (let i = 0; i < 3; i += 1) await next.click();
-    await expect(page.locator('[role="group"][aria-roledescription]').nth(3)).toBeInViewport();
+    const slides = page.locator('[role="group"][aria-roledescription]');
+    // 1枚ずつ、次の枚が画面に入り切るのを待ってから押す（滑らかなスクロールの途中で押すと、同じ枚に戻ることがある）
+    for (let i = 1; i <= 3; i += 1) {
+      await next.click();
+      await expect(slides.nth(i)).toBeInViewport({ ratio: 0.9 });
+    }
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "checkin-intro-sp-ja.jpg"), type: "jpeg", quality: 70 });
   });
