@@ -107,6 +107,3 @@ export function InstallGuideCard({ className }: { className?: string }) {
     </section>
   );
 }
-    </section>
-  );
-}
