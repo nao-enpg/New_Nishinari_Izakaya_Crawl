@@ -13,6 +13,7 @@
 | A-1 | Google 側の本番の準備（Firebase のプロジェクト、OAuth、Maps のキーと Map ID、Gemini のキー、GA の設定） | Nao | 済み（2026-12-26。下の「A-1 の進み具合」） |
 | A-2 | `wrangler.jsonc` の production に Firebase の設定と Map ID を足す PR | Claude（値は Nao） | 済み（2026-12-25） |
 | A-3 | キーが漏れたときの手順を確かめる | Nao | 未 |
+| A-4 | 回数の制限とセキュリティの設定を確かめる | Nao | 済み（2026-12-26。下の「A-4 の結果」） |
 | B | 1日目: 本番の Worker を出し、secret を入れ、本番の D1 に取り込む（公開しない） | Nao | 未 |
 | C | 2日目: 座標がそろったのを見て、ドメインを付け、スモークテスト | Nao → Claude | 未 |
 
@@ -31,6 +32,29 @@
 | A-1-9 GA の設定 | 済み（Nao が画面で設定した。公開されている gtag.js にも、ページの変更の設定が出ていない） |
 
 A-1-2・A-1-4・A-1-6 は、Nao の了承のもとで Claude Code が Nao の PC から gcloud などで設定し、読み返して確かめた。キーの値はどこにも出していない。
+
+### A-4 の結果（2026-12-26）
+
+| 番号 | 結果 |
+| --- | --- |
+| A-4-1 レート制限のルール | 付けた（Requests は `20` のまま）。staging でわざと連打すると `429` で止まり、待つと戻った |
+| A-4-2-1 staging の Preview URLs | 合格（オンだが、試した2つとも Access のログインに移った） |
+| A-4-2-2 WAF の管理ルール | 合格（オン） |
+| A-4-2-3 Browser Integrity Check | 合格（オン） |
+| A-4-2-4 Security Insights | 9件。下のテーブルのとおり |
+
+Security Insights の見出しと対応:
+
+| 見出し | 対応 |
+| --- | --- |
+| Users without MFA | Cloudflare のアカウントに2段階認証を付けた |
+| Domains supporting older TLS version | 最低の TLS の版を 1.2 に上げた。`www` と `staging` で 1.0 と 1.1 が断られるのを外から確かめた |
+| Domain without email is not protected from spoofing | 後でよい。メールを使わないドメインなので、SPF（`v=spf1 -all`）・DMARC（`p=reject`）・空の DKIM の TXT を足すのがおすすめ |
+| Domains without HSTS（apex と `www`） | 何もしない。新しいサイトが `includeSubDomains` 付きで付ける（`workers/security-headers.ts`）。Cloudflare 側ではオンにしない（二重になる） |
+| Bot Fight Mode not enabled | 入れない。WAF のルールで除外を作れず、ふだんの利用を止めるおそれがある。公開の後に見直す |
+| Review unwanted AI crawlers with AI Labyrinth | 入れない（ページにリンクが足される） |
+| No Turnstile enabled | 入れない（書き込みにはログインが要る） |
+| Security.txt not configured | 任意。公開の後に考える |
 
 ## 決めたこと
 
