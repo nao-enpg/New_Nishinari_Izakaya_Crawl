@@ -64,7 +64,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ### テスト（先に書き、失敗することを確かめる）
 
-- [ ] T002 [P] ドメインロジックの単体テスト `test/checkins-rules.test.ts`（新しい）。読む: research.md の R-02・R-05・R-10・R-17、data-model.md の 6、S-02。触る: `test/checkins-rules.test.ts`。
+- [x] T002 [P] ドメインロジックの単体テスト `test/checkins-rules.test.ts`（新しい）。読む: research.md の R-02・R-05・R-10・R-17、data-model.md の 6、S-02。触る: `test/checkins-rules.test.ts`。
   - `visitDayJst`: 日本時間の 4:59 は前の日・5:00 はその日（UTC の 19:59・20:00）、日本時間の 0:30 は前の日、月末（1月1日 4:59 は 12月31日）・年末の境。
   - `isWithinCheckinRadius`: 99.9・100 は真、100.1 は偽。
   - `formatCheckinDistance`: 10m 単位の切り上げ（100.1m・104.9m・109.9m は「約110m」、110m は「約110m」、234m は「約240m」）、切り上げて 1,000m 以上は km（990.1m は「約1.0km」、1,234m は「約1.2km」）。100m より大きいどの値でも「約100m」以下にならない。英語も。
@@ -72,40 +72,40 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
   - `checkinFailureNotice`: `denied`・`timeout`・`unavailable`・`unsupported` → S-02 の文のキー（A なら3つ。`timeout` と `unavailable` は同じキー）。
   - `isCheckinSubmission`: `POST` で `^/izakaya_checkins(\?|$)`（`?locale=` つき）は真、ほかの方法と経路は偽。
   - 定数（`CHECKIN_RADIUS_METERS`・`CHECKIN_DAILY_LIMIT`・`CHECKIN_DAY_START_HOUR_JST`・`CHECKIN_POSITION_OPTIONS`）の値。
-- [ ] T003 [P] D1 の文の結合テスト `test/db/izakaya-checkins.test.ts`（新しい。テストの D1 にマイグレーション 0007 まで当てる。`test/db/izakaya-reviews.test.ts` の作りに倣う）。読む: data-model.md の 1・3・7、research.md の R-04・R-05・R-09。触る: `test/db/izakaya-checkins.test.ts`。
+- [x] T003 [P] D1 の文の結合テスト `test/db/izakaya-checkins.test.ts`（新しい。テストの D1 にマイグレーション 0007 まで当てる。`test/db/izakaya-reviews.test.ts` の作りに倣う）。読む: data-model.md の 1・3・7、research.md の R-04・R-05・R-09。触る: `test/db/izakaya-checkins.test.ts`。
   - 消すテーブルの並びに `izakaya_checkins` を `users`・`izakayas` より前に置き、`sqlite_sequence` も消す。
   - 書く（3.2）: 行の値（`visit_day` は朝5時区切りの日付、`created_at` は渡した時刻）、作ったときの `visits`（回数と最後の日）。同じ人・店・日の2回目は行を作らず `already` で、`visits` は1回目と同じ。朝5時の前と後は別の日で2行。その日（朝5時区切り）に 29 店なら 30 店目を作れ、30 店あれば `limited`。上限の日でも、済んだ店には `already`（上限より先）。前の日の行とほかの人の行は数えない。非表示の店・place_id の無い店・無い店は `not_found`。座標が無い店・`location_fetched_at` が無い店・取得から 30 日ちょうど（`isLocationValid` が偽になる境）の店は `no_location`、30 日より少し新しい店は作れる。
   - 回数（3.1）: 一覧・マイページの文は本人の店ごとの回数だけ（0回の店は無い、ほかの人の行は入らない）。詳細の文は本人のその店の `count`・`last_day`（0回なら `null`）・`today`（朝5時区切りの今日の有無）。
   - 列（FR-004・FR-019）: `PRAGMA table_info('izakaya_checkins')` に、緯度経度・距離・粗さ・IP・メール・Google の ID に当たる列が無い。`EXPLAIN QUERY PLAN` で、書く文の数え上げが `izakaya_checkins_user_id_visit_day_idx` を、一覧の文が一意の索引を使う。
-- [ ] T004 [P] 読み取りの結合テストに足す。読む: data-model.md の 3.1・4、research.md の R-07・R-08・R-09、contracts/http.md の 2〜4。触る: `test/db/izakaya-detail.test.ts`・`test/db/izakaya-list.test.ts`・`test/db/profile-favorites.test.ts`。
+- [x] T004 [P] 読み取りの結合テストに足す。読む: data-model.md の 3.1・4、research.md の R-07・R-08・R-09、contracts/http.md の 2〜4。触る: `test/db/izakaya-detail.test.ts`・`test/db/izakaya-list.test.ts`・`test/db/profile-favorites.test.ts`。
   - 詳細（`getIzakayaDetail`）: ログイン中は、店の有効な座標（期限切れ・無しは `null`）と本人の回数を返す。ログインしていない（0）ときは、回数の文を流さず座標も返さない。`batch()` は今の1回のまま。
   - 一覧（`listIzakayas`）: ログイン中は `visitCounts`（本人の1回以上の店だけ）。ログインしていないときは `{}` で文を足さない。「0 件」の印のときも `{}`。
   - マイページ（`listProfileFavorites` を広げたもの）: お気に入りの店の本人の回数。往復は1回（`batch()`）。
   - 合成の2人（A はある店に 3 回、B は 0 回）で、B と未ログインの値に A の回数が無い（R-09）。
-- [ ] T005 [P] loader の値のテストに足す。読む: data-model.md の 4、research.md の R-07・R-09。触る: `test/izakaya-route.test.ts`・`test/izakayas-route.test.ts`・`test/profile-page.test.tsx`（か今の profile の loader のテスト）。
+- [x] T005 [P] loader の値のテストに足す。読む: data-model.md の 4、research.md の R-07・R-09。触る: `test/izakaya-route.test.ts`・`test/izakayas-route.test.ts`・`test/profile-page.test.tsx`（か今の profile の loader のテスト）。
   - 詳細: ログイン中は `checkin: { location, visits: { count, lastDay, today } }`、ログインしていないときは `checkin: null`。欄の名前の一覧を `toStrictEqual` で固定し、チェックインの番号・作った日時・ユーザーの番号の欄が無い。
   - 一覧・マイページ: `visitCounts` の形と、未ログインで `{}`。
   - loader の値を `JSON.stringify` した文字に、ほかの人の回数の組（合成の店の番号と回数）が無い。
-- [ ] T006 [P] 合成データのテスト `scripts/seed/test/synthetic.test.ts` と `test/db/seed.test.ts` に足す。読む: research.md の R-17 の「合成データ」。触る: `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`。
+- [x] T006 [P] 合成データのテスト `scripts/seed/test/synthetic.test.ts` と `test/db/seed.test.ts` に足す。読む: research.md の R-17 の「合成データ」。触る: `scripts/seed/test/synthetic.test.ts`・`test/db/seed.test.ts`。
   - 合成のチェックインに、E2E のユーザー本人（旧ユーザー `synthetic-user-0001`）の3回の店（日付を3日に分ける）と1回の店、ほかの合成のユーザーのチェックイン（本人がまだ来ていない店を含む）がある。座標の無い載せている店が1つ以上ある。日付は合成の値で、今日の日付に頼らない。
   - 合成データを2回入れても同じ結果（行の数・番号が変わらない。upsert）。`test/db/seed.test.ts` の `DATA_TABLES` に `izakaya_checkins` を足す。
 
 ### 実装
 
-- [ ] T007 テーブルとマイグレーション。読む: data-model.md の 1・2、CLAUDE.md の「D1 のマイグレーション」。触る: `prisma/schema.prisma`・`migrations/0007_izakaya_checkins.sql`。
+- [x] T007 テーブルとマイグレーション。読む: data-model.md の 1・2、CLAUDE.md の「D1 のマイグレーション」。触る: `prisma/schema.prisma`・`migrations/0007_izakaya_checkins.sql`。
   - `prisma/schema.prisma` に `IzakayaCheckin` を足し、`User` と `Izakaya` に `checkins IzakayaCheckin[]` を足す（一意の索引1つと索引1つ。参照は `onDelete: NoAction`。`updated_at` は持たない）。
   - 今の `prisma/schema.prisma` を一時のファイルに写してから直し、`pnpm exec prisma migrate diff --from-schema <写し> --to-schema prisma/schema.prisma --script > migrations/0007_izakaya_checkins.sql`。出力が空でない（`CREATE TABLE "izakaya_checkins"`・`CREATE INDEX` 1つ・`CREATE UNIQUE INDEX` 1つ）こと、`DROP` が無いこと、参照が `ON DELETE NO ACTION` だけであることを確かめる。`PRISMA_SCHEMA_ENGINE_BINARY` を付けない。
   - `pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm db:reset` が通る。作り直しは無いので `test/helpers/migrate-to.ts` のテストは足さない。`test/db/migrations.test.ts` が、テーブルの一覧や合成の行を持っていれば `izakaya_checkins` を足す（今の F23 の `izakaya_reviews` の扱いに倣う）。
-- [ ] T008 [P] チェックインの決まり `app/lib/checkins/rules.ts`（新しい）。読む: data-model.md の 6、research.md の R-02・R-05・R-10。触る: `app/lib/checkins/rules.ts`。T002 を通す。遠いときの距離は 10m 単位の切り上げ（R-10）、`dayJst` は `app/lib/oji/day-jst.ts` を使う。
-- [ ] T008a [P] 現在地を置き場に入れない引数。読む: research.md の R-02。触る: `test/current-position.test.ts`（先に足す。`store: false` で成功しても置き場が変わらない・省くと今どおり入る）・`app/lib/current-position.ts`（`requestCurrentPosition(options, { store })`。今の呼び出しは変えない）。
-- [ ] T009 D1 の文 `app/lib/checkins.server.ts`（新しい）。読む: data-model.md の 3.1・3.2、research.md の R-04。触る: `app/lib/checkins.server.ts`。T003 を通す。
+- [x] T008 [P] チェックインの決まり `app/lib/checkins/rules.ts`（新しい）。読む: data-model.md の 6、research.md の R-02・R-05・R-10。触る: `app/lib/checkins/rules.ts`。T002 を通す。遠いときの距離は 10m 単位の切り上げ（R-10）、`dayJst` は `app/lib/oji/day-jst.ts` を使う。
+- [x] T008a [P] 現在地を置き場に入れない引数。読む: research.md の R-02。触る: `test/current-position.test.ts`（先に足す。`store: false` で成功しても置き場が変わらない・省くと今どおり入る）・`app/lib/current-position.ts`（`requestCurrentPosition(options, { store })`。今の呼び出しは変えない）。
+- [x] T009 D1 の文 `app/lib/checkins.server.ts`（新しい）。読む: data-model.md の 3.1・3.2、research.md の R-04。触る: `app/lib/checkins.server.ts`。T003 を通す。
   - `checkinCountsStatement`・`toVisitCounts`（一覧・マイページ）、`checkinVisitStatement`・`toVisitSummary`（詳細）、`createCheckin`（4文の `batch()`。結果の分け方は data-model.md の 3.2）。
   - `location_fetched_at` の比べ方は、今の行の保存の形を確かめて決める（`toDbDateTime` の文字で比べられなければ `julianday()`。data-model.md の 3.2 の注）。境のテスト（T003）が `isLocationValid` と合うこと。
-- [ ] T010 読み取りに足す。読む: data-model.md の 3.1・4、research.md の R-07・R-08。触る: `app/lib/izakaya-list.server.ts`・`app/lib/favorites.server.ts`・`app/routes/izakaya.tsx`（loader だけ）・`app/routes/izakayas.tsx`（loader だけ）・`app/routes/profile.tsx`（loader だけ）。T004・T005 を通す。
+- [x] T010 読み取りに足す。読む: data-model.md の 3.1・4、research.md の R-07・R-08。触る: `app/lib/izakaya-list.server.ts`・`app/lib/favorites.server.ts`・`app/routes/izakaya.tsx`（loader だけ）・`app/routes/izakayas.tsx`（loader だけ）・`app/routes/profile.tsx`（loader だけ）。T004・T005 を通す。
   - 詳細: 店の文に `lat, lng, location_fetched_at` を足し、ログイン中だけ回数の1文を足す。loader は時刻を1回取り、`checkin` を返す（ログインしていなければ `null`）。
   - 一覧: ログイン中だけ同じ `batch()` に回数の1文、`visitCounts` を返す。
   - マイページ: お気に入りの読み出しを `batch()` にして回数の1文。
-- [ ] T011 合成データ。読む: research.md の R-17。触る: `scripts/seed/`。T006 を通す。
+- [x] T011 合成データ。読む: research.md の R-17。触る: `scripts/seed/`。T006 を通す。
 
 **Checkpoint**: 決まり・テーブル・文・loader の値がそろい、画面はまだ変わらない。
 

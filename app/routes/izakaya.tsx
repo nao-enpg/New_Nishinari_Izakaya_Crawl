@@ -68,12 +68,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   if (id === null) throw new Response(null, { status: 404 });
   const user = context.get(userContext);
   // ログイン中だけ、自分の旅程表を店と並べて読む（待ちを足さない。F15 の R-02）
+  // 時刻は1回だけ取る（座標の有効と、来店の「今日」〈朝5時区切り〉を同じ時刻で決める。F24）
+  const now = new Date();
   const [detail, plans] = await Promise.all([
-    getIzakayaDetail(env.DB, id, user?.id ?? 0),
+    getIzakayaDetail(env.DB, id, user?.id ?? 0, now),
     user === null ? Promise.resolve([]) : ownPlans(user.id),
   ]);
   if (detail === null) throw new Response(null, { status: 404 });
-  const { reviews, ...shop } = detail;
+  const { reviews, checkin, ...shop } = detail;
 
   const maps = getMapsConfig();
   return {
@@ -87,6 +89,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     reviews,
     // 書くシートに出す本人の今の名前（ログイン中だけ。FR-009 の例外の範囲）
     viewer: user === null ? null : { name: user.name },
+    // チェックイン（F24。ログイン中だけ。店の有効な座標と本人の回数。チェックインの番号・作った日時・ユーザーの番号は持たない。FR-018）
+    checkin,
   };
 }
 

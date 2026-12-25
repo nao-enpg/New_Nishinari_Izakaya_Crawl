@@ -313,6 +313,16 @@ export const ja = {
       izakaya_reviews_create_failure: "投稿できませんでした。",
       izakaya_reviews_destroy_success: "クチコミを削除しました。",
       izakaya_reviews_destroy_not_found: "このクチコミはすでにありません。",
+      // チェックイン（F24。specs/024-izakaya-checkins の research.md の「文言の案」。2026-12-25 関門1で Nao が承認）。`{distance}` は「約230m」の形
+      izakaya_checkins_success: "チェックインしました",
+      izakaya_checkins_already: "今日はチェックイン済みです",
+      izakaya_checkins_far: "お店から{distance}離れています（100m 以内でチェックインできます）",
+      izakaya_checkins_denied: "位置情報の利用が許可されていないため、チェックインできません。ブラウザの設定で許可してください。",
+      izakaya_checkins_unavailable: "現在地を確かめられませんでした。電波のよい所で、もう一度お試しください。",
+      izakaya_checkins_unsupported: "このブラウザでは現在地を使えないため、チェックインできません。",
+      izakaya_checkins_limited: "今日のチェックインは上限（30店）に達しました",
+      izakaya_checkins_unavailable_shop: "この店には今はチェックインできません",
+      izakaya_checkins_failure: "チェックインできませんでした。もう一度お試しください。",
     },
   },
   // 欄の下の理由（F7。specs/007-error-notices の data-model.md の 3・5。案。関門2で Nao が承認する）。

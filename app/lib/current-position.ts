@@ -66,17 +66,19 @@ export function freshPosition(value: StoredPosition | null, now: number = Date.n
 }
 
 /**
- * ブラウザに現在地を1回聞く。成功したら置き場にも入れる。投げない（失敗は理由を返す）。
- * geolocation が無い（使えないブラウザ・サーバーの描画）ときは、すぐ unsupported
+ * ブラウザに現在地を1回聞く。成功したら置き場にも入れる（store: false なら入れない）。投げない（失敗は理由を返す）。
+ * geolocation が無い（使えないブラウザ・サーバーの描画）ときは、すぐ unsupported。
+ * チェックイン（specs/024-izakaya-checkins の research.md R-02）は store: false で呼ぶ。その場の判定だけに使い、
+ * 近い10件・地図・おぢの距離の置き場には入れない（2026-12-25 Nao の判断）
  */
-export function requestCurrentPosition(options: PositionOptions): Promise<PositionResult> {
+export function requestCurrentPosition(options: PositionOptions, { store = true }: { store?: boolean } = {}): Promise<PositionResult> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve({ ok: false, reason: "unsupported" });
   return new Promise((resolve) => {
     try {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const value = { lat: position.coords.latitude, lng: position.coords.longitude };
-          setStoredPosition(value);
+          if (store) setStoredPosition(value);
           resolve({ ok: true, position: value });
         },
         (error) => resolve({ ok: false, reason: positionFailureOf(error) }),

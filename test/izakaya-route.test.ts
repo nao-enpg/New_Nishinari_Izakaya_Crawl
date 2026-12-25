@@ -2,6 +2,7 @@
 // data-model.md の 4 `IzakayaDetailData`、tasks.md T034）。ローカルの D1（合成データ）で確かめる。
 // loader を直接呼ぶ。Maps の設定は env を上書きして確かめる（手元の .dev.vars に MAPS_BROWSER_KEY があっても結果が変わらないように）。
 // F23（specs/023-izakaya-reviews の data-model.md の 4、research.md R-06、contracts/http.md の 3、tasks.md T005）: reviews と viewer を足す。
+// F24（specs/024-izakaya-checkins の data-model.md の 4.1、research.md R-07・R-09、tasks.md T005）: checkin を足す（ログインしていなければ null）。
 import { env } from "cloudflare:workers";
 import { RouterContextProvider, type ShouldRevalidateFunctionArgs } from "react-router";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +36,7 @@ function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string })
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
+    ["izakaya_checkins", "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
       (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
@@ -44,8 +45,8 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  // ほかのファイルのテストが users・izakayas を消せるように、クチコミの行を残さない
-  await env.DB.prepare(`DELETE FROM izakaya_reviews`).run();
+  // ほかのファイルのテストが users・izakayas を消せるように、クチコミとチェックインの行を残さない
+  await env.DB.batch([env.DB.prepare(`DELETE FROM izakaya_reviews`), env.DB.prepare(`DELETE FROM izakaya_checkins`)]);
 });
 
 afterEach(() => {
@@ -112,9 +113,9 @@ describe("誤った番号・載せていない店は 404 を投げる（R06・R0
 });
 
 describe("loader の値（IzakayaDetailData）", () => {
-  it("shop・links・maps・isLoggedIn・plans・reviews・viewer だけを返す（reviews・viewer は F23）", async () => {
+  it("shop・links・maps・isLoggedIn・plans・reviews・viewer・checkin だけを返す（reviews・viewer は F23、checkin は F24）", async () => {
     const result = await run(String(WITH_DESCRIPTION.id));
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "links", "maps", "plans", "reviews", "shop", "viewer"]);
+    expect(Object.keys(result).sort()).toEqual(["checkin", "isLoggedIn", "links", "maps", "plans", "reviews", "shop", "viewer"]);
     expect(Object.keys(result.shop).sort()).toEqual(["description", "favoriteId", "id", "name", "placeId", "tags"]);
   });
 
@@ -411,7 +412,7 @@ describe("クチコミの値（reviews・viewer。F23）", () => {
     expect(JSON.stringify(result)).not.toContain('"mine"');
   });
 
-  it("D1 の往復は今のまま: 店の batch() の1回（4文。ログイン中はお気に入りの1文を足して5文。A-010）と、ログイン中だけ旅程表の1文", async () => {
+  it("D1 の往復は今のまま: 店の batch() の1回（4文。ログイン中はお気に入り〈A-010〉と来店回数〈F24〉の2文を足して6文）と、ログイン中だけ旅程表の1文", async () => {
     const batch = vi.spyOn(env.DB, "batch");
     const prepare = vi.spyOn(env.DB, "prepare");
     await run(String(SHOP_ID));
@@ -423,7 +424,53 @@ describe("クチコミの値（reviews・viewer。F23）", () => {
     prepare.mockClear();
     await run(String(SHOP_ID), USER_1);
     expect(batch).toHaveBeenCalledTimes(1);
-    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(5);
-    expect(prepare).toHaveBeenCalledTimes(6);
+    expect((batch.mock.calls[0]![0] as unknown[]).length).toBe(6);
+    expect(prepare).toHaveBeenCalledTimes(7);
+  });
+});
+
+describe("チェックインの値（checkin。F24）", () => {
+  const FRESH = SYNTHETIC_SEED_EXTRAS.find((e) => !e.hidden && e.placeId !== null && e.location?.age === "fresh")!;
+
+  async function insertCheckins(rows: { userId: number; izakayaId: number; day: string }[]) {
+    await env.DB.batch(
+      rows.map((r) =>
+        env.DB.prepare(`INSERT INTO izakaya_checkins (izakaya_id, user_id, visit_day, created_at) VALUES (?1, ?2, ?3, ?4)`).bind(
+          r.izakayaId,
+          r.userId,
+          r.day,
+          toDbDateTime(new Date()),
+        ),
+      ),
+    );
+  }
+
+  it("ログインしていないときは null", async () => {
+    expect((await run(String(FRESH.izakayaId))).checkin).toBeNull();
+  });
+
+  it("ログイン中は location と visits（count・lastDay・today）だけ。チェックインの番号・作った日時・ユーザーの番号の欄が無い", async () => {
+    await insertCheckins([
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-01" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-02" },
+    ]);
+    const result = await run(String(FRESH.izakayaId), USER_1);
+    expect(result.checkin).toStrictEqual({
+      location: { lat: FRESH.location!.lat, lng: FRESH.location!.lng },
+      visits: { count: 2, lastDay: "2026-11-02", today: false },
+    });
+    expect(Object.keys(result.shop).sort()).toEqual(["description", "favoriteId", "id", "name", "placeId", "tags"]);
+  });
+
+  it("ほかの人の回数は値に入らない（A は 3 回、B と未ログインには A の回数が無い。R-09）", async () => {
+    await insertCheckins([
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-01" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-02" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-03" },
+    ]);
+    const other = await run(String(FRESH.izakayaId), { id: 2, name: "合成ユーザー2" });
+    expect(other.checkin!.visits).toStrictEqual({ count: 0, lastDay: null, today: false });
+    expect(JSON.stringify(other)).not.toContain("2026-11-03");
+    expect(JSON.stringify(await run(String(FRESH.izakayaId)))).not.toContain("2026-11-03");
   });
 });

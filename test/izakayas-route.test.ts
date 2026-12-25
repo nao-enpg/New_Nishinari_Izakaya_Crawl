@@ -31,7 +31,7 @@ function setMapsEnv(values: { MAPS_BROWSER_KEY?: string; MAPS_MAP_ID?: string })
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_checkins", "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
@@ -64,7 +64,7 @@ describe("loader の値（IzakayaListData）", () => {
   it("未ログイン: 店・タグ・今の条件・isLoggedIn・maps だけを返す。お気に入りの番号はすべて null", async () => {
     setMapsEnv({});
     const result = await run("/izakayas?locale=ja");
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags", "visitCounts"]);
     expect(result.isLoggedIn).toBe(false);
     // 19〜28 は F8 で足した座標とタグの無い店（scripts/seed/synthetic.ts）。並びは loader が決めた種で混ぜる（F13）
     expect(result.shops.map((s) => s.id)).toEqual(seededShuffle(LISTED_IDS, result.seed));
@@ -79,11 +79,31 @@ describe("loader の値（IzakayaListData）", () => {
     expect(result.isLoggedIn).toBe(true);
     expect(result.shops.find((s) => s.id === 1)!.favoriteId).toBe(1);
     expect(result.shops.find((s) => s.id === 2)!.favoriteId).toBeNull();
-    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags"]);
+    expect(Object.keys(result).sort()).toEqual(["isLoggedIn", "maps", "query", "seed", "shops", "tags", "visitCounts"]);
     const json = JSON.stringify(result);
     expect(json).not.toContain(USER_1.name);
     expect(json).not.toContain("userId");
     expect(json).not.toContain("synthetic-user");
+  });
+
+  it("visitCounts（F24）: 未ログインは {}、ログイン中は本人の1回以上の店だけ。ほかの人の回数は入らない", async () => {
+    setMapsEnv({});
+    const insert = (userId: number, izakayaId: number, day: string) =>
+      env.DB.prepare(`INSERT INTO izakaya_checkins (izakaya_id, user_id, visit_day, created_at) VALUES (?1, ?2, ?3, ?4)`).bind(
+        izakayaId,
+        userId,
+        day,
+        "2026-12-01T03:00:00.000+00:00",
+      );
+    await env.DB.batch([insert(1, 1, "2026-12-01"), insert(1, 1, "2026-12-02"), insert(1, 1, "2026-12-03"), insert(2, 2, "2026-12-01")]);
+    try {
+      expect((await run("/izakayas?locale=ja")).visitCounts).toStrictEqual({});
+      expect((await run("/izakayas?locale=ja", USER_1)).visitCounts).toStrictEqual({ 1: 3 });
+      expect((await run("/izakayas?locale=ja", { id: 3, name: "合成ユーザー3" })).visitCounts).toStrictEqual({});
+    } finally {
+      // ほかのファイルのテストが users・izakayas を消せるように、チェックインの行を残さない
+      await env.DB.prepare(`DELETE FROM izakaya_checkins`).run();
+    }
   });
 
   it("ログイン中でも旅程表は返さない（F15。追加は居酒屋の詳細へ移した）", async () => {

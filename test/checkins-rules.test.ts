@@ -1,0 +1,136 @@
+// チェックインの決まり（app/lib/checkins/rules.ts。specs/024-izakaya-checkins の data-model.md の 6、research.md R-02・R-05・R-10・R-17、
+// S-02 の A、tasks.md T002）。純粋な関数だけ。合成の値だけを使う。
+import { describe, expect, it } from "vitest";
+
+import {
+  CHECKIN_DAILY_LIMIT,
+  CHECKIN_DAY_START_HOUR_JST,
+  CHECKIN_POSITION_OPTIONS,
+  CHECKIN_RADIUS_METERS,
+  checkinFailureNotice,
+  formatCheckinDistance,
+  formatVisitDay,
+  isCheckinSubmission,
+  isWithinCheckinRadius,
+  visitDayJst,
+} from "../app/lib/checkins/rules";
+
+const JA_TEXTS = { distance_m: "約{m}m", distance_km: "約{km}km" };
+const EN_TEXTS = { distance_m: "about {m} m", distance_km: "about {km} km" };
+
+describe("決まりの値（data-model.md の 6）", () => {
+  it("4つの定数", () => {
+    expect(CHECKIN_RADIUS_METERS).toBe(100);
+    expect(CHECKIN_DAILY_LIMIT).toBe(30);
+    expect(CHECKIN_DAY_START_HOUR_JST).toBe(5);
+    expect(CHECKIN_POSITION_OPTIONS).toStrictEqual({ enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 });
+  });
+});
+
+describe("visitDayJst（朝5時区切りの日付。R-05）", () => {
+  it.each([
+    ["2026-12-24T19:59:59.999Z", "2026-12-24"], // 日本時間 12月25日 4:59 → 前の日
+    ["2026-12-24T20:00:00.000Z", "2026-12-25"], // 日本時間 12月25日 5:00 → その日
+    ["2026-12-24T15:30:00.000Z", "2026-12-24"], // 日本時間 12月25日 0:30 → 前の日
+    ["2026-12-25T14:59:59.000Z", "2026-12-25"], // 日本時間 12月25日 23:59
+    ["2026-12-31T19:59:00.000Z", "2026-12-31"], // 日本時間 1月1日 4:59 → 12月31日（年の境）
+    ["2026-12-31T20:00:00.000Z", "2027-01-01"], // 日本時間 1月1日 5:00
+    ["2027-02-28T19:59:00.000Z", "2027-02-28"], // 日本時間 3月1日 4:59 → 2月28日（月末の境）
+    ["2027-02-28T20:00:00.000Z", "2027-03-01"],
+  ])("%s は %s", (iso, day) => {
+    expect(visitDayJst(new Date(iso))).toBe(day);
+  });
+});
+
+describe("isWithinCheckinRadius（100m 以内。ちょうど 100 を含む）", () => {
+  it.each([
+    [0, true],
+    [99.9, true],
+    [100, true],
+    [100.1, false],
+    [1234, false],
+  ])("%d m は %s", (meters, expected) => {
+    expect(isWithinCheckinRadius(meters)).toBe(expected);
+  });
+
+  it("数でない値は偽（押せる側に倒さない）", () => {
+    expect(isWithinCheckinRadius(Number.NaN)).toBe(false);
+    expect(isWithinCheckinRadius(Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe("formatCheckinDistance（10m 単位で切り上げ。R-10）", () => {
+  it.each([
+    [100.1, "約110m", "about 110 m"],
+    [104.9, "約110m", "about 110 m"],
+    [109.9, "約110m", "about 110 m"],
+    [110, "約110m", "about 110 m"],
+    [230, "約230m", "about 230 m"],
+    [234, "約240m", "about 240 m"],
+    [989.9, "約990m", "about 990 m"],
+    [990.1, "約1.0km", "about 1.0 km"],
+    [1000, "約1.0km", "about 1.0 km"],
+    [1234, "約1.2km", "about 1.2 km"],
+    [1250, "約1.3km", "about 1.3 km"],
+    [12_345, "約12.3km", "about 12.3 km"],
+  ])("%d m は %s", (meters, ja, en) => {
+    expect(formatCheckinDistance(meters, JA_TEXTS)).toBe(ja);
+    expect(formatCheckinDistance(meters, EN_TEXTS)).toBe(en);
+  });
+
+  it("100m より遠いどの値でも、100m 以下の文にならない", () => {
+    for (let tenths = 1001; tenths <= 1200; tenths += 1) {
+      const text = formatCheckinDistance(tenths / 10, JA_TEXTS);
+      const m = /^約(\d+)m$/.exec(text);
+      expect(m).not.toBeNull();
+      expect(Number(m![1])).toBeGreaterThan(100);
+    }
+  });
+});
+
+describe("formatVisitDay（年を出さない）", () => {
+  it.each([
+    ["2026-12-24", "12月24日", "Dec 24"],
+    ["2027-01-01", "1月1日", "Jan 1"],
+    ["2025-03-09", "3月9日", "Mar 9"],
+  ])("%s", (day, ja, en) => {
+    expect(formatVisitDay(day, "ja")).toBe(ja);
+    expect(formatVisitDay(day, "en")).toBe(en);
+  });
+
+  it("形の違う値はそのまま返す（落とさない）", () => {
+    expect(formatVisitDay("not-a-day", "ja")).toBe("not-a-day");
+  });
+});
+
+describe("checkinFailureNotice（位置情報の失敗 → 帯の文のキー。S-02 の A は3つ）", () => {
+  it.each([
+    ["denied", "izakaya_checkins_denied"],
+    ["timeout", "izakaya_checkins_unavailable"],
+    ["unavailable", "izakaya_checkins_unavailable"],
+    ["unsupported", "izakaya_checkins_unsupported"],
+  ] as const)("%s は %s", (reason, key) => {
+    expect(checkinFailureNotice(reason)).toStrictEqual({ type: "danger", key });
+  });
+});
+
+describe("isCheckinSubmission（shouldRevalidate が使う）", () => {
+  it.each([
+    ["POST", "/izakaya_checkins", true],
+    ["post", "/izakaya_checkins?locale=ja", true],
+    ["POST", "/izakaya_checkins?locale=en", true],
+    ["GET", "/izakaya_checkins", false],
+    ["DELETE", "/izakaya_checkins", false],
+    ["POST", "/izakaya_checkins/1", false],
+    ["POST", "/izakaya_checkinsx", false],
+    ["POST", "/izakaya_reviews", false],
+    ["POST", "/en/izakaya_checkins", false],
+  ])("%s %s は %s", (method, action, expected) => {
+    expect(isCheckinSubmission(method, action)).toBe(expected);
+  });
+
+  it("方法か行き先が無ければ偽", () => {
+    expect(isCheckinSubmission(undefined, "/izakaya_checkins")).toBe(false);
+    expect(isCheckinSubmission("POST", undefined)).toBe(false);
+  });
+});

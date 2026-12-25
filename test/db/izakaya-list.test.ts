@@ -1,8 +1,10 @@
 // 一覧の問い合わせの結合テスト（app/lib/izakaya-list.server.ts の listIzakayas。specs/004-izakaya の research.md R-01・R-02、
 // data-model.md の 3「一覧」・4 `IzakayaListData`、tasks.md T025）。ローカルの D1（合成データ。モックにしない）で確かめる。
 // 合成データは scripts/seed/synthetic.ts の SYNTHETIC_SEED_DATASET（pnpm db:seed と同じ文）。時刻は差し替える。
+// F24（specs/024-izakaya-checkins の data-model.md の 3.1・4.2、research.md R-08・R-09、tasks.md T004）: ログイン中だけ同じ batch() に
+// 本人の来店回数の1文を足し、visitCounts（一覧に出す店のうち1回以上の店だけ）を返す。ログインしていない・「0 件」の印では {}。
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { parseIzakayaSearch, type IzakayaSearch } from "../../app/lib/izakaya-search";
@@ -18,11 +20,16 @@ const LISTED_IDS = [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_checkins", "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
   await env.DB.batch([...buildSeedStatements(NOW), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
+});
+
+afterAll(async () => {
+  // ほかのファイルのテストが users・izakayas を消せるように、チェックインの行を残さない
+  await env.DB.prepare(`DELETE FROM izakaya_checkins`).run();
 });
 
 /** 検索のクエリ文字列から、routes の loader と同じ手順で検索の条件を作る */
@@ -356,7 +363,7 @@ describe("お気に入りの番号は、渡したユーザーの分だけ", () =
     expect([...user3.values()].every((v) => v === null)).toBe(true);
   });
 
-  it("未ログイン（userId が null）では、すべて null で、お気に入りを問い合わせない（文は 3 つ）", async () => {
+  it("未ログイン（userId が null）では、すべて null で、お気に入りと来店回数を問い合わせない（文は 3 つ）", async () => {
     const { db, batchSizes } = countingDb();
     const result = await listIzakayas(db, search(""), null, NOW);
     expect(result.shops.every((s) => s.favoriteId === null)).toBe(true);
@@ -365,10 +372,10 @@ describe("お気に入りの番号は、渡したユーザーの分だけ", () =
 });
 
 describe("D1 への往復", () => {
-  it("batch() の1回だけ（ログイン中は 4 文〈お気に入りを足す。旅程表は読まない。F15〉、未ログインは 3 文）", async () => {
+  it("batch() の1回だけ（ログイン中は 5 文〈お気に入りと来店回数〈F24〉を足す。旅程表は読まない。F15〉、未ログインは 3 文）", async () => {
     const loggedIn = countingDb();
     await listIzakayas(loggedIn.db, search(`${nameQuery("架空")}&q[tags_id_all][]=1`), 1, NOW);
-    expect(loggedIn.batchSizes).toEqual([4]);
+    expect(loggedIn.batchSizes).toEqual([5]);
 
     const anonymous = countingDb();
     await listIzakayas(anonymous.db, search(""), null, NOW);
@@ -378,8 +385,58 @@ describe("D1 への往復", () => {
 
 describe("旅程表は返さない（F15。specs/015-detail-add-to-plan の research.md R-03。追加は居酒屋の詳細へ移した）", () => {
   it("ログイン中も未ログインも、返す値に plans が無い", async () => {
-    expect(Object.keys(await listIzakayas(env.DB, search(""), 1, NOW)).sort()).toEqual(["query", "shops", "tags"]);
-    expect(Object.keys(await listIzakayas(env.DB, search(""), null, NOW)).sort()).toEqual(["query", "shops", "tags"]);
-    expect(Object.keys(await listIzakayas(env.DB, search("q[tags_id_all][]=abc"), 1, NOW)).sort()).toEqual(["query", "shops", "tags"]);
+    expect(Object.keys(await listIzakayas(env.DB, search(""), 1, NOW)).sort()).toEqual(["query", "shops", "tags", "visitCounts"]);
+    expect(Object.keys(await listIzakayas(env.DB, search(""), null, NOW)).sort()).toEqual(["query", "shops", "tags", "visitCounts"]);
+    expect(Object.keys(await listIzakayas(env.DB, search("q[tags_id_all][]=abc"), 1, NOW)).sort()).toEqual(["query", "shops", "tags", "visitCounts"]);
+  });
+});
+
+describe("来店回数（visitCounts。F24）", () => {
+  async function insertCheckins(rows: { userId: number; izakayaId: number; day: string }[]) {
+    await env.DB.batch(
+      rows.map((r) =>
+        env.DB.prepare(`INSERT INTO izakaya_checkins (izakaya_id, user_id, visit_day, created_at) VALUES (?1, ?2, ?3, ?4)`).bind(
+          r.izakayaId,
+          r.userId,
+          r.day,
+          toDbDateTime(NOW),
+        ),
+      ),
+    );
+  }
+
+  beforeEach(async () => {
+    // 合成の2人: A（1）は店 1 に 3 回・店 2 に 1 回・非表示の店 8 に 1 回、B（2）は店 4 に 1 回
+    await insertCheckins([
+      { userId: 1, izakayaId: 1, day: "2026-11-30" },
+      { userId: 1, izakayaId: 1, day: "2026-12-01" },
+      { userId: 1, izakayaId: 1, day: "2026-12-02" },
+      { userId: 1, izakayaId: 2, day: "2026-12-01" },
+      { userId: 1, izakayaId: 8, day: "2026-12-01" },
+      { userId: 2, izakayaId: 4, day: "2026-12-01" },
+    ]);
+  });
+
+  it("ログイン中は本人の1回以上の店だけ（一覧に出す店に限る。非表示の店は入らない）", async () => {
+    expect((await listIzakayas(env.DB, search(""), 1, NOW)).visitCounts).toStrictEqual({ 1: 3, 2: 1 });
+    expect((await listIzakayas(env.DB, search(""), 2, NOW)).visitCounts).toStrictEqual({ 4: 1 });
+    expect((await listIzakayas(env.DB, search(""), 3, NOW)).visitCounts).toStrictEqual({});
+  });
+
+  it("絞り込んだときは、出す店の分だけ", async () => {
+    const shop1Name = (await env.DB.prepare(`SELECT name FROM izakayas WHERE id = 1`).first<{ name: string }>())!.name;
+    const result = await listIzakayas(env.DB, search(nameQuery(shop1Name)), 1, NOW);
+    expect(result.shops.map((s) => s.id)).toContain(1);
+    expect(Object.keys(result.visitCounts).map(Number).every((id) => result.shops.some((s) => s.id === id))).toBe(true);
+    expect(result.visitCounts[1]).toBe(3);
+  });
+
+  it("ログインしていないときは {}（ほかの人の回数を返さない）", async () => {
+    const result = await listIzakayas(env.DB, search(""), null, NOW);
+    expect(result.visitCounts).toStrictEqual({});
+  });
+
+  it("「0 件」の印のときも {}", async () => {
+    expect((await listIzakayas(env.DB, search("q[tags_id_all][]=abc"), 1, NOW)).visitCounts).toStrictEqual({});
   });
 });

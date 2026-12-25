@@ -63,6 +63,33 @@ describe("requestCurrentPosition", () => {
   });
 });
 
+describe("requestCurrentPosition の store（チェックイン。specs/024-izakaya-checkins の research.md R-02、tasks.md T008a）", () => {
+  it("store: false なら成功しても置き場を変えない（無ければ null のまま）", async () => {
+    stubGeolocation((success) => success({ coords: { latitude: POINT.lat, longitude: POINT.lng } }));
+    await expect(requestCurrentPosition(OPTIONS, { store: false })).resolves.toEqual({ ok: true, position: POINT });
+    expect(getStoredPosition()).toBeNull();
+  });
+
+  it("store: false なら前の値のまま", async () => {
+    const before = { lat: 34.65, lng: 135.51 };
+    setStoredPosition(before);
+    const stored = getStoredPosition();
+    stubGeolocation((success) => success({ coords: { latitude: POINT.lat, longitude: POINT.lng } }));
+    await requestCurrentPosition(OPTIONS, { store: false });
+    expect(getStoredPosition()).toBe(stored);
+    expect(getStoredPosition()?.position).toEqual(before);
+  });
+
+  it("store: true と省いたときは今どおり置き場に入れる", async () => {
+    stubGeolocation((success) => success({ coords: { latitude: POINT.lat, longitude: POINT.lng } }));
+    await requestCurrentPosition(OPTIONS, { store: true });
+    expect(getStoredPosition()?.position).toEqual(POINT);
+    setStoredPosition(null);
+    await requestCurrentPosition(OPTIONS, {});
+    expect(getStoredPosition()?.position).toEqual(POINT);
+  });
+});
+
 describe("freshPosition", () => {
   it("無ければ null", () => {
     expect(freshPosition(null)).toBeNull();

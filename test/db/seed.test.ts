@@ -4,20 +4,20 @@
 // （1つのまとまり。途中の失敗で何も残らない）。時刻は差し替える。
 
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
 import { locationExpiryCutoff, locationRefreshCutoff } from "../../app/lib/izakaya-rules";
 import { isReviewRequestId, normalizeReviewBody, validateReviewForm } from "../../app/lib/reviews/rules";
-import { buildSeedStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
-import { SYNTHETIC_REVIEWS, SYNTHETIC_SEED_DATASET, locationFetchedAt } from "../../scripts/seed/synthetic.ts";
+import { buildSeedStatements, syntheticCheckinStatements, syntheticReviewStatements } from "../../scripts/seed/seed-sql.ts";
+import { SYNTHETIC_CHECKINS, SYNTHETIC_REVIEWS, SYNTHETIC_SEED_DATASET, locationFetchedAt } from "../../scripts/seed/synthetic.ts";
 
 const NOW = new Date("2026-12-06T03:00:00.000Z");
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const at = (ms: number) => new Date(NOW.getTime() + ms);
 
-const DATA_TABLES = ["tags", "izakayas", "users", "plans", "izakaya_tags", "plan_items", "favorites", "izakaya_reviews"] as const;
+const DATA_TABLES = ["tags", "izakayas", "users", "plans", "izakaya_tags", "plan_items", "favorites", "izakaya_reviews", "izakaya_checkins"] as const;
 const ALL_TABLES = [...DATA_TABLES, "db_meta", "sqlite_sequence"];
 const TEMP_TABLES = ["_import_guard", "_data_keys", "_sheet", "_sheet_new", "_sheet_tags"];
 
@@ -36,9 +36,9 @@ type Shop = {
   location_checked_at: string | null;
 };
 
-/** pnpm db:seed と同じく、合成のクチコミ（F23）も同じまとまりで当てる（scripts/seed/lib/run.ts の seedLocal） */
+/** pnpm db:seed と同じく、合成のクチコミ（F23）とチェックイン（F24）も同じまとまりで当てる（scripts/seed/lib/run.ts の seedLocal） */
 async function seed(now: Date = NOW): Promise<void> {
-  await env.DB.batch([...buildSeedStatements(now), ...syntheticReviewStatements()].map((s) => env.DB.prepare(s)));
+  await env.DB.batch([...buildSeedStatements(now), ...syntheticReviewStatements(), ...syntheticCheckinStatements()].map((s) => env.DB.prepare(s)));
 }
 
 async function rows<T>(sql: string): Promise<T[]> {
@@ -64,10 +64,15 @@ async function shop(id: number): Promise<Shop> {
 beforeEach(async () => {
   // 子から親の順に消し、番号の記録も消す（テストのファイルの中で D1 を共有するため）
   await env.DB.batch(
-    ["izakaya_reviews", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_checkins", "izakaya_reviews", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
+});
+
+afterAll(async () => {
+  // ほかのファイルのテストが users・izakayas を消せるように、合成のクチコミとチェックインの行を残さない
+  await env.DB.batch([env.DB.prepare(`DELETE FROM izakaya_checkins`), env.DB.prepare(`DELETE FROM izakaya_reviews`)]);
 });
 
 describe("空の DB に入れる（シナリオ 1、SC-008）", () => {
@@ -83,6 +88,7 @@ describe("空の DB に入れる（シナリオ 1、SC-008）", () => {
       plan_items: d.planItems.length,
       favorites: d.favorites.length,
       izakaya_reviews: SYNTHETIC_REVIEWS.length,
+      izakaya_checkins: SYNTHETIC_CHECKINS.length,
     };
     for (const table of DATA_TABLES) {
       const [row] = await rows<{ n: number }>(`SELECT count(*) AS "n" FROM "${table}"`);
@@ -338,7 +344,7 @@ describe("実データの値が無い（シナリオ 3、FR-041）", () => {
       expect(s.name).toMatch(/^架空酒場 /);
     }
     expect(JSON.stringify(await dump())).not.toContain("@");
-    expect([...buildSeedStatements(NOW), ...syntheticReviewStatements()].join("\n")).not.toContain("example.invalid");
+    expect([...buildSeedStatements(NOW), ...syntheticReviewStatements(), ...syntheticCheckinStatements()].join("\n")).not.toContain("example.invalid");
   });
 });
 
@@ -413,5 +419,43 @@ describe("合成のクチコミ（F23。specs/023-izakaya-reviews の tasks.md T
     await expect(seed()).rejects.toThrow(/CHECK constraint failed/);
     expect(await reviewRows()).toEqual([]);
     expect(await rows(`SELECT "id" FROM "users"`)).toEqual([]);
+  });
+});
+
+describe("合成のチェックイン（F24。specs/024-izakaya-checkins の tasks.md T006）", () => {
+  type CheckinRow = { id: number; izakaya_id: number; user_id: number; visit_day: string; created_at: string };
+  const checkinRows = () => rows<CheckinRow>(`SELECT * FROM "izakaya_checkins" ORDER BY "id"`);
+
+  it("合成のチェックインの行が、合成データと同じ値で入る（ユーザーは足さない）", async () => {
+    await seed();
+    expect(await checkinRows()).toEqual(
+      SYNTHETIC_CHECKINS.map((c) => ({ id: c.id, izakaya_id: c.izakayaId, user_id: c.userId, visit_day: c.visitDay, created_at: c.createdAt })),
+    );
+    expect(await rows(`SELECT "id" FROM "users" ORDER BY "id"`)).toEqual(SYNTHETIC_SEED_DATASET.users.map((u) => ({ id: u.id })));
+    expect(await rows(`PRAGMA foreign_key_check`)).toEqual([]);
+  });
+
+  it("2回入れても同じ結果（行の数・番号・値が変わらない。upsert）", async () => {
+    await seed();
+    const first = await checkinRows();
+    await seed(at(HOUR));
+    expect(await checkinRows()).toEqual(first);
+  });
+
+  it("消した合成のチェックインは戻り、新しいサイトでした行は残る", async () => {
+    await seed();
+    const before = await checkinRows();
+    const first = SYNTHETIC_CHECKINS[0]!;
+    await env.DB.batch([
+      env.DB.prepare(`DELETE FROM "izakaya_checkins" WHERE "id" = ?1`).bind(first.id),
+      env.DB.prepare(`INSERT INTO "izakaya_checkins" ("izakaya_id", "user_id", "visit_day", "created_at") VALUES (10, 3, '2026-12-06', ?1)`).bind(
+        toDbDateTime(NOW),
+      ),
+    ]);
+    await seed(at(2 * HOUR));
+    const after = await checkinRows();
+    expect(after.filter((r) => r.visit_day !== "2026-12-06" || r.user_id !== 3)).toEqual(before);
+    const added = after.find((r) => r.user_id === 3 && r.visit_day === "2026-12-06")!;
+    expect(added.id).toBeGreaterThan(SYNTHETIC_CHECKINS.at(-1)!.id);
   });
 });

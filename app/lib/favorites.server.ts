@@ -9,6 +9,7 @@
 // - 解除（removeFavorite）: 1文（DELETE … RETURNING）。本人の行だけを消す。載せていない店のお気に入りも消せる
 // - マイページ（listProfileFavorites。research.md R-10、tasks.md T049）: 1文（読み取り。F5 で文と値の直し方を分けて書き出した。旅程表の文とまとめて読んでいた listProfileLists は Issue #69 で消した）。本人の行だけを、載せている店に絞って、作成日時の新しい順に返す。
 //   載せていない店の行は出さないが、消さない（店が表示に戻れば出る）
+import { checkinCountsStatement, toVisitCounts } from "./checkins.server";
 import { toDbDateTime } from "./db-datetime";
 
 type FavoriteIdRow = { id: number };
@@ -84,4 +85,17 @@ export function toProfileFavorites(rows: readonly ProfileFavoriteRow[]): Profile
 export async function listProfileFavorites(db: Pick<D1Database, "prepare">, userId: number): Promise<ProfileFavorite[]> {
   const result = await listProfileFavoritesStatement(db, userId).all<ProfileFavoriteRow>();
   return toProfileFavorites(result.results);
+}
+
+/**
+ * マイページの読み取り（F24。specs/024-izakaya-checkins の data-model.md の 3.1・4.3）。お気に入りと本人の来店回数を batch() の1回で読む。
+ * 来店回数は、お気に入りに出す店のうち1回以上の店だけ（ほかの店の番号を画面に渡さない）
+ */
+export async function listProfileFavoritesAndVisits(
+  db: Pick<D1Database, "prepare" | "batch">,
+  userId: number,
+): Promise<{ favorites: ProfileFavorite[]; visitCounts: Record<number, number> }> {
+  const [favoriteResult, countsResult] = await db.batch([listProfileFavoritesStatement(db, userId), checkinCountsStatement(db, userId)]);
+  const favorites = toProfileFavorites(favoriteResult!.results as ProfileFavoriteRow[]);
+  return { favorites, visitCounts: toVisitCounts(countsResult!, new Set(favorites.map((f) => f.id))) };
 }
