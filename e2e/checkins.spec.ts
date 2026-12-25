@@ -22,7 +22,7 @@ import {
   waitForHydration,
 } from "./helpers/login";
 import { loginAs } from "./helpers/error-notices";
-import { consultUntilRecommended, OJI_TEXTS, readOjiRecommendations } from "./helpers/oji";
+import { consultUntilRecommended } from "./helpers/oji";
 
 const TEXTS: Record<
   Locale,
@@ -260,7 +260,7 @@ test.describe("押している間と、ほかのタブ（US1 の場面 3・4）"
     await expect(page.getByTestId("izakaya-distance")).toHaveCount(0);
   });
 
-  test("送っている間に、おぢのおすすめから別の店の詳細へ移ると、移った先に前の店の回数と済みの形が出ない（レビューの指摘）", async ({ page, context }, testInfo) => {
+  test("送っている間に別の店の詳細へ移ると、移った先に前の店の回数と済みの形が出ない（レビューの指摘）", async ({ page, context }, testInfo) => {
     await loginAsNew(page, testInfo, "ja");
     await allowAt(context, northOf(locationOf(TARGET), 30));
     await openDetail(page, TARGET, "ja");
@@ -283,19 +283,21 @@ test.describe("押している間と、ほかのタブ（US1 の場面 3・4）"
     await checkinButton(page).click();
     await expect(checkinButton(page)).toHaveAttribute("aria-busy", "true");
 
-    // 詳細のまま、おぢのおすすめから別の店の詳細へ移る
-    const sheet = await consultUntilRecommended(page, "ja");
-    const other = (await readOjiRecommendations(sheet)).find((r) => r.name !== nameOf(TARGET))!;
-    await sheet.getByRole("link", { name: `${OJI_TEXTS.ja.showDetail} ${other.name}`, exact: true }).first().click();
-    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(other.name);
+    // 詳細から別の店の詳細へ、画面を読み直さずに移る。今の画面には詳細から別の詳細へのリンクが無いので、
+    // ルーターの navigate で移る（同じ詳細の画面の部品が残ったまま、店だけが替わる移り方）
+    const other = ONE;
+    await page.evaluate((path) => (window as unknown as { __reactRouterDataRouter: { navigate: (to: string) => Promise<void> } }).__reactRouterDataRouter.navigate(path), `/izakayas/${other}?locale=ja`);
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(nameOf(other));
+    await expect(checkinButton(page)).toHaveText(TEXTS.ja.button);
+    await expect(checkinButton(page)).not.toHaveAttribute("aria-busy", "true");
 
     // 止めていた要求を通し、応答が届いた（または取り消された）後も、移った先は前の店の結果を受けない
     release();
     await settled;
     await page.waitForTimeout(500); // 応答を扱う描画を待つ（前の店の結果が出るなら、この間に出る）
-    await expect(checkinButton(page)).not.toHaveText(TEXTS.ja.doneToday);
-    await expect(checkinButton(page)).not.toHaveAttribute("aria-busy", "true");
+    await expect(checkinButton(page)).toHaveText(TEXTS.ja.button);
     await expect(checkinArea(page)).not.toContainText("来店");
+    await expect(actionNotice(page)).toHaveCount(0); // 前の店の「チェックインしました」の帯も出ない
   });
 });
 
