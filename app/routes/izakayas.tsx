@@ -18,6 +18,7 @@
 //   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
+//   出している間にもう一度押すと解除する（「戻る」と同じく押す前の一覧へ。ボタンは aria-pressed。2026-12-25 Nao）。
 //   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
 //   改善1・2・8 の(1)（差分台帳 A-009・C-047。2026-12-24 Nao）: 取り方は requestCurrentPosition（app/lib/current-position.ts）にした。取れた現在地は
 //   タブのメモリの置き場にも入る（おぢのシートの距離に使う。保存・送信はしない）。近い10件のカードに近い順の番号と歩く距離を出し、地図には
@@ -153,7 +154,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
-  // 近い10件（出していないときは null）。押すたびに location.key が変わるので、現在地が替わったときも選び直す
+  // 近い10件（出していないときは null）。出すたびに location.key が変わるので、現在地が替わったときも選び直す
   const nearbyShops = useMemo(() => {
     const position = positionRef.current;
     return nearbyMarked && position !== null ? selectNearest(shops, position, NEARBY_COUNT) : null;
@@ -181,6 +182,22 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
     if (locating) return;
     // 帯を出す操作の始めに、前の知らせを消す（specs/007-error-notices の research.md R-01）
     clear();
+    // 出している間にもう一度押すと解除する（2026-12-25 Nao「近くの10件をオンにしたあと、再度タップで解除できない」）。
+    // 近い10件は押したときに同じ URL へ履歴を1つ足して出すので、「戻る」と同じく1つ前（押す前の一覧）に戻る
+    // （loader も .data の要求も出ない。ハートは最後の応答のまま。現在地は取り直さない）。
+    // 1つ前の履歴が無いとき（React Router の idx が 0）は、印を外した同じ URL で今の履歴を置き換える
+    if (nearbyShops !== null) {
+      const index = (window.history.state as { idx?: unknown } | null)?.idx;
+      if (typeof index === "number" && index > 0) {
+        void navigate(-1);
+      } else {
+        void navigate(
+          { pathname: location.pathname, search: location.search, hash: location.hash },
+          { replace: true, preventScrollReset: true, state: null, defaultShouldRevalidate: false },
+        );
+      }
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;

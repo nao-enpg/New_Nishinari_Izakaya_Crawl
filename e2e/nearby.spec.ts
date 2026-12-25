@@ -371,6 +371,44 @@ test.describe("条件の変更・戻る・読み直し", () => {
     await expect(cards(page)).toHaveCount(TAG_A_VALID_COUNT);
   });
 
+  test("出している間にもう一度押すと解除され、押す前の一覧に戻る（loader を呼ばず、取り直さない）。また押すと出る（2026-12-25 Nao）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    const recorded = record(page);
+    await openList(page);
+    await expectCards(page, FIRST_PAGE_IDS);
+    await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "false");
+    await page.evaluate(() => {
+      const geolocation = navigator.geolocation;
+      const original = geolocation.getCurrentPosition.bind(geolocation);
+      (window as unknown as { __geoCalls: number }).__geoCalls = 0;
+      geolocation.getCurrentPosition = (...args: Parameters<Geolocation["getCurrentPosition"]>) => {
+        (window as unknown as { __geoCalls: number }).__geoCalls += 1;
+        original(...args);
+      };
+    });
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForLoadState("networkidle");
+    recorded.reset();
+
+    // 解除: ふつうの一覧（種の並びの先頭10件）、選んだ見た目と件数の文も戻る
+    await nearbyButton(page).click();
+    await expectCards(page, FIRST_PAGE_IDS);
+    await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(nearbyButton(page)).not.toHaveClass(/border-primary/);
+    await expect(page.getByTestId("izakaya-count")).not.toHaveText("現在地から近い10件");
+    await page.waitForLoadState("networkidle");
+    expect(recorded.listLoaderRequests()).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls)).toBe(1);
+    await expectNoStoredCoordinates(page, context, false);
+    expectNoCoordinates(recorded);
+
+    // また押すと、現在地を取り直して近い10件が出る
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls)).toBe(2);
+  });
+
   test("店名を検索すると、ふつうの一覧に戻る", async ({ page, context }) => {
     await allowGeolocation(context);
     await openList(page);

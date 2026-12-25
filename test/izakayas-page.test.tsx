@@ -291,6 +291,11 @@ describe("F20 上の操作の並び（FR-001・FR-003、S-01）", () => {
     expect(/<button[^>]*data-testid="nearby-button"[^>]*>/.exec(html)![0]).toContain("disabled");
   });
 
+  it("「近くの10件」は押して出し入れするボタンで、出していないとき aria-pressed=\"false\"（もう一度押すと解除。2026-12-25 Nao）", () => {
+    const html = render("/izakayas?locale=ja", data(25));
+    expect(/<button[^>]*data-testid="nearby-button"[^>]*>/.exec(html)![0]).toContain('aria-pressed="false"');
+  });
+
   it("タグを2つ選んでいると、「タグ」に数 2 と読み上げの「2つ選択中」。選んでいなければ数は出ない", () => {
     const summary = (html: string) => /<summary[^>]*>([\s\S]*?)<\/summary>/.exec(html)![1]!;
     const chosen = summary(render("/izakayas?locale=ja", withQuery(25, "", [1, 2])));
