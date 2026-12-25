@@ -13,13 +13,13 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-> **始める条件（憲法の関門1）: まだ**
+> **始める条件（憲法の関門1）: 済み（2026-12-25 Nao「その形で進めて」）**
 >
 > - [x] `/speckit-analyze` を、CRITICAL と HIGH が無くなるまで回す（2026-12-25。CRITICAL・HIGH 無し。MEDIUM の PR の進め方は Nao が「同じ PR で実装まで」と決めた）（ROADMAP の F24 の欄・差分台帳・`docs/architecture.md` も読み、対応表の抜け・承認されていない差分・architecture.md との食い違いを報告させる）。MEDIUM は直すか、見送る理由を下書きの PR の本文に書く。
 > - [x] 設計に関わっていないサブエージェントのレビュー（plan と tasks）を反映する（2026-12-25 の別のレビューのタスク。直すべき2つ〈現在地を置き場に入れない・遠いときの距離の切り上げ〉とできればの4つを入れた）。
 > - [x] （Nao）plan の選択 S-01〜S-04・文言の案（research.md）・「Nao に知らせること」を承認する（2026-12-25 Nao。S-01〜S-04 は A、文言は承認〈詳細の回数は「最終来店」に〉、「Nao に知らせること」は「この前提でよい」）。
-> - [ ] （Nao）`checklists/checkin.md` の 24 項目に印を付ける（Claude が Nao の答えの印をファイルに写す）。
-> - [ ] フェーズ3を始める時点の main で、タグの見出し分けのマイグレーションの番号を確かめ、`0007` が合わなければ data-model.md・plan・research.md・この文書の番号を直す（research.md R-16）。改善点のフェーズ1・2の変更（詳細・カード・一覧）が入った後の形に、contracts/screens.md の並びが合っているかを確かめる。
+> - [x] （Nao）`checklists/checkin.md` の 24 項目に印を付ける（2026-12-25 Nao の答え「その形で進めて」で、これまでの決定をもとに担当が付けた）。
+> - [x] フェーズ3を始める時点の main で、タグの見出し分けのマイグレーションの番号を確かめ、`0007` が合わなければ data-model.md・plan・research.md・この文書の番号を直す（research.md R-16）。改善点のフェーズ1・2の変更（詳細・カード・一覧）が入った後の形に、contracts/screens.md の並びが合っているかを確かめる。（2026-12-25 に確かめた。main は 0006_tag_categories.sql まで、0007 のまま。詳細の並び〈店名とハート → タグ → 丸いボタンの列〉は contracts/screens.md の 1 と合う）
 >
 > **共通の決まり**
 >
