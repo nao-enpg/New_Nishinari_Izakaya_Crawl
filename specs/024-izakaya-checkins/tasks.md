@@ -17,7 +17,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 >
 > - [ ] `/speckit-analyze` を、CRITICAL と HIGH が無くなるまで回す（ROADMAP の F24 の欄・差分台帳・`docs/architecture.md` も読み、対応表の抜け・承認されていない差分・architecture.md との食い違いを報告させる）。MEDIUM は直すか、見送る理由を下書きの PR の本文に書く。
 > - [ ] 設計に関わっていないサブエージェントのレビュー（plan と tasks）を反映する。
-> - [ ] （Nao）plan の選択 S-01〜S-04・文言の案（research.md）・「Nao に知らせること」を承認する（S-01・S-02 は A に決定〈2026-12-25〉。S-03・S-04 と文言はまだ）。
+> - [ ] （Nao）plan の選択 S-01〜S-04・文言の案（research.md）・「Nao に知らせること」を承認する（S-01〜S-03 は A に決定、詳細の回数の文言は「最終来店」に〈2026-12-25〉。S-04 と残りの文言はまだ）。
 > - [ ] （Nao）`checklists/checkin.md` の 24 項目に印を付ける（Claude が Nao の答えの印をファイルに写す）。
 > - [ ] フェーズ3を始める時点の main で、タグの見出し分けのマイグレーションの番号を確かめ、`0007` が合わなければ data-model.md・plan・research.md・この文書の番号を直す（research.md R-16）。改善点のフェーズ1・2の変更（詳細・カード・一覧）が入った後の形に、contracts/screens.md の並びが合っているかを確かめる。
 >
@@ -127,10 +127,10 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 - [ ] T013 [P] [US1] ボタンのサーバーの描画のテスト `test/checkin-button.test.tsx`（新しい）。読む: contracts/screens.md の 2。触る: `test/checkin-button.test.tsx`。
   - ログインしていない: `<a>` で、href が `/login?locale=…&return_to=/izakayas/<番号>…`。回数の文が無い。
   - ログイン中・動き出す前: `<button disabled>`「チェックイン」。
-  - 回数の文: 1回以上のときだけ「来店 n回・最後は M月D日」（英語の単数・複数）。
+  - 回数の文: 1回以上のときだけ「来店 n回・最終来店 M月D日」（英語の単数・複数）。
   - 済み（S-01 の A）: 「今日はチェックイン済み」で `disabled`。
 - [ ] T014 [P] [US1] E2E `e2e/checkins.spec.ts`（新しい。`e2e/nearby-distance.spec.ts` の位置情報の作りに倣う）。読む: research.md の R-17、quickstart の 2。触る: `e2e/checkins.spec.ts`。
-  - US1 の場面 1〜3: ボタンの置き場所（関門1で決めた S-03 の形）、50m で押すと帯「チェックインしました」・「来店 1回・最後は …」・済みの形、押している間は `aria-busy` で押せない。
+  - US1 の場面 1〜3: ボタンの置き場所（タグの下・丸いボタンの列の上。S-03 の A）、50m で押すと帯「チェックインしました」・「来店 1回・最終来店 …」・済みの形、押している間は `aria-busy` で押せない。
   - 場面 4: 2つ目のタブ（同じ文脈）で開いておいた詳細で押すと「今日はチェックイン済みです」で回数は 1 のまま。読み直すと済みの形。
   - 置き場（2026-12-25 Nao）: チェックインした後に一覧でおぢのおすすめを開いても、店のカードに距離が出ない（近い10件を使っていないとき）。
   - 場面 6: `page.on("request")` でチェックインの要求を見張り、URL に `izakaya_id` が無く、本文が `izakaya_id` と `inline` だけで、座標の数（合成の緯度経度の文字）が無い。応答に座標が無い。
@@ -158,7 +158,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
 - [ ] T020 [P] [US2] カードのサーバーの描画のテスト（`test/card-link-cards.test.tsx` に足すか、新しい `test/izakaya-card-visits.test.tsx`）。読む: contracts/screens.md の 4。`visitCount` が 1 以上のときだけ「来店 n回」（アイコンは `aria-hidden`）、0・渡さないときは無い、タグが無くても出る、カードを押して詳細へ移る動き（F18）の対象のまま。
-- [ ] T021 [P] [US2] E2E `e2e/checkins.spec.ts` に足す。US2 の場面 1〜5: 合成データの本人の3回の店が、ふつうの一覧・近い10件・マイページのお気に入りで「来店 3回」、詳細で「来店 3回・最後は …」、0回の店には無い、ほかの合成のユーザーでログインし直す・ログアウトすると出ない、`.data` の応答にほかの人の回数の組が無い、旅程表の詳細の店のカードに出ない。
+- [ ] T021 [P] [US2] E2E `e2e/checkins.spec.ts` に足す。US2 の場面 1〜5: 合成データの本人の3回の店が、ふつうの一覧・近い10件・マイページのお気に入りで「来店 3回」、詳細で「来店 3回・最終来店 …」、0回の店には無い、ほかの合成のユーザーでログインし直す・ログアウトすると出ない、`.data` の応答にほかの人の回数の組が無い、旅程表の詳細の店のカードに出ない。
 
 ### Implementation for User Story 2
 

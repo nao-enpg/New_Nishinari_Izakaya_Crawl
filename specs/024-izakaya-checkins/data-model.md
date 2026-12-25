@@ -12,7 +12,7 @@ model IzakayaCheckin {
   izakayaId  Int      @map("izakaya_id")
   /// 来た人（セッションのユーザー。画面と応答には、本人の回数としてだけ出す。FR-018）
   userId     Int      @map("user_id")
-  /// 日本時間の朝5時区切りの日付 YYYY-MM-DD（1店1日1回・1日30店の「1日」と、詳細の「最後は M月D日」。FR-006。research.md R-05）
+  /// 日本時間の朝5時区切りの日付 YYYY-MM-DD（1店1日1回・1日30店の「1日」と、詳細の「最終来店 M月D日」。FR-006。research.md R-05）
   visitDay   String   @map("visit_day")
   createdAt  DateTime @map("created_at")
   izakaya    Izakaya  @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)

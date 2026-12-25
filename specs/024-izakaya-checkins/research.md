@@ -19,7 +19,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 ## Selections for Gate 1（関門1で Nao が承認するもの）
 
-**関門1の決定（1つずつ聞いている）**: S-01 は A（2026-12-25 Nao「1 最初から押せなく」）、S-02 は A（2026-12-25 Nao「1 3つに分ける」）。S-03・S-04 と文言はまだ。
+**関門1の決定（1つずつ聞いている）**: S-01 は A（2026-12-25 Nao「1 最初から押せなく」）、S-02 は A（2026-12-25 Nao「1 3つに分ける」）、S-03 は A（2026-12-25 Nao「1で」。モックの a.png・b.png を見て）。文言は「最後は」を「最終来店」に替えた（同じ日の Nao の言葉「最後は　という文言は　最終来店　に変更」）。S-04 と残りの文言はまだ。
 
 ### S-01 その日もうチェックインした店の詳細のボタン（FR-007、US1 の場面 4）
 
@@ -39,10 +39,10 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 | 案 | 中身 | 良い点 | 気になる点 |
 | --- | --- | --- | --- |
-| **A（おすすめ）** | 店名（とハート）とタグの下、丸いボタンの列の上 | 店名とタグのまとまりを崩さない。最初の画面の、指の届く高さに入る | 丸いボタンの列が1段下がる |
+| **A（決定。2026-12-25 Nao）** | 店名（とハート）とタグの下、丸いボタンの列の上 | 店名とタグのまとまりを崩さない。最初の画面の、指の届く高さに入る | 丸いボタンの列が1段下がる |
 | B | 店名（とハート）のすぐ下、タグの上 | 論点 Doc の「店名の下」の字のまま | 店名とタグが離れ、タグがボタンの下に埋もれる |
 
-どちらも、来店回数の文（「来店 n回・最後は M月D日」）はボタンのすぐ下に置く。
+どちらも、来店回数の文（「来店 n回・最終来店 M月D日」）はボタンのすぐ下に置く。
 
 ### S-04 画面の撮影（関門2）
 
@@ -59,8 +59,8 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 | 確かめている間（`izakaya_checkins.checking`） | 現在地を確かめています… | Checking your location… |
 | 済み（`izakaya_checkins.done_today`。S-01 の A のボタン） | 今日はチェックイン済み | Checked in today |
 | 座標の無い店の添え書き（`izakaya_checkins.no_location`） | この店は位置を確かめられないため、今はチェックインできません | We can't confirm this izakaya's location, so check-in isn't available right now |
-| 詳細の回数（`izakaya_checkins.visits_detail`。`{n}` 回数・`{date}` 日付） | 来店 {n}回・最後は {date} | {n} visits · last {date} |
-| 詳細の回数（1回のときの英語。`izakaya_checkins.visits_detail_one`） | （日本語は上と同じ） | 1 visit · last {date} |
+| 詳細の回数（`izakaya_checkins.visits_detail`。`{n}` 回数・`{date}` 日付） | 来店 {n}回・最終来店 {date} | {n} visits · last visit {date} |
+| 詳細の回数（1回のときの英語。`izakaya_checkins.visits_detail_one`） | （日本語は上と同じ） | 1 visit · last visit {date} |
 | カードの回数（`izakaya_checkins.visits_card`） | 来店 {n}回 | Visits: {n} |
 | 成功の帯（`flash.izakaya_checkins_success`） | チェックインしました | Checked in |
 | 済みの帯（`flash.izakaya_checkins_already`） | 今日はチェックイン済みです | You've already checked in here today |
@@ -120,7 +120,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 - `visitDayJst(now)` = 日本時間で5時間戻した時刻の日付（`dayJst(new Date(now.getTime() - 5 時間))`）。日本は夏時間が無いので、UTC の 20 時が区切り。`app/lib/checkins/rules.ts` に置く（`dayJst` は `app/lib/oji/day-jst.ts` のものを使う）。
 - 列の名前は `visit_day`（クチコミ・おぢの `day_jst` は 0 時区切りなので、名前を分けて取り違えを防ぐ）。
 - 時計は経路の関数が `new Date()` を1回だけ取り、日付と作った日時の両方に使う（テストで時刻を固定できるように。F10・F23 と同じ）。
-- 詳細の「最後は M月D日」は `visit_day`（朝5時区切りの日付）を出す（12月25日の 1 時のチェックインは「12月24日」。ひと晩を1日として見せる）。形は日本語「12月24日」、英語「Dec 24」（`formatVisitDay`）。
+- 詳細の「最終来店 M月D日」は `visit_day`（朝5時区切りの日付）を出す（12月25日の 1 時のチェックインは「12月24日」。ひと晩を1日として見せる）。形は日本語「12月24日」、英語「Dec 24」（`formatVisitDay`）。
 
 ### R-06 成功の後の画面（FR-007）
 
@@ -167,7 +167,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 ### R-12 ログインの紹介の4枚目（FR-023、US4）
 
 - `login-intro.tsx` の枚の一覧に `checkin` を、おぢとマイページの間に足す（5枚）。`IntroSlide` の `id` に `"checkin"` を足す。
-- 絵（`CheckinIllustration`）は、詳細を簡単にしたもの: 架空の店名（`login_intro.illustration.shop_1`）、タグの札2つ、横長のシアンのボタン（アイコンと「チェックイン」の文字。辞書の `izakaya_checkins.button`）、その下に弱い色で「来店 3回・最後は 12月24日」（辞書の文で、数と日付は絵のための決まった値）。viewBox は今と同じ 280×150。色は今の class だけ。
+- 絵（`CheckinIllustration`）は、詳細を簡単にしたもの: 架空の店名（`login_intro.illustration.shop_1`）、タグの札2つ、横長のシアンのボタン（アイコンと「チェックイン」の文字。辞書の `izakaya_checkins.button`）、その下に弱い色で「来店 3回・最終来店 12月24日」（辞書の文で、数と日付は絵のための決まった値）。viewBox は今と同じ 280×150。色は今の class だけ。
 - 枚数を数える所（読み上げの「n / 5」、前後のボタンの端）は、今の作りが枚の一覧の長さから出しているので、一覧を足すだけで変わる。`e2e/login-intro.spec.ts` の見出しの一覧と枚数の期待を5枚に直す。
 
 ### R-13 プライバシーポリシーの追記（FR-020）
