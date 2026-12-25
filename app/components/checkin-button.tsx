@@ -1,6 +1,10 @@
 // チェックインのボタン（F24。specs/024-izakaya-checkins の contracts/screens.md の 2・3・6、research.md R-01・R-02・R-06・R-10・R-11、
 // data-model.md の 7、S-01 の A、tasks.md T017）。居酒屋の詳細の、タグの下・丸いボタンの列の上（S-03 の A）に置く。
-// - ログインしていない: ボタンの見た目のリンク（ログインの画面。戻り先は今の詳細。動き出す前も動く）
+// - ログインしていない（2026-12-25 Nao の決定。差分台帳 A-012）: 動き出した後は、押すと下から出るシート「ログインが必要です」を開く
+//   （すぐにログインの画面へ移らない。おぢの未ログインの案内〈OjiLoginRequiredView〉と詳細のほかのシートに出し方をそろえる）。
+//   シートは説明の文・「ログイン画面に進む」（ログインの画面へのふつうのリンク。戻り先は今の詳細）・「閉じる」と右上の ×。Esc・背景でも閉じ、
+//   閉じるとフォーカスはボタンに戻る（Radix の決まり）。開いたときはシートそのものにフォーカスする（詳細の「旅程表追加」のシートと同じ）。
+//   動き出す前（サーバーの描画・JavaScript が無いとき）は、今までどおりボタンの見た目のリンク（ログインの画面へ。FR-002）
 // - ログイン中: 動き出す前・座標の無い店は押せない button（座標の無い店はすぐ下に添え書き。aria-describedby で結ぶ）。
 //   今日済み（S-01 の A）は「今日はチェックイン済み」で押せない
 // - 押したとき: 現在地を1回だけ取る（CHECKIN_POSITION_OPTIONS。置き場に入れない〈store: false〉。2026-12-25 Nao の判断で、近い10件・地図・おぢには使わない）
@@ -16,6 +20,7 @@ import { useFetcher, useLocation } from "react-router";
 import { actionNoticeLoginHref } from "~/components/action-notice-bar";
 import { useHydrated } from "~/components/locale-link";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "~/components/ui/sheet";
 import { useLocale, useT, withLocale } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { useActionNotice } from "~/lib/auth/client-flash";
@@ -37,23 +42,69 @@ type Visits = { count: number; lastDay: string | null; today: boolean };
 const BUTTON_CLASS = "h-12 w-full gap-2 text-base";
 
 export function CheckinButton({ izakayaId, checkin }: CheckinButtonProps) {
-  const t = useT();
-  const locale = useLocale();
   const hydrated = useHydrated();
-  const { pathname, search } = useLocation();
   const noteId = useId();
 
-  if (checkin === null) {
-    // ログインしていない: ログインの画面へ（ログインの後は同じ詳細へ戻る。FR-002）
+  if (checkin === null) return <LoggedOutCheckinButton hydrated={hydrated} />;
+
+  return <LoggedInCheckinButton izakayaId={izakayaId} location={checkin.location} initialVisits={checkin.visits} hydrated={hydrated} noteId={noteId} />;
+}
+
+/** ログインしていないときのボタン。動き出す前はログインの画面へのリンク、動き出した後は「ログインが必要です」のシートを開く */
+function LoggedOutCheckinButton({ hydrated }: { hydrated: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const { pathname, search } = useLocation();
+  const [open, setOpen] = useState(false);
+  // ログインの後は同じ詳細へ戻る（FR-002）
+  const loginHref = actionNoticeLoginHref(locale, pathname, search);
+  const face = (
+    <>
+      <MapPinCheck aria-hidden="true" className="size-5" />
+      {t.izakaya_checkins.button}
+    </>
+  );
+
+  if (!hydrated) {
     return (
-      <a href={actionNoticeLoginHref(locale, pathname, search)} className={cn(buttonVariants({ variant: "default" }), BUTTON_CLASS)}>
-        <MapPinCheck aria-hidden="true" className="size-5" />
-        {t.izakaya_checkins.button}
+      <a href={loginHref} className={cn(buttonVariants({ variant: "default" }), BUTTON_CLASS)}>
+        {face}
       </a>
     );
   }
 
-  return <LoggedInCheckinButton izakayaId={izakayaId} location={checkin.location} initialVisits={checkin.visits} hydrated={hydrated} noteId={noteId} />;
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button type="button" className={BUTTON_CLASS}>
+          {face}
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        // シートそのものにフォーカスを置くので、シート全体にフォーカスの輪を描かない（中のリンクとボタンには輪が出る）
+        className="h-auto max-h-[75svh] focus-visible:shadow-none focus-visible:outline-none"
+        closeLabel={t.izakaya_checkins.login_close}
+        onOpenAutoFocus={(event) => {
+          // 開いたときはシートそのもの（題と説明を読み上げる）へ。詳細の「旅程表追加」のシートと同じ
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
+        <SheetHeader className="pr-16">
+          <SheetTitle>{t.izakaya_checkins.login_title}</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-2 overflow-y-auto px-4 pb-5">
+          <SheetDescription className="mb-2 text-base text-foreground">{t.izakaya_checkins.login_text}</SheetDescription>
+          <Button asChild size="lg" className="h-11 w-full">
+            <a href={loginHref}>{t.izakaya_checkins.login_button}</a>
+          </Button>
+          <Button type="button" variant="outline" size="lg" className="h-11 w-full" onClick={() => setOpen(false)}>
+            {t.izakaya_checkins.login_close}
+          </Button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
 }
 
 function LoggedInCheckinButton({

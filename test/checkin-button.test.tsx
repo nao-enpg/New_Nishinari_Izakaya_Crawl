@@ -1,6 +1,6 @@
 // チェックインのボタン（app/components/checkin-button.tsx。specs/024-izakaya-checkins の contracts/screens.md の 2・6・7、research.md R-10・R-11、
 // S-01 の A、tasks.md T013）。workerd には DOM が無いので、確かめるのはサーバーの描画（動き出す前）だけ。押したときの流れは E2E（e2e/checkins.spec.ts）。
-// - ログインしていない: ログインの画面へのリンク（今の詳細へ戻る）。回数の文は無い
+// - ログインしていない: 動き出す前はログインの画面へのリンク（今の詳細へ戻る）。回数の文は無い。動き出した後のシート「ログインが必要です」は E2E
 // - ログイン中・動き出す前: 押せない button「チェックイン」
 // - 座標の無い店: 押せない button と添え書き（aria-describedby で結ぶ）
 // - 今日済み（S-01 の A）: 「今日はチェックイン済み」で押せない
@@ -42,6 +42,12 @@ describe("ログインしていない", () => {
   it("回数の文を描かない", () => {
     const html = render({ izakayaId: 9, checkin: null });
     expect(html).not.toContain("来店");
+  });
+
+  it("動き出す前はシート（「ログインが必要です」）を描かない", () => {
+    const html = render({ izakayaId: 9, checkin: null });
+    expect(html).not.toContain("ログインが必要です");
+    expect(html).not.toContain('role="dialog"');
   });
 });
 
