@@ -195,7 +195,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
   - manifest は静的なファイル `public/manifest.webmanifest`（Worker を通らない。`public/_headers` のヘッダーが付く）。名前「西成泥酔旅行」、開く画面と範囲は `/`、standalone、色 #07091a、アイコンは `public/icons/` の 192px・512px（any）と 512px（maskable）。iPhone 用は `public/apple-touch-icon.png`（180px。URL は F1 のまま、絵だけ替えた）。作り方は `public/images/README.md`。ファビコンは替えない（S-03）。
   - head（`app/root.tsx`）に、manifest のリンク（`crossorigin="use-credentials"`。Cloudflare Access の後ろの staging でも取れるように）と `apple-mobile-web-app-title`。
   - **service worker は入れない**（S-01）。オフラインの表示と、画面・応答のキャッシュは無い。CSP（7 節）と一覧の HTML をキャッシュしない方針は変えない。
-  - 導線のカード（`app/components/install-guide-card.tsx`）は、トップの入口のカードの下と、マイページのサイトの情報へのリンクの上。どの案内を出すかは `app/lib/pwa/install-guide.ts` の `decideInstallGuide`（ブラウザの中だけ。ホーム画面から開いている・アプリ内ブラウザ・確認を出せないパソコンは出さない）。追加の確認のイベント（`beforeinstallprompt`）は、root が読み込む `app/lib/pwa/install-prompt.ts` が画面が動き出す前から止めて持つ（1回だけ使える。`appinstalled` でカードを消す）。確認を出せないときは、端末ごとの手順を下から出るシート（`ui/sheet.tsx`）で見せる。
+  - 導線（`app/components/install-guide-card.tsx`）は、マイページのサイトの情報へのリンクの上の1行だけ（C-046。トップの入口のカードの下のカードは 2026-12-25 に外した）。どの案内を出すかは `app/lib/pwa/install-guide.ts` の `decideInstallGuide`（ブラウザの中だけ。ホーム画面から開いている・アプリ内ブラウザ・確認を出せないパソコンは出さない）。追加の確認のイベント（`beforeinstallprompt`）は、root が読み込む `app/lib/pwa/install-prompt.ts` が画面が動き出す前から止めて持つ（1回だけ使える。`appinstalled` でカードを消す）。確認を出せないときは、端末ごとの手順を下から出るシート（`ui/sheet.tsx`）で見せる。
 - 画面が動き出すと、`<html>` に `data-hydrated` が付く（E2E が、動き出す前のボタンを押さないための印）。
 - **居酒屋の画面（F4。`specs/004-izakaya/contracts/screens.md`）**:
   - **店のカード**（`app/components/izakaya-card.tsx`。一覧とマイページで同じもの）: `<article aria-labelledby>`。見出し（`h2`）の中に、自前の店名の詳細へのリンク（`LocaleLink`）。その下に写真の場所、タグ（表示順の `ul`）。ログイン中の一覧だけ、ハートを差し込み口に入れる。マイページのお気に入りも同じカード（現行の「背景に写真を敷き、店名を重ねたカード」はやめた。部品の上に文字を重ねないため。C-003）。

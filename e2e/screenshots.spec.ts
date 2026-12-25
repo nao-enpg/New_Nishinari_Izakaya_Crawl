@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@f24|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@f24|@i74|@top-revert"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -914,6 +914,63 @@ test.describe("phone f20 list toolbar", () => {
   });
 });
 
+// ---- トップの写真と文言を戻す（@top-revert。2026-12-25 Nao の「spは背景のメインイメージの存在感がなくなっちゃったので元に戻す」「文言も元に戻す」
+// 「pwaの案内はマイページにもうあるので外す」。差分台帳 C-046）----
+// 撮り方: PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium SCREENSHOTS_DIR=… pnpm screenshots --grep @top-revert
+// スマホは iPhone の UA（ホーム画面に追加の案内が出る端末でも、トップに出ないことが見える）で、最初の画面と全体。パソコンは全体。
+const TOP_REVERT_IOS_UA =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
+
+test.describe("phone top revert", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor, userAgent: TOP_REVERT_IOS_UA, hasTouch: true });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`top-revert-sp-${locale}.jpg @top-revert`, async ({ page }) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await open(page, "/", { locale, colorScheme: "dark" });
+      await waitForHydration(page);
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, `top-revert-sp-${locale}.jpg`), type: "jpeg", quality: 70 });
+      if (locale === "ja") await page.screenshot({ path: join(OUT_DIR, "top-revert-sp-ja-full.jpg"), type: "jpeg", quality: 70, fullPage: true });
+    });
+  }
+
+  // 英語の入口のカード（長い文が狭いカードで何行にも折れる。PR #117 のレビュー）。幅 320 と 390 で、入口のカードのところまで動かして撮る
+  for (const width of [320, 390]) {
+    test(`top-revert-sp-en-cards-${width}.jpg @top-revert`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await open(page, "/", { locale: "en", colorScheme: "dark" });
+      await waitForHydration(page);
+      await page.getByRole("main").getByRole("link", { name: "Make a Drinking Plan", exact: true }).scrollIntoViewIfNeeded();
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, `top-revert-sp-en-cards-${width}.jpg`), type: "jpeg", quality: 70 });
+    });
+  }
+
+  // iPhone 14 の Safari の見える高さ（ツールバーの分を引いた高さ）
+  test("top-revert-sp-ja-664.jpg @top-revert", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await open(page, "/", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "top-revert-sp-ja-664.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+test.describe("desktop top revert", () => {
+  test.use({ viewport: DEVICES.desktop.viewport, deviceScaleFactor: DEVICES.desktop.deviceScaleFactor });
+
+  test("top-revert-pc-ja.jpg @top-revert", async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await open(page, "/", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "top-revert-pc-ja.jpg"), type: "jpeg", quality: 70, fullPage: true });
+  });
+});
+
 // ---- F21（@f21）----
 
 const F21_UA = {
@@ -933,23 +990,14 @@ for (const os of ["ios", "android"] as const) {
     test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor, userAgent: F21_UA[os], hasTouch: true });
 
     for (const locale of ["ja", "en"] as const) {
-      if (os === "ios") {
-        test(`install-card-top-sp-${locale}.jpg @f21`, async ({ page }) => {
-          await blockRealInstallPromptF21(page);
-          await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
-          await open(page, "/", { locale, colorScheme: "dark" });
-          await waitForHydration(page);
-          const button = page.getByRole("button", { name: F21_BUTTON[locale], exact: true });
-          await button.scrollIntoViewIfNeeded();
-          await settleF9(page);
-          await page.screenshot({ path: join(OUT_DIR, `install-card-top-sp-${locale}.jpg`), type: "jpeg", quality: 70 });
-        });
-      }
-
-      test(`install-sheet-${os}-sp-${locale}.jpg @f21`, async ({ page }) => {
+      // トップの案内（install-card-top-sp-*）は撮らない（2026-12-25 Nao の「pwaの案内はマイページにもうあるので外す」でトップから外した）。手順のシートはマイページの行から出す
+      test(`install-sheet-${os}-sp-${locale}.jpg @f21`, async ({ page }, testInfo) => {
         await blockRealInstallPromptF21(page);
         await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+        await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のホーム画面の撮影" });
         await open(page, "/", { locale, colorScheme: "dark" });
+        await loginViaNav(page, locale);
+        await page.goto(`/profile?locale=${locale}`);
         await waitForHydration(page);
         await page.getByRole("button", { name: F21_BUTTON[locale], exact: true }).click();
         await expect(page.getByRole("dialog")).toBeVisible();

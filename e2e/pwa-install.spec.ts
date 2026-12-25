@@ -1,9 +1,11 @@
 // ホーム画面に追加の導線（specs/021-pwa-install の US1・FR-006〜FR-011、research.md R-03〜R-05・R-07、tasks.md T006）。
-// - トップの入口のカードの下と、マイページの一番下（サイトの情報へのリンクの上）に「ホーム画面に追加」のカードを出す
+// - マイページの一番下（サイトの情報へのリンクの上）に「ホーム画面に追加」の1行を出す（C-046）。
+//   トップには出さない（はじめは入口のカードの下にも出していたが、2026-12-25 Nao の「pwaの案内はマイページにもうあるので外す」で外した）
 // - iPhone の UA では、押すと共有ボタンからの手順のシート。閉じるとボタンにフォーカスが戻る（ja・en）
 // - Android の UA で確認を出せないときは、メニューからの手順のシート
-// - 偽の beforeinstallprompt では、押すとその prompt が1回呼ばれ、appinstalled でカードが消える。2回目は手順のシート
-// - ホーム画面から開いた形（display-mode: standalone）・アプリ内ブラウザ・JavaScript なしでは、カードを出さない
+// - 偽の beforeinstallprompt では、押すとその prompt が1回呼ばれ、appinstalled で行が消える。2回目は手順のシート
+// - ホーム画面から開いた形（display-mode: standalone）では、出さない。アプリ内ブラウザ（ログインできないのでマイページを開けない）と
+//   JavaScript なしで出さないことは、判定の単体テスト（test/pwa-install-guide.test.ts）と、部品が画面が動き出してから描くことで確かめる
 // - service worker を登録しない（S-01 の A）
 // 本物のブラウザが出す beforeinstallprompt は、どのテストでも止める（Chromium が自分で出すと、UA によらず「確認を出せる」になるため）。
 // 偽のイベントには印（__e2eFake）を付けて通す。合成データだけを使う（マイページにログインする人は合成の新しい人）。
@@ -21,8 +23,6 @@ const UA = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
   androidChrome:
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-  iphoneX:
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Twitter for iPhone/10.70",
 };
 
 const TEXTS = {
@@ -33,7 +33,6 @@ const TEXTS = {
     androidStep1: "メニュー（︙）",
     iosNote: "Safari とはログインが別",
     close: "閉じる",
-    entrance: "呑み計画を立てる",
   },
   en: {
     button: "Add to Home Screen",
@@ -42,7 +41,6 @@ const TEXTS = {
     androidStep1: "menu (⋮)",
     iosNote: "separate from Safari",
     close: "Close",
-    entrance: "Make a Drinking Plan",
   },
 } as const;
 
@@ -123,11 +121,17 @@ test.describe("iPhone の Safari（手順のシート）", () => {
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
 
   for (const locale of LOCALES) {
-    test(`${locale}: トップの入口のカードの下にカードがあり、押すと共有ボタンからの手順が出て、閉じるとボタンに戻る`, async ({ page }) => {
+    test(`${locale}: トップには案内が無い（マイページだけ）`, async ({ page }) => {
       await openTop(page, locale);
+      await nextFrame(page);
+      await expect(page.getByRole("button", { name: TEXTS[locale].button, exact: true })).toHaveCount(0);
+      await expect(card(page, locale)).toHaveCount(0);
+    });
+
+    test(`${locale}: マイページの一番下（サイトの情報へのリンクの上）に行があり、押すと共有ボタンからの手順が出て、閉じるとボタンに戻る`, async ({ page }, testInfo) => {
+      await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await expect(card(page, locale)).toBeVisible();
-      const entrance = page.getByRole("link", { name: TEXTS[locale].entrance, exact: true });
-      expect(await follows(card(page, locale), entrance)).toBe(true);
+      expect(await follows(legalLinksNav(page, locale), card(page, locale))).toBe(true);
 
       await addButton(page, locale).click();
       const dialog = sheet(page, locale);
@@ -139,22 +143,17 @@ test.describe("iPhone の Safari（手順のシート）", () => {
       await dialog.getByRole("button", { name: TEXTS[locale].close, exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(addButton(page, locale)).toBeFocused();
-    });
 
-    test(`${locale}: マイページの一番下（サイトの情報へのリンクの上）にカードがあり、同じ手順が出る`, async ({ page }, testInfo) => {
-      await openProfile(page, locale, uniqueGoogleSub(testInfo));
-      await expect(card(page, locale)).toBeVisible();
-      expect(await follows(legalLinksNav(page, locale), card(page, locale))).toBe(true);
+      // Esc でも閉じて、ボタンに戻る
       await addButton(page, locale).click();
-      await expect(sheet(page, locale)).toBeVisible();
-      await expect(sheet(page, locale).getByRole("listitem").first()).toContainText(TEXTS[locale].iosStep1);
+      await expect(dialog).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(sheet(page, locale)).toBeHidden();
+      await expect(dialog).toBeHidden();
       await expect(addButton(page, locale)).toBeFocused();
     });
   }
 
-  test("ja: ホーム画面から開いた形（display-mode: standalone）では、トップにもマイページにもカードが無い", async ({ page }, testInfo) => {
+  test("ja: ホーム画面から開いた形（display-mode: standalone）では、マイページに行が無い", async ({ page }, testInfo) => {
     await page.addInitScript(() => {
       const original = window.matchMedia.bind(window);
       window.matchMedia = (query: string) => {
@@ -172,21 +171,7 @@ test.describe("iPhone の Safari（手順のシート）", () => {
         } as unknown as MediaQueryList;
       };
     });
-    await openTop(page, "ja");
-    await nextFrame(page);
-    await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
     await openProfile(page, "ja", uniqueGoogleSub(testInfo));
-    await nextFrame(page);
-    await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
-  });
-});
-
-test.describe("アプリ内ブラウザ（X）", () => {
-  test.use({ viewport: MOBILE, userAgent: UA.iphoneX, hasTouch: true });
-  test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
-
-  test("ja: カードを出さない（A-002 の判定と同じ）", async ({ page }) => {
-    await openTop(page, "ja");
     await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
   });
@@ -197,8 +182,8 @@ test.describe("Android の Chrome", () => {
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
 
   for (const locale of LOCALES) {
-    test(`${locale}: 確認を出せないときは、メニューからの手順が出る`, async ({ page }) => {
-      await openTop(page, locale);
+    test(`${locale}: 確認を出せないときは、メニューからの手順が出る`, async ({ page }, testInfo) => {
+      await openProfile(page, locale, uniqueGoogleSub(testInfo));
       await addButton(page, locale).click();
       await expect(sheet(page, locale)).toBeVisible();
       await expect(sheet(page, locale).getByRole("listitem").first()).toContainText(TEXTS[locale].androidStep1);
@@ -206,8 +191,8 @@ test.describe("Android の Chrome", () => {
     });
   }
 
-  test("ja: 確認を出せるときは、押すと確認が1回出て、手順のシートは出ない。2回目は手順。追加が済むとカードが消える", async ({ page }) => {
-    await openTop(page, "ja");
+  test("ja: 確認を出せるときは、押すと確認が1回出て、手順のシートは出ない。2回目は手順。追加が済むと行が消える", async ({ page }, testInfo) => {
+    await openProfile(page, "ja", uniqueGoogleSub(testInfo));
     await dispatchFakeInstallPrompt(page);
     await addButton(page, "ja").click();
     await expect.poll(() => promptCalls(page)).toBe(1);
@@ -227,24 +212,14 @@ test.describe("Android の Chrome", () => {
 test.describe("パソコン（S-02 の A）", () => {
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
 
-  test("ja: 確認を出せないときは出さず、出せるようになると出して、押すと確認が出る。使った後はカードが消える（パソコンの手順は無い）", async ({ page }) => {
-    await openTop(page, "ja");
+  test("ja: 確認を出せないときは出さず、出せるようになると出して、押すと確認が出る。使った後は行が消える（パソコンの手順は無い）", async ({ page }, testInfo) => {
+    await openProfile(page, "ja", uniqueGoogleSub(testInfo));
     await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
     await dispatchFakeInstallPrompt(page);
     await addButton(page, "ja").click();
     await expect.poll(() => promptCalls(page)).toBe(1);
     await expect(card(page, "ja")).toHaveCount(0);
-  });
-});
-
-test.describe("JavaScript なし", () => {
-  test.use({ viewport: MOBILE, userAgent: UA.iphoneSafari, javaScriptEnabled: false });
-
-  test("ja: カードを出さない（サーバーの描画には無い）", async ({ page }) => {
-    await open(page, "/", { locale: "ja", colorScheme: "dark" });
-    await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(TEXTS.ja.button, { exact: true })).toHaveCount(0);
   });
 });
 
