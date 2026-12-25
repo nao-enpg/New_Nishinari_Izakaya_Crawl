@@ -1,7 +1,8 @@
 name: Deploy staging
 
-# staging へのデプロイ。Actions の画面から手動で実行する（自動では動かない）。
-# - 「Use workflow from」で選んだブランチを出す。main 以外も出せる（実機での確認など）
+# staging へのデプロイ。staging ブランチへの push で動く（2026-12-26 Nao「stg デプロイは stg ブランチをあげる運用に」）。
+# - 運用: staging ブランチを main から作り、試すブランチを staging ブランチに取り込んで push する。main への取り込みと本番は今までどおり Nao の OK の後
+# - Actions の画面からの手動の実行も残す（「Use workflow from」で選んだブランチを出す。main 以外も出せる）
 #   ただし、そのブランチに D1 のマイグレーションがあると staging の DB に当たり、main に戻しても元に戻らない。
 #   マイグレーションを含むブランチは、main に入れてから出す
 # - 前提: environment「staging」に secret CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID がある
@@ -9,10 +10,13 @@ name: Deploy staging
 # - CI を飛ばすとき（2026-12-19 Nao の選択「自動で飛ばす」）: 出すコミットとファイルの木が同じコミットで「CI」が成功していれば、
 #   check を飛ばして deploy へ進む（scripts/find-passed-ci.ts）。無いとき・CI の記録を読めないときは、今までどおり CI を流す。
 #   PR の最後のコミットで CI を流してからマージすれば、マージのコミットも同じ木なので飛ばせる。ビルドの検査は deploy.sh の中で毎回流す
+# - push で動いたときは inputs が無い（skip_ci は空で、印なしと同じ）
 # - 実行の画面の「CI を飛ばす」に印を付けると、同じ木の CI が無くても check を飛ばす（2026-12-20 Nao。docs だけの変更のときなど）。
 #   既定は印なしで、上の自動の判断のまま。ビルドの検査（deploy.sh）は印を付けても流れる
 
 on:
+  push:
+    branches: [staging]
   workflow_dispatch:
     inputs:
       skip_ci:
