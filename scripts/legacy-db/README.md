@@ -28,7 +28,7 @@
 
 ## 実行のしかた
 
-GitHub Actions のワークフロー（旧 A）は、旧 DB を使わなくなったので 2026-12-26 に消した（Issue #2）。環境 `legacy-db` と secret `LEGACY_DATABASE_URL` も GitHub の設定から消す。
+GitHub Actions のワークフロー（旧 A）は、旧 DB を使わなくなったので 2026-12-26 に消した（Issue #2）。環境 `legacy-db` と secret `LEGACY_DATABASE_URL` も、同じ日に GitHub の設定から消した。
 
 ### Nao の PC
 
