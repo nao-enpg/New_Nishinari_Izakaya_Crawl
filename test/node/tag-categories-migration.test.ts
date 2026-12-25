@@ -1,5 +1,5 @@
 // タグの見出しのマイグレーション（差分台帳 C-054）。
-// - 0006 は当て済みになったら変えない（D1 は同じ名前のマイグレーションを当て直さない）ので、ファイルの中身を、このテストの固定の写しと比べる。
+// - 0006・0008 は当て済みになったら変えない（D1 は同じ名前のマイグレーションを当て直さない）ので、ファイルの中身を、このテストの固定の写しと比べる。
 //   見出しの分け方を後で変えるときは、0006 を直さずに新しいマイグレーション（0007 以降）を足し、取り込みの文（TAG_CATEGORY_SEED_SQL）は
 //   その新しい分け方に合わせる（下の「今の分け方と同じ」のテストを、その新しいマイグレーションに向け直す）。
 // - おぢの題材の 30 種（公衆トイレを除く 29 種）が、もれなく見出しを持つことも確かめる。
@@ -11,6 +11,7 @@ import { TAG_CATEGORY_KEYS, TAG_CATEGORY_SEED, TAG_CATEGORY_SEED_SQL } from "../
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const migration = readFileSync(join(ROOT, "migrations", "0006_tag_categories.sql"), "utf8");
+const migration0008 = readFileSync(join(ROOT, "migrations", "0008_tag_category_locker.sql"), "utf8");
 
 /** 0006 の見出しを入れる文の固定の写し（2026-12-25 Nao の決定の分け方。1行に1つの名前） */
 const FIXED_0006_UPDATE = [
@@ -63,8 +64,23 @@ describe("0006_tag_categories.sql", () => {
     expect(updateOf(migration)).toBe(FIXED_0006_UPDATE.replace(/\s+/g, " "));
   });
 
+});
+
+describe("0008_tag_category_locker.sql", () => {
+  it("見出しを入れる文だけで、テーブルを変えない", () => {
+    expect(migration0008).not.toMatch(/ALTER TABLE|CREATE TABLE|DROP TABLE|INSERT|DELETE/);
+  });
+
+  it("0006 の文に「ロッカー」（店の特徴）を足したものと同じ（当て済みのマイグレーションを書き換えない）", () => {
+    const expected = FIXED_0006_UPDATE.replace("  WHEN '銭湯' THEN 'mood'", "  WHEN '銭湯' THEN 'mood'  WHEN 'ロッカー' THEN 'mood'").replace(
+      "'ライブ演奏', '銭湯');",
+      "'ライブ演奏', '銭湯', 'ロッカー');",
+    );
+    expect(updateOf(migration0008)).toBe(expected.replace(/\s+/g, " "));
+  });
+
   it("今の分け方（取り込みで流す文）と同じ", () => {
-    expect(updateOf(migration)).toBe(`${TAG_CATEGORY_SEED_SQL};`.replace(/\s+/g, " "));
+    expect(updateOf(migration0008)).toBe(`${TAG_CATEGORY_SEED_SQL};`.replace(/\s+/g, " "));
   });
 });
 
@@ -81,6 +97,7 @@ describe("見出しの元（TAG_CATEGORY_SEED）", () => {
     const seeded = new Set(TAG_CATEGORY_KEYS.flatMap((key) => TAG_CATEGORY_SEED[key]));
     expect(topicNames.size).toBe(29);
     expect([...topicNames].filter((name) => !seeded.has(name))).toEqual([]);
-    expect(seeded.size).toBe(29);
+    // おぢの題材の 29 種と、後から足した「ロッカー」（題材に無い）
+    expect(seeded.size).toBe(30);
   });
 });
