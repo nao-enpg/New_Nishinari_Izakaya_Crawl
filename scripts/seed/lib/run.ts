@@ -10,7 +10,7 @@ import { dirname } from "node:path";
 
 import { failureReason, wranglerCommand } from "../../migrate/lib/wrangler.ts";
 import { toSqlFile } from "../../migrate/lib/import-sql.ts";
-import { buildSeedStatements, syntheticReviewStatements } from "../seed-sql.ts";
+import { buildSeedStatements, syntheticCheckinStatements, syntheticReviewStatements } from "../seed-sql.ts";
 import { SYNTHETIC_REVIEWS, SYNTHETIC_SEED_DATASET } from "../synthetic.ts";
 import {
   LocalOnlyError,
@@ -54,10 +54,10 @@ export function seedFailureMessage(output: string): string {
   return "合成データを入れられませんでした（何も書いていません）。wrangler の出力の最後:\n" + output.trim().split(/\r?\n/).slice(-15).join("\n");
 }
 
-/** 合成データの SQL を書き、手元の D1 に当てる。成功なら 0。合成のクチコミ（F23）も同じファイル（同じまとまり）に入れる */
+/** 合成データの SQL を書き、手元の D1 に当てる。成功なら 0。合成のクチコミ（F23）とチェックイン（F24）も同じファイル（同じまとまり）に入れる */
 export async function seedLocal(now: Date = new Date()): Promise<number> {
   mkdirSync(dirname(SEED_SQL_PATH), { recursive: true });
-  writeFileSync(SEED_SQL_PATH, toSqlFile([...buildSeedStatements(now), ...syntheticReviewStatements()]));
+  writeFileSync(SEED_SQL_PATH, toSqlFile([...buildSeedStatements(now), ...syntheticReviewStatements(), ...syntheticCheckinStatements()]));
   console.log(`== 合成データを手元の D1 に入れる（${SEED_SQL_PATH}）`);
   const result = await runLocalWrangler(seedExecuteArgs(SEED_SQL_PATH));
   if (result.code !== 0) {

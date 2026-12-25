@@ -41,6 +41,7 @@ model Izakaya {
   favorites          Favorite[]
   ojiRecommendations OjiRecommendation[]
   izakayaReviews     IzakayaReview[]
+  checkins           IzakayaCheckin[]
 
   @@map("izakayas")
 }
@@ -84,6 +85,7 @@ model User {
   sessions         Session[]
   ojiConsultations OjiConsultation[]
   izakayaReviews   IzakayaReview[]
+  checkins         IzakayaCheckin[]
 
   @@map("users")
 }
@@ -266,4 +268,23 @@ model IzakayaReview {
   @@index([izakayaId, id], map: "izakaya_reviews_izakaya_id_id_idx")
   @@index([userId, dayJst], map: "izakaya_reviews_user_id_day_jst_idx")
   @@map("izakaya_reviews")
+}
+
+/// 居酒屋のチェックイン（F24。specs/024-izakaya-checkins の data-model.md の 1）。1回1行。座標・距離・位置の粗さは持たない（FR-019）。
+/// 行は作ったら変えない（取り消し・編集が無い。FR-010）ので、updated_at は持たない
+model IzakayaCheckin {
+  id        Int      @id @default(autoincrement())
+  /// どの店に来たか
+  izakayaId Int      @map("izakaya_id")
+  /// 来た人（セッションのユーザー。画面と応答には、本人の回数としてだけ出す。FR-018）
+  userId    Int      @map("user_id")
+  /// 日本時間の朝5時区切りの日付 YYYY-MM-DD（1店1日1回・1日30店の「1日」と、詳細の「最終来店 M月D日」。FR-006。research.md R-05）
+  visitDay  String   @map("visit_day")
+  createdAt DateTime @map("created_at")
+  izakaya   Izakaya  @relation(fields: [izakayaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([userId, izakayaId, visitDay], map: "izakaya_checkins_user_id_izakaya_id_visit_day_key")
+  @@index([userId, visitDay], map: "izakaya_checkins_user_id_visit_day_idx")
+  @@map("izakaya_checkins")
 }

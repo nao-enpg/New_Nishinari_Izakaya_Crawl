@@ -4,6 +4,8 @@
 // F23（specs/023-izakaya-reviews の data-model.md の 3.1・4、research.md R-03・R-06、tasks.md T004）: 同じ batch() にクチコミの件数と一覧の2文を足し、
 // reviews（total・items・capped）を返す。クチコミの行は、このファイルの中で直接入れる（合成データのクチコミには頼らない）。
 // 詳細のお気に入り（差分台帳 A-010）: 同じ batch() に見ている人のお気に入りの1文を足し、favoriteId（入っていなければ null）を返す。
+// F24（specs/024-izakaya-checkins の data-model.md の 3.1・4.1、research.md R-07・R-09、tasks.md T004）: ログイン中だけ、同じ batch() に
+// 本人の来店回数の1文を足し、checkin（店の有効な座標と回数）を返す。ログインしていなければ checkin は null で、文を足さない。
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -32,7 +34,7 @@ const MULTI_TAG = DATASET.izakayas.find(
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
+    ["izakaya_checkins", "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map(
       (t) => env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
@@ -40,8 +42,8 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  // ほかのファイルのテストが users・izakayas を消せるように、クチコミの行を残さない
-  await env.DB.prepare(`DELETE FROM izakaya_reviews`).run();
+  // ほかのファイルのテストが users・izakayas を消せるように、クチコミとチェックインの行を残さない
+  await env.DB.batch([env.DB.prepare(`DELETE FROM izakaya_reviews`), env.DB.prepare(`DELETE FROM izakaya_checkins`)]);
 });
 
 /** batch() の呼ばれた回数と、1回ごとの文の数、prepare() に渡った文を記録する D1 の包み（中身は本物のローカルの D1） */
@@ -62,10 +64,11 @@ function recordingDb() {
 }
 
 describe("載せている店の詳細", () => {
-  it("店の値は id・name・description・placeId・tags と reviews・favoriteId だけ（秘密・座標・表示順・取得日時を返さない）", async () => {
+  it("店の値は id・name・description・placeId・tags と reviews・favoriteId・checkin だけ（ログインしていなければ座標・表示順・取得日時を返さない）", async () => {
     const shop = await getIzakayaDetail(env.DB, WITH_DESCRIPTION.id);
     expect(shop).not.toBeNull();
-    expect(Object.keys(shop!).sort()).toEqual(["description", "favoriteId", "id", "name", "placeId", "reviews", "tags"]);
+    expect(Object.keys(shop!).sort()).toEqual(["checkin", "description", "favoriteId", "id", "name", "placeId", "reviews", "tags"]);
+    expect(shop!.checkin).toBeNull();
     const json = JSON.stringify(shop);
     expect(json).not.toContain("lat");
     expect(json).not.toContain("lng");
@@ -193,16 +196,22 @@ describe("問い合わせの形（S-05）", () => {
     expect(batchSizes).toEqual([4]);
   });
 
-  it("見ている人がいれば batch() は1回で5文（お気に入りの1文を足す。A-010）", async () => {
+  it("見ている人がいれば batch() は1回で6文（お気に入りの1文〈A-010〉と来店回数の1文〈F24〉を足す）", async () => {
     const { db, batchSizes } = recordingDb();
-    await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1);
-    expect(batchSizes).toEqual([5]);
+    await getIzakayaDetail(db, WITH_DESCRIPTION.id, 1, NOW);
+    expect(batchSizes).toEqual([6]);
+  });
+
+  it("ログインしていないときは来店回数の文を流さない", async () => {
+    const { db, queries } = recordingDb();
+    await getIzakayaDetail(db, WITH_DESCRIPTION.id, 0, NOW);
+    expect(queries.some((q) => q.includes("izakaya_checkins"))).toBe(false);
   });
 
   it("値は文に埋め込まない（prepare に渡る文に店と見ている人の番号が入らない）", async () => {
     const { db, queries } = recordingDb();
-    await getIzakayaDetail(db, 123456, 654321);
-    expect(queries.length).toBe(5);
+    await getIzakayaDetail(db, 123456, 654321, NOW);
+    expect(queries.length).toBe(6);
     for (const query of queries) {
       expect(query).not.toContain("123456");
       expect(query).not.toContain("654321");
@@ -364,5 +373,79 @@ describe("クチコミ（reviews）", () => {
     await insertReview({ izakayaId: noPlace, userId: 1, display: "anonymous" });
     expect(await getIzakayaDetail(env.DB, hidden, 1)).toBeNull();
     expect(await getIzakayaDetail(env.DB, noPlace, 1)).toBeNull();
+  });
+});
+
+// ---- チェックイン（F24。data-model.md の 4.1、research.md R-07・R-09） ----
+
+describe("チェックイン（checkin）", () => {
+  /** 合成データの座標の新しい店・古い（30 日を過ぎた）店・座標の無い店 */
+  const FRESH = SYNTHETIC_SEED_EXTRAS.find((e) => !e.hidden && e.placeId !== null && e.location?.age === "fresh")!;
+  const EXPIRED = SYNTHETIC_SEED_EXTRAS.find((e) => !e.hidden && e.placeId !== null && e.location?.age === "over30")!;
+  const NO_LOCATION = SYNTHETIC_SEED_EXTRAS.find((e) => !e.hidden && e.placeId !== null && e.location === null)!;
+  /** 日本時間 2026-12-06 の昼（朝5時区切りの日付も 2026-12-06） */
+  const TODAY = "2026-12-06";
+
+  async function insertCheckins(rows: { userId: number; izakayaId: number; day: string }[]) {
+    await env.DB.batch(
+      rows.map((r) =>
+        env.DB.prepare(`INSERT INTO izakaya_checkins (izakaya_id, user_id, visit_day, created_at) VALUES (?1, ?2, ?3, ?4)`).bind(
+          r.izakayaId,
+          r.userId,
+          r.day,
+          toDbDateTime(NOW),
+        ),
+      ),
+    );
+  }
+
+  it("ログイン中は、店の有効な座標と本人の回数（回数・最後の日・今日の有無）を返す。欄の名前を固定する", async () => {
+    await insertCheckins([
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-30" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-12-01" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: TODAY },
+    ]);
+    const shop = await getIzakayaDetail(env.DB, FRESH.izakayaId, 1, NOW);
+    expect(shop!.checkin).toStrictEqual({
+      location: { lat: FRESH.location!.lat, lng: FRESH.location!.lng },
+      visits: { count: 3, lastDay: TODAY, today: true },
+    });
+  });
+
+  it("0回なら回数 0・最後の日 null・今日は偽", async () => {
+    const shop = await getIzakayaDetail(env.DB, FRESH.izakayaId, 1, NOW);
+    expect(shop!.checkin).toStrictEqual({
+      location: { lat: FRESH.location!.lat, lng: FRESH.location!.lng },
+      visits: { count: 0, lastDay: null, today: false },
+    });
+  });
+
+  it("座標が 30 日を過ぎた店・座標の無い店は location が null", async () => {
+    expect((await getIzakayaDetail(env.DB, EXPIRED.izakayaId, 1, NOW))!.checkin!.location).toBeNull();
+    expect((await getIzakayaDetail(env.DB, NO_LOCATION.izakayaId, 1, NOW))!.checkin!.location).toBeNull();
+  });
+
+  it("ログインしていない（0）ときは null（座標も回数も返さない）", async () => {
+    await insertCheckins([{ userId: 1, izakayaId: FRESH.izakayaId, day: TODAY }]);
+    const shop = await getIzakayaDetail(env.DB, FRESH.izakayaId, 0, NOW);
+    expect(shop!.checkin).toBeNull();
+    expect(JSON.stringify(shop)).not.toContain(String(FRESH.location!.lat));
+  });
+
+  it("ほかの人の回数は入らない（A は 3 回、B は 0 回。R-09）", async () => {
+    await insertCheckins([
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-11-30" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-12-01" },
+      { userId: 1, izakayaId: FRESH.izakayaId, day: "2026-12-02" },
+    ]);
+    expect((await getIzakayaDetail(env.DB, FRESH.izakayaId, 2, NOW))!.checkin!.visits).toStrictEqual({ count: 0, lastDay: null, today: false });
+  });
+
+  it("朝5時の前は前の日を「今日」とする（日本時間 4:59 に前の日の記録があれば today は真）", async () => {
+    await insertCheckins([{ userId: 1, izakayaId: FRESH.izakayaId, day: TODAY }]);
+    const beforeFive = new Date("2026-12-06T19:59:00.000Z"); // 日本時間 12月7日 4:59
+    expect((await getIzakayaDetail(env.DB, FRESH.izakayaId, 1, beforeFive))!.checkin!.visits.today).toBe(true);
+    const afterFive = new Date("2026-12-06T20:00:00.000Z"); // 日本時間 12月7日 5:00
+    expect((await getIzakayaDetail(env.DB, FRESH.izakayaId, 1, afterFive))!.checkin!.visits.today).toBe(false);
   });
 });

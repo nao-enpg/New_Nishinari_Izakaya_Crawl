@@ -29,7 +29,7 @@ function shops(n: number): LoaderData["shops"] {
 }
 
 function data(n: number): LoaderData {
-  return { shops: shops(n), tags: [], query: { name: "", tagIds: [] }, seed: SEED, isLoggedIn: false, maps: null, plans: [] } as LoaderData;
+  return { shops: shops(n), tags: [], query: { name: "", tagIds: [] }, seed: SEED, isLoggedIn: false, maps: null, plans: [], visitCounts: {} } as LoaderData;
 }
 
 /** 一覧の部品を描く。部品が <Form> を使うので、データの経路（createMemoryRouter）の中で描く。loader は持たせない（値は props で渡す） */

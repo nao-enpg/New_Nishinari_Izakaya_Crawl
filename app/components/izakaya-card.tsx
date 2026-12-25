@@ -19,13 +19,17 @@
 //   タグと差し込み口（ハート。塗りの丸いボタン）を同じ行に並べ、ハートは右端（狭いときは折り返す）
 // - 改善1・2（差分台帳 A-009。2026-12-24 Nao）: 近い10件のときだけ、任意の rank（近い順の番号。地図のピンの番号と同じ。読み上げない）を店名の前に丸い札で、
 //   任意の distance（「約250m・徒歩4分」）を店名の下に出す。どちらも渡さなければ今のまま
+// - F24（specs/024-izakaya-checkins の contracts/screens.md の 4、research.md R-11）: 任意の visitCount（本人の来店回数）が 1 以上のときだけ、タグの行の終わりに
+//   アイコン（読み上げない）と「来店 n回」（シアンの小さな文字。タグの札の形にしない）。タグが無い店でも出す。渡すのは一覧とマイページのお気に入りだけ
+import { MapPinCheck } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { useCardLink } from "~/components/card-link";
 import { CardPhoto } from "~/components/card-photo";
 import { LocaleLink } from "~/components/locale-link";
 import { PlacePhoto } from "~/components/place-photo";
-import { useLocale } from "~/i18n";
+import { useLocale, useT } from "~/i18n";
+import { fillMessage } from "~/i18n/fill";
 import { cn } from "~/lib/utils";
 
 export type IzakayaCardProps = {
@@ -46,11 +50,15 @@ export type IzakayaCardProps = {
   rank?: number;
   /** 店までの歩く距離の文字（近い10件のときだけ） */
   distance?: string | null;
+  /** 本人の来店回数（F24）。1 以上のときだけ「来店 n回」を描く。渡さない・0 なら描かない（旅程表・おぢのシートは渡さない） */
+  visitCount?: number;
 };
 
-export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, rank, distance = null }: IzakayaCardProps) {
+export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, rank, distance = null, visitCount = 0 }: IzakayaCardProps) {
   const headingId = useId();
   const locale = useLocale();
+  const t = useT();
+  const visited = visitCount > 0;
   const { linkRef, cardProps } = useCardLink();
   // 店名とタグ名は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
@@ -93,16 +101,26 @@ export function IzakayaCard({ id, name, placeId, tags, maps, action, anchorId, r
       <CardPhoto>
         <PlacePhoto placeId={placeId} href={detailPath} maps={maps} />
       </CardPhoto>
-      {(tags.length > 0 || action !== undefined) && (
+      {(tags.length > 0 || action !== undefined || visited) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground">
-                  {tag.name}
-                </li>
-              ))}
-            </ul>
+          {(tags.length > 0 || visited) && (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              {tags.length > 0 && (
+                <ul className="flex flex-wrap gap-1.5">
+                  {tags.map((tag) => (
+                    <li key={tag.id} lang={lang} className="rounded-full bg-secondary px-2.5 py-0.5 text-sm text-secondary-foreground">
+                      {tag.name}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {visited && (
+                <p data-testid="izakaya-visits" className="flex items-center gap-1 text-sm text-primary">
+                  <MapPinCheck aria-hidden="true" className="size-3.5" />
+                  {fillMessage(t.izakaya_checkins.visits_card, { n: visitCount })}
+                </p>
+              )}
+            </div>
           )}
           {action !== undefined && <div className="ml-auto flex items-center gap-2">{typeof action === "function" ? action(headingId) : action}</div>}
         </div>

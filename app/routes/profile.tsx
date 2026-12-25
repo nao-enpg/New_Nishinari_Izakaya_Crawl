@@ -50,7 +50,7 @@ import { userContext } from "~/lib/auth/user-context";
 import { IzakayaCard } from "~/components/izakaya-card";
 import { IzakayaListMore, useListMoreClick } from "~/components/izakaya-list-more";
 import { getMapsConfig } from "~/lib/env.server";
-import { listProfileFavorites } from "~/lib/favorites.server";
+import { listProfileFavoritesAndVisits } from "~/lib/favorites.server";
 import { listMoreState } from "~/lib/izakaya-list-more";
 import { izakayasMoreHref, parseShown, withoutShown } from "~/lib/izakaya-search";
 import { INITIAL_INLINE_NAME_STATE, inlineNameReducer } from "~/lib/profile-inline";
@@ -61,9 +61,10 @@ const ACCEPTED_METHODS = ["POST", "PATCH", "PUT"];
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context, request);
-  const favorites = await listProfileFavorites(env.DB, user.id);
+  // お気に入りと、その店の本人の来店回数（F24。1回以上の店だけ）を batch() の1回で読む
+  const { favorites, visitCounts } = await listProfileFavoritesAndVisits(env.DB, user.id);
   const maps = getMapsConfig();
-  return { name: user.name, favorites, maps: maps === null ? null : { browserKey: maps.browserKey } };
+  return { name: user.name, favorites, visitCounts, maps: maps === null ? null : { browserKey: maps.browserKey } };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -166,7 +167,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   useEffect(() => setEditing(false), [locationKey]);
 
   // お気に入りの段階表示（C-045）。出す件数は URL の shown。key は店の番号なので、足しても前のカードは作り直さない
-  const { favorites } = loaderData;
+  const { favorites, visitCounts } = loaderData;
   const shown = parseShown(new URLSearchParams(location.search));
   const listMore = listMoreState(favorites.length, shown);
   const visibleFavorites = useMemo(() => favorites.slice(0, listMore.visible), [favorites, listMore.visible]);
@@ -276,6 +277,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
                 placeId={shop.placeId}
                 tags={[]}
                 maps={loaderData.maps}
+                // 本人の来店回数（F24。1回以上の店だけ）
+                visitCount={visitCounts[shop.id]}
               />
             ))}
           </div>

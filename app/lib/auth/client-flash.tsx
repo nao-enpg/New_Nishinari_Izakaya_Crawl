@@ -26,11 +26,13 @@ export const INITIAL_ACTION_NOTICE_STATE: ActionNoticeState = { notice: null, id
 /** 状態の移り変わり（純粋）。show は置き換えて番号を増やす。clear は消す（出ていなければ同じ状態を返す） */
 export function actionNoticeReducer(state: ActionNoticeState, action: ActionNoticeAction): ActionNoticeState {
   if (action.type === "show") {
-    const { type, key, login, link } = action.notice;
+    const { type, key, login, link, values } = action.notice;
     const notice: NoticeSpec = { type, key };
     if (login === true) notice.login = true;
     // 行き先のリンク（F14。specs/014-in-page-actions の research.md R-03）
     if (link !== undefined) notice.link = { to: link.to, label: link.label };
+    // 文に埋める値（F24 の遠いときの距離。specs/024-izakaya-checkins の research.md R-10）
+    if (values !== undefined) notice.values = { ...values };
     return { notice, id: state.id + 1, returnFocusTo: action.returnFocusTo };
   }
   if (state.notice === null && state.returnFocusTo === null) return state;

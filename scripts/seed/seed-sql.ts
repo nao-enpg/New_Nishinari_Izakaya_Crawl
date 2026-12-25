@@ -13,9 +13,14 @@
 // 取り込みの文の検査（_import_guard。移行データの印の DB・印が無く行がある DB）で止まるときは、同じまとまりの中なので、この文も書かれない。
 // クチコミを書く人は、合成データにすでにいるユーザー（1〜3）。ユーザーの番号は AUTOINCREMENT なので、高い番号の人を足すと、
 // 後でログインで作られる人の番号が変わる（test/db/login.test.ts）。
+//
+// F24（specs/024-izakaya-checkins の tasks.md T011）: 合成のチェックインも同じ考えで、別の関数（syntheticCheckinStatements）にする。
+// syntheticReviewStatements には入れない（ほかの多くのテストのファイルは、消すテーブルの並びに izakaya_checkins を持たないため。
+// 入れると、そのファイルの users・izakayas を消す文が外部キーで止まる）。使うのは pnpm db:seed・db:reset と test/db/seed.test.ts だけ。
 
 import { buildImportStatements, sqlInt, sqlString, type SyntheticShop } from "../migrate/lib/import-sql.ts";
 import {
+  SYNTHETIC_CHECKINS,
   SYNTHETIC_REVIEWS,
   SYNTHETIC_SEED_DATASET,
   SYNTHETIC_SEED_EXTRAS,
@@ -61,6 +66,23 @@ export function syntheticReviewStatements(): string[] {
         `ON CONFLICT ("id") DO UPDATE SET "izakaya_id" = excluded."izakaya_id", "user_id" = excluded."user_id", ` +
         `"request_id" = excluded."request_id", "display" = excluded."display", "display_name" = excluded."display_name", ` +
         `"body" = excluded."body", "day_jst" = excluded."day_jst", "created_at" = excluded."created_at", "updated_at" = excluded."updated_at"`,
+    );
+  }
+  return statements;
+}
+
+/** 合成のチェックインの upsert の文（番号をキーにする。何度流しても同じ結果。syntheticReviewStatements の後ろに足す） */
+export function syntheticCheckinStatements(): string[] {
+  const statements: string[] = [];
+  const rows = SYNTHETIC_CHECKINS.map(
+    (c) => `(${sqlInt(c.id)}, ${sqlInt(c.izakayaId)}, ${sqlInt(c.userId)}, ${sqlString(c.visitDay)}, ${sqlString(c.createdAt)})`,
+  );
+  for (let i = 0; i < rows.length; i += ROWS_PER_STATEMENT) {
+    statements.push(
+      `INSERT INTO "izakaya_checkins" ("id", "izakaya_id", "user_id", "visit_day", "created_at") ` +
+        `VALUES ${rows.slice(i, i + ROWS_PER_STATEMENT).join(", ")} ` +
+        `ON CONFLICT ("id") DO UPDATE SET "izakaya_id" = excluded."izakaya_id", "user_id" = excluded."user_id", ` +
+        `"visit_day" = excluded."visit_day", "created_at" = excluded."created_at"`,
     );
   }
   return statements;

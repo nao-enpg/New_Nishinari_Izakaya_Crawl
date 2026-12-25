@@ -434,3 +434,43 @@ export const SYNTHETIC_REVIEWS: readonly SyntheticReview[] = [...MANY_REVIEWS, .
     createdAt: `${spec.dayJst}T03:00:00.000+00:00`,
   };
 });
+
+// ---- 合成のチェックイン（F24。specs/024-izakaya-checkins の research.md R-17 の「合成データ」、tasks.md T011） ----
+// - E2E のユーザー本人（旧ユーザー。合成のユーザー1。Google アカウントの ID は synthetic-user-0001）: 店 1 に 3 回（日付を3日に分ける）・店 2 に 1 回
+// - ほかの合成のユーザー: 本人がまだ来ていない店 9 と、本人も来ている店 1（ほかの人の回数が本人の値に混ざらないことの確かめ）
+// - 日付は合成の固定の値（今日の日付に頼らない。E2E が今日チェックインしても、一意の索引にぶつからない）
+// - 番号は 800001 から（合成のクチコミの 700001〜 と重ならない）。番号をキーにした upsert で入れる（scripts/seed/seed-sql.ts の syntheticCheckinStatements）
+
+/** チェックインの確かめに使う店の番号（e2e/checkins.spec.ts がこの値を使う）。どれも座標の新しい載せている店 */
+export const SYNTHETIC_CHECKIN_SHOPS = {
+  /** 本人が 3 回来た店 */
+  threeVisits: 1,
+  /** 本人が 1 回来た店 */
+  oneVisit: 2,
+  /** 本人がまだ来ていない店（ほかの人は来ている。E2E がここでチェックインする） */
+  notVisited: 9,
+} as const;
+
+export type SyntheticCheckin = { id: number; izakayaId: number; userId: number; visitDay: string; createdAt: string };
+
+/** 合成のチェックインの番号の振り始め */
+export const SYNTHETIC_CHECKIN_ID_START = 800_001;
+
+const CHECKIN_SPECS: { izakayaId: number; userId: number; visitDay: string }[] = [
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.threeVisits, userId: 1, visitDay: "2026-11-20" },
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.threeVisits, userId: 1, visitDay: "2026-11-27" },
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.threeVisits, userId: 1, visitDay: "2026-12-04" },
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.oneVisit, userId: 1, visitDay: "2026-12-01" },
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.notVisited, userId: 2, visitDay: "2026-12-02" },
+  { izakayaId: SYNTHETIC_CHECKIN_SHOPS.threeVisits, userId: 2, visitDay: "2026-12-03" },
+  { izakayaId: 10, userId: 3, visitDay: "2026-12-02" },
+];
+
+/** 合成のチェックイン（番号は 800001 から） */
+export const SYNTHETIC_CHECKINS: readonly SyntheticCheckin[] = CHECKIN_SPECS.map((spec, i) => ({
+  id: SYNTHETIC_CHECKIN_ID_START + i,
+  izakayaId: spec.izakayaId,
+  userId: spec.userId,
+  visitDay: spec.visitDay,
+  createdAt: `${spec.visitDay}T03:00:00.000+00:00`,
+}));

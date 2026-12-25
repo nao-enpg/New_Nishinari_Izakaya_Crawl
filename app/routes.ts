@@ -27,6 +27,8 @@ export default [
   route("izakaya_reviews", "routes/izakaya-reviews.tsx", { caseSensitive: true }),
   // 本人が自分のクチコミを消す口（F23。contracts/http.md の 2。DELETE だけ）
   route("izakaya_reviews/:id", "routes/izakaya-review.tsx", { caseSensitive: true }),
+  // チェックインする口（F24。specs/024-izakaya-checkins の contracts/http.md の 1。画面の経路で action を持つ。POST だけ）
+  route("izakaya_checkins", "routes/izakaya-checkins.tsx", { caseSensitive: true }),
   route("plans", "routes/plans.tsx", { caseSensitive: true }),
   // plans/new を plans/:id より先に置く（/plans/new が詳細に当たらないように）
   route("plans/new", "routes/plan-new.tsx", { caseSensitive: true }),

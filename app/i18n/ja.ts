@@ -82,6 +82,11 @@ export const ja = {
       title: "西成おぢに相談",
       body: "おぢの質問に答えると、今の気分に合う店をすすめてくれます。",
     },
+    // 4枚目（F24。specs/024-izakaya-checkins の research.md の「文言の案」。2026-12-25 関門1で Nao が承認）
+    checkin: {
+      title: "お店でチェックイン",
+      body: "お店の近くでチェックインすると、来店した回数があなたのカードに残ります。",
+    },
     mypage: {
       title: "マイページでまとめて見る",
       body: "お気に入りに入れた店を、マイページでまとめて見られます。",
@@ -313,6 +318,16 @@ export const ja = {
       izakaya_reviews_create_failure: "投稿できませんでした。",
       izakaya_reviews_destroy_success: "クチコミを削除しました。",
       izakaya_reviews_destroy_not_found: "このクチコミはすでにありません。",
+      // チェックイン（F24。specs/024-izakaya-checkins の research.md の「文言の案」。2026-12-25 関門1で Nao が承認）。`{distance}` は「約230m」の形
+      izakaya_checkins_success: "チェックインしました",
+      izakaya_checkins_already: "今日はチェックイン済みです",
+      izakaya_checkins_far: "お店から{distance}離れています（100m 以内でチェックインできます）",
+      izakaya_checkins_denied: "位置情報の利用が許可されていないため、チェックインできません。ブラウザの設定で許可してください。",
+      izakaya_checkins_unavailable: "現在地を確かめられませんでした。電波のよい所で、もう一度お試しください。",
+      izakaya_checkins_unsupported: "このブラウザでは現在地を使えないため、チェックインできません。",
+      izakaya_checkins_limited: "今日のチェックインは上限（30店）に達しました",
+      izakaya_checkins_unavailable_shop: "この店には今はチェックインできません",
+      izakaya_checkins_failure: "チェックインできませんでした。もう一度お試しください。",
     },
   },
   // 欄の下の理由（F7。specs/007-error-notices の data-model.md の 3・5。案。関門2で Nao が承認する）。
@@ -431,6 +446,23 @@ export const ja = {
       name_kept_note: "名前はマイページで変えられます。投稿したクチコミの名前は、投稿したときのまま残ります。",
       submit: "投稿する",
     },
+  },
+  // チェックイン（F24。specs/024-izakaya-checkins の research.md の「文言の案」。2026-12-25 関門1で Nao が承認）
+  izakaya_checkins: {
+    button: "チェックイン",
+    checking: "現在地を確かめています…",
+    // その日もう済み（S-01 の A。押せないボタンの文）
+    done_today: "今日はチェックイン済み",
+    // 座標の無い店のボタンの下の添え書き
+    no_location: "この店は位置を確かめられないため、今はチェックインできません",
+    // 詳細のボタンの下。`{n}` は回数、`{date}` は「12月24日」の形
+    visits_detail: "来店 {n}回・最終来店 {date}",
+    visits_detail_one: "来店 {n}回・最終来店 {date}",
+    // カード（一覧・マイページ）
+    visits_card: "来店 {n}回",
+    // 遠いときの帯の距離（10m 単位で切り上げ。1,000m 以上は km）
+    distance_m: "約{m}m",
+    distance_km: "約{km}km",
   },
   // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
   pwa_install: {

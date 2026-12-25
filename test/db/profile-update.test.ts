@@ -30,7 +30,7 @@ async function users(): Promise<UserRow[]> {
 
 beforeEach(async () => {
   await env.DB.batch(
-    ["izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
+    ["izakaya_checkins", "izakaya_reviews", "sessions", "favorites", "plan_items", "izakaya_tags", "plans", "users", "izakayas", "tags", "db_meta", "sqlite_sequence"].map((t) =>
       env.DB.prepare(`DELETE FROM "${t}"`),
     ),
   );
@@ -518,8 +518,8 @@ describe("loader（SC-005。F4 US4 で favorites と maps を、F5 US6 で plans
   it("ログイン中は { name, favorites, maps } だけを返す。番号（ユーザー）・Google アカウントの ID・セッション ID を含まない", async () => {
     // ユーザー3: お気に入りも旅程表も無い
     const data = await runLoader("/profile?locale=ja", USER_3);
-    expect(data).toEqual({ name: "合成ユーザー3", favorites: [], maps: null });
-    expect(Object.keys(data as object)).toEqual(["name", "favorites", "maps"]);
+    expect(data).toEqual({ name: "合成ユーザー3", favorites: [], visitCounts: {}, maps: null });
+    expect(Object.keys(data as object)).toEqual(["name", "favorites", "visitCounts", "maps"]);
     const text = JSON.stringify(data);
     expect(text).not.toContain("synthetic-user");
     expect(text).not.toContain("user_id");
@@ -529,7 +529,7 @@ describe("loader（SC-005。F4 US4 で favorites と maps を、F5 US6 で plans
   it("旅程表は返さない（Issue #69 でマイページから旅程表の節を外した）。旅程表のある合成のユーザー1でも、plans の欄も旅程表の名前も無い", async () => {
     const user1: SessionUser = { id: 1, name: "合成ユーザー1" };
     const data = await runLoader("/profile?locale=ja", user1);
-    expect(Object.keys(data as object)).toEqual(["name", "favorites", "maps"]);
+    expect(Object.keys(data as object)).toEqual(["name", "favorites", "visitCounts", "maps"]);
     const text = JSON.stringify(data);
     for (const plan of SYNTHETIC_SEED_DATASET.plans.filter((p) => p.name !== null)) expect(text).not.toContain(plan.name!);
     expect(text).not.toContain("coverPlaceId");
@@ -543,6 +543,25 @@ describe("loader（SC-005。F4 US4 で favorites と maps を、F5 US6 で plans
     // 他人のお気に入りは入らない
     const other = (await runLoader("/profile?locale=ja", USER_2)) as { favorites: unknown[] };
     expect(other.favorites).toEqual([]);
+  });
+
+  it("visitCounts は、お気に入りに出す店のうち本人の1回以上の店の回数だけ（F24。ほかの人の回数は入らない）", async () => {
+    const insert = (userId: number, izakayaId: number, day: string) =>
+      env.DB.prepare(`INSERT INTO izakaya_checkins (izakaya_id, user_id, visit_day, created_at) VALUES (?1, ?2, ?3, ?4)`).bind(
+        izakayaId,
+        userId,
+        day,
+        toDbDateTime(SEED_TIME),
+      );
+    await env.DB.batch([insert(1, 15, "2026-12-01"), insert(1, 15, "2026-12-02"), insert(1, 2, "2026-12-01"), insert(2, 4, "2026-12-01")]);
+    try {
+      const user1: SessionUser = { id: 1, name: "合成ユーザー1" };
+      expect(((await runLoader("/profile?locale=ja", user1)) as { visitCounts: unknown }).visitCounts).toStrictEqual({ 15: 2 });
+      expect(((await runLoader("/profile?locale=ja", USER_2)) as { visitCounts: unknown }).visitCounts).toStrictEqual({});
+    } finally {
+      // ほかのファイルのテストが users・izakayas を消せるように、チェックインの行を残さない
+      await env.DB.prepare(`DELETE FROM izakaya_checkins`).run();
+    }
   });
 
   it("maps は { browserKey } だけ（Map ID は返さない）。キーが無ければ null", async () => {

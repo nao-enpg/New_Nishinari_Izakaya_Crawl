@@ -1,5 +1,7 @@
 // 操作と失敗の種類から、画面の下の帯の知らせを決める（app/lib/action-notice.ts。specs/007-error-notices の data-model.md の 2、
 // research.md R-02 のテーブル・S-03、tasks.md T005）。すべての組（ActionOperation × ActionFailure）を確かめる。
+// F24（specs/024-izakaya-checkins の contracts/screens.md の 3、research.md R-10、tasks.md T016）: チェックイン（checkin_create）と、
+// 失敗の種類 no_location（店の座標が無い。チェックインだけが返す）を足した。
 import { describe, expect, it } from "vitest";
 
 import type { ActionFailure } from "../app/lib/action-failure";
@@ -20,16 +22,29 @@ const OPERATIONS: ActionOperation[] = [
   "login",
   "review_create",
   "review_destroy",
+  "checkin_create",
 ];
-const FAILURES: ActionFailure[] = ["validation", "unauthenticated", "not_found", "conflict", "invalid", "limited", "network", "server"];
+const FAILURES: ActionFailure[] = ["validation", "unauthenticated", "not_found", "conflict", "invalid", "limited", "no_location", "network", "server"];
 
 const NETWORK: NoticeSpec = { type: "danger", key: "action_network_failure" };
 const SERVER: NoticeSpec = { type: "danger", key: "action_server_failure" };
 const SESSION_EXPIRED: NoticeSpec = { type: "alert", key: "session_expired", login: true };
 const MAP: NoticeSpec = { type: "danger", key: "map_load_failure" };
 
+const CHECKIN_UNAVAILABLE: NoticeSpec = { type: "danger", key: "izakaya_checkins_unavailable_shop" };
+const CHECKIN_FAILURE: NoticeSpec = { type: "danger", key: "izakaya_checkins_failure" };
+
+type ExpectedRow = Omit<Record<ActionFailure, NoticeSpec | null>, "no_location"> & { no_location?: NoticeSpec | null };
+
+/** no_location（F24）は、チェックインのほかは null（帯を出さない） */
+function withNoLocation(base: Record<ActionOperation, ExpectedRow>): Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>> {
+  return Object.fromEntries(
+    Object.entries(base).map(([operation, row]) => [operation, { ...row, no_location: row.no_location ?? null }]),
+  ) as Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>>;
+}
+
 /** research.md R-02 のテーブル（「―」は null。帯を出さない） */
-const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>> = {
+const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>> = withNoLocation({
   favorite_add: {
     validation: null,
     unauthenticated: SESSION_EXPIRED,
@@ -139,13 +154,26 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     network: NETWORK,
     server: SERVER,
   },
-};
+  // F24（contracts/screens.md の 3）: 画面を移らない操作。店が無い・座標が無いは「この店には今はチェックインできません」、
+  // 通信・サーバーの失敗は「チェックインできませんでした。もう一度お試しください。」
+  checkin_create: {
+    validation: null,
+    unauthenticated: SESSION_EXPIRED,
+    not_found: CHECKIN_UNAVAILABLE,
+    invalid: CHECKIN_UNAVAILABLE,
+    conflict: null,
+    limited: { type: "danger", key: "izakaya_checkins_limited" },
+    no_location: CHECKIN_UNAVAILABLE,
+    network: CHECKIN_FAILURE,
+    server: CHECKIN_FAILURE,
+  },
+});
 
 describe("noticeKeyFor（R-02 のテーブルのすべての組）", () => {
   const cases = OPERATIONS.flatMap((operation) => FAILURES.map((failure) => [operation, failure] as const));
 
-  it("組の数は 14 × 8", () => {
-    expect(cases).toHaveLength(112);
+  it("組の数は 15 × 9", () => {
+    expect(cases).toHaveLength(135);
   });
 
   it.each(cases)("%s × %s", (operation, failure) => {
@@ -186,10 +214,18 @@ describe("決まり（FR-004・S-03）", () => {
     }
   });
 
-  it("limited を帯に出すのは、クチコミを書く（review_create）ときだけ（F23）", () => {
+  it("limited を帯に出すのは、クチコミを書く（review_create。F23）とチェックイン（checkin_create。F24）のときだけ", () => {
     for (const operation of OPERATIONS) {
       if (operation === "review_create") expect(noticeKeyFor(operation, "limited")).toEqual({ type: "danger", key: "izakaya_reviews_limited" });
+      else if (operation === "checkin_create") expect(noticeKeyFor(operation, "limited")).toEqual({ type: "danger", key: "izakaya_checkins_limited" });
       else expect(noticeKeyFor(operation, "limited"), operation).toBeNull();
+    }
+  });
+
+  it("no_location を帯に出すのは、チェックイン（checkin_create。F24）のときだけ", () => {
+    for (const operation of OPERATIONS) {
+      if (operation === "checkin_create") expect(noticeKeyFor(operation, "no_location")).toEqual(CHECKIN_UNAVAILABLE);
+      else expect(noticeKeyFor(operation, "no_location"), operation).toBeNull();
     }
   });
 
@@ -300,5 +336,21 @@ describe("noticeForActionSuccess", () => {
     expect(noticeForActionSuccess("review_destroy", { ok: true })).toEqual({ type: "success", key: "izakaya_reviews_destroy_success" });
     expect(noticeForActionSuccess("review_create", { ok: false, error: "limited" })).toBeNull();
     expect(noticeForActionSuccess("review_destroy", { ok: false, error: "not_found" })).toBeNull();
+  });
+
+  it("チェックイン（F24。contracts/screens.md の 3）: created は「チェックインしました」、already は「今日はチェックイン済みです」（どちらも notice）", () => {
+    const visits = { count: 1, lastDay: "2026-12-24" };
+    expect(noticeForActionSuccess("checkin_create", { ok: true, status: "created", visits })).toEqual({ type: "notice", key: "izakaya_checkins_success" });
+    expect(noticeForActionSuccess("checkin_create", { ok: true, status: "already", visits })).toEqual({ type: "notice", key: "izakaya_checkins_already" });
+    expect(noticeForActionSuccess("checkin_create", { ok: true })).toBeNull();
+    expect(noticeForActionSuccess("checkin_create", { ok: false, error: "limited" })).toBeNull();
+  });
+});
+
+describe("noticeForActionResult のチェックイン（F24）", () => {
+  it("401・404・409・429 の値と、clientAction の通信・サーバーの失敗は noticeKeyFor の値", () => {
+    for (const error of ["unauthenticated", "not_found", "no_location", "limited", "network", "server"] as const) {
+      expect(noticeForActionResult("checkin_create", { ok: false, error }), error).toEqual(EXPECTED.checkin_create[error]);
+    }
   });
 });

@@ -115,7 +115,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   useRememberForBack("izakayas", loaderData);
   const locale = useLocale();
   const t = useT();
-  const { shops, tags, query, maps, isLoggedIn, seed } = loaderData;
+  const { shops, tags, query, maps, isLoggedIn, seed, visitCounts } = loaderData;
   const tagsById = new Map(tags.map((tag) => [tag.id, tag]));
   const hydrated = useHydrated();
   const [mapOpen, setMapOpen] = useState(false);
@@ -313,6 +313,8 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
               maps={maps}
               rank={nearbyRanks?.get(shop.id)}
               distance={nearbyDistances?.get(shop.id) ?? null}
+              // 本人の来店回数（F24。ログイン中で1回以上の店だけ。近い10件のときも同じ）
+              visitCount={visitCounts[shop.id]}
               action={
                 isLoggedIn ? (
                   // カードの「詳細」と同じ行に並ぶ（F18。izakaya-card.tsx が行の入れ物を持つ）

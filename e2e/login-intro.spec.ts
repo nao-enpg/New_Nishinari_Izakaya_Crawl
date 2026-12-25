@@ -1,7 +1,8 @@
 // ログインの画面の紹介のスライドと、ログインへの入口（specs/009-design-refresh の FR-019・FR-020、contracts/screens.md の 6・7、
 // data-model.md の 3・4、research.md S-04・R-04、tasks.md の「ログインへの入口の洗い出し」と T026）。
-// - 未ログインで /login を開くと、紹介（role=region、aria-roledescription は辞書の login_intro.carousel、4枚、各枚は role=group で
-//   aria-roledescription は login_intro.slide、ラベルは login_intro.slide_n〈「1 / 4」など〉）と、その下の Google のログインのボタン。
+// - 未ログインで /login を開くと、紹介（role=region、aria-roledescription は辞書の login_intro.carousel、5枚、各枚は role=group で
+//   aria-roledescription は login_intro.slide、ラベルは login_intro.slide_n〈「1 / 5」など〉）と、その下の Google のログインのボタン。
+//   F24（specs/024-izakaya-checkins の contracts/screens.md の 5、research.md R-12、tasks.md T027）: 4枚目にチェックインを足し、マイページは5枚目
 //   スマホの幅で、スライドとボタンが最初の画面に入る
 // - 次へ・前へのボタンと、横の並び（tabindex="0" と名前を持つ）にフォーカスがあるときの左右の矢印のキー（ブラウザのスクロール）で枚が替わる。
 //   端では押せない（aria-disabled）。勝手には送らない（5秒待っても1枚目）。絵の SVG は読み上げに出ない。axe の違反が 0
@@ -51,8 +52,8 @@ const INTRO_TEXTS: Record<
     prev: string;
     /** login_intro.next */
     next: string;
-    /** 4枚の見出し（login_intro.favorites・plans・oji・mypage の title。この順。3枚目は Issue #74 で「公開して X で共有」から替えた） */
-    titles: readonly [string, string, string, string];
+    /** 5枚の見出し（login_intro.favorites・plans・oji・checkin・mypage の title。この順。3枚目は Issue #74 で「公開して X で共有」から替えた。4枚目は F24） */
+    titles: readonly [string, string, string, string, string];
     createPlanLogin: string;
   }
 > = {
@@ -63,7 +64,7 @@ const INTRO_TEXTS: Record<
     slideN: (n, total) => `${n} / ${total}`,
     prev: "前へ",
     next: "次へ",
-    titles: ["気になる店をお気に入りに", "呑み歩きの旅程表を作って並べる", "西成おぢに相談", "マイページでまとめて見る"],
+    titles: ["気になる店をお気に入りに", "呑み歩きの旅程表を作って並べる", "西成おぢに相談", "お店でチェックイン", "マイページでまとめて見る"],
     createPlanLogin: "旅程表を作成(Googleログイン)",
   },
   en: {
@@ -73,15 +74,20 @@ const INTRO_TEXTS: Record<
     slideN: (n, total) => `${n} of ${total}`,
     prev: "Previous",
     next: "Next",
-    titles: ["Save shops you like", "Build and order a crawl plan", "Ask Nishinari Oji", "See your favorites on My page"],
+    titles: ["Save shops you like", "Build and order a crawl plan", "Ask Nishinari Oji", "Check in at the bar", "See your favorites on My page"],
     createPlanLogin: "Create Itinerary (Google Login)",
   },
 };
 
-const SLIDE_COUNT = 4;
+const SLIDE_COUNT = 5;
+/** 4枚目（F24）の絵の文字（izakaya_checkins.button と visits_detail。数と日付は絵のための決まった値） */
+const CHECKIN_ILLUSTRATION: Record<Locale, { button: string; visits: string }> = {
+  ja: { button: "チェックイン", visits: "来店 3回・最終来店 12月24日" },
+  en: { button: "Check in", visits: "3 visits · last visit Dec 24" },
+};
 /** 旅程表の「Xに投稿」のボタンの文字（もとの plans.show.x_share。差分台帳 C-049 で共有のボタンに替えた）。紹介には出さない（Issue #74） */
 const X_SHARE: Record<Locale, string> = { ja: "Xに投稿", en: "Post on X" };
-/** マイページのお気に入りの見出し（profiles.show.favorite_izakaya）。4枚目の絵に出る */
+/** マイページのお気に入りの見出し（profiles.show.favorite_izakaya）。5枚目の絵に出る（F24 で4枚目から5枚目へ） */
 const MYPAGE_FAVORITES: Record<Locale, string> = { ja: "お気に入り居酒屋", en: "Favorite Izakayas" };
 /** 4枚目に出さない旅程表の言葉（Issue #69 で外したマイページの「作成した旅程表」の見出しと、絵の中の旅程表の名前〈login_intro.illustration.plan_name〉） */
 const MYPAGE_NO_PLANS: Record<Locale, readonly string[]> = {
@@ -195,7 +201,7 @@ for (const locale of LOCALES) {
   test.describe(`${locale}: /login の紹介`, () => {
     test.use({ viewport: MOBILE });
 
-    test("紹介（carousel・4枚・各枚のラベル）と、その下の Google のログインのボタン。スマホの幅で、スライドとボタンが最初の画面に入る", async ({ page }) => {
+    test("紹介（carousel・5枚・各枚のラベル）と、その下の Google のログインのボタン。スマホの幅で、スライドとボタンが最初の画面に入る", async ({ page }) => {
       const t = INTRO_TEXTS[locale];
       await openLogin(page, locale);
       const region = intro(page, locale);
@@ -247,7 +253,7 @@ for (const locale of LOCALES) {
         await expect(prev).not.toHaveAttribute("aria-disabled", "true");
       }
       await expect(next).toHaveAttribute("aria-disabled", "true");
-      // 4枚目で「次へ」を押しても動かない
+      // 最後の枚で「次へ」を押しても動かない
       await next.click({ force: true });
       await expectSlide(page, locale, SLIDE_COUNT - 1);
 
@@ -327,10 +333,18 @@ for (const locale of LOCALES) {
       expect(text).not.toContain(X_SHARE[locale]);
     });
 
-    test("4枚目（マイページ）は、お気に入りだけを紹介し、旅程表の欄が無い（Issue #69 でマイページから旅程表を外したのに合わせる）", async ({ page }) => {
+    test("4枚目はチェックインの紹介で、絵にボタンの文字「チェックイン」と来店回数の文がある（F24）", async ({ page }) => {
       await openLogin(page, locale);
       const fourth = slides(page, locale).nth(3);
       await expect(fourth).toContainText(INTRO_TEXTS[locale].titles[3]);
+      await expect(fourth).toContainText(CHECKIN_ILLUSTRATION[locale].button);
+      await expect(fourth).toContainText(CHECKIN_ILLUSTRATION[locale].visits);
+    });
+
+    test("5枚目（マイページ）は、お気に入りだけを紹介し、旅程表の欄が無い（Issue #69 でマイページから旅程表を外したのに合わせる）", async ({ page }) => {
+      await openLogin(page, locale);
+      const fourth = slides(page, locale).nth(4);
+      await expect(fourth).toContainText(INTRO_TEXTS[locale].titles[4]);
       await expect(fourth).toContainText(MYPAGE_FAVORITES[locale]);
       const text = (await fourth.evaluate((element) => element.textContent ?? "")).replace(/\s+/g, " ");
       for (const word of MYPAGE_NO_PLANS[locale]) expect(text).not.toContain(word);
@@ -416,7 +430,7 @@ for (const locale of LOCALES) {
   });
 }
 
-test("JavaScript を止めると、4枚が縦に積まれ、前後のボタンが無い", async ({ browser, baseURL }) => {
+test("JavaScript を止めると、5枚が縦に積まれ、前後のボタンが無い", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL: baseURL!, javaScriptEnabled: false, viewport: MOBILE });
   try {
     const page = await context.newPage();

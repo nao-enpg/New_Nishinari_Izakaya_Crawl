@@ -75,6 +75,14 @@ describe("isSameOriginRequest: 方法", () => {
     expect(isSameOriginRequest(post({ Origin: SITE }, `${SITE}/anything`, method))).toBe(true);
   });
 
+  it("チェックインの口（F24。/izakaya_checkins と .data）も、よそのオリジンは拒む", () => {
+    for (const path of ["/izakaya_checkins?locale=ja", "/izakaya_checkins.data?locale=ja"]) {
+      expect(isSameOriginRequest(post({ Origin: "https://evil.example" }, `${SITE}${path}`))).toBe(false);
+      expect(isSameOriginRequest(post({ "Sec-Fetch-Site": "cross-site" }, `${SITE}${path}`))).toBe(false);
+      expect(isSameOriginRequest(post({ Origin: SITE }, `${SITE}${path}`))).toBe(true);
+    }
+  });
+
   it("存在しない URL・.data・内部の口にも同じ決まりを当てる", () => {
     for (const path of ["/contact", "/profile.data", "/auth/session", "/logout", "/__e2e/login"]) {
       expect(isSameOriginRequest(post({}, `${SITE}${path}`))).toBe(false);

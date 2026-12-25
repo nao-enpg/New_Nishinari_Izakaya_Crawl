@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { isListed, isLocationValid, needsLocationRefresh } from "../../../app/lib/izakaya-rules.ts";
 import { validateDataInput } from "../../migrate/lib/import-validate.ts";
 import {
+  SYNTHETIC_CHECKINS,
+  SYNTHETIC_CHECKIN_SHOPS,
   SYNTHETIC_DATASET,
   SYNTHETIC_IZAKAYA_EXTRAS,
   SYNTHETIC_REVIEWS,
@@ -555,5 +557,59 @@ describe("合成のクチコミ（SYNTHETIC_REVIEWS。F23）", () => {
     expect(text).not.toMatch(/@/);
     expect(text).not.toMatch(/ChIJ|AIza/);
     for (const r of reviews) expect(r.body).toMatch(/合成|<b>/);
+  });
+});
+
+// 合成のチェックイン（F24。specs/024-izakaya-checkins の research.md R-17 の「合成データ」、tasks.md T006）
+describe("合成のチェックイン（SYNTHETIC_CHECKINS。F24）", () => {
+  const seed = SYNTHETIC_SEED_DATASET;
+  const checkins = SYNTHETIC_CHECKINS;
+  /** E2E のユーザー本人（旧ユーザー。Google アカウントの ID が synthetic-user-0001） */
+  const e2eUser = seed.users.find((u) => u.googleSub === "synthetic-user-0001")!;
+  const extraOf = (id: number) => SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!;
+  const ofUserShop = (userId: number, shop: number) => checkins.filter((c) => c.userId === userId && c.izakayaId === shop);
+
+  it("番号は 800001 からの連番で、ほかの合成データの番号と重ならない", () => {
+    expect(checkins.map((c) => c.id)).toEqual(checkins.map((_, i) => 800_001 + i));
+    const others = [seed.users, seed.izakayas, seed.tags, seed.plans, seed.planItems, seed.favorites, SYNTHETIC_REVIEWS].flatMap((rows) => rows.map((r) => r.id));
+    expect(Math.max(...others)).toBeLessThan(800_000);
+  });
+
+  it("E2E のユーザー本人に、3回の店（日付を3日に分ける）と1回の店がある。どちらも座標の新しい載せている店", () => {
+    expect(e2eUser).toBeDefined();
+    const three = ofUserShop(e2eUser.id, SYNTHETIC_CHECKIN_SHOPS.threeVisits);
+    expect(new Set(three.map((c) => c.visitDay)).size).toBe(3);
+    expect(ofUserShop(e2eUser.id, SYNTHETIC_CHECKIN_SHOPS.oneVisit)).toHaveLength(1);
+    for (const shop of [SYNTHETIC_CHECKIN_SHOPS.threeVisits, SYNTHETIC_CHECKIN_SHOPS.oneVisit]) {
+      expect(isListed(extraOf(shop))).toBe(true);
+      expect(extraOf(shop).location?.age).toBe("fresh");
+    }
+  });
+
+  it("ほかの合成のユーザーのチェックインがあり、本人がまだ来ていない店を含む", () => {
+    const others = checkins.filter((c) => c.userId !== e2eUser.id);
+    expect(others.length).toBeGreaterThan(0);
+    const mine = new Set(checkins.filter((c) => c.userId === e2eUser.id).map((c) => c.izakayaId));
+    expect(others.some((c) => !mine.has(c.izakayaId))).toBe(true);
+    // E2E が押す店（本人がまだ来ていない、座標の新しい載せている店）
+    const target = SYNTHETIC_CHECKIN_SHOPS.notVisited;
+    expect(mine.has(target)).toBe(false);
+    expect(isListed(extraOf(target))).toBe(true);
+    expect(extraOf(target).location?.age).toBe("fresh");
+  });
+
+  it("座標の無い載せている店が1つ以上ある", () => {
+    expect(SYNTHETIC_SEED_EXTRAS.some((e) => isListed(e) && e.location === null)).toBe(true);
+  });
+
+  it("ユーザーと店は合成データにあり、同じ人・店・日は重ならない。日付は合成の固定の値（今日の日付に頼らない）", () => {
+    for (const c of checkins) {
+      expect(seed.users.some((u) => u.id === c.userId), `チェックイン ${c.id}`).toBe(true);
+      expect(seed.izakayas.some((i) => i.id === c.izakayaId), `チェックイン ${c.id}`).toBe(true);
+      expect(c.visitDay).toMatch(/^2026-1[12]-\d{2}$/);
+      expect(c.createdAt).toBe(`${c.visitDay}T03:00:00.000+00:00`);
+    }
+    const keys = checkins.map((c) => `${c.userId}-${c.izakayaId}-${c.visitDay}`);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
