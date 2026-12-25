@@ -8,6 +8,9 @@
 // - 読み込みの失敗（reject）と要素の gmp-error は、代替の画像に替える（部品は pre-GA。表示できなくてもページは動く）。
 // - placeId が null（載せていない店。F5 の旅程表の詳細）のときは、設定があっても部品の枠を作らず、代替の画像を出す（リンクにもしない。data-place-id も出さない）。
 // - 要素は1回だけ作る。親の描き直しでは作り直さず、外れるとき（unmount）は observer を外す。
+// - 作った要素はタブのメモリ（app/lib/google/place-element-cache.ts）に持ち、同じ店・同じ組の枠がまた描かれたとき（一覧から詳細へ移って「戻る」、
+//   近い10件やタグの切り替えで戻ったとき）は、今どこにも付いていなければ、新しく作らずにそれを付け直す。付け直しは画面に入るのを待たない
+//   （作らないので課金されない）。gmp-error が出た要素は持たない（Places UI Kit の回数を減らす案 E。2026-12-26 Nao）。
 // - 写真・住所・営業時間・URL は、D1 にもブラウザの保存にも置かない（部品が自分で取って出す。FR-025）。
 // - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
 // - 作る時期の処理（画面に入ったとき・1回だけ作る）は variant で分けない。分けるのは、作る要素の名前と子だけ。
@@ -22,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import { LocaleLink } from "~/components/locale-link";
 import { useLocale, useT } from "~/i18n";
 import { loadGoogleLibraries } from "~/lib/google/maps-loader";
+import { placeElementCache, placeElementKey } from "~/lib/google/place-element-cache";
 import { placeElementSpec, type PlaceVariant } from "~/lib/google/place-elements";
 
 type PlacePhotoProps = {
@@ -66,6 +70,8 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
   const frameRef = useRef<HTMLDivElement>(null);
   // 要素を作った店（place_id）。同じ店では作り直さない。作った後に variant が変わっても作り直さない（どの画面も variant を決まった値で渡す）
   const createdFor = useRef<string | null>(null);
+  // 枠に付けた要素（gmp-error の受け口を、効果を回し直すたびに付け外しするため）
+  const attached = useRef<HTMLElement | null>(null);
   // 設定の値そのものを依存にする（親の描き直しで maps の入れ物が替わっても、効果を回し直さない）
   const browserKey = maps?.browserKey ?? null;
   const fallback = placeId === null || browserKey === null || failed;
@@ -74,12 +80,44 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
     if (placeId === null || browserKey === null || failed) {
       // 代替の画像に替わった（枠の要素は捨てられた）。作った記録を消す。place_id が「ある → null → 同じもの」と替わったときに、新しい枠に部品を入れ直すため
       createdFor.current = null;
+      attached.current = null;
       return;
     }
     const frame = frameRef.current;
-    if (!frame || createdFor.current === placeId) return;
+    if (!frame) return;
 
     let cancelled = false;
+    const onError = () => {
+      if (!cancelled) setFailed(true);
+    };
+    const listen = (element: HTMLElement) => {
+      element.addEventListener("gmp-error", onError);
+      attached.current = element;
+    };
+    const unlisten = () => attached.current?.removeEventListener("gmp-error", onError);
+
+    if (createdFor.current === placeId) {
+      // もう付けてある（言語などで効果を回し直しただけ）。受け口だけを付け直す
+      if (attached.current) listen(attached.current);
+      return () => {
+        cancelled = true;
+        unlisten();
+      };
+    }
+
+    const key = placeElementKey(variant, placeId);
+    const kept = placeElementCache.take(key);
+    if (kept) {
+      // 前に作った要素がどこにも付いていない。作らずに付け直す（課金されない）
+      frame.replaceChildren(kept);
+      createdFor.current = placeId;
+      listen(kept);
+      return () => {
+        cancelled = true;
+        unlisten();
+      };
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         if (cancelled || !entries.some((entry) => entry.isIntersecting)) return;
@@ -89,9 +127,10 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
           () => {
             if (cancelled || createdFor.current === placeId) return;
             const element = createPlaceElement(placeId, variant);
-            element.addEventListener("gmp-error", () => {
-              if (!cancelled) setFailed(true);
-            });
+            // 持っている間に失敗した要素は、もう使い回さない（この受け口は要素が生きている間ずっと付けておく）
+            element.addEventListener("gmp-error", () => placeElementCache.forget(key));
+            placeElementCache.put(key, element);
+            listen(element);
             frame.replaceChildren(element);
             createdFor.current = placeId;
           },
@@ -106,6 +145,7 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
     return () => {
       cancelled = true;
       observer.disconnect();
+      unlisten();
     };
   }, [browserKey, failed, locale, placeId, variant]);
 

@@ -7,8 +7,11 @@
 // - 呼ぶのはブラウザだけ。サーバーの描画で呼ばれたら `reject` する。失敗（`<script>` の `error`・`importLibrary` の失敗）も `reject`（呼ぶ側が表示を落とす）。
 //   `<script>` の読み込みの失敗は、そのページの間は持ち続けて、やり直さない（以後の呼び出しは `<script>` を足さずに reject）。
 // - キーは URL に入るので、エラーの文言にもログにも出さない。
+// - 自動で動くブラウザ（検索のクローラーなど。app/lib/google/automated-agent.ts）では `<script>` を足さずに `reject` する（呼ぶ側は代替の画像と、
+//   地図の場所を出さない今の扱いになる）。部品は作るごとに課金されるため（Places UI Kit の回数を減らす案 A。2026-12-26 Nao）。
 // E2E のビルドでは、このファイルが maps-loader.e2e.ts に替わる。同じ名前の関数を出すこと。
 import type { Locale } from "~/i18n";
+import { isAutomatedAgent } from "~/lib/google/automated-agent";
 import type { GoogleLibraryName } from "~/lib/google/maps-types";
 
 /** 読み込みの設定（ブラウザ用キーと、表示中の言語） */
@@ -61,6 +64,9 @@ function loadScript(options: MapsLoaderOptions): Promise<void> {
 export async function loadGoogleLibraries(options: MapsLoaderOptions, libraries: GoogleLibraryName[]): Promise<void> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     throw new Error("Maps JavaScript API はブラウザだけで読み込む");
+  }
+  if (isAutomatedAgent(typeof navigator === "undefined" ? null : navigator)) {
+    throw new Error("自動で動くブラウザでは Maps JavaScript API を読み込まない");
   }
   await loadScript(options);
   const maps = window.google?.maps;
