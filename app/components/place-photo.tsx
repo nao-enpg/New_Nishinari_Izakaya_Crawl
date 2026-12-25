@@ -10,7 +10,7 @@
 // - 要素は1回だけ作る。親の描き直しでは作り直さず、外れるとき（unmount）は observer を外す。
 // - 作った要素はタブのメモリ（app/lib/google/place-element-cache.ts）に持ち、同じ店・同じ組の枠がまた描かれたとき（一覧から詳細へ移って「戻る」、
 //   近い10件やタグの切り替えで戻ったとき）は、今どこにも付いていなければ、新しく作らずにそれを付け直す。付け直しは画面に入るのを待たない
-//   （作らないので課金されない）。gmp-error が出た要素は持たない（Places UI Kit の回数を減らす案 E。2026-12-26 Nao）。
+//   （作らないので課金されない）。gmp-error が出た要素と、中が押された要素（Google の小窓を開いたまま外れると壊れる）は持たない（Places UI Kit の回数を減らす案 E。2026-12-26 Nao）。
 // - 写真・住所・営業時間・URL は、D1 にもブラウザの保存にも置かない（部品が自分で取って出す。FR-025）。
 // - gmp-place-name は入れない（S-03）。gmp-place-media に lightbox-preferred を付けない（S-04）。部品は <a> で囲まず、上に何も重ねない（帰属を隠さない）。
 // - 作る時期の処理（画面に入ったとき・1回だけ作る）は variant で分けない。分けるのは、作る要素の名前と子だけ。
@@ -129,6 +129,9 @@ export function PlacePhoto({ placeId, href, maps, variant = "card" }: PlacePhoto
             const element = createPlaceElement(placeId, variant);
             // 持っている間に失敗した要素は、もう使い回さない（この受け口は要素が生きている間ずっと付けておく）
             element.addEventListener("gmp-error", () => placeElementCache.forget(key));
+            // 中が押された要素も、もう使い回さない。Google の小窓（帰属の情報・写真の拡大）を開いたまま戻ると、付け直した部品に小窓の残りが重なり、
+            // 押しても開かなくなる（dialog が開いた印のまま外れるため）。小窓は閉じた shadow DOM の中で外から分からないので、押されたかどうかで決める
+            element.addEventListener("click", () => placeElementCache.forget(key), { capture: true });
             placeElementCache.put(key, element);
             listen(element);
             frame.replaceChildren(element);

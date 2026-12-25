@@ -228,6 +228,34 @@ describe('帰属の要素に dark-scheme-color="white" と light-scheme-color="w
     expect(frameOf(first)[0]).toBe(created);
   });
 
+  it.each(["card", "detail"] as const)(
+    "案 E: 中が押された要素（%s）は使い回さない（Google の小窓〈情報・写真の拡大〉を開いたまま戻った部品を付け直すと、小窓が壊れて残るため）",
+    async (variant) => {
+      const view = () => (
+        <MemoryRouter initialEntries={["/izakayas?locale=ja"]}>
+          <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} variant={variant} />
+        </MemoryRouter>
+      );
+      const tag = placeElementSpec(variant).tag;
+      const first = await mount(document, view());
+      await enterViewport();
+      const created = first.container.findAll(tag)[0]!;
+      // 部品の中が押された（閉じた shadow DOM の中の click も、部品の要素まで届く）
+      const clicks = (created.listeners["click"] ?? []) as (() => void)[];
+      expect(clicks.length, "click の受け口が無い").toBeGreaterThan(0);
+      await act(async () => clicks.forEach((listener) => listener()));
+      // 押しただけでは、出ている部品は替わらない
+      expect(first.container.findAll(tag)[0]).toBe(created);
+      await first.unmount();
+
+      const second = await mount(document, view());
+      expect(second.container.findAll(tag)).toHaveLength(0);
+      await enterViewport();
+      expect(second.container.findAll(tag)).toHaveLength(1);
+      expect(second.container.findAll(tag)[0]).not.toBe(created);
+    },
+  );
+
   it("案 E: gmp-error が出た要素は使い回さない（代替の画像に替わり、次の枠では作り直す）", async () => {
     const first = await mount(document, card());
     await enterViewport();
