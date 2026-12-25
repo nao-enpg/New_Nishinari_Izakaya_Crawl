@@ -409,6 +409,103 @@ test.describe("条件の変更・戻る・読み直し", () => {
     expect(await page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls)).toBe(2);
   });
 
+  for (const via of ["detail", "reload"] as const) {
+    test(`${via === "detail" ? "近い10件から詳細へ移って「戻る」" : "近い10件で読み直し"}の後でも、押して出してからもう一度押すと1回で解除される（履歴を足さずに置き換える）`, async ({ page, context }) => {
+      await allowGeolocation(context);
+      await openList(page);
+      await pressNearby(page, nearestIds(LISTED_IDS));
+      const lengthAfterFirst = await page.evaluate(() => window.history.length);
+      if (via === "detail") {
+        const first = nearestIds(LISTED_IDS)[0]!;
+        await page.locator(`#izakaya-${first} h2 a`).click();
+        await expect(page).toHaveURL((url) => url.pathname === `/izakayas/${first}`);
+        await page.goBack();
+      } else {
+        await page.reload();
+      }
+      await waitForHydration(page);
+      // 履歴に印は残っても、現在地はメモリから消えているので、ふつうの一覧
+      await expectCards(page, FIRST_PAGE_IDS);
+      await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "false");
+
+      await pressNearby(page, nearestIds(LISTED_IDS));
+      await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "true");
+      // 印のある今の履歴を置き換えた（詳細の項目は「戻る」で残っているので、数はそれ以上増えない）
+      expect(await page.evaluate(() => window.history.length)).toBe(via === "detail" ? lengthAfterFirst + 1 : lengthAfterFirst);
+
+      await nearbyButton(page).click();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+      await expectCards(page, FIRST_PAGE_IDS);
+      await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "false");
+      await expectNoStoredCoordinates(page, context, false);
+    });
+  }
+
+  test("解除が画面に出る前に2回押しても、1つだけ戻る（一覧の前の画面へは移らない）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    // 一覧の前に、サイトの別の画面を履歴に置く
+    await open(page, "/?locale=ja");
+    await openList(page);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+
+    await page.evaluate(() => {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="nearby-button"]')!;
+      button.click();
+      button.click();
+    });
+    await expectCards(page, FIRST_PAGE_IDS);
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+    await expectCards(page, FIRST_PAGE_IDS);
+  });
+
+  test("「次の10件を表示」で20件にしてから出して解除すると、20件とスクロールの位置に戻る", async ({ page, context }) => {
+    await allowGeolocation(context);
+    const first20 = seededOrder(LISTED_IDS).slice(0, 20);
+    await openList(page);
+    await page.getByTestId("izakaya-list-more").click();
+    await expectCards(page, first20);
+    await expect(page).toHaveURL((url) => url.searchParams.get("shown") === "20");
+
+    // ボタンが見えたまま、少し下へスクロールした位置で押す
+    await page.evaluate(() => {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="nearby-button"]')!;
+      window.scrollTo({ top: Math.max(0, button.getBoundingClientRect().top + window.scrollY - 120), behavior: "instant" });
+    });
+    const before = await page.evaluate(() => window.scrollY);
+    await pressNearby(page, nearestIds(LISTED_IDS));
+
+    await nearbyButton(page).click();
+    await expectCards(page, first20);
+    await expect(page).toHaveURL((url) => url.searchParams.get("shown") === "20");
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(2);
+  });
+
+  test("1つ前の履歴が無いとき（最初の履歴に印がある）も、出して解除できる（印を外した同じ URL で置き換える）", async ({ page, context }) => {
+    await allowGeolocation(context);
+    await openList(page);
+    // 最初の履歴（idx 0）に印だけを入れて読み直す（座標はメモリに無いので、ふつうの一覧）
+    await page.evaluate(() => {
+      const state = window.history.state as Record<string, unknown> | null;
+      window.history.replaceState({ ...state, usr: { nearby: true } }, "");
+    });
+    await page.reload();
+    await waitForHydration(page);
+    await expectCards(page, FIRST_PAGE_IDS);
+    expect(await page.evaluate(() => (window.history.state as { idx?: number } | null)?.idx)).toBe(0);
+
+    await pressNearby(page, nearestIds(LISTED_IDS));
+    expect(await page.evaluate(() => (window.history.state as { idx?: number } | null)?.idx)).toBe(0);
+
+    await nearbyButton(page).click();
+    await expectCards(page, FIRST_PAGE_IDS);
+    await expect(nearbyButton(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+    await expectNoStoredCoordinates(page, context, false);
+    // また押すと出る
+    await pressNearby(page, nearestIds(LISTED_IDS));
+  });
+
   test("店名を検索すると、ふつうの一覧に戻る", async ({ page, context }) => {
     await allowGeolocation(context);
     await openList(page);
