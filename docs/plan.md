@@ -279,7 +279,7 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 5. **検証**: F2 のマージの後に staging でリハーサルし、件数・関連・並び順が、移行データを作ったときのレポート（旧 DB の調査と一致済み）と一致することを確かめる。F2 の clarify で決めたやり方で足した店・非表示にした店の分だけは差があってよい（ROADMAP.md の F2）。CI では、CSV の形式・重複・禁止列が無いことを検査する。
 
 ### P3 全体設計
-2026-12-04 に作った（調査は [research/2026-12-04-spec-kit.md](research/2026-12-04-spec-kit.md)、レビューは [review/constitution-review.md](review/constitution-review.md)・[review/roadmap-review.md](review/roadmap-review.md)・[review/p3-consistency/](review/p3-consistency/README.md)）。
+2026-12-04 に作った（調査は research/2026-12-04-spec-kit.md、レビューは review/constitution-review.md・review/roadmap-review.md・review/p3-consistency/）。
 
 1. **憲法**（`/speckit-constitution`、[../.specify/memory/constitution.md](../.specify/memory/constitution.md)）: 6つの原則（現行との同等性と差分台帳、D1 でのデータの完全性、セキュリティと個人情報、Google の規約と外部 API、日本語と英語、テスト）と、技術の制約、開発の流れと関門、改定の決まり。
 2. **ロードマップ**（[../ROADMAP.md](../ROADMAP.md)）: F1〜F7 の意図・範囲の境界・依存・順番と、機能ごとの台帳の節・差分台帳の ID・clarify で決めること・外部の準備。F1〜F7 のテーブルは ROADMAP.md だけに置く。
@@ -390,4 +390,4 @@ Nao の作業の今の手順は、STATUS.md の T7〜T11 を正とする（こ�
 
 次の一手は [STATUS.md](STATUS.md) を正とする。
 
-参考: 独立レビューの報告書（`review/plan-review.md`）
+参考: 独立レビューの報告書（`review/plan-review.md`（2026-12-26 に削除。git の履歴にある））

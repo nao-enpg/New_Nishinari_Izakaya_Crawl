@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 旧 DB（Rails 版、Koyeb の PostgreSQL）を読み取り専用で調べ、集計値だけを出力する（工程計画 P1-4）。
 #
-# 使い方（Nao の PC、または GitHub Actions の legacy-db-survey ワークフロー）
+# 使い方（Nao の PC。GitHub Actions のワークフローは 2026-12-26 に消した）
 #   LEGACY_DATABASE_URL='postgres://…' scripts/legacy-db/survey.sh
 #
 # - 接続文字列はコマンドラインに直接書かない（シェルの履歴に残るため）。環境変数で渡す。

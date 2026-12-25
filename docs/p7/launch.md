@@ -67,34 +67,14 @@ A-1 の3つの値を、`wrangler.jsonc` の production の `vars` に足す（`F
 
 Cloudflare の記事「Lessons from the front lines: Defending against AI-powered cyber attacks」（2026-12-22）と照らし合わせて足した手順。AI で自動化した攻撃やクローラーが増えていて、西成で足りないのは回数の制限だけだった（ほかは対応済み）。
 
-**なぜ要るか**: Workers は Free のまま（STATUS.md の T7）。Free の1日の上限（要求 10 万回、D1 の読み 500 万行・書き 10 万行）は**アカウント全体**のもので、staging と本番で分け合っている。上限を超えると、UTC の 0 時（日本時間 9 時）まで本番も staging も止まる（要求はエラー 1027、D1 はエラー）。今の回数の制限は西成おぢ（1人1日10回・全体500回）だけで、ほかの口には無い。
+**なぜ要るか**: Workers は Free のまま（STATUS.md の T7）。短い間に大量に送られる要求で、Free の1日の上限を使い切られないようにする。
 
 #### A-4-1 無料のレート制限ルールを1本付ける
 
-ゾーンのルールなので、`staging.nishinari-izakaya.net` にも、公開の後の `nishinari-izakaya.net` にも効く。staging で先に試せるので、公開の日より前に付ける。Free で作れるのは1本だけで、数えるのは IP ごと・10 秒、止め方は Block・10 秒に決まっている。
+ゾーンのルールなので、`staging.nishinari-izakaya.net` にも、公開の後の `nishinari-izakaya.net` にも効く。2026-12-26 に付けて、staging で確かめた（[README.md](README.md) の「A-4 の結果」）。
 
-1. Cloudflare → `nishinari-izakaya.net` → Security → Security rules → **Create rule** → **Rate limiting rules**。
-2. 名前: `nishinari-rate-limit`。
-3. **When incoming requests match** で **Edit expression** を押し、次を貼る（静的ファイル・Firebase のログインの中継・Cloudflare の口を数えない。Free の式で使えるのはパスだけ）。
-
-```txt
-not starts_with(http.request.uri.path, "/assets/")
-and not starts_with(http.request.uri.path, "/icons/")
-and not starts_with(http.request.uri.path, "/images/")
-and not starts_with(http.request.uri.path, "/__/auth/")
-and not starts_with(http.request.uri.path, "/cdn-cgi/")
-and not http.request.uri.path in {"/favicon.ico" "/apple-touch-icon.png" "/manifest.webmanifest" "/robots.txt"}
-```
-
-4. **With the same characteristics**: IP（Free は IP だけ）。
-5. **When rate exceeds**: Requests `20`、Period `10 seconds`。
-6. **Then take action**: Block。**For duration**: `10 seconds`。
-7. **Deploy**。
-
-付けた後に、iPhone の Safari で staging（`staging.nishinari-izakaya.net`）をふだんどおり使う。ログイン、一覧の「次の10件を表示」を続けて押す、ハートを続けて押す、西成おぢに1回相談する。Security → Events で、このルールに当たった要求が自分のものに無いかを見る。ふだんの操作が止められたら、Requests を `30` に上げる。
-
-- これで止まるのは、短い間に大量に送るもの（1つの IP から 10 秒に 21 回以上）。1つの IP からゆっくり送り続けるもの（例: 1 秒に 2 回を1日中）は、このルールでは止まらず、Free の上限に届きうる。
-- 上限で止まらないようにするには、Workers Paid（月 $5 から。使った分だけ費用が増える）に入る。入る時期は Nao が決める（T7）。
+- 守りの設定なので、ルールの式としきい値はリポジトリに書かない（公開のリポジトリのため）。今の値は Cloudflare → `nishinari-izakaya.net` → Security → Security rules の `nishinari-rate-limit` で見る。
+- 値を変えたら、iPhone の Safari で staging をふだんどおり使い（ログイン、一覧の「次の10件を表示」、ハート、西成おぢに1回相談）、Security → Events で自分の要求が止められていないかを見る。
 - `workers.dev` の staging にはゾーンのルールが効かない（Access で守っているので、そのままでよい）。
 
 #### A-4-2 ダッシュボードで4つを確かめる
@@ -108,7 +88,7 @@ and not http.request.uri.path in {"/favicon.ico" "/apple-touch-icon.png" "/manif
 | A-4-2-3 | `nishinari-izakaya.net` → Security → Settings | Browser Integrity Check がオン（よくあるボットの要求を止める。既定はオン） |
 | A-4-2-4 | `nishinari-izakaya.net` → Security → Overview（Security Insights） | 出ている項目の見出しを控える（中身の値やアドレスは控えなくてよい） |
 
-- **Claude に伝えるもの**: A-4-1 を付けたか、試したときに止められた操作があったか（あれば Requests の値をいくつにしたか）。A-4-2 の4つの合否と、A-4-2-4 の見出し。Claude が結果を記録し、見出しに要る対応があれば知らせる。
+- **Claude に伝えるもの**: A-4-1 を付けたか、試したときに止められた操作があったか（値そのものは伝えなくてよい）。A-4-2 の4つの合否と、A-4-2-4 の見出し。Claude が結果を記録し、見出しに要る対応があれば知らせる。
 
 ## B 1日目: 本番を出して、取り込む（まだ公開しない）
 
@@ -238,8 +218,9 @@ T0・T1・T2 の時刻、C-1 で直したもの、C-3 の合否、C-4 をした�
 ## E 公開の後（P8 に回すもの）
 
 - `.migration/` の `legacy-export\`・`dataset.json` を消す。消す前に `pnpm migrate:places` の最初の写しが済んでいることを確かめる（scripts/migrate/README.md の「4. 片付け」）。B-5 の D1 の編集のトークンも消す。
-- CI の `legacy-sql` と旧 DB の調査のワークフローを消す（STATUS.md の 2026-12-08 の決定）。
+- CI の `legacy-sql` を消す（STATUS.md の 2026-12-08 の決定）。旧 DB の調査のワークフローは 2026-12-26 に Issue #2 の掃除で先に消した。
 - Places UI Kit と地図の件数、Gemini の使用量、Workers の CPU を数日見て、日次クォータと有料プランの時期を見直す。
 - WAF の確認済みのボットの例外（検索と X のカード）を見直す（plan.md 第4章）。
+- A-4-2-4 の Security Insights で「後で」とした見出しを見直す（一覧は Cloudflare の画面）。
 - A-4-1 のレート制限ルールの Security → Events を数日見て、ふだんの利用が止められていないかと、Free の上限に近づいていないか（Workers と D1 の使用量）を見る。必要なら Requests の値と、Workers Paid の時期を見直す。ログインユーザーごとの回数の制限（Workers の Rate Limiting の仕組み。書き込みの口に付ける）を足すかも、ここで決める。
 - 旧環境（Koyeb の DB、旧 Maps キー、旧 OAuth クライアント）の片付けは、旧 DB の保管期限の後（plan.md の P8）。
