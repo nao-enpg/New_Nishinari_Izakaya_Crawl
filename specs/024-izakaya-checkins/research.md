@@ -82,7 +82,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 新しい部品 `CheckinButton`（`app/components/checkin-button.tsx`）が、詳細の中で次の順に動く。
 
-1. 押すと状態を「確かめている」にし（ボタンは押せない・`aria-busy`・文字は「現在地を確かめています…」）、`requestCurrentPosition(CHECKIN_POSITION_OPTIONS)` を呼ぶ（R-02）。
+1. 押すと状態を「確かめている」にし（ボタンは押せない・`aria-busy`・文字は「現在地を確かめています…」）、`requestCurrentPosition(CHECKIN_POSITION_OPTIONS, { store: false })` を呼ぶ（R-02。置き場に入れない）。
 2. 失敗なら、理由ごとの帯を出して終わる（R-10。何も送らない）。
 3. 成功なら、`walkingDistance(現在地, 店の座標).meters` を計る。100 より大きければ遠いときの帯（距離の文は R-10）を出して終わる。100 以下（ちょうど 100 を含む）なら次へ。
 4. `useFetcher` で `POST /izakaya_checkins?locale=<言語>` に、本文 `izakaya_id=<番号>&inline=1` を送る（R-03）。座標・距離は送らない。
@@ -93,7 +93,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 ### R-02 現在地の取り方（FR-003）
 
 - `CHECKIN_POSITION_OPTIONS = { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }`（壁打ちの決定）。近い10件の取り方（高精度オフ・10 秒・1 分前まで）とは別に持つ。
-- `requestCurrentPosition` は、成功すると置き場（タブのメモリ。15 分）にも入れる。チェックインで取った現在地を、近い10件の後と同じく、おぢのおすすめの距離に使ってよい（同じ置き場・同じ決まり。サーバー・URL・保存には出さない）。置き場から読む値は、チェックインの判定には使わない（いつも取り直す）。
+- チェックインで取った現在地は、その場の判定（100m 以内か・遠いときの距離）にだけ使い、今の置き場（タブのメモリ。近い10件とおぢの距離が使う）には入れない（2026-12-25 Nao「1 使わない」。A-009 の「近い10件で取ってから15分」の決まりと FR-024 を変えないため）。そのため `requestCurrentPosition` に、置き場に入れるかの引数（`{ store: false }`。省いたときは今と同じく入れる）を足し、チェックインは `store: false` で呼ぶ。判定が終わったら、部品の中でも現在地を持ち続けない（変数に残さない）。置き場から読む値は、チェックインの判定には使わない（いつも取り直す）。
 - 位置の粗さ（`accuracy`）は見ない（壁打ちの決定）。マージの後に staging で、店の中での粗さを確かめる（quickstart の 3）。
 
 ### R-03 チェックインの口（FR-004・FR-005・FR-008）
@@ -150,7 +150,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 - 帯は今の `ActionNoticeBar` に、操作 `checkin_create` の文を足して出す（`app/lib/action-notice.ts`）。成功（`created`）は通知の帯、済み（`already`）は通知の帯、ほかは赤の帯。
 - ブラウザの中の失敗（位置情報・遠い）は口を通らないので、部品が同じ帯の仕組みに直接、文のキーを渡す（帯を出す今の関数を使う。新しい帯の部品は作らない）。
-- 遠いときの距離の文は `formatWalkingDistance` と同じ丸め（1km 未満は 10m 単位、1km 以上は小数第1位）で「約230m」「約1.2km」を作る（`formatCheckinDistance`。徒歩の分は出さない）。
+- 遠いときの距離の文は、10m 単位で切り上げる（`formatCheckinDistance`。100.1〜109.9m は「約110m」、230m は「約230m」、234m は「約240m」）。近い10件の距離（`formatWalkingDistance`）の四捨五入にすると、100.1〜104.9m が「約100m離れています（100m 以内で…）」になり、文が食い違うため（レビューの指摘）。切り上げた値が 1,000m 以上なら、小数第1位の km（「約1.2km」。四捨五入）。徒歩の分は出さない。
 - 座標の無い店（`checkin.location === null`）は、ボタンを `disabled` にし、すぐ下に添え書き（`aria-describedby` でボタンに結ぶ）。
 - ログインしていない人のボタンは `<a href="/login?locale=…&return_to=/izakayas/<番号>?locale=…">`（今のログインへの誘導と同じ形。動き出す前も動く）。
 - 例外: `requestCurrentPosition` は投げない。部品の中の送信も `runServerAction` で失敗を値にする。どの道でもボタンの状態は元に戻る（確かめている状態のまま固まらない）。
@@ -189,9 +189,10 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 ### R-17 テストの方針（FR-026。憲法 VI）
 
-- **単体（ドメインロジック）** `test/checkins-rules.test.ts`: `visitDayJst`（JST 4:59 と 5:00、UTC 19:59 と 20:00、月末・年末の境）、`isWithinCheckinRadius`（99.9・100・100.1m）、`formatCheckinDistance`（約10m の下限・995m の境・km）、`formatVisitDay`（日本語・英語）、`checkinFailureNotice`（`denied`・`timeout`・`unavailable`・`unsupported` → 文のキー）、`CHECKIN_POSITION_OPTIONS` の値。
+- **単体（ドメインロジック）** `test/checkins-rules.test.ts`: `visitDayJst`（JST 4:59 と 5:00、UTC 19:59 と 20:00、月末・年末の境）、`isWithinCheckinRadius`（99.9・100・100.1m）、`formatCheckinDistance`（100.1m は「約110m」・104.9m は「約110m」・110m は「約110m」・234m は「約240m」・990.1m は「約1.0km」・1,234m は「約1.2km」。どの値でも 100m 以下の文にならない）、`formatVisitDay`（日本語・英語）、`checkinFailureNotice`（`denied`・`timeout`・`unavailable`・`unsupported` → 文のキー）、`CHECKIN_POSITION_OPTIONS` の値。`test/current-position.test.ts` に、`store: false` で成功しても置き場が変わらないこと（前の値のまま・無ければ null のまま）と、引数を省くと今どおり入ることを足す。
 - **結合（ローカルの D1）** `test/db/izakaya-checkins.test.ts`: 書く文（作る・同じ日の2回目は `already` で行が1つ・朝5時の境で2行・30 店目は通り 31 店目は `limited`・同じ店の2回目は数に入らない・非表示の店と place_id の無い店は `not_found`・座標が無い店と期限切れの境は `no_location`・応答の回数と最後の日）、読み出し（一覧・マイページ・詳細の回数は本人だけ・0回の店は出さない）。`test/izakaya-checkins-route.test.ts`: 口（方法・`inline` が無いと 400・未ログインは 401・番号の形・CSRF は入口の今のテストに1件足す・応答の欄の一覧を `toStrictEqual` で固定し、座標とチェックインの番号が無いこと）。`test/izakaya-route.test.ts`・`test/izakayas-route.test.ts`・`test/db/profile-favorites.test.ts`: loader の値の欄（`checkin`・`visitCounts`）と、ほかの人・未ログインに出ないこと（R-09）。
+- **ログ**（FR-022）: 口のテストで `console` を見張り、チェックインの要求の間に、店の番号・ユーザーの番号・日付を含む行が出ないこと（`test/oji-log.test.ts` の見張り方に倣う）。
 - **単体（サーバーの描画）** `test/checkin-button.test.tsx`（新しい）: ログインの前（リンクと戻り先）、ログイン中の動き出す前（`disabled`）、座標の無い店（`disabled` と添え書きの結び付き）、済みの形、回数の文の有無。`test/izakaya-page.test.tsx`: 並び（タグの下・丸いボタンの列の上。S-03 の A）。`test/card-link-cards.test.tsx` か新しい `test/izakaya-card-visits.test.tsx`: カードの「来店 n回」は1以上のときだけ。紹介は `e2e` で確かめる（今の作りに合わせる）。
-- **E2E** `e2e/checkins.spec.ts`（新しい）: 位置情報を許可し `context.setGeolocation` で店の近く（合成データの座標から 50m）に置いて押すと記録・帯・回数（US1 の場面 1〜3）、同じ店の2回目と済みの形（場面 4）、要求の本文と URL に座標が無いこと（場面 6。要求を見張る）、遠い（300m）・許可しない・座標の無い店・ログインしていない人（US3 の場面 1・3・4・6）、一覧と近い10件とマイページのカードの「来店 n回」と、ほかの人・未ログインで出ないこと（US2 の場面 1〜5）。時間切れ（場面 2）はブラウザで作りにくいので、部品の単体テストで `requestCurrentPosition` の結果を差し替えて確かめる。朝5時の境（場面 5）は結合テストで確かめる。上限（場面 5）は結合テスト。
+- **E2E** `e2e/checkins.spec.ts`（新しい）: 位置情報を許可し `context.setGeolocation` で店の近く（合成データの座標から 50m）に置いて押すと記録・帯・回数（US1 の場面 1〜3）、同じ店の2回目と済みの形（場面 4）、要求の本文と URL に座標が無いこと（場面 6。要求を見張る）、遠い（300m）・許可しない・座標の無い店・ログインしていない人（US3 の場面 1・3・4・6）、一覧と近い10件とマイページのカードの「来店 n回」と、ほかの人・未ログインで出ないこと（US2 の場面 1〜5）。チェックインの後に一覧でおぢのおすすめを開いても距離が出ないこと（置き場に入れない）も1本。時間切れ（場面 2）はブラウザで作りにくいので、部品の単体テストで `requestCurrentPosition` の結果を差し替えて確かめる。朝5時の境（場面 5）は結合テストで確かめる。上限（場面 5）は結合テスト。
 - **今の E2E の直し**: `e2e/login-intro.spec.ts`（5枚・順・「n / 5」）。詳細・一覧・マイページ・近い10件の今の E2E は変えずに通ること（SC-006。ボタンが1つ増えるので、詳細の並びを数える所があれば直す〈`izakaya-detail.spec.ts`・`detail-actions.spec.ts` を確かめる〉）。
 - **合成データ**（`scripts/seed/`）: E2E のユーザー本人のチェックイン（3回の店〈日付を3日に分ける〉・1回の店）、ほかの合成のユーザーのチェックイン（ほかの人に出ないことの確かめ）、座標の無い店（もうある。無ければ1つ足す）。日付は合成の値で、E2E は今日の日付に頼らない（済みの形は E2E の中で押して作る）。

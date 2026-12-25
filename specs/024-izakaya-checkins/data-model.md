@@ -197,7 +197,7 @@ type CheckinResponse =
 | `CHECKIN_POSITION_OPTIONS` | `{ enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }` |
 | `visitDayJst(now)` | 朝5時区切りの日付 `YYYY-MM-DD`（R-05） |
 | `isWithinCheckinRadius(meters)` | `meters <= 100` |
-| `formatCheckinDistance(meters, texts)` | 「約230m」「約1.2km」（`formatWalkingDistance` と同じ丸め。徒歩の分は出さない） |
+| `formatCheckinDistance(meters, texts)` | 10m 単位で切り上げて「約110m」「約240m」、切り上げて 1,000m 以上は小数第1位の km「約1.2km」（100m より遠いのに 100m 以下と出さない。徒歩の分は出さない） |
 | `formatVisitDay(day, locale)` | 「12月24日」／「Dec 24」 |
 | `checkinFailureNotice(reason)` | 位置情報の失敗の理由 → 帯の文のキー（S-02 の A なら3つ） |
 | `isCheckinSubmission(formMethod, formAction)` | チェックインの送信か（`shouldRevalidate` が使う） |

@@ -67,7 +67,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 - [ ] T002 [P] ドメインロジックの単体テスト `test/checkins-rules.test.ts`（新しい）。読む: research.md の R-02・R-05・R-10・R-17、data-model.md の 6、S-02。触る: `test/checkins-rules.test.ts`。
   - `visitDayJst`: 日本時間の 4:59 は前の日・5:00 はその日（UTC の 19:59・20:00）、日本時間の 0:30 は前の日、月末（1月1日 4:59 は 12月31日）・年末の境。
   - `isWithinCheckinRadius`: 99.9・100 は真、100.1 は偽。
-  - `formatCheckinDistance`: 0〜4m は「約10m」、994m は「約990m」、995m 以上は km（「約1.0km」）、1,234m は「約1.2km」。英語も。
+  - `formatCheckinDistance`: 10m 単位の切り上げ（100.1m・104.9m・109.9m は「約110m」、110m は「約110m」、234m は「約240m」）、切り上げて 1,000m 以上は km（990.1m は「約1.0km」、1,234m は「約1.2km」）。100m より大きいどの値でも「約100m」以下にならない。英語も。
   - `formatVisitDay`: ja「12月24日」・en "Dec 24"、1月1日、年を出さない。
   - `checkinFailureNotice`: `denied`・`timeout`・`unavailable`・`unsupported` → S-02 の文のキー（A なら3つ。`timeout` と `unavailable` は同じキー）。
   - `isCheckinSubmission`: `POST` で `^/izakaya_checkins(\?|$)`（`?locale=` つき）は真、ほかの方法と経路は偽。
@@ -95,8 +95,9 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 - [ ] T007 テーブルとマイグレーション。読む: data-model.md の 1・2、CLAUDE.md の「D1 のマイグレーション」。触る: `prisma/schema.prisma`・`migrations/0007_izakaya_checkins.sql`。
   - `prisma/schema.prisma` に `IzakayaCheckin` を足し、`User` と `Izakaya` に `checkins IzakayaCheckin[]` を足す（一意の索引1つと索引1つ。参照は `onDelete: NoAction`。`updated_at` は持たない）。
   - 今の `prisma/schema.prisma` を一時のファイルに写してから直し、`pnpm exec prisma migrate diff --from-schema <写し> --to-schema prisma/schema.prisma --script > migrations/0007_izakaya_checkins.sql`。出力が空でない（`CREATE TABLE "izakaya_checkins"`・`CREATE INDEX` 1つ・`CREATE UNIQUE INDEX` 1つ）こと、`DROP` が無いこと、参照が `ON DELETE NO ACTION` だけであることを確かめる。`PRISMA_SCHEMA_ENGINE_BINARY` を付けない。
-  - `pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm db:reset` が通る。作り直しは無いので `test/helpers/migrate-to.ts` のテストは足さない。
-- [ ] T008 [P] チェックインの決まり `app/lib/checkins/rules.ts`（新しい）。読む: data-model.md の 6、research.md の R-02・R-05・R-10。触る: `app/lib/checkins/rules.ts`。T002 を通す。距離の丸めは `app/lib/walking-distance.ts` と同じ境（995m）にし、`dayJst` は `app/lib/oji/day-jst.ts` を使う。
+  - `pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm db:reset` が通る。作り直しは無いので `test/helpers/migrate-to.ts` のテストは足さない。`test/db/migrations.test.ts` が、テーブルの一覧や合成の行を持っていれば `izakaya_checkins` を足す（今の F23 の `izakaya_reviews` の扱いに倣う）。
+- [ ] T008 [P] チェックインの決まり `app/lib/checkins/rules.ts`（新しい）。読む: data-model.md の 6、research.md の R-02・R-05・R-10。触る: `app/lib/checkins/rules.ts`。T002 を通す。遠いときの距離は 10m 単位の切り上げ（R-10）、`dayJst` は `app/lib/oji/day-jst.ts` を使う。
+- [ ] T008a [P] 現在地を置き場に入れない引数。読む: research.md の R-02。触る: `test/current-position.test.ts`（先に足す。`store: false` で成功しても置き場が変わらない・省くと今どおり入る）・`app/lib/current-position.ts`（`requestCurrentPosition(options, { store })`。今の呼び出しは変えない）。
 - [ ] T009 D1 の文 `app/lib/checkins.server.ts`（新しい）。読む: data-model.md の 3.1・3.2、research.md の R-04。触る: `app/lib/checkins.server.ts`。T003 を通す。
   - `checkinCountsStatement`・`toVisitCounts`（一覧・マイページ）、`checkinVisitStatement`・`toVisitSummary`（詳細）、`createCheckin`（4文の `batch()`。結果の分け方は data-model.md の 3.2）。
   - `location_fetched_at` の比べ方は、今の行の保存の形を確かめて決める（`toDbDateTime` の文字で比べられなければ `julianday()`。data-model.md の 3.2 の注）。境のテスト（T003）が `isLocationValid` と合うこと。
@@ -122,14 +123,16 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
   - 確かめる順: GET・HEAD は 404（loader）、POST でない方法は 404（未ログインでも）、`inline=1` が無いと 400（ログインの確かめより前。行を作らない）、未ログインは 401 の `{ ok: false, error: "unauthenticated" }`、番号の形が違う・本文に無いと 404 の `not_found`、クエリの `izakaya_id` は読まない（本文だけ）、本文の `lat`・`lng`・`user_id` は読まない（送っても行の持ち主はセッションのユーザー）、上限を超える本文は値が無いものとして扱う。
   - 応答: `created`（200）・`already`（200）・`not_found`（404）・`no_location`（409）・`limited`（429）の本文の欄の一覧を `toStrictEqual` で固定し、チェックインの番号・作った日時・座標が無い。
   - CSRF: よそのオリジンの POST は入口で 403（`test/csrf.test.ts` に `/izakaya_checkins` を1件足す）。
+  - ログ（FR-022）: `console` を見張り、作った・済み・断られたのどの要求でも、店の番号・ユーザーの番号・日付を含む行が出ない（`test/oji-log.test.ts` の見張り方に倣う）。
 - [ ] T013 [P] [US1] ボタンのサーバーの描画のテスト `test/checkin-button.test.tsx`（新しい）。読む: contracts/screens.md の 2。触る: `test/checkin-button.test.tsx`。
   - ログインしていない: `<a>` で、href が `/login?locale=…&return_to=/izakayas/<番号>…`。回数の文が無い。
   - ログイン中・動き出す前: `<button disabled>`「チェックイン」。
   - 回数の文: 1回以上のときだけ「来店 n回・最後は M月D日」（英語の単数・複数）。
   - 済み（S-01 の A）: 「今日はチェックイン済み」で `disabled`。
 - [ ] T014 [P] [US1] E2E `e2e/checkins.spec.ts`（新しい。`e2e/nearby-distance.spec.ts` の位置情報の作りに倣う）。読む: research.md の R-17、quickstart の 2。触る: `e2e/checkins.spec.ts`。
-  - US1 の場面 1〜3: ボタンの置き場所（タグの下・丸いボタンの列の上。S-03 の A）、50m で押すと帯「チェックインしました」・「来店 1回・最後は …」・済みの形、押している間は `aria-busy` で押せない。
+  - US1 の場面 1〜3: ボタンの置き場所（関門1で決めた S-03 の形）、50m で押すと帯「チェックインしました」・「来店 1回・最後は …」・済みの形、押している間は `aria-busy` で押せない。
   - 場面 4: 2つ目のタブ（同じ文脈）で開いておいた詳細で押すと「今日はチェックイン済みです」で回数は 1 のまま。読み直すと済みの形。
+  - 置き場（2026-12-25 Nao）: チェックインした後に一覧でおぢのおすすめを開いても、店のカードに距離が出ない（近い10件を使っていないとき）。
   - 場面 6: `page.on("request")` でチェックインの要求を見張り、URL に `izakaya_id` が無く、本文が `izakaya_id` と `inline` だけで、座標の数（合成の緯度経度の文字）が無い。応答に座標が無い。
 
 ### Implementation for User Story 1
@@ -137,7 +140,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 - [ ] T015 [US1] 本文の読み方と口。読む: contracts/http.md の 1、research.md の R-03。触る: `app/lib/checkins-request.server.ts`（新しい。`favorites-request.server.ts` に倣い、1,024 バイトまで、`izakaya_id` と `inline` だけ）・`app/routes/izakaya-checkins.tsx`（新しい）・`app/routes.ts`。T012 を通す。
 - [ ] T016 [US1] 帯の文と失敗の種類。読む: contracts/screens.md の 3、research.md の R-10。触る: `app/lib/action-notice.ts`・`app/lib/action-failure.ts`（`no_location`）・`test/action-notice.test.ts`（先に足す）。操作 `checkin_create` の成功・済み・上限・店が無い・座標が無い・失敗の文のキー。ブラウザの中の失敗（位置情報・遠い）の文を同じ帯に出せる関数。
 - [ ] T017 [US1] チェックインのボタン `app/components/checkin-button.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・R-02・R-06・R-11、data-model.md の 7。触る: `app/components/checkin-button.tsx`。T013 を通す。
-  - 状態（data-model.md の 7）、`requestCurrentPosition(CHECKIN_POSITION_OPTIONS)` → `walkingDistance` → `useFetcher` の送信、応答で回数と済みの形を替える。投げる道を作らない（どの道でも状態は戻る）。
+  - 状態（data-model.md の 7）、`requestCurrentPosition(CHECKIN_POSITION_OPTIONS, { store: false })` → `walkingDistance`（取った現在地は判定の後に持ち続けない） → `useFetcher` の送信、応答で回数と済みの形を替える。投げる道を作らない（どの道でも状態は戻る）。
 - [ ] T018 [US1] 詳細に置く。読む: contracts/screens.md の 1、contracts/http.md の 5。触る: `app/routes/izakaya.tsx`・`app/root.tsx`・`test/izakaya-page.test.tsx`（並びのテストを先に足す）。
   - タグの下・丸いボタンの列の上に `CheckinButton`（S-03 の A）。`shouldRevalidate` でチェックインの送信の後は呼び直さない（詳細と root）。ログイン中は口の先読み（`ActionRoutePreload`）。
 - [ ] T019 [US1] 文言。読む: research.md の文言の案。触る: `app/i18n/ja.ts`・`app/i18n/en.ts`。`izakaya_checkins.*` と `flash.izakaya_checkins_*`。`pnpm test` の辞書のテスト（使われているキー・日英のそろい）が通る。
@@ -290,7 +293,7 @@ Phase 2 と Phase 3 で、チェックインが記録されて詳細に回数が
 | --- | --- |
 | FR-001 | T013・T014・T018 |
 | FR-002 | T013・T017・T025 |
-| FR-003・FR-009 | T002・T014・T017 |
+| FR-003・FR-009 | T002・T008a・T014・T017 |
 | FR-004・SC-002 | T003・T012・T014・T015 |
 | FR-005 | T003・T009・T012・T015 |
 | FR-006 | T002・T003・T008・T009 |
