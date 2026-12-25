@@ -382,6 +382,17 @@ export const en = {
       submit: "Post",
     },
   },
+  izakaya_checkins: {
+    button: "Check in",
+    checking: "Checking your location…",
+    done_today: "Checked in today",
+    no_location: "We can't confirm this izakaya's location, so check-in isn't available right now",
+    visits_detail: "{n} visits · last visit {date}",
+    visits_detail_one: "1 visit · last visit {date}",
+    visits_card: "Visits: {n}",
+    distance_m: "about {m} m",
+    distance_km: "about {km} km",
+  },
   pwa_install: {
     label: "Add to Home Screen",
     text: "Put it on your home screen to open it like an app.",

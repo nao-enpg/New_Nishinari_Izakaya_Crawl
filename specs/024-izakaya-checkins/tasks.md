@@ -119,17 +119,17 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T012 [P] [US1] 口のテスト `test/izakaya-checkins-route.test.ts`（新しい。`test/favorites-route.test.ts`・`test/izakaya-reviews-route.test.ts` に倣う）。読む: contracts/http.md の 0・1、research.md の R-03。触る: `test/izakaya-checkins-route.test.ts`。
+- [x] T012 [P] [US1] 口のテスト `test/izakaya-checkins-route.test.ts`（新しい。`test/favorites-route.test.ts`・`test/izakaya-reviews-route.test.ts` に倣う）。読む: contracts/http.md の 0・1、research.md の R-03。触る: `test/izakaya-checkins-route.test.ts`。
   - 確かめる順: GET・HEAD は 404（loader）、POST でない方法は 404（未ログインでも）、`inline=1` が無いと 400（ログインの確かめより前。行を作らない）、未ログインは 401 の `{ ok: false, error: "unauthenticated" }`、番号の形が違う・本文に無いと 404 の `not_found`、クエリの `izakaya_id` は読まない（本文だけ）、本文の `lat`・`lng`・`user_id` は読まない（送っても行の持ち主はセッションのユーザー）、上限を超える本文は値が無いものとして扱う。
   - 応答: `created`（200）・`already`（200）・`not_found`（404）・`no_location`（409）・`limited`（429）の本文の欄の一覧を `toStrictEqual` で固定し、チェックインの番号・作った日時・座標が無い。
   - CSRF: よそのオリジンの POST は入口で 403（`test/csrf.test.ts` に `/izakaya_checkins` を1件足す）。
   - ログ（FR-022）: `console` を見張り、作った・済み・断られたのどの要求でも、店の番号・ユーザーの番号・日付を含む行が出ない（`test/oji-log.test.ts` の見張り方に倣う）。
-- [ ] T013 [P] [US1] ボタンのサーバーの描画のテスト `test/checkin-button.test.tsx`（新しい）。読む: contracts/screens.md の 2。触る: `test/checkin-button.test.tsx`。
+- [x] T013 [P] [US1] ボタンのサーバーの描画のテスト `test/checkin-button.test.tsx`（新しい）。読む: contracts/screens.md の 2。触る: `test/checkin-button.test.tsx`。
   - ログインしていない: `<a>` で、href が `/login?locale=…&return_to=/izakayas/<番号>…`。回数の文が無い。
   - ログイン中・動き出す前: `<button disabled>`「チェックイン」。
   - 回数の文: 1回以上のときだけ「来店 n回・最終来店 M月D日」（英語の単数・複数）。
   - 済み（S-01 の A）: 「今日はチェックイン済み」で `disabled`。
-- [ ] T014 [P] [US1] E2E `e2e/checkins.spec.ts`（新しい。`e2e/nearby-distance.spec.ts` の位置情報の作りに倣う）。読む: research.md の R-17、quickstart の 2。触る: `e2e/checkins.spec.ts`。
+- [x] T014 [P] [US1] E2E `e2e/checkins.spec.ts`（新しい。`e2e/nearby-distance.spec.ts` の位置情報の作りに倣う）。読む: research.md の R-17、quickstart の 2。触る: `e2e/checkins.spec.ts`。
   - US1 の場面 1〜3: ボタンの置き場所（タグの下・丸いボタンの列の上。S-03 の A）、50m で押すと帯「チェックインしました」・「来店 1回・最終来店 …」・済みの形、押している間は `aria-busy` で押せない。
   - 場面 4: 2つ目のタブ（同じ文脈）で開いておいた詳細で押すと「今日はチェックイン済みです」で回数は 1 のまま。読み直すと済みの形。
   - 置き場（2026-12-25 Nao）: チェックインした後に一覧でおぢのおすすめを開いても、店のカードに距離が出ない（近い10件を使っていないとき）。
@@ -137,13 +137,13 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ### Implementation for User Story 1
 
-- [ ] T015 [US1] 本文の読み方と口。読む: contracts/http.md の 1、research.md の R-03。触る: `app/lib/checkins-request.server.ts`（新しい。`favorites-request.server.ts` に倣い、1,024 バイトまで、`izakaya_id` と `inline` だけ）・`app/routes/izakaya-checkins.tsx`（新しい）・`app/routes.ts`。T012 を通す。
-- [ ] T016 [US1] 帯の文と失敗の種類。読む: contracts/screens.md の 3、research.md の R-10。触る: `app/lib/action-notice.ts`・`app/lib/action-failure.ts`（`no_location`）・`test/action-notice.test.ts`（先に足す）。操作 `checkin_create` の成功・済み・上限・店が無い・座標が無い・失敗の文のキー。ブラウザの中の失敗（位置情報・遠い）の文を同じ帯に出せる関数。
-- [ ] T017 [US1] チェックインのボタン `app/components/checkin-button.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・R-02・R-06・R-11、data-model.md の 7。触る: `app/components/checkin-button.tsx`。T013 を通す。
+- [x] T015 [US1] 本文の読み方と口。読む: contracts/http.md の 1、research.md の R-03。触る: `app/lib/checkins-request.server.ts`（新しい。`favorites-request.server.ts` に倣い、1,024 バイトまで、`izakaya_id` と `inline` だけ）・`app/routes/izakaya-checkins.tsx`（新しい）・`app/routes.ts`。T012 を通す。
+- [x] T016 [US1] 帯の文と失敗の種類。読む: contracts/screens.md の 3、research.md の R-10。触る: `app/lib/action-notice.ts`・`app/lib/action-failure.ts`（`no_location`）・`test/action-notice.test.ts`（先に足す）。操作 `checkin_create` の成功・済み・上限・店が無い・座標が無い・失敗の文のキー。ブラウザの中の失敗（位置情報・遠い）の文を同じ帯に出せる関数。
+- [x] T017 [US1] チェックインのボタン `app/components/checkin-button.tsx`（新しい）。読む: contracts/screens.md の 2、research.md の R-01・R-02・R-06・R-11、data-model.md の 7。触る: `app/components/checkin-button.tsx`。T013 を通す。
   - 状態（data-model.md の 7）、`requestCurrentPosition(CHECKIN_POSITION_OPTIONS, { store: false })` → `walkingDistance`（取った現在地は判定の後に持ち続けない） → `useFetcher` の送信、応答で回数と済みの形を替える。投げる道を作らない（どの道でも状態は戻る）。
-- [ ] T018 [US1] 詳細に置く。読む: contracts/screens.md の 1、contracts/http.md の 5。触る: `app/routes/izakaya.tsx`・`app/root.tsx`・`test/izakaya-page.test.tsx`（並びのテストを先に足す）。
+- [x] T018 [US1] 詳細に置く。読む: contracts/screens.md の 1、contracts/http.md の 5。触る: `app/routes/izakaya.tsx`・`app/root.tsx`・`test/izakaya-page.test.tsx`（並びのテストを先に足す）。
   - タグの下・丸いボタンの列の上に `CheckinButton`（S-03 の A）。`shouldRevalidate` でチェックインの送信の後は呼び直さない（詳細と root）。ログイン中は口の先読み（`ActionRoutePreload`）。
-- [ ] T019 [US1] 文言。読む: research.md の文言の案。触る: `app/i18n/ja.ts`・`app/i18n/en.ts`。`izakaya_checkins.*` と `flash.izakaya_checkins_*`。`pnpm test` の辞書のテスト（使われているキー・日英のそろい）が通る。
+- [x] T019 [US1] 文言。読む: research.md の文言の案。触る: `app/i18n/ja.ts`・`app/i18n/en.ts`。`izakaya_checkins.*` と `flash.izakaya_checkins_*`。`pnpm test` の辞書のテスト（使われているキー・日英のそろい）が通る。
 
 **Checkpoint**: US1 の E2E（T014）が通る。
 
@@ -157,13 +157,13 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T020 [P] [US2] カードのサーバーの描画のテスト（`test/card-link-cards.test.tsx` に足すか、新しい `test/izakaya-card-visits.test.tsx`）。読む: contracts/screens.md の 4。`visitCount` が 1 以上のときだけ「来店 n回」（アイコンは `aria-hidden`）、0・渡さないときは無い、タグが無くても出る、カードを押して詳細へ移る動き（F18）の対象のまま。
-- [ ] T021 [P] [US2] E2E `e2e/checkins.spec.ts` に足す。US2 の場面 1〜5: 合成データの本人の3回の店が、ふつうの一覧・近い10件・マイページのお気に入りで「来店 3回」、詳細で「来店 3回・最終来店 …」、0回の店には無い、ほかの合成のユーザーでログインし直す・ログアウトすると出ない、`.data` の応答にほかの人の回数の組が無い、旅程表の詳細の店のカードに出ない。
+- [x] T020 [P] [US2] カードのサーバーの描画のテスト（`test/card-link-cards.test.tsx` に足すか、新しい `test/izakaya-card-visits.test.tsx`）。読む: contracts/screens.md の 4。`visitCount` が 1 以上のときだけ「来店 n回」（アイコンは `aria-hidden`）、0・渡さないときは無い、タグが無くても出る、カードを押して詳細へ移る動き（F18）の対象のまま。
+- [x] T021 [P] [US2] E2E `e2e/checkins.spec.ts` に足す。US2 の場面 1〜5: 合成データの本人の3回の店が、ふつうの一覧・近い10件・マイページのお気に入りで「来店 3回」、詳細で「来店 3回・最終来店 …」、0回の店には無い、ほかの合成のユーザーでログインし直す・ログアウトすると出ない、`.data` の応答にほかの人の回数の組が無い、旅程表の詳細の店のカードに出ない。
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] カードに `visitCount`。読む: contracts/screens.md の 4、research.md の R-11。触る: `app/components/izakaya-card.tsx`。T020 を通す。
-- [ ] T023 [US2] 一覧とマイページから渡す。触る: `app/routes/izakayas.tsx`・`app/routes/profile.tsx`。旅程表・おぢのシートは渡さない。T021 を通す。
+- [x] T022 [US2] カードに `visitCount`。読む: contracts/screens.md の 4、research.md の R-11。触る: `app/components/izakaya-card.tsx`。T020 を通す。
+- [x] T023 [US2] 一覧とマイページから渡す。触る: `app/routes/izakayas.tsx`・`app/routes/profile.tsx`。旅程表・おぢのシートは渡さない。T021 を通す。
 
 **Checkpoint**: US2 の E2E（T021）が通る。
 
@@ -177,12 +177,12 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T024 [P] [US3] ボタンの状態のテスト（`test/checkin-button.test.tsx` に足す。`requestCurrentPosition` と送信の結果を差し替える）。`denied`・`timeout`・`unavailable`・`unsupported` のそれぞれの文（S-02）、遠い（230m・1.2km）の文、どれも要求を出さず状態が「押せる」に戻る。座標の無い店は `disabled` と添え書き（`aria-describedby`）。送った結果の `limited`・`no_location`・`not_found`・`unauthenticated`・`network`・`server` の帯。
-- [ ] T025 [P] [US3] E2E `e2e/checkins.spec.ts` に足す。US3 の場面 1（`grantPermissions` を呼ばない文脈）・3（300m）・4（座標の無い合成の店）・6（未ログインで押すとログインの画面へ、ログインの後に同じ詳細へ）で、文と、回数が変わらず要求が出ないこと（場面 6 を除く）。場面 2（時間切れ）と 5（上限）は T024・T003 で確かめる。ログイン切れ（場面 7）は、今の帯の E2E の作り（`e2e/helpers/error-notices.ts`）で1本。
+- [x] T024 [P] [US3] ボタンの状態のテスト（`test/checkin-button.test.tsx` に足す。`requestCurrentPosition` と送信の結果を差し替える）。`denied`・`timeout`・`unavailable`・`unsupported` のそれぞれの文（S-02）、遠い（230m・1.2km）の文、どれも要求を出さず状態が「押せる」に戻る。座標の無い店は `disabled` と添え書き（`aria-describedby`）。送った結果の `limited`・`no_location`・`not_found`・`unauthenticated`・`network`・`server` の帯。
+- [x] T025 [P] [US3] E2E `e2e/checkins.spec.ts` に足す。US3 の場面 1（`grantPermissions` を呼ばない文脈）・3（300m）・4（座標の無い合成の店）・6（未ログインで押すとログインの画面へ、ログインの後に同じ詳細へ）で、文と、回数が変わらず要求が出ないこと（場面 6 を除く）。場面 2（時間切れ）と 5（上限）は T024・T003 で確かめる。ログイン切れ（場面 7）は、今の帯の E2E の作り（`e2e/helpers/error-notices.ts`）で1本。
 
 ### Implementation for User Story 3
 
-- [ ] T026 [US3] 押せないときの見せ方。読む: contracts/screens.md の 2・3、research.md の R-10。触る: `app/components/checkin-button.tsx`・`app/lib/checkins/rules.ts`（文の選び方）。T024・T025 を通す。
+- [x] T026 [US3] 押せないときの見せ方。読む: contracts/screens.md の 2・3、research.md の R-10。触る: `app/components/checkin-button.tsx`・`app/lib/checkins/rules.ts`（文の選び方）。T024・T025 を通す。
 
 **Checkpoint**: US1〜US3 の E2E がすべて通る。
 

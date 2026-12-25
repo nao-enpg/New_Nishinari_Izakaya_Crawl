@@ -17,6 +17,7 @@
 //   あわせて <html> に --action-notice-height（<帯の高さ>px）を書く。右下のおぢのボタン（app/components/oji-button.tsx）はこの分だけ上へ動き、帯にもフォーカスにも隠れない。帯が消えたら外す
 // - 行き先のリンク（F14。specs/014-in-page-actions の research.md R-03・S-01 の A）: 知らせが link を持つときだけ、ログインのボタンと同じ場所・見た目（高さ 44px）で
 //   サイトの中のリンク（LocaleLink。言語を付ける）を出す。押して移ると、帯は移動で消える
+// - 文に埋める値（F24。specs/024-izakaya-checkins の research.md R-10）: 知らせが values を持つときだけ、文の {名前} を埋める（遠いときの距離）
 // - 閉じるボタン: 押すと消える。押したときに閉じるボタンにフォーカスがあれば、帯を出した操作の要素（画面に残っていれば）か本文の見出しへ移す
 import { X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -26,9 +27,15 @@ import { FLASH_STYLES } from "~/components/flash-message";
 import { LocaleLink } from "~/components/locale-link";
 import { Button } from "~/components/ui/button";
 import { useLocale, useT, type Locale } from "~/i18n";
+import { fillMessage } from "~/i18n/fill";
 import type { NoticeSpec } from "~/lib/action-notice";
 import { focusAfterClose, useActionNotice } from "~/lib/auth/client-flash";
 import { cn } from "~/lib/utils";
+
+/** 帯の文。文に埋める値（values。F24 の遠いときの距離）があれば {名前} を埋める */
+function noticeText(template: string, notice: NoticeSpec): string {
+  return notice.values === undefined ? template : fillMessage(template, notice.values);
+}
 
 /** ログインの画面へのリンク（R-05）。戻り先は今の画面（パスとクエリ） */
 export function actionNoticeLoginHref(locale: Locale, pathname: string, search: string): string {
@@ -93,7 +100,7 @@ export function ActionNoticeBar() {
         <style.Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           <span className="sr-only">{t.flash.types[notice.type]}: </span>
-          {t.flash.messages[notice.key]}
+          {noticeText(t.flash.messages[notice.key], notice)}
         </span>
       </Fragment>
     );
@@ -172,7 +179,7 @@ export function InlineActionNotice({ notice, id }: { notice: NoticeSpec | null; 
         <style.Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
           <span className="sr-only">{t.flash.types[notice.type]}: </span>
-          {t.flash.messages[notice.key]}
+          {noticeText(t.flash.messages[notice.key], notice)}
         </span>
       </Fragment>
     );

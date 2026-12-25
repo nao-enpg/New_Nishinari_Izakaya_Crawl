@@ -167,7 +167,7 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
   useEffect(() => setEditing(false), [locationKey]);
 
   // お気に入りの段階表示（C-045）。出す件数は URL の shown。key は店の番号なので、足しても前のカードは作り直さない
-  const { favorites } = loaderData;
+  const { favorites, visitCounts } = loaderData;
   const shown = parseShown(new URLSearchParams(location.search));
   const listMore = listMoreState(favorites.length, shown);
   const visibleFavorites = useMemo(() => favorites.slice(0, listMore.visible), [favorites, listMore.visible]);
@@ -277,6 +277,8 @@ export default function Profile({ loaderData, actionData }: Route.ComponentProps
                 placeId={shop.placeId}
                 tags={[]}
                 maps={loaderData.maps}
+                // 本人の来店回数（F24。1回以上の店だけ）
+                visitCount={visitCounts[shop.id]}
               />
             ))}
           </div>

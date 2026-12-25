@@ -442,6 +442,23 @@ export const ja = {
       submit: "投稿する",
     },
   },
+  // チェックイン（F24。specs/024-izakaya-checkins の research.md の「文言の案」。2026-12-25 関門1で Nao が承認）
+  izakaya_checkins: {
+    button: "チェックイン",
+    checking: "現在地を確かめています…",
+    // その日もう済み（S-01 の A。押せないボタンの文）
+    done_today: "今日はチェックイン済み",
+    // 座標の無い店のボタンの下の添え書き
+    no_location: "この店は位置を確かめられないため、今はチェックインできません",
+    // 詳細のボタンの下。`{n}` は回数、`{date}` は「12月24日」の形
+    visits_detail: "来店 {n}回・最終来店 {date}",
+    visits_detail_one: "来店 {n}回・最終来店 {date}",
+    // カード（一覧・マイページ）
+    visits_card: "来店 {n}回",
+    // 遠いときの帯の距離（10m 単位で切り上げ。1,000m 以上は km）
+    distance_m: "約{m}m",
+    distance_km: "約{km}km",
+  },
   // ホーム画面に追加（F21。specs/021-pwa-install の FR-006〜FR-010。文案は関門2で Nao が承認）
   pwa_install: {
     // カード（トップの入口のカードの下と、マイページの一番下）。region の名前とボタンの名前は同じ

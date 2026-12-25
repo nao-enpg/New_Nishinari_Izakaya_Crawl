@@ -12,6 +12,10 @@
 //   書くの validation・invalid・not_found・conflict は「投稿できませんでした。」、上限（limited）は「今日はもう書けません…」。ただし validation の reasons に
 //   blank・too_long があれば知らせを出さない（欄の下に出す。noticeForActionResult が reasons を見る）。消すの not_found・invalid は「すでにありません」。
 //   limited を知らせにするのは書くだけ（ほかの操作は null）
+// - F24（specs/024-izakaya-checkins の contracts/screens.md の 3、research.md R-10）: チェックイン（checkin_create）は画面を移らない操作。
+//   店が無い・座標が無い（not_found・invalid・no_location）は「この店には今はチェックインできません」、上限（limited）は「今日のチェックインは上限…」、
+//   通信・サーバーの失敗は「チェックインできませんでした。もう一度お試しください。」。成功の帯は created・already の2つ（どちらも notice）。
+//   ブラウザの中の失敗（位置情報・遠い）は app/lib/checkins/rules.ts の checkinFailureNotice・checkinFarNotice（ここを通さない）
 import type { ActionFailure } from "~/lib/action-failure";
 import type { FlashKey, FlashType } from "~/lib/flash";
 
@@ -29,7 +33,8 @@ export type ActionOperation =
   | "map_load" // 地図の読み込み
   | "login" // Google ログイン
   | "review_create" // クチコミを書く（F23。画面を移らない操作）
-  | "review_destroy"; // クチコミを消す（同）
+  | "review_destroy" // クチコミを消す（同）
+  | "checkin_create"; // チェックイン（F24。画面を移らない操作）
 
 /** 帯の行き先のリンク（F14）。to は言語を付ける前のサイトの中のパス、label は辞書の action_notice のキー */
 export type NoticeLink = { to: string; label: "view_plan" };
@@ -38,7 +43,14 @@ export type NoticeLink = { to: string; label: "view_plan" };
  * 帯の知らせ。login: 帯にログインの画面へのリンクを出す（/login?locale&return_to=今の画面。R-05）。
  * link: 帯に行き先へのリンクを出す（F14。追加の成功の「旅程表を見る」）
  */
-export type NoticeSpec = { type: FlashType; key: FlashKey; login?: true; link?: NoticeLink };
+export type NoticeSpec = {
+  type: FlashType;
+  key: FlashKey;
+  login?: true;
+  link?: NoticeLink;
+  /** 文の {名前} に埋める値（F24 の遠いときの距離 {distance}）。無ければ文をそのまま出す */
+  values?: Record<string, string>;
+};
 
 const NETWORK: NoticeSpec = { type: "danger", key: "action_network_failure" };
 const SERVER: NoticeSpec = { type: "danger", key: "action_server_failure" };
@@ -56,6 +68,7 @@ const IN_PAGE: ReadonlySet<ActionOperation> = new Set([
   "plan_favorites_add",
   "review_create",
   "review_destroy",
+  "checkin_create",
 ]);
 
 /** 相手が無い（not_found・invalid）ときの知らせ（F14。無い・他人の・形が合わないを区別しない） */
@@ -68,7 +81,11 @@ const NOT_FOUND_KEYS: Partial<Record<ActionOperation, FlashKey>> = {
   plan_favorites_add: "izakaya_plans_create_failure",
   review_create: "izakaya_reviews_create_failure",
   review_destroy: "izakaya_reviews_destroy_not_found",
+  checkin_create: "izakaya_checkins_unavailable_shop",
 };
+
+/** チェックインの通信・サーバーの失敗（F24。contracts/screens.md の 3） */
+const CHECKIN_FAILURE: NoticeSpec = { type: "danger", key: "izakaya_checkins_failure" };
 
 /** 操作 × 失敗の種類 → 帯の知らせ（research.md R-02 のテーブル） */
 export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure): NoticeSpec | null {
@@ -78,8 +95,14 @@ export function noticeKeyFor(operation: ActionOperation, failure: ActionFailure)
     // クチコミを書くの validation（名前の出し方の値が違う。本文の理由は noticeForActionResult が止める）は「投稿できませんでした。」
     return operation === "review_create" ? { type: "danger", key: "izakaya_reviews_create_failure" } : null;
   }
-  // 上限（F23）: クチコミを書くだけ
-  if (failure === "limited") return operation === "review_create" ? { type: "danger", key: "izakaya_reviews_limited" } : null;
+  // 上限（F23）: クチコミを書くとチェックイン（F24）だけ
+  if (failure === "limited") {
+    if (operation === "review_create") return { type: "danger", key: "izakaya_reviews_limited" };
+    return operation === "checkin_create" ? { type: "danger", key: "izakaya_checkins_limited" } : null;
+  }
+  // 店の座標が無い（F24）: チェックインだけ。店が無いときと同じ文
+  if (failure === "no_location") return operation === "checkin_create" ? { type: "danger", key: "izakaya_checkins_unavailable_shop" } : null;
+  if (operation === "checkin_create" && (failure === "network" || failure === "server")) return { ...CHECKIN_FAILURE };
   if (operation === "map_load") {
     return failure === "network" || failure === "server" ? { type: "danger", key: "map_load_failure" } : null;
   }
@@ -102,6 +125,7 @@ const ACTION_FAILURES: ReadonlySet<unknown> = new Set<ActionFailure>([
   "conflict",
   "invalid",
   "limited",
+  "no_location",
   "network",
   "server",
 ]);
@@ -138,6 +162,12 @@ export function noticeForActionSuccess(operation: ActionOperation, result: unkno
   // クチコミ（F23。data-model.md の 5）
   if (operation === "review_create") return { type: "notice", key: "izakaya_reviews_create_success" };
   if (operation === "review_destroy") return { type: "success", key: "izakaya_reviews_destroy_success" };
+  // チェックイン（F24）: 作った・済みのときだけ
+  if (operation === "checkin_create") {
+    const { status } = result as { status?: unknown };
+    if (status === "created") return { type: "notice", key: "izakaya_checkins_success" };
+    return status === "already" ? { type: "notice", key: "izakaya_checkins_already" } : null;
+  }
   // お気に入りから追加（改善点の洗い出しの 10）: 足した数が 1 以上のときだけ。旅程表の詳細の上で送るので、旅程表へのリンクは付けない
   if (operation === "plan_favorites_add") {
     const { added } = result as { added?: unknown };

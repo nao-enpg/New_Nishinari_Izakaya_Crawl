@@ -4,9 +4,10 @@
 // - 現在地の座標はここで持たない・書かない（距離〈m〉だけを受け取る）
 import { fillMessage } from "~/i18n/fill";
 import type { Locale } from "~/i18n";
-import type { NoticeSpec } from "~/lib/action-notice";
-import type { PositionFailure } from "~/lib/current-position";
+import { noticeForActionResult, noticeForActionSuccess, type NoticeSpec } from "~/lib/action-notice";
+import type { PositionFailure, PositionResult } from "~/lib/current-position";
 import { dayJst } from "~/lib/oji/day-jst";
+import { walkingDistance } from "~/lib/walking-distance";
 
 /** チェックインできる店までの距離（m。ちょうどこの値を含む。FR-005） */
 export const CHECKIN_RADIUS_METERS = 100;
@@ -62,10 +63,47 @@ export function checkinFailureNotice(reason: PositionFailure): NoticeSpec {
   return { type: "danger", key: "izakaya_checkins_unavailable" };
 }
 
+/** 遠いときの帯（赤。R-10）。{distance} に切り上げた距離の文を入れる */
+export function checkinFarNotice(meters: number, texts: CheckinDistanceTexts): NoticeSpec {
+  return { type: "danger", key: "izakaya_checkins_far", values: { distance: formatCheckinDistance(meters, texts) } };
+}
+
 const CREATE_ACTION_PATTERN = /^\/izakaya_checkins(?:\?|$)/;
 
 /** チェックインの送信（POST /izakaya_checkins）か。真なら詳細と root は読み直さない（回数は応答の値で替える。contracts/http.md の 5） */
 export function isCheckinSubmission(formMethod: string | undefined, formAction: string | undefined): boolean {
   if (formMethod === undefined || formAction === undefined) return false;
   return formMethod.toUpperCase() === "POST" && CREATE_ACTION_PATTERN.test(formAction);
+}
+
+/** 押したときの判定の結果（R-01）。送る（submit）か、送らずに帯を出す（notice） */
+export type CheckinDecision = { kind: "submit" } | { kind: "notice"; notice: NoticeSpec };
+
+/**
+ * 現在地の結果と店の座標から、送るか・帯を出すかを決める（R-01・R-10、S-02 の A）。
+ * 位置情報の失敗は理由ごとの帯、100m より遠いときは切り上げた距離の帯、100m 以内（ちょうど 100 を含む）なら送る。現在地は結果に入れない
+ */
+export function decideCheckin(result: PositionResult, location: { lat: number; lng: number }, texts: CheckinDistanceTexts): CheckinDecision {
+  if (!result.ok) return { kind: "notice", notice: checkinFailureNotice(result.reason) };
+  const meters = walkingDistance(result.position, location).meters;
+  if (!isWithinCheckinRadius(meters)) return { kind: "notice", notice: checkinFarNotice(meters, texts) };
+  return { kind: "submit" };
+}
+
+/** 口の応答で替える回数（今日済みにする）と出す帯。形の違う値は何もしない */
+export type CheckinResponseEffect = { visits: { count: number; lastDay: string; today: true } | null; notice: NoticeSpec | null };
+
+/** 口の応答（fetcher.data。clientAction の通信・サーバーの失敗の値を含む）から、回数と帯を決める（contracts/screens.md の 3） */
+export function checkinResponseEffect(result: unknown): CheckinResponseEffect {
+  if (result !== null && typeof result === "object") {
+    const value = result as { ok?: unknown; status?: unknown; visits?: { count?: unknown; lastDay?: unknown } | null };
+    if (value.ok === true) {
+      const visits = value.visits;
+      if ((value.status === "created" || value.status === "already") && typeof visits?.count === "number" && typeof visits.lastDay === "string") {
+        return { visits: { count: visits.count, lastDay: visits.lastDay, today: true }, notice: noticeForActionSuccess("checkin_create", result) };
+      }
+      return { visits: null, notice: null };
+    }
+  }
+  return { visits: null, notice: noticeForActionResult("checkin_create", result) };
 }

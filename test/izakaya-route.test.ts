@@ -250,6 +250,11 @@ describe("shouldRevalidate（F15 の FR-003）", () => {
     expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_plans" }))).toBe(false);
   });
 
+  it("チェックイン（POST /izakaya_checkins。F24）の後は、成功でも失敗でも呼び直さない（回数は応答で替える。contracts/http.md の 5）", () => {
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_checkins?locale=ja", actionResult: { ok: true } }))).toBe(false);
+    expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/izakaya_checkins", actionResult: { ok: false, error: "limited" } }))).toBe(false);
+  });
+
   it("お気に入りの登録・解除（A-010）の後は呼び直さない（状態は応答で決まる）", () => {
     expect(shouldRevalidate(base({ formMethod: "POST", formAction: "/favorites?izakaya_id=1&locale=ja" }))).toBe(false);
     expect(shouldRevalidate(base({ formMethod: "DELETE", formAction: "/favorites/12?locale=ja" }))).toBe(false);

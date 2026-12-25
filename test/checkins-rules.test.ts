@@ -8,6 +8,9 @@ import {
   CHECKIN_POSITION_OPTIONS,
   CHECKIN_RADIUS_METERS,
   checkinFailureNotice,
+  checkinFarNotice,
+  checkinResponseEffect,
+  decideCheckin,
   formatCheckinDistance,
   formatVisitDay,
   isCheckinSubmission,
@@ -114,6 +117,13 @@ describe("checkinFailureNotice（位置情報の失敗 → 帯の文のキー。
   });
 });
 
+describe("checkinFarNotice（遠いときの帯。R-10）", () => {
+  it("赤の帯で、{distance} に切り上げた距離の文を入れる", () => {
+    expect(checkinFarNotice(234, JA_TEXTS)).toStrictEqual({ type: "danger", key: "izakaya_checkins_far", values: { distance: "約240m" } });
+    expect(checkinFarNotice(100.1, EN_TEXTS)).toStrictEqual({ type: "danger", key: "izakaya_checkins_far", values: { distance: "about 110 m" } });
+  });
+});
+
 describe("isCheckinSubmission（shouldRevalidate が使う）", () => {
   it.each([
     ["POST", "/izakaya_checkins", true],
@@ -132,5 +142,64 @@ describe("isCheckinSubmission（shouldRevalidate が使う）", () => {
   it("方法か行き先が無ければ偽", () => {
     expect(isCheckinSubmission(undefined, "/izakaya_checkins")).toBe(false);
     expect(isCheckinSubmission("POST", undefined)).toBe(false);
+  });
+});
+
+// ボタンの押したときの流れ（T024。部品はこの2つの関数の結果のとおりに動く。押したときの画面の動きは E2E）
+describe("decideCheckin（現在地の結果 → 送るか、帯か。R-01・R-10、S-02 の A）", () => {
+  const SHOP = { lat: 34.6491, lng: 135.4993 };
+  const north = (meters: number) => ({ lat: SHOP.lat + meters / 111_320, lng: SHOP.lng });
+
+  it.each([
+    ["denied", "izakaya_checkins_denied"],
+    ["timeout", "izakaya_checkins_unavailable"],
+    ["unavailable", "izakaya_checkins_unavailable"],
+    ["unsupported", "izakaya_checkins_unsupported"],
+  ] as const)("位置情報の失敗 %s は送らずに帯（%s）", (reason, key) => {
+    expect(decideCheckin({ ok: false, reason }, SHOP, JA_TEXTS)).toStrictEqual({ kind: "notice", notice: { type: "danger", key } });
+  });
+
+  it("230m・1.2km 離れていると送らずに遠いときの帯（切り上げた距離）", () => {
+    const far = decideCheckin({ ok: true, position: north(230) }, SHOP, JA_TEXTS);
+    expect(far.kind).toBe("notice");
+    expect(far.kind === "notice" && far.notice.key).toBe("izakaya_checkins_far");
+    expect(far.kind === "notice" && far.notice.values?.distance).toMatch(/^約2[34]0m$/);
+    const km = decideCheckin({ ok: true, position: north(1200) }, SHOP, JA_TEXTS);
+    expect(km.kind === "notice" && km.notice.values?.distance).toBe("約1.2km");
+  });
+
+  it("100m 以内なら送る（帯は出さない。現在地は返さない）", () => {
+    expect(decideCheckin({ ok: true, position: north(50) }, SHOP, JA_TEXTS)).toStrictEqual({ kind: "submit" });
+    expect(decideCheckin({ ok: true, position: SHOP }, SHOP, JA_TEXTS)).toStrictEqual({ kind: "submit" });
+  });
+});
+
+describe("checkinResponseEffect（口の応答 → 回数と帯。contracts/screens.md の 3）", () => {
+  it("作った・済みは、回数（今日済み）と通知の帯", () => {
+    expect(checkinResponseEffect({ ok: true, status: "created", visits: { count: 2, lastDay: "2026-12-24" } })).toStrictEqual({
+      visits: { count: 2, lastDay: "2026-12-24", today: true },
+      notice: { type: "notice", key: "izakaya_checkins_success" },
+    });
+    expect(checkinResponseEffect({ ok: true, status: "already", visits: { count: 1, lastDay: "2026-12-24" } })).toStrictEqual({
+      visits: { count: 1, lastDay: "2026-12-24", today: true },
+      notice: { type: "notice", key: "izakaya_checkins_already" },
+    });
+  });
+
+  it.each([
+    ["limited", { type: "danger", key: "izakaya_checkins_limited" }],
+    ["no_location", { type: "danger", key: "izakaya_checkins_unavailable_shop" }],
+    ["not_found", { type: "danger", key: "izakaya_checkins_unavailable_shop" }],
+    ["unauthenticated", { type: "alert", key: "session_expired", login: true }],
+    ["network", { type: "danger", key: "izakaya_checkins_failure" }],
+    ["server", { type: "danger", key: "izakaya_checkins_failure" }],
+  ] as const)("断られた・失敗（%s）は回数を変えず、帯だけ", (error, notice) => {
+    expect(checkinResponseEffect({ ok: false, error })).toStrictEqual({ visits: null, notice });
+  });
+
+  it("形の違う値は何もしない（投げない）", () => {
+    for (const value of [undefined, null, 1, "x", { ok: true }, { ok: true, status: "created" }]) {
+      expect(checkinResponseEffect(value)).toStrictEqual({ visits: null, notice: null });
+    }
   });
 });

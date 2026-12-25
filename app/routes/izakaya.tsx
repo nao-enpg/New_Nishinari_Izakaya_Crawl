@@ -34,12 +34,16 @@
 //   動き出す前は押せない（disabledUntilHydrated。JavaScript が無いときの送信は一覧へ戻るため。「旅程表追加」と同じ扱い）。
 //   お気に入りの送信（formAction が /favorites で始まる）の後は loader を呼び直さない（状態は応答で決まる。一覧と同じ）。
 //   写真の部品を囲んでいた --card の地の枠（線と 12px の余白）を外し、部品の枠（角 16px の暗い面）をそのまま置く（枠の中の枠をやめる。UI 改善案の1）
+// - F24（specs/024-izakaya-checkins の contracts/screens.md の 1・2、contracts/http.md の 2・5、research.md R-06・R-07、S-03 の A）: タグの下・丸いボタンの列の上に
+//   チェックインのボタン（CheckinButton）。loader はログイン中だけ checkin（店の有効な座標と本人の回数）を返す。チェックインの送信の後は呼び直さない
+//   （回数は応答で替える。root も読み直さない）。ログイン中は口の経路を先に読む（ActionRoutePreload。通信が切れた後の最初の押しでもエラーページにしない）
 import { env } from "cloudflare:workers";
 
 import type { Route } from "./+types/izakaya";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { ActionRoutePreload } from "~/components/action-route-preload";
+import { CheckinButton } from "~/components/checkin-button";
 import { DetailActions } from "~/components/detail-actions";
 import { FavoriteButton } from "~/components/favorite-button";
 import { PlacePhoto } from "~/components/place-photo";
@@ -52,6 +56,7 @@ import { izakayaLinks } from "~/lib/izakaya-links";
 import { getIzakayaDetail } from "~/lib/izakaya-list.server";
 import { parseId } from "~/lib/izakaya-search";
 import { ownPlanOptionsStatement } from "~/lib/plans.server";
+import { isCheckinSubmission } from "~/lib/checkins/rules";
 import { isAddItemSubmission } from "~/lib/plans/rules";
 import { isReviewSubmission } from "~/lib/reviews/rules";
 
@@ -104,6 +109,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 export function shouldRevalidate({ formMethod, formAction, actionResult, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs): boolean {
   // お気に入りの登録・解除（A-010）の後も呼び直さない（「お気に入り」の状態は応答で決まる。一覧と同じ）
   if (formAction?.startsWith("/favorites")) return false;
+  // チェックイン（F24）の後も呼び直さない（回数と済みの形は応答で替える）
+  if (isCheckinSubmission(formMethod, formAction)) return false;
   if (isAddItemSubmission(formMethod, formAction)) return false;
   if (isReviewSubmission(formMethod, formAction)) {
     if (isFailedActionResult(actionResult)) return false;
@@ -114,7 +121,7 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, default
 
 export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
   const locale = useLocale();
-  const { shop, links, maps, isLoggedIn, plans, reviews, viewer } = loaderData;
+  const { shop, links, maps, isLoggedIn, plans, reviews, viewer, checkin } = loaderData;
   // 店名・タグ名・紹介文は、英語の画面でも日本語のまま。その要素に lang="ja"
   const lang = locale === "en" ? "ja" : undefined;
 
@@ -144,6 +151,11 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         )}
+      </div>
+      {/* チェックインのボタン（F24。タグの下・丸いボタンの列の上。S-03 の A）。ログインしていないときはログインの画面へのリンク */}
+      <div data-testid="checkin">
+        <CheckinButton izakayaId={shop.id} checkin={checkin} />
+        {checkin !== null && <ActionRoutePreload action={`/izakaya_checkins?locale=${locale}`} method="post" routeId="routes/izakaya-checkins" />}
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}
       <DetailActions izakayaId={shop.id} isLoggedIn={isLoggedIn} plans={plans} links={links} reviewCount={reviews.total} />

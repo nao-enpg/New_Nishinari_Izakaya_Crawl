@@ -125,6 +125,7 @@ describe("並び（F23。contracts/screens.md の 1）", () => {
     return {
       h1: html.indexOf("<h1"),
       tags: html.indexOf("合成タグA"),
+      checkin: html.indexOf('data-testid="checkin"'),
       group: html.indexOf('role="group"'),
       photo: html.indexOf('data-testid="place-photo"'),
       description: html.indexOf('data-testid="shop-description"'),
@@ -140,6 +141,28 @@ describe("並び（F23。contracts/screens.md の 1）", () => {
     expect(p.photo).toBeGreaterThan(p.group);
     expect(p.description).toBeGreaterThan(p.photo);
     expect(p.reviews).toBeGreaterThan(p.description);
+  });
+
+  it("チェックインのボタン（F24。S-03 の A）は、タグの下・丸いボタンの列の上。ログインしていなくても出る（ログインへのリンク）", () => {
+    const anonymous = positions(render("/izakayas/1?locale=ja", data()));
+    expect(anonymous.checkin).toBeGreaterThan(anonymous.tags);
+    expect(anonymous.group).toBeGreaterThan(anonymous.checkin);
+    const loggedIn = render("/izakayas/1?locale=ja", {
+      ...data(),
+      isLoggedIn: true,
+      checkin: { location: { lat: 34.6485, lng: 135.5012 }, visits: { count: 3, lastDay: "2026-12-24", today: false } },
+    });
+    const p = positions(loggedIn);
+    expect(p.checkin).toBeGreaterThan(p.tags);
+    expect(p.group).toBeGreaterThan(p.checkin);
+    expect(p.photo).toBeGreaterThan(p.group);
+    expect(loggedIn).toContain("来店 3回・最終来店 12月24日");
+  });
+
+  it("タグの無い店でも、チェックインのボタンは h1 の下・丸いボタンの列の上", () => {
+    const p = positions(render("/izakayas/1?locale=ja", data({ tags: [] })));
+    expect(p.checkin).toBeGreaterThan(p.h1);
+    expect(p.group).toBeGreaterThan(p.checkin);
   });
 
   it("紹介文が無い店でも、写真の部品のすぐ後がクチコミの節（空の要素を出さない）", () => {

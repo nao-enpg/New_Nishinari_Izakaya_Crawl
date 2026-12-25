@@ -57,6 +57,13 @@ describe("状態の移り変わり（actionNoticeReducer）", () => {
   it("show は渡された値を写す（login は true のときだけ持つ）", () => {
     const state = actionNoticeReducer(INITIAL_ACTION_NOTICE_STATE, { type: "show", notice: NETWORK, returnFocusTo: null });
     expect(state.notice).not.toHaveProperty("login");
+    expect(state.notice).not.toHaveProperty("values");
+  });
+
+  it("show は文に埋める値（values。F24 の遠いときの距離）を写す", () => {
+    const far: NoticeSpec = { type: "danger", key: "izakaya_checkins_far", values: { distance: "約240m" } };
+    const state = actionNoticeReducer(INITIAL_ACTION_NOTICE_STATE, { type: "show", notice: far, returnFocusTo: null });
+    expect(state.notice).toStrictEqual(far);
   });
 
   it("clear で消える（番号は残す。覚えた要素は捨てる）", () => {
@@ -200,6 +207,13 @@ describe("ActionNoticeBar（サーバーの描画。contracts/screens.md の 2�
     expect(element!.inner).not.toContain("<a ");
     expect(html).toContain("<button");
     expect(html).toContain(`aria-label="${messages.ja.action_notice.close}"`);
+  });
+
+  it("文に埋める値（values）があれば、{名前} を埋めて出す（F24 の遠いときの距離）", () => {
+    const html = render({ notice: { type: "danger", key: "izakaya_checkins_far", values: { distance: "約240m" } }, id: 1, returnFocusTo: null });
+    const element = roleElement(html);
+    expect(element!.inner).toContain("お店から約240m離れています（100m 以内でチェックインできます）");
+    expect(element!.inner).not.toContain("{distance}");
   });
 
   it("閉じるボタンは type=button で、44×44 px 以上（size-11）", () => {

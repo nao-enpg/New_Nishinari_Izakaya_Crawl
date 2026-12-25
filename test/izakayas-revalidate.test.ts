@@ -83,3 +83,20 @@ describe("root の shouldRevalidate（F23。クチコミの送信の後）", () 
     expect(rootShouldRevalidate(submission("DELETE", "/izakaya_reviews", { ok: true }))).toBe(true);
   });
 });
+
+// チェックインの送信（F24。specs/024-izakaya-checkins の contracts/http.md の 5、tasks.md T018）: root は読み直さない
+describe("root の shouldRevalidate（F24。チェックインの送信の後）", () => {
+  function submission(formMethod: string, formAction: string, actionResult: unknown): ShouldRevalidateFunctionArgs {
+    return { ...args("/izakayas/9?locale=ja", "/izakayas/9?locale=ja", true), formMethod, formAction, actionResult } as ShouldRevalidateFunctionArgs;
+  }
+
+  it("POST /izakaya_checkins の後は、作った・済み・断られたのどれでも読み直さない", () => {
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_checkins?locale=ja", { ok: true, status: "created" }))).toBe(false);
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_checkins?locale=en", { ok: true, status: "already" }))).toBe(false);
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_checkins", { ok: false, error: "no_location" }))).toBe(false);
+  });
+
+  it("ほかの送り先（形の違う経路）は今のまま", () => {
+    expect(rootShouldRevalidate(submission("POST", "/izakaya_checkins_x", { ok: true }))).toBe(true);
+  });
+});

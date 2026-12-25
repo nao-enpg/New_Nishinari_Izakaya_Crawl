@@ -19,7 +19,7 @@ function data(n: number): LoaderData {
     name: `架空酒場 合成${i + 1}`,
     placeId: `synthetic-place-${String(101 + i).padStart(4, "0")}`,
   }));
-  return { name: "合成のマイページ利用者", favorites, maps: null } as LoaderData;
+  return { name: "合成のマイページ利用者", favorites, visitCounts: {}, maps: null } as LoaderData;
 }
 
 /** マイページの部品を描く。部品が useFetcher と <Form> を使うので、データの経路（createMemoryRouter）の中で描く */
