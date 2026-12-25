@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { TAG_CATEGORY_SEED_SQL } from "../../../app/lib/tag-categories.ts";
 import { SYNTHETIC_DATASET } from "../../seed/synthetic.ts";
 import type { Dataset } from "../lib/dataset.ts";
 import { DATA_GUARDS, PLACES_GUARDS, SYNTHETIC_GUARDS, buildImportStatements, sqlInt, sqlString, toSqlFile, type SyntheticShop } from "../lib/import-sql.ts";
@@ -472,9 +473,22 @@ describe("合成データ（research.md S-07。pnpm db:seed）", () => {
 // ---- F12: 旧番号の行のタグ・紹介文と tags.csv（specs/012-place-sheet-tags の data-model.md の 4、research.md R-03） ----
 
 describe("F12 の前と同じ文（SC-004。T001 の基準 import-sql-baseline.json）", () => {
+  // 移行データを入れるときは、タグの行の後にタグの見出しを入れる1文が増える（差分台帳 C-054）。基準は F12 の前の出力なので、
+  // その1文を除いて比べ、増えた位置（タグ・店・…の行の後、店の確認のテーブルの文の前）は下のテストで確かめる
+  const withoutCategorySeed = (statements: string[]) => statements.filter((s) => s !== TAG_CATEGORY_SEED_SQL);
+
   it("旧番号の行の欄が全部「変えない」で tags.csv の名前が無ければ、作る文は F12 の前と文字どおり同じ（--places だけと --data --places）", () => {
     expect(buildImportStatements(BASELINE_INPUTS.places)).toEqual(baseline.places);
-    expect(buildImportStatements(BASELINE_INPUTS.dataPlaces)).toEqual(baseline.dataPlaces);
+    expect(withoutCategorySeed(buildImportStatements(BASELINE_INPUTS.dataPlaces))).toEqual(baseline.dataPlaces);
+  });
+
+  it("タグの見出しの文は、移行データがあるときだけ1回、移行データの行の後・店の確認のテーブルの文の前に入る（C-054）", () => {
+    expect(buildImportStatements(BASELINE_INPUTS.places)).not.toContain(TAG_CATEGORY_SEED_SQL);
+    const statements = buildImportStatements(BASELINE_INPUTS.dataPlaces);
+    expect(statements.filter((s) => s === TAG_CATEGORY_SEED_SQL)).toHaveLength(1);
+    const at = statements.indexOf(TAG_CATEGORY_SEED_SQL);
+    expect(statements.slice(0, at).some((s) => s.startsWith('INSERT INTO "favorites"') || s.startsWith('INSERT INTO "izakaya_tags"'))).toBe(true);
+    expect(statements.slice(at + 1).some((s) => s.startsWith('INSERT INTO "tags"'))).toBe(false);
   });
 
   it("keep をはっきり書いても、tagsToAdd が空でも同じ（F12 の列・一時のテーブル・文を1つも作らない）", () => {
@@ -483,7 +497,7 @@ describe("F12 の前と同じ文（SC-004。T001 の基準 import-sql-baseline.j
       const places = input.places!;
       places.sheet.shops = places.sheet.shops.map((s) => ({ ...s, tags: { kind: "keep" }, description: { kind: "keep" } }));
       places.sheet.tagsToAdd = [];
-      expect(buildImportStatements(input)).toEqual(baseline[key]);
+      expect(withoutCategorySeed(buildImportStatements(input))).toEqual(baseline[key]);
     }
   });
 });

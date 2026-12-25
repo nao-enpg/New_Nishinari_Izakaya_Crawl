@@ -207,11 +207,11 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ## Phase 8: 文書と文案
 
-- [ ] T030 [P] プライバシーポリシーの「チェックイン」の節の文案。読む: research.md の R-13。触る: `app/content/privacy-policy.tsx`（頭のコメントに A-011 の追記であることと、関門2で承認する文案であること）。`test/` の今の静的ページのテストが通る。
+- [ ] T030 [P] プライバシーポリシーの「チェックイン」の節の文案。読む: research.md の R-13。触る: `app/content/privacy-policy.tsx`（頭のコメントに A-012 の追記であることと、関門2で承認する文案であること）。`test/` の今の静的ページのテストが通る。
 - [ ] T031 [P] 運営の手順書 `docs/operations/checkin-removal.md`（新しい）。読む: research.md の R-14、data-model.md の 3.3。`docs/operations/review-removal.md` の形に倣う。番号・メールアドレスを例に書かない。
 - [ ] T032 [P] `docs/architecture.md` の 2・3・4・5・7・8・14 節（plan の「architecture.md と design.md の変える所」）。
 - [ ] T033 [P] `docs/design.md` の 5 節（ボタン・回数の文・カードの「来店 n回」）。
-- [ ] T034 `docs/deviations.md` の A-011 に、関門1の決定（S-01〜S-04）と実装で決まった細部を書き足し、版の行を足す。
+- [ ] T034 `docs/deviations.md` の A-012 に、関門1の決定（S-01〜S-04）と実装で決まった細部を書き足し、版の行を足す。
 - [ ] T035 `ROADMAP.md` の F24 の欄と `docs/STATUS.md` を、実装の後の形に直す。
 
 ---

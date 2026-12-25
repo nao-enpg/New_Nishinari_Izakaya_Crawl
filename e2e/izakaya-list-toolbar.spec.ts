@@ -4,6 +4,7 @@
 // - 地図・近い10件の動きの中身は map.spec.ts・nearby.spec.ts（ここではボタンの置き場所と見た目の状態だけ）
 import type { Page } from "@playwright/test";
 
+import { TAG_CATEGORY_KEYS, TAG_CATEGORY_SEED } from "../app/lib/tag-categories.ts";
 import { SYNTHETIC_SEED_DATASET } from "../scripts/seed/synthetic.ts";
 import { expect, open, test } from "./fixtures";
 import { E2E_LIST_SEED, LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
@@ -160,5 +161,41 @@ test.describe("US3 地図と近くの10件のボタン（FR-008）", () => {
     await map.click();
     await expect(map).toHaveAttribute("aria-expanded", "false");
     await expect(map).not.toHaveClass(/border-primary/);
+  });
+});
+
+test.describe("タグの見出し（差分台帳 C-054）", () => {
+  // 合成データのタグのうち、見出しの元（TAG_CATEGORY_SEED）に名前があるものは、その見出しに出る。無いものは「その他」
+  const LABELS = { area: "エリア", style: "呑み方", time: "呑む時間", food: "料理", mood: "店の特徴" } as const;
+  const categoryOf = (name: string): keyof typeof LABELS | null =>
+    TAG_CATEGORY_KEYS.find((key) => TAG_CATEGORY_SEED[key].includes(name.trim())) ?? null;
+  const expectedGroups = (): { label: string; names: string[] }[] => {
+    const tags = [...DATASET.tags].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const keys = [...TAG_CATEGORY_KEYS, null] as const;
+    return keys
+      .map((key) => ({ label: key ? LABELS[key] : "その他", names: tags.filter((t) => categoryOf(t.name) === key).map((t) => t.name) }))
+      .filter((g) => g.names.length > 0);
+  };
+
+  test("タグの欄を開くと、見出しごとにタグがまとまり、見出しの中のタグを押すと絞り込める（スマホの幅）", async ({ page }) => {
+    const groups = expectedGroups();
+    // 合成データでは、見出しのあるタグ（カラオケ・ホルモン）と「その他」が両方ある
+    expect(groups.length).toBeGreaterThan(1);
+    await openList(page);
+    await tagSearch(page).locator("summary").click();
+    await expect(tagSearch(page)).toHaveAttribute("open", "");
+    const rendered = tagSearch(page).getByRole("group");
+    await expect(rendered).toHaveCount(groups.length);
+    for (const [i, group] of groups.entries()) {
+      await expect(rendered.nth(i)).toHaveAccessibleName(group.label);
+      await expect(rendered.nth(i).getByRole("link")).toHaveText(group.names);
+    }
+    // 見出しは画面の幅に収まる（横にはみ出さない）
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflow).toBe(false);
+    // 見出しの中のタグも、今までどおり押せば絞り込める
+    const last = groups.at(-1)!;
+    await rendered.last().getByRole("link", { name: last.names[0]!, exact: true }).click();
+    await expect(removeLink(page, last.names[0]!)).toBeVisible();
   });
 });

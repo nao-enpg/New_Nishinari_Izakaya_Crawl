@@ -17,8 +17,8 @@
 
 ## Legacy Parity（現行との同等性）
 
-- [ ] CHK001 チェックインと来店回数を足すことと、詳細（S03）・カード（S02・S07）・プライバシーポリシー（S10）・ログインの紹介（A-004）の変更が、差分台帳 A-011 に収まり、Legacy Coverage で要件か ID に対応しているか？ [Consistency, Spec §Legacy Coverage]
-  - 根拠: spec の Legacy Coverage、docs/deviations.md の A-011、plan の Constitution Check の I。
+- [ ] CHK001 チェックインと来店回数を足すことと、詳細（S03）・カード（S02・S07）・プライバシーポリシー（S10）・ログインの紹介（A-004）の変更が、差分台帳 A-012 に収まり、Legacy Coverage で要件か ID に対応しているか？ [Consistency, Spec §Legacy Coverage]
+  - 根拠: spec の Legacy Coverage、docs/deviations.md の A-012、plan の Constitution Check の I。
 - [ ] CHK002 壁打ちで決めた11件と紹介の1枚が、spec の Clarifications と要件に、言い換えで中身を変えずに写されているか？ [Completeness, Spec §Clarifications]
   - 根拠: spec の Clarifications（Session 2026-12-24）、論点 Doc の「specify に写すメモ」。
 - [ ] CHK003 変えないもの（写真の部品・地図・近い10件・おぢ・旅程表・クチコミ・ほかの URL・応答のヘッダー）と、出さない所（旅程表・おぢのシートのカード）が、食い違わずに書かれているか？ [Consistency, Spec §FR-015・FR-024]

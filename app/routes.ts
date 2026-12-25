@@ -32,6 +32,8 @@ export default [
   route("plans/new", "routes/plan-new.tsx", { caseSensitive: true }),
   route("plans/:id", "routes/plan.tsx", { caseSensitive: true }),
   route("plans/:id/edit", "routes/plan-edit.tsx", { caseSensitive: true }),
+  // お気に入りから旅程表に足す口（改善点の洗い出しの 10。差分台帳 A-011。画面の経路で action を持つ。POST だけ）
+  route("plans/:id/favorites", "routes/plan-favorites.tsx", { caseSensitive: true }),
   route("login", "routes/login.tsx", { caseSensitive: true }),
   route("profile", "routes/profile.tsx", { caseSensitive: true }),
   route("profile/edit", "routes/profile-edit.tsx", { caseSensitive: true }),

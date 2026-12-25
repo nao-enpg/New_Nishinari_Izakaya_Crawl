@@ -15,6 +15,7 @@ const OPERATIONS: ActionOperation[] = [
   "plan_destroy",
   "plan_item_destroy",
   "plan_item_add",
+  "plan_favorites_add",
   "map_load",
   "login",
   "review_create",
@@ -103,6 +104,17 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
     network: NETWORK,
     server: SERVER,
   },
+  // お気に入りから追加（改善点の洗い出しの 10）。失敗は1件ずつの追加と同じ「追加に失敗しました。」
+  plan_favorites_add: {
+    validation: { type: "danger", key: "izakaya_plans_create_failure" },
+    unauthenticated: SESSION_EXPIRED,
+    not_found: { type: "danger", key: "izakaya_plans_create_failure" },
+    invalid: { type: "danger", key: "izakaya_plans_create_failure" },
+    conflict: null,
+    limited: null,
+    network: NETWORK,
+    server: SERVER,
+  },
   map_load: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: MAP, server: MAP },
   login: { validation: null, unauthenticated: null, not_found: null, invalid: null, conflict: null, limited: null, network: NETWORK, server: SERVER },
   // F23（specs/023-izakaya-reviews の data-model.md の 5 のテーブル。C1）: 書く・消すは画面を移らない操作（ログインが切れたら帯にログインのボタン）。
@@ -132,8 +144,8 @@ const EXPECTED: Record<ActionOperation, Record<ActionFailure, NoticeSpec | null>
 describe("noticeKeyFor（R-02 のテーブルのすべての組）", () => {
   const cases = OPERATIONS.flatMap((operation) => FAILURES.map((failure) => [operation, failure] as const));
 
-  it("組の数は 13 × 8", () => {
-    expect(cases).toHaveLength(104);
+  it("組の数は 14 × 8", () => {
+    expect(cases).toHaveLength(112);
   });
 
   it.each(cases)("%s × %s", (operation, failure) => {
@@ -146,7 +158,7 @@ describe("決まり（FR-004・S-03）", () => {
     expect(noticeKeyFor(operation, "invalid")).toEqual(noticeKeyFor(operation, "not_found"));
   });
 
-  it.each(OPERATIONS.filter((operation) => operation !== "plan_item_add" && operation !== "review_create"))("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
+  it.each(OPERATIONS.filter((operation) => operation !== "plan_item_add" && operation !== "plan_favorites_add" && operation !== "review_create"))("%s: validation は帯に出さない（欄の下に出す）", (operation) => {
     expect(noticeKeyFor(operation, "validation")).toBeNull();
   });
 
@@ -259,6 +271,12 @@ describe("noticeForActionSuccess", () => {
       key: "izakaya_plans_create_success",
       link: { to: "/plans/7", label: "view_plan" },
     });
+  });
+
+  it("お気に入りから追加: notice・plans_add_favorites_success（足した数が 1 以上のときだけ）", () => {
+    expect(noticeForActionSuccess("plan_favorites_add", { ok: true, planId: 7, added: 2 })).toEqual({ type: "notice", key: "plans_add_favorites_success" });
+    expect(noticeForActionSuccess("plan_favorites_add", { ok: true, planId: 7 })).toBeNull();
+    expect(noticeForActionSuccess("plan_favorites_add", { ok: true, planId: 7, added: 0 })).toBeNull();
   });
 
   it("店を外す: notice・izakaya_plans_destroy_success。旅程表の削除: success・plans_destroy_success", () => {

@@ -27,6 +27,9 @@
 //   404 の { ok: false, error: "not_found" }（投げない）。inline が無い削除と、更新は今までどおり（更新は inline を読まない）
 // - shouldRevalidate: 並べ替えの送信（PATCH /izakaya_plans/<番号>/reorder）の後は、詳細の loader を呼び直さない（R-06）。店を外す（DELETE /izakaya_plans/<番号>）の後や、
 //   409 の読み直し（revalidate()）は、既定のまま
+// - お気に入りから追加（改善点の洗い出しの 10。2026-12-24 Nao「対応」。差分台帳 A-011）: 持ち主には「居酒屋を追加」の下に副のボタン「お気に入りから追加」
+//   （PlanAddFavorites。押すと下から出るシートで、お気に入りの店を選んでまとめて足す）。loader は持ち主のときだけ、本人のお気に入り（載せている店。入れた日時の新しい順）の
+//   番号と店名を返す（place_id は返さない）。ほかの人には空の並び
 // - F9（specs/009-design-refresh の contracts/screens.md の 9、FR-015、tasks.md T032）: 構成・文言・操作は今のまま。見出し（h1）の書体と太さは base の層（font-bold は付けない）
 import { env } from "cloudflare:workers";
 import { Eye, EyeOff, GripVertical, Plus } from "lucide-react";
@@ -35,6 +38,7 @@ import { data, redirect, type ShouldRevalidateFunctionArgs, useRouteLoaderData }
 import type { Route } from "./+types/plan";
 import type { loader as rootLoader } from "~/root";
 import { LocaleLink } from "~/components/locale-link";
+import { ADD_BUTTON_CLASS, PlanAddFavorites } from "~/components/plan-add-favorites";
 import { PlanForm } from "~/components/plan-form";
 import { PlanItemList } from "~/components/plan-item-list";
 import { PlanName } from "~/components/plan-name";
@@ -48,6 +52,7 @@ import { readInline } from "~/lib/favorites-request.server";
 import { userContext } from "~/lib/auth/user-context";
 import { serializeFlash } from "~/lib/flash.server";
 import { parseId } from "~/lib/izakaya-search";
+import { listProfileFavorites } from "~/lib/favorites.server";
 import { deletePlan } from "~/lib/plan-deletion.server";
 import { getOwnPlan, getPlanDetail, updatePlan } from "~/lib/plans.server";
 import { readPlanForm } from "~/lib/plans-request.server";
@@ -70,10 +75,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const { plan } = detail;
+  // お気に入りから追加のシートの店（持ち主だけ。行を指すユーザーはログイン中のユーザー。place_id はブラウザに渡さない）
+  const favorites = mine && user !== null ? (await listProfileFavorites(env.DB, user.id)).map(({ id, name }) => ({ id, name })) : [];
   return {
     plan: { id: plan.id, name: plan.name, description: plan.description, isPublic: plan.isPublic, mine },
     // place_id は「ここへ行く」の経路の URL にだけ使う（載せている店だけ。載せていない店は getPlanDetail が null にする。写真の部品は作らない。C-050）
     items: detail.items.map(({ id, izakayaId, name, listed, placeId }) => ({ id, izakayaId, name, listed, placeId })),
+    favorites,
   };
 }
 
@@ -168,7 +176,7 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
   useRememberForBack("plan", loaderData);
   const t = useT();
   const locale = useLocale();
-  const { plan, items } = loaderData;
+  const { plan, items, favorites } = loaderData;
   // 共有の URL のオリジンは、要求の値ではなく root の loader の値を使う（R-10。staging と本番で違う）
   const origin = useRouteLoaderData<typeof rootLoader>("root")?.origin;
   // 共有のボタンは公開中の旅程表だけ（非公開は持ち主しか開けない）。持ち主にもほかの人にも出す
@@ -227,12 +235,16 @@ export default function Plan({ loaderData, actionData }: Route.ComponentProps) {
             </p>
             {share !== null && <PlanShareButton share={share} />}
           </div>
-          <Button asChild size="lg" className="h-11 w-full px-4 sm:w-auto">
-            <LocaleLink to="/izakayas">
-              <Plus aria-hidden="true" className="size-5" />
-              {t.plans.show.add_izakaya}
-            </LocaleLink>
-          </Button>
+          {/* 足すボタンの組。「居酒屋を追加」と「お気に入りから」（A-011）を横に並べる（スマホでは半分ずつ。1行の高さのままにして、最初の1画面に店のカードを2枚入れる。C-051 の SC-002） */}
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button asChild size="lg" className={ADD_BUTTON_CLASS}>
+              <LocaleLink to="/izakayas">
+                <Plus aria-hidden="true" className="size-5" />
+                {t.plans.show.add_izakaya}
+              </LocaleLink>
+            </Button>
+            <PlanAddFavorites planId={plan.id} favorites={favorites} itemShopIds={items.map((item) => item.izakayaId)} />
+          </div>
           {items.length > 0 && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <GripVertical aria-hidden="true" className="size-4 shrink-0" />

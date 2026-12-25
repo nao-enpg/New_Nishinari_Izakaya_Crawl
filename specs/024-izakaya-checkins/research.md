@@ -186,7 +186,7 @@ spec: [spec.md](spec.md)。R-xx は作り方（Nao の判断が要らないも�
 
 ### R-16 マイグレーションの番号と順番
 
-- `migrations/0007_izakaya_checkins.sql`（足すだけ。テーブルの作り直しは無い）。`0006` は同じフェーズ2のタグの見出し分けが使う（マイグレーションを足すのはその2つだけにし、順番を固定した）。フェーズ3を始める時点でタグの見出し分けが main に入っていなければ、その時の main の次の番号にして、この文書の番号を直す。
+- `migrations/0007_izakaya_checkins.sql`（足すだけ。テーブルの作り直しは無い）。`0006` はタグの見出し分け（`0006_tag_categories.sql`。PR #113 で 2026-12-25 に main 入り）。フェーズ3を始める時点で main にほかのマイグレーションが増えていたら、その次の番号にして、この文書の番号を直す。
 - 作り方は `prisma migrate diff --from-schema <直前の schema> --to-schema prisma/schema.prisma --script`（CLAUDE.md）。出力が空でないことを確かめる。`node scripts/check-migrations.ts` で参照の動作（NO ACTION）を確かめる。
 
 ### R-17 テストの方針（FR-026。憲法 VI）

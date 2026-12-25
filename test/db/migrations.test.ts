@@ -11,6 +11,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { toDbDateTime } from "../../app/lib/db-datetime";
+import { TAG_CATEGORY_SEED_SQL } from "../../app/lib/tag-categories";
 import { REDEFINE_GUARD_HEAD, REDEFINE_GUARD_TAIL_FK, REDEFINE_GUARD_TAIL_SEQ } from "../../scripts/lib/redefine-guard.ts";
 import { buildSeedStatements } from "../../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET } from "../../scripts/seed/synthetic.ts";
@@ -23,7 +24,12 @@ const TRIAL = "9999_試しの作り直し.sql";
 const DATA_TABLES = ["tags", "izakayas", "users", "plans", "izakaya_tags", "plan_items", "favorites"] as const;
 
 async function seed(): Promise<void> {
-  await db.batch(buildSeedStatements(NOW).map((s) => db.prepare(s)));
+  // タグの見出しを入れる文（C-054）は、tags.category の列（マイグレーション 0006）が要るので、途中の版に入れるときは除く
+  await db.batch(
+    buildSeedStatements(NOW)
+      .filter((s) => s !== TAG_CATEGORY_SEED_SQL)
+      .map((s) => db.prepare(s)),
+  );
 }
 
 async function counts(): Promise<Record<string, number>> {

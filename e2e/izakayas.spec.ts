@@ -11,6 +11,7 @@
 //   絞った一覧は、絞った店の組を同じ種で混ぜた並び。動き出した後に URL へ種が書き込まれるので、URL は種を除いて比べる
 import type { Browser, Page } from "@playwright/test";
 
+import { groupTagsByCategory, TAG_CATEGORY_KEYS, TAG_CATEGORY_SEED } from "../app/lib/tag-categories.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 import { expect, open, test, type Locale } from "./fixtures";
 import { LISTED_IDS_BY_NUMBER, LISTED_IDS_SEEDED, searchWithoutRandom, seededOrder, waitForSeedWritten } from "./helpers/list-seed";
@@ -227,9 +228,12 @@ test.describe("タグの絞り込み", () => {
   test("タグの番号が数でない（abc）と 0 件。存在しない番号も 0 件", async ({ page }) => {
     await openList(page, [["q[tags_id_all][]", "abc"]]);
     await expect(cards(page)).toHaveCount(0);
-    // 0 件でも、タグの欄にはすべてのタグが表示順に出る（FR-004。抜け道が条件を外すリンクだけにならない）
+    // 0 件でも、タグの欄にはすべてのタグが出る（FR-004。抜け道が条件を外すリンクだけにならない）。
+    // 並びは見出しごと（C-054。見出しの順、見出しの中は表示順）
     await openTags(page);
-    await expect(tagSearch(page).getByRole("link")).toHaveText(DATASET.tags.map((tag) => tag.name));
+    const categoryOf = (name: string) => TAG_CATEGORY_KEYS.find((key) => TAG_CATEGORY_SEED[key].includes(name.trim())) ?? null;
+    const grouped = groupTagsByCategory(DATASET.tags.map((tag) => ({ name: tag.name, category: categoryOf(tag.name) })));
+    await expect(tagSearch(page).getByRole("link")).toHaveText(grouped.flatMap((group) => group.tags.map((tag) => tag.name)));
     await openList(page, [["q[tags_id_all][]", "999999"]]);
     await expect(cards(page)).toHaveCount(0);
   });

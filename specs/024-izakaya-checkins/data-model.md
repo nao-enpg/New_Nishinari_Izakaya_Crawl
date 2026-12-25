@@ -61,7 +61,7 @@ CREATE INDEX "izakaya_checkins_user_id_visit_day_idx" ON "izakaya_checkins"("use
 CREATE UNIQUE INDEX "izakaya_checkins_user_id_izakaya_id_visit_day_key" ON "izakaya_checkins"("user_id", "izakaya_id", "visit_day");
 ```
 
-- 番号 `0007` は、同じフェーズ2のタグの見出し分けの `0006` の後（research.md R-16）。
+- 番号 `0007` は、タグの見出し分けの `0006_tag_categories.sql`（2026-12-25 に main 入り）の後（research.md R-16）。
 - 1つ前の版のコードでも動く（テーブルを足すだけ）。`scripts/deploy.sh` はコードより先にマイグレーションを当てる。
 - `node scripts/check-migrations.ts` で、スキーマとの食い違いが無いことと、参照が `ON DELETE NO ACTION` だけであることを確かめる。
 

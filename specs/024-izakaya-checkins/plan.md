@@ -2,7 +2,7 @@
 
 **Branch**: `feat/f24-izakaya-checkins` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/024-izakaya-checkins/spec.md`（Parent roadmap: ROADMAP.md → entry F24。論点 Doc「西成泥酔旅行 チェックイン機能の論点」の11件と紹介の1枚。差分台帳 A-011）
+**Input**: Feature specification from `specs/024-izakaya-checkins/spec.md`（Parent roadmap: ROADMAP.md → entry F24。論点 Doc「西成泥酔旅行 チェックイン機能の論点」の11件と紹介の1枚。差分台帳 A-012）
 
 ## Summary
 
@@ -25,7 +25,7 @@
 
 **Primary Dependencies**: React Router 8.5（loader・action・`clientAction`・`useFetcher`）、shadcn/ui の Button、lucide-react のアイコン、ブラウザの Geolocation API（今の `app/lib/current-position.ts`）。**依存は足さない**（R-15）
 
-**Storage**: D1。新しいテーブル `izakaya_checkins` を1つ足す（`migrations/0007_izakaya_checkins.sql`。足すだけで、テーブルの作り直しは無い。番号はタグの見出し分けの `0006` の後。[data-model.md](data-model.md)）。要求の中は今までどおり `env.DB` の文だけ（Prisma の client は使わない）
+**Storage**: D1。新しいテーブル `izakaya_checkins` を1つ足す（`migrations/0007_izakaya_checkins.sql`。足すだけで、テーブルの作り直しは無い。番号はタグの見出し分けの `0006`〈main 入り済み〉の後。[data-model.md](data-model.md)）。要求の中は今までどおり `env.DB` の文だけ（Prisma の client は使わない）
 
 **Testing**: Vitest 5.1（`@cloudflare/vitest-plugin` のローカルの D1 で、文と口の結合テスト。サーバーの描画の単体テスト）と Playwright（E2E のビルド。スマホの幅 390px とパソコンの幅。`context.grantPermissions(["geolocation"])` と `context.setGeolocation`）
 
@@ -52,7 +52,7 @@
 
 | 原則 | 照らした結果 |
 | --- | --- |
-| I. Legacy Parity | チェックインと来店回数は現行に無い → 差分台帳 A-011（新しい。11件は 2026-12-24〜25 Nao の決定）。詳細（S03）・カード（S02・S07）・プライバシーポリシー（S10）・ログインの紹介（A-004）の変更は A-011 にまとめる。細部（S-01〜S-04・文言）は関門1で決め、A-011 に書き足す。マージ済みの F4・F9・F23 の spec は直さない（flow-forward） |
+| I. Legacy Parity | チェックインと来店回数は現行に無い → 差分台帳 A-012（新しい。11件は 2026-12-24〜25 Nao の決定）。詳細（S03）・カード（S02・S07）・プライバシーポリシー（S10）・ログインの紹介（A-004）の変更は A-012 にまとめる。細部（S-01〜S-04・文言）は関門1で決め、A-012 に書き足す。マージ済みの F4・F9・F23 の spec は直さない（flow-forward） |
 | II. Data Integrity on D1 | `$transaction` を使わない（書くのは1つの `INSERT … SELECT` を含む1回の `batch()`）。連鎖削除を使わない（参照は `ON DELETE NO ACTION`）。マイグレーションは `prisma migrate diff` で作り、足すだけ（1つ前の版のコードでも動く） |
 | III. Security & Privacy | 記録の持ち主はセッションのユーザーだけ（要求の値から読まない）。CSRF は今の入口の確かめ。本文は許可した2つの名前だけを読む。未ログインで書けないことをテストする。利用者の緯度経度をサーバーに送らず、ログ・D1 に入れない（座標は要求に載らない）。店の番号を URL に入れない（Workers Logs）。ほかの人の回数を画面と応答に出さない（FR-018。R-09） |
 | IV. Google の規約 | Google の API を呼ばない。店の座標は今の「30 日を過ぎる前に取り直し、過ぎたら消す」の値をそのまま読む（有効な座標だけを使い、保存し直さない）。写真の部品・地図は変えない。部品の上に何も重ねない |
@@ -91,7 +91,7 @@ data-model.md・contracts/ を書いた後に照らし直した。
 - **日をまたいで開いたままの画面**: 「今日はチェックイン済み」の形は開いたときの値なので、朝5時を過ぎても読み直すまで押せない（S-01 の A のとき）。
 - **規約**: 追記しない（ほかの人に見せる投稿ではないため）。プライバシーポリシーだけに「チェックイン」の節を足す（文案は関門2）。
 - **計測**: チェックインを GA4 に送らない。
-- **マイグレーションの番号**: `0007`。同じフェーズ2のタグの見出し分けが `0006` を使う前提。順番が変わったら、フェーズ3の始めに番号を直す。
+- **マイグレーションの番号**: `0007`（タグの見出し分けの `0006` は 2026-12-25 に main 入り）。
 - **マージの時期**: マイグレーション `0007` は本番のデプロイで本番の D1 に当たる。P7 の1日目と2日目の間には main に入れない。
 
 ## Project Structure
@@ -139,7 +139,7 @@ app/content/privacy-policy.tsx             # 「チェックイン」の節（�
 scripts/seed/                              # 合成のチェックイン（本人の3回の店・1回の店、ほかの人のもの）と座標の無い店
 docs/operations/checkin-removal.md         # 新しい: 運営がチェックインを消す手順書（R-14）
 docs/architecture.md・docs/design.md        # 下の「変える所」
-docs/deviations.md                         # A-011 に関門1の決定と版の行
+docs/deviations.md                         # A-012 に関門1の決定と版の行
 test/checkins-rules.test.ts                # 新しい: ドメインロジック
 test/db/izakaya-checkins.test.ts           # 新しい: 文（作る・済み・朝5時の境・上限・座標・回数・本人だけ）
 test/izakaya-checkins-route.test.ts        # 新しい: 口（確かめる順・応答の欄・inline の無い要求の 400）
@@ -160,7 +160,7 @@ e2e/screenshots.spec.ts                    # @f24 の撮影（S-04）
 | --- | --- |
 | architecture.md の 2 節 | 新しいファイル（経路1つ・部品1つ・`app/lib/checkins/`・`checkins.server.ts`・`checkins-request.server.ts`・手順書） |
 | architecture.md の 3 節 | 詳細の loader の値に `checkin`（ログイン中だけ。店の有効な座標と本人の回数）。一覧とマイページの値に `visitCounts`。チェックインの送信の後は root も詳細も読み直さない（`isCheckinSubmission`） |
-| architecture.md の 4 節（URL の互換表） | `POST /izakaya_checkins`（新しい。現行に無い。A-011） |
+| architecture.md の 4 節（URL の互換表） | `POST /izakaya_checkins`（新しい。現行に無い。A-012） |
 | architecture.md の 5 節 | 詳細の並び（タグの下にチェックインのボタン）、カードの「来店 n回」、ログインの紹介の5枚 |
 | architecture.md の 7 節 | 未ログインの確かめの順に、チェックインの口（本文を読み、`inline=1` が無ければ 400、未ログインは 401）。現在地の決まり（C-015）にチェックインを足す（判定はブラウザ、送るのは本文の店の番号だけ） |
 | architecture.md の 8 節 | 要求のログの項目は足さない。チェックインの記録をログに出さない。店の番号を URL に入れない理由 |
