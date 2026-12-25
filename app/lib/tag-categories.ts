@@ -5,7 +5,8 @@
 //   2026-12-24 Nao「今あるタグで分類をマイグレーションで投入しておけ」。
 //   題材の「店の雰囲気」と「呑んだ後のお楽しみ」は、1つの見出し「店の特徴」（mood）にまとめた（2026-12-25 Nao「飲んだ後のおたのしみは、
 //   店の雰囲気　にまぜる」「店の雰囲気　は　店の特徴　に変える」）。「公衆トイレ」は見出しを付けない（「その他」）。
-// - 今あるタグの見出しは、マイグレーション（migrations/0006_tag_categories.sql）と取り込み（scripts/migrate/lib/import-sql.ts）で
+//   後から足したタグ「ロッカー」は「店の特徴」（2026-12-25 Nao。tags.csv で足すタグ。マイグレーション 0008）。
+// - 今あるタグの見出しは、マイグレーション（migrations/0006_tag_categories.sql。分け方を変えたときは 0008 のように新しいマイグレーション）と取り込み（scripts/migrate/lib/import-sql.ts）で
 //   同じ文（TAG_CATEGORY_SEED_SQL）を流して入れる。本番（P7）は、マイグレーションを当ててからタグを取り込むので、取り込みの側でも流す。
 //   見出しが空（NULL）の行だけを書くので、後から DB で見出しを変えた行は上書きしない。
 // - 新しく足したタグは「その他」に出る。見出しを付けるには、D1 で tags.category を書く（値は TAG_CATEGORY_KEYS のどれか）。
@@ -39,7 +40,7 @@ export const TAG_CATEGORY_SEED: Readonly<Record<TagCategoryKey, readonly string[
     "カレー",
     "お鍋",
   ],
-  mood: ["レトロ", "酒が濃い", "食堂", "バー", "喫茶店", "カラオケ", "ライブ演奏", "銭湯"],
+  mood: ["レトロ", "酒が濃い", "食堂", "バー", "喫茶店", "カラオケ", "ライブ演奏", "銭湯", "ロッカー"],
 };
 
 function sqlText(value: string): string {
