@@ -6,7 +6,8 @@
 //   持つ長さは作ってから MAX_AGE_MS（back-cache と同じ30分）、件数は LIMIT まで（古いものから捨てる）。読み直し・タブを閉じたら消える。
 //   規約の見方: Terms of Service 3.2.3(b) No Caching に当たると読まれる余地はごく小さい（グレー）。Doc「西成泥酔旅行 Places UI Kit の回数を減らす案と規約の原文」の E。
 // - 付いている（isConnected）要素は返さない。同じ画面に同じ店の部品が2つある（旅程表一覧で1店目が同じ旅程表が2つ）ときは、2つ目は新しく作る。
-// - 付け直しで Google が取り直して課金するかは、文書に書かれていない。staging で1分あたりの件数を見て確かめる。
+// - 付け直しで Google が取り直して課金するかは、文書に書かれていない。2026-12-26 に staging で、付け直しても件数が増えないことを確かめた
+//   （一覧の6件と詳細の1件の後、詳細 → 戻る を5回くり返しても、Cloud Monitoring の件数は7件のまま）。
 // - 鍵は組の名前（variant）と place_id。言語は鍵に入れない（部品の言語は、ページで1回読む Maps JavaScript API の language で決まる）。
 
 export const PLACE_ELEMENT_MAX_AGE_MS = 30 * 60 * 1000;
