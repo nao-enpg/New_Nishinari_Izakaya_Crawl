@@ -166,7 +166,7 @@ test.describe("US3 地図と近くの10件のボタン（FR-008）", () => {
 
 test.describe("タグの見出し（差分台帳 C-054）", () => {
   // 合成データのタグのうち、見出しの元（TAG_CATEGORY_SEED）に名前があるものは、その見出しに出る。無いものは「その他」
-  const LABELS = { area: "エリア", style: "呑み方", time: "呑む時間", food: "料理", mood: "店の雰囲気", after: "呑んだ後のお楽しみ" } as const;
+  const LABELS = { area: "エリア", style: "呑み方", time: "呑む時間", food: "料理", mood: "店の特徴" } as const;
   const categoryOf = (name: string): keyof typeof LABELS | null =>
     TAG_CATEGORY_KEYS.find((key) => TAG_CATEGORY_SEED[key].includes(name.trim())) ?? null;
   const expectedGroups = (): { label: string; names: string[] }[] => {

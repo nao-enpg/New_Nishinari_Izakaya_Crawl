@@ -289,7 +289,7 @@ describe("タグ", () => {
       { id: 1, name: "立ち飲み", category: null },
       { id: 2, name: "安い", category: null },
       { id: 3, name: "朝から", category: null },
-      { id: 4, name: "カラオケ", category: "after" },
+      { id: 4, name: "カラオケ", category: "mood" },
       { id: 5, name: "ホルモン", category: "food" },
     ]);
     // タグの名前を店ごとには持たせない

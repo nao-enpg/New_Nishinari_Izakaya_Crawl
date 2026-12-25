@@ -3,15 +3,15 @@
 // - 見出しは tags.category に持つ（NULL は「その他」）。見出しの名前は辞書（app/i18n の izakayas.index.tag_categories）。
 // - 分け方の元は、西成おぢの題材の軸（app/lib/oji/oji-topics.md。2026-12-17 に staging で読んだ 30 種）。
 //   2026-12-24 Nao「今あるタグで分類をマイグレーションで投入しておけ」。
-//   「喫茶店」は題材では「店の雰囲気」と「呑んだ後のお楽しみ」の両方にあるが、見出しは1つなので「店の雰囲気」にした。
-//   「公衆トイレ」は見出しを付けない（「その他」）。
+//   題材の「店の雰囲気」と「呑んだ後のお楽しみ」は、1つの見出し「店の特徴」（mood）にまとめた（2026-12-25 Nao「飲んだ後のおたのしみは、
+//   店の雰囲気　にまぜる」「店の雰囲気　は　店の特徴　に変える」）。「公衆トイレ」は見出しを付けない（「その他」）。
 // - 今あるタグの見出しは、マイグレーション（migrations/0006_tag_categories.sql）と取り込み（scripts/migrate/lib/import-sql.ts）で
 //   同じ文（TAG_CATEGORY_SEED_SQL）を流して入れる。本番（P7）は、マイグレーションを当ててからタグを取り込むので、取り込みの側でも流す。
 //   見出しが空（NULL）の行だけを書くので、後から DB で見出しを変えた行は上書きしない。
 // - 新しく足したタグは「その他」に出る。見出しを付けるには、D1 で tags.category を書く（値は TAG_CATEGORY_KEYS のどれか）。
 
 /** 見出しの並び（この順に出す）。「その他」は最後 */
-export const TAG_CATEGORY_KEYS = ["area", "style", "time", "food", "mood", "after"] as const;
+export const TAG_CATEGORY_KEYS = ["area", "style", "time", "food", "mood"] as const;
 export type TagCategoryKey = (typeof TAG_CATEGORY_KEYS)[number];
 /** 見出しが無い・知らない値のタグをまとめる見出し */
 export const OTHER_TAG_CATEGORY = "other";
@@ -39,8 +39,7 @@ export const TAG_CATEGORY_SEED: Readonly<Record<TagCategoryKey, readonly string[
     "カレー",
     "お鍋",
   ],
-  mood: ["レトロ", "酒が濃い", "食堂", "バー", "喫茶店"],
-  after: ["カラオケ", "ライブ演奏", "銭湯"],
+  mood: ["レトロ", "酒が濃い", "食堂", "バー", "喫茶店", "カラオケ", "ライブ演奏", "銭湯"],
 };
 
 function sqlText(value: string): string {

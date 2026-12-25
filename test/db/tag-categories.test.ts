@@ -37,7 +37,7 @@ describe("マイグレーション 0006（今あるタグに見出しを入れ�
       { id: 3, category: "time" },
       { id: 4, category: "food" },
       { id: 5, category: "mood" },
-      { id: 6, category: "after" },
+      { id: 6, category: "mood" },
       { id: 7, category: null },
       { id: 8, category: null },
     ]);
@@ -67,15 +67,15 @@ describe("取り込み（本番はマイグレーションの後にタグが入�
       { id: 1, category: null },
       { id: 2, category: null },
       { id: 3, category: null },
-      { id: 4, category: "after" },
+      { id: 4, category: "mood" },
       { id: 5, category: "food" },
     ]);
   });
 
   it("DB で変えた見出しは、取り込み直しても上書きしない", async () => {
     await importData(structuredClone(SYNTHETIC_DATASET));
-    await env.DB.prepare(`UPDATE "tags" SET "category" = 'mood' WHERE "id" = 4`).run();
+    await env.DB.prepare(`UPDATE "tags" SET "category" = 'food' WHERE "id" = 4`).run();
     await importData(structuredClone(SYNTHETIC_DATASET));
-    expect((await categories()).find((r) => r.id === 4)).toEqual({ id: 4, category: "mood" });
+    expect((await categories()).find((r) => r.id === 4)).toEqual({ id: 4, category: "food" });
   });
 });

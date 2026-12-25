@@ -470,7 +470,7 @@ F2 で作って確かめた（`specs/002-data-migration/`。比較と理由は r
 | テーブル | 中身 |
 | --- | --- |
 | `izakayas` | 店（店名・紹介文・表示順・非表示・`place_id`・`sheet_place_id`・place_id の確認の結果・座標と取得日時・問い合わせ日時） |
-| `tags`・`izakaya_tags` | タグと、店とタグの組。`tags.category` はタグの見出し（`area`・`style`・`time`・`food`・`mood`・`after`。NULL は「その他」。マイグレーション 0006、差分台帳 C-054） |
+| `tags`・`izakaya_tags` | タグと、店とタグの組。`tags.category` はタグの見出し（`area`・`style`・`time`・`food`・`mood`〈店の特徴〉。NULL は「その他」。マイグレーション 0006、差分台帳 C-054） |
 | `users` | ユーザー（名前・Google アカウントの ID）。メールアドレスは持たない（C-018） |
 | `sessions` | ログインのセッション（F3。`0002_sessions.sql`）。主キーは `id_hash`（セッション ID の SHA-256 の16進、64 文字。セッション ID そのものは持たない）、`user_id`（`users` への参照）、`created_at`、`expires_at`（最後に使ってから 30 日）。`user_id` と `expires_at` に索引。AUTOINCREMENT の番号は持たない |
 | `plans`・`plan_items` | 旅程表と、旅程表の店（並び順〈`position`。一意にしない〉。同じ店を2回入れてよい〈D-014。一意の制約は無い〉）。F5 が書く |

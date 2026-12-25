@@ -7,8 +7,8 @@ const tag = (id: number, category: string | null) => ({ id, name: `タグ${id}`,
 
 describe("groupTagsByCategory", () => {
   it("見出しの決まった順に並べ、「その他」は最後。タグの無い見出しは出さない", () => {
-    const groups = groupTagsByCategory([tag(1, "food"), tag(2, null), tag(3, "area"), tag(4, "food"), tag(5, "after")]);
-    expect(groups.map((g) => g.key)).toEqual(["area", "food", "after", "other"]);
+    const groups = groupTagsByCategory([tag(1, "food"), tag(2, null), tag(3, "area"), tag(4, "food"), tag(5, "mood")]);
+    expect(groups.map((g) => g.key)).toEqual(["area", "food", "mood", "other"]);
     expect(groups.find((g) => g.key === "food")!.tags.map((t) => t.id)).toEqual([1, 4]);
   });
 
