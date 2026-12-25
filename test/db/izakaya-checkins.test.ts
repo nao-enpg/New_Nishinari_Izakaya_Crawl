@@ -148,6 +148,19 @@ describe("書く（data-model.md の 3.2。createCheckin）", () => {
     expect(await checkinRows()).toHaveLength(1);
   });
 
+  it("同じ人・店・日を同時に2回送っても、行は1行だけで、片方が created・もう片方が already（二重に記録しない）", async () => {
+    const results = await Promise.all([checkin(), checkin({ now: new Date(NOW.getTime() + 1) })]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(["already", "created"]);
+    for (const result of results) expect(result).toMatchObject({ visits: { count: 1, lastDay: DAY } });
+    expect(await checkinRows()).toHaveLength(1);
+  });
+
+  it("同時に5回送っても1行だけ", async () => {
+    const results = await Promise.all(Array.from({ length: 5 }, (_, i) => checkin({ now: new Date(NOW.getTime() + i) })));
+    expect(results.filter((r) => r.outcome === "created")).toHaveLength(1);
+    expect(await checkinRows()).toHaveLength(1);
+  });
+
   it("朝5時の前と後は別の日で2行", async () => {
     expect(await checkin({ now: BEFORE_FIVE })).toStrictEqual({ outcome: "created", visits: { count: 1, lastDay: DAY } });
     expect(await checkin({ now: AFTER_FIVE })).toStrictEqual({ outcome: "created", visits: { count: 2, lastDay: "2026-12-17" } });

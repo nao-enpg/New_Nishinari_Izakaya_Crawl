@@ -62,7 +62,7 @@ describe("isWithinCheckinRadius（100m 以内。ちょうど 100 を含む）", 
   });
 });
 
-describe("formatCheckinDistance（10m 単位で切り上げ。R-10）", () => {
+describe("formatCheckinDistance（10m 単位で切り上げ。1km 以上は 0.1km 単位で切り上げ。R-10）", () => {
   it.each([
     [100.1, "約110m", "about 110 m"],
     [104.9, "約110m", "about 110 m"],
@@ -73,12 +73,23 @@ describe("formatCheckinDistance（10m 単位で切り上げ。R-10）", () => {
     [989.9, "約990m", "about 990 m"],
     [990.1, "約1.0km", "about 1.0 km"],
     [1000, "約1.0km", "about 1.0 km"],
-    [1234, "約1.2km", "about 1.2 km"],
+    [1000.1, "約1.1km", "about 1.1 km"],
+    [1049, "約1.1km", "about 1.1 km"],
+    [1100, "約1.1km", "about 1.1 km"],
+    [1234, "約1.3km", "about 1.3 km"],
     [1250, "約1.3km", "about 1.3 km"],
-    [12_345, "約12.3km", "about 12.3 km"],
+    [12_345, "約12.4km", "about 12.4 km"],
   ])("%d m は %s", (meters, ja, en) => {
     expect(formatCheckinDistance(meters, JA_TEXTS)).toBe(ja);
     expect(formatCheckinDistance(meters, EN_TEXTS)).toBe(en);
+  });
+
+  it("1km 以上でも、実際の距離より短い文にならない（四捨五入しない）", () => {
+    for (let m = 1000; m <= 3000; m += 7) {
+      const km = /^約(\d+\.\d)km$/.exec(formatCheckinDistance(m, JA_TEXTS));
+      expect(km).not.toBeNull();
+      expect(Number(km![1]) * 1000).toBeGreaterThanOrEqual(m);
+    }
   });
 
   it("100m より遠いどの値でも、100m 以下の文にならない", () => {

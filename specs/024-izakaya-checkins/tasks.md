@@ -67,7 +67,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 - [x] T002 [P] ドメインロジックの単体テスト `test/checkins-rules.test.ts`（新しい）。読む: research.md の R-02・R-05・R-10・R-17、data-model.md の 6、S-02。触る: `test/checkins-rules.test.ts`。
   - `visitDayJst`: 日本時間の 4:59 は前の日・5:00 はその日（UTC の 19:59・20:00）、日本時間の 0:30 は前の日、月末（1月1日 4:59 は 12月31日）・年末の境。
   - `isWithinCheckinRadius`: 99.9・100 は真、100.1 は偽。
-  - `formatCheckinDistance`: 10m 単位の切り上げ（100.1m・104.9m・109.9m は「約110m」、110m は「約110m」、234m は「約240m」）、切り上げて 1,000m 以上は km（990.1m は「約1.0km」、1,234m は「約1.2km」）。100m より大きいどの値でも「約100m」以下にならない。英語も。
+  - `formatCheckinDistance`: 10m 単位の切り上げ（100.1m・104.9m・109.9m は「約110m」、110m は「約110m」、234m は「約240m」）、切り上げて 1,000m 以上は km（990.1m は「約1.0km」、1,049m は「約1.1km」、1,234m は「約1.3km」。0.1km 単位で切り上げ）。100m より大きいどの値でも「約100m」以下にならない。英語も。
   - `formatVisitDay`: ja「12月24日」・en "Dec 24"、1月1日、年を出さない。
   - `checkinFailureNotice`: `denied`・`timeout`・`unavailable`・`unsupported` → S-02 の文のキー（A なら3つ。`timeout` と `unavailable` は同じキー）。
   - `isCheckinSubmission`: `POST` で `^/izakaya_checkins(\?|$)`（`?locale=` つき）は真、ほかの方法と経路は偽。
@@ -323,3 +323,4 @@ Phase 2 と Phase 3 で、チェックインが記録されて詳細に回数が
 - **T036（手元の検査）**: `check-migrations`（6 項目）・`typecheck`・`pnpm test`（workers 145 ファイル 4,193 件・scripts 28 ファイル 734 件）・`check:forbidden`・`CLOUDFLARE_ENV=production pnpm build && pnpm check:build` が通った。`0007` に `DROP` は無い。E2E と撮影は、この作業環境に Chromium が無い（取りに行く先も閉じている）ので、CI の1回で流す。
 - **T037（別の目のレビュー）**: 2026-12-25 Nao の決まり（PR を作ったら、実装と別のタスクでレビューする）で、メインのセッションが立てるレビューのタスクに任せる（このタスクの中で同じ役のサブエージェントを重ねない）。
 - **T038（仕様との突き合わせ）**: FR-001〜FR-026 を実装とテストに当てて見た。足す作業は無し。実装で決めた細部: 済みの形と確かめている間は `disabled` でなく `aria-disabled`（押した後もフォーカスを残す。動き出す前と座標の無い店は `disabled`）、押したときの判定と応答の扱いを純粋な関数（`decideCheckin`・`checkinResponseEffect`）にして T024 をその単体テストで確かめた（workerd に DOM が無いため。画面の動きは E2E）。US2 の場面「`.data` の応答にほかの人の回数の組が無い」は、loader の値の単体と結合（R-09。`JSON.stringify` に入らない）で確かめ、E2E は画面に出ないことだけを見る。
+- **別の目のレビューの直し（2026-12-25）**: (1) 詳細から別の店の詳細へ移ったとき、確かめている間・送っている間の状態と応答が移った先に残らないよう、`CheckinButton` に `key={shop.id}` を付けた（E2E「送っている間に、おぢのおすすめから別の店の詳細へ移ると…」）。(2) 同じ人・店・日を同時に2回・5回送っても1行だけのテストを足した（一意の組と `ON CONFLICT DO NOTHING` で守れている）。(3) 1km 以上の距離も 0.1km 単位で切り上げにした（1,049m は「約1.1km」）。(4) 台帳の A-004 を紹介5枚に合わせ、A-012 の実装の細部とプライバシーポリシーの文案に「関門2で確認」と添えた。(5) プライバシーポリシーの文案に、保存する期間（消すまで残る）と、日付が朝5時区切りであることを足した。撮影は幅 320px の1枚を足して8枚。

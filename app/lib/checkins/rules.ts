@@ -34,13 +34,14 @@ export function isWithinCheckinRadius(meters: number): boolean {
 export type CheckinDistanceTexts = { distance_m: string; distance_km: string };
 
 /**
- * 遠いときの帯の距離（R-10）。10m 単位で切り上げて「約110m」「約240m」、切り上げた値が 1,000m 以上なら小数第1位の km（四捨五入）「約1.2km」。
+ * 遠いときの帯の距離（R-10）。10m 単位で切り上げて「約110m」「約240m」、切り上げた値が 1,000m 以上なら 0.1km 単位で切り上げた km「約1.3km」（1,234m。レビューの指摘で四捨五入から変えた）。
  * 切り上げにするのは、四捨五入だと 100.1〜104.9m が「約100m離れています（100m 以内で…）」になり、文が食い違うため。徒歩の分は出さない
  */
 export function formatCheckinDistance(meters: number, texts: CheckinDistanceTexts): string {
   const ceiled = Math.ceil(meters / 10) * 10;
   if (ceiled < 1000) return fillMessage(texts.distance_m, { m: ceiled });
-  const km = (Math.round(meters / 100) / 10).toFixed(1);
+  // 1km 以上も切り上げ（0.1km 単位）。四捨五入だと 1,049m が「約1.0km」になり、実際より近く見えるため
+  const km = (Math.ceil(ceiled / 100) / 10).toFixed(1);
   return fillMessage(texts.distance_km, { km });
 }
 

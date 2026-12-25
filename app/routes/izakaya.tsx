@@ -154,7 +154,8 @@ export default function IzakayaDetail({ loaderData }: Route.ComponentProps) {
       </div>
       {/* チェックインのボタン（F24。タグの下・丸いボタンの列の上。S-03 の A）。ログインしていないときはログインの画面へのリンク */}
       <div data-testid="checkin">
-        <CheckinButton izakayaId={shop.id} checkin={checkin} />
+        {/* key: 別の店の詳細へ移ったら作り直す（確かめている間・送っている間の状態と応答を、移った先に持ち込まない。レビューの指摘） */}
+        <CheckinButton key={shop.id} izakayaId={shop.id} checkin={checkin} />
         {checkin !== null && <ActionRoutePreload action={`/izakaya_checkins?locale=${locale}`} method="post" routeId="routes/izakaya-checkins" />}
       </div>
       {/* 丸いボタンの列（F23 の US1。店名とタグの下、写真の部品の上） */}

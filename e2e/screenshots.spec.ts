@@ -120,10 +120,11 @@
 // クチコミを1件ずつ持つ）で、読むだけ（シートを開いても送らない。「…」を開いても消さない）。画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f23
 // F24（居酒屋のチェックインと来店回数。specs/024-izakaya-checkins の research.md S-04 の A、contracts/screens.md の 8、tasks.md T040）の撮影は、
-// テストの名前に `@f24` を付けて分けてある。暗い配色だけ。合成データ（pnpm db:reset の後）と偽の Google だけ。現在地は合成の座標。7枚:
+// テストの名前に `@f24` を付けて分けてある。暗い配色だけ。合成データ（pnpm db:reset の後）と偽の Google だけ。現在地は合成の座標。8枚:
 // - スマホ（390×844、DPR 2）・日本語の5枚: 詳細（チェックインの前）、詳細（チェックインの後。来店 1回と帯）、遠いときの帯、一覧のカードの「来店 n回」、
 //   ログインの紹介の4枚目
 // - スマホ・英語の1枚: 詳細（チェックインの後）。パソコン（1280×800）・日本語の1枚: 詳細（来店 3回の店）
+// - 幅 320px・日本語の1枚: 詳細（チェックインの後。実装の後のレビューで足した。合わせて8枚）
 // チェックインする画面は新しい人（uniqueGoogleSub）、回数の画面は合成の旧ユーザー（LEGACY_GOOGLE_SUB。読むだけ）。画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f24
 import { mkdirSync } from "node:fs";
@@ -1204,6 +1205,20 @@ test.describe("sp f24 checkin", () => {
     }
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "checkin-intro-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+test.describe("narrow f24 checkin", () => {
+  // 320px の幅でボタン・回数の文・帯が崩れないか（実装の後のレビュー）
+  test.use({ viewport: { width: 320, height: 640 }, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  test("checkin-detail-after-320-ja.jpg @f24", async ({ page }, testInfo) => {
+    await openF24CheckinDetail(page, "ja", testInfo, 30);
+    await f24Button(page).click();
+    await expect(f24Button(page)).toHaveText(F24_TEXTS.ja.done);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-detail-after-320-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });
 

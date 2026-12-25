@@ -22,7 +22,7 @@ import {
   waitForHydration,
 } from "./helpers/login";
 import { loginAs } from "./helpers/error-notices";
-import { consultUntilRecommended } from "./helpers/oji";
+import { consultUntilRecommended, OJI_TEXTS, readOjiRecommendations } from "./helpers/oji";
 
 const TEXTS: Record<
   Locale,
@@ -95,11 +95,11 @@ function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: 
   return 2 * r * Math.asin(Math.sqrt(h)) * 1000;
 }
 
-/** 遠いときの距離の文字（10m 単位の切り上げ。1,000m 以上は 0.1km） */
+/** 遠いときの距離の文字（10m 単位の切り上げ。1,000m 以上は 0.1km 単位の切り上げ） */
 function farLabel(meters: number, locale: Locale): string {
   const ceiled = Math.ceil(meters / 10) * 10;
   if (ceiled < 1000) return locale === "ja" ? `約${ceiled}m` : `about ${ceiled} m`;
-  const km = (Math.round(meters / 100) / 10).toFixed(1);
+  const km = (Math.ceil(ceiled / 100) / 10).toFixed(1);
   return locale === "ja" ? `約${km}km` : `about ${km} km`;
 }
 
@@ -258,6 +258,44 @@ test.describe("押している間と、ほかのタブ（US1 の場面 3・4）"
     const sheet = await consultUntilRecommended(page, "ja");
     await expect(sheet.locator("[data-oji-distance]")).toHaveCount(0);
     await expect(page.getByTestId("izakaya-distance")).toHaveCount(0);
+  });
+
+  test("送っている間に、おぢのおすすめから別の店の詳細へ移ると、移った先に前の店の回数と済みの形が出ない（レビューの指摘）", async ({ page, context }, testInfo) => {
+    await loginAsNew(page, testInfo, "ja");
+    await allowAt(context, northOf(locationOf(TARGET), 30));
+    await openDetail(page, TARGET, "ja");
+    // チェックインの要求を止めておく（送っている間に移るため）
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/izakaya_checkins/, async (route) => {
+      if (route.request().method() === "POST") await held;
+      // 移ったときにブラウザが要求を取り消していたら、通す先が無い（それで良い）
+      await route.continue().catch(() => undefined);
+    });
+    // 要求の終わり（応答が届いた・取り消された）は、押す前から待ち受ける（移った時点で取り消されることがあるため）
+    const isCheckin = (r: Request) => r.method() === "POST" && new URL(r.url()).pathname.startsWith("/izakaya_checkins");
+    const settled = new Promise<void>((resolve) => {
+      page.on("requestfinished", (r) => isCheckin(r) && resolve());
+      page.on("requestfailed", (r) => isCheckin(r) && resolve());
+    });
+    await checkinButton(page).click();
+    await expect(checkinButton(page)).toHaveAttribute("aria-busy", "true");
+
+    // 詳細のまま、おぢのおすすめから別の店の詳細へ移る
+    const sheet = await consultUntilRecommended(page, "ja");
+    const other = (await readOjiRecommendations(sheet)).find((r) => r.name !== nameOf(TARGET))!;
+    await sheet.getByRole("link", { name: `${OJI_TEXTS.ja.showDetail} ${other.name}`, exact: true }).first().click();
+    await expect(main(page).getByRole("heading", { level: 1 })).toHaveText(other.name);
+
+    // 止めていた要求を通し、応答が届いた（または取り消された）後も、移った先は前の店の結果を受けない
+    release();
+    await settled;
+    await page.waitForTimeout(500); // 応答を扱う描画を待つ（前の店の結果が出るなら、この間に出る）
+    await expect(checkinButton(page)).not.toHaveText(TEXTS.ja.doneToday);
+    await expect(checkinButton(page)).not.toHaveAttribute("aria-busy", "true");
+    await expect(checkinArea(page)).not.toContainText("来店");
   });
 });
 
