@@ -388,7 +388,7 @@ for (const viewport of [
   test.describe(`F9 詳細の形: ${viewport.name}（${viewport.width}×${viewport.height}）`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("順は、店名（h1）とタグ → 2つのリンク（丸いボタンの列で横に並ぶ。経路検索 → 動画検索）→ 写真の部品 → 紹介文（F23）", async ({ page }) => {
+    test("順は、店名（h1）とタグ → 2つのリンク（丸いボタンの列で横に並ぶ。経路検索 → 動画検索）→ 写真の部品 → 紹介文（F23。パソコンの幅では紹介文が写真の部品の右。C-056）", async ({ page }) => {
       const id = WITH_DESCRIPTION_ID;
       await openDetail(page, id);
       await expect.poll(async () => (await placeElements(page)).length).toBe(1);
@@ -415,7 +415,13 @@ for (const viewport of [
       const directionsBox = (await links.directions.boundingBox())!;
       const youtubeBox = (await links.youtube.boundingBox())!;
       expect(directionsBox.y + directionsBox.height).toBeLessThanOrEqual(photoBox.y + 1);
-      expect(descriptionBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height - 1);
+      if (viewport.width >= 1024) {
+        // パソコンの幅（差分台帳 C-056。案C）: 紹介文は写真の部品の右の列で、上は写真の部品とそろう
+        expect(descriptionBox.x).toBeGreaterThanOrEqual(photoBox.x + photoBox.width - 1);
+        expect(Math.abs(descriptionBox.y - photoBox.y)).toBeLessThanOrEqual(1);
+      } else {
+        expect(descriptionBox.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height - 1);
+      }
 
       // 2つのリンクは1列に横に並ぶ（経路検索 → 動画検索 の順に、左から右へ）
       expect(Math.abs(youtubeBox.y - directionsBox.y)).toBeLessThanOrEqual(1);

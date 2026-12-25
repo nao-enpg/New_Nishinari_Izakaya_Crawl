@@ -176,14 +176,16 @@ for (const locale of ["ja", "en"] as const) {
       });
       await openDetail(page, TARGET, locale);
 
-      // 置き場所（S-03 の A）: タグの下・丸いボタンの列の上
+      // 置き場所（S-03 の A）: タグの下・丸いボタンの列の上。この試験の幅（Desktop Chrome の 1280px）では、パソコンの形（差分台帳 C-056。案C）で
+      // 店名とタグの右の帯に置き、ボタンの列はその下。スマホの幅の置き場所は e2e/detail-actions.spec.ts の「パソコンの幅の形」の 1023px と 390px の試験で見る
       const boxes = await Promise.all([
         main(page).getByRole("list").first().boundingBox(),
         checkinArea(page).boundingBox(),
         main(page).getByRole("group").boundingBox(),
       ]);
-      expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y);
-      expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y);
+      expect(boxes[1]!.x).toBeGreaterThanOrEqual(boxes[0]!.x + boxes[0]!.width);
+      expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height);
+      expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[0]!.y + boxes[0]!.height);
       // 0 回なので回数の文は無い
       await expect(checkinArea(page)).not.toContainText(locale === "ja" ? "来店" : "visit");
 

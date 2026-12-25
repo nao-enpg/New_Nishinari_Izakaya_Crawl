@@ -3,6 +3,8 @@
 // - 1つのボタンは、丸いアイコン（直径 52px。列の幅がそれより狭い拡大 200% では列の幅に縮む・--button-surface の地・lucide 24px・線 1.75・--primary の色〈地の上で 3:1。test/node/contrast.test.ts〉・読み上げない）と、
 //   下の名前（13px・中央）。押せる所はアイコンと名前を含む縦長の全体（列いっぱい × 高さ 76px 以上）。フォーカスの輪は base の層の輪で、角 16px で囲む。
 //   指したときはアイコンの地に文字の色を 6% 足す（副のボタンと同じ）。光は付けない。名前は 390px の幅で折り返さない長さ。拡大 200% でははみ出さずに折り返す
+// - パソコンの幅（1024px 以上。lg）では、格子をやめて左から1行に並べ、1つのボタンを文字つきの横長（高さ 44px・--button-surface の地・角 999px。
+//   左にアイコン 20px、右に名前 14px で折り返さない）にし、列の下に線を引く（差分台帳 C-056。2026-12-25 Nao が案C を選んだ）。スマホとタブレットは今のまま
 // - 順: 旅程表追加（ログイン中だけ）・経路検索・動画検索・クチコミ X
 //   - 旅程表追加: サーバーの描画と動き出す前は disabled の button（JavaScript が無いと押せない。S-01 の B）。動き出したら SheetTrigger asChild で包んだ button
 //     （Radix が aria-haspopup・aria-expanded を付け、閉じたらこのボタンへフォーカスを戻す。U1）。押すと下から出るシート（T022。contracts/screens.md の 3、R-02）
@@ -41,9 +43,16 @@ export type DetailActionsProps = {
 /** アイコンの線の太さ（docs/design.md の 5） */
 const ICON_STROKE_WIDTH = 1.75;
 
-/** 押せる所（縦長の全体）。フォーカスの輪は base の層の :focus-visible の輪で、角 16px で囲む */
-const ITEM_CLASS =
-  "group flex min-h-[76px] w-full min-w-0 flex-col items-center justify-start gap-1.5 rounded-2xl pt-1 pb-1.5 text-center text-foreground disabled:opacity-50";
+/**
+ * 押せる所（縦長の全体）。フォーカスの輪は base の層の :focus-visible の輪で、角 16px で囲む。
+ * パソコンの幅（1024px 以上。lg）では、文字つきの横長のボタン（高さ 44px・--button-surface の地・角 999px。左にアイコン 20px、右に名前 14px）にする
+ * （差分台帳 C-056。2026-12-25 Nao が案C を選んだ）。指したときは、ボタンの地に文字の色を 6% 足す
+ */
+const ITEM_CLASS = [
+  "group flex min-h-[76px] w-full min-w-0 flex-col items-center justify-start gap-1.5 rounded-2xl pt-1 pb-1.5 text-center text-foreground disabled:opacity-50",
+  "lg:min-h-11 lg:w-auto lg:flex-row lg:justify-center lg:gap-2 lg:rounded-full lg:bg-button-surface lg:py-0 lg:pr-4 lg:pl-3 lg:transition-colors",
+  "lg:hover:bg-[color-mix(in_oklch,var(--button-surface),var(--foreground)_6%)] lg:disabled:hover:bg-button-surface",
+].join(" ");
 
 /** 節の見出しの id（app/components/review-section.tsx の h2） */
 export const REVIEWS_HEADING_ID = "reviews";
@@ -51,10 +60,11 @@ export const REVIEWS_HEADING_ID = "reviews";
 function ActionFace({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
     <>
-      <span className="flex aspect-square w-[52px] max-w-full shrink-0 items-center justify-center rounded-full bg-button-surface text-primary transition-colors group-hover:bg-[color-mix(in_oklch,var(--button-surface),var(--foreground)_6%)] group-disabled:group-hover:bg-button-surface">
-        <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className="size-6" />
+      {/* パソコンの幅では丸をやめ、アイコンだけ（地はボタンの側。C-056） */}
+      <span className="flex aspect-square w-[52px] max-w-full shrink-0 items-center justify-center rounded-full bg-button-surface text-primary transition-colors group-hover:bg-[color-mix(in_oklch,var(--button-surface),var(--foreground)_6%)] group-disabled:group-hover:bg-button-surface lg:aspect-auto lg:w-auto lg:bg-transparent lg:group-hover:bg-transparent lg:group-disabled:group-hover:bg-transparent">
+        <Icon aria-hidden="true" strokeWidth={ICON_STROKE_WIDTH} className="size-6 lg:size-5" />
       </span>
-      <span className="max-w-full text-[13px] leading-tight [overflow-wrap:anywhere]">{children}</span>
+      <span className="max-w-full text-[13px] leading-tight [overflow-wrap:anywhere] lg:text-sm lg:whitespace-nowrap">{children}</span>
     </>
   );
 }
@@ -139,7 +149,12 @@ function AddToPlanAction({ izakayaId, plans }: { izakayaId: number; plans: PlanO
 export function DetailActions({ izakayaId, isLoggedIn, plans, links, reviewCount }: DetailActionsProps) {
   const t = useT();
   return (
-    <div role="group" aria-label={t.izakayas.show.actions} className={cn("grid gap-2", isLoggedIn ? "grid-cols-4" : "grid-cols-3")}>
+    // パソコンの幅では、横長のボタンを左から1行に並べ、下に線を引いて、下の2列（写真の部品 ｜ 紹介文とクチコミ）と分ける（C-056）
+    <div
+      role="group"
+      aria-label={t.izakayas.show.actions}
+      className={cn("grid gap-2", isLoggedIn ? "grid-cols-4" : "grid-cols-3", "lg:flex lg:flex-wrap lg:border-b lg:border-border lg:pb-6")}
+    >
       {isLoggedIn && <AddToPlanAction izakayaId={izakayaId} plans={plans} />}
       <ExternalAction href={links.directions} icon={Navigation} label={t.izakayas.show.action_directions} />
       <ExternalAction href={links.youtube} icon={SquarePlay} label={t.izakayas.show.action_youtube} />
