@@ -15,7 +15,7 @@
   │  HTTPS
   ▼
 Cloudflare（nishinari-izakaya.net）
-  ├─ WAF: 日本以外を止める（C-017。設定済み）
+  ├─ WAF: 日本以外を止める（C-017。設定済み。確認済みのロボットは通す）
   ├─ 静的ファイル（public/ とビルドの /assets/*）: Worker を通らずに返す
   └─ Worker（workers/app.ts → workers/handler.ts）
        ├─ lat・lng の付いた URL（GET・HEAD。中継する /__/auth/ を除く）→ 2つを外した URL へ 302（F4。入口の 0 番。要求のログの行を出さない。D1 にも React Router にも触れない）
