@@ -10,7 +10,7 @@
 - `wrangler.jsonc` の production の Firebase の設定（`FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`）と `MAPS_MAP_ID` は、2026-12-25 に足した（A-2）。
 - 本番の Worker の secret は4つ要る: `FIREBASE_API_KEY`・`MAPS_BROWSER_KEY`・`PLACES_SERVER_KEY`・`GEMINI_API_KEY`。
 - apex と `www` は、旧サイト（Koyeb）を向いた CNAME。旧サイトは 404 を返す。Page Rule は `www` から apex への 301 だけ。
-- ゾーンの設定は staging と同じものが本番にも効く: Rocket Loader と Speed Brain はオフ、WAF は日本以外を Block、Cache Rules は無い。
+- ゾーンの設定は staging と同じものが本番にも効く: Rocket Loader と Speed Brain はオフ、WAF は日本以外を Block（2026-12-26 から、確認済みのロボットは通す）、Cache Rules は無い、Always Use HTTPS はオン（2026-12-26）。
 - 座標は、取り込みの後に定期の処理（毎時 23 分）が **1回に 10 店ずつ** 取る（`LOCATION_REFRESH_LIMIT`）。リハーサルでは座標の無い店が 202 あったので、全部そろうまで約 21 時間かかる。座標の無い店は地図と「近い10件」に出ない。
 
 ## 進め方: 2日に分ける
@@ -220,7 +220,7 @@ T0・T1・T2 の時刻、C-1 で直したもの、C-3 の合否、C-4 をした�
 - `.migration/` の `legacy-export\`・`dataset.json` を消す。消す前に `pnpm migrate:places` の最初の写しが済んでいることを確かめる（scripts/migrate/README.md の「4. 片付け」）。B-5 の D1 の編集のトークンも消す。
 - CI の `legacy-sql` を消す（STATUS.md の 2026-12-08 の決定）。旧 DB の調査のワークフローは 2026-12-26 に Issue #2 の掃除で先に消した。
 - Places UI Kit と地図の件数、Gemini の使用量、Workers の CPU を数日見て、日次クォータと有料プランの時期を見直す。
-- WAF の確認済みのボットの例外（検索と X のカード）を見直す（plan.md 第4章）。
+- WAF の確認済みのボットの例外（検索と X のカード）は、2026-12-26 に足した（差分台帳 C-017）。
 - A-4-2-4 の Security Insights で「後で」とした見出しを見直す（一覧は Cloudflare の画面）。
 - A-4-1 のレート制限ルールの Security → Events を数日見て、ふだんの利用が止められていないかと、Free の上限に近づいていないか（Workers と D1 の使用量）を見る。必要なら Requests の値と、Workers Paid の時期を見直す。ログインユーザーごとの回数の制限（Workers の Rate Limiting の仕組み。書き込みの口に付ける）を足すかも、ここで決める。
 - 旧環境（Koyeb の DB、旧 Maps キー、旧 OAuth クライアント）の片付けは、旧 DB の保管期限の後（plan.md の P8）。
