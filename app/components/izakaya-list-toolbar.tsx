@@ -161,6 +161,7 @@ export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating,
           data-testid="nearby-button"
           disabled={!hydrated}
           aria-busy={locating ? "true" : undefined}
+          aria-pressed={nearby}
           onClick={onNearby}
           className={cn(chip, nearby && chipActive)}
         >

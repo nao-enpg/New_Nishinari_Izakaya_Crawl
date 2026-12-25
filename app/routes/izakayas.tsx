@@ -18,6 +18,8 @@
 //   （サーバーに送らない。URL・history.state・ブラウザの保存・ログに入れない）。navigate で同じ URL に履歴を1つ足し、history.state には { nearby: true } の印だけを入れる
 //   （defaultShouldRevalidate: false で、loader も .data の要求も出ない）。location.state の印と useRef の座標の両方があるときだけ、loader の shops から
 //   selectNearest で近い順に10件を選んで出す（読み直し・条件の変更・「戻る」では、印か座標が無いのでふつうの一覧）。取っている間はボタンを aria-busy にして、二重に取らない。
+//   出している間にもう一度押すと解除する（「戻る」と同じく押す前の一覧へ。ボタンは aria-pressed。2026-12-25 Nao）。今の履歴にもう印があるとき
+//   （詳細から「戻る」・読み直しの後）は、取れた後に履歴を足さずに置き換える（解除の「1つ前」が印の残った履歴にならないよう）。解除の途中の連打は無視する。
 //   失敗は useActionNotice の警告（画面の下の帯）（geolocation_unsupported・geolocation_failed）。ページは移らない
 //   改善1・2・8 の(1)（差分台帳 A-009・C-047。2026-12-24 Nao）: 取り方は requestCurrentPosition（app/lib/current-position.ts）にした。取れた現在地は
 //   タブのメモリの置き場にも入る（おぢのシートの距離に使う。保存・送信はしない）。近い10件のカードに近い順の番号と歩く距離を出し、地図には
@@ -153,7 +155,7 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   const positionRef = useRef<LatLng | null>(null);
   const [locating, setLocating] = useState(false);
   const nearbyMarked = (location.state as { nearby?: unknown } | null)?.nearby === true;
-  // 近い10件（出していないときは null）。押すたびに location.key が変わるので、現在地が替わったときも選び直す
+  // 近い10件（出していないときは null）。出すたびに location.key が変わるので、現在地が替わったときも選び直す
   const nearbyShops = useMemo(() => {
     const position = positionRef.current;
     return nearbyMarked && position !== null ? selectNearest(shops, position, NEARBY_COUNT) : null;
@@ -165,7 +167,13 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   // カードにする店。近い10件のときはその10件、ほかは表示順の先頭から出す件数まで（key は店の番号なので、足しても前のカードは作り直さない）
   const visibleShops = useMemo(() => nearbyShops ?? shops.slice(0, visibleCount), [nearbyShops, shops, visibleCount]);
   // 取れた後の移動の前に、画面を離れた・条件を変えたときは、移動しない。出す件数 shown だけの違い（取っている間の「次の10件を表示」）は、条件の変更とみなさない（F8。FR-010）
-  const latest = useRef({ mounted: false, path: conditionKey, search: seededSearch });
+  const latest = useRef({ mounted: false, path: conditionKey, search: seededSearch, marked: nearbyMarked });
+  // 解除の navigate を頼んだときの location.key（連打の2回目を無視する）
+  const leavingKey = useRef<string | null>(null);
+  // 移った後は忘れる（「進む」で同じ履歴に戻って押したときは、また解除できるように）
+  useEffect(() => {
+    leavingKey.current = null;
+  }, [location.key]);
   useEffect(() => {
     latest.current.mounted = true;
     return () => {
@@ -175,12 +183,32 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
   useEffect(() => {
     latest.current.path = conditionKey;
     latest.current.search = seededSearch;
-  }, [conditionKey, seededSearch]);
+    latest.current.marked = nearbyMarked;
+  }, [conditionKey, seededSearch, nearbyMarked]);
 
   function showNearby() {
     if (locating) return;
     // 帯を出す操作の始めに、前の知らせを消す（specs/007-error-notices の research.md R-01）
     clear();
+    // 出している間にもう一度押すと解除する（2026-12-25 Nao「近くの10件をオンにしたあと、再度タップで解除できない」）。
+    // 近い10件は押したときに同じ URL へ履歴を1つ足して出すので、「戻る」と同じく1つ前（押す前の一覧）に戻る
+    // （loader も .data の要求も出ない。ハートは最後の応答のまま。現在地は取り直さない）。
+    // 1つ前の履歴が無いとき（React Router の idx が 0）は、印を外した同じ URL で今の履歴を置き換える
+    if (nearbyShops !== null) {
+      // 解除が画面に出る前の2回目（連打）は無視する（2つ戻って一覧の前の画面へ移らないよう）
+      if (leavingKey.current === location.key) return;
+      leavingKey.current = location.key;
+      const index = (window.history.state as { idx?: unknown } | null)?.idx;
+      if (typeof index === "number" && index > 0) {
+        void navigate(-1);
+      } else {
+        void navigate(
+          { pathname: location.pathname, search: location.search, hash: location.hash },
+          { replace: true, preventScrollReset: true, state: null, defaultShouldRevalidate: false },
+        );
+      }
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       show({ type: "alert", key: "geolocation_unsupported" });
       return;
@@ -198,8 +226,13 @@ export default function Izakayas({ loaderData }: Route.ComponentProps) {
       }
       if (!latest.current.mounted || latest.current.path !== startPath) return;
       positionRef.current = result.position;
-      // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）
-      void navigate({ pathname, search: latest.current.search }, { state: { nearby: true }, defaultShouldRevalidate: false });
+      // 取っている間に shown だけが変わっていれば、今の URL（変わった後の shown）に移る（「戻る」でその件数に戻る）。
+      // 今の履歴にもう印があるとき（近い10件から詳細へ移って「戻る」・読み直しの後。座標はメモリから消えている）は、履歴を足さずに置き換える。
+      // 足すと、もう一度押したときの「1つ前」が印の残った古い履歴になり、1回では解除されないため
+      void navigate(
+        { pathname, search: latest.current.search },
+        { state: { nearby: true }, replace: latest.current.marked, defaultShouldRevalidate: false },
+      );
     });
   }
 
