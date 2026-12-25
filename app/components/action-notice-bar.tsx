@@ -43,7 +43,7 @@ export function actionNoticeLoginHref(locale: Locale, pathname: string, search: 
 }
 
 /** 本文の見出し（閉じた後のフォーカスの移り先）。フォーカスを受けられるように tabindex="-1" を付ける */
-function findMainHeading(): HTMLElement | null {
+export function findMainHeading(): HTMLElement | null {
   const heading = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("main h2");
   if (heading !== null && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
   return heading;

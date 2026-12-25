@@ -150,4 +150,13 @@ describe("欄の下に出すフラッシュ（FIELD_FLASH_KEYS）", () => {
     expect(html).toContain("追加に失敗しました。");
     expect(renderArea(null)).toBe("");
   });
+
+  // 閉じるボタン（2026-12-25 Nao。差分台帳 C-055）。押したとき・5 秒・移動で消えることは E2E（e2e/auth.spec.ts）
+  it("閉じるボタン（「閉じる」）は、画面が動き出す前は場所だけ取って見せない。role は文の要素にだけ付く", () => {
+    const html = renderArea({ type: "success", key: "oauth_login_success", id: "x" });
+    expect(html).toContain('aria-label="閉じる"');
+    expect(html).toMatch(/<button[^>]*class="[^"]*\binvisible\b[^"]*"[^>]*aria-label="閉じる"|<button[^>]*aria-label="閉じる"[^>]*class="[^"]*\binvisible\b/);
+    expect(html).toMatch(/<p role="status"[^>]*>.*Googleアカウントでログインしました.*<\/p>/);
+    expect(renderArea({ type: "success", key: "oauth_login_success", id: "x" }, "en")).toContain('aria-label="Close"');
+  });
 });

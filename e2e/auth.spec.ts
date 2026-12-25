@@ -804,3 +804,55 @@ test.describe("作らない旧 URL と、GET だけの経路（FR-027・FR-034�
     });
   }
 });
+
+// ヘッダーの下の知らせを消す（2026-12-25 Nao「時間でも消したい」「5秒で進めて」。差分台帳 C-055。app/components/flash-area.tsx）。
+// × で消す・5 秒で消す（指を置いている間は止める）・ほかの画面へ移ると消え、戻っても出ない。ログインの成功の知らせで確かめる
+test.describe("ヘッダーの下の知らせを消す", () => {
+  /** ログインして /contact に戻り、成功の知らせが出たところまで進める。知らせの枠と閉じるボタンを返す */
+  async function loginAndFlash(page: Page): Promise<{ flash: Locator; close: Locator }> {
+    const { login } = await openForLogin(page, "/contact", "ja", { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+    await login.click();
+    await expectLoggedIn(page, "ja");
+    await waitForHydration(page);
+    const flash = page.getByTestId("header-flash");
+    await expect(flash.getByRole("status")).toHaveText(new RegExp(TEXTS.ja.success));
+    return { flash, close: flash.getByRole("button", { name: "閉じる", exact: true }) };
+  }
+
+  test("× で消え、キーボードで押したときはフォーカスが本文の見出しへ移る", async ({ page }) => {
+    const { flash, close } = await loginAndFlash(page);
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(flash).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeFocused();
+  });
+
+  test("何もしなければ 5 秒ほどで消える", async ({ page }) => {
+    const { flash } = await loginAndFlash(page);
+    await expect(flash).toHaveCount(0, { timeout: 10_000 });
+  });
+
+  test("指を置いている間は消えず、離すと残りの時間で消える", async ({ page }) => {
+    const { flash } = await loginAndFlash(page);
+    await flash.getByRole("status").hover();
+    await page.waitForTimeout(6500);
+    await expect(flash).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(flash).toHaveCount(0, { timeout: 8000 });
+  });
+
+  test("ほかの画面へ移ると消え、戻っても出ない", async ({ page }) => {
+    const { flash } = await loginAndFlash(page);
+    // 指を置いて数えるのを止めておき、時間切れでなく移動で消えることを確かめる
+    await flash.getByRole("status").hover();
+    await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.siteName }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(flash).toHaveCount(0, { timeout: 2000 });
+    // 5 秒が切れる前に戻る（数えている残りの間に出直さないことを確かめる。待つと時間切れで消えて、確かめにならない）
+    await page.goBack();
+    await expect(page).toHaveURL((url) => url.pathname === "/contact");
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await flash.count()).toBe(0);
+  });
+});
