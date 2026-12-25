@@ -127,6 +127,9 @@
 // - 幅 320px・日本語の1枚: 詳細（チェックインの後。実装の後のレビューで足した。合わせて8枚）
 // チェックインする画面は新しい人（uniqueGoogleSub）、回数の画面は合成の旧ユーザー（LEGACY_GOOGLE_SUB。読むだけ）。画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f24
+// チェックインの、ログインしていないときのシート（2026-12-25 Nao。差分台帳 A-012）の撮影は、テストの名前に `@checkin-login` を付けて分けてある。
+// 暗い配色・日本語・ログインしていない人だけ。2枚: スマホ（390×844、DPR 2）とパソコン（1280×800）で、詳細の「チェックイン」を押してシートを開いたところ:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @checkin-login
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -1235,3 +1238,22 @@ test.describe("pc f24 checkin", () => {
     await page.screenshot({ path: join(OUT_DIR, "checkin-detail-pc-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });
+
+// ---- チェックインの、ログインしていないときのシート（@checkin-login）----
+
+for (const device of ["phone", "desktop"] as const) {
+  test.describe(`${device} checkin login sheet`, () => {
+    test.use({ viewport: DEVICES[device].viewport, deviceScaleFactor: DEVICES[device].deviceScaleFactor });
+
+    const file = `checkin-login-sheet-${device === "phone" ? "sp" : "pc"}-ja.jpg`;
+    test(`${file} @checkin-login`, async ({ page }) => {
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+      await open(page, `/izakayas/${F24_TARGET}`, { locale: "ja", colorScheme: "dark" });
+      await waitForHydration(page);
+      await page.getByTestId("checkin").getByRole("button", { name: F24_TEXTS.ja.button, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "ログインが必要です", exact: true })).toBeVisible();
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, file), type: "jpeg", quality: 70 });
+    });
+  });
+}

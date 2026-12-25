@@ -207,7 +207,9 @@ test.describe("詳細の中身（日本語）", () => {
   test("未ログインでは、お気に入りと旅程表への追加は無い（ボタン・フォーム・ハートが無い。F15 の S-02 の B）", async ({ page }) => {
     await openDetail(page, WITH_DESCRIPTION_ID);
     const main = page.getByRole("main");
-    await expect(main.getByRole("button")).toHaveCount(0);
+    // 本文の中のボタンは「チェックイン」だけ（未ログインで押すと「ログインが必要です」のシートを開く。2026-12-25 Nao。差分台帳 A-012）
+    await expect(main.getByRole("button")).toHaveCount(1);
+    await expect(main.getByTestId("checkin").getByRole("button", { name: "チェックイン", exact: true })).toBeVisible();
     await expect(main.locator("form")).toHaveCount(0);
     await expect(main.locator("[aria-pressed]")).toHaveCount(0);
     // 本文の中だけを見る（画面の下のナビの「旅程表」は、F9 の共通のナビで、追加の操作ではない）
