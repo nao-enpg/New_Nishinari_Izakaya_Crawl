@@ -144,6 +144,33 @@ export async function addPlanItem(
 }
 
 /**
+ * 旅程表の最後に、渡した店を渡した順で続けて足す（お気に入りから追加。改善点の洗い出しの 10。差分台帳 A-011）。
+ * 1文（INSERT … SELECT … RETURNING）で、addPlanItem と同じ条件（持ち主・載せている店）を文の中に持つ。1文なので、途中で失敗しても一部だけ入ることはない
+ * （$transaction・batch() は要らない）。位置は「今の最大 + 1（店が無ければ 0）」に、渡した並びの順番（json_each の key）を足したもの。
+ * 載せていない店・無い店は飛ばす（その分の位置は空く。間が空いてもよい。R-04）。同じ店でも、旅程表に既にあればもう1件として入る（addPlanItem と同じ）。
+ * 足した行の数を返す。他人の旅程表・無い旅程表・足せる店が無いときは 0（呼ぶ側が not_found として扱う）。izakayaIds は parseAddFavorites の結果
+ */
+export async function addPlanItems(
+  db: Pick<D1Database, "prepare">,
+  userId: number,
+  planId: number,
+  izakayaIds: readonly number[],
+  now: Date,
+): Promise<number> {
+  if (izakayaIds.length === 0) return 0;
+  const result = await db
+    .prepare(
+      `INSERT INTO plan_items (plan_id, izakaya_id, position, created_at, updated_at) ` +
+        `SELECT p.id, i.id, (SELECT COALESCE(MAX(position) + 1, 0) FROM plan_items WHERE plan_id = p.id) + j.key, ?4, ?4 ` +
+        `FROM json_each(?3) j JOIN izakayas i ON i.id = j.value JOIN plans p ON p.id = ?2 AND p.user_id = ?1 ` +
+        `WHERE i.hidden = 0 AND i.place_id IS NOT NULL ORDER BY j.key RETURNING id`,
+    )
+    .bind(userId, planId, JSON.stringify(izakayaIds), toDbDateTime(now))
+    .all<IdRow>();
+  return result.results.length;
+}
+
+/**
  * 居酒屋一覧のプルダウンの文（data-model.md の 3「居酒屋一覧のプルダウン」）。ログイン中のユーザーの旅程表の番号と名前を、作った日時の新しい順（同じなら番号の大きい順）に読む。
  * 一覧の batch() に足す（往復は1回のまま。app/lib/izakaya-list.server.ts）。持ち主は userId だけ
  */

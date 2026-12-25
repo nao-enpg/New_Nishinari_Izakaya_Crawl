@@ -59,7 +59,7 @@ import { flashMiddleware } from "~/lib/flash-middleware.server";
 import { buildMeta } from "~/lib/meta";
 import { isFailedActionResult } from "~/lib/action-failure";
 import { noticeKeyFor } from "~/lib/action-notice";
-import { isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
+import { isAddFavoritesSubmission, isAddItemSubmission, isReorderSubmission } from "~/lib/plans/rules";
 import { isReviewSubmission } from "~/lib/reviews/rules";
 import { backCache, isBackHit, isMutationMethod } from "~/lib/back-cache";
 // ホーム画面に追加の確認のイベント（beforeinstallprompt）を、画面が動き出す前から持っておく（ブラウザだけ。specs/021-pwa-install の research.md R-04）
@@ -99,6 +99,8 @@ export function shouldRevalidate({ formMethod, formAction, actionResult, nextUrl
   if (isReorderSubmission(formMethod, formAction)) return false;
   // 店の追加（F14。画面を移らない送信）の後は読み直さない
   if (isAddItemSubmission(formMethod, formAction)) return false;
+  // お気に入りから追加（改善点の洗い出しの 10）も、root の値は変わらない（旅程表の詳細は読み直す）
+  if (isAddFavoritesSubmission(formMethod, formAction)) return false;
   // クチコミを書く・消す（F23。画面を移らない送信）の後は読み直さない（詳細だけを読み直す。specs/023-izakaya-reviews の research.md R-04）
   if (isReviewSubmission(formMethod, formAction)) return false;
   // 送った結果が失敗の値（通信・サーバー・ログイン）なら読み直さない（電波が無いと読み直しも失敗するため。specs/007-error-notices の research.md R-03）

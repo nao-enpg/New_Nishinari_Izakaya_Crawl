@@ -194,6 +194,14 @@ export const ja = {
     },
     show: {
       add_izakaya: "居酒屋を追加",
+      // お気に入りから追加のボタンとシート（持ち主だけ。改善点の洗い出しの 10。差分台帳 A-011）。ボタンは「居酒屋を追加」と横に並べるので短い語（390px の幅で2つが1行に入る）。`{n}` は fillMessage で埋める
+      add_from_favorites: "お気に入りから",
+      favorites_sheet_title: "お気に入りから追加",
+      favorites_sheet_close: "閉じる",
+      favorites_empty: "お気に入りの店がありません。居酒屋の一覧や詳細でハートを押すと、ここから旅程表に足せます。",
+      favorites_empty_link: "居酒屋一覧へ",
+      favorites_submit: "{n}店を追加",
+      favorites_in_plan: "追加済み",
       // 公開の状態（持ち主だけに出す。UI 改善案の5。2026-12-24 Nao 採用）。状態の語と、それで何が起きるかの1行
       public_true: "公開中",
       public_true_note: "旅程表の一覧で、ほかの人も見られます",
@@ -282,6 +290,8 @@ export const ja = {
       plans_public_false: "この旅程表は非公開です",
       plans_reorder_danger: "並び順を保存できませんでした。元の順に戻しました。",
       izakaya_plans_create_success: "旅程表に追加しました。",
+      // お気に入りから旅程表に追加した（改善点の洗い出しの 10。差分台帳 A-011）
+      plans_add_favorites_success: "お気に入りの店を旅程表に追加しました。",
       izakaya_plans_create_failure: "追加に失敗しました。",
       // 店の追加で旅程表を選んでいない（一覧の旅程表を選ぶ欄の下に出す。ヘッダーの下には出さない。F7 の research.md S-02 の A・R-08。案）
       izakaya_plans_plan_required: "追加する旅程表を選んでください。",
