@@ -52,7 +52,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 **Purpose**: 始める前の検査が今のブランチのまま通ることを確かめる。
 
-- [ ] T001 `.specify/feature.json` が `{"feature_directory":"specs/024-izakaya-checkins"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が通ることを確かめる（通らなければ止めて報告する）。
+- [x] T001 `.specify/feature.json` が `{"feature_directory":"specs/024-izakaya-checkins"}` であることを確かめ（無ければ作る）、`pnpm install`・`pnpm exec prisma generate`・`node scripts/check-migrations.ts`・`pnpm typecheck`・`pnpm test`・`pnpm test:scripts` が通ることを確かめる（通らなければ止めて報告する）。
 
 ---
 
@@ -194,8 +194,8 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 **Independent Test**: `e2e/login-intro.spec.ts` を5枚に直して通す。
 
-- [ ] T027 [P] [US4] E2E の直し `e2e/login-intro.spec.ts`（先に直し、失敗することを確かめる）。読む: contracts/screens.md の 5、research.md の R-12。5枚・見出しの順（4枚目がチェックイン、5枚目がマイページ）・「n / 5」・前後のボタンの端・JavaScript が無いときの縦の5枚。紹介の文言の定数に4枚目を足す。
-- [ ] T028 [US4] 紹介の4枚目。読む: research.md の R-12、文言の案。触る: `app/components/login-intro.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`（`login_intro.checkin.*`）。T027 を通す。
+- [x] T027 [P] [US4] E2E の直し `e2e/login-intro.spec.ts`（先に直し、失敗することを確かめる）。読む: contracts/screens.md の 5、research.md の R-12。5枚・見出しの順（4枚目がチェックイン、5枚目がマイページ）・「n / 5」・前後のボタンの端・JavaScript が無いときの縦の5枚。紹介の文言の定数に4枚目を足す。
+- [x] T028 [US4] 紹介の4枚目。読む: research.md の R-12、文言の案。触る: `app/components/login-intro.tsx`・`app/i18n/ja.ts`・`app/i18n/en.ts`（`login_intro.checkin.*`）。T027 を通す。
 
 ---
 
@@ -207,12 +207,12 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 
 ## Phase 8: 文書と文案
 
-- [ ] T030 [P] プライバシーポリシーの「チェックイン」の節の文案。読む: research.md の R-13。触る: `app/content/privacy-policy.tsx`（頭のコメントに A-012 の追記であることと、関門2で承認する文案であること）。`test/` の今の静的ページのテストが通る。
-- [ ] T031 [P] 運営の手順書 `docs/operations/checkin-removal.md`（新しい）。読む: research.md の R-14、data-model.md の 3.3。`docs/operations/review-removal.md` の形に倣う。番号・メールアドレスを例に書かない。
-- [ ] T032 [P] `docs/architecture.md` の 2・3・4・5・7・8・14 節（plan の「architecture.md と design.md の変える所」）。
-- [ ] T033 [P] `docs/design.md` の 5 節（ボタン・回数の文・カードの「来店 n回」）。
-- [ ] T034 `docs/deviations.md` の A-012 に、関門1の決定（S-01〜S-04）と実装で決まった細部を書き足し、版の行を足す。
-- [ ] T035 `ROADMAP.md` の F24 の欄と `docs/STATUS.md` を、実装の後の形に直す。
+- [x] T030 [P] プライバシーポリシーの「チェックイン」の節の文案。読む: research.md の R-13。触る: `app/content/privacy-policy.tsx`（頭のコメントに A-012 の追記であることと、関門2で承認する文案であること）。`test/` の今の静的ページのテストが通る。
+- [x] T031 [P] 運営の手順書 `docs/operations/checkin-removal.md`（新しい）。読む: research.md の R-14、data-model.md の 3.3。`docs/operations/review-removal.md` の形に倣う。番号・メールアドレスを例に書かない。
+- [x] T032 [P] `docs/architecture.md` の 2・3・4・5・7・8・14 節（plan の「architecture.md と design.md の変える所」）。
+- [x] T033 [P] `docs/design.md` の 5 節（ボタン・回数の文・カードの「来店 n回」）。
+- [x] T034 `docs/deviations.md` の A-012 に、関門1の決定（S-01〜S-04）と実装で決まった細部を書き足し、版の行を足す。
+- [x] T035 `ROADMAP.md` の F24 の欄と `docs/STATUS.md` を、実装の後の形に直す。
 
 ---
 
@@ -313,3 +313,13 @@ Phase 2 と Phase 3 で、チェックインが記録されて詳細に回数が
 | FR-025 | T019・T028・T033 |
 | FR-026・SC-006 | 各 Phase のテスト・T029 |
 | SC-007 | T040・T042 |
+
+---
+
+## 実装の記録（2026-12-25）
+
+- **T029（今のテストの直し）**: 単体と結合は、loader の値に `checkin`・`visitCounts` が増えたことで欄の一覧・`batch()` の文の数・消すテーブルの並びを直した（`test/izakaya-route.test.ts`・`test/izakayas-route.test.ts`・`test/db/izakaya-detail.test.ts`・`test/db/izakaya-list.test.ts`・`test/db/profile-favorites.test.ts`・`test/db/profile-update.test.ts`・`test/db/seed.test.ts`・`test/izakaya-page.test.tsx`・`test/izakayas-page.test.tsx`・`test/profile-page.test.tsx`・`test/action-notice.test.ts`）。確かめる中身は変えていない（数と欄の名前が増えただけ）。E2E は `e2e/login-intro.spec.ts` を5枚に直した。ほかの E2E（詳細の並び・要素の数）は、手元に Chromium が無いので CI の1回で確かめる。
+- **T034（台帳）**: 版は v0.64 のまま、関門1の決定と実装の細部を A-012 に書き足した（同じ版のまま書き足す前例〈v0.52〉に倣う。#113・#114・#115 の後の版の番号を動かさないため）。
+- **T036（手元の検査）**: `check-migrations`（6 項目）・`typecheck`・`pnpm test`（workers 145 ファイル 4,193 件・scripts 28 ファイル 734 件）・`check:forbidden`・`CLOUDFLARE_ENV=production pnpm build && pnpm check:build` が通った。`0007` に `DROP` は無い。E2E と撮影は、この作業環境に Chromium が無い（取りに行く先も閉じている）ので、CI の1回で流す。
+- **T037（別の目のレビュー）**: 2026-12-25 Nao の決まり（PR を作ったら、実装と別のタスクでレビューする）で、メインのセッションが立てるレビューのタスクに任せる（このタスクの中で同じ役のサブエージェントを重ねない）。
+- **T038（仕様との突き合わせ）**: FR-001〜FR-026 を実装とテストに当てて見た。足す作業は無し。実装で決めた細部: 済みの形と確かめている間は `disabled` でなく `aria-disabled`（押した後もフォーカスを残す。動き出す前と座標の無い店は `disabled`）、押したときの判定と応答の扱いを純粋な関数（`decideCheckin`・`checkinResponseEffect`）にして T024 をその単体テストで確かめた（workerd に DOM が無いため。画面の動きは E2E）。US2 の場面「`.data` の応答にほかの人の回数の組が無い」は、loader の値の単体と結合（R-09。`JSON.stringify` に入らない）で確かめ、E2E は画面に出ないことだけを見る。

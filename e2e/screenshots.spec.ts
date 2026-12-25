@@ -9,7 +9,7 @@
 // F3（認証とマイページ。specs/003-auth-mypage/contracts/screens.md の「画面の撮影」、tasks.md T077・T078）の撮影は、テストの名前に `@f3` を付けて分けてある。
 // F3 の分だけを F3 のディレクトリに撮る:
 //   SCREENSHOTS_DIR=specs/003-auth-mypage/screenshots PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f3
-// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
+// F1 の撮影は、今までどおり `pnpm screenshots --grep-invert "@f3|@f4|@f5|@f6|@f7|@f8|@f9|@f10|@f11|@f13|@f14|@f17|@f18|@f20|@f21|@f22|@f23|@f24|@i74"`（保存先は既定の specs/001-foundation/screenshots/。F1 の画像は撮り直さない）。
 // F3 の画面のユーザーは、テスト用ログインの合成のユーザー（名前は合成の名前だけ。e2e/helpers/f3-screens.ts）
 //
 // F4（居酒屋。specs/004-izakaya/contracts/screens.md の「撮影」、tasks.md T057・T058）の撮影は、テストの名前に `@f4` を付けて分けてある。
@@ -119,6 +119,13 @@
 // 店は合成のクチコミのある REVIEW_SHOP_MIXED（e2e/helpers/reviews.ts）。ログイン中は合成の旧ユーザー（LEGACY_GOOGLE_SUB。旅程表と、その店の名前と匿名の
 // クチコミを1件ずつ持つ）で、読むだけ（シートを開いても送らない。「…」を開いても消さない）。画像はリポジトリに入れない（撮影の CI の artifact）:
 //   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f23
+// F24（居酒屋のチェックインと来店回数。specs/024-izakaya-checkins の research.md S-04 の A、contracts/screens.md の 8、tasks.md T040）の撮影は、
+// テストの名前に `@f24` を付けて分けてある。暗い配色だけ。合成データ（pnpm db:reset の後）と偽の Google だけ。現在地は合成の座標。7枚:
+// - スマホ（390×844、DPR 2）・日本語の5枚: 詳細（チェックインの前）、詳細（チェックインの後。来店 1回と帯）、遠いときの帯、一覧のカードの「来店 n回」、
+//   ログインの紹介の4枚目
+// - スマホ・英語の1枚: 詳細（チェックインの後）。パソコン（1280×800）・日本語の1枚: 詳細（来店 3回の店）
+// チェックインする画面は新しい人（uniqueGoogleSub）、回数の画面は合成の旧ユーザー（LEGACY_GOOGLE_SUB。読むだけ）。画像はリポジトリに入れない（撮影の CI の artifact）:
+//   PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium pnpm screenshots --grep @f24
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -140,6 +147,7 @@ import { acceptDeleteConfirmations } from "./helpers/delete-confirm";
 import { detailAddSheet, detailAddSubmit, openDetailAddSheet } from "./helpers/detail-add-sheet";
 import { openPlanCardMenu } from "./helpers/plan-card";
 import { REVIEW_SHOP_MIXED } from "./helpers/reviews";
+import { SYNTHETIC_CHECKIN_SHOPS, SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 
 const OUT_DIR = resolve(process.env.SCREENSHOTS_DIR ?? "specs/001-foundation/screenshots");
 
@@ -1100,5 +1108,111 @@ test.describe("sp f23 detail screens", () => {
     await sheet.getByRole("textbox", { name: "クチコミ", exact: true }).fill("合成の書きかけのクチコミです。\nどて焼きがうまい。");
     await settleF9(page);
     await page.screenshot({ path: join(OUT_DIR, "reviews-write-sheet-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+// ---- F24（@f24）----
+
+/** チェックインする店（合成の、本人がまだ来ていない座標の新しい店）と、合成の旧ユーザーが 3 回来た店 */
+const F24_TARGET = SYNTHETIC_CHECKIN_SHOPS.notVisited;
+const F24_THREE = SYNTHETIC_CHECKIN_SHOPS.threeVisits;
+const f24LocationOf = (id: number) => {
+  const location = SYNTHETIC_SEED_EXTRAS.find((e) => e.izakayaId === id)!.location!;
+  return { lat: location.lat, lng: location.lng };
+};
+const F24_TEXTS = {
+  ja: { button: "チェックイン", done: "今日はチェックイン済み", next: "次へ" },
+  en: { button: "Check in", done: "Checked in today", next: "Next" },
+} as const;
+
+/** 新しい人でログインし、店から north メートル北に立って、チェックインする店の詳細を開く */
+async function openF24CheckinDetail(page: Page, locale: Locale, testInfo: Parameters<typeof uniqueGoogleSub>[0], north: number): Promise<void> {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+  await setE2eLogin(page, { result: "success", googleSub: uniqueGoogleSub(testInfo), name: "合成のチェックインの人" });
+  await open(page, "/", { locale, colorScheme: "dark" });
+  await loginViaNav(page, locale);
+  const shop = f24LocationOf(F24_TARGET);
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ latitude: shop.lat + north / 111_320, longitude: shop.lng });
+  await open(page, `/izakayas/${F24_TARGET}`, { locale, colorScheme: "dark" });
+  await waitForHydration(page);
+}
+
+/** 合成の旧ユーザーでログインする（読むだけ） */
+async function loginF24Legacy(page: Page, locale: Locale): Promise<void> {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+  await setE2eLogin(page, { result: "success", googleSub: LEGACY_GOOGLE_SUB });
+  await open(page, "/", { locale, colorScheme: "dark" });
+  await loginViaNav(page, locale);
+}
+
+const f24Button = (page: Page) => page.getByTestId("checkin").getByRole("button");
+
+test.describe("sp f24 checkin", () => {
+  test.use({ viewport: DEVICES.phone.viewport, deviceScaleFactor: DEVICES.phone.deviceScaleFactor });
+
+  test("checkin-detail-before-sp-ja.jpg @f24", async ({ page }, testInfo) => {
+    await openF24CheckinDetail(page, "ja", testInfo, 30);
+    await expect(f24Button(page)).toHaveText(F24_TEXTS.ja.button);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-detail-before-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  for (const locale of ["ja", "en"] as const) {
+    test(`checkin-detail-after-sp-${locale}.jpg @f24`, async ({ page }, testInfo) => {
+      await openF24CheckinDetail(page, locale, testInfo, 30);
+      await f24Button(page).click();
+      await expect(f24Button(page)).toHaveText(F24_TEXTS[locale].done);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleF9(page);
+      await page.screenshot({ path: join(OUT_DIR, `checkin-detail-after-sp-${locale}.jpg`), type: "jpeg", quality: 70 });
+    });
+  }
+
+  test("checkin-far-sp-ja.jpg @f24", async ({ page }, testInfo) => {
+    await openF24CheckinDetail(page, "ja", testInfo, 230);
+    await f24Button(page).click();
+    await expect(page.getByTestId("action-notice").getByRole("alert")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-far-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+
+  test("checkin-card-sp-ja.jpg @f24", async ({ page }) => {
+    await loginF24Legacy(page, "ja");
+    await open(page, "/izakayas", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    const name = SYNTHETIC_SEED_DATASET.izakayas.find((i) => i.id === F24_THREE)!.name;
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
+    await expect(card.getByTestId("izakaya-visits")).toBeVisible();
+    await card.scrollIntoViewIfNeeded();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-card-sp-ja.jpg"), type: "jpeg", quality: 70, fullPage: false });
+  });
+
+  test("checkin-intro-sp-ja.jpg @f24", async ({ page }) => {
+    await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) => route.continue());
+    await open(page, "/login", { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    const next = page.getByRole("button", { name: F24_TEXTS.ja.next, exact: true });
+    for (let i = 0; i < 3; i += 1) await next.click();
+    await expect(page.locator('[role="group"][aria-roledescription]').nth(3)).toBeInViewport();
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-intro-sp-ja.jpg"), type: "jpeg", quality: 70 });
+  });
+});
+
+test.describe("pc f24 checkin", () => {
+  test.use({ viewport: DEVICES.desktop.viewport, deviceScaleFactor: DEVICES.desktop.deviceScaleFactor });
+
+  test("checkin-detail-pc-ja.jpg @f24", async ({ page }) => {
+    await loginF24Legacy(page, "ja");
+    await open(page, `/izakayas/${F24_THREE}`, { locale: "ja", colorScheme: "dark" });
+    await waitForHydration(page);
+    await expect(page.getByTestId("checkin")).toContainText("来店 3回");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settleF9(page);
+    await page.screenshot({ path: join(OUT_DIR, "checkin-detail-pc-ja.jpg"), type: "jpeg", quality: 70 });
   });
 });

@@ -73,6 +73,10 @@ export const en = {
       title: "Ask Nishinari Oji",
       body: "Answer a few of Oji's questions to get shops that fit your mood.",
     },
+    checkin: {
+      title: "Check in at the bar",
+      body: "Check in near an izakaya, and your visit count shows on its card.",
+    },
     mypage: {
       title: "See your favorites on My page",
       body: "See all the shops you added to your favorites on My page.",
