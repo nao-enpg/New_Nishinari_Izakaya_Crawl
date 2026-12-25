@@ -38,6 +38,8 @@ beforeEach(() => {
   fakeWindow = {};
   importLibrary.mockClear();
   vi.stubGlobal("window", fakeWindow);
+  // 人のブラウザ（案 A の見分けで、自動で動くブラウザにならない）
+  vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1", webdriver: false });
   vi.stubGlobal("document", {
     createElement: (tag: string): FakeScript => {
       expect(tag).toBe("script");
@@ -107,5 +109,17 @@ describe("loadGoogleLibraries（ブラウザの中）", () => {
     )) as Error;
     expect(error).toBeInstanceOf(Error);
     expect(error.message).not.toContain(OPTIONS.browserKey);
+  });
+});
+
+describe("loadGoogleLibraries（自動で動くブラウザ。Places UI Kit の回数を減らす案 A）", () => {
+  it.each([
+    ["navigator.webdriver が true", { userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36", webdriver: true }],
+    ["Googlebot の User-Agent", { userAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/143.0.0.0 Safari/537.36" }],
+  ])("%s なら、<script> を足さずに reject する", async (_name, nav) => {
+    vi.stubGlobal("navigator", nav);
+    const { loadGoogleLibraries } = await loadModule();
+    await expect(loadGoogleLibraries(OPTIONS, ["places"])).rejects.toThrow();
+    expect(appended).toHaveLength(0);
   });
 });

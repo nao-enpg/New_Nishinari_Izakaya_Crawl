@@ -11,7 +11,7 @@
 //   地図の場所を出さない今の扱いになる）。部品は作るごとに課金されるため（Places UI Kit の回数を減らす案 A。2026-12-26 Nao）。
 // E2E のビルドでは、このファイルが maps-loader.e2e.ts に替わる。同じ名前の関数を出すこと。
 import type { Locale } from "~/i18n";
-import { isAutomatedAgent } from "~/lib/google/automated-agent";
+import { isAutomatedAgent } from "./automated-agent";
 import type { GoogleLibraryName } from "~/lib/google/maps-types";
 
 /** 読み込みの設定（ブラウザ用キーと、表示中の言語） */
