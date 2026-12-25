@@ -34,7 +34,8 @@ export type IzakayaListData = {
     favoriteId: number | null;
   }[];
   /** すべてのタグ（表示順。1回だけ） */
-  tags: { id: number; name: string }[];
+  /** 全タグ（表示順）。category は見出し（NULL は「その他」。app/lib/tag-categories.ts、差分台帳 C-054） */
+  tags: { id: number; name: string; category: string | null }[];
   /** 今の条件（読み取った後の値） */
   query: IzakayaQuery;
   isLoggedIn: boolean;
@@ -52,7 +53,7 @@ type ShopRow = {
   location_fetched_at: string | null;
 };
 type TagLinkRow = { izakaya_id: number; tag_id: number };
-type TagRow = { id: number; name: string };
+type TagRow = { id: number; name: string; category: string | null };
 type FavoriteRow = { id: number; izakaya_id: number };
 
 /** 店の文と、その引数（条件に応じて足す） */
@@ -88,12 +89,12 @@ export async function listIzakayas(
   seed?: number,
 ): Promise<Pick<IzakayaListData, "shops" | "tags" | "query">> {
   const query: IzakayaQuery = { name: search.name, tagIds: search.tagIds };
-  const tagsStatement = db.prepare(`SELECT id, name FROM tags ORDER BY sort_order, id`);
+  const tagsStatement = db.prepare(`SELECT id, name, category FROM tags ORDER BY sort_order, id`);
   // 「0 件」の印: どの店にも当たらない条件。店・店のタグ・お気に入りは読まず、タグの欄のためにすべてのタグだけを読む
   if (search.none) {
     const [tagResult] = await db.batch([tagsStatement]);
     const tagRows = tagResult!.results as TagRow[];
-    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name })), query };
+    return { shops: [], tags: tagRows.map((tag) => ({ id: tag.id, name: tag.name, category: tag.category })), query };
   }
 
   const statements = [
@@ -134,7 +135,7 @@ export async function listIzakayas(
   }));
   return {
     shops,
-    tags: tags.map((tag) => ({ id: tag.id, name: tag.name })),
+    tags: tags.map((tag) => ({ id: tag.id, name: tag.name, category: tag.category })),
     query,
   };
 }

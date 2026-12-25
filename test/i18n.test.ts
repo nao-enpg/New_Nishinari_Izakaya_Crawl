@@ -97,8 +97,17 @@ const sources = import.meta.glob<string>(["/app/**/*.{ts,tsx}", "!/app/i18n/**",
  *   日英の数と空でないことは test/oji-sheet-thinking.test.tsx が確かめる（specs/011-oji-variety の research.md R-14）
  * - action_notice.view_plan: 帯の行き先のリンクの文字（F14）。知らせの link.label で引く（t.action_notice[notice.link.label]）。
  *   使われることは test/action-notice-bar.test.tsx が確かめる
+ * - izakayas.index.tag_categories: タグの欄の見出し（差分台帳 C-054）。見出しのキーで引く（t.izakayas.index.tag_categories[group.key]）。
+ *   日英で出ることは test/izakayas-page.test.tsx の「タグの見出し」が確かめる
  */
-const LOOKED_UP_BY_KEY = [/^flash\.types\./, /^flash\.messages\./, /^field_errors\./, /^oji\.sheet\.thinkingPhrases\./, /^action_notice\.view_plan$/];
+const LOOKED_UP_BY_KEY = [
+  /^flash\.types\./,
+  /^flash\.messages\./,
+  /^field_errors\./,
+  /^oji\.sheet\.thinkingPhrases\./,
+  /^action_notice\.view_plan$/,
+  /^izakayas\.index\.tag_categories\./,
+];
 
 describe("使われていない訳語が無い（FR-013）", () => {
   it("画面のコードが読み込めている", () => {

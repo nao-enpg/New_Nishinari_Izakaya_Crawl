@@ -15,6 +15,7 @@ import * as planEditRoute from "../app/routes/plan-edit";
 import * as planNewRoute from "../app/routes/plan-new";
 import * as planRoute from "../app/routes/plan";
 import * as plansRoute from "../app/routes/plans";
+import { listProfileFavorites } from "../app/lib/favorites.server";
 import { buildSeedStatements, syntheticReviewStatements } from "../scripts/seed/seed-sql.ts";
 import { SYNTHETIC_SEED_DATASET, SYNTHETIC_SEED_EXTRAS } from "../scripts/seed/synthetic.ts";
 
@@ -339,6 +340,7 @@ describe("/plans/:id の loader（R13）", () => {
   type DetailData = {
     plan: { id: number; name: string | null; description: string | null; isPublic: boolean; mine: boolean };
     items: { id: number; izakayaId: number; name: string; listed: boolean; placeId: string | null }[];
+    favorites: { id: number; name: string }[];
   };
   const detail = (id: string, user: SessionUser | null, locale = "ja") =>
     runLoader(planRoute, new Request(`${ORIGIN}/plans/${id}?locale=${locale}`), user, { id });
@@ -352,10 +354,10 @@ describe("/plans/:id の loader（R13）", () => {
     expectNotFound(await detail(String(id), USER_1));
   });
 
-  it("公開中は誰でも 200（未ログインを含む）。値は plan・items だけで（F17: Maps の設定は返さない）、mine は持ち主だけ真", async () => {
+  it("公開中は誰でも 200（未ログインを含む）。値は plan・items・favorites だけで（F17: Maps の設定は返さない）、mine は持ち主だけ真", async () => {
     setMapsEnv({});
     const anonymous = returned<DetailData>(await detail("1", null));
-    expect(Object.keys(anonymous).sort()).toEqual(["items", "plan"]);
+    expect(Object.keys(anonymous).sort()).toEqual(["favorites", "items", "plan"]);
     expect(anonymous.plan).toEqual({ id: 1, name: "合成の旅程表（公開）", description: "合成の説明です。", isPublic: true, mine: false });
     expect(anonymous.items.map((i) => i.izakayaId)).toEqual([1, 2, 1]);
 
@@ -371,6 +373,16 @@ describe("/plans/:id の loader（R13）", () => {
     expect(json).not.toContain("user_id");
     expect(json).not.toContain(USER_1.name);
     expect(json).not.toContain("synthetic-user");
+  });
+
+  it("お気に入りから追加のシートの店（改善点の洗い出しの 10。A-011）: 持ち主には本人のお気に入り（載せている店。新しい順）の番号と店名だけ。ほかの人・未ログインには空", async () => {
+    const own = returned<DetailData>(await detail("1", USER_1));
+    const expected = (await listProfileFavorites(env.DB, USER_1.id)).map(({ id, name }) => ({ id, name }));
+    expect(expected.length).toBeGreaterThan(1);
+    expect(own.favorites).toEqual(expected);
+    for (const favorite of own.favorites) expect(Object.keys(favorite).sort()).toEqual(["id", "name"]);
+    expect(returned<DetailData>(await detail("1", USER_2)).favorites).toEqual([]);
+    expect(returned<DetailData>(await detail("1", null)).favorites).toEqual([]);
   });
 
   it("非公開は持ち主だけ 200。mine は真、isPublic は偽", async () => {
@@ -422,7 +434,7 @@ describe("/plans/:id の loader（R13）", () => {
   it("Maps のキーがあっても、Maps の設定（ブラウザ用キー）は返さない（F17。旅程表の詳細では Maps を読み込まない）", async () => {
     setMapsEnv({ MAPS_BROWSER_KEY: "synthetic-browser-key", MAPS_MAP_ID: "synthetic-map-id" });
     const result = returned<Record<string, unknown>>(await detail("1", null));
-    expect(Object.keys(result).sort()).toEqual(["items", "plan"]);
+    expect(Object.keys(result).sort()).toEqual(["favorites", "items", "plan"]);
     expect(JSON.stringify(result)).not.toContain("synthetic-browser-key");
     setMapsEnv({});
   });

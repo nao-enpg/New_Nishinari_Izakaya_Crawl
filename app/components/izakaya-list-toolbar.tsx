@@ -17,13 +17,16 @@ import { Input } from "~/components/ui/input";
 import { useLocale, useT } from "~/i18n";
 import { fillMessage } from "~/i18n/fill";
 import { izakayasHref, toggleTag, type IzakayaQuery } from "~/lib/izakaya-search";
+import { groupTagsByCategory, OTHER_TAG_CATEGORY } from "~/lib/tag-categories";
 import { cn } from "~/lib/utils";
+
+type ToolbarTag = { id: number; name: string; category: string | null };
 
 export type IzakayaListToolbarProps = {
   /** 今の条件（loader の query） */
   query: IzakayaQuery;
-  /** 全タグ（表示順） */
-  tags: { id: number; name: string }[];
+  /** 全タグ（表示順）。category は見出し（NULL は「その他」。C-054） */
+  tags: ToolbarTag[];
   /** loader の並びの種（F13） */
   seed: number;
   /** 条件に合う店の数 */
@@ -62,6 +65,31 @@ export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating,
     })),
   ];
   const selectedCount = query.tagIds.length;
+
+  // タグを見出しごとにまとめる（C-054）。どのタグにも見出しが無いとき（見出しが「その他」だけ）は、見出しを出さずに1つの並び
+  const groups = groupTagsByCategory(tags);
+  const grouped = groups.some((group) => group.key !== OTHER_TAG_CATEGORY);
+  const renderTag = (tag: ToolbarTag) => {
+    const selected = query.tagIds.includes(tag.id);
+    const next = toggleTag(query.tagIds, tag.id, orderedTagIds);
+    return (
+      <li key={tag.id}>
+        <Link
+          to={izakayasHref({ name: query.name, tagIds: next }, locale, seed)}
+          aria-current={selected ? "true" : undefined}
+          lang={tagNameLang}
+          className={cn(
+            "inline-flex min-h-9 items-center gap-1 rounded-full border bg-secondary px-3 py-1 text-sm underline-offset-4 hover:underline",
+            selected ? "border-primary text-primary-strong shadow-(--glow-soft)" : "border-border text-secondary-foreground",
+          )}
+        >
+          {/* 色だけでなく、印のアイコンで選んでいることを示す（枠の色と弱い光は添えるだけ） */}
+          {selected && <Check aria-hidden="true" className="size-4" />}
+          {tag.name}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -108,29 +136,23 @@ export function IzakayaListToolbar({ query, tags, seed, total, nearby, locating,
             )}
             <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
           </summary>
-          <ul className="mt-2 flex flex-wrap gap-2 rounded-[20px] border bg-card p-4">
-            {tags.map((tag) => {
-              const selected = query.tagIds.includes(tag.id);
-              const next = toggleTag(query.tagIds, tag.id, orderedTagIds);
-              return (
-                <li key={tag.id}>
-                  <Link
-                    to={izakayasHref({ name: query.name, tagIds: next }, locale, seed)}
-                    aria-current={selected ? "true" : undefined}
-                    lang={tagNameLang}
-                    className={cn(
-                      "inline-flex min-h-9 items-center gap-1 rounded-full border bg-secondary px-3 py-1 text-sm underline-offset-4 hover:underline",
-                      selected ? "border-primary text-primary-strong shadow-(--glow-soft)" : "border-border text-secondary-foreground",
-                    )}
-                  >
-                    {/* 色だけでなく、印のアイコンで選んでいることを示す（枠の色と弱い光は添えるだけ） */}
-                    {selected && <Check aria-hidden="true" className="size-4" />}
-                    {tag.name}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="mt-2 rounded-[20px] border bg-card p-4">
+            {grouped ? (
+              <div className="space-y-3">
+                {groups.map((group) => (
+                  // 見出しは role="group" と aria-labelledby で、タグの列の名前として読み上げる（ページの見出しの階層には入れない）
+                  <div key={group.key} role="group" aria-labelledby={`tag-category-${group.key}`}>
+                    <p id={`tag-category-${group.key}`} className="mb-1.5 text-xs font-bold text-muted-foreground">
+                      {t.izakayas.index.tag_categories[group.key]}
+                    </p>
+                    <ul className="flex flex-wrap gap-2">{group.tags.map(renderTag)}</ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ul className="flex flex-wrap gap-2">{tags.map(renderTag)}</ul>
+            )}
+          </div>
         </details>
         <Button
           type="button"

@@ -356,3 +356,48 @@ describe("F20 今の条件と外し方（FR-004〜FR-006、S-02）", () => {
     expect(/<a[^>]*aria-label="Remove 合成タグA"[^>]*>/.exec(html)![0]).not.toContain("lang=");
   });
 });
+
+// ---- タグの見出し（差分台帳 C-054。app/lib/tag-categories.ts） ----
+
+describe("タグの見出し（C-054）", () => {
+  const categorized = (): LoaderData =>
+    ({
+      ...data(25),
+      tags: [
+        { id: 1, name: "合成タグ料理1", category: "food" },
+        { id: 2, name: "合成タグ見出しなし", category: null },
+        { id: 3, name: "合成タグエリア", category: "area" },
+        { id: 4, name: "合成タグ料理2", category: "food" },
+      ],
+    }) as LoaderData;
+
+  /** タグの欄（<details> の中）の見出しのまとまり: 見出しの文字と、その中のタグの名前 */
+  function groups(html: string): { label: string; tags: string[] }[] {
+    const details = /<details[^>]*data-testid="tag-search"[^>]*>([\s\S]*?)<\/details>/.exec(html)![1]!;
+    return [...details.matchAll(/<div[^>]*role="group"[^>]*aria-labelledby="([^"]*)"[^>]*>([\s\S]*?)<\/ul><\/div>/g)].map((m) => {
+      const label = new RegExp(`<p[^>]*id="${m[1]}"[^>]*>([^<]*)</p>`).exec(m[2]!)?.[1] ?? "";
+      const tags = [...m[2]!.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((a) => a[1]!.replace(/<[^>]*>/g, ""));
+      return { label, tags };
+    });
+  }
+
+  it("見出しの決まった順（エリア → 料理 → その他）にまとめ、見出しの中は表示順のまま", () => {
+    expect(groups(render("/izakayas?locale=ja", categorized()))).toEqual([
+      { label: "エリア", tags: ["合成タグエリア"] },
+      { label: "料理", tags: ["合成タグ料理1", "合成タグ料理2"] },
+      { label: "その他", tags: ["合成タグ見出しなし"] },
+    ]);
+  });
+
+  it("英語の画面では、見出しの名前も英語", () => {
+    expect(groups(render("/izakayas?locale=en", categorized())).map((g) => g.label)).toEqual(["Area", "Food", "Other"]);
+  });
+
+  it("どのタグにも見出しが無いときは、見出しを出さずに今の1つの並び", () => {
+    const html = render("/izakayas?locale=ja", withQuery(25, "", []));
+    expect(groups(html)).toEqual([]);
+    expect(html).not.toContain("その他");
+    const details = /<details[^>]*data-testid="tag-search"[^>]*>([\s\S]*?)<\/details>/.exec(html)![1]!;
+    expect([...details.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((a) => a[1]!.replace(/<[^>]*>/g, ""))).toEqual(["合成タグA", "合成タグB"]);
+  });
+});

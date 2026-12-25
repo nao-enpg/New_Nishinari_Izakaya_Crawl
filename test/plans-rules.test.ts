@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildPlanShare,
+  isAddFavoritesSubmission,
+  MAX_ADD_FAVORITES,
+  parseAddFavorites,
   planItemWalkingUrl,
   moveItem,
   moveItemTo,
@@ -279,5 +282,40 @@ describe("planItemWalkingUrl（旅程表の店の「ここへ行く」。改善�
     expect(url.searchParams.get("destination")).toBe("a b&c#d");
     expect(url.searchParams.get("destination_place_id")).toBe("p&q");
     expect(url.searchParams.get("travelmode")).toBe("walking");
+  });
+});
+
+describe("parseAddFavorites（お気に入りから追加。改善点の洗い出しの 10）", () => {
+  it("番号の形の値を、送った順のまま番号にする。同じ番号の2つ目からは除く", () => {
+    expect(parseAddFavorites(["4", "1", "12"])).toEqual({ ok: true, izakayaIds: [4, 1, 12] });
+    expect(parseAddFavorites(["4", "1", "4"])).toEqual({ ok: true, izakayaIds: [4, 1] });
+  });
+
+  it("1つも無いときは empty", () => {
+    expect(parseAddFavorites([])).toEqual({ ok: false, reason: "empty" });
+  });
+
+  it("番号の形でない値が1つでもあれば invalid（ほかの値も足さない）", () => {
+    for (const bad of ["", "0", "-1", "1.5", "abc", "1234567890", " 1"]) {
+      expect(parseAddFavorites(["1", bad])).toEqual({ ok: false, reason: "invalid" });
+    }
+  });
+
+  it(`${MAX_ADD_FAVORITES} 件までは通り、超えると too_many`, () => {
+    const ids = Array.from({ length: MAX_ADD_FAVORITES + 1 }, (_, i) => String(i + 1));
+    expect(parseAddFavorites(ids.slice(0, MAX_ADD_FAVORITES))).toMatchObject({ ok: true });
+    expect(parseAddFavorites(ids)).toEqual({ ok: false, reason: "too_many" });
+  });
+});
+
+describe("isAddFavoritesSubmission（お気に入りから追加の送信）", () => {
+  it("POST /plans/<番号>/favorites（?locale= つきも）だけ真", () => {
+    expect(isAddFavoritesSubmission("POST", "/plans/3/favorites")).toBe(true);
+    expect(isAddFavoritesSubmission("post", "/plans/3/favorites?locale=en")).toBe(true);
+    expect(isAddFavoritesSubmission("GET", "/plans/3/favorites")).toBe(false);
+    expect(isAddFavoritesSubmission("POST", "/plans/3")).toBe(false);
+    expect(isAddFavoritesSubmission("POST", "/plans/abc/favorites")).toBe(false);
+    expect(isAddFavoritesSubmission("POST", "/izakaya_plans")).toBe(false);
+    expect(isAddFavoritesSubmission(undefined, undefined)).toBe(false);
   });
 });
