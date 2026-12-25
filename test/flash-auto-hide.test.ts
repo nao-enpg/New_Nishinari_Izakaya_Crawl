@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  autoHidesFlash,
   createAutoHideTimer,
   FLASH_AUTO_HIDE_MS,
   hasMovedAway,
@@ -11,6 +12,18 @@ import {
   pauseAutoHide,
   resumeAutoHide,
 } from "../app/lib/flash-auto-hide";
+
+describe("時間で消す種類（2026-12-25 Nao「1 エラーは消さない」）", () => {
+  it("成功・お知らせは時間で消す", () => {
+    expect(autoHidesFlash("success")).toBe(true);
+    expect(autoHidesFlash("notice")).toBe(true);
+  });
+
+  it("エラー・注意は時間で消えない（× と移動だけで消す）", () => {
+    expect(autoHidesFlash("danger")).toBe(false);
+    expect(autoHidesFlash("alert")).toBe(false);
+  });
+});
 
 describe("自動で消すまでの時間", () => {
   it("5 秒", () => {

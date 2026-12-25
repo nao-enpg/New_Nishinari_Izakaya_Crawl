@@ -6,7 +6,8 @@
 //   何もしないと同じ知らせが出たまま残る。画面の下の帯とそろえ、
 //   - 右の閉じるボタン（×、44×44 px、読み上げは「閉じる」）で消す。押したときにボタンにフォーカスがあれば、本文の見出しへ移す
 //   - 初めて出した画面から、サイトの中のほかの画面へ移る（戻る・進むを含む）と消す。移ったら閉じたものとして扱い、出した画面に戻っても出し直さない
-//   - 画面が動き出してから 5 秒で消す。指（ポインター）を置いている間と、フォーカスが中にある間は数えるのを止め、離れたら残りから数える
+//   - 成功・お知らせの知らせは、画面が動き出してから 5 秒で消す。指（ポインター）を置いている間と、フォーカスが中にある間は数えるのを止め、離れたら残りから数える。
+//     エラー・注意の知らせは時間では消さない（2026-12-25 Nao「1 エラーは消さない」）
 //   閉じるボタンは、画面が動き出すまでは場所だけ取って見せない（JavaScript が無いときは、画面を移るたびに読み直すので、次の画面で消える）
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { useLocation } from "react-router";
@@ -16,6 +17,7 @@ import { FlashMessage } from "~/components/flash-message";
 import { useT } from "~/i18n";
 import { FIELD_FLASH_KEYS, type FlashKey, type FlashType } from "~/lib/flash";
 import {
+  autoHidesFlash,
   createAutoHideTimer,
   hasMovedAway,
   isFlashHidden,
@@ -65,10 +67,11 @@ export function FlashArea({ serverFlash }: { serverFlash: ServerFlash | null }) 
 
   const hidden = isFlashHidden({ flashId, shownAt, locationKey, closedId });
   const paused = pointerInside || focusInside;
+  const timed = flash !== null && autoHidesFlash(flash.type);
 
-  // 5 秒で消す（止めている間は数えない。止めたら残りを覚える）
+  // 成功・お知らせは 5 秒で消す（止めている間は数えない。止めたら残りを覚える）
   useEffect(() => {
-    if (!hydrated || flashId === null || hidden || paused) return;
+    if (!hydrated || flashId === null || !timed || hidden || paused) return;
     if (timerIdRef.current !== flashId) {
       timerIdRef.current = flashId;
       timerRef.current = createAutoHideTimer();
@@ -79,7 +82,7 @@ export function FlashArea({ serverFlash }: { serverFlash: ServerFlash | null }) 
       window.clearTimeout(handle);
       timerRef.current = pauseAutoHide(timerRef.current, Date.now());
     };
-  }, [hydrated, flashId, hidden, paused]);
+  }, [hydrated, flashId, timed, hidden, paused]);
 
   if (flash === null || hidden) return null;
 
