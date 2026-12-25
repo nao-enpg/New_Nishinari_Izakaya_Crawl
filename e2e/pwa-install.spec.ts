@@ -182,8 +182,10 @@ test.describe("アプリ内ブラウザ（X）", () => {
   test.use({ viewport: MOBILE, userAgent: UA.iphoneX, hasTouch: true });
   test.beforeEach(async ({ page }) => blockRealInstallPrompt(page));
 
-  test("ja: マイページに行を出さない（A-002 の判定と同じ）", async ({ page }, testInfo) => {
-    await openProfile(page, "ja", uniqueGoogleSub(testInfo));
+  // アプリ内ブラウザではログインできない（ログインの画面は外のブラウザで開く案内。A-002）ので、マイページは開けない。
+  // 出すかの判定（アプリ内ブラウザは出さない）は単体テスト（install-guide の判定）で確かめ、ここではトップに出ないことだけを見る
+  test("ja: トップに出さない（A-002 の判定と同じ）", async ({ page }) => {
+    await openTop(page, "ja");
     await nextFrame(page);
     await expect(page.getByRole("button", { name: TEXTS.ja.button, exact: true })).toHaveCount(0);
   });
