@@ -11,11 +11,11 @@
  * - e2e は Playwright の E2E 用（CLOUDFLARE_ENV=e2e でビルドし、vite preview で動かす）。デプロイしない（scripts/deploy.sh は受け付けない）
  * - vars と d1_databases は env に引き継がれないので、環境ごとに書く。observability は引き継がれるが、約束（test/node/wrangler-config.test.ts）を確かめやすいよう環境ごとに書く
  * - observability.logs.invocation_logs: false = Cloudflare の自動の要求のログ（URL とヘッダーを記録する）を切る。Worker が許可した項目だけを1行出す（憲法 III、specs/001-foundation/research.md S-07）
- * - Firebase の設定（specs/003-auth-mypage の research.md S-03）: FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN は公開してよい値なので vars に置く（staging と e2e。本番は T26 の後に足す）。
+ * - Firebase の設定（specs/003-auth-mypage の research.md S-03）: FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN は公開してよい値なので vars に置く（staging・e2e・production。production は本番用の別のプロジェクト）。
  *   FIREBASE_API_KEY は Workers の secret（staging はマージの後に Nao が入れる、本番は T26 の後）なので、ここには書かない。e2e の3つは合成の値（通信は E2E が止める）
  * - Maps の設定（specs/004-izakaya の research.md S-07）: ブラウザ用キー MAPS_BROWSER_KEY は Workers の secret（手元は .dev.vars、staging はマージの後に Nao が入れる）なので、ここには書かない。
  *   Map ID の MAPS_MAP_ID は秘密ではないので vars に置く。手元（最上位）は Google の開発用の値 DEMO_MAP_ID、e2e は合成の値（通信は E2E が止める）。
- *   staging の MAPS_MAP_ID は Nao が Google Cloud（Maps のプロジェクト）で作った値（JavaScript・ベクター。specs/004-izakaya の tasks.md T067）。production は本番の準備（T26）で足す
+ *   staging の MAPS_MAP_ID は Nao が Google Cloud（Maps のプロジェクト）で作った値（JavaScript・ベクター。specs/004-izakaya の tasks.md T067）。production も Nao が同じプロジェクトで作った本番用の値（staging と別）
  * - GA_MEASUREMENT_ID は本番だけ（e2e は偽物で、通信は E2E が止める。research.md S-03・R-07）
  * - Gemini の設定（specs/010-oji-consult の research.md S-07）: モデルの名前 GEMINI_MODEL は秘密ではないので vars に置く（4か所すべて。vars は env に引き継がれない）。
  *   キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる（GEMINI_API_KEY。ここには書かない）。e2e は差し替えのモジュールで、キーを見ない
@@ -112,6 +112,9 @@
 			"vars": {
 				"APP_ENV": "production",
 				"GA_MEASUREMENT_ID": "G-9MPR30BKGN",
+				"FIREBASE_PROJECT_ID": "nishinari-prod",
+				"FIREBASE_AUTH_DOMAIN": "nishinari-prod.firebaseapp.com",
+				"MAPS_MAP_ID": "f304d08dd99631cdb501cc2c",
 				// キーは secret。手元は .dev.vars、staging と本番はマージの後に Nao が入れる
 				"GEMINI_MODEL": "gemini-3.5-flash-lite"
 			},

@@ -7,7 +7,7 @@
 ## 今の状態（2026-12-20 に確かめた）
 
 - 本番の Worker（`nishinari-next`）は、まだ無い。「Deploy production」は一度も動いていない。本番の D1（`nishinari-production`）は作ってある。
-- `wrangler.jsonc` の production には、Firebase の設定（`FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`）と `MAPS_MAP_ID` が無い。本番の Firebase のプロジェクトと Map ID を作ってから足す（A-2）。
+- `wrangler.jsonc` の production の Firebase の設定（`FIREBASE_PROJECT_ID`・`FIREBASE_AUTH_DOMAIN`）と `MAPS_MAP_ID` は、2026-12-25 に足した（A-2）。
 - 本番の Worker の secret は4つ要る: `FIREBASE_API_KEY`・`MAPS_BROWSER_KEY`・`PLACES_SERVER_KEY`・`GEMINI_API_KEY`。
 - apex と `www` は、旧サイト（Koyeb）を向いた CNAME。旧サイトは 404 を返す。Page Rule は `www` から apex への 301 だけ。
 - ゾーンの設定は staging と同じものが本番にも効く: Rocket Loader と Speed Brain はオフ、WAF は日本以外を Block、Cache Rules は無い。
@@ -119,7 +119,7 @@ and not http.request.uri.path in {"/favicon.ico" "/apple-touch-icon.png" "/manif
 ### B-2 「Deploy production」を main で動かす（Nao）
 
 1. Actions →「Deploy production」→ Branch は `main` → Run。CI が先に流れる（本番は飛ばせない）。
-2. 成功したら、出した main の短い番号を Claude に伝える。マイグレーション（`0001`〜`0004`）が本番の D1 に当たり、Worker `nishinari-next` ができる。Cron も動き始める（店が無いうちは何もしない）。
+2. 成功したら、出した main の短い番号を Claude に伝える。マイグレーション（`migrations/` の全部。2026-12-25 の時点で `0001`〜`0008`）が本番の D1 に当たり、Worker `nishinari-next` ができる。Cron も動き始める（店が無いうちは何もしない）。
 
 ### B-3 トークンを Workers Editor に戻す（Nao）
 

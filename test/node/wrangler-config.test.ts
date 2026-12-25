@@ -87,7 +87,7 @@ describe("wrangler.jsonc の環境ごとの値", () => {
 });
 
 // Firebase の設定の置き場（specs/003-auth-mypage の research.md S-03、data-model.md の 8）。
-// - プロジェクト ID と認証ドメインは公開してよい値なので vars に置く（staging・e2e）。本番は T26 の後に足す
+// - プロジェクト ID と認証ドメインは公開してよい値なので vars に置く（staging・e2e・production。production は P7 の A-2 で足した）
 // - API キーは Workers の secret にする。wrangler.jsonc には書かない（e2e の合成の値だけを置く）
 describe("Firebase の設定（vars と secret の置き場）", () => {
   it("staging の vars に FIREBASE_PROJECT_ID と FIREBASE_AUTH_DOMAIN があり、FIREBASE_API_KEY は無い（secret）", () => {
@@ -97,8 +97,16 @@ describe("Firebase の設定（vars と secret の置き場）", () => {
     expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
   });
 
-  it.each(["local", "production"])("%s の vars には Firebase の設定を3つとも置かない", (name) => {
-    const vars = envConfig(name).vars ?? {};
+  it("production の vars の Firebase の設定は、staging と別の本番用のプロジェクトで、FIREBASE_API_KEY は無い（secret）", () => {
+    const vars = envConfig("production").vars;
+    expect(vars?.FIREBASE_PROJECT_ID).toBe("nishinari-prod");
+    expect(vars?.FIREBASE_AUTH_DOMAIN).toBe("nishinari-prod.firebaseapp.com");
+    expect(vars?.FIREBASE_PROJECT_ID).not.toBe(envConfig("staging").vars?.FIREBASE_PROJECT_ID);
+    expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
+  });
+
+  it("手元（最上位）の vars には Firebase の設定を3つとも置かない", () => {
+    const vars = envConfig("local").vars ?? {};
     expect(vars).not.toHaveProperty("FIREBASE_PROJECT_ID");
     expect(vars).not.toHaveProperty("FIREBASE_AUTH_DOMAIN");
     expect(vars).not.toHaveProperty("FIREBASE_API_KEY");
@@ -121,7 +129,7 @@ describe("Firebase の設定（vars と secret の置き場）", () => {
 // Maps の設定の置き場（specs/004-izakaya の research.md S-07、data-model.md の 6）。
 // - ブラウザ用キー（MAPS_BROWSER_KEY）は Workers の secret。wrangler.jsonc には書かない（e2e の合成の値だけを置く）
 // - Map ID（MAPS_MAP_ID）は秘密ではないので vars に置く。手元（最上位）は Google の開発用の値、e2e は合成の値
-// - staging の MAPS_MAP_ID は、Nao が Google Cloud で作った値（tasks.md T067）。production は本番の準備（STATUS.md の T26）で足す。今は無い
+// - staging の MAPS_MAP_ID は、Nao が Google Cloud で作った値（tasks.md T067）。production も Nao が作った本番用の値（P7 の A-2 で足した）
 describe("Maps の設定（vars と secret の置き場）", () => {
   it("手元（最上位）の vars の MAPS_MAP_ID は Google の開発用の値 DEMO_MAP_ID", () => {
     expect(envConfig("local").vars?.MAPS_MAP_ID).toBe("DEMO_MAP_ID");
@@ -142,8 +150,10 @@ describe("Maps の設定（vars と secret の置き場）", () => {
     expect(mapId).toMatch(/^[0-9a-f]{16,}$/);
   });
 
-  it("production の vars に MAPS_MAP_ID は、まだ無い（T26 で足す）", () => {
-    expect(envConfig("production").vars ?? {}).not.toHaveProperty("MAPS_MAP_ID");
+  it("production の vars の MAPS_MAP_ID は、Google Cloud で作った本番用の値（staging と別）", () => {
+    const mapId = envConfig("production").vars?.MAPS_MAP_ID;
+    expect(mapId).toMatch(/^[0-9a-f]{16,}$/);
+    expect(mapId).not.toBe(envConfig("staging").vars?.MAPS_MAP_ID);
   });
 });
 

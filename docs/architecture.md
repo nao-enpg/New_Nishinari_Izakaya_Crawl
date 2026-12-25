@@ -347,8 +347,8 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 
 | 名前 | 置き場 | 環境 |
 | --- | --- | --- |
-| `FIREBASE_PROJECT_ID` | `wrangler.jsonc` の `vars`（秘密ではない） | `e2e`（合成の値 `e2e-dummy`）、`staging`（入れてある）、`production`（本番用のプロジェクトを作るとき〈T26〉に足す）。最上位には置かない |
-| `FIREBASE_AUTH_DOMAIN` | 同上。中継先。サーバーだけが使う | `e2e`（合成の値 `e2e-dummy.invalid`）、`staging`、`production`（T26） |
+| `FIREBASE_PROJECT_ID` | `wrangler.jsonc` の `vars`（秘密ではない） | `e2e`（合成の値 `e2e-dummy`）、`staging`（入れてある）、`production`（本番用の別のプロジェクト。P7 の A-2 で足した）。最上位には置かない |
+| `FIREBASE_AUTH_DOMAIN` | 同上。中継先。サーバーだけが使う | `e2e`（合成の値 `e2e-dummy.invalid`）、`staging`、`production` |
 | `FIREBASE_API_KEY` | Workers の secret（手元は `.dev.vars`。7 節）。`e2e` だけは `vars` の合成の値（`e2e-dummy-api-key`） | `staging`（マージの後に Nao が入れる）、`production`（T26） |
 
   - 3つがそろわない環境（手元・secret を入れる前の staging）では、中継（`/__/auth/*`）と `POST /auth/session` は React Router に渡り 404 になり、ログインのボタンを押すと失敗の知らせが出る。`/logout` は設定が無くても動く。
@@ -371,7 +371,7 @@ Worker から外へ: Google の公開鍵の置き場（ID トークンの確か�
 | 名前 | 置き場 | 環境 |
 | --- | --- | --- |
 | `MAPS_BROWSER_KEY` | Workers の secret（手元は `.dev.vars`。7 節）。`e2e` だけは `vars` の合成の値（`e2e-dummy-maps-key`） | `staging`（マージの後に Nao が入れる）、`production`（T26） |
-| `MAPS_MAP_ID` | `wrangler.jsonc` の `vars`（秘密ではない。地図のピン〈AdvancedMarker〉に要る） | 最上位（手元）は Google の開発用の値 `DEMO_MAP_ID`、`e2e` は合成の値 `e2e-dummy-map-id`。`staging`・`production` はマージの後に足す（Nao が作った Map ID。1つを両方に使ってよい。`specs/004-izakaya/tasks.md` の T067） |
+| `MAPS_MAP_ID` | `wrangler.jsonc` の `vars`（秘密ではない。地図のピン〈AdvancedMarker〉に要る） | 最上位（手元）は Google の開発用の値 `DEMO_MAP_ID`、`e2e` は合成の値 `e2e-dummy-map-id`。`staging`・`production` は Nao が作った Map ID（別々の値。`specs/004-izakaya/tasks.md` の T067、P7 の A-2） |
 
   - 型: `MAPS_MAP_ID` は `wrangler types` が作る。secret は `workers/env.d.ts` に別の型（`MAPS_BROWSER_KEY?: string`）として宣言し、読む側で確かめる（Firebase・Places のキーと同じ）。
   - キーが無い・空白だけの環境では、設定は `null`。写真の部品が代替の画像になり、地図の場所が出ないだけで、ページは動く。Map ID が無いとき（staging・本番の、足す前など）は、地図の場所だけを出さない（写真の部品は動く）。
