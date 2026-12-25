@@ -24,6 +24,7 @@
 // workerd のテスト（test/db/import.test.ts）からも読むので、Node の部品も外の部品も読み込まない。
 
 import { fromLegacyTimestamp, toDbDateTime } from "../../../app/lib/db-datetime.ts";
+import { TAG_CATEGORY_SEED_SQL } from "../../../app/lib/tag-categories.ts";
 import type { Dataset, DatasetReport } from "./dataset-types.ts";
 import { shopDescription, shopTagNames, type PlacesSheet } from "./places-sheet.ts";
 
@@ -223,6 +224,9 @@ export function buildImportStatements(input: ImportInput): string[] {
 
   // 4（F12）. tags.csv のタグを足す（移行データの行の後、--places の検査を数える前）
   if (places && f12.tagsToAdd) statements.push(addTagsStatement(toDbDateTime(places.now)));
+
+  // 4（C-054）. 今あるタグの見出し（見出しが空の行だけ。本番はマイグレーション 0006 の後にタグが入るので、ここでも流す）
+  if (data || f12.tagsToAdd) statements.push(TAG_CATEGORY_SEED_SQL);
 
   // 5. 店の確認のテーブル
   if (places) statements.push(...placesStatements(placesGuards, toDbDateTime(places.now), f12));

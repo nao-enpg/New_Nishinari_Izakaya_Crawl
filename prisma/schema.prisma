@@ -50,6 +50,8 @@ model Tag {
   id        Int          @id @default(autoincrement())
   name      String
   sortOrder Int          @map("sort_order")
+  /// 見出し（分類）。area・style・time・food・mood のどれか。NULL は「その他」（app/lib/tag-categories.ts。差分台帳 C-054）
+  category  String?
   createdAt DateTime     @map("created_at")
   updatedAt DateTime     @map("updated_at")
   izakayas  IzakayaTag[]

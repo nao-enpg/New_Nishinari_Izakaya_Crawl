@@ -205,7 +205,7 @@ describe("「0件」の印では、店・店のタグ・お気に入りを読ま
     const statements: string[] = [];
     const batch = vi.fn(async (list: unknown[]) => {
       expect(list).toHaveLength(1);
-      return [{ results: [{ id: 3, name: "合成のタグ3" }, { id: 1, name: "合成のタグ1" }] }];
+      return [{ results: [{ id: 3, name: "合成のタグ3", category: "food" }, { id: 1, name: "合成のタグ1", category: null }] }];
     });
     const prepare = vi.fn((sql: string) => {
       statements.push(sql);
@@ -218,12 +218,12 @@ describe("「0件」の印では、店・店のタグ・お気に入りを読ま
       for (const userId of [1, null]) {
         const result = await listIzakayas(db, condition, userId, NOW);
         expect(result.shops, query).toEqual([]);
-        expect(result.tags, query).toEqual([{ id: 3, name: "合成のタグ3" }, { id: 1, name: "合成のタグ1" }]);
+        expect(result.tags, query).toEqual([{ id: 3, name: "合成のタグ3", category: "food" }, { id: 1, name: "合成のタグ1", category: null }]);
         expect(result.query, query).toEqual({ name: condition.name, tagIds: condition.tagIds });
       }
     }
     // 流した文は、タグを表示順に読む1文だけ（ふつうの一覧と同じ文）
-    expect(new Set(statements)).toEqual(new Set([`SELECT id, name FROM tags ORDER BY sort_order, id`]));
+    expect(new Set(statements)).toEqual(new Set([`SELECT id, name, category FROM tags ORDER BY sort_order, id`]));
     expect(statements.join("\n")).not.toMatch(/izakayas|izakaya_tags|favorites/);
     expect(batch).toHaveBeenCalledTimes(NONE_QUERIES.length * 2);
   });
@@ -285,11 +285,12 @@ describe("タグ", () => {
     expect(byId.get(1)!.tagIds).toEqual([1, 2]);
     expect(byId.get(11)!.tagIds).toEqual([1, 2]);
     expect(result.tags).toEqual([
-      { id: 1, name: "立ち飲み" },
-      { id: 2, name: "安い" },
-      { id: 3, name: "朝から" },
-      { id: 4, name: "カラオケ" },
-      { id: 5, name: "ホルモン" },
+      // 見出し（C-054）は、合成データを入れる取り込みが名前の分かるタグにだけ入れる
+      { id: 1, name: "立ち飲み", category: null },
+      { id: 2, name: "安い", category: null },
+      { id: 3, name: "朝から", category: null },
+      { id: 4, name: "カラオケ", category: "mood" },
+      { id: 5, name: "ホルモン", category: "food" },
     ]);
     // タグの名前を店ごとには持たせない
     expect(JSON.stringify(result.shops)).not.toContain("立ち飲み");
