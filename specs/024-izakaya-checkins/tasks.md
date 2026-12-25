@@ -17,7 +17,7 @@ description: "Task list for F24 居酒屋のチェックインと来店回数"
 >
 > - [ ] `/speckit-analyze` を、CRITICAL と HIGH が無くなるまで回す（ROADMAP の F24 の欄・差分台帳・`docs/architecture.md` も読み、対応表の抜け・承認されていない差分・architecture.md との食い違いを報告させる）。MEDIUM は直すか、見送る理由を下書きの PR の本文に書く。
 > - [ ] 設計に関わっていないサブエージェントのレビュー（plan と tasks）を反映する。
-> - [ ] （Nao）plan の選択 S-01〜S-04・文言の案（research.md）・「Nao に知らせること」を承認する（S-01〜S-03 は A に決定、詳細の回数の文言は「最終来店」に〈2026-12-25〉。S-04 と残りの文言はまだ）。
+> - [ ] （Nao）plan の選択 S-01〜S-04・文言の案（research.md）・「Nao に知らせること」を承認する（S-01〜S-04 は A に決定、詳細の回数の文言は「最終来店」に〈2026-12-25〉。残りの文言の承認と「Nao に知らせること」はまだ）。
 > - [ ] （Nao）`checklists/checkin.md` の 24 項目に印を付ける（Claude が Nao の答えの印をファイルに写す）。
 > - [ ] フェーズ3を始める時点の main で、タグの見出し分けのマイグレーションの番号を確かめ、`0007` が合わなければ data-model.md・plan・research.md・この文書の番号を直す（research.md R-16）。改善点のフェーズ1・2の変更（詳細・カード・一覧）が入った後の形に、contracts/screens.md の並びが合っているかを確かめる。
 >
