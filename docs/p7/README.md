@@ -10,13 +10,13 @@
 
 | 番号 | やること | 誰 | 状態 |
 | --- | --- | --- | --- |
-| A-1 | Google 側の本番の準備（Firebase のプロジェクト、OAuth、Maps のキーと Map ID、Gemini のキー、GA の設定） | Nao | 作業中（下の「A-1 の進み具合」） |
+| A-1 | Google 側の本番の準備（Firebase のプロジェクト、OAuth、Maps のキーと Map ID、Gemini のキー、GA の設定） | Nao | 済み（2026-12-26。下の「A-1 の進み具合」） |
 | A-2 | `wrangler.jsonc` の production に Firebase の設定と Map ID を足す PR | Claude（値は Nao） | 済み（2026-12-25） |
 | A-3 | キーが漏れたときの手順を確かめる | Nao | 未 |
 | B | 1日目: 本番の Worker を出し、secret を入れ、本番の D1 に取り込む（公開しない） | Nao | 未 |
 | C | 2日目: 座標がそろったのを見て、ドメインを付け、スモークテスト | Nao → Claude | 未 |
 
-### A-1 の進み具合（2026-12-25）
+### A-1 の進み具合（2026-12-26）
 
 | 番号 | 状態 |
 | --- | --- |
@@ -27,8 +27,8 @@
 | A-1-5 同意画面を「本番」にする | 済み（Nao が画面で設定した） |
 | A-1-6 Maps のキー | 済み（`nishinari-prod-browser` と `nishinari-prod-server`。API の制限は staging のキーと同じ） |
 | A-1-7 Map ID | 済み |
-| A-1-8 Gemini のキー | 未 |
-| A-1-9 GA の設定 | 未 |
+| A-1-8 Gemini のキー | 済み（`nishinari-prod-gemini`。Maps のプロジェクトに作り、API の制限は Gemini だけ） |
+| A-1-9 GA の設定 | 済み（Nao が画面で設定した。公開されている gtag.js にも、ページの変更の設定が出ていない） |
 
 A-1-2・A-1-4・A-1-6 は、Nao の了承のもとで Claude Code が Nao の PC から gcloud などで設定し、読み返して確かめた。キーの値はどこにも出していない。
 
