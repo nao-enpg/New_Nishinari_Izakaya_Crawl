@@ -848,9 +848,11 @@ test.describe("ヘッダーの下の知らせを消す", () => {
     await page.getByRole("banner").getByRole("link", { name: TEXTS.ja.siteName }).click();
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await expect(flash).toHaveCount(0, { timeout: 2000 });
+    // 5 秒が切れる前に戻る（数えている残りの間に出直さないことを確かめる。待つと時間切れで消えて、確かめにならない）
     await page.goBack();
     await expect(page).toHaveURL((url) => url.pathname === "/contact");
     await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(flash).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await flash.count()).toBe(0);
   });
 });

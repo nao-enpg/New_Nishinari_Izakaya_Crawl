@@ -5,7 +5,7 @@
 // - 消す時期（2026-12-25 Nao。差分台帳 C-055。計算は app/lib/flash-auto-hide.ts）: root の loader はサイトの中の移動では読み直されないので、
 //   何もしないと同じ知らせが出たまま残る。画面の下の帯とそろえ、
 //   - 右の閉じるボタン（×、44×44 px、読み上げは「閉じる」）で消す。押したときにボタンにフォーカスがあれば、本文の見出しへ移す
-//   - 初めて出した画面から、サイトの中のほかの画面へ移る（戻る・進むを含む）と消す
+//   - 初めて出した画面から、サイトの中のほかの画面へ移る（戻る・進むを含む）と消す。移ったら閉じたものとして扱い、出した画面に戻っても出し直さない
 //   - 画面が動き出してから 5 秒で消す。指（ポインター）を置いている間と、フォーカスが中にある間は数えるのを止め、離れたら残りから数える
 //   閉じるボタンは、画面が動き出すまでは場所だけ取って見せない（JavaScript が無いときは、画面を移るたびに読み直すので、次の画面で消える）
 import { useEffect, useRef, useState, type FocusEvent } from "react";
@@ -17,6 +17,7 @@ import { useT } from "~/i18n";
 import { FIELD_FLASH_KEYS, type FlashKey, type FlashType } from "~/lib/flash";
 import {
   createAutoHideTimer,
+  hasMovedAway,
   isFlashHidden,
   pauseAutoHide,
   resumeAutoHide,
@@ -47,11 +48,15 @@ export function FlashArea({ serverFlash }: { serverFlash: ServerFlash | null }) 
 
   useEffect(() => setHydrated(true), []);
 
-  // 新しい知らせ: 出した画面を覚える
+  // 新しい知らせ: 出した画面を覚える。出した画面から移ったら、閉じたものとして扱う（戻ると key が元に戻るため。PR #118 のレビュー）
   useEffect(() => {
     if (flashId === null) return;
-    setShownAt((prev) => (prev?.id === flashId ? prev : { id: flashId, locationKey }));
-  }, [flashId, locationKey]);
+    if (shownAt?.id !== flashId) {
+      setShownAt({ id: flashId, locationKey });
+      return;
+    }
+    if (hasMovedAway(shownAt, flashId, locationKey)) setClosedId(flashId);
+  }, [flashId, locationKey, shownAt]);
   // 新しい知らせ: 止める印を外す（前の知らせを閉じたときの指・フォーカスの印を持ち越さない）
   useEffect(() => {
     setPointerInside(false);

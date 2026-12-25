@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   createAutoHideTimer,
   FLASH_AUTO_HIDE_MS,
+  hasMovedAway,
   isFlashHidden,
   pauseAutoHide,
   resumeAutoHide,
@@ -79,5 +80,24 @@ describe("隠すか（閉じた・移った）", () => {
   it("新しい知らせを初めて描くとき（出した画面をまだ覚えていない）は、今の画面で出したものとして出す", () => {
     expect(isFlashHidden({ ...base, flashId: "b", locationKey: "k2" })).toBe(false);
     expect(isFlashHidden({ ...base, flashId: "b", shownAt: null, locationKey: "k2" })).toBe(false);
+  });
+});
+
+describe("出した画面から移ったか（移ったら閉じたものとして扱う。PR #118 のレビュー）", () => {
+  const shownAt = { id: "a", locationKey: "k1" };
+
+  it("出した画面のままなら移っていない", () => {
+    expect(hasMovedAway(shownAt, "a", "k1")).toBe(false);
+  });
+
+  it("ほかの画面の key なら移った（部品はここで閉じたものとして扱うので、k1 に戻っても出し直さない）", () => {
+    expect(hasMovedAway(shownAt, "a", "k2")).toBe(true);
+    expect(isFlashHidden({ flashId: "a", shownAt, locationKey: "k1", closedId: "a" })).toBe(true);
+  });
+
+  it("別の知らせの記録や、知らせが無いときは移っていない", () => {
+    expect(hasMovedAway(shownAt, "b", "k2")).toBe(false);
+    expect(hasMovedAway(null, "a", "k2")).toBe(false);
+    expect(hasMovedAway(shownAt, null, "k2")).toBe(false);
   });
 });

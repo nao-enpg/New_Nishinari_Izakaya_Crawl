@@ -2,8 +2,9 @@
 // 画面の下の帯（app/lib/auth/client-flash.tsx）とそろえ、閉じるボタンと、サイトの中の次の移動で消す。加えて、5 秒で消す。
 // - 時間: 画面が動き出してから数える。指（ポインター）を置いている間と、フォーカスが中にある間は止める（読んでいる途中で消えないように）。
 //   止めた後は残りの時間から数え直す
-// - 移動: 知らせを初めて出した画面の useLocation().key を覚え、key が変わったら（ほかの画面へ移った・戻る・進む）消す
-//   （root の loader はサイトの中の移動では読み直されないので、消さないと同じ知らせが出たまま残る）
+// - 移動: 知らせを初めて出した画面の useLocation().key を覚え、key が変わったら（ほかの画面へ移った・戻る・進む）消し、閉じたものとして扱う
+//   （root の loader はサイトの中の移動では読み直されないので、消さないと同じ知らせが出たまま残る。戻ると key が元に戻るので、
+//   閉じたものとして扱わないと、出した画面に戻ったときに同じ知らせが残りの時間だけ出直す。PR #118 のレビュー）
 // 部品の状態に頼らず確かめられるように、時間の計算と、隠すかの判定を純粋な関数にしておく（test/flash-auto-hide.test.ts）。
 
 /** 自動で消すまでの時間（ミリ秒） */
@@ -40,6 +41,11 @@ export interface FlashShownAt {
   locationKey: string;
 }
 
+/** 知らせを初めて出した画面から移ったか（shownAt が別の知らせのものなら、まだ移っていない） */
+export function hasMovedAway(shownAt: FlashShownAt | null, flashId: string | null, locationKey: string): boolean {
+  return flashId !== null && shownAt !== null && shownAt.id === flashId && shownAt.locationKey !== locationKey;
+}
+
 /**
  * 隠すか。知らせが無い・閉じた（時間切れを含む）・初めて出した画面から移った、のどれかなら隠す。
  * shownAt が別の知らせのもの（新しい知らせを初めて描いたところ）なら、今の画面で出したものとして扱う
@@ -57,6 +63,5 @@ export function isFlashHidden({
 }): boolean {
   if (flashId === null) return true;
   if (closedId === flashId) return true;
-  if (shownAt !== null && shownAt.id === flashId && shownAt.locationKey !== locationKey) return true;
-  return false;
+  return hasMovedAway(shownAt, flashId, locationKey);
 }
