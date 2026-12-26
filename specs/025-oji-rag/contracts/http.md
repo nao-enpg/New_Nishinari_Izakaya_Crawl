@@ -1,0 +1,43 @@
+# Contract: 相談の口（HTTP。F25 で変える・足すところ）
+
+**Spec**: [../spec.md](../spec.md) | **Plan**: [../plan.md](../plan.md) | 元の約束: `specs/010-oji-consult/contracts/http.md` と `specs/011-oji-variety/contracts/http.md`（ここに書かないところはそのまま）
+
+F10 の共通の決まり（POST だけ、JSON の本文、`userContext` で 401、ユーザーの値を受けない、相談の番号は本文、`Cache-Control: no-store`、`type: "oji"` のログの1行）と、状態の一覧（F10 の 1）は、新しい口にもそのまま当てはまる。変えるのは次の2つ。
+
+- **本文の大きさの上限**: `POST /oji/ask` だけ 2,048 バイト（200 書記素の質問のため）。ほかの口は 1,024 バイトのまま。
+- **1つの要求で呼ぶ Gemini**: `POST /oji/ask` は、埋め込み1回と生成1回、店のことを聞かれたときだけ生成をもう1回（Google マップ。research.md S-01・R-04）。3問の口は、おすすめの段で埋め込み1回が増える（生成は今のまま1回）。
+
+## 1. `POST /oji/consultations`・`/oji/answers`・`/oji/pick`・`/oji/others`（変えるところ）
+
+- 要求と応答の形は変えない。
+- `POST /oji/consultations`: 相談の行を作る `batch()` に、同じ人の消していない自由に聞くの文を消す3文を足す（data-model の 4）。
+- おすすめの段（`answers` の3問目・`pick`・`others`）: Gemini に渡す店を、research.md R-10・S-07 の探し方で12店に絞る（`pick` はまぜて12店）。探せないときは今の全店（クチコミなし）。`others` の `exhausted` の判定は今のまま（載せている店 − すすめた店）。
+
+## 2. `POST /oji/ask`（自由に聞く。新しい）
+
+要求の本文:
+
+| 往復 | 本文 |
+| --- | --- |
+| 1回目 | `{ "requestId": "<UUID>", "locale": "ja" \| "en", "turn": 1, "question": "<文>" }` |
+| 2・3回目 | `{ "consultationId": 12, "turn": 2 \| 3, "question": "<文>" }` |
+
+- `question` は research.md R-03 で整えて 1〜200 書記素。外れたら 400 `invalid`（Gemini を呼ばない。数えない）。ほかの名前の項目も `invalid`。
+- 1回目は、今の `POST /oji/consultations` と同じ確かめ（二重送信の `requestId`・載せている店が0件なら 503 `no_izakayas`・回数の上限で 429 `limited`）で、`kind = 'free'` の相談を作って数える。
+
+| 場合 | 応答 |
+| --- | --- |
+| 答えられた | 200 `{ ok: true, kind: "free_answer", consultationId, turn, reply, izakayas: [{ id, name, reason }]（0〜3）, plans: [{ id, name }], sources: [{ title, uri }]（Google マップを使ったときだけ1件以上。ほかは空）, turnsLeft: 0〜2 }` |
+| 2・3回目で、その人の自由に聞く相談が無い・ほかの人の相談 | 404 `not_found` |
+| `turn` が次の往復の番号でない（二重送信・4回目・終わった相談） | 409 `conflict` |
+| 2・3回目で、文がもう消えている（`texts_cleared_at` がある） | 409 `expired`（Gemini を呼ばない。シートは「新しく相談」を案内） |
+| 埋め込みか生成の失敗 | 502 `failed`・504 `timeout`・503 `resting`（1回目は相談を `failed` に。2・3回目は `in_progress` のまま、往復の番号を進めない） |
+
+- `izakayas` は、サーバーが探した12店の中の載せている店だけ（Gemini の答えのほかの番号は捨てる。research.md R-08）。`reason` は 120 字まで。
+- `sources` の `uri` は `https://` で始まるものだけ。`title` は 120 字まで。
+- 3回目の 200 を返す前に、相談を `finished` にし、文を消す（応答の本文には今回の文を入れて返す。D1 には残さない）。
+- `plans` は今のおすすめと同じく、その人の旅程表（カードの旅程表への追加のため）。
+
+## 3. ログの1行（`type: "oji"`）
+
+- `kind` に `free`、`step` に `ask` を足す。`ms`（要求を受けてから応答までのミリ秒）と `maps`（2回目を呼んだか）を足す。質問の文・答えの文・ベクトル・店の番号・相談の番号は出さない。
