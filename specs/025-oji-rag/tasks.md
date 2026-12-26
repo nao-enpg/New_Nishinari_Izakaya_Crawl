@@ -15,11 +15,11 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 > **始める条件（憲法の関門1）**
 >
-> - [ ] `/speckit-analyze` を、CRITICAL と HIGH が無くなるまで回す（ROADMAP の F25 の欄・差分台帳・`docs/architecture.md` も読み、対応表の抜け・承認されていない差分・architecture.md との食い違いを報告させる）。MEDIUM は直すか、見送る理由を下書きの PR の本文に書く。
-> - [ ] 設計に関わっていないサブエージェントのレビュー（plan と tasks）を反映する。
-> - [ ] （Nao）plan の選択 S-01〜S-08・文言の案（research.md）・「Nao に知らせること」（plan）を承認する。
-> - [ ] （Nao）`checklists/review.md` の 21 項目に印を付ける。
-> - [ ] 実装を始める時点の main で、マイグレーションの番号（`0009`）が空いているかを確かめ、合わなければ data-model.md・plan・research.md・この文書を直す。
+> - [x] `/speckit-analyze` を、CRITICAL と HIGH が無くなるまで回す（ROADMAP の F25 の欄・差分台帳・`docs/architecture.md` も読み、対応表の抜け・承認されていない差分・architecture.md との食い違いを報告させる）。MEDIUM は直すか、見送る理由を下書きの PR の本文に書く。
+> - [x] 設計に関わっていないサブエージェントのレビュー（plan と tasks）を反映する。
+> - [x] （Nao）plan の選択 S-01〜S-08・文言の案（research.md）・「Nao に知らせること」（plan）を承認する。
+> - [x] （Nao）`checklists/review.md` の 21 項目に印を付ける。
+> - [x] 実装を始める時点の main で、マイグレーションの番号（`0009`）が空いているかを確かめ、合わなければ data-model.md・plan・research.md・この文書を直す。
 >
 > **共通の決まり**
 >
@@ -308,4 +308,4 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
   - Google マップの情報を使った文に、載せていない店の名前が出てもサーバーは見分けられない（指示で禁じ、staging で確かめる）。
   - Workers Free の CPU の余裕が小さい（staging の 1102 で確かめ、ベクトルが 2,000 件を超える前に決め直す）。→ 本番は P7 で Workers Paid（CPU の上限 30,000ms）に入っていたので、この項目は無くなった。
   - Google マップの1日150回は目安（1回の呼び出しで複数回検索されうる）。→ 関門1の S-03 で上限を置かないことに決まり、この項目は無くなった。
-- 上の「始める条件」の印は、関門1で Nao が確かめてから付ける。
+- 上の「始める条件」の印は、2026-12-27 に Nao が関門1の選択 S-01〜S-08・文言の案・「Nao に知らせること」を承認し、`checklists/review.md` の21項目に「全部に印を付ける」と答えた後に付けた。マイグレーションの `0009` は、その時点の main（4207c97）で空いている。
