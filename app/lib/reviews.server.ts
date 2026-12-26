@@ -6,6 +6,7 @@
 // - D1 の失敗（例外）は捕まえずに投げる（本文は bind で渡すので、エラーの文に入らない）
 import { toDbDateTime } from "./db-datetime";
 import { dayJst } from "./oji/day-jst";
+import { bumpEmbeddingVersionStatement, deleteOwnReviewEmbeddingStatement } from "./oji/embeddings.server";
 import { REVIEW_DAILY_LIMIT, REVIEW_LIST_MAX, type ReviewDisplay, type ReviewItem, type ReviewListData } from "./reviews/rules";
 
 /** 件数の文（?1 店の番号） */
@@ -105,12 +106,18 @@ const DELETE_SQL = `DELETE FROM izakaya_reviews WHERE id = ?1 AND user_id = ?2 R
 /**
  * 本人が自分のクチコミを消す（data-model.md の 3.3。DELETE /izakaya_reviews/:id）。行ごと消す（物理削除。S-03 の D）。
  * 持ち主の条件（user_id = ログイン中のユーザー）を文の中に持つ。載せていない店の自分の行も消せる。
- * izakaya_reviews を参照するテーブルは無いので、連鎖削除も参照の壊れも無い（憲法 II）
+ * F25（specs/025-oji-rag の data-model の 4、research.md R-05）: おぢの検索用のベクトル（oji_review_embeddings）がクチコミを参照するので、
+ * 1回の batch() で、ベクトルの行を消す文 → ベクトルの版を上げる文 → クチコミを消す文の順に流す（子から親。連鎖削除を使わない。憲法 II）。
+ * 途中の文が失敗すれば全部戻る
  */
 export async function removeOwnReview(
-  db: Pick<D1Database, "prepare">,
-  input: { userId: number; reviewId: number },
+  db: Pick<D1Database, "prepare" | "batch">,
+  input: { userId: number; reviewId: number; now: Date },
 ): Promise<RemoveReviewOutcome> {
-  const result = await db.prepare(DELETE_SQL).bind(input.reviewId, input.userId).all();
-  return result.results.length > 0 ? "removed" : "not_found";
+  const results = await db.batch([
+    deleteOwnReviewEmbeddingStatement(db as D1Database, input.reviewId, input.userId),
+    bumpEmbeddingVersionStatement(db as D1Database, input.now),
+    db.prepare(DELETE_SQL).bind(input.reviewId, input.userId),
+  ]);
+  return (results[2]?.results.length ?? 0) > 0 ? "removed" : "not_found";
 }
