@@ -27,7 +27,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 > - マイグレーションは `migrations/0009_oji_rag.sql` の1つだけ（足すだけ）。生成した SQL に `DROP` があったら止めて報告する（CLAUDE.md の「作業の分担」）。
 > - D1 に書く処理はどれも1回の `batch()`（data-model の 4）。要求の中で Prisma の client を使わない（`env.DB` の文）。連鎖削除を使わない（憲法 II）。
 > - 利用者の質問の文・おぢの答えの文・ベクトル・店の番号を、ログ（`console` の行）に出さない（FR-025）。Gemini への要求の材料は、ユーザーの値を持てない型からだけ作る（FR-026。今の `OjiPromptInput` の決まり）。
-> - Google マップの2回目に `toolConfig`（位置）を付けない。Google マップの情報（文章・出典）を D1 に保存しない（FR-018・FR-019）。
+> - Google マップの道具に `toolConfig`（位置）を付けない。Google マップの出典を D1 に保存しない。Google マップの情報を使った答えの文は相談の間だけ持ち、出典と一緒にしか出さない（FR-018・FR-019）。
 > - 時刻は経路の関数が `new Date()` を1回だけ取り、日付・1時間の境・経過の計算に使う（テストで固定できるように）。
 > - Gemini と埋め込みの差し替えは E2E のビルドだけ（`vite.config.ts` の別名）。staging と本番のビルドに入らないことを、今の `check-build-artifacts` のやり方で確かめる。
 
@@ -120,15 +120,15 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
 - [ ] T020 [P] [US2] 自由に聞くの D1 の文の結合テスト。読む: data-model の 2〜4、research.md R-01・R-02。触る: `test/db/oji-free.test.ts`（1回目で相談を作って数える・上限・往復を取る文〈同じ番号を2つ目は取れない〉・往復の記録〈`position` が続きの番号〉・3往復目で `finished` と文の NULL と理由の空・店の番号と回数とトークンが残る・新しい相談〈3問・自由・上限で断った試み〉で前の文が消え、同じ `requestId` の相談は消さない・消した後に往復を書く文が何も書かない〈競合〉・2・3回目の失敗で往復が戻り回数とトークンが足される・ほかの人の相談は消さない・新しい相談と3往復目の `batch()` の途中の文を失敗させたら全部戻る）。
-- [ ] T021 [P] [US2] 自由に聞くの答えの検査と要求の組み立ての単体テスト。読む: contracts/gemini.md の 2、research.md R-08。触る: `test/oji-output.test.ts`・`test/oji-prompt.test.ts` に足す（12店の外の番号を捨てる・重なり・3店まで・`reply` の空と 600 字超え・`mapsShopId` の確かめ・考える量の変数〈low・medium・ほかは low〉・利用者の文とクチコミが資料の欄の中にあること）。
+- [ ] T021 [P] [US2] 自由に聞くの答えの検査と要求の組み立ての単体テスト。読む: contracts/gemini.md の 2、research.md R-08。触る: `test/oji-output.test.ts`・`test/oji-prompt.test.ts` に足す（12店の外の番号を捨てる・重なり・3店まで・`reply` の空と 600 字超え・考える量の変数〈low・medium・ほかは low〉・利用者の文とクチコミが資料の欄の中にあること）。
 - [ ] T022 [US2] 口 `POST /oji/ask` の結合テスト。読む: contracts/http.md の 2。触る: `test/oji-ask-route.test.ts`（401・CSRF・JSON でない・4,096 バイト超え・ほかの名前・質問の長さ・`turn` の食い違いと4回目で 409・ほかの人の相談で 404・`expired`〈文が消えた・最後の往復から1時間〉・確かめの順・同じ `requestId` の送り直しで同じ答え・同時の二重送信で Gemini は1回・1回目だけ数える・`no_izakayas`・ベクトルが0件で 503 `resting` と数えない・埋め込みの失敗で 502/504・2回目の失敗で往復の番号が進まない・応答の形・ログの1行に文と番号が無い）。
-- [ ] T023 [P] [US2] タブの中の会話の単体テスト。読む: research.md R-11、contracts/screens.md の 4。触る: `test/oji-return-state.test.ts` に足す（自由に聞くの形の保存と読み出し・捨てる条件・メールアドレスとユーザーの番号を持たない・Google マップの2回目の文と出典を持たず1回目の文を持つ）。
+- [ ] T023 [P] [US2] タブの中の会話の単体テスト。読む: research.md R-11、contracts/screens.md の 4。触る: `test/oji-return-state.test.ts` に足す（自由に聞くの形の保存と読み出し・捨てる条件・メールアドレスとユーザーの番号を持たない・Google マップの出典がある往復は答えの文と出典を一緒に持つ）。
 - [ ] T024 [P] [US2] E2E。読む: spec US2 の場面 1〜5・7・8、contracts/screens.md の 2・4。触る: `e2e/oji-free.spec.ts`（新しい。差し替えの答えで3往復・送っている間は欄と送るが押せない・雑談の答えでカードが出ない・カードの詳細と旅程表への追加・戻ると会話が戻り続けられる・201 文字・英語の画面）。
 
 ### Implementation for User Story 2
 
 - [ ] T025 [US2] `app/lib/oji/free.server.ts`: 相談を作る（今の `startConsultation` の回数の文を使う）・往復の記録・3往復目の消去・新しい相談のときの消去の文（T020 を通す）。`consultations.server.ts` の相談を始める `batch()` に消去の3文を足す。
-- [ ] T026 [US2] `gemini-client.server.ts`・`output.server.ts`・`prompt.server.ts` に自由に聞くの1回目（T021 を通す）。E2E の差し替えに自由に聞くの答えを足す。
+- [ ] T026 [US2] `gemini-client.server.ts`・`output.server.ts`・`prompt.server.ts` に自由に聞くの呼び出し（道具なし。T021 を通す）。E2E の差し替えに自由に聞くの答えを足す。
 - [ ] T027 [US2] `app/routes/oji-ask.ts` と `app/routes.ts`、本文の読み方（`request.server.ts` に `parseAskBody`。4,096 バイト）、ログの1行（`oji-log.server.ts` の `step` に `ask`、項目に `maps`。T022 を通す）。安全に関わるので Opus が差分を全部読む。
 - [ ] T028 [US2] `oji-sheet.tsx` に自由に聞くの画面（会話・欄・残りの往復・3往復目の後・失敗・`expired`）と、`return-state.ts` に会話の保存と戻し（T023・T024 を通す）。文言を辞書に足す。
 
@@ -138,19 +138,19 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ## Phase 5: User Story 3 - 載せている店のことを聞く (Priority: P2)
 
-**Goal**: 店のことでサイトに無い事実を聞かれたときだけ、Google マップの2回目で答え、出典を出す。
+**Goal**: 店のことを聞かれたときだけ、同じ1回の呼び出しに Google マップの道具を付けて答え、出典を出す（S-01 の B）。断られたら道具を外して呼び直す。
 
-**Independent Test**: 結合テストで、`mapsShopId` があり上限の内のときだけ2回目を呼び、3問では呼ばないこと。E2E で出典の行。
+**Independent Test**: 結合テストで、質問に店名か前の店を指す言葉があり上限の内のときだけ道具を付け、3問では付けないこと。E2E で出典の行。
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T029 [P] [US3] Google マップを呼ぶかの判定と2回目の要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 3。触る: `test/oji-maps.test.ts`（12店の外・載せていない店・1日150回〈呼ぶ前に取る・失敗でも戻さない〉・経過 6 秒を超えたら呼ばない・2回目の要求の `systemInstruction` と資料の囲み・打ち切りの計算・`tools` が `googleMaps` だけで `toolConfig` と `responseFormat` が無い・出典の `https` だけ・出典0件なら1回目の文・2回目の失敗で1回目の文）。
-- [ ] T030 [US3] 口の結合テストに足す。触る: `test/oji-ask-route.test.ts`（Google マップを使った往復で `sources`・`maps_calls`・トークンの合計・2回目の文と出典が D1 に無く、`oji_free_turns.reply` が1回目の文であること）。
+- [ ] T029 [P] [US3] 道具を付けるかの判定と要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 2。触る: `test/oji-maps.test.ts`（店名がそのまま入る・3文字未満の店名は比べない・前の店を指す言葉と前の往復の店・どちらも無ければ付けない・1日150回〈呼ぶ前に取る・失敗でも戻さない〉・`tools` が `googleMaps` だけで `toolConfig` が無く `responseFormat` と一緒・出典の `https` だけ・出典0件なら出典なし・4xx と読めない答えで経過 5 秒以内なら道具を外して1回だけ呼び直す・5 秒を超えたら呼び直さない）。
+- [ ] T030 [US3] 口の結合テストに足す。触る: `test/oji-ask-route.test.ts`（道具を付けた往復で `sources`・`maps_calls`・トークンの合計・出典が D1 に無いこと・答えの文は相談の間だけ持ち3往復目で消えること・呼び直しのログの `fallback`）。
 - [ ] T031 [P] [US3] E2E。読む: spec US3 の場面 2・3、contracts/screens.md の 3。触る: `e2e/oji-free.spec.ts` に足す（差し替えの出典つきの答えで、出典の行・「Google Maps」が `translate="no"`・リンク）。
 
 ### Implementation for User Story 3
 
-- [ ] T032 [US3] `gemini-client.server.ts` に2回目（Google マップ）、`oji-ask.ts` に判定と1日の数の文（data-model の 4）、E2E の差し替えに出典つきの答え（T029・T030 を通す）。
+- [ ] T032 [US3] `gemini-client.server.ts` に道具つきの呼び出しと呼び直し、`oji-ask.ts` に判定と1日の数の文（data-model の 4）、E2E の差し替えに出典つきの答え（T029・T030 を通す）。
 - [ ] T033 [US3] `oji-sheet.tsx` に出典の行（contracts/screens.md の 3）。色が docs/design.md に無ければ足し、コントラストを確かめる（T031 を通す）。
 
 **Checkpoint**: 店のことを聞くと Google マップの出典つきで答える。
@@ -314,9 +314,9 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
 
 ## 関門1の前の記録（2026-12-27）
 
-- 設計に関わっていないサブエージェント（Opus）のレビュー: CRITICAL 1（Google マップの文を D1 に残す設計）・HIGH 9 と、MEDIUM・LOW の多くを文書に反映した。主な直し: Google マップの2回目の文と出典を D1 とタブの中に残さない、往復を先に取る文と書く文の条件で消去との競合を無くす、新しい相談で消す文の順と同じ `requestId` の除外、`requestId` の送り直しの応答、`batch()` の戻りのテスト、S-06 を B（取り込みで店のベクトルを作る）に、質問の店名と前にすすめた店を必ず入れる、E2E の合成のベクトル、定期処理を1回20件に、テーブルを店とクチコミに分ける、すすめた店の `position` を続きの番号に、`waitUntil` の受け渡し、ベクトルが無いときは数えずに休み、本番の最初のベクトルの手順、ビルドの確かめ、定期処理のログの約束、ファイル名。
+- 設計に関わっていないサブエージェント（Opus）のレビュー: CRITICAL 1（Google マップの文を D1 に残す設計）・HIGH 9 と、MEDIUM・LOW の多くを文書に反映した。主な直し: Google マップの2回目の文と出典を D1 とタブの中に残さない（その後、関門1の S-01 で1回で両方使う作りに替わり、答えの文は規約のチャットの履歴の範囲で相談の間だけ持つ形にした）、往復を先に取る文と書く文の条件で消去との競合を無くす、新しい相談で消す文の順と同じ `requestId` の除外、`requestId` の送り直しの応答、`batch()` の戻りのテスト、S-06 を B（取り込みで店のベクトルを作る）に、質問の店名と前にすすめた店を必ず入れる、E2E の合成のベクトル、定期処理を1回20件に、テーブルを店とクチコミに分ける、すすめた店の `position` を続きの番号に、`waitUntil` の受け渡し、ベクトルが無いときは数えずに休み、本番の最初のベクトルの手順、ビルドの確かめ、定期処理のログの約束、ファイル名。
 - `/speckit-analyze`（レビューの直しの後）: CRITICAL・HIGH は見つからなかった。残る MEDIUM は次の3つで、どれも plan と research に書いて見送る案として関門1に出す。
-  - Google マップの2回目の文に、載せていない店の名前が出てもサーバーは見分けられない（指示で禁じ、staging で確かめる）。
+  - Google マップの情報を使った文に、載せていない店の名前が出てもサーバーは見分けられない（指示で禁じ、staging で確かめる）。
   - Workers Free の CPU の余裕が小さい（staging の 1102 で確かめ、ベクトルが 2,000 件を超える前に決め直す）。
   - Google マップの1日150回は目安（1回の呼び出しで複数回検索されうる）。
 - 上の「始める条件」の印は、関門1で Nao が確かめてから付ける。

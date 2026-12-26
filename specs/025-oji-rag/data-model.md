@@ -50,7 +50,7 @@ model OjiEmbeddingState {
   @@map("oji_embedding_state")
 }
 
-/// Google マップの2回目を呼んだ数（日本時間の日ごと。S-03）
+/// Google マップの道具を付けて呼んだ数（日本時間の日ごと。S-03）
 model OjiMapsDaily {
   dayJst  String @id @map("day_jst")
   count   Int    @default(0)
@@ -58,7 +58,7 @@ model OjiMapsDaily {
   @@map("oji_maps_daily")
 }
 
-/// 自由に聞くの往復（F25）。利用者の文とおぢの1回目の文は相談の間だけ持ち、終わったら NULL にする（FR-024。R-02）。Google マップの2回目の文は入れない（FR-019）
+/// 自由に聞くの往復（F25）。利用者の文とおぢの答えの文は相談の間だけ持ち、終わったら NULL にする（FR-024。R-02）。Google マップの情報を使った答えも同じ（規約のチャットの履歴の範囲。出典は持たない）
 model OjiFreeTurn {
   id             Int             @id @default(autoincrement())
   consultationId Int             @map("consultation_id")
@@ -66,9 +66,9 @@ model OjiFreeTurn {
   turnNo         Int             @map("turn_no")
   /// 利用者が書いた質問（整えた後。相談が終わったら NULL）
   question       String?
-  /// おぢの1回目の答えの文（サイトのデータだけの答え。相談が終わったら NULL）
+  /// おぢの答えの文（相談が終わったら NULL）
   reply          String?
-  /// Google マップの2回目を使って答えたか
+  /// Google マップの出典があったか
   mapsUsed       Boolean         @default(false) @map("maps_used")
   createdAt      DateTime        @map("created_at")
   consultation   OjiConsultation @relation(fields: [consultationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -80,7 +80,7 @@ model OjiFreeTurn {
 
 - `Izakaya`・`IzakayaReview`・`OjiConsultation` に対の関係を足す。参照はどれも `ON DELETE NO ACTION`（連鎖削除を使わない。憲法 II）。
 - ベクトルの行は D1 にある自前のデータ（店名・紹介・タグ・クチコミ）から作ったもので、Google の値は入らない（憲法 IV）。
-- 出典（Google マップの `uri`・`title`）と2回目の文章は保存しない（FR-019）。
+- 出典（Google マップの `uri`・`title`）は D1 に保存しない（FR-019。タブの中の会話にだけ持つ）。
 - 一意のキー（店の番号・クチコミの番号）があるので、作り直しは `INSERT … ON CONFLICT DO UPDATE` で何度流しても同じ結果になる。
 
 ## 2. `oji_consultations` に足す列
@@ -88,13 +88,13 @@ model OjiFreeTurn {
 | 列 | 型 | 既定 | 中身 |
 | --- | --- | --- | --- |
 | `free_turn` | INTEGER NOT NULL | 0 | 自由に聞くで取った往復の番号（R-04。3問の相談は 0 のまま） |
-| `maps_calls` | INTEGER NOT NULL | 0 | Google マップの2回目を呼んだ数（費用の確かめ） |
+| `maps_calls` | INTEGER NOT NULL | 0 | Google マップの道具を付けて呼んだ数（費用の確かめ） |
 | `embed_calls` | INTEGER NOT NULL | 0 | 質問の埋め込みを呼んだ数 |
 | `embed_chars` | INTEGER NOT NULL | 0 | 質問の埋め込みに渡した文字の数（費用の確かめ。FR-023） |
 | `texts_cleared_at` | DATETIME | NULL | 自由に聞くの文を消した日時（R-02）。NULL なら消していない |
 
 - `kind` に `free` を足す（今は `normal`・`pick`）。`status` に `finished`（自由に聞くの3往復目を答えた）を足す。
-- `gemini_calls`・`input_tokens`・`output_tokens` は、自由に聞くでは1回目と2回目の分を足す。
+- `gemini_calls`・`input_tokens`・`output_tokens` は、道具を外して呼び直したときは両方の分を足す。
 - 3問の相談の行は `free_turn = 0`・`maps_calls = 0` のまま（FR-018）。埋め込みは3問のおすすめの段でも `embed_calls` と `embed_chars` に足す。
 
 ## 3. 状態の移り方（自由に聞く）
@@ -125,4 +125,4 @@ model OjiFreeTurn {
 - `EmbeddingRow`: `{ kind: "shop" | "review"; izakayaId: number; reviewId: number | null; values: Int8Array; scale: number }`。
 - `RankedShop`: `{ izakayaId: number; score: number; reviewIds: number[] }`（クチコミは近い順に3件まで）。
 - `OjiPromptInput` の店の型に `reviews?: string[]`（本文だけ）を足し、`description` を空のとき持たない形にする。ユーザーの値（名前・ユーザーの番号・日付）を持つ欄は足さない。
-- 自由に聞くの要求の材料 `OjiFreePromptInput`: `{ locale; question: string; history: { question: string; reply: string }[]; izakayas: …; time; knobs }`。`history.reply` は1回目の文。ユーザー・セッション・要求の型と値は読み込まない（今の R-04 の決まり）。
+- 自由に聞くの要求の材料 `OjiFreePromptInput`: `{ locale; question: string; history: { question: string; reply: string }[]; izakayas: …; time; knobs }`。`history.reply` は前の答えの文。ユーザー・セッション・要求の型と値は読み込まない（今の R-04 の決まり）。

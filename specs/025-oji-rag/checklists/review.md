@@ -42,16 +42,16 @@
   - 根拠: contracts/http.md の 2、research.md R-03、spec FR-005〜FR-007
 - [ ] CHK010 利用者の文とクチコミの本文を、資料の欄に入れて指示として扱わせない作りと、雑談・載せていない店への答え方が、確かめられる形で書いてあるか？ [Clarity, Spec §FR-010・FR-011, Contracts §gemini 2]
   - 根拠: spec FR-010・FR-011、US2 の場面 6・7、contracts/gemini.md の 2
-- [ ] CHK011 カードに出す店を「探した12店の中の載せている店」にサーバーが絞ることが、自由に聞くと Google マップの2回目の両方で書いてあるか？ [Coverage, Spec §FR-009・SC-002, Research §R-08]
+- [ ] CHK011 カードに出す店を「探した12店の中の載せている店」にサーバーが絞ることが、Google マップの道具を付けた往復でも書いてあるか？ [Coverage, Spec §FR-009・SC-002, Research §R-08]
   - 根拠: spec FR-009・SC-002、research.md R-08、contracts/gemini.md の 2・3
 
 ## Google の規約と外部 API
 
 - [ ] CHK012 Google マップの出典の見せ方（置き場所・「Google Maps」の表記・訳さない・色と大きさ・リンク）が、文書の決まりと同じ細かさで書いてあるか？ [Completeness, Spec §FR-019, Research §R-09, Contracts §screens 3]
   - 根拠: research.md R-09、contracts/screens.md の 3
-- [ ] CHK013 Google マップの情報（2回目の文と出典）を D1 にもタブの中にも保存しないことと、利用者の現在地を渡さないことが書いてあるか？ [Clarity, Spec §FR-018・FR-019]
+- [ ] CHK013 Google マップの情報を相談の間だけ持ち（出典は D1 に保存せずタブの中だけ）、出典と一緒にしか出さないことと、利用者の現在地を渡さないことが書いてあるか？ [Clarity, Spec §FR-018・FR-019]
   - 根拠: spec FR-018・FR-019、data-model の 1、contracts/gemini.md の 3
-- [ ] CHK014 Google マップを使う場面（自由に聞くで、店のことを聞かれたときだけ）の判定のやり方と、3問で使わないことが、テストできる形で書いてあるか？ [Measurability, Spec §FR-018, Research §S-02]
+- [ ] CHK014 Google マップの道具を付ける場面（自由に聞くで、店のことを聞かれたときだけ）の判定のやり方と、3問で使わないこと、1回で両方使う作りが断られたときの呼び直しと staging での確かめ方が、テストできる形で書いてあるか？ [Measurability, Spec §FR-018, Research §S-02]
   - 根拠: spec FR-018・US3 の場面 5、research.md S-02
 - [ ] CHK015 埋め込みや生成が失敗したときに、3問は今の動きに戻し、自由に聞くはシートの中の知らせだけでページを止めないことが書いてあるか？ [Coverage, Spec §FR-021, Research §R-04]
   - 根拠: spec FR-021・US4 の場面 4、research.md R-04・R-10
