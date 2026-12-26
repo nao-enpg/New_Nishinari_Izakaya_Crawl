@@ -199,10 +199,12 @@ test.describe("静的ファイル（public/_headers）", () => {
     expect(response.status()).toBe(404);
   });
 
-  test("robots.txt はすべてを許可し、ヘッダーが付く", async ({ request }) => {
+  // 一覧の並びの種（random）と出す件数（shown）の付いた URL だけはクロールさせない。種は要求ごとに新しくなり、クローラーには URL が尽きず、
+  // 開くたびに写真の部品（作るごとに課金）が読み込まれるため（Places UI Kit の回数を減らす案 A。2026-12-26 Nao）。canonical はもとから両方を除いている
+  test("robots.txt は、種と件数の付いた一覧の URL のほかをすべて許可し、ヘッダーが付く", async ({ request }) => {
     const response = await request.get("/robots.txt");
     expect(response.status()).toBe(200);
-    expect((await response.text()).trim()).toBe("User-agent: *\nAllow: /");
+    expect((await response.text()).trim()).toBe("User-agent: *\nAllow: /\nDisallow: /*random=\nDisallow: /*shown=");
     expectSecurityHeaders(response, "/robots.txt");
   });
 

@@ -10,6 +10,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlacePhoto } from "../app/components/place-photo";
+import { placeElementCache } from "../app/lib/google/place-element-cache";
 import { placeElementSpec } from "../app/lib/google/place-elements";
 import { installFakeDom, mount, type FakeDocument, type FakeElement } from "./helpers/fake-dom";
 
@@ -134,6 +135,7 @@ describe('帰属の要素に dark-scheme-color="white" と light-scheme-color="w
 
   beforeEach(() => {
     ({ document } = installFakeDom());
+    placeElementCache.clear();
     observed = [];
     vi.stubGlobal(
       "IntersectionObserver",
@@ -184,5 +186,88 @@ describe('帰属の要素に dark-scheme-color="white" と light-scheme-color="w
       expect(child.hasAttribute("dark-scheme-color"), child.tagName).toBe(false);
       expect(child.hasAttribute("light-scheme-color"), child.tagName).toBe(false);
     }
+  });
+
+  /** 偽の要素の gmp-error を起こす（付いている受け口を全部呼ぶ） */
+  function fireError(element: FakeElement) {
+    for (const listener of [...((element.listeners["gmp-error"] ?? []) as (() => void)[])]) listener();
+  }
+
+  function frameOf(view: { container: FakeElement }) {
+    return view.container.findAll(placeElementSpec("card").tag);
+  }
+
+  const card = () => (
+    <MemoryRouter initialEntries={["/izakayas?locale=ja"]}>
+      <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} />
+    </MemoryRouter>
+  );
+
+  it("案 E: 外れた後に同じ店の枠がまた描かれたら、画面に入るのを待たずに、前に作った要素をそのまま付け直す（新しく作らない）", async () => {
+    const first = await mount(document, card());
+    await enterViewport();
+    const created = frameOf(first)[0];
+    expect(created, "部品の要素が作られていない").toBeDefined();
+    await first.unmount();
+
+    const second = await mount(document, card());
+    // 画面に入ったことにしていないのに、同じ要素が付いている。見張り（IntersectionObserver）も付けていない
+    expect(frameOf(second)).toHaveLength(1);
+    expect(frameOf(second)[0]).toBe(created);
+    expect(observed).toHaveLength(0);
+  });
+
+  it("案 E: 同じ店の枠が同時に2つあるときは、2つ目は新しく作る（1つの要素を取り合わない）", async () => {
+    const first = await mount(document, card());
+    await enterViewport();
+    const created = frameOf(first)[0]!;
+    const second = await mount(document, card());
+    await enterViewport();
+    expect(frameOf(second)).toHaveLength(1);
+    expect(frameOf(second)[0]).not.toBe(created);
+    expect(frameOf(first)[0]).toBe(created);
+  });
+
+  it.each(["card", "detail"] as const)(
+    "案 E: 中が押された要素（%s）は使い回さない（Google の小窓〈情報・写真の拡大〉を開いたまま戻った部品を付け直すと、小窓が壊れて残るため）",
+    async (variant) => {
+      const view = () => (
+        <MemoryRouter initialEntries={["/izakayas?locale=ja"]}>
+          <PlacePhoto placeId={PLACE_ID} maps={{ browserKey: "dummy-key" }} variant={variant} />
+        </MemoryRouter>
+      );
+      const tag = placeElementSpec(variant).tag;
+      const first = await mount(document, view());
+      await enterViewport();
+      const created = first.container.findAll(tag)[0]!;
+      // 部品の中が押された（閉じた shadow DOM の中の click も、部品の要素まで届く）
+      const clicks = (created.listeners["click"] ?? []) as (() => void)[];
+      expect(clicks.length, "click の受け口が無い").toBeGreaterThan(0);
+      await act(async () => clicks.forEach((listener) => listener()));
+      // 押しただけでは、出ている部品は替わらない
+      expect(first.container.findAll(tag)[0]).toBe(created);
+      await first.unmount();
+
+      const second = await mount(document, view());
+      expect(second.container.findAll(tag)).toHaveLength(0);
+      await enterViewport();
+      expect(second.container.findAll(tag)).toHaveLength(1);
+      expect(second.container.findAll(tag)[0]).not.toBe(created);
+    },
+  );
+
+  it("案 E: gmp-error が出た要素は使い回さない（代替の画像に替わり、次の枠では作り直す）", async () => {
+    const first = await mount(document, card());
+    await enterViewport();
+    const created = frameOf(first)[0]!;
+    await act(async () => fireError(created));
+    expect(frameOf(first)).toHaveLength(0);
+    await first.unmount();
+
+    const second = await mount(document, card());
+    expect(frameOf(second)).toHaveLength(0);
+    await enterViewport();
+    expect(frameOf(second)).toHaveLength(1);
+    expect(frameOf(second)[0]).not.toBe(created);
   });
 });

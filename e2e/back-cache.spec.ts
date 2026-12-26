@@ -120,6 +120,59 @@ test.describe("一覧に戻るとすぐ出る（US1、FR-001・FR-002・FR-005�
   });
 });
 
+/** 作った写真の部品の種類と place_id（課金の件数）。作った順。偽の読み込み口（app/lib/google/maps-loader.e2e.ts）の記録 */
+function createdPlaceElements(page: Page): Promise<{ tag: string; placeId: string }[]> {
+  return page.evaluate(() =>
+    (window as unknown as { __e2eGoogle: { placeElementKinds: { tag: string; placeId: string }[] } }).__e2eGoogle.placeElementKinds.slice(),
+  );
+}
+
+// Places UI Kit の回数を減らす案 E（app/lib/google/place-element-cache.ts。2026-12-26 Nao）
+test.describe("戻ったとき写真の部品を作り直さない（案 E）", () => {
+  test("詳細 → 戻る をくり返しても部品は増えない。詳細の部品の中を押した後は、次に開いた詳細の部品だけを作り直す", async ({ page }) => {
+    await open(page, "/izakayas", { locale: "ja" });
+    await waitForHydration(page);
+    await waitForSeedWritten(page);
+    const shop = (await cardIds(page))[0]!;
+    const cards = main(page).getByTestId("e2e-place-photo");
+    const detail = main(page).getByTestId("e2e-place-details");
+    await expect(cards.first()).toBeVisible();
+    // 最初の画面の分を作り終わるまで待つ
+    let listed = -1;
+    await expect
+      .poll(async () => {
+        const previous = listed;
+        listed = (await createdPlaceElements(page)).length;
+        return listed > 0 && listed === previous;
+      })
+      .toBe(true);
+
+    const visit = async () => {
+      await openShopFromList(page, shop);
+      await expect(detail).toBeVisible();
+    };
+    const back = async () => {
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === "/izakayas");
+      await expect(cards.first()).toBeVisible();
+    };
+    for (let i = 0; i < 3; i++) {
+      await visit();
+      await back();
+    }
+    // 増えたのは詳細の1件だけ
+    expect(await createdPlaceElements(page)).toHaveLength(listed + 1);
+
+    await visit();
+    await detail.click();
+    await back();
+    expect(await createdPlaceElements(page)).toHaveLength(listed + 1);
+    await visit();
+    await expect.poll(async () => (await createdPlaceElements(page)).length).toBe(listed + 2);
+    expect((await createdPlaceElements(page)).at(-1)?.tag).toBe("gmp-place-details");
+  });
+});
+
 test.describe("変えた後に戻ると古い状態が出ない（US2）と、旅程表・マイページ（US3）", () => {
   test("一覧でお気に入りに登録 →「次の10件」→ 詳細 → 戻る で、ハートが登録済み（読み直す）。マイページ → お気に入りの店 → 戻る は要求0件（US2 の場面 1・3、US3 の場面 3、SC-004）", async ({ page }, testInfo) => {
     await loginAs(page, "ja", uniqueGoogleSub(testInfo));
