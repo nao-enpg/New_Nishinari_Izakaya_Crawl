@@ -16,9 +16,9 @@
 
 ## Legacy Parity（現行との同等性）
 
-- [ ] CHK001 入口・自由に聞く・3問の探し方の変更が差分台帳 A-005 の「F25 で足すもの」に、クチコミを Gemini に送ることとベクトルが A-008 の「F25 で変えるもの」に収まり、S09・S10 が Legacy Coverage で要件に対応しているか？ [Consistency, Spec §Legacy Coverage]
+- [ ] CHK001 入口・自由に聞くの追加が差分台帳 A-005 の「F25 で足すもの」に、クチコミを Gemini に送ることとベクトルが A-008 の「F25 で変えるもの」に収まり、S09・S10 が Legacy Coverage で要件に対応しているか？ [Consistency, Spec §Legacy Coverage]
   - 根拠: spec の Legacy Coverage、docs/deviations.md の A-005・A-008 の行
-- [ ] CHK002 「3問で選ぶ」の流れ（3問・きまぐれ・ほかの店も・戻ったとき）で変わるのが「おすすめに渡す店の選び方」だけだと、はっきり書いてあるか？ [Clarity, Spec §FR-002・FR-016]
+- [ ] CHK002 「3問で選ぶ」の流れ（3問・きまぐれ・ほかの店も・戻ったとき）が今と何も変わらない（資料も全店・クチコミなしのまま）と、はっきり書いてあるか？ [Clarity, Spec §FR-002・FR-016]
   - 根拠: spec FR-002・FR-016、contracts/http.md の 1
 - [ ] CHK003 今のおぢの E2E を「入口で1手足すだけ」で通すという約束が、確かめられる形で書いてあるか？ [Measurability, Spec §SC-006・FR-030]
   - 根拠: spec SC-006、research.md R-16
@@ -53,8 +53,8 @@
   - 根拠: spec FR-018・FR-019、data-model の 1、contracts/gemini.md の 3
 - [ ] CHK014 Google マップの道具を付ける場面（自由に聞くで、店のことを聞かれたときだけ）の判定のやり方と、3問で使わないこと、1回で両方使う作りが断られたときの呼び直しと staging での確かめ方が、テストできる形で書いてあるか？ [Measurability, Spec §FR-018, Research §S-02]
   - 根拠: spec FR-018・US3 の場面 5、research.md S-02
-- [ ] CHK015 埋め込みや生成が失敗したときに、3問は今の動きに戻し、自由に聞くはシートの中の知らせだけでページを止めないことが書いてあるか？ [Coverage, Spec §FR-021, Research §R-04]
-  - 根拠: spec FR-021・US4 の場面 4、research.md R-04・R-10
+- [ ] CHK015 埋め込みや生成が失敗したときに、3問に影響せず、自由に聞くはシートの中の知らせだけでページを止めないことが書いてあるか？ [Coverage, Spec §FR-021, Research §R-04]
+  - 根拠: spec FR-021、research.md R-04・R-10
 
 ## 費用と上限
 

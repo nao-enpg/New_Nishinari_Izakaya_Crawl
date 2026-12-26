@@ -8,7 +8,7 @@
 
 - `POST …/models/gemini-embedding-2:embedContent`（質問）と `:batchEmbedContents`（取り込みは1回に100件まで、定期処理は1回に20件まで）。`outputDimensionality: 768`。
 - 文の形（公式の文書の書き方）:
-  - 質問: `task: search result | query: <今の質問> <前の質問（新しい順）>`（3問は `<問の文>：<選んだ答え>` を3つ）
+  - 質問: `task: search result | query: <今の質問> <前の質問（新しい順）>`（自由に聞くだけ。3問は埋め込みを使わない）
   - 店: `title: <店名> | text: <紹介> タグ: <タグの名前（、でつなぐ）>`（空の項目は入れない）
   - クチコミ: `title: <店名> | text: <本文>`
 - 打ち切り: 質問は 3 秒、定期処理は 20 秒。キーが無い・429 は `resting`、ほかは `failed`。

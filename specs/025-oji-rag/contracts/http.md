@@ -5,13 +5,13 @@
 F10 の共通の決まり（POST だけ、JSON の本文、`userContext` で 401、ユーザーの値を受けない、相談の番号は本文、`Cache-Control: no-store`、`type: "oji"` のログの1行）と、状態の一覧（F10 の 1）は、新しい口にもそのまま当てはまる。変えるのは次の2つ。
 
 - **本文の大きさの上限**: `POST /oji/ask` だけ 4,096 バイト（200 書記素の質問〈絵文字の合成を含む〉のため）。ほかの口は 1,024 バイトのまま。
-- **1つの要求で呼ぶ Gemini**: `POST /oji/ask` は、埋め込み1回と生成1回（店のことを聞かれたときは Google マップの道具を付ける。断られたら道具を外して1回だけ呼び直す。research.md S-01・R-04）。3問の口は、おすすめの段で埋め込み1回が増える（生成は今のまま1回）。
+- **1つの要求で呼ぶ Gemini**: `POST /oji/ask` は、埋め込み1回と生成1回（店のことを聞かれたときは Google マップの道具を付ける。断られたら道具を外して1回だけ呼び直す。research.md S-01・R-04）。3問の口は今のまま（生成1回。埋め込みなし）。
 
 ## 1. `POST /oji/consultations`・`/oji/answers`・`/oji/pick`・`/oji/others`（変えるところ）
 
 - 要求と応答の形は変えない。
 - `POST /oji/consultations`: 相談の行を作る `batch()` に、同じ人の消していない自由に聞くの文を消す3文を足す（data-model の 4）。
-- おすすめの段（`answers` の3問目・`pick`・`others`）: Gemini に渡す店を、research.md R-10・S-07 の探し方で12店に絞る（`pick` はまぜて12店）。探せないときは今の全店（クチコミなし）。`others` の `exhausted` の判定は今のまま（載せている店 − すすめた店）。
+- おすすめの段（`answers` の3問目・`pick`・`others`）: 今のまま（全店の資料・クチコミなし。research.md R-10）。
 
 ## 2. `POST /oji/ask`（自由に聞く。新しい）
 

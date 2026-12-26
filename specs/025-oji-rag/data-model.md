@@ -87,7 +87,7 @@ model OjiFreeTurn {
 
 - `kind` に `free` を足す（今は `normal`・`pick`）。`status` に `finished`（自由に聞くの3往復目を答えた）を足す。
 - `gemini_calls`・`input_tokens`・`output_tokens` は、道具を外して呼び直したときは両方の分を足す。
-- 3問の相談の行は `free_turn = 0`・`maps_calls = 0` のまま（FR-018）。埋め込みは3問のおすすめの段でも `embed_calls` と `embed_chars` に足す。
+- 3問の相談の行は `free_turn = 0`・`maps_calls = 0` のまま（FR-018）。`embed_calls`・`embed_chars` も 0 のまま（3問は埋め込みを使わない）。
 
 ## 3. 状態の移り方（自由に聞く）
 

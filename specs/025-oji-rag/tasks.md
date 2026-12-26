@@ -9,7 +9,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 **Prerequisites**: plan.md, spec.md（Clarifications は壁打ちと clarify の決定）, research.md（C-1〜C-4、S-01〜S-08、文言の案、R-01〜R-16）, data-model.md, contracts/http.md・gemini.md・screens.md, quickstart.md
 
-**Tests**: 憲法 VI と spec の FR-030 がテストを求めている。ドメインロジック（質問の整え方・近さと上位・8 ビットの縮め・資料の組み立て・答えの検査・Google マップを呼ぶかの判定）の単体テスト、ローカルの D1 の結合テスト（口・文を消す3つの時・クチコミの削除の `batch()`・定期処理・3問の絞り込み）、US ごとの E2E（Gemini の生成と埋め込みは差し替え）を、実装の前に書き、失敗することを確かめる。
+**Tests**: 憲法 VI と spec の FR-030 がテストを求めている。ドメインロジック（質問の整え方・近さと上位・8 ビットの縮め・資料の組み立て・答えの検査・Google マップを呼ぶかの判定）の単体テスト、ローカルの D1 の結合テスト（口・文を消す3つの時・クチコミの削除の `batch()`・定期処理・3問の資料が今のままなこと）、US ごとの E2E（Gemini の生成と埋め込みは差し替え）を、実装の前に書き、失敗することを確かめる。
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
@@ -69,8 +69,8 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 - [ ] T002 [P] 質問の整え方の単体テスト。読む: research.md R-03、spec FR-005。触る: `test/oji-free-question.test.ts`（NFC・制御文字・前後の空白・空白だけ・200 書記素の境〈絵文字の合成を含む〉・201 で `invalid`）。
 - [ ] T003 [P] 8 ビットの縮めと戻し・元の文とハッシュの単体テスト。読む: research.md S-04・R-05、contracts/gemini.md の 1。触る: `test/oji-embedding-codec.test.ts`（768 個の往復で内積の誤差が小さい・base64 の長さ・倍率 0 の全零・店とクチコミと質問の元の文の形〈空の項目を入れない〉・ハッシュがモデル名と次元で変わる・合成のベクトルで縮める前と後の上位12店がほぼ同じ〈quickstart の 3 の 8〉）。
-- [ ] T004 [P] 近さと上位の単体テスト。読む: research.md R-06・S-07。触る: `test/oji-retrieval.test.ts`（店とクチコミの点数の大きいほう・同点は番号の小さい順・載せていない店を除く・除く店〈ほかの店も〉・12店・1店のクチコミは近い順に3件・ベクトルが0件のときの空・必ず入れる店〈質問と前の質問の店名・前の往復ですすめた店。3文字未満の店名は比べない・12店を超えたら新しい往復のものを残す〉・本文が読めないクチコミの番号を資料に入れない）。
-- [ ] T005 [P] 資料の組み立ての単体テスト。読む: research.md R-07、data-model の 5、contracts/gemini.md の 2。触る: `test/oji-prompt.test.ts` に足す（紹介が空・タグが0・クチコミが0の店で欄を書かない・紹介 200 字まで・クチコミ3件まで〈質問が無いときは新しい順〉・質問とクチコミの中の囲みの印を置き換える・材料の型に名前とユーザーの番号と日付の欄が無いこと〈型のテスト〉・F11 の「紹介が空の印」を外したことに合わせた今のテストの直し）。
+- [ ] T004 [P] 近さと上位の単体テスト。読む: research.md R-06・S-07。触る: `test/oji-retrieval.test.ts`（店とクチコミの点数の大きいほう・同点は番号の小さい順・載せていない店を除く・12店・1店のクチコミは近い順に3件・ベクトルが0件のときの空・必ず入れる店〈質問と前の質問の店名・前の往復ですすめた店。3文字未満の店名は比べない・12店を超えたら新しい往復のものを残す〉・本文が読めないクチコミの番号を資料に入れない）。
+- [ ] T005 [P] 資料の組み立ての単体テスト。読む: research.md R-07、data-model の 5、contracts/gemini.md の 2。触る: `test/oji-prompt.test.ts` に足す（紹介が空・タグが0・クチコミが0の店で欄を書かない・紹介 200 字まで・クチコミ3件まで・質問とクチコミの中の囲みの印を置き換える・材料の型に名前とユーザーの番号と日付の欄が無いこと〈型のテスト〉。自由に聞くの資料だけで、3問の資料〈80 字の切り・紹介が空の印〉の今のテストはそのまま通ること）。
 - [ ] T006 [P] ローカルの D1 のテスト（テーブルと文）。読む: data-model の 1・4。触る: `test/db/oji-embeddings.test.ts`（店とクチコミのベクトルの upsert〈同じ入力で2回流して同じ行〉・版の番号・クチコミのベクトルを作る文がクチコミの無いときに何もしない・クチコミの削除の `batch()`〈ベクトル → 版 → クチコミの順。途中の文を失敗させたら全部戻る〉・ほかの人のクチコミでは何も消えない）。
 - [ ] T007 [P] 埋め込みの呼び出しの単体テスト（`fetch` を差し替える）。読む: contracts/gemini.md の 1。触る: `test/oji-embedding-client.test.ts`（ヘッダーが2つだけ・`outputDimensionality: 768`・質問と店の文の形・キーが無い/429 で `resting`・打ち切り 3 秒で `timeout`・形の違う応答で `failed`・バッチ100件まで）。
 - [ ] T008 [P] 定期処理（ベクトルを揃える）の結合テスト。読む: research.md R-05・R-12・S-06。触る: `test/db/oji-embeddings-sync.test.ts`（無い店とクチコミを作る・ハッシュが変わった店を作り直す・消えたクチコミの行を消す・1回20件まで・変えたら版を上げる・変わりが無ければ埋め込みを呼ばない・埋め込みの失敗で例外を外に出さず1行のログ〈番号と本文を出さない〉・店約250件とクチコミ約1,000件でハッシュの計算と20件の縮めの時間の目安を計る〈今の CPU の見積もりのテストのやり方〉）。
@@ -157,21 +157,9 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ---
 
-## Phase 6: User Story 4 - 3問のおすすめがクチコミも踏まえる (Priority: P2)
+## Phase 6: User Story 4 -（取り下げ）
 
-**Goal**: 3問のおすすめ・ほかの店も・きまぐれで、渡す店を12店に絞り、クチコミも渡す。探せないときは今の全店に戻す。
-
-**Independent Test**: 結合テストで、渡す店が12店でクチコミの欄があり、探せないときは全店（クチコミなし）。今の3問の E2E がそのまま通る。
-
-### Tests for User Story 4（先に書き、失敗することを確かめる）
-
-- [ ] T034 [US4] 3問の口の結合テストに足す。読む: research.md R-10・S-07、contracts/http.md の 1。触る: `test/oji-answers-route.test.ts`・`test/oji-pick-route.test.ts`・`test/oji-others-route.test.ts`（3問の答えからの質問・12店・クチコミ3件・おまかせの答えを入れない・3つともおまかせならまぜて12店・ほかの店もは出した店を除く・ベクトルが0件や埋め込みの失敗で今の全店に戻り相談は失敗にならない・`maps_calls` が 0 のまま）。
-
-### Implementation for User Story 4
-
-- [ ] T035 [US4] `consultations.server.ts` のおすすめの資料の読み方と、`oji-answers.ts`・`oji-pick.ts`・`oji-others.ts` の探し方（T034 を通す）。
-
-**Checkpoint**: 3問のおすすめが近い店に絞られ、画面は今のまま。
+2026-12-27 の関門1で Nao が3問の絞り込みとクチコミを取り下げた（spec の Clarifications）。T034・T035 は無し。3問の資料が今のままなことは、今の3問の口と `test/oji-prompt.test.ts` のテストが直さずに通ることで確かめる（T040・T047）。
 
 ---
 
@@ -247,7 +235,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### Phase Dependencies
 
-- Phase 1 → Phase 2（ベクトル・探し方・資料・テーブル・定期処理）→ Phase 3（US1）→ Phase 4（US2）→ Phase 5（US3）。Phase 6（US4）と Phase 7（US5）は Phase 2 の後ならいつでもよいが、`consultations.server.ts`（US2 と US4）と `oji-sheet.tsx`（US1〜US3）を共有するので、1つずつ進める。
+- Phase 1 → Phase 2（ベクトル・探し方・資料・テーブル・定期処理）→ Phase 3（US1）→ Phase 4（US2）→ Phase 5（US3）。Phase 7（US5）は Phase 2 の後ならいつでもよいが、`oji-sheet.tsx`（US1〜US3）などを共有するので、1つずつ進める（Phase 6 は取り下げ）。
 - Phase 8 → Phase 9 → Phase 10 → マージ → Phase 11。
 
 ### Within Each User Story
@@ -266,7 +254,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### MVP First（User Story 1 と 2）
 
-Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す。Google マップ（US3）・3問の絞り込み（US4）・定期処理の消去とクチコミの作り直し（US5）はその上に足す。
+Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す。Google マップ（US3）・定期処理の消去とクチコミの作り直し（US5）はその上に足す。
 
 ### サブエージェントへの渡し方（CLAUDE.md「作業の分担」）
 
@@ -292,16 +280,16 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
 | FR-001・FR-003 | T017・T018・T019 |
 | FR-002 | T018・T019・T040 |
 | FR-004〜FR-008 | T002・T010・T020・T022・T024・T025・T027・T028 |
-| FR-009・SC-002 | T021・T026・T029・T034 |
+| FR-009・SC-002 | T021・T026・T029 |
 | FR-010・FR-011・FR-012 | T005・T021・T024・T026 |
 | FR-013 | T022・T024・T028 |
 | FR-013a | T023・T024・T028 |
 | FR-014・FR-017 | T005・T015 |
 | FR-015 | T003・T004・T011・T012・T013・T014・T016a |
-| FR-016・SC-004 | T034・T035 |
+| FR-016 | T040・T047（今の3問のテストがそのまま通る。SC-004 は取り下げ） |
 | FR-018・FR-019 | T029・T030・T031・T032・T033 |
 | FR-020・SC-005 | T006・T008・T014・T016・T016b・T037・T039・T042・T054a |
-| FR-021 | T022・T034 |
+| FR-021 | T022 |
 | FR-022・FR-023 | T021・T022・T030・T043 |
 | FR-024・SC-003 | T020・T025・T036・T038 |
 | FR-025・FR-026 | T005・T021・T022・T048 |
