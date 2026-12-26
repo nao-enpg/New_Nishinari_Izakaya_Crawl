@@ -50,14 +50,6 @@ model OjiEmbeddingState {
   @@map("oji_embedding_state")
 }
 
-/// Google マップの道具を付けて呼んだ数（日本時間の日ごと。S-03）
-model OjiMapsDaily {
-  dayJst  String @id @map("day_jst")
-  count   Int    @default(0)
-
-  @@map("oji_maps_daily")
-}
-
 /// 自由に聞くの往復（F25）。利用者の文とおぢの答えの文は相談の間だけ持ち、終わったら NULL にする（FR-024。R-02）。Google マップの情報を使った答えも同じ（規約のチャットの履歴の範囲。出典は持たない）
 model OjiFreeTurn {
   id             Int             @id @default(autoincrement())
@@ -112,7 +104,6 @@ model OjiFreeTurn {
 
 - **往復を取る（2・3回目）**: `UPDATE oji_consultations SET free_turn = ?3, updated_at = ?4 WHERE id = ?1 AND user_id = ?2 AND kind = 'free' AND status = 'in_progress' AND free_turn = ?3 - 1 AND texts_cleared_at IS NULL`。変わった行が0なら、相談を読み直して 404・409 `expired`・409 `conflict` を分ける。
 - **往復を書く**: `INSERT INTO oji_free_turns (…) SELECT … WHERE EXISTS (SELECT 1 FROM oji_consultations WHERE id = ?1 AND user_id = ?2 AND free_turn = ?3 AND texts_cleared_at IS NULL)` → すすめた店（`position` は相談の中の `MAX(position) + 1` から。今の `recordOthers` と同じ）→ 相談の回数・トークン・状態の UPDATE（同じ条件）。1回の `batch()`。往復の行ができなかったら 409 `expired`。
-- **Google マップの1日の数を取る**: `INSERT INTO oji_maps_daily (day_jst, count) VALUES (?1, 1) ON CONFLICT (day_jst) DO UPDATE SET count = count + 1 WHERE count < ?2 RETURNING count`（行が返らなければ上限）。
 - **文を消す（新しい相談のとき）**: 行を作る文より前に、`UPDATE oji_free_turns SET question = NULL, reply = NULL WHERE consultation_id IN (SELECT id FROM oji_consultations WHERE user_id = ?1 AND kind = 'free' AND texts_cleared_at IS NULL AND request_id <> ?2)` → `UPDATE oji_recommendations SET reason = '' WHERE consultation_id IN (同じ)` → `UPDATE oji_consultations SET texts_cleared_at = ?3 WHERE user_id = ?1 AND kind = 'free' AND texts_cleared_at IS NULL AND request_id <> ?2`。新しい相談の行を作る文と同じ `batch()`（最後の文で条件の行が変わるので、この順）。上限で断った試みでも消す。
 - **文を消す（3往復目・1時間）**: 同じ3文を、その相談の番号（3往復目）か `updated_at < ?（1時間前）`（毎時の定期処理・2・3回目を受けたとき）の条件にしたもの。
 - **クチコミを消す（本人）**: `DELETE FROM oji_review_embeddings WHERE review_id = ?1 AND EXISTS (SELECT 1 FROM izakaya_reviews WHERE id = ?1 AND user_id = ?2)` → 版を上げる文（消す行が無くても上げてよい。読み直しが1回増えるだけ）→ 今の `DELETE FROM izakaya_reviews WHERE id = ?1 AND user_id = ?2 RETURNING id`。1回の `batch()`（途中で失敗すれば全部戻る。テストで確かめる）。

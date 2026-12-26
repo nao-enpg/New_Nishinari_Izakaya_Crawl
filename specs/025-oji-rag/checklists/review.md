@@ -60,9 +60,9 @@
 
 - [ ] CHK016 1往復・1相談の費用の見積もりと、その前提（トークンの数・料金を読んだ日）が書いてあり、マージの後に確かめる手順があるか？ [Measurability, Research §C-3, Quickstart §3]
   - 根拠: research.md C-3、quickstart.md の 3 の 6、spec SC-007
-- [ ] CHK017 Google マップの1日の上限（S-03）と、超えたときの動き（出典なしで答える）が書いてあるか？ [Completeness, Research §S-03]
-  - 根拠: research.md S-03、data-model の 4
-- [ ] CHK018 Workers Free の CPU の見積もり（ベクトル 2,000 件まで）と、超えそうなときに決め直すことが、Nao に知らせる形で書いてあるか？ [Clarity, Research §C-2, Plan §Nao に知らせること]
+- [ ] CHK017 Google マップの検索に上限を置かないこと（S-03 の B）による費用の危うさと、記録で見守って決め直す手順が書いてあるか？ [Completeness, Research §S-03]
+  - 根拠: research.md S-03、plan の「Nao に知らせること」、quickstart の 3 の 6
+- [ ] CHK018 Workers のプラン（本番は Paid・CPU の上限 30,000ms）に合わせた CPU と D1 の読みの見積もり（ベクトル 2,000 件まで）が書いてあるか？ [Clarity, Research §C-2, Plan §Nao に知らせること]
   - 根拠: research.md C-2、plan の Technical Context と「Nao に知らせること」
 - [ ] CHK019 考える量の比べ方（staging の変数・決まった10問・比べる値）が、Nao が決められる形で書いてあるか？ [Measurability, Research §C-4・S-05, Quickstart §3]
   - 根拠: research.md C-4・S-05、quickstart.md の 3 の 7

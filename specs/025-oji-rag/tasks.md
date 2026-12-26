@@ -71,14 +71,14 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 - [ ] T003 [P] 8 ビットの縮めと戻し・元の文とハッシュの単体テスト。読む: research.md S-04・R-05、contracts/gemini.md の 1。触る: `test/oji-embedding-codec.test.ts`（768 個の往復で内積の誤差が小さい・base64 の長さ・倍率 0 の全零・店とクチコミと質問の元の文の形〈空の項目を入れない〉・ハッシュがモデル名と次元で変わる・合成のベクトルで縮める前と後の上位12店がほぼ同じ〈quickstart の 3 の 8〉）。
 - [ ] T004 [P] 近さと上位の単体テスト。読む: research.md R-06・S-07。触る: `test/oji-retrieval.test.ts`（店とクチコミの点数の大きいほう・同点は番号の小さい順・載せていない店を除く・除く店〈ほかの店も〉・12店・1店のクチコミは近い順に3件・ベクトルが0件のときの空・必ず入れる店〈質問と前の質問の店名・前の往復ですすめた店。3文字未満の店名は比べない・12店を超えたら新しい往復のものを残す〉・本文が読めないクチコミの番号を資料に入れない）。
 - [ ] T005 [P] 資料の組み立ての単体テスト。読む: research.md R-07、data-model の 5、contracts/gemini.md の 2。触る: `test/oji-prompt.test.ts` に足す（紹介が空・タグが0・クチコミが0の店で欄を書かない・紹介 200 字まで・クチコミ3件まで〈質問が無いときは新しい順〉・質問とクチコミの中の囲みの印を置き換える・材料の型に名前とユーザーの番号と日付の欄が無いこと〈型のテスト〉・F11 の「紹介が空の印」を外したことに合わせた今のテストの直し）。
-- [ ] T006 [P] ローカルの D1 のテスト（テーブルと文）。読む: data-model の 1・4。触る: `test/db/oji-embeddings.test.ts`（店とクチコミのベクトルの upsert〈同じ入力で2回流して同じ行〉・版の番号・クチコミのベクトルを作る文がクチコミの無いときに何もしない・クチコミの削除の `batch()`〈ベクトル → 版 → クチコミの順。途中の文を失敗させたら全部戻る〉・ほかの人のクチコミでは何も消えない・Google マップの1日の数を取る文〈150 で取れない〉）。
+- [ ] T006 [P] ローカルの D1 のテスト（テーブルと文）。読む: data-model の 1・4。触る: `test/db/oji-embeddings.test.ts`（店とクチコミのベクトルの upsert〈同じ入力で2回流して同じ行〉・版の番号・クチコミのベクトルを作る文がクチコミの無いときに何もしない・クチコミの削除の `batch()`〈ベクトル → 版 → クチコミの順。途中の文を失敗させたら全部戻る〉・ほかの人のクチコミでは何も消えない）。
 - [ ] T007 [P] 埋め込みの呼び出しの単体テスト（`fetch` を差し替える）。読む: contracts/gemini.md の 1。触る: `test/oji-embedding-client.test.ts`（ヘッダーが2つだけ・`outputDimensionality: 768`・質問と店の文の形・キーが無い/429 で `resting`・打ち切り 3 秒で `timeout`・形の違う応答で `failed`・バッチ100件まで）。
 - [ ] T008 [P] 定期処理（ベクトルを揃える）の結合テスト。読む: research.md R-05・R-12・S-06。触る: `test/db/oji-embeddings-sync.test.ts`（無い店とクチコミを作る・ハッシュが変わった店を作り直す・消えたクチコミの行を消す・1回20件まで・変えたら版を上げる・変わりが無ければ埋め込みを呼ばない・埋め込みの失敗で例外を外に出さず1行のログ〈番号と本文を出さない〉・店約250件とクチコミ約1,000件でハッシュの計算と20件の縮めの時間の目安を計る〈今の CPU の見積もりのテストのやり方〉）。
 
 ### 実装
 
-- [ ] T009 `prisma/schema.prisma` に data-model の 1・2（5つのテーブルと5列）を足し、`prisma migrate diff` で `migrations/0009_oji_rag.sql` を作る（`oji_embedding_state` の `id = 1` の行を作る文を足す）。出力が空でないこと・`DROP` が無いことを確かめ、`node scripts/check-migrations.ts` を流す。
-- [ ] T010 [P] `app/lib/oji/free-question.ts`（T002 を通す）と `app/lib/oji/limits.ts` に定数（3往復・200 書記素・12店・3件・Google マップの1日150回・埋め込みの打ち切り）。
+- [ ] T009 `prisma/schema.prisma` に data-model の 1・2（4つのテーブルと5列）を足し、`prisma migrate diff` で `migrations/0009_oji_rag.sql` を作る（`oji_embedding_state` の `id = 1` の行を作る文を足す）。出力が空でないこと・`DROP` が無いことを確かめ、`node scripts/check-migrations.ts` を流す。
+- [ ] T010 [P] `app/lib/oji/free-question.ts`（T002 を通す）と `app/lib/oji/limits.ts` に定数（3往復・200 書記素・12店・3件・埋め込みの打ち切り）。
 - [ ] T011 [P] `app/lib/oji/embedding-codec.ts`（T003 を通す）。
 - [ ] T012 [P] `app/lib/oji/retrieval.ts`（T004 を通す）。
 - [ ] T013 `app/lib/oji/embedding-client.server.ts` と E2E の差し替え `embedding-client.e2e.server.ts`（決まった合成のベクトルを返す）、`vite.config.ts` の別名（T007 を通す）。差し替えが staging と本番のビルドに入らないよう、`scripts/check-build-artifacts.ts` とそのテストに差し替えの目印を足す（憲法 VI）。
@@ -140,17 +140,17 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 **Goal**: 店のことを聞かれたときだけ、同じ1回の呼び出しに Google マップの道具を付けて答え、出典を出す（S-01 の B）。断られたら道具を外して呼び直す。
 
-**Independent Test**: 結合テストで、質問に店名か前の店を指す言葉があり上限の内のときだけ道具を付け、3問では付けないこと。E2E で出典の行。
+**Independent Test**: 結合テストで、質問に店名か前の店を指す言葉があるときだけ道具を付け、3問では付けないこと。E2E で出典の行。
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T029 [P] [US3] 道具を付けるかの判定と要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 2。触る: `test/oji-maps.test.ts`（店名がそのまま入る・3文字未満の店名は比べない・前の店を指す言葉と前の往復の店・どちらも無ければ付けない・1日150回〈呼ぶ前に取る・失敗でも戻さない〉・`tools` が `googleMaps` だけで `toolConfig` が無く `responseFormat` と一緒・出典の `https` だけ・出典0件なら出典なし・4xx と読めない答えで経過 5 秒以内なら道具を外して1回だけ呼び直す・5 秒を超えたら呼び直さない）。
+- [ ] T029 [P] [US3] 道具を付けるかの判定と要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 2。触る: `test/oji-maps.test.ts`（店名がそのまま入る・3文字未満の店名は比べない・前の店を指す言葉と前の往復の店・どちらも無ければ付けない・`tools` が `googleMaps` だけで `toolConfig` が無く `responseFormat` と一緒・出典の `https` だけ・出典0件なら出典なし・4xx と読めない答えで経過 5 秒以内なら道具を外して1回だけ呼び直す・5 秒を超えたら呼び直さない）。
 - [ ] T030 [US3] 口の結合テストに足す。触る: `test/oji-ask-route.test.ts`（道具を付けた往復で `sources`・`maps_calls`・トークンの合計・出典が D1 に無いこと・答えの文は相談の間だけ持ち3往復目で消えること・呼び直しのログの `fallback`）。
 - [ ] T031 [P] [US3] E2E。読む: spec US3 の場面 2・3、contracts/screens.md の 3。触る: `e2e/oji-free.spec.ts` に足す（差し替えの出典つきの答えで、出典の行・「Google Maps」が `translate="no"`・リンク）。
 
 ### Implementation for User Story 3
 
-- [ ] T032 [US3] `gemini-client.server.ts` に道具つきの呼び出しと呼び直し、`oji-ask.ts` に判定と1日の数の文（data-model の 4）、E2E の差し替えに出典つきの答え（T029・T030 を通す）。
+- [ ] T032 [US3] `gemini-client.server.ts` に道具つきの呼び出しと呼び直し、`oji-ask.ts` に判定、E2E の差し替えに出典つきの答え（T029・T030 を通す）。
 - [ ] T033 [US3] `oji-sheet.tsx` に出典の行（contracts/screens.md の 3）。色が docs/design.md に無ければ足し、コントラストを確かめる（T031 を通す）。
 
 **Checkpoint**: 店のことを聞くと Google マップの出典つきで答える。
@@ -236,6 +236,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 **Purpose**: D1 のマイグレーションを含むので、main に入れてから staging に出す（CLAUDE.md の「デプロイ」）。
 
 - [ ] T054 （Nao）「Deploy staging」を main で動かし（`0009` が staging の D1 に当たる）、PC で `pnpm migrate:import staging --embeddings` を流して（R-18）、quickstart の 3 の 1〜6・9 を確かめる。
+- [ ] T054b （Nao）本番に出す前に、Gemini の本番キーのプロジェクトに前払いの上限か予算アラートが効いていることを確かめる（Google マップの検索に上限が無いため。plan の「Nao に知らせること」）。
 - [ ] T054a （Nao）本番に出したとき（Deploy production の後）、PC で `pnpm migrate:import production --embeddings` を1回流す（R-18）。
 - [ ] T055 （Nao）quickstart の 3 の 7（考える量の low と medium の比べ）を行い、本番の考える量を決める。
 - [ ] T056 T054・T055 の結果を `docs/staging-checks.md` の F25 の節（新しい）と `docs/STATUS.md` に書く（件数と合否だけ。実データの値は書かない）。
@@ -317,6 +318,6 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
 - 設計に関わっていないサブエージェント（Opus）のレビュー: CRITICAL 1（Google マップの文を D1 に残す設計）・HIGH 9 と、MEDIUM・LOW の多くを文書に反映した。主な直し: Google マップの2回目の文と出典を D1 とタブの中に残さない（その後、関門1の S-01 で1回で両方使う作りに替わり、答えの文は規約のチャットの履歴の範囲で相談の間だけ持つ形にした）、往復を先に取る文と書く文の条件で消去との競合を無くす、新しい相談で消す文の順と同じ `requestId` の除外、`requestId` の送り直しの応答、`batch()` の戻りのテスト、S-06 を B（取り込みで店のベクトルを作る）に、質問の店名と前にすすめた店を必ず入れる、E2E の合成のベクトル、定期処理を1回20件に、テーブルを店とクチコミに分ける、すすめた店の `position` を続きの番号に、`waitUntil` の受け渡し、ベクトルが無いときは数えずに休み、本番の最初のベクトルの手順、ビルドの確かめ、定期処理のログの約束、ファイル名。
 - `/speckit-analyze`（レビューの直しの後）: CRITICAL・HIGH は見つからなかった。残る MEDIUM は次の3つで、どれも plan と research に書いて見送る案として関門1に出す。
   - Google マップの情報を使った文に、載せていない店の名前が出てもサーバーは見分けられない（指示で禁じ、staging で確かめる）。
-  - Workers Free の CPU の余裕が小さい（staging の 1102 で確かめ、ベクトルが 2,000 件を超える前に決め直す）。
-  - Google マップの1日150回は目安（1回の呼び出しで複数回検索されうる）。
+  - Workers Free の CPU の余裕が小さい（staging の 1102 で確かめ、ベクトルが 2,000 件を超える前に決め直す）。→ 本番は P7 で Workers Paid（CPU の上限 30,000ms）に入っていたので、この項目は無くなった。
+  - Google マップの1日150回は目安（1回の呼び出しで複数回検索されうる）。→ 関門1の S-03 で上限を置かないことに決まり、この項目は無くなった。
 - 上の「始める条件」の印は、関門1で Nao が確かめてから付ける。
