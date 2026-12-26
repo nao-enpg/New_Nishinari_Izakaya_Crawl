@@ -49,7 +49,7 @@
 
 - [ ] CHK012 Google マップの出典の見せ方（置き場所・「Google Maps」の表記・訳さない・色と大きさ・リンク）が、文書の決まりと同じ細かさで書いてあるか？ [Completeness, Spec §FR-019, Research §R-09, Contracts §screens 3]
   - 根拠: research.md R-09、contracts/screens.md の 3
-- [ ] CHK013 Google マップの情報（出典を含む）を保存しないことと、利用者の現在地を渡さないことが書いてあるか？ [Clarity, Spec §FR-018・FR-019]
+- [ ] CHK013 Google マップの情報（2回目の文と出典）を D1 にもタブの中にも保存しないことと、利用者の現在地を渡さないことが書いてあるか？ [Clarity, Spec §FR-018・FR-019]
   - 根拠: spec FR-018・FR-019、data-model の 1、contracts/gemini.md の 3
 - [ ] CHK014 Google マップを使う場面（自由に聞くで、店のことを聞かれたときだけ）の判定のやり方と、3問で使わないことが、テストできる形で書いてあるか？ [Measurability, Spec §FR-018, Research §S-02]
   - 根拠: spec FR-018・US3 の場面 5、research.md S-02
@@ -69,7 +69,7 @@
 
 ## データ（D1）と i18n
 
-- [ ] CHK020 クチコミを消したときにベクトルも同じ `batch()` で消す順（子から親）と、店の取り込み・取りこぼしを定期処理で揃えること（S-06）が書いてあるか？ [Consistency, Spec §FR-020, Data Model §4, Research §R-05]
+- [ ] CHK020 クチコミを消したときにベクトルも同じ `batch()` で消す順（子から親）と、店は取り込みの最後に作り、取りこぼしを定期処理で揃えること（S-06 の B）が書いてあるか？ [Consistency, Spec §FR-020, Data Model §4, Research §R-05]
   - 根拠: spec FR-020、data-model の 4、research.md R-05・S-06
 - [ ] CHK021 新しい文言がすべて日本語と英語の両方で挙がり、おぢの文章を画面の言語で書かせることと、「Google Maps」を訳さないことが書いてあるか？ [Completeness, Spec §FR-012・FR-029, Research §文言の案]
   - 根拠: research.md の文言の案、spec FR-012・FR-029

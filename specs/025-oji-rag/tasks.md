@@ -129,7 +129,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 - [ ] T025 [US2] `app/lib/oji/free.server.ts`: 相談を作る（今の `startConsultation` の回数の文を使う）・往復の記録・3往復目の消去・新しい相談のときの消去の文（T020 を通す）。`consultations.server.ts` の相談を始める `batch()` に消去の3文を足す。
 - [ ] T026 [US2] `gemini-client.server.ts`・`output.server.ts`・`prompt.server.ts` に自由に聞くの1回目（T021 を通す）。E2E の差し替えに自由に聞くの答えを足す。
-- [ ] T027 [US2] `app/routes/oji-ask.ts` と `app/routes.ts`、本文の読み方（`request.server.ts` に `parseAskBody`。2,048 バイト）、ログの1行（`oji-log.server.ts` に `free`・`ask`・`ms`・`maps`。T022 を通す）。安全に関わるので Opus が差分を全部読む。
+- [ ] T027 [US2] `app/routes/oji-ask.ts` と `app/routes.ts`、本文の読み方（`request.server.ts` に `parseAskBody`。4,096 バイト）、ログの1行（`oji-log.server.ts` の `step` に `ask`、項目に `maps`。T022 を通す）。安全に関わるので Opus が差分を全部読む。
 - [ ] T028 [US2] `oji-sheet.tsx` に自由に聞くの画面（会話・欄・残りの往復・3往復目の後・失敗・`expired`）と、`return-state.ts` に会話の保存と戻し（T023・T024 を通す）。文言を辞書に足す。
 
 **Checkpoint**: 自由に聞くで店選びの質問に答えられる（Google マップなし）。
@@ -309,3 +309,14 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
 | FR-029 | T019・T028・T033 |
 | FR-030・SC-006 | 各 Phase のテスト・T040 |
 | SC-001・SC-007 | T054・T055 |
+
+---
+
+## 関門1の前の記録（2026-12-27）
+
+- 設計に関わっていないサブエージェント（Opus）のレビュー: CRITICAL 1（Google マップの文を D1 に残す設計）・HIGH 9 と、MEDIUM・LOW の多くを文書に反映した。主な直し: Google マップの2回目の文と出典を D1 とタブの中に残さない、往復を先に取る文と書く文の条件で消去との競合を無くす、新しい相談で消す文の順と同じ `requestId` の除外、`requestId` の送り直しの応答、`batch()` の戻りのテスト、S-06 を B（取り込みで店のベクトルを作る）に、質問の店名と前にすすめた店を必ず入れる、E2E の合成のベクトル、定期処理を1回20件に、テーブルを店とクチコミに分ける、すすめた店の `position` を続きの番号に、`waitUntil` の受け渡し、ベクトルが無いときは数えずに休み、本番の最初のベクトルの手順、ビルドの確かめ、定期処理のログの約束、ファイル名。
+- `/speckit-analyze`（レビューの直しの後）: CRITICAL・HIGH は見つからなかった。残る MEDIUM は次の3つで、どれも plan と research に書いて見送る案として関門1に出す。
+  - Google マップの2回目の文に、載せていない店の名前が出てもサーバーは見分けられない（指示で禁じ、staging で確かめる）。
+  - Workers Free の CPU の余裕が小さい（staging の 1102 で確かめ、ベクトルが 2,000 件を超える前に決め直す）。
+  - Google マップの1日150回は目安（1回の呼び出しで複数回検索されうる）。
+- 上の「始める条件」の印は、関門1で Nao が確かめてから付ける。
