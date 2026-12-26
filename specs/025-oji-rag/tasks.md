@@ -69,22 +69,24 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 - [ ] T002 [P] 質問の整え方の単体テスト。読む: research.md R-03、spec FR-005。触る: `test/oji-free-question.test.ts`（NFC・制御文字・前後の空白・空白だけ・200 書記素の境〈絵文字の合成を含む〉・201 で `invalid`）。
 - [ ] T003 [P] 8 ビットの縮めと戻し・元の文とハッシュの単体テスト。読む: research.md S-04・R-05、contracts/gemini.md の 1。触る: `test/oji-embedding-codec.test.ts`（768 個の往復で内積の誤差が小さい・base64 の長さ・倍率 0 の全零・店とクチコミと質問の元の文の形〈空の項目を入れない〉・ハッシュがモデル名と次元で変わる・合成のベクトルで縮める前と後の上位12店がほぼ同じ〈quickstart の 3 の 8〉）。
-- [ ] T004 [P] 近さと上位の単体テスト。読む: research.md R-06・S-07。触る: `test/oji-retrieval.test.ts`（店とクチコミの点数の大きいほう・同点は番号の小さい順・載せていない店を除く・除く店〈ほかの店も〉・12店・1店のクチコミは近い順に3件・ベクトルが0件のときの空）。
-- [ ] T005 [P] 資料の組み立ての単体テスト。読む: research.md R-07、data-model の 5、contracts/gemini.md の 2。触る: `test/oji-prompt.test.ts` に足す（紹介が空・タグが0・クチコミが0の店で欄を書かない・紹介 200 字まで・クチコミ3件まで・材料の型に名前とユーザーの番号と日付の欄が無いこと〈型のテスト〉・F11 の「紹介が空の印」を外したことに合わせた今のテストの直し）。
-- [ ] T006 [P] ローカルの D1 のテスト（テーブルと文）。読む: data-model の 1・4。触る: `test/db/oji-embeddings.test.ts`（ベクトルの upsert・版の番号・クチコミの削除の `batch()`〈ベクトル → クチコミの順。2つ目の文を失敗させたら1つ目も戻る〉・ほかの人のクチコミでは何も消えない）。
+- [ ] T004 [P] 近さと上位の単体テスト。読む: research.md R-06・S-07。触る: `test/oji-retrieval.test.ts`（店とクチコミの点数の大きいほう・同点は番号の小さい順・載せていない店を除く・除く店〈ほかの店も〉・12店・1店のクチコミは近い順に3件・ベクトルが0件のときの空・必ず入れる店〈質問と前の質問の店名・前の往復ですすめた店。3文字未満の店名は比べない・12店を超えたら新しい往復のものを残す〉・本文が読めないクチコミの番号を資料に入れない）。
+- [ ] T005 [P] 資料の組み立ての単体テスト。読む: research.md R-07、data-model の 5、contracts/gemini.md の 2。触る: `test/oji-prompt.test.ts` に足す（紹介が空・タグが0・クチコミが0の店で欄を書かない・紹介 200 字まで・クチコミ3件まで〈質問が無いときは新しい順〉・質問とクチコミの中の囲みの印を置き換える・材料の型に名前とユーザーの番号と日付の欄が無いこと〈型のテスト〉・F11 の「紹介が空の印」を外したことに合わせた今のテストの直し）。
+- [ ] T006 [P] ローカルの D1 のテスト（テーブルと文）。読む: data-model の 1・4。触る: `test/db/oji-embeddings.test.ts`（店とクチコミのベクトルの upsert〈同じ入力で2回流して同じ行〉・版の番号・クチコミのベクトルを作る文がクチコミの無いときに何もしない・クチコミの削除の `batch()`〈ベクトル → 版 → クチコミの順。途中の文を失敗させたら全部戻る〉・ほかの人のクチコミでは何も消えない・Google マップの1日の数を取る文〈150 で取れない〉）。
 - [ ] T007 [P] 埋め込みの呼び出しの単体テスト（`fetch` を差し替える）。読む: contracts/gemini.md の 1。触る: `test/oji-embedding-client.test.ts`（ヘッダーが2つだけ・`outputDimensionality: 768`・質問と店の文の形・キーが無い/429 で `resting`・打ち切り 3 秒で `timeout`・形の違う応答で `failed`・バッチ100件まで）。
-- [ ] T008 [P] 定期処理（ベクトルを揃える）の結合テスト。読む: research.md R-05・S-06。触る: `test/db/oji-embeddings-sync.test.ts`（無い店とクチコミを作る・ハッシュが変わった店を作り直す・消えたクチコミの行を消す・1回100件まで・変えたら版を上げる・変わりが無ければ埋め込みを呼ばない・埋め込みの失敗で例外を外に出さず1行のログ）。
+- [ ] T008 [P] 定期処理（ベクトルを揃える）の結合テスト。読む: research.md R-05・R-12・S-06。触る: `test/db/oji-embeddings-sync.test.ts`（無い店とクチコミを作る・ハッシュが変わった店を作り直す・消えたクチコミの行を消す・1回20件まで・変えたら版を上げる・変わりが無ければ埋め込みを呼ばない・埋め込みの失敗で例外を外に出さず1行のログ〈番号と本文を出さない〉・店約250件とクチコミ約1,000件でハッシュの計算と20件の縮めの時間の目安を計る〈今の CPU の見積もりのテストのやり方〉）。
 
 ### 実装
 
-- [ ] T009 `prisma/schema.prisma` に data-model の 1・2 を足し、`prisma migrate diff` で `migrations/0009_oji_rag.sql` を作る（`oji_embedding_state` の `id = 1` の行を作る文を足す）。出力が空でないこと・`DROP` が無いことを確かめ、`node scripts/check-migrations.ts` を流す。
+- [ ] T009 `prisma/schema.prisma` に data-model の 1・2（5つのテーブルと5列）を足し、`prisma migrate diff` で `migrations/0009_oji_rag.sql` を作る（`oji_embedding_state` の `id = 1` の行を作る文を足す）。出力が空でないこと・`DROP` が無いことを確かめ、`node scripts/check-migrations.ts` を流す。
 - [ ] T010 [P] `app/lib/oji/free-question.ts`（T002 を通す）と `app/lib/oji/limits.ts` に定数（3往復・200 書記素・12店・3件・Google マップの1日150回・埋め込みの打ち切り）。
 - [ ] T011 [P] `app/lib/oji/embedding-codec.ts`（T003 を通す）。
 - [ ] T012 [P] `app/lib/oji/retrieval.ts`（T004 を通す）。
-- [ ] T013 `app/lib/oji/embedding-client.server.ts` と E2E の差し替え `embedding-client.e2e.server.ts`（決まった合成のベクトルを返す）、`vite.config.ts` の別名（T007 を通す）。
+- [ ] T013 `app/lib/oji/embedding-client.server.ts` と E2E の差し替え `embedding-client.e2e.server.ts`（決まった合成のベクトルを返す）、`vite.config.ts` の別名（T007 を通す）。差し替えが staging と本番のビルドに入らないよう、`scripts/check-build-artifacts.ts` とそのテストに差し替えの目印を足す（憲法 VI）。
 - [ ] T014 `app/lib/oji/embeddings.server.ts`: 版の番号を読む文・全行を読んで戻す関数・isolate のメモリの値（版が同じなら使い回す）・upsert と削除の文（T006 の前半を通す）。
 - [ ] T015 `app/lib/oji/prompt.server.ts`: 店の資料の型と組み立てを R-07 に直す（T005 を通す）。
-- [ ] T016 `workers/oji-embeddings-sync.ts` と `workers/scheduled.ts` への追加（座標の更新・セッションの削除の後に呼ぶ。T008 を通す）。
+- [ ] T016 `workers/oji-embeddings-sync.ts` と、`workers/app.ts` の仕事の並びへの追加（座標の更新・セッションの削除の後）、`workers/scheduled.ts` の仕事の名前の型（T008 を通す）。
+- [ ] T016a 合成のベクトル（R-17）: `scripts/seed/` の合成データを入れる処理に、E2E の差し替えと同じ決まった関数で作った店のベクトルを入れる段を足し、合成データのテストを足す（`pnpm db:reset` と E2E の準備で入る）。
+- [ ] T016b 取り込みで店のベクトルを作る（S-06 の B・R-18）: `scripts/migrate/import.ts` の `--places` の最後に、ハッシュが変わった店とベクトルの無い店を作り（1回100件の `batchEmbedContents`）、版を上げる。`--embeddings` で全店を作り直す。キーは環境変数（無ければその段を飛ばして1行で知らせ、取り込みは成功のまま）。テストは `scripts/migrate/test/` に（埋め込みは差し替え）。`scripts/migrate/README.md` に手順を足す。
 
 **Checkpoint**: 定期処理でベクトルができ、どの US からも探せる。
 
@@ -98,7 +100,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### Tests for User Story 1（先に書き、失敗することを確かめる）
 
-- [ ] T017 [P] [US1] シートの描画の単体テスト。読む: contracts/screens.md の 1。触る: `test/oji-sheet.test.tsx` に足す（入口の一言と2つのボタン・フォーカス・入口では `fetch` を呼ばない・ログインしていないときは今の案内）。
+- [ ] T017 [P] [US1] シートの描画の単体テスト。読む: contracts/screens.md の 1。触る: `test/oji-sheet-entry.test.tsx`（新しい。入口の一言と2つのボタン・フォーカス・入口では `fetch` を呼ばない・ログインしていないときは今の案内）。
 - [ ] T018 [P] [US1] E2E。読む: spec US1 の場面 1〜5。触る: `e2e/oji-entry.spec.ts`（新しい）。
 
 ### Implementation for User Story 1
@@ -117,11 +119,11 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### Tests for User Story 2（先に書き、失敗することを確かめる）
 
-- [ ] T020 [P] [US2] 自由に聞くの D1 の文の結合テスト。読む: data-model の 2〜4、research.md R-01・R-02。触る: `test/db/oji-free.test.ts`（1回目で相談を作って数える・上限・往復の記録・3往復目で `finished` と文の NULL と理由の空・店の番号と回数とトークンが残る・新しい相談〈3問・自由〉で前の文が消える・ほかの人の相談は消さない）。
+- [ ] T020 [P] [US2] 自由に聞くの D1 の文の結合テスト。読む: data-model の 2〜4、research.md R-01・R-02。触る: `test/db/oji-free.test.ts`（1回目で相談を作って数える・上限・往復を取る文〈同じ番号を2つ目は取れない〉・往復の記録〈`position` が続きの番号〉・3往復目で `finished` と文の NULL と理由の空・店の番号と回数とトークンが残る・新しい相談〈3問・自由・上限で断った試み〉で前の文が消え、同じ `requestId` の相談は消さない・消した後に往復を書く文が何も書かない〈競合〉・2・3回目の失敗で往復が戻り回数とトークンが足される・ほかの人の相談は消さない・新しい相談と3往復目の `batch()` の途中の文を失敗させたら全部戻る）。
 - [ ] T021 [P] [US2] 自由に聞くの答えの検査と要求の組み立ての単体テスト。読む: contracts/gemini.md の 2、research.md R-08。触る: `test/oji-output.test.ts`・`test/oji-prompt.test.ts` に足す（12店の外の番号を捨てる・重なり・3店まで・`reply` の空と 600 字超え・`mapsShopId` の確かめ・考える量の変数〈low・medium・ほかは low〉・利用者の文とクチコミが資料の欄の中にあること）。
-- [ ] T022 [US2] 口 `POST /oji/ask` の結合テスト。読む: contracts/http.md の 2。触る: `test/oji-ask-route.test.ts`（401・CSRF・JSON でない・2,048 バイト超え・ほかの名前・質問の長さ・`turn` の食い違いと4回目で 409・ほかの人の相談で 404・`expired`・1回目だけ数える・`no_izakayas`・埋め込みの失敗で 502/504・2回目の失敗で往復の番号が進まない・応答の形・ログの1行に文と番号が無い）。
-- [ ] T023 [P] [US2] タブの中の会話の単体テスト。読む: research.md R-11、contracts/screens.md の 4。触る: `test/oji-return-state.test.ts` に足す（自由に聞くの形の保存と読み出し・捨てる条件・メールアドレスとユーザーの番号を持たない）。
-- [ ] T024 [P] [US2] E2E。読む: spec US2 の場面 1〜5・7・8、contracts/screens.md の 2・4。触る: `e2e/oji-free.spec.ts`（新しい。差し替えの答えで3往復・カードの詳細と旅程表への追加・戻ると会話が戻り続けられる・201 文字・英語の画面）。
+- [ ] T022 [US2] 口 `POST /oji/ask` の結合テスト。読む: contracts/http.md の 2。触る: `test/oji-ask-route.test.ts`（401・CSRF・JSON でない・4,096 バイト超え・ほかの名前・質問の長さ・`turn` の食い違いと4回目で 409・ほかの人の相談で 404・`expired`〈文が消えた・最後の往復から1時間〉・確かめの順・同じ `requestId` の送り直しで同じ答え・同時の二重送信で Gemini は1回・1回目だけ数える・`no_izakayas`・ベクトルが0件で 503 `resting` と数えない・埋め込みの失敗で 502/504・2回目の失敗で往復の番号が進まない・応答の形・ログの1行に文と番号が無い）。
+- [ ] T023 [P] [US2] タブの中の会話の単体テスト。読む: research.md R-11、contracts/screens.md の 4。触る: `test/oji-return-state.test.ts` に足す（自由に聞くの形の保存と読み出し・捨てる条件・メールアドレスとユーザーの番号を持たない・Google マップの2回目の文と出典を持たず1回目の文を持つ）。
+- [ ] T024 [P] [US2] E2E。読む: spec US2 の場面 1〜5・7・8、contracts/screens.md の 2・4。触る: `e2e/oji-free.spec.ts`（新しい。差し替えの答えで3往復・送っている間は欄と送るが押せない・雑談の答えでカードが出ない・カードの詳細と旅程表への追加・戻ると会話が戻り続けられる・201 文字・英語の画面）。
 
 ### Implementation for User Story 2
 
@@ -142,8 +144,8 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### Tests for User Story 3（先に書き、失敗することを確かめる）
 
-- [ ] T029 [P] [US3] Google マップを呼ぶかの判定と2回目の要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 3。触る: `test/oji-maps.test.ts`（12店の外・載せていない店・1日150回・経過 6 秒を超えたら呼ばない・打ち切りの計算・`tools` が `googleMaps` だけで `toolConfig` と `responseFormat` が無い・出典の `https` だけ・出典0件なら1回目の文・2回目の失敗で1回目の文）。
-- [ ] T030 [US3] 口の結合テストに足す。触る: `test/oji-ask-route.test.ts`（Google マップを使った往復で `sources`・`maps_calls`・トークンの合計・出典が D1 に無いこと）。
+- [ ] T029 [P] [US3] Google マップを呼ぶかの判定と2回目の要求・答えの単体テスト。読む: research.md S-01〜S-03・R-04・R-08、contracts/gemini.md の 3。触る: `test/oji-maps.test.ts`（12店の外・載せていない店・1日150回〈呼ぶ前に取る・失敗でも戻さない〉・経過 6 秒を超えたら呼ばない・2回目の要求の `systemInstruction` と資料の囲み・打ち切りの計算・`tools` が `googleMaps` だけで `toolConfig` と `responseFormat` が無い・出典の `https` だけ・出典0件なら1回目の文・2回目の失敗で1回目の文）。
+- [ ] T030 [US3] 口の結合テストに足す。触る: `test/oji-ask-route.test.ts`（Google マップを使った往復で `sources`・`maps_calls`・トークンの合計・2回目の文と出典が D1 に無く、`oji_free_turns.reply` が1回目の文であること）。
 - [ ] T031 [P] [US3] E2E。読む: spec US3 の場面 2・3、contracts/screens.md の 3。触る: `e2e/oji-free.spec.ts` に足す（差し替えの出典つきの答えで、出典の行・「Google Maps」が `translate="no"`・リンク）。
 
 ### Implementation for User Story 3
@@ -181,13 +183,13 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ### Tests for User Story 5（先に書き、失敗することを確かめる）
 
-- [ ] T036 [P] [US5] 文を消す定期処理の結合テスト。読む: research.md R-02。触る: `test/db/oji-free-cleanup.test.ts`（59 分と 61 分の境・消した相談は2度消さない・3問の相談に触らない）。
-- [ ] T037 [P] [US5] クチコミの口の結合テストに足す。読む: research.md R-05。触る: `test/izakaya-reviews-route.test.ts`・`test/izakaya-review-route.test.ts`（書いた後に埋め込みを呼ぶ〈`waitUntil` に渡す〉・埋め込みの失敗でも書く操作は成功・消すとベクトルも消える・ほかの人のクチコミでは消えない）。
+- [ ] T036 [P] [US5] 文を消す定期処理の結合テスト。読む: research.md R-02。触る: `test/db/oji-free-cleanup.test.ts`（59 分と 61 分の境・消した相談は2度消さない・3問の相談に触らない・3文の `batch()` の途中を失敗させたら全部戻る・1行のログ）。
+- [ ] T037 [P] [US5] クチコミの口の結合テストに足す。読む: research.md R-05。触る: `test/izakaya-reviews-route.test.ts`・`test/izakaya-review-route.test.ts`（書いた後に埋め込みを呼ぶ〈`waitUntil` に渡す〉・埋め込みの失敗でも書く操作は成功・埋め込みの間に消されたら行を作らない・消すとベクトルも消える・ほかの人のクチコミでは消えない）。
 
 ### Implementation for User Story 5
 
-- [ ] T038 [US5] `workers/oji-free-cleanup.ts` と `workers/scheduled.ts` への追加（T036 を通す）。
-- [ ] T039 [US5] `reviews.server.ts` の削除を `batch()`（ベクトル → クチコミ）に、`izakaya-reviews.tsx` の書いた後に `waitUntil` で埋め込み（T037 を通す）。安全に関わるので Opus が差分を全部読む。
+- [ ] T038 [US5] `workers/oji-free-cleanup.ts` と、`workers/app.ts` の仕事の並び・`workers/scheduled.ts` の名前の型への追加（T036 を通す）。
+- [ ] T039 [US5] `reviews.server.ts` の削除を `batch()`（ベクトル → 版 → クチコミ）に、`createReview` が作った行の番号を返すようにし、`izakaya-reviews.tsx` の書いた後に `cloudflare:workers` の `waitUntil` で埋め込み（T037 を通す）。安全に関わるので Opus が差分を全部読む。
 
 **Checkpoint**: 文とベクトルの扱いが約束どおり。
 
@@ -195,7 +197,7 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 ## Phase 8: 今のテストの直し
 
-- [ ] T040 今の E2E（`e2e/oji-consult.spec.ts`・`oji-variety.spec.ts`・`oji-return.spec.ts` ほか）に、入口で「3問で選ぶ」を押す1手を足し、F11 の「紹介が空の印」を前提にした単体テストを直す。確かめる中身は変えない（SC-006）。直したファイルと理由をこの文書の最後に書く。
+- [ ] T040 今の E2E（`e2e/oji-consult.spec.ts`・`oji-variety.spec.ts`・`oji-return.spec.ts` ほか）と、シートの単体テスト（`test/oji-sheet-*.test.tsx` の10ファイル）に、入口で「3問で選ぶ」を押す1手を足し、F11 の「紹介が空の印」を前提にした単体テストを直す。確かめる中身は変えない（SC-006）。直したファイルと理由をこの文書の最後に書く。
 
 ---
 
@@ -233,7 +235,8 @@ description: "Task list for F25 西成おぢの RAG 化と「自由に聞く」"
 
 **Purpose**: D1 のマイグレーションを含むので、main に入れてから staging に出す（CLAUDE.md の「デプロイ」）。
 
-- [ ] T054 （Nao）「Deploy staging」を main で動かし（`0009` が staging の D1 に当たる）、定期処理でベクトルができるのを待って、quickstart の 3 の 1〜6・9 を確かめる。
+- [ ] T054 （Nao）「Deploy staging」を main で動かし（`0009` が staging の D1 に当たる）、PC で `pnpm migrate:import staging --embeddings` を流して（R-18）、quickstart の 3 の 1〜6・9 を確かめる。
+- [ ] T054a （Nao）本番に出したとき（Deploy production の後）、PC で `pnpm migrate:import production --embeddings` を1回流す（R-18）。
 - [ ] T055 （Nao）quickstart の 3 の 7（考える量の low と medium の比べ）を行い、本番の考える量を決める。
 - [ ] T056 T054・T055 の結果を `docs/staging-checks.md` の F25 の節（新しい）と `docs/STATUS.md` に書く（件数と合否だけ。実データの値は書かない）。
 
@@ -293,10 +296,10 @@ Phase 2〜4 で、入口から自由に聞くの店選びまでを先に通す�
 | FR-013 | T022・T024・T028 |
 | FR-013a | T023・T024・T028 |
 | FR-014・FR-017 | T005・T015 |
-| FR-015 | T003・T004・T011・T012・T013・T014 |
+| FR-015 | T003・T004・T011・T012・T013・T014・T016a |
 | FR-016・SC-004 | T034・T035 |
 | FR-018・FR-019 | T029・T030・T031・T032・T033 |
-| FR-020・SC-005 | T006・T008・T014・T016・T037・T039・T042 |
+| FR-020・SC-005 | T006・T008・T014・T016・T016b・T037・T039・T042・T054a |
 | FR-021 | T022・T034 |
 | FR-022・FR-023 | T021・T022・T030・T043 |
 | FR-024・SC-003 | T020・T025・T036・T038 |

@@ -14,7 +14,10 @@
 - **判定は1回目の答え**（S-02）: 1回目の JSON の `mapsShopId` を、サーバーが「探した12店の中の載せている店」か確かめる。
 - **1日150回まで**（S-03・C-3）: Google マップの検索は無料枠を超えると1回0.014ドルなので、サイト全体の1日の上限を置く。
 - **ベクトルは 8 ビットの文字で D1 に置き、isolate のメモリに持つ**（S-04・C-2・R-06）: D1 の BLOB は数の配列で返るので使わない。版の番号が変わるまで読み直さない。
-- **作り直し**（R-05・S-06）: クチコミを書いたら `waitUntil` で作り、消したら同じ `batch()` で消す。店の取り込みと取りこぼしは毎時の定期処理で揃える。
+- **作り直し**（R-05・S-06）: クチコミを書いたら `waitUntil` で作り、消したら同じ `batch()` で消す。店は Nao の PC の取り込みの最後に作る。取りこぼしは毎時の定期処理（1回20件）で揃える。
+- **競合を防ぐ**（R-02・R-04）: 往復は1つの文で先に取り、書く文はどれも「文を消していない」を条件にする。新しい相談の `batch()` では、消す3文を行を作る文より前に置く。
+- **必ず入れる店**（R-06）: 質問に店名がそのまま入った店と、前の往復ですすめた店は、近さにかかわらず12店に入れる。
+- **Google マップの情報は残さない**（FR-019）: 2回目の文と出典は応答で返すだけ。D1 とタブの中には1回目の文を残す。
 - **文を消す**（R-02）: 文の列を NULL にし、理由を空にする。行・店の番号・回数・トークンは残す。
 - **考える量**（S-05・C-4）: low で作り、staging だけ変数で medium に切り替えて比べる。
 
@@ -24,7 +27,7 @@
 
 **Primary Dependencies**: React Router 8.5（画面を持たない経路の action、`useFetcher` は使わず今のおぢと同じ `fetch`）、Gemini API の REST（`generateContent`・`embedContent`・`batchEmbedContents`。今と同じ `fetch`）、Workers の `atob`・`btoa`・`crypto.subtle.digest`・`Intl.Segmenter`。**依存は足さない**（R-14）
 
-**Storage**: D1。`migrations/0009_oji_rag.sql`（`oji_embeddings`・`oji_embedding_state`・`oji_free_turns` を作り、`oji_consultations` に3列を足す。足すだけ。[data-model.md](data-model.md)）。要求の中は今までどおり `env.DB` の文だけ
+**Storage**: D1。`migrations/0009_oji_rag.sql`（`oji_shop_embeddings`・`oji_review_embeddings`・`oji_embedding_state`・`oji_maps_daily`・`oji_free_turns` を作り、`oji_consultations` に5列を足す。足すだけ。[data-model.md](data-model.md)）。要求の中は今までどおり `env.DB` の文だけ
 
 **Testing**: Vitest 5.1（ドメインロジックの単体、`@cloudflare/vitest-plugin` のローカルの D1 での口と文と定期処理の結合）と Playwright（E2E のビルド。Gemini の生成と埋め込みを差し替え。スマホの幅 390px とパソコンの幅）
 
@@ -37,7 +40,7 @@
 **Constraints**:
 
 - Workers Free（CPU 10ms／要求）。おぢの口で足すのは、ベクトルの読み込み（冷えた isolate だけ。今の約250件で 1ms 未満、2,000件で約4ms）と近さの計算（2,000件で約1.6ms）。それ以外は待ち（外への呼び出しと D1）で CPU に数えない。マージの後に staging で、おぢの口の CPU の上限を超えたエラー（1102）が0件であることを確かめる（quickstart の 3）。
-- Workers の外への呼び出し（Free は1要求 50 回）: おぢの口で多くて3回、定期処理で埋め込み多くて数回。
+- Workers の外への呼び出し（Free は1要求 50 回）: おぢの口で多くて3回、定期処理で埋め込み多くて2回（店とクチコミ）。定期処理の CPU は、1回20件の埋め込みの値を縮めるのと、全行のハッシュの計算で数 ms の見込み（R-05。テストで目安を計り、staging の 1102 で確かめる）。
 - D1 Free（1日 読み 500 万行・書き 10 万行）: 冷えた isolate でベクトルの全行（今 約250、多くて 2,000）を読む。暖まっていれば版の1行。月 500 PV の前提で上限の 1% 未満。
 - Gemini の費用（C-3）: 自由に聞く1相談 約0.010〜0.012 ドル、3問の1相談 約0.0072 ドル（今 約0.0087）。月の上限（800 円）の内。Google マップは1日150回まで（月 5,000 回の無料枠の内）。
 - Google Maps Platform の SKU は増えない（Places などを呼ばない。Google マップの情報は Gemini API の機能。請求は Gemini の側）。
@@ -83,7 +86,7 @@
 | S-03 | Google マップの1日の上限 | A: サイト全体で1日150回（超えたらサイトのデータだけで答える） |
 | S-04 | 検索用のベクトルの形 | A: gemini-embedding-2・768 次元・8 ビットの文字で D1 |
 | S-05 | 考える量の比べ方 | A: staging だけ変数で low と medium を比べる。本番は low |
-| S-06 | 店の取り込みの後の作り直し | A: 毎時の定期処理で揃える（最大約1時間の遅れ。店の情報そのものは新しい値を渡す） |
+| S-06 | 店の取り込みの後の作り直し | B: Nao の PC の取り込みの最後に作る（Gemini のキーを PC の環境変数で渡す）。取りこぼしは毎時の定期処理で揃える |
 | S-07 | 探す店の数とクチコミの渡し方 | A: 上位12店・1店3件まで・紹介は 200 字まで |
 | S-08 | 画面の撮影 | A: スマホ日本語5枚・英語1枚・パソコン1枚 |
 | 文言 | 入口・自由に聞く・出典の行の文言 | research.md の文言の案 |
@@ -94,7 +97,9 @@
 - **1つの要求で呼ぶ Gemini が増える**: 今は1要求で Gemini 1回の決まり（F10 の R-02）。自由に聞くは埋め込み1回＋生成1回（店のことを聞いたときは生成2回）、3問のおすすめの段は埋め込み1回が増える。
 - **Google マップの上限を超えた日は、利用者に知らせずに出典なしで答える**（S-03）。答えは「サイトのデータでは分からない」になることがある。
 - **3問の口の応答の形は変えない**が、すすめる店は12店の候補から選ぶようになる。紹介の 80 字の切りもやめる（S-07）。
-- **最初のベクトル**: 本番の今ある店（約200）のベクトルは、デプロイの後の毎時の定期処理が数回（1回100件）で作る。それまでの3問のおすすめは今と同じ全店の資料、自由に聞くは「おぢは休み」ではなく失敗の知らせになる。staging も同じ。
+- **最初のベクトル**（R-18）: 本番のデプロイの後に、Nao が PC で `pnpm migrate:import production --embeddings` を1回流して全店のベクトルを作る。それまでの3問のおすすめは今と同じ全店の資料、自由に聞くは回数を使わずに「おぢは休み」。流し忘れても毎時の定期処理が1回20件ずつ作る（約10時間）。staging も同じ。
+- **Nao の PC に Gemini の API キーが要る**（S-06 の B）: 取り込みで店のベクトルを作るため。Places のサーバー用キーと同じく環境変数で渡し、リポジトリと `.migration/` に置かない。
+- **「1時間で消す」は、続けられなくなるのが1時間で、消えるのは遅くとも次の1時間のうち**（毎時の定期処理。R-02）。プライバシーポリシーの文案もこの形で書く。
 - **プライバシーポリシーと規約は、直した版を出した時点で効く**ので、この PR のデプロイで同時に変わる（既にあるクチコミも、その後は送る対象。clarify の3つ目）。
 - **計測（GA4）には送らない**（今のおぢと同じ）。
 
@@ -127,7 +132,7 @@ app/
 ├── routes/oji-ask.ts                          # 新しい。自由に聞くの口
 ├── routes/oji-consultations.ts                # 新しい相談で自由に聞くの文を消す
 ├── routes/oji-answers.ts・oji-pick.ts・oji-others.ts   # おすすめの段の資料を12店に
-├── routes/izakaya-reviews.tsx・izakaya-review.tsx   # 書いた後に waitUntil で埋め込み・削除でベクトルも消す
+├── routes/izakaya-reviews.tsx・izakaya-review.tsx   # 書いた後に waitUntil（cloudflare:workers）で埋め込み・削除でベクトルも消す
 ├── components/oji-sheet.tsx                   # 入口・自由に聞く・出典の行・戻ったとき
 ├── lib/oji/free-question.ts                   # 新しい。質問の整え方
 ├── lib/oji/retrieval.ts                       # 新しい。近さと上位12店
@@ -147,18 +152,21 @@ app/
 ├── i18n/ja.ts・en.ts                          # 文言
 └── content/terms.tsx・privacy-policy.tsx      # 直し（文案は関門2）
 workers/
-├── scheduled.ts                               # 2つの仕事を足す
+├── app.ts                                     # 定期処理の仕事の並びに2つを足す
+├── scheduled.ts                               # 仕事の名前の型を広げる
 ├── oji-embeddings-sync.ts                     # 新しい。ベクトルを揃える（毎時）
 └── oji-free-cleanup.ts                        # 新しい。1時間を過ぎた文を消す（毎時）
 prisma/schema.prisma・migrations/0009_oji_rag.sql
 docs/operations/review-removal.md              # ベクトルの行を先に消す SQL
-scripts/                                       # 合成データ（db:seed）に自由に聞くの行とベクトルは入れない（定期処理で作る。E2E は差し替え）
+scripts/migrate/import.ts                      # --places の最後に店のベクトル、--embeddings で全店（S-06 の B・R-18）
+scripts/seed/                                  # 合成のベクトル（E2E の差し替えと同じ決まった関数。R-17）
+scripts/check-build-artifacts.ts               # 埋め込みの差し替えの目印
 test/・e2e/                                    # 単体・結合・E2E
 ```
 
 ### architecture.md と design.md の変える所（tasks で写す）
 
-- `docs/architecture.md` の 4 節（URL の互換表に `POST /oji/ask`）、8 節（おぢのログの1行に `ms`・`maps`）、9 節（`GEMINI_THINKING_LEVEL` を staging の vars に。本番は置かない）、14 節（テーブルと参照に3つ、「定期の処理」に2つの仕事、「クチコミの読み書き」の削除の順）。
+- `docs/architecture.md` の 4 節（URL の互換表に `POST /oji/ask`）、8 節（おぢのログの1行に `ask`・`maps`、定期処理の2つの1行）、9 節（`GEMINI_THINKING_LEVEL` を staging の vars に。本番は置かない）、14 節（テーブルと参照に3つ、「定期の処理」に2つの仕事、「クチコミの読み書き」の削除の順）。
 - `docs/design.md`: 出典の行の灰（#5E5E5E 相当）が今の変数に無ければ足す。
 
 ### CI に足すもの

@@ -4,7 +4,7 @@
 
 F10 の共通の決まり（POST だけ、JSON の本文、`userContext` で 401、ユーザーの値を受けない、相談の番号は本文、`Cache-Control: no-store`、`type: "oji"` のログの1行）と、状態の一覧（F10 の 1）は、新しい口にもそのまま当てはまる。変えるのは次の2つ。
 
-- **本文の大きさの上限**: `POST /oji/ask` だけ 2,048 バイト（200 書記素の質問のため）。ほかの口は 1,024 バイトのまま。
+- **本文の大きさの上限**: `POST /oji/ask` だけ 4,096 バイト（200 書記素の質問〈絵文字の合成を含む〉のため）。ほかの口は 1,024 バイトのまま。
 - **1つの要求で呼ぶ Gemini**: `POST /oji/ask` は、埋め込み1回と生成1回、店のことを聞かれたときだけ生成をもう1回（Google マップ。research.md S-01・R-04）。3問の口は、おすすめの段で埋め込み1回が増える（生成は今のまま1回）。
 
 ## 1. `POST /oji/consultations`・`/oji/answers`・`/oji/pick`・`/oji/others`（変えるところ）
@@ -23,7 +23,9 @@ F10 の共通の決まり（POST だけ、JSON の本文、`userContext` で 401
 | 2・3回目 | `{ "consultationId": 12, "turn": 2 \| 3, "question": "<文>" }` |
 
 - `question` は research.md R-03 で整えて 1〜200 書記素。外れたら 400 `invalid`（Gemini を呼ばない。数えない）。ほかの名前の項目も `invalid`。
-- 1回目は、今の `POST /oji/consultations` と同じ確かめ（二重送信の `requestId`・載せている店が0件なら 503 `no_izakayas`・回数の上限で 429 `limited`）で、`kind = 'free'` の相談を作って数える。
+- 1回目は、今の `POST /oji/consultations` と同じ確かめ（載せている店が0件なら 503 `no_izakayas`・回数の上限で 429 `limited`）で、`kind = 'free'` の相談を作って数える。ベクトルが0件なら、行を作らず数えずに 503 `resting`（FR-021）。
+- 1回目の二重送信（同じ `requestId`）: 行を作らない。1往復目が記録済みで文が消えていなければその答えを 200 で返す（Gemini を呼ばない。`sources` は空）。文が消えていれば 409 `expired`、処理中か失敗した相談なら 409 `conflict`。
+- 確かめの順: 401 → CSRF → 本文（400）→ 持ち主（404）→ 文が消えた・最後の往復から1時間（409 `expired`。1時間のときはこの要求で文を消す）→ 状態と往復の番号（409 `conflict`）。往復は1つの文で先に取り、同時の二重送信は片方だけが Gemini を呼ぶ（data-model の 4）。
 
 | 場合 | 応答 |
 | --- | --- |
@@ -36,8 +38,10 @@ F10 の共通の決まり（POST だけ、JSON の本文、`userContext` で 401
 - `izakayas` は、サーバーが探した12店の中の載せている店だけ（Gemini の答えのほかの番号は捨てる。research.md R-08）。`reason` は 120 字まで。
 - `sources` の `uri` は `https://` で始まるものだけ。`title` は 120 字まで。
 - 3回目の 200 を返す前に、相談を `finished` にし、文を消す（応答の本文には今回の文を入れて返す。D1 には残さない）。
+- Google マップを使った往復の `reply` は2回目の文で、応答で返すだけ（D1 に残すのは1回目の文。FR-019）。
 - `plans` は今のおすすめと同じく、その人の旅程表（カードの旅程表への追加のため）。
 
 ## 3. ログの1行（`type: "oji"`）
 
-- `kind` に `free`、`step` に `ask` を足す。`ms`（要求を受けてから応答までのミリ秒）と `maps`（2回目を呼んだか）を足す。質問の文・答えの文・ベクトル・店の番号・相談の番号は出さない。
+- `step` に `ask` を足し、`maps`（2回目を呼んだか）を足す（`ms` は今もある）。質問の文・答えの文・ベクトル・店の番号・相談の番号は出さない。
+- 定期処理の1行（research.md R-12）: `job` が `oji-embeddings`（`made`・`removed`・`ms`）と `oji-free-cleanup`（`cleared`・`ms`）。番号・本文・ベクトルは出さない。

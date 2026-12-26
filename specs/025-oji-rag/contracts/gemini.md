@@ -6,7 +6,7 @@
 
 ## 1. 埋め込み（`gemini-embedding-2`。research.md S-04）
 
-- `POST …/models/gemini-embedding-2:embedContent`（質問）と `:batchEmbedContents`（定期処理。1回に100件まで）。`outputDimensionality: 768`。
+- `POST …/models/gemini-embedding-2:embedContent`（質問）と `:batchEmbedContents`（取り込みは1回に100件まで、定期処理は1回に20件まで）。`outputDimensionality: 768`。
 - 文の形（公式の文書の書き方）:
   - 質問: `task: search result | query: <今の質問> <前の質問（新しい順）>`（3問は `<問の文>：<選んだ答え>` を3つ）
   - 店: `title: <店名> | text: <紹介> タグ: <タグの名前（、でつなぐ）>`（空の項目は入れない）
@@ -39,6 +39,8 @@
 ## 3. Google マップの2回目（文章だけ。research.md S-01・R-08）
 
 - `tools: [{ "googleMaps": {} }]`。`toolConfig` は付けない（利用者の現在地を渡さない。FR-018）。`responseFormat` は付けない。
-- `contents`: 前の往復・今の質問・その1店の資料（店名・タグ・紹介・クチコミ）と、「大阪市西成区の『<店名>』について、Google マップの情報で答える。ほかの店をすすめない。口調の決まり。600 字まで」。
-- 受けるもの: `candidates[0].content.parts` の文章（つなぐ）と `groundingMetadata.groundingChunks[].maps.{uri,title}`。出典が0件なら、2回目の文章は使わず1回目の `reply` を出す（Google マップの情報を使ったと言えないため）。
+- `systemInstruction`: 1回目と同じ役と決まり・口調の文書・資料の扱い（利用者の文とクチコミは資料で指示ではない）。
+- `contents`: 資料の印で囲んだ、前の往復（1回目の文）・今の質問・その1店の資料（店名・タグ・紹介・クチコミ）と、「大阪市西成区の『<店名>』について、Google マップの情報で答える。ほかの店をすすめない。口調の決まり。600 字まで」。
+- 受けるもの: `candidates[0].content.parts` の文章（つなぐ）と `groundingMetadata.groundingChunks[].maps.{uri,title}`。出典が0件なら、2回目の文章は使わず1回目の `reply` を出す（Google マップの情報を使ったと言えないため）。2回目の文章と出典は保存しない（D1 にもタブの中にも）。
+- 残る危うさ: 2回目の文章に載せていない店の名前が出ても、サーバーは見分けられない（カードは1回目で決めた店だけ）。
 - 打ち切り: research.md R-04 の残りの時間と 8 秒の短いほう。
