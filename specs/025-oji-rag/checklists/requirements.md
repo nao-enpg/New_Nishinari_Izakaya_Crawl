@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,5 +32,5 @@
 ## Notes
 
 - 2026-12-27 specify: 要求7つ・要件10個は、specify の前の壁打ち（Claude Doc「西成泥酔旅行 RAG 化と西成おぢの要求・要件」）で Nao が決めた（Clarifications の Session 2026-12-27）。
-- [NEEDS CLARIFICATION] の印は本文に置かず、Assumptions の「clarify で聞く」に3つ挙げた（ROADMAP の決まり）。clarify で1問ずつ聞いて埋めるまで、上の1項目は未了。
+- [NEEDS CLARIFICATION] の印は本文に置かず、Assumptions の「clarify で聞く」に3つ挙げた（ROADMAP の決まり）。2026-12-27 の clarify で1問ずつ聞き、3つとも決まった（spec の Clarifications）。
 - Gemini の埋め込み・D1・Worker の中の計算・Grounding with Google Maps・考える量は、Nao が壁打ちで決めた中身なので spec に書いた。ログに出さないこと・ユーザーの値を Gemini に渡さないこと・載せていない店を捨てることは、憲法 III・IV が spec に求める技術上の要件として書いた（実装の詳細とはしない）。
